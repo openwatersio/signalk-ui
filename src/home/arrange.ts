@@ -20,6 +20,7 @@ import {
   type Places,
   type Thing
 } from './places'
+import { spacingOf } from './spacing'
 
 /* What is on a dashboard and where, on a screen that shows it as it was arranged. */
 
@@ -200,7 +201,7 @@ export function keepPlaces(
     const items = page.items.flatMap((item) => (homeless.includes(item) ? [] : kept.get(item.id)!))
     made.push(put({ ...page, items }, before, places, isInOrder(old.items, before)))
     if (homeless.length) {
-      const added = newPage(next, { items: homeless })
+      const added = newPage(next, { items: homeless, spacing: spacingOf(page) })
       overflow = made.length
       made.push(added)
     }

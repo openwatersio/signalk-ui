@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { Ellipsis } from 'lucide-react'
+import { Ellipsis, PanelLeft } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +19,7 @@ import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashbo
 import { ArrangeMenu, Handle, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
+import { setMenuFolded, useFoldSwipe, useMenuFolded } from './menuFold'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 import { RestartBar } from './Restart'
@@ -26,7 +28,7 @@ import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from '.
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons. The dashboards are first, and Notifications
+ * anything wider, which can be folded to icons. An open app gets the room, so the list is icons beside it. The dashboards are first, and Notifications
  * and Settings sit at its foot, so they are there whatever the page is.
  */
 export function Shell() {
@@ -40,12 +42,11 @@ export function Shell() {
 function Frame() {
   const main = useScrollMemory()
   const { pathname } = useLocation()
-  const isWide = !pathname.startsWith('/apps/')
   const photo = useBackground(pathname === '/')
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
       {photo && <Backdrop photo={photo} />}
-      <Menu isWide={isWide} />
+      <Menu isBesideApp={pathname.startsWith('/apps/')} />
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />
@@ -59,7 +60,13 @@ function Frame() {
   )
 }
 
-function Menu({ isWide }: { isWide: boolean }) {
+/** What the browser keeps of a finger on the menu, which folds it by going sideways: scrolling and zooming. */
+const SWIPED = 'lg:touch-pan-y lg:touch-pinch-zoom'
+
+function Menu({ isBesideApp }: { isBesideApp: boolean }) {
+  const isFolded = useMenuFolded()
+  const swipe = useFoldSwipe(isBesideApp)
+  const isWide = !isBesideApp && !isFolded
   const isAdmin = useIsAdmin()
   const { pathname } = useLocation()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
@@ -114,26 +121,54 @@ function Menu({ isWide }: { isWide: boolean }) {
     <ArrangeMenu ids={dashboards.map(({ id }) => id)} onMore={() => setIsMoreOpen(true)} draw={draw}>
       <nav
         aria-label="Main"
+        {...swipe}
         className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))] md:[@media(max-height:28rem)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]',
+          !isBesideApp && SWIPED,
           isWide && 'lg:w-60'
         )}
       >
         {isMissing && <FindDashboards />}
-        <p
+        <div
           className={cn(
-            'hidden flex-none justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            isWide && 'lg:justify-start'
+            'hidden flex-none items-center justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+            !isBesideApp &&
+              'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex lg:[@media(max-height:28rem)]:py-0'
           )}
         >
-          <Logo className={cn('h-8', isWide && 'lg:hidden')} />
-          {isWide && <Logo name className="hidden h-8 lg:block" />}
-        </p>
-        {dashboards.map(item)}
-        <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
-        {rest.map(item)}
-        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
-        <div className="contents md:mt-auto md:flex md:flex-none md:flex-col md:gap-1">
+          <Logo className={cn('h-8', !isBesideApp && 'lg:hidden')} />
+          {isWide && <Logo name className="ml-3 hidden h-6 lg:block" />}
+          {/* Beside an app and on a narrower screen there is no room for the names, whatever was chosen. */}
+          {!isBesideApp && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Main menu"
+              title="Main menu"
+              aria-expanded={!isFolded}
+              onClick={() => setMenuFolded(!isFolded)}
+              className={cn(
+                'hidden text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground lg:inline-flex lg:[@media(max-height:28rem)]:h-9',
+                isFolded && 'mx-auto'
+              )}
+            >
+              <PanelLeft />
+            </Button>
+          )}
+        </div>
+        {/* Scrolls by itself, so Notifications is always in sight below it. */}
+        <div
+          className={cn(
+            'contents md:-mx-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1 md:overflow-y-auto md:px-3',
+            !isBesideApp && SWIPED
+          )}
+        >
+          {dashboards.map(item)}
+          <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
+          {rest.map(item)}
+        </div>
+        {/* One row with the rest on a phone, and at the foot of the side menu. */}
+        <div className="contents md:flex md:flex-none md:flex-col md:gap-1">
           <Notifications isWide={isWide} />
           {item(settings)}
         </div>

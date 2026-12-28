@@ -112,7 +112,11 @@ const OVER_A_PHOTO = [
 ]
 
 let admin: APIRequestContext
-const save = async (home: object) => expect((await admin.post(HOME, { data: home })).ok()).toBe(true)
+/** With the space a new dashboard has. */
+const save = async ({ pages, ...home }: { pages?: (object | undefined)[]; background?: object }) => {
+  const data = { ...home, ...(pages && { pages: pages.map((page) => ({ spacing: 'tight', ...page })) }) }
+  expect((await admin.post(HOME, { data })).ok()).toBe(true)
+}
 
 test.use({ viewport: TABLET, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: zone() })
 

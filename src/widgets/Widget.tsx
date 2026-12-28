@@ -77,6 +77,8 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
       style={{ containerType: 'size' }}
       className={cn(
         'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left font-widget font-medium text-card-foreground shadow-card',
+        // With no space around it, it is a part of the page. Over a photo its glass stays, so it can be read.
+        'in-data-[spacing=none]:rounded-none in-data-[spacing=none]:shadow-none in-[html:not([data-photo])_[data-spacing=none]]:bg-transparent',
         // What the server stopped hearing no longer reads as now.
         reading.isStale && 'opacity-55'
       )}
