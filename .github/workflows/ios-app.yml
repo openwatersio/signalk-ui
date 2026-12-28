@@ -46,7 +46,8 @@ jobs:
       && github.event.pull_request.user.type == 'User'
       && github.event.sender.type == 'User'))
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    # GitHub's Macs differ in speed by two times.
+    timeout-minutes: ${{ inputs.ours && 60 || 90 }}
     # When one of ours goes away, the caller tries ours once more. It fails on a result of failure.
     continue-on-error: ${{ inputs.ours }}
     outputs:
@@ -70,7 +71,9 @@ jobs:
             exit 1
           fi
           # Leaves the job a few minutes to upload the logs of tests that hang.
-          echo "TEST_LOGS_UNTIL=$(($(date +%s) + 52 * 60))" >> "$GITHUB_ENV"
+          echo "TEST_LOGS_UNTIL=$(($(date +%s) + (MINUTES - 8) * 60))" >> "$GITHUB_ENV"
+        env:
+          MINUTES: ${{ inputs.ours && 60 || 90 }}
 
       - name: Start two Signal K servers
         run: |
