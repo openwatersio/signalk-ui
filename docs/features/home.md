@@ -26,6 +26,8 @@ An angle to one side of the boat, such as the wind or the rudder, points to port
 
 A widget shows its value's whole name where there is room, and a short one such as AWS where there isn't. Under Advanced, Name can be set to always short or always whole, for a widget that shows a single value. To call any widget something else, type a name in the same field. Clear the field and the widget names itself again.
 
+A Switch turns something on the boat on or off, such as a light. It can be set to any value that is true or false and that Signal K says takes a write, so a boat with no such value has nothing to choose. A touch moves the switch at once, drawn fainter until the boat reports the change. A write that fails puts it back and says why. Touching the rest of the tile opens the value in Data. A switch can't be used by someone signed in who may only read, or when nothing on the boat takes a write to its value any more. One whose value the server stopped hearing says so and still works, since a pump may have to be stopped when its sensor goes quiet: it stays where it last was, or turns off when the server doesn't say.
+
 <img src="../screenshots/home-widgets.png" alt="The list of widgets, with an app first, then a number, a level and a gauge drawn with sample values" width="800">
 
 The widgets are the ones that come with the UI. A plugin can't add its own yet. The [widget format](../specs/widgets.md) is the draft for that.

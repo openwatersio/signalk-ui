@@ -9,7 +9,8 @@ it.each(TYPES.map((type) => [type.id, type] as const))('draws a value in the %s 
   expect(screen.queryByRole('alert')).toBeNull()
   const tiles = [...container.querySelectorAll('[data-tile]')]
   expect(tiles).toHaveLength(2 * type.sizes.length)
-  for (const tile of tiles) expect(tile.textContent).toMatch(/\d/)
+  // A switch has a word where the others have a number.
+  for (const tile of tiles) expect(tile.textContent).toMatch(id === 'switch' ? /On$/ : /\d/)
 })
 
 it.each(TYPES.map((type) => [type.id, type] as const))('shows %s in every state it says it is in', (id, type) => {

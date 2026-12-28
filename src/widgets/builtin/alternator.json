@@ -1,0 +1,48 @@
+{
+  "widgets": 1,
+  "category": "Devices",
+  "sizes": ["2x1", "1x1"],
+  "defaultSize": "2x1",
+  "fields": [
+    {
+      "id": "voltage",
+      "show": "number",
+      "path": "voltage"
+    },
+    {
+      "id": "current",
+      "show": "number",
+      "path": "current"
+    },
+    {
+      "id": "temperature",
+      "show": "number",
+      "path": "temperature"
+    }
+  ],
+  "id": "alternator",
+  "name": "Alternator",
+  "description": "What an engine’s alternator is putting out.",
+  "device": {
+    "title": "Alternator",
+    "each": "electrical.alternators.*",
+    "noun": "alternator",
+    "sample": "Port alternator"
+  },
+  "preview": {
+    "voltage": {
+      "name": "Voltage",
+      "value": 14.1,
+      "meta": {
+        "units": "V"
+      }
+    },
+    "current": {
+      "name": "Current",
+      "value": 38,
+      "meta": {
+        "units": "A"
+      }
+    }
+  }
+}

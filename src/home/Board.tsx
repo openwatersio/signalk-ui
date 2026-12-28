@@ -22,6 +22,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { AROUND_EACH } from './spacing'
 import { useHold } from './drag'
 import {
   COLUMNS,
@@ -151,7 +152,10 @@ export function Board({ arranging, box: given, least = 2.25, className, children
               aria-hidden
               data-landing
               style={percent(landing, rows)}
-              className="pointer-events-none z-10 p-1 transition-[left,top] duration-150 in-data-[spacing=none]:p-0 motion-reduce:transition-none"
+              className={cn(
+                'pointer-events-none z-10 transition-[left,top] duration-150 motion-reduce:transition-none',
+                AROUND_EACH
+              )}
             >
               <div className="size-full rounded-xl bg-primary/15 ring-2 ring-primary ring-inset in-data-[spacing=none]:rounded-none" />
             </div>
@@ -249,7 +253,7 @@ export function ResizeHandles({ id }: { id: string }) {
       <span
         {...on(CORNER)}
         data-resize
-        className="absolute right-0 bottom-0 z-10 flex size-8 cursor-nwse-resize touch-none items-end justify-end p-1"
+        className="absolute right-0 bottom-0 z-10 flex size-8 cursor-nwse-resize touch-none items-end justify-end p-1 in-data-[spacing=loose]:size-9 in-data-[spacing=loose]:p-2"
       >
         <span className="size-4 rounded-br-lg border-r-4 border-b-4 border-foreground/60" />
       </span>

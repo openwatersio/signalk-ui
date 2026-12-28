@@ -9,7 +9,7 @@ import {
   type WidgetItem
 } from './model'
 import { nameOf } from '@/plugins/model'
-import type { Spacing } from './spacing'
+import { NEW_SPACING, type Spacing } from './spacing'
 
 /** What one person, or the whole boat, has saved about Home. Every part is optional, and unknown parts are kept. */
 export interface Saved {
@@ -245,6 +245,7 @@ export function newPage(pages: LayoutPage[], more: Partial<LayoutPage> = {}): La
     // A boat is mostly reached over plain HTTP, where the browser has no randomUUID.
     id: Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
     name: `Dashboard ${number}`,
+    spacing: NEW_SPACING,
     items: [],
     ...more
   }

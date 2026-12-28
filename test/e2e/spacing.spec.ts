@@ -64,8 +64,8 @@ const gaps = async (page: Page) => {
   }
 }
 
-test('a dashboard is tight until someone chooses, and keeps what they choose', async ({ page }) => {
-  await seed({ name: 'Chart', items: [PANE, ...BOTH] })
+test('a dashboard keeps the space someone chooses', async ({ page }) => {
+  await seed({ name: 'Chart', spacing: 'tight', items: [PANE, ...BOTH] })
   await page.goto('./')
   const TIGHT = { left: 8, between: [8, 8], right: 8, bottom: 8 }
   const NONE = { left: 0, between: [0, 0], right: 0, bottom: 0 }
@@ -83,7 +83,7 @@ test('a dashboard is tight until someone chooses, and keeps what they choose', a
 
   await edit(page)
   await choose(page, 'Loose')
-  await expect.poll(async () => (await gaps(page)).left).toBeGreaterThan(20)
+  await expect.poll(() => gaps(page)).toEqual({ left: 16, between: [16, 16], right: 16, bottom: 16 })
   await choose(page, 'None')
   await page.getByRole('button', { name: 'Done' }).click()
   const saved = page.waitForResponse((each) => each.request().method() === 'POST' && each.url().includes('/home'))
@@ -99,8 +99,27 @@ test('a dashboard without panes has the same space', async ({ page }) => {
   await page.goto('./')
   await expect.poll(() => gaps(page)).toEqual({ left: 8, between: [8], right: 8, bottom: 8 })
   await edit(page)
+  await choose(page, 'Loose')
+  await expect.poll(() => gaps(page)).toEqual({ left: 16, between: [16], right: 16, bottom: 16 })
   await choose(page, 'None')
   await expect.poll(() => gaps(page)).toEqual({ left: 0, between: [0], right: 0, bottom: 0 })
+})
+
+test('a dashboard saved before there was a choice is loose, and a new one is tight', async ({ page }) => {
+  await seed({ name: 'Chart', items: [PANE, ...BOTH] })
+  await page.goto('./')
+  await expect.poll(() => gaps(page)).toEqual({ left: 16, between: [16, 16], right: 16, bottom: 16 })
+  await edit(page)
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Add', exact: true })
+    .getByRole('button', { name: 'Dashboard', exact: true })
+    .click()
+  await page.getByRole('button', { name: /^Empty dashboard/ }).click()
+  await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Dashboard 2')
+  await more(page)
+  const chosen = page.getByRole('group', { name: 'Spacing' }).getByRole('menuitemradio', { checked: true })
+  await expect(chosen).toHaveAccessibleName('Tight')
 })
 
 test('each dashboard has its own', async ({ page }) => {
@@ -110,7 +129,7 @@ test('each dashboard has its own', async ({ page }) => {
   ]
   expect((await admin.post(`${HOME}/pages`, { data: saved })).ok()).toBe(true)
   await page.goto('./')
-  await expect.poll(async () => (await gaps(page)).left).toBeGreaterThan(20)
+  await expect.poll(async () => (await gaps(page)).left).toBe(16)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Close' }).click()
   await expect.poll(async () => (await gaps(page)).left).toBe(0)
 })
@@ -135,15 +154,65 @@ test('on a phone held sideways the space around the pane and the widgets beside 
   await page.goto('./')
   await expect.poll(() => gaps(page)).toEqual({ left: 8, between: [8, 8], right: 8, bottom: 8 })
   await edit(page)
+  await choose(page, 'Loose')
+  await expect.poll(() => gaps(page)).toEqual({ left: 16, between: [16, 16], right: 16, bottom: 16 })
   await choose(page, 'None')
   await expect.poll(() => gaps(page)).toEqual({ left: 0, between: [0, 0], right: 0, bottom: 0 })
 })
 
-test('on a phone, tight is even too', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 760 })
-  await seed({ spacing: 'tight', items: [...BOTH, widget('three', [0, 0, 4, 4]), widget('four', [0, 0, 4, 4])] })
-  await page.goto('./')
-  await expect.poll(async () => (await gaps(page)).between).toEqual([8, 8, 8])
-  const { left, right } = await gaps(page)
-  expect([left, right]).toEqual([8, 8])
-})
+for (const [spacing, space, shown] of [
+  ['tight', 8, 4],
+  ['loose', 16, 3]
+] as const)
+  test(`on a phone, ${spacing} is even too, across and down`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 })
+    const names = ['one', 'two', 'three', 'four', 'five', 'six']
+    await seed({ spacing, items: names.map((name) => widget(name, [0, 0, 4, 4])) })
+    await page.goto('./')
+    await expect(page.locator('main [data-widget]')).toHaveCount(names.length)
+    const all = await Promise.all((await page.locator('main [data-widget]').all()).map(box))
+    const main = await box(page.locator('main'))
+    expect(all.filter(({ top }) => top === all[0]!.top)).toHaveLength(shown)
+    expect(Math.round(all[0]!.left - main.left)).toBe(space)
+    expect(Math.round(main.right - all[shown - 1]!.right)).toBe(space)
+    expect(Math.round(all[1]!.left - all[0]!.right)).toBe(space)
+    expect(Math.round(all[shown]!.top - all[0]!.bottom)).toBe(space)
+  })
+
+for (const [spacing, space] of [
+  ['none', 0],
+  ['tight', 8],
+  ['loose', 16]
+] as const)
+  test(`on a phone, ${spacing} has the same space under the last one`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 })
+    await seed({ spacing, items: Array.from({ length: 32 }, (_, at) => widget(`w${at}`, [0, 0, 4, 4])) })
+    await page.goto('./')
+    const last = page.locator('main [data-widget]').last()
+    const under = async () => {
+      await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+      return Math.round((await box(page.locator('main'))).bottom - (await box(last)).bottom)
+    }
+    await expect(page.locator('main [data-widget]')).toHaveCount(32)
+    // The page's height can end in half a pixel, which scrolling rounds up.
+    await expect.poll(async () => Math.abs((await under()) - space)).toBeLessThanOrEqual(1)
+  })
+
+for (const [spacing, space] of [
+  ['tight', 8],
+  ['loose', 16]
+] as const)
+  test(`on a phone held sideways, a pane on its own has the same space around it with ${spacing}`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await seed({ spacing, items: [PANE] })
+    await page.goto('./')
+    const pane = page.locator('main iframe:visible')
+    await expect(pane).toBeVisible()
+    const main = await box(page.locator('main'))
+    const its = await box(pane)
+    expect([its.left - main.left, main.right - its.right, main.bottom - its.bottom].map(Math.round)).toEqual([
+      space,
+      space,
+      space
+    ])
+  })
