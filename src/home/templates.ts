@@ -12,7 +12,7 @@ import {
 } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
-import { cellsOf, COLUMNS, leastOf, ROWS, type Place } from './places'
+import { cellsOf, COLUMNS, drawnAt, leastOf, ROWS, type Place } from './places'
 import { NEW_SPACING } from './spacing'
 
 /**
@@ -255,7 +255,9 @@ const cut = (from: number, length: number, shares: number[]) => {
 
 /** The places of widgets that share a part evenly, as near the shape they have by themselves as they go. */
 function shareOut(widgets: WidgetItem[], [column, row, width, height]: Place): Place[] {
-  const [across, down] = cellsOf(widgets[0]!.size ?? '1x1')
+  const { widget: kind, size = '1x1' } = widgets[0]!
+  const sizes = typeOf(kind)?.sizes ?? [size]
+  const [across, down] = cellsOf(size)
   const mins = widgets.map((widget) => leastOf(typeOf(widget.widget)?.sizes ?? ['1x1']))
   const least = [Math.max(...mins.map(([w]) => w)), Math.max(...mins.map(([, h]) => h))] as const
   let best: { columns: number; rows: number; score: number } | undefined
@@ -265,9 +267,9 @@ function shareOut(widgets: WidgetItem[], [column, row, width, height]: Place): P
     const rows = Math.ceil(count / columns)
     if (rows > mostRows) continue
     const scale = Math.min(width / columns / across, height / rows / down, MOST)
-    // Of two that are as large, the one nearer the shape it has by itself.
-    const bend = Math.abs(Math.log(((width / columns) * down) / ((height / rows) * across)))
-    const score = scale - (columns * rows - count) * 0.01 - bend * 0.05
+    // Of two that are as large, the one where it is drawn at the size the template names, and then the fuller one.
+    const drawn = drawnAt([0, 0, Math.round(width / columns), Math.round(height / rows)], sizes)
+    const score = scale - (drawn === size ? 0 : 0.1) - (columns * rows - count) * 0.01
     if (!best || score > best.score) best = { columns, rows, score }
   }
   if (!best) return []
