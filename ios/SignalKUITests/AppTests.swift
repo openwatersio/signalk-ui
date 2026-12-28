@@ -581,8 +581,9 @@ final class AppTests: XCTestCase {
     @MainActor func testSwitchOnHome() async throws {
         let home = "/signalk/v1/applicationData/user/signalk-ui/1.0.0/home", light = "electrical.switches.anchorLight.state"
         let kept = try await admin("GET", "/signalk/v1/applicationData/user/signalk-ui/1.0.0")
-        let before = (kept as? [String: Any])?["home"] as? [String: Any] ?? [:]
-        addTeardownBlock { @MainActor in _ = try await self.admin("POST", home, before) }
+        nonisolated(unsafe) let before = (kept as? [String: Any])?["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", home, before) }
         let others = ["Cabin light": "1x1", "Deck light": "1x2", "Steaming light": "2x2"]
         func path(_ name: String) -> String { name == "Anchor light" ? light : "electrical.switches.\(name.prefix { $0 != " " }.lowercased()).state" }
         let sizes = others.merging(["Anchor light": "2x1"]) { $1 }.sorted { $0.key < $1.key }
