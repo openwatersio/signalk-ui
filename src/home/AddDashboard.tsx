@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { ChevronLeft, Plus } from 'lucide-react'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
@@ -27,9 +27,16 @@ interface AddDashboardProps {
  */
 export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, naming }: AddDashboardProps) {
   const hasAdded = useRef(false)
+  useEffect(() => {
+    if (open) hasAdded.current = false
+  }, [open])
   const add = (page?: Partial<LayoutPage>) => {
     hasAdded.current = true
     onAdd(page)
+  }
+  /** Does nothing once one was added. The sheet then closes when that one shows, which can take a moment. */
+  const unlessAdded = (act: () => void) => {
+    if (!hasAdded.current) act()
   }
   const offered = open
     ? PRESETS.map((preset) => ({ preset, made: itemsFor(preset, items, chart) })).filter(({ made }) => made.length)
@@ -40,15 +47,11 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
     <Sheet
       label="Add a dashboard"
       open={open}
-      onOpenChange={onOpenChange}
-      finalFocus={() => {
-        const next = hasAdded.current && naming()
-        hasAdded.current = false
-        return next || true
-      }}
+      onOpenChange={(next) => unlessAdded(() => onOpenChange(next))}
+      finalFocus={() => (hasAdded.current && naming()) || true}
     >
       <div className="grid flex-none grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
-        <Button variant="ghost" onClick={onBack} className="justify-self-start">
+        <Button variant="ghost" onClick={() => unlessAdded(onBack)} className="justify-self-start">
           <ChevronLeft className="size-5" />
           Widgets
         </Button>
@@ -56,7 +59,7 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
       </div>
       <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <li>
-          <button type="button" onClick={() => add()} className={row}>
+          <button type="button" onClick={() => unlessAdded(add)} className={row}>
             <Plus className="size-6 flex-none text-muted-foreground" />
             <span className="min-w-0 flex-1">
               <span className="block text-base font-medium">Empty dashboard</span>
@@ -68,7 +71,7 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
           <li key={preset.preset}>
             <button
               type="button"
-              onClick={() => add({ name: preset.name, icon: preset.icon, items: made })}
+              onClick={() => unlessAdded(() => add({ name: preset.name, icon: preset.icon, items: made }))}
               className={row}
             >
               <PageIcon page={preset} className="size-6 flex-none text-muted-foreground" />

@@ -1,12 +1,14 @@
-import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
   deepEquals,
+  type ErrorSchema,
   type ErrorTransformer,
   type FieldProps,
   type RJSFSchema,
   type RJSFValidationError,
+  toErrorList,
   type UiSchema
 } from '@rjsf/utils'
 import { customizeValidator } from '@rjsf/validator-ajv8'
@@ -18,7 +20,7 @@ import { EmptyContext, useEmpty } from './empty'
 import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
 import { widgets } from './widgets'
-import { countFields, explainRest } from './schema'
+import { countFields, explainRest, hasErrors } from './schema'
 
 /** Searchable forms longer than this get a search box. */
 const LONG_FORM = 20
@@ -92,6 +94,26 @@ function PageForm({
       // It throws when a setting's name has a quote in it. The error still shows.
     }
   }, [failed])
+  /**
+   * RJSF drops what it found wrong when the schema changes, such as when a list of choices arrives after Save. This
+   * runs after RJSF has asked for that and before it draws, and puts back what was showing and is still wrong. Nobody
+   * pressed Save, so nothing else is marked, and the cursor and the search stay where they are.
+   */
+  const drawn = useRef(schema)
+  useLayoutEffect(() => {
+    if (deepEquals(drawn.current, schema)) return
+    drawn.current = schema
+    const shown = form.current?.state.errorSchema
+    if (!form.current || !shown || !hasErrors(shown)) return
+    const errorSchema = stillWrong(form.current.validate(form.current.state.formData, schema).errorSchema, shown)
+    const errors = toErrorList(errorSchema)
+    form.current.setState({
+      errors,
+      errorSchema,
+      schemaValidationErrors: errors,
+      schemaValidationErrorSchema: errorSchema
+    })
+  }, [schema])
   const { empty, forget } = useEmpty(transformErrors)
   const isChanged = !isSame(data, basis)
   const setting = useSearchParams()[0].get('setting')
@@ -171,3 +193,15 @@ function PageForm({
 /** The form fills in unset fields as undefined, which is the same as leaving them out. */
 const isSame = (a: unknown, b: unknown) =>
   deepEquals(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)))
+
+/** What is wrong now, of what was showing. */
+function stillWrong(now: ErrorSchema, shown: ErrorSchema): ErrorSchema {
+  const kept: Record<string, unknown> = {}
+  for (const [key, found] of Object.entries(now)) {
+    const was = (shown as Record<string, unknown>)[key]
+    if (key === '__errors') {
+      if (Array.isArray(was) && was.length) kept[key] = found
+    } else if (was) kept[key] = stillWrong(found as ErrorSchema, was as ErrorSchema)
+  }
+  return kept as ErrorSchema
+}
