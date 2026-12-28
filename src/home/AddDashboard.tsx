@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { ChevronLeft, Plus } from 'lucide-react'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,12 @@ interface AddDashboardProps {
  */
 export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, naming }: AddDashboardProps) {
   const hasAdded = useRef(false)
+  useEffect(() => {
+    if (open) hasAdded.current = false
+  }, [open])
   const add = (page?: Partial<LayoutPage>) => {
+    // A second tap before the sheet has closed doesn't add another.
+    if (hasAdded.current) return
     hasAdded.current = true
     onAdd(page)
   }
@@ -41,11 +46,7 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
       label="Add a dashboard"
       open={open}
       onOpenChange={onOpenChange}
-      finalFocus={() => {
-        const next = hasAdded.current && naming()
-        hasAdded.current = false
-        return next || true
-      }}
+      finalFocus={() => (hasAdded.current && naming()) || true}
     >
       <div className="grid flex-none grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
         <Button variant="ghost" onClick={onBack} className="justify-self-start">
