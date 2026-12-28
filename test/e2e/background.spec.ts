@@ -4,7 +4,7 @@ import { openSettings } from '../account'
 const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
 let admin: APIRequestContext
 const forget = async () => {
-  for (const scope of ['user', 'global']) await admin.post(`${HOME.replace('SCOPE', scope)}/background`, { data: {} })
+  for (const scope of ['user', 'global']) await admin.post(HOME.replace('SCOPE', scope), { data: {} })
 }
 const saved = async (scope: string) =>
   ((await (await admin.get(HOME.replace('SCOPE', scope))).json()) as { background?: unknown }).background
@@ -128,4 +128,22 @@ test('a photo Pexels no longer has gives way to the next, without the boat count
   await page.route('**/signalk-ui/backgrounds/1.jpg', (route) => route.fulfill({ status: 404 }))
   await page.goto('./#/?sky=storm')
   await expect(backdrop(page)).toHaveAttribute('src', /\/2\.jpg$/)
+})
+
+test('credits the photo beside an app on a phone, with all of a long name inside the menu', async ({ page }) => {
+  const by = 'Marek Bosaknaturephotography'
+  await page.route(LIST, (route) =>
+    route.fulfill({ json: { photos: [{ id: 1, sky: 'clear', ...scene, ...credit, by }] } })
+  )
+  const frame = { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk' }
+  await admin.post(HOME.replace('SCOPE', 'user'), {
+    data: { pages: [{ items: [frame] }], background: { kind: 'auto' } }
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await expect(page.locator('main iframe')).toBeVisible()
+  await more(page)
+  const item = page.getByRole('menuitem', { name: `Photo by ${by}` })
+  await expect(item).toBeVisible()
+  expect(await item.evaluate((each) => each.scrollWidth <= each.clientWidth)).toBe(true)
 })

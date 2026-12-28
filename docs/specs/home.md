@@ -137,7 +137,7 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 The photos are from [Pexels](https://www.pexels.com), chosen by hand and tagged with the scene each shows. Its license doesn't allow handing the files on, so the package holds only the list, in [plugin/backgrounds.json](../../plugin/backgrounds.json). The boat fetches a photo from Pexels the first time a device asks for it, and keeps it in the plugin's data folder, so every device on board gets it from the boat from then on. When the boat can't reach Pexels for a photo, it is taken to be offline for an hour: Home chooses among the photos already kept, and shows none when there are none. A photo Pexels no longer has is left out, and the next best shows.
 
-The More menu of a dashboard credits the photo to its photographer, with a link to its page on Pexels.
+Outside editing, the More menu of a dashboard credits the photo to its photographer, with a link to its page on Pexels.
 
 [scripts/backgrounds.mjs](../../scripts/backgrounds.mjs) builds the list. `gather` searches Pexels, which needs `PEXELS_API_KEY`, and lays the candidates out in sheets to review. `build` turns the chosen photos and their tags into the list.
 

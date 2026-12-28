@@ -17,7 +17,9 @@ export function PhotoMenu() {
       )}
       {/* Leads to the photo's page on Pexels, which is the link Pexels asks for. */}
       <DropdownMenuItem render={<a href={photo.url} target="_blank" rel="noreferrer" />}>
-        <ExternalLink /> Photo by {photo.by}
+        <ExternalLink />
+        {/* A name can be one word longer than the menu is wide. */}
+        <span className="min-w-0 wrap-anywhere">Photo by {photo.by}</span>
       </DropdownMenuItem>
     </>
   )
