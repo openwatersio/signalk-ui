@@ -80,10 +80,9 @@ struct WebAppView: View {
         } message: { _ in Text("Your changes to these settings will be lost.") }
         .navigationDestination(item: $other) { WebAppView(app: $0) }
         .navigationDestination(item: $page.tab) { WebAppView(app: app, tab: $0).id($0) }
-        // The sign-in goes to the page only while the right boat is known to be at its address.
-        .task(id: "\(session.isConfirmed) \(session.link?.address ?? "") \(session.token ?? "")") {
+        .onAppear {
             page.openElsewhere = { openURL($0) }
-            await page.follow(session, app: app)
+            page.keepFollowing(session, app: app)
         }
         // Filling the screen covers the line above, and isn't seen through the Night colors.
         .onChange(of: servers.alarmsNow, initial: true) { before, now in
@@ -196,6 +195,7 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var isDue = false
 
     @ObservationIgnored private var server: UUID?
+    @ObservationIgnored private var following: Task<Void, Never>?
     private static let all = NSHashTable<WebAppPage>.weakObjects()
 
     /// The name the server's own sign-in uses for its cookie.
@@ -229,9 +229,25 @@ final class WebAppPage: NSObject {
         }
     }
 
-    func follow(_ session: Session, app: WebApp) async {
+    /// Gives the page its sign-in only while the right boat is known to be at its address. The page goes on asking the boat on
+    /// its own while another tab shows, so this lasts as long as the page and not only while it is on the screen.
+    func keepFollowing(_ session: Session, app: WebApp) {
+        guard following == nil else { return }
+        following = Task { [weak self] in
+            var last: [String?]?
+            for await now in Observations({ [session.isConfirmed ? "here" : nil, session.link?.address, session.token] }) where now != last {
+                last = now
+                await self?.follow(session, app: app)
+            }
+        }
+    }
+
+    deinit { following?.cancel() }
+
+    private func follow(_ session: Session, app: WebApp) async {
         // While the same network only drops the connection, the page keeps its sign-in and connects again by itself.
         if session.isConfirmed, session.link == nil { return }
+        let asked = session.token
         let store = WKWebsiteDataStore(forIdentifier: session.id)
         let signIns = await store.httpCookieStore.allCookies().filter { $0.name == Self.cookie }
         // Another page of the app can be using the right one, and would be nobody in between.
@@ -252,7 +268,8 @@ final class WebAppPage: NSObject {
             if url.scheme == "https" { properties[.secure] = true }
             if let cookie = HTTPCookie(properties: properties) { await store.httpCookieStore.setCookie(cookie) }
         }
-        if Task.isCancelled { return }
+        // The boat went away or someone signed out meanwhile, which comes next.
+        if Task.isCancelled || !session.isConfirmed || session.link?.address != link.address || session.token != asked { return }
         let hasMoved = self.link?.address != link.address
         // The page that opened it starts again for someone else or at another address, and a tab of its goes.
         if isTab, view == nil || hasMoved || token != session.token { return close() }

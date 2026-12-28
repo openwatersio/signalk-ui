@@ -655,6 +655,38 @@ final class AppTests: XCTestCase {
         picture("2 Answered")
     }
 
+    /// A web app goes on asking the boat while another tab shows, and another boat could be at its address by then.
+    @MainActor func testWebAppBehindAnotherTabLosesItsSignIn() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<p>Asking<script>setInterval(() => fetch('/probe', { cache: 'no-store' }), 500)</script>"),
+            "/probe": ("text/plain", "")
+        ]
+        launch(["noBackgroundTime": "YES"])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.staticTexts["Asking"])
+        go(to: "Data")
+        see(app.navigationBars["Data"])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(way.signedIn("GET /probe") > 0, "The app never had its sign-in")
+
+        // The app lets go of the boat after someone leaves it. Then it looks anew, and nobody says who is there.
+        way.pages["/signalk"] = ("never", "")
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        app.activate()
+        see(app.navigationBars["Data"])
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
+        let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
+        try await Task.sleep(for: .seconds(5))
+        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
+    }
+
     /// A web app saves files it made and files on the boat, and takes one from the device.
     @MainActor func testFilesOfAWebApp() async throws {
         let way = try await Way(to: servers[0])
@@ -1417,6 +1449,9 @@ private final class Way: @unchecked Sendable {
     var slow: [String: Double] = [:]
     /// What it answered by itself, as method and address.
     private var answered: [String] = []
+    /// The same, of those that came with a sign-in.
+    private var knew: [String] = []
+    func signedIn(_ request: String) -> Int { queue.sync { knew.filter { $0 == request }.count } }
     func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
 
@@ -1483,6 +1518,7 @@ private final class Way: @unchecked Sendable {
                 return join(connection, after: Data(head.utf8))
             }
             answered.append("\(words[0]) \(words[1])")
+            if words[2].contains("JAUTHENTICATION=") { knew.append("\(words[0]) \(words[1])") }
             if type.isEmpty { return connection.cancel() }
             if type == "never" { return }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
