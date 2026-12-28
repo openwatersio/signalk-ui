@@ -1,6 +1,68 @@
 import Network
 import XCTest
 
+/// A server the tests change, and put back in `addTeardownBlock`. Nothing here needs the main actor. A failed check never
+/// gives that back, so a test whose cleanup waits for it never ends.
+private struct Boat: Sendable {
+    let address: String
+
+    /// Asks it as its admin.
+    @discardableResult nonisolated(nonsending) func admin(_ method: String, _ path: String, _ body: Any? = nil) async throws -> Any {
+        let login = try await ask("POST", "/signalk/v1/auth/login", ["username": "admin", "password": "admin"]) as? [String: Any]
+        return try await ask(method, path, body, token: login?["token"] as? String)
+    }
+
+    private nonisolated(nonsending) func ask(_ method: String, _ path: String, _ body: Any?, token: String? = nil) async throws -> Any {
+        var request = URLRequest(url: URL(string: address + path)!)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (data, answer) = try await URLSession.shared.data(for: request)
+        let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+        if status != 200 { throw NSError(domain: "\(method) \(path)", code: status) }
+        // Some answers are only words.
+        return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
+    }
+
+    /// Requests for access that wait for an answer.
+    nonisolated(nonsending) func requests(from device: String) async throws -> [String] {
+        let answer = try await admin("GET", "/skServer/security/access/requests")
+        return try XCTUnwrap(answer as? [[String: Any]])
+            // Someone else can ask while the test runs, and only this device's own are the test's to answer.
+            .filter { ($0["accessDescription"] as? String)?.hasPrefix(device + " ") == true }
+            .compactMap { $0["accessIdentifier"] as? String }
+    }
+
+    nonisolated(nonsending) func denyRequests(from device: String, except others: Set<String>) async throws {
+        for id in try await requests(from: device) where !others.contains(id) {
+            try await admin("PUT", "/skServer/security/access/requests/\(id)/denied", ["expiration": "1y", "permissions": "readwrite"])
+        }
+    }
+
+    nonisolated(nonsending) func raise(_ path: String, _ state: String, _ message: String) async throws {
+        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]])
+    }
+
+    nonisolated(nonsending) func report(_ values: [String: Any], meta: [String: Any] = [:]) async throws {
+        var login = URLRequest(url: URL(string: address + "/signalk/v1/auth/login")!)
+        login.httpMethod = "POST"
+        login.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        login.httpBody = try JSONSerialization.data(withJSONObject: ["username": "admin", "password": "admin"])
+        let answer = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: login).0) as? [String: Any]
+        var stream = URLRequest(url: URL(string: address.replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
+        stream.setValue("Bearer \(answer?["token"] as? String ?? "")", forHTTPHeaderField: "Authorization")
+        let socket = URLSession.shared.webSocketTask(with: stream)
+        socket.resume()
+        _ = try await socket.receive()
+        func pairs(_ fields: [String: Any]) -> [[String: Any]] { fields.map { ["path": $0.key, "value": $0.value] } }
+        let delta: [String: Any] = ["updates": [["meta": pairs(meta)], ["values": pairs(values)]]]
+        try await socket.send(.string(String(decoding: JSONSerialization.data(withJSONObject: delta), as: UTF8.self)))
+        try await Task.sleep(for: .seconds(1))
+        socket.cancel()
+    }
+}
+
 /// Drives the app against two real servers, such as those `npm run server` starts. Pass where they are, and whose they
 /// are, in SIGNALK_TEST_SERVERS: `http://localhost:3710,http://localhost:3720`.
 final class AppTests: XCTestCase {
@@ -328,12 +390,13 @@ final class AppTests: XCTestCase {
     @MainActor func testWhatSignalKNeeds() async throws {
         let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
         let names = ["app-test-sun", "app-test-weather"]
-        @MainActor func forget() async throws {
+        let boat = Boat(address: servers[1])
+        @Sendable func forget() async throws {
             let patch = names.flatMap { name in [["op": "add", "path": "/cantRun \(name)", "value": [String: String]()], ["op": "remove", "path": "/cantRun \(name)"]] as [[String: Any]] }
-            _ = try await self.admin("POST", dismissals, patch)
+            try await boat.admin("POST", dismissals, patch)
         }
         try await forget()
-        addTeardownBlock { @MainActor in try await forget() }
+        addTeardownBlock { try await forget() }
         let way = try await Way(to: servers[1])
         way.pages["/skServer/plugins"] = (
             "application/json",
@@ -369,10 +432,11 @@ final class AppTests: XCTestCase {
     @MainActor func testChoosingUnits() async throws {
         let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
         let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
-        let (ownBefore, boatBefore) = (try XCTUnwrap(answers.0), try XCTUnwrap(answers.1))
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("POST", own, ownBefore)
-            _ = try await self.admin("PUT", boat, boatBefore)
+        nonisolated(unsafe) let (ownBefore, boatBefore) = (try XCTUnwrap(answers.0), try XCTUnwrap(answers.1))
+        let server = Boat(address: servers[1])
+        addTeardownBlock {
+            try await server.admin("POST", own, ownBefore)
+            try await server.admin("PUT", boat, boatBefore)
         }
         try await admin("POST", own, [:])
         try await admin("PUT", boat, boatBefore.merging(["activePreset": "nautical-metric"]) { $1 })
@@ -411,59 +475,36 @@ final class AppTests: XCTestCase {
 
     /// Asks a server as its admin, and the second one unless told otherwise.
     @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: Any? = nil, on boat: Int = 1) async throws -> Any {
-        func ask(_ method: String, _ path: String, _ body: Any?, token: String? = nil) async throws -> Any {
-            var request = URLRequest(url: URL(string: servers[boat] + path)!)
-            request.httpMethod = method
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-            request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
-            let (data, answer) = try await URLSession.shared.data(for: request)
-            let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
-            if status != 200 { throw NSError(domain: "\(method) \(path)", code: status) }
-            // Some answers are only words.
-            return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
-        }
-        let login = try await ask("POST", "/signalk/v1/auth/login", ["username": "admin", "password": "admin"]) as? [String: Any]
-        return try await ask(method, path, body, token: login?["token"] as? String)
+        try await Boat(address: servers[boat]).admin(method, path, body)
     }
 
     @MainActor private func letAnyoneRead(_ canRead: Bool) async throws {
         let config = "/skServer/security/config"
         // It replaces all of them with what it is sent.
         let answer = try await admin("GET", config)
-        let settings = try XCTUnwrap(answer as? [String: Any])
+        nonisolated(unsafe) let settings = try XCTUnwrap(answer as? [String: Any])
+        let boat = Boat(address: servers[1])
         let before = try XCTUnwrap(settings["allow_readonly"] as? Bool)
         guard canRead != before else { return }
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("PUT", config, settings)
-        }
+        addTeardownBlock { try await boat.admin("PUT", config, settings) }
         _ = try await admin("PUT", config, settings.merging(["allow_readonly": canRead]) { $1 })
     }
 
     /// The requests the server had before the test, which are someone else's.
     @MainActor private var others: Set<String> = []
 
-    @MainActor private func requests() async throws -> [String] {
-        let answer = try await admin("GET", "/skServer/security/access/requests")
-        return try XCTUnwrap(answer as? [[String: Any]])
-            // Someone else can ask while the test runs, and only this device's own are the test's to answer.
-            .filter { ($0["accessDescription"] as? String)?.hasPrefix(UIDevice.current.name + " ") == true }
-            .compactMap { $0["accessIdentifier"] as? String }
-    }
+    @MainActor private func requests() async throws -> [String] { try await Boat(address: servers[1]).requests(from: UIDevice.current.name) }
 
     @MainActor private func noteRequests() async throws {
         others = Set(try await requests())
         // Stopping the wait leaves a request on the server.
-        addTeardownBlock { @MainActor in
-            try await self.denyRequests()
-        }
+        let (boat, device, others) = (Boat(address: servers[1]), UIDevice.current.name, others)
+        addTeardownBlock { try await boat.denyRequests(from: device, except: others) }
     }
 
     /// Taking a request back leaves it on the server, where a second one would stand beside it.
     @MainActor private func denyRequests() async throws {
-        for id in try await requests() where !others.contains(id) {
-            _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/denied", ["expiration": "1y", "permissions": "readwrite"])
-        }
+        try await Boat(address: servers[1]).denyRequests(from: UIDevice.current.name, except: others)
     }
 
     @MainActor private func answerRequest(_ answer: String) async throws {
@@ -472,9 +513,8 @@ final class AppTests: XCTestCase {
         let id = try XCTUnwrap(mine.first)
         _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/\(answer)", ["expiration": "1y", "permissions": "readwrite"])
         guard answer == "approved" else { return }
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("DELETE", "/skServer/security/devices/\(id)")
-        }
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("DELETE", "/skServer/security/devices/\(id)") }
     }
 
     /// Home has the boat's numbers among its apps, as someone arranged them on the web.
@@ -483,11 +523,12 @@ final class AppTests: XCTestCase {
         // What is there goes back afterwards, so it has to be readable first.
         let answer = try await admin("GET", kept)
         let saved = try XCTUnwrap(answer as? [String: Any])
-        let before = saved["home"] as? [String: Any] ?? [:]
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("POST", home, before)
+        nonisolated(unsafe) let before = saved["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            try await boat.admin("POST", home, before)
             // The low tank raised a notification.
-            try await self.report(["tanks.freshWater.0.currentLevel": 0.9], on: 1)
+            try await boat.report(["tanks.freshWater.0.currentLevel": 0.9])
         }
         _ = try await admin("POST", home, [:])
         let low: [String: Any] = ["upper": 0.2, "state": "warn", "message": "Water is low"]
@@ -1208,28 +1249,21 @@ final class AppTests: XCTestCase {
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
     }
 
+    /// What a test raised, which ends with it even when a check fails first.
+    @MainActor private var raised: Set<String> = []
+
     /// Has the boat raise something, or end it, as an add-on would.
     @MainActor private func raise(_ path: String, _ state: String, _ message: String, on boat: Int = 0) async throws {
-        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]], on: boat)
+        let server = Boat(address: servers[boat])
+        if state != "normal", raised.insert("\(boat) \(path)").inserted {
+            addTeardownBlock { try await server.raise(path, "normal", "") }
+        }
+        try await server.raise(path, state, message)
     }
 
     /// Has the boat report values, and what it knows about them.
     @MainActor private func report(_ values: [String: Any], meta: [String: Any] = [:], on boat: Int = 0) async throws {
-        var login = URLRequest(url: URL(string: servers[boat] + "/signalk/v1/auth/login")!)
-        login.httpMethod = "POST"
-        login.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        login.httpBody = try JSONSerialization.data(withJSONObject: ["username": "admin", "password": "admin"])
-        let answer = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: login).0) as? [String: Any]
-        var stream = URLRequest(url: URL(string: servers[boat].replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
-        stream.setValue("Bearer \(answer?["token"] as? String ?? "")", forHTTPHeaderField: "Authorization")
-        let socket = URLSession.shared.webSocketTask(with: stream)
-        socket.resume()
-        _ = try await socket.receive()
-        func pairs(_ fields: [String: Any]) -> [[String: Any]] { fields.map { ["path": $0.key, "value": $0.value] } }
-        let delta: [String: Any] = ["updates": [["meta": pairs(meta)], ["values": pairs(values)]]]
-        try await socket.send(.string(String(decoding: JSONSerialization.data(withJSONObject: delta), as: UTF8.self)))
-        try await Task.sleep(for: .seconds(1))
-        socket.cancel()
+        try await Boat(address: servers[boat]).report(values, meta: meta)
     }
 
     @MainActor func testAlarmFromTheBoat() async throws {
@@ -1333,7 +1367,8 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
         picture("5 Request", after: 1)
         app.buttons["Approve"].tap()
-        addTeardownBlock { @MainActor in try await self.admin("DELETE", "/skServer/security/devices/\(id)", on: 0) }
+        let boat = Boat(address: servers[0])
+        addTeardownBlock { try await boat.admin("DELETE", "/skServer/security/devices/\(id)") }
         see(app.navigationBars["Notifications"])
         XCTAssertTrue(app.staticTexts["\(tablet) wants access"].waitForNonExistence(timeout: 5 * patience), "Still asks")
 
