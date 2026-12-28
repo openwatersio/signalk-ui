@@ -52,17 +52,21 @@ const offer = async (page: Page) => {
 }
 const adding = (page: Page) => page.getByRole('dialog', { name: 'Add a dashboard' })
 const tiles = (page: Page, widget: string) => page.locator(`[data-widget="${widget}"]`)
-/** As 0.1 saved a page made from a preset. */
+/** As 0.1 saved a page made from a template. */
 const ELECTRICAL = { id: 'power', name: 'Electrical', icon: 'battery', preset: 'electrical', items: [] }
 
-test('offers the presets that have something to show, and makes an ordinary page from one', async ({ page }) => {
+test('offers the templates that have something to show, and makes an ordinary page from one', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])
   await report(page)
   await page.goto('./')
   await offer(page)
-  await expect(adding(page).getByRole('button', { name: /^Electrical.*4 found$/ })).toBeVisible()
-  await expect(adding(page).getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
-  await expect(adding(page).getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
+  const templates = adding(page).getByRole('region', { name: 'Templates' })
+  await expect(templates.getByRole('button', { name: /^Electrical.*4 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Empty dashboard/ })).toHaveCount(0)
+  await expect(templates.getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Underway/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Sailing/ })).toBeVisible()
   await adding(page)
     .getByRole('button', { name: /^Electrical/ })
     .click()
@@ -90,7 +94,18 @@ test('offers the presets that have something to show, and makes an ordinary page
   await expect(page).toHaveURL(/#\/data\/electrical\/batteries\/house\/capacity\/stateOfCharge$/)
 })
 
-test('renames a page made from a preset that was just added', async ({ page }) => {
+test('has no templates on a boat with nothing for them', async ({ page }) => {
+  await page.route('**/webapps', (route) => route.fulfill({ json: [] }))
+  await page.route('**/signalk/v1/api/vessels/self?*', (route) => route.fulfill({ json: {} }))
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await page.goto('./')
+  await offer(page)
+  await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
+  await expect(adding(page).getByRole('heading', { name: 'Templates' })).toHaveCount(0)
+  await expect(adding(page).getByRole('button', { name: / found$/ })).toHaveCount(0)
+})
+
+test('renames a page made from a template that was just added', async ({ page }) => {
   await page.goto('./')
   await offer(page)
   await adding(page)
@@ -127,7 +142,7 @@ test('doesn’t offer a page with nothing to show, and offers one again that was
   await expect(adding(page).getByRole('button', { name: /^Electrical.*1 found$/ })).toBeVisible()
 })
 
-test('shows a page saved by the name of its preset, and saves it as an ordinary one once Home is changed', async ({
+test('shows a page saved by the name of its template, and saves it as an ordinary one once Home is changed', async ({
   page
 }) => {
   const kip = { type: 'app', id: '@mxtommy/kip' }
@@ -163,7 +178,7 @@ test('shows a page saved by the name of its preset, and saves it as an ordinary 
   ])
 })
 
-test('keeps a page saved by the name of its preset as it was while others change', async ({ page }) => {
+test('keeps a page saved by the name of its template as it was while others change', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL }])
   await report(page, { electrical: { batteries: { house: { voltage: { value: 12.8, meta: { units: 'V' } } } } } })
   await page.goto('./')

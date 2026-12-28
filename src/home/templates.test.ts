@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { Item } from '@/data/model'
 import type { LayoutPage, WidgetItem } from './model'
 import { TYPES, typeOf } from '@/widgets/catalog'
-import { asOrdinary, changesOf, itemsFor, pagesToSave, presetOf, PRESETS, startPages, widgetsFor } from './presets'
+import {
+  asOrdinary,
+  changesOf,
+  itemsFor,
+  pagesToSave,
+  templateOf,
+  TEMPLATES,
+  startPages,
+  widgetsFor
+} from './templates'
 import { removePage } from './layout'
 import { PAGE_ICONS } from './PageIcon'
 
@@ -22,18 +31,18 @@ const BOAT = [
   item('environment.wind.speedApparent'),
   item('environment.wind.angleApparent')
 ]
-const electrical = presetOf('electrical')!
-const tanks = presetOf('tanks')!
-const underway = presetOf('underway')!
+const electrical = templateOf('electrical')!
+const tanks = templateOf('tanks')!
+const underway = templateOf('underway')!
 const founds = (widgets: WidgetItem[]) => widgets.map((each) => each.root ?? each.paths!.value!.path)
 const CHART = { id: 'chart', name: 'Chart', open: '/chart/' }
 
-describe('presets', () => {
+describe('templates', () => {
   it('each name a widget and an icon there is, and sizes the widget comes in', () => {
-    expect(new Set(PRESETS.map((preset) => preset.preset)).size).toBe(PRESETS.length)
-    for (const preset of PRESETS) {
-      expect(PAGE_ICONS).toHaveProperty(preset.icon)
-      for (const rule of preset.rules) {
+    expect(new Set(TEMPLATES.map((template) => template.id)).size).toBe(TEMPLATES.length)
+    for (const template of TEMPLATES) {
+      expect(PAGE_ICONS).toHaveProperty(template.icon)
+      for (const rule of template.rules) {
         const type = typeOf(rule.widget)!
         expect(TYPES).toContain(type)
         if (rule.size) expect(type.sizes).toContain(rule.size)
@@ -54,11 +63,11 @@ describe('presets', () => {
     expect(found[0]).toMatchObject({ widget: 'battery', size: '2x1', root: 'electrical.batteries.house' })
     // Each kind is drawn by a widget of its own kind, which is what names it.
     expect(found[3]!.widget).toBe('alternator')
-    expect(widgetsFor(presetOf('engines')!, BOAT)).toEqual([])
+    expect(widgetsFor(templateOf('engines')!, BOAT)).toEqual([])
   })
 
-  it('finds values in the order the preset names them', () => {
-    expect(founds(widgetsFor(presetOf('sailing')!, BOAT))).toEqual([
+  it('finds values in the order the template names them', () => {
+    expect(founds(widgetsFor(templateOf('sailing')!, BOAT))).toEqual([
       'environment.wind.angleApparent',
       'environment.wind.speedApparent',
       'navigation.speedOverGround'
@@ -84,7 +93,7 @@ describe('presets', () => {
     expect(frame).toEqual({ type: 'frame', id: expect.stringMatching(/^[0-9a-f]{12}$/), app: 'chart' })
     expect(speed).toMatchObject({ type: 'widget', widget: 'number', size: '2x1' })
     expect(rest).toHaveLength(1)
-    // The same preset can be added twice.
+    // The same template can be added twice.
     const all = [...itemsFor(tanks, BOAT), ...itemsFor(tanks, BOAT)]
     expect(new Set(all.map(({ id }) => id)).size).toBe(6)
     // Without a chart app there are only the widgets, and a chart is something to show on a boat that reports nothing.
@@ -109,7 +118,7 @@ describe('a Home nobody has arranged', () => {
   })
 })
 
-describe('a page saved by the name of its preset', () => {
+describe('a page saved by the name of its template', () => {
   const kip = { type: 'app' as const, id: '@mxtommy/kip' }
   const widgets = (page: LayoutPage) => asOrdinary(page, BOAT).items as WidgetItem[]
 
@@ -127,7 +136,7 @@ describe('a page saved by the name of its preset', () => {
     expect(asOrdinary(page, BOAT)).toEqual(own)
   })
 
-  it('shares no widget with an ordinary page made from the same preset', () => {
+  it('shares no widget with an ordinary page made from the same template', () => {
     const ordinary = startPages(BOAT).find(({ name }) => name === 'Tanks')!
     const old = asOrdinary({ id: 'x1', items: [], preset: 'tanks' }, BOAT)
     expect(new Set([...ordinary.items, ...old.items].map(({ id }) => id)).size).toBe(6)
@@ -171,7 +180,7 @@ describe('a page saved by the name of its preset', () => {
   it('is read without trusting its shape', () => {
     const page = { items: [], hidden: 'all', order: [3, 'tanks.fuel.0'], sizes: [] }
     expect(changesOf(page)).toEqual({ hidden: new Set(), order: ['tanks.fuel.0'], sizes: {} })
-    expect(presetOf(3)).toBeUndefined()
+    expect(templateOf(3)).toBeUndefined()
     const later = { items: [kip], preset: 'later-version' }
     expect(asOrdinary(later, BOAT)).toBe(later)
   })

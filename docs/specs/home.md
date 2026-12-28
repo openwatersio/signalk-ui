@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, presets and ten kinds of widget are built. [Presets](#presets) says how they differ from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, templates and ten kinds of widget are built. [Templates](#templates) says how they differ from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -17,7 +17,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 | **1. Apps** | An icon for every installed app, in place of the stock Webapps page |
 | **2. Arrange and launch** | Editing and moving the apps, and a launcher that searches and browses every installed app |
 | **3. Widgets** | Tiles that show and control the boat's data, beside the apps |
-| **4. Dashboards** | Several dashboards, each arranged freely on a grid, with apps shown in place beside widgets, and presets to start from |
+| **4. Dashboards** | Several dashboards, each arranged freely on a grid, with apps shown in place beside widgets, and templates to start from |
 | **Later** | An arrangement for each device, and choosing what opens first |
 
 ## What the server gives us
@@ -230,7 +230,7 @@ A layout is a set of dashboards. Everyone starts with one, and every screen they
 
 - **A layout has a name,** such as Helm or Mast. A person can have several, and any screen they sign in on can show any of them.
 - **The screen remembers which one it shows.** Changing it there changes nothing on another screen. Two screens that show the same layout both follow a change to it.
-- **A new layout starts as a copy** of the one showing, or from the [presets](#presets). They have nothing to do with each other after that.
+- **A new layout starts as a copy** of the one showing, or from the [templates](#templates). They have nothing to do with each other after that.
 - **They are made and chosen in the dashboard's menu,** under "Layout". Nobody sees more than that until they want a second one.
 - **An admin can save one for everyone,** by name. A screen where nobody is signed in can show any of the boat's layouts, so a display at the mast needs no account of its own.
 - **The address can name one,** as `?layout=` and its id, beside `?page=`. A display that opens on a fixed address then always shows the same thing, whatever was chosen on it. An address for a layout that is gone shows the usual one and says so.
@@ -327,11 +327,11 @@ Each dashboard has its own spacing, chosen in its "…" menu while editing. The 
 - **An app that runs isn't started over** when the spacing changes.
 - **On a phone held upright** a pane reaches the edges of the screen at every spacing, and the widgets in the panel over it follow the dashboard's.
 
-## Presets
+## Templates
 
-A preset makes a dashboard. It is code that looks at what the boat reports, picks widgets and frames, and places them. What it makes is an ordinary dashboard, saved like any other, and people are expected to change it.
+A template makes a dashboard. It is code that looks at what the boat reports, picks widgets and frames, and places them. What it makes is an ordinary dashboard, saved like any other, and people are expected to change it.
 
-| Preset | Makes |
+| Template | Makes |
 | --- | --- |
 | **Home** | Speed, course, wind and depth, and the boat's apps |
 | **Underway** | A chart over two thirds, with speed, depth, wind and course beside it |
@@ -343,14 +343,14 @@ A preset makes a dashboard. It is code that looks at what the boat reports, pick
 - **Dashboards are there from the start.** A new Home has Home and Underway, and Electrical, Tanks and Engines on a boat that reports them. Nobody has to add them.
 - **Until someone changes one, they are made afresh each time they open,** so they suit what the boat has by then. The first change saves every dashboard as it stands.
 - **After that a dashboard is the person's own,** and nothing changes it for them. A battery fitted next month is added by hand, or by adding Electrical again.
-- **"Add a dashboard" offers an empty one and every preset with something to show,** each drawn as it would look on this boat.
+- **"Add a dashboard" offers an empty one, then under "Templates" every template with something to show,** each drawn as it would look on this boat.
 - **Underway's chart** is the installed chart app that was used last, and Freeboard-SK, which comes with the server, when none has been.
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a dashboard holds** goes on a second.
 
-What is built differs in four ways. Adding a dashboard gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
+What is built differs in six ways. Home comes with the first dashboard and isn't offered again. Electrical has nothing for an inverter, which has no widget. Adding a dashboard gives each template's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the template's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
-Versions 0.1 and 0.2 saved a dashboard made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
+Versions 0.1 and 0.2 saved a dashboard made from a template by the template's id in a field called `preset`, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
 ## Later
 
@@ -358,7 +358,7 @@ In the order they'd likely be built:
 
 1. **Equipment fitted later.** Offering it on the dashboard it belongs to ("New battery found. Add it?"), or a [group that repeats a widget](widgets.md#later) for each device it finds.
 2. **Changing another screen's dashboard,** such as the mast display's from the cockpit. Each screen's [name](#this-screen) is what it would be picked by.
-3. **More presets,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/05-marine-displays.md).
+3. **More templates,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/05-marine-displays.md).
 4. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
 5. **A dashboard that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a dashboard say which path and value bring it up.
 
@@ -369,7 +369,7 @@ In the order they'd likely be built:
 | Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
 | Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
-| Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
+| Whether a plugin can ship a template | Not yet. A template is code, and plugins ship data |
 | A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |
 | Chart plotters with old browsers, such as Navico's | Not planned. They can't run the current build |

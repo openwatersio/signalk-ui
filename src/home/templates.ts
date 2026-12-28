@@ -15,7 +15,7 @@ import { devicesOf } from '@/widgets/slots'
 import { NEW_SPACING } from './spacing'
 
 /**
- * One rule of a preset: where to look, and which widget to make for what is found. With `slot`, each path
+ * One rule of a template: where to look, and which widget to make for what is found. With `slot`, each path
  * found fills that slot of a widget. Without, each is a device, and the widget's slots are the paths under it.
  */
 export interface Rule {
@@ -33,8 +33,8 @@ export interface Rule {
  * A template for a page: it looks at what the boat reports and makes a widget for everything it finds. The page it makes
  * is an ordinary one. See docs/specs/home.md.
  */
-export interface Preset {
-  preset: string
+export interface Template {
+  id: string
   name: string
   icon: string
   /** What it shows, where pages are chosen from. */
@@ -46,9 +46,9 @@ export interface Preset {
   rules: Rule[]
 }
 
-export const PRESETS: Preset[] = [
+export const TEMPLATES: Template[] = [
   {
-    preset: 'underway',
+    id: 'underway',
     isThereAtFirst: true,
     name: 'Underway',
     icon: 'sailboat',
@@ -64,7 +64,7 @@ export const PRESETS: Preset[] = [
     ]
   },
   {
-    preset: 'electrical',
+    id: 'electrical',
     isThereAtFirst: true,
     name: 'Electrical',
     icon: 'battery',
@@ -77,7 +77,7 @@ export const PRESETS: Preset[] = [
     ]
   },
   {
-    preset: 'tanks',
+    id: 'tanks',
     isThereAtFirst: true,
     name: 'Tanks',
     icon: 'droplet',
@@ -94,7 +94,7 @@ export const PRESETS: Preset[] = [
     ]
   },
   {
-    preset: 'engines',
+    id: 'engines',
     isThereAtFirst: true,
     name: 'Engines',
     icon: 'engine',
@@ -102,7 +102,7 @@ export const PRESETS: Preset[] = [
     rules: [{ each: 'propulsion.*', widget: 'engine', size: '2x2' }]
   },
   {
-    preset: 'sailing',
+    id: 'sailing',
     name: 'Sailing',
     icon: 'wind',
     description: 'Wind, speed, heading and depth.',
@@ -139,14 +139,14 @@ export const PRESETS: Preset[] = [
   }
 ]
 
-export const presetOf = (id: unknown) => PRESETS.find((preset) => preset.preset === id)
+export const templateOf = (id: unknown) => TEMPLATES.find((template) => template.id === id)
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((each): each is string => typeof each === 'string') : []
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
-/** What someone changed on a page saved by the name of its preset, where it holds what it should. */
+/** What someone changed on a page saved by the name of its template, where it holds what it should. */
 export function changesOf(page: LayoutPage) {
   const sizes = isRecord(page.sizes) ? page.sizes : {}
   return { hidden: new Set(strings(page.hidden)), order: strings(page.order), sizes }
@@ -169,9 +169,9 @@ function findFor(rule: Rule, items: readonly Item[]): { found: string; paths: st
   })
 }
 
-/** The widgets a preset makes on this boat, in its order. A page saved by its preset's name has changes of its own to it. */
+/** The widgets a template makes on this boat, in its order. A page saved by its template's name has changes of its own to it. */
 export function widgetsFor(
-  { preset, rules }: Preset,
+  { id, rules }: Template,
   items: readonly Item[],
   page: LayoutPage = { items: [] }
 ): WidgetItem[] {
@@ -190,7 +190,7 @@ export function widgetsFor(
         .map(({ found }): WidgetItem => ({
           type: 'widget',
           // Known by where it was found, so it is the same widget each time this is worked out.
-          id: `${preset}:${found}`,
+          id: `${id}:${found}`,
           widget: rule.widget,
           // A size is kept only if the widget still comes in it.
           size: typeOf(rule.widget)?.sizes.includes(sizes[found] as Size) ? (sizes[found] as Size) : rule.size,
@@ -200,21 +200,21 @@ export function widgetsFor(
   })
 }
 
-/** What a page made from a preset has on it on this boat, every item with an id of its own. */
-export const itemsFor = (preset: Preset, items: readonly Item[], chart?: App): LayoutItem[] => [
-  ...(preset.hasChart && chart ? [{ type: 'frame' as const, id: newId(), app: chart.id }] : []),
-  ...widgetsFor(preset, items).map((widget) => ({ ...widget, id: newId() }))
+/** What a page made from a template has on it on this boat, every item with an id of its own. */
+export const itemsFor = (template: Template, items: readonly Item[], chart?: App): LayoutItem[] => [
+  ...(template.hasChart && chart ? [{ type: 'frame' as const, id: newId(), app: chart.id }] : []),
+  ...widgetsFor(template, items).map((widget) => ({ ...widget, id: newId() }))
 ]
 
 /**
- * A page saved by its preset's name, as the ordinary page it stands for on this boat: what the preset finds, then what
+ * A page saved by its template's name, as the ordinary page it stands for on this boat: what the template finds, then what
  * was added to it. Any other page is already one.
  */
 export function asOrdinary(page: LayoutPage, items: readonly Item[], pageId = page.id): LayoutPage {
-  const found = presetOf(page.preset)
+  const found = templateOf(page.preset)
   if (!found) return page
   const { preset: _, hidden: __, order: ___, sizes: ____, ...rest } = page
-  // Named for the page as well, since a page made from the same preset can have the same widgets.
+  // Named for the page as well, since a page made from the same template can have the same widgets.
   const widgets = widgetsFor(found, items, page).map((widget) => ({
     ...widget,
     id: `${pageId}:${widget.id}`
@@ -248,14 +248,14 @@ export function pagesToSave(next: LayoutPage[], from: LayoutPage[], saved: Layou
 
 /** The pages a Home nobody has arranged has after its first, from what the boat has now. */
 export function startPages(items: readonly Item[], chart?: App): LayoutPage[] {
-  return PRESETS.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((preset) => {
+  return TEMPLATES.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((template) => {
     const made: LayoutItem[] = [
-      // Known by its preset, so it is the same frame each time this is worked out, and its app keeps running.
-      ...(preset.hasChart && chart ? [{ type: 'frame' as const, id: `${preset.preset}:chart`, app: chart.id }] : []),
-      ...widgetsFor(preset, items)
+      // Known by its template, so it is the same frame each time this is worked out, and its app keeps running.
+      ...(template.hasChart && chart ? [{ type: 'frame' as const, id: `${template.id}:chart`, app: chart.id }] : []),
+      ...widgetsFor(template, items)
     ]
     return made.length
-      ? [{ id: preset.preset, name: preset.name, icon: preset.icon, spacing: NEW_SPACING, items: made }]
+      ? [{ id: template.id, name: template.name, icon: template.icon, spacing: NEW_SPACING, items: made }]
       : []
   })
 }
