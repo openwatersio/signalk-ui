@@ -645,6 +645,30 @@ public final class Session: Identifiable {
         _ = try await reachable().data("/signalk/v2/api/notifications/\(id.asPathPart)/\(answer.rawValue)", method: "POST")
     }
 
+    // MARK: - Changing the boat
+
+    /// Writes one of the boat's own values, and comes back when whatever takes the write says it is done. Signal K answers at once
+    /// where it can, and otherwise with an address to ask, less and less often. No source is named: Signal K knows whatever takes
+    /// a write by a name of its own, which the source of a reading doesn't give.
+    public func put(_ value: JSON, at path: String) async throws {
+        let link = try reachable()
+        // The server takes the address as it is written, so nothing is escaped that can do without.
+        let address = path.replacing(".", with: "/").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        var reply = try await link.json("/signalk/v1/api/vessels/self/\(address)", method: "PUT", body: .object(["value": value]))
+        var wait = 1
+        while reply["state"]?.string == "PENDING", let href = reply["href"]?.string, href.hasPrefix("/") {
+            try await Task.sleep(for: .seconds(wait))
+            wait = min(2 * wait, 15)
+            reply = try await link.json(href)
+        }
+        // Anything else came from something in between, and says nothing of the write.
+        guard reply["state"]?.string == "COMPLETED", let status = reply["statusCode"]?.number.flatMap({ Int(exactly: $0) }) else {
+            throw ServerError(status: nil, message: "The server answered with something else.")
+        }
+        // Whatever took the write doesn't always say why it failed.
+        if status >= 400 { throw ServerError(status: status, message: reply["message"]?.string ?? "") }
+    }
+
     /// Whether this device hears of requests for access at all.
     public var answersRequests: Bool { access.map { $0.isAdmin && !$0.isOpen } ?? false }
 

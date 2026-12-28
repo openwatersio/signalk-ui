@@ -34,6 +34,37 @@ private func admin(_ index: Int = 0) async throws -> Connection {
 }
 
 @MainActor @Suite(.serialized, .enabled(if: Live.addresses.count == 2)) struct SessionTests {
+    @Test func writesToTheBoat() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.answer("/nothing", with: "{}")
+        let arrival = try await reach([way.address])
+        let session = Session(SavedServer(name: "Boat", arrival: arrival), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+
+        let pump = "/signalk/v1/api/vessels/self/electrical/switches/bilge-pump/state"
+        func put() async throws { try await session.put(.bool(true), at: "electrical.switches.bilge-pump.state") }
+        // Nothing on the test server takes it, and the server says so.
+        let refusal = await #expect(throws: ServerError.self) { try await put() }
+        #expect(refusal?.message == "PUT not supported for electrical.switches.bilge-pump.state")
+        way.answer(pump, with: #"{"state": "COMPLETED", "statusCode": 200}"#)
+        try await put()
+        #expect(way.asked.contains("PUT \(pump)"))
+        // One that takes its time is asked about until it is over.
+        way.answer(pump, with: #"{"state": "PENDING", "statusCode": 202, "href": "/signalk/v1/requests/1"}"#, status: 202)
+        way.answer("/signalk/v1/requests/1", with: #"{"state": "COMPLETED", "statusCode": 502, "message": "The relay did not answer"}"#)
+        await #expect(throws: ServerError(status: 502, message: "The relay did not answer")) { try await put() }
+        #expect(way.asked.contains("GET /signalk/v1/requests/1"))
+        for answer in [#"{"hello": true}"#, #"{"state": "COMPLETED", "statusCode": 1e20}"#] {
+            way.answer(pump, with: answer)
+            await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) { try await put() }
+        }
+        session.stop()
+    }
+
     @Test func signsInAndReadsTheBoat() async throws {
         let session = try await session()
         session.start()
