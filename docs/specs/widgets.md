@@ -388,7 +388,7 @@ What is made is a definition in the format above. A battery built by hand is the
 - **Paths are relative to the boat itself,** with no `self.` in front.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
 - **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves the value in its usual color with no mark, whatever zone it is in.
-- **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
+- **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. When none does, the short one is cut at the end. A device's name is cut before its last word instead, where that word fits and isn't the kind of device. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
 - **One whose definition is missing** keeps everything it has and shows a placeholder naming it. Nothing is dropped on save.
 
 ## From a plugin

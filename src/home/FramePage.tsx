@@ -86,8 +86,6 @@ interface FramePageProps {
   summary: WidgetItem[]
   context: Context
   isEditing: boolean
-  /** What stays under the panel, open or closed, and under frames with nothing beside it. */
-  foot?: ReactNode
   /** Everything but the frames. */
   children?: ReactNode
 }
@@ -169,7 +167,6 @@ export function FramePage({
   summary,
   context,
   isEditing,
-  foot,
   children
 }: FramePageProps) {
   const isPanel = arrangement === 'panel'
@@ -227,7 +224,7 @@ export function FramePage({
           !isPlaced &&
           !!children &&
           (isPanel ? (
-            <Panel over={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
+            <Panel over={box} summary={summary} context={context} isEditing={isEditing}>
               {children}
             </Panel>
           ) : (
@@ -236,7 +233,6 @@ export function FramePage({
             </div>
           ))}
       </div>
-      {isShown && (isPlaced || !children) && <div className="flex flex-none flex-col items-center">{foot}</div>}
     </div>
   )
 }

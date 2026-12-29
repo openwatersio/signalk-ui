@@ -30,7 +30,10 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   const html = page.locator('html')
   // Until someone chooses, a photo to suit the conditions, with a way on to the next.
   await expect(html).toHaveAttribute('data-photo', '')
-  await expect(page.getByRole('button', { name: 'Next photo' })).toBeVisible()
+  await expect(page.getByText('Photo by').getByRole('link')).toHaveAttribute('href', /pexels\.com\/photo/)
+  const first = (await backdrop(page).getAttribute('src'))!
+  await page.getByRole('button', { name: 'Next photo' }).click()
+  await expect(backdrop(page)).not.toHaveAttribute('src', first)
 
   const settings = await open(page)
   await expect(settings.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
