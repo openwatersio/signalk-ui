@@ -12,6 +12,8 @@ import {
 } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
+import { COLUMNS, ROWS, type Place } from './places'
+import { cut, share } from './share'
 import { NEW_SPACING } from './spacing'
 
 /**
@@ -39,12 +41,27 @@ export interface Template {
   icon: string
   /** What it shows, where pages are chosen from. */
   description: string
-  /** Whether the page has a chart, in a frame, when the boat has a chart app. */
-  hasChart?: boolean
   /** Whether a new Home has the page, without anyone adding it. */
   isThereAtFirst?: boolean
-  rules: Rule[]
+  /** What is on it, and how it shares the dashboard on a screen that shows places. */
+  body: Part
 }
+
+/**
+ * A part of a dashboard, in the words of a widget's own body. A stack shares its room among its children by their `grow`.
+ * What the boat has nothing for takes no room, so the others get it. The widgets that rules find share theirs evenly, and
+ * are all of one size.
+ */
+export type Part = { grow?: number } & (
+  { is: 'stack'; direction: 'row' | 'column'; children: Part[] } | { is: 'chart' } | { is: 'widgets'; rules: Rule[] }
+)
+
+/** The parts that aren't stacks, in order. */
+const partsOf = (part: Part): Exclude<Part, { is: 'stack' }>[] =>
+  part.is === 'stack' ? part.children.flatMap(partsOf) : [part]
+export const rulesOf = ({ body }: Template) =>
+  partsOf(body).flatMap((part) => (part.is === 'widgets' ? part.rules : []))
+const canHaveChart = ({ body }: Template) => partsOf(body).some((part) => part.is === 'chart')
 
 export const TEMPLATES: Template[] = [
   {
@@ -53,15 +70,24 @@ export const TEMPLATES: Template[] = [
     name: 'Underway',
     icon: 'sailboat',
     description: 'A chart, with speed, depth, wind and course beside it.',
-    hasChart: true,
-    rules: [
-      {
-        each: [ESSENTIALS.speed, ESSENTIALS.depth, ESSENTIALS.wind, ESSENTIALS.course],
-        widget: 'number',
-        size: '2x1',
-        slot: 'value'
-      }
-    ]
+    body: {
+      is: 'stack',
+      direction: 'row',
+      children: [
+        { is: 'chart', grow: 2 },
+        {
+          is: 'widgets',
+          rules: [
+            {
+              each: [ESSENTIALS.speed, ESSENTIALS.depth, ESSENTIALS.wind, ESSENTIALS.course],
+              widget: 'number',
+              size: '2x1',
+              slot: 'value'
+            }
+          ]
+        }
+      ]
+    }
   },
   {
     id: 'electrical',
@@ -69,12 +95,15 @@ export const TEMPLATES: Template[] = [
     name: 'Electrical',
     icon: 'battery',
     description: 'Every battery, solar charger, charger and alternator on board.',
-    rules: [
-      { each: 'electrical.batteries.*', widget: 'battery', size: '2x1' },
-      { each: 'electrical.solar.*', widget: 'solar-charger', size: '2x1' },
-      { each: 'electrical.chargers.*', widget: 'charger', size: '2x1' },
-      { each: 'electrical.alternators.*', widget: 'alternator', size: '2x1' }
-    ]
+    body: {
+      is: 'widgets',
+      rules: [
+        { each: 'electrical.batteries.*', widget: 'battery', size: '2x1' },
+        { each: 'electrical.solar.*', widget: 'solar-charger', size: '2x1' },
+        { each: 'electrical.chargers.*', widget: 'charger', size: '2x1' },
+        { each: 'electrical.alternators.*', widget: 'alternator', size: '2x1' }
+      ]
+    }
   },
   {
     id: 'tanks',
@@ -82,16 +111,19 @@ export const TEMPLATES: Template[] = [
     name: 'Tanks',
     icon: 'droplet',
     description: 'How full each tank is, by what it holds.',
-    rules: [
-      { each: 'tanks.fuel.*', widget: 'tank', size: '1x2' },
-      { each: 'tanks.freshWater.*', widget: 'tank', size: '1x2' },
-      { each: ['tanks.wasteWater.*', 'tanks.blackWater.*'], widget: 'tank', size: '1x2' },
-      {
-        each: ['tanks.liveWell.*', 'tanks.lubrication.*', 'tanks.gas.*', 'tanks.ballast.*', 'tanks.baitWell.*'],
-        widget: 'tank',
-        size: '1x2'
-      }
-    ]
+    body: {
+      is: 'widgets',
+      rules: [
+        { each: 'tanks.fuel.*', widget: 'tank', size: '1x2' },
+        { each: 'tanks.freshWater.*', widget: 'tank', size: '1x2' },
+        { each: ['tanks.wasteWater.*', 'tanks.blackWater.*'], widget: 'tank', size: '1x2' },
+        {
+          each: ['tanks.liveWell.*', 'tanks.lubrication.*', 'tanks.gas.*', 'tanks.ballast.*', 'tanks.baitWell.*'],
+          widget: 'tank',
+          size: '1x2'
+        }
+      ]
+    }
   },
   {
     id: 'engines',
@@ -99,43 +131,66 @@ export const TEMPLATES: Template[] = [
     name: 'Engines',
     icon: 'engine',
     description: 'Revolutions, temperature and oil pressure for each engine.',
-    rules: [{ each: 'propulsion.*', widget: 'engine', size: '2x2' }]
+    body: { is: 'widgets', rules: [{ each: 'propulsion.*', widget: 'engine', size: '2x2' }] }
   },
   {
     id: 'sailing',
     name: 'Sailing',
     icon: 'wind',
     description: 'Wind, speed, heading and depth.',
-    rules: [
-      {
-        each: [
-          'environment.wind.angleApparent',
-          'environment.wind.speedApparent',
-          'environment.wind.angleTrueWater',
-          'environment.wind.speedTrue',
-          'environment.wind.directionTrue'
-        ],
-        widget: 'number',
-        slot: 'value'
-      },
-      {
-        each: [
-          'navigation.speedOverGround',
-          'navigation.speedThroughWater',
-          'navigation.courseOverGroundTrue',
-          'navigation.headingTrue',
-          'navigation.headingMagnetic',
-          'performance.velocityMadeGood'
-        ],
-        widget: 'number',
-        slot: 'value'
-      },
-      {
-        each: ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface'],
-        widget: 'number',
-        slot: 'value'
-      }
-    ]
+    body: {
+      is: 'stack',
+      direction: 'column',
+      children: [
+        {
+          is: 'widgets',
+          rules: [
+            {
+              each: [
+                'environment.wind.angleApparent',
+                'environment.wind.speedApparent',
+                'environment.wind.angleTrueWater',
+                'environment.wind.speedTrue',
+                'environment.wind.directionTrue'
+              ],
+              widget: 'number',
+              slot: 'value'
+            }
+          ]
+        },
+        {
+          is: 'widgets',
+          rules: [
+            {
+              each: [
+                'navigation.speedOverGround',
+                'navigation.speedThroughWater',
+                'navigation.courseOverGroundTrue',
+                'navigation.headingTrue',
+                'navigation.headingMagnetic',
+                'performance.velocityMadeGood'
+              ],
+              widget: 'number',
+              slot: 'value'
+            }
+          ]
+        },
+        {
+          is: 'widgets',
+          rules: [
+            {
+              each: [
+                'environment.depth.belowTransducer',
+                'environment.depth.belowKeel',
+                'environment.depth.belowSurface'
+              ],
+              widget: 'number',
+              slot: 'value'
+            }
+          ]
+        }
+      ]
+    }
   }
 ]
 
@@ -169,19 +224,22 @@ function findFor(rule: Rule, items: readonly Item[]): { found: string; paths: st
   })
 }
 
-/** The widgets a template makes on this boat, in its order. A page saved by its template's name has changes of its own to it. */
-export function widgetsFor(
-  { id, rules }: Template,
+/** The widgets each rule of a template makes on this boat. A page saved by its template's name has changes of its own to them. */
+function foundBy(
+  template: Template,
   items: readonly Item[],
   page: LayoutPage = { items: [] }
-): WidgetItem[] {
+): Map<Rule, WidgetItem[]> {
+  const { id } = template
   const { hidden, order, sizes } = changesOf(page)
   const place = (found: string) => (order.includes(found) ? order.indexOf(found) : order.length)
   const taken = new Set<string>()
-  return rules.flatMap((rule) => {
+  const made = new Map<Rule, WidgetItem[]>()
+  for (const rule of rulesOf(template)) {
     // Something two rules both find is shown by the first.
     const all = findFor(rule, items).filter(({ found }) => !taken.has(found) && !!taken.add(found))
-    return (
+    made.set(
+      rule,
       all
         // Hidden at one path it stays hidden, whichever of its paths it is found at now.
         .filter(({ paths }) => !paths.some((path) => hidden.has(path)))
@@ -197,14 +255,74 @@ export function widgetsFor(
           ...(rule.slot ? { paths: { [rule.slot]: { path: found } } } : { root: found })
         }))
     )
-  })
+  }
+  return made
 }
 
-/** What a page made from a template has on it on this boat, every item with an id of its own. */
-export const itemsFor = (template: Template, items: readonly Item[], chart?: App): LayoutItem[] => [
-  ...(template.hasChart && chart ? [{ type: 'frame' as const, id: newId(), app: chart.id }] : []),
-  ...widgetsFor(template, items).map((widget) => ({ ...widget, id: newId() }))
-]
+/** The widgets a template makes on this boat, in its order and without places. */
+export const widgetsFor = (template: Template, items: readonly Item[], page?: LayoutPage): WidgetItem[] =>
+  [...foundBy(template, items, page).values()].flat()
+
+const ORDER = new Intl.Collator('en', { numeric: true })
+
+/**
+ * Everything a template makes on this boat, each in its place, a dashboard at a time: what one doesn't hold goes on the
+ * next. Each is known by where it was found, so it is the same each time this is worked out.
+ */
+export function dashboardsFor(template: Template, items: readonly Item[], chart?: App): LayoutItem[][] {
+  const left = foundBy(template, items)
+  // Devices come in the order they were first heard, which another start of the server changes. A rule's own order stays.
+  for (const [rule, widgets] of left) {
+    if (rule.slot) continue
+    const kinds = [rule.each].flat(2).map((each) => each.slice(0, each.indexOf('*')))
+    const kindOf = ({ root = '' }: WidgetItem) => kinds.findIndex((kind) => root.startsWith(kind))
+    const inOrder = (a: WidgetItem, b: WidgetItem) => kindOf(a) - kindOf(b) || ORDER.compare(a.root ?? '', b.root ?? '')
+    left.set(rule, widgets.toSorted(inOrder))
+  }
+  let hasChart = !!chart && canHaveChart(template)
+  const has = (part: Part): boolean =>
+    part.is === 'stack'
+      ? part.children.some(has)
+      : part.is === 'chart'
+        ? hasChart
+        : part.rules.some((rule) => left.get(rule)!.length)
+  const fill = (part: Part, place: Place): LayoutItem[] => {
+    if (part.is === 'stack') {
+      const children = part.children.filter(has)
+      const shares = children.map(({ grow = 1 }) => grow)
+      const [column, row, width, height] = place
+      return part.direction === 'row'
+        ? cut(column, width, shares).flatMap(([start, length], at) => fill(children[at]!, [start, row, length, height]))
+        : cut(row, height, shares).flatMap(([start, length], at) => fill(children[at]!, [column, start, width, length]))
+    }
+    if (part.is === 'chart') return [{ type: 'frame', id: `${template.id}:chart`, app: chart!.id, place: [...place] }]
+    const widgets = part.rules.flatMap((rule) => left.get(rule)!)
+    const { size = '1x1' } = part.rules[0]!
+    const each = widgets.map(({ widget }) => typeOf(widget)?.sizes ?? [])
+    const sizes = (each[0] ?? []).filter((one) => each.every((its) => its.includes(one)))
+    const places = share(widgets.length, size, sizes, place)
+    const placed = widgets.slice(0, places.length).map((widget, at) => ({ ...widget, place: [...places[at]!] }))
+    const ids = new Set(placed.map(({ id }) => id))
+    for (const rule of part.rules)
+      left.set(
+        rule,
+        left.get(rule)!.filter(({ id }) => !ids.has(id))
+      )
+    return placed
+  }
+  const made: LayoutItem[][] = []
+  while (has(template.body)) {
+    const next = fill(template.body, [0, 0, COLUMNS, ROWS])
+    // Nothing that is left fits a whole dashboard.
+    if (!next.length) break
+    made.push(next)
+    hasChart = false
+  }
+  return made
+}
+
+/** What a template made, with ids of its own, to be added beside others made from the same one. */
+export const withNewIds = (items: LayoutItem[]): LayoutItem[] => items.map((item) => ({ ...item, id: newId() }))
 
 /**
  * A page saved by its template's name, as the ordinary page it stands for on this boat: what the template finds, then what
@@ -247,15 +365,14 @@ export function pagesToSave(next: LayoutPage[], from: LayoutPage[], saved: Layou
 }
 
 /** The pages a Home nobody has arranged has after its first, from what the boat has now. */
-export function startPages(items: readonly Item[], chart?: App): LayoutPage[] {
-  return TEMPLATES.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((template) => {
-    const made: LayoutItem[] = [
-      // Known by its template, so it is the same frame each time this is worked out, and its app keeps running.
-      ...(template.hasChart && chart ? [{ type: 'frame' as const, id: `${template.id}:chart`, app: chart.id }] : []),
-      ...widgetsFor(template, items)
-    ]
-    return made.length
-      ? [{ id: template.id, name: template.name, icon: template.icon, spacing: NEW_SPACING, items: made }]
-      : []
-  })
-}
+export const startPages = (items: readonly Item[], chart?: App): LayoutPage[] =>
+  TEMPLATES.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((template) =>
+    dashboardsFor(template, items, chart).map((made, index) => ({
+      // One that takes what the first doesn't hold is called by where it is, as after any dashboard that is full.
+      ...(index
+        ? { id: `${template.id}-${index + 1}` }
+        : { id: template.id, name: template.name, icon: template.icon }),
+      spacing: NEW_SPACING,
+      items: made
+    }))
+  )

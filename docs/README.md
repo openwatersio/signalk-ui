@@ -47,3 +47,4 @@
 - [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
 - [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps
 - [Widget layouts](research/14-widget-layouts.md): how a widget could be put together from parts, with a compass as the first one built that way
+- [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
