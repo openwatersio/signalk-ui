@@ -489,7 +489,7 @@ A plugin ships the same JSON, whichever way its definitions reach the host. The 
 | **Screen reader** | The SVG is hidden, and the text is read | The same. A SwiftUI [`Canvas`](https://developer.apple.com/documentation/swiftui/canvas) "doesn't offer interactivity or accessibility for individual elements" | The same |
 | **A phone's home screen** | | `Path`, `ZStack` and `Canvas` are all [allowed in a widget](https://developer.apple.com/documentation/widgetkit/swiftui-views). Rings are the accent group | Glance has the limits of `RemoteViews`, so the circle is drawn to an image first (**inference**) |
 
-- **Text stays text on every host,** so it follows the person's text size and Barlow's tabular digits.
+- **Text stays text on every host,** so it follows the person's text size and Roboto Flex's tabular digits.
 - **The numbers in [section 4](#4-the-layouts) and [section 5](#5-the-stacked-layout-in-detail) go in one data file** in the contract, for all three hosts to read: how many of each slot fit at each size, and the widths of the rings. Written three times, they would drift apart.
 
 ### Contract cases
@@ -589,7 +589,7 @@ Steps 6, 7 and 8 don't depend on each other. If the native pull requests take lo
 
 ## 12. Not verified
 
-- **Nothing was drawn by a real host.** The counts at each size, the widths of rings and the sizes of numbers are worked out from the grid and the width of Barlow's digits. They need a trial on a phone, in sunlight and at night.
+- **Nothing was drawn by a real host.** The counts at each size, the widths of rings and the sizes of numbers are worked out from the grid and the width of Barlow's digits, and widgets are set in Roboto Flex. They need a trial on a phone, in sunlight and at night.
 - **The tile's inner size is assumed:** 10 points of padding and 26 for the name.
 - **B&G's SailSteer** is described from this repository's own notes. The manual page that was tried refused the request.
 - **Garmin's layouts page** could not be read in full, because it needs scripts to show its text.
