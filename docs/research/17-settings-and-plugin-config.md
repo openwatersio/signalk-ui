@@ -95,7 +95,7 @@ Home Assistant shows that this choice matters. Its themes [belong to the account
 ### Cases that don't fit neatly
 
 - **A tablet the crew shares.** It is signed in as one person, so that person's units and background are everyone's on it. An account for the boat, or device access, avoids this today.
-- **Nobody signed in.** A personal preference has nowhere to go. The background falls back to the browser, and units can't be chosen. A declared preference should fall back to the device unless the server owns the value, as it does for units.
+- **Nobody signed in.** A personal preference has nowhere to go. The background falls back to the browser. Units of their own can't be chosen, and the boat's only when security is disabled, as below. A declared preference should fall back to the device unless the server owns the value, as it does for units.
 - **Security disabled.** Choosing units on the first page of Settings changes them for the whole boat. The page says "How values are shown on this boat." The same control then has another scope, so the page has to say where a choice goes and can't assume it from the declaration.
 - **Night on one screen only.** This works because Colors belongs to the device. It would break if Colors followed the person.
 - **A person and a device at once.** Someone may want feet everywhere except on one display. That needs a device value over a personal one. Nothing here proposes it until someone asks.
