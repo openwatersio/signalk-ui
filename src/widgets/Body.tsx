@@ -267,8 +267,8 @@ function useWidest(shown: { slot: SlotData }[], { slots, size }: Drawing) {
   return { widest: useHeld(widestOf(shown), of), of }
 }
 
-/** Between numbers centered in columns of their own, in rem. */
-const CENTERED_GAP = 1
+/** Between numbers centered in columns of their own. It grows with them, so two large ones never read as one. */
+const CENTERED_GAP = 'max(1rem, 12%)'
 
 /** Several values that matter alike, side by side in numbers of one size, each over its word and unit. */
 function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
@@ -278,7 +278,7 @@ function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
     <span
       style={{
         ...room(part),
-        columnGap: `${CENTERED_GAP}rem`,
+        columnGap: CENTERED_GAP,
         rowGap: `${ROW_GAP}rem`,
         gridTemplateColumns: `repeat(${part.columns === 2 ? 2 : 1}, minmax(0, 1fr))`,
         gridAutoRows: 'minmax(0, 1fr)'

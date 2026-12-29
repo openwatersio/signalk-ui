@@ -56,7 +56,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **A heading names what is under it, never what it isn't.** "Other", "More" or "Something else" says only that something came before. When no name fits, the group usually needs no heading: a form under a list of choices is plainly a form.
 - **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there. Under "Restarting Signal K…" that is what to do if it takes too long, and until then nothing. What the page will do by itself, such as carry on afterwards, goes without saying.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
-- **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
+- **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off, and the cut leaves the part that tells it from the ones beside it where that is known, such as the end of a tank's name: "Fresh wa… 2".
 
 ### Naming actions and things
 
