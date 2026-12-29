@@ -167,7 +167,6 @@ html[data-photo]
     [data-glass],
     [data-slot='popover-content'],
     [data-slot='dropdown-menu-content'],
-    [data-slot='dropdown-menu-sub-content'],
     [data-slot='alert-dialog-content'],
     [role='dialog']
   ) {
@@ -182,7 +181,7 @@ html[data-photo] nav[aria-label='Main'] {
   border-color: transparent;
 }
 /* Words that sit straight on the photo need an edge. */
-html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a) {
+html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 /*

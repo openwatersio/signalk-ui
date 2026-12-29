@@ -31,6 +31,7 @@ const forget = async () => {
   for (const scope of ['user', 'global']) await admin.post(`${APP_DATA}/${scope}/${HOME}`, { data: {} })
 }
 const seed = async (pages: object[]) => {
+  // Without a photo, whose credit would take some of the height.
   const home = { pages, background: { kind: 'none' } }
   expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
 }
@@ -825,6 +826,27 @@ test.describe('on a phone', () => {
     await expect(first.locator('.tabular-nums')).toContainText('0.8')
     expect(await colorOf(first.locator('.tabular-nums'))).toBe(plain)
     expect(await colorOf(first.locator('.truncate'))).not.toBe(await colorOf(second.locator('.truncate')))
+  })
+
+  test('leaves out who took the photo, in the panel and beside the app', async ({ page }) => {
+    const home = { pages: TWO, background: { kind: 'auto' } }
+    expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
+    await standIn(page)
+    await openPage(page)
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('html')).toHaveAttribute('data-photo', '')
+    await expect(page.getByText('Photo by')).toHaveCount(0)
+    await handle(page).click()
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText('Photo by')).toHaveCount(0)
+    for (const [width, height] of [
+      [844, 390],
+      [1180, 820]
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(page.locator('main iframe')).toBeVisible()
+      await expect(page.getByText('Photo by')).toHaveCount(0)
+    }
   })
 
   for (const width of [320, 390])

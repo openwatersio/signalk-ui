@@ -591,7 +591,7 @@ test('on a slow device, a dashboard that was added is named and not the one befo
 
 test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {
   await seed(TWO)
-  await page.setViewportSize({ width: 1180, height: 180 })
+  await page.setViewportSize({ width: 1180, height: 230 })
   await page.goto('./#/?page=sail')
   await expect(tile(page, 'KIP')).toBeVisible()
   const small = page.locator('[data-slot="bar-title"]')

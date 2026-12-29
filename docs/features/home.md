@@ -72,6 +72,6 @@ The chart and the widgets can all be moved, resized and removed, and more can be
 
 ## Background
 
-The background can be plain, a photo you choose, or a photo that suits the weather, the light and what the boat is doing. An admin can choose one for the boat, and each person can still pick their own. The Night colors show no photo, to protect night vision. **Background** in a dashboard's **More** menu says who took the photo, with a link to it, has **Next photo** unless you picked one yourself, and leads to the choice in Settings. There are pictures of it in the [README](../../README.md#dashboards-and-widgets).
+The background can be plain, a photo you choose, or a photo that suits the weather, the light and what the boat is doing. An admin can choose one for the boat, and each person can still pick their own. The Night colors show no photo, to protect night vision. The bottom of a dashboard says who took the photo, with a button for the next one unless you picked one yourself. A dashboard with an app like Freeboard on it leaves that out. There are pictures of it in the [README](../../README.md#dashboards-and-widgets).
 
 The photos come from Pexels. The boat fetches each one the first time it's needed and keeps it, so it shows without the internet after that.
