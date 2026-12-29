@@ -1,4 +1,4 @@
-Signal K for Android includes the open source software below. All of it is under the Apache License 2.0, which follows the list, except the Public Suffix List and Barlow.
+Signal K for Android includes the open source software below. All of it is under the Apache License 2.0, which follows the list, except the Public Suffix List and Roboto Flex.
 
 AndroidX and Jetpack Compose: Copyright The Android Open Source Project
 Compose Multiplatform, Kotlin, kotlinx.coroutines and kotlinx.serialization: Copyright JetBrains s.r.o. and contributors
@@ -11,7 +11,7 @@ JSpecify: Copyright The JSpecify Authors
 
 OkHttp includes the Public Suffix List from https://publicsuffix.org/list/, under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/
 
-Barlow, the typeface of Home's numbers, is under the SIL Open Font License 1.1, which comes last.
+Roboto Flex, the typeface of Home's widgets, is under the SIL Open Font License 1.1, which comes last.
 
 
                                  Apache License
@@ -217,7 +217,7 @@ Barlow, the typeface of Home's numbers, is under the SIL Open Font License 1.1, 
    limitations under the License.
 
 
-Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

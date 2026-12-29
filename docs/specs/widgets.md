@@ -156,7 +156,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
-- **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
+- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/16-typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
@@ -464,10 +464,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and ten built-in types: `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge` and `switch` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
 
-Each step is small, works on its own, and shapes the one after it.
-
-1. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
-2. **New widget,** from the same fields.
+Next is [making a widget by hand](#making-one-by-hand), from the same fields.
 
 What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
@@ -493,5 +490,5 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host |
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
-| Whether widgets in the iOS and Android apps use Barlow too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
+| Whether widgets in the iOS and Android apps use Roboto Flex too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
 | How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |

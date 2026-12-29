@@ -47,3 +47,4 @@
 - [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
 - [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps
 - [Dashboard templates](research/15-dashboard-templates.md): what the makers of marine displays ship, and a ready-made dashboard for each of 15 situations
+- [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
