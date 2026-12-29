@@ -156,7 +156,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
-- **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
+- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/16-typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
@@ -490,5 +490,5 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host |
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
-| Whether widgets in the iOS and Android apps use Barlow too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
+| Whether widgets in the iOS and Android apps use Roboto Flex too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
 | How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |

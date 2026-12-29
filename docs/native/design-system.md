@@ -119,7 +119,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile. Each app names the typeface in one place, `WidgetFont`, so changing it means changing that and the font files.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Roboto Flex in all three, so a widget looks the same everywhere. Each phone app names the typeface in `WidgetFont`, with the widths of its characters and the font files beside it. On the web it is `--font-widget` in [theme.css](../../src/styles/theme.css), with the first `--figure-room` there and the widths in [Body.tsx](../../src/widgets/Body.tsx).
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -131,8 +131,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and unit | 12 px Barlow medium, muted | 12 pt Barlow medium, which follows `caption` | 12 sp Barlow medium |
-| A widget's number | Barlow semibold, as large as the tile allows | The same | The same |
+| A widget's name and unit | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 

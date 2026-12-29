@@ -2,17 +2,18 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// The typeface of the widgets, which is narrow, so that a number is large in a small tile. It is the web's.
+/// The typeface of the widgets, which is the web's.
 enum WidgetFont {
     static let words = Font.custom(medium, size: 12, relativeTo: .caption)
 
-    static let medium = "Barlow-Medium"
-    static let semibold = "Barlow-SemiBold"
+    static let medium = "RobotoFlex-Medium"
+    static let semibold = "RobotoFlex-SemiBold"
 
-    static let digit = 0.52
+    /// Widths are the font's, less the letter spacing.
+    static let digit = 0.54
     /// The room of the chevrons beside a number.
     static let chevrons = 1.2
-    private static let widths: [Character: Double] = [".": 0.25, ",": 0.25, "-": 0.38, "%": 0.81, "°": 0.35]
+    private static let widths: [Character: Double] = [".": 0.28, ",": 0.28, "-": 0.32, "%": 0.9, "°": 0.35]
 
     /// How wide a text is drawn, as a share of its size. Anything that isn't listed is about as wide as a digit.
     static func width(_ text: String) -> Double { text.reduce(0) { $0 + (widths[$1] ?? digit) } }
