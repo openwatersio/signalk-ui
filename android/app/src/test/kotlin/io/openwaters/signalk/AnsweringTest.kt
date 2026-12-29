@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -179,6 +180,8 @@ class AnsweringTest {
     @Test fun aSmallScreenWithLargeTextPutsBothAnswersUnderTheTitle() {
         RuntimeEnvironment.setFontScale(1.5f)
         level = "alarm"
+        // A request that arrives puts a heading above the alarm, which moves it.
+        requests = "[]"
         arrive()
         val before = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
         compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
@@ -241,9 +244,9 @@ class AnsweringTest {
     @Test fun whatSignalKNeedsComesAfterTheBoatAndRequests() {
         needMuch()
         arrive()
-        see("Restart Signal K to finish")
-        listOf("Boat", "Access requests", "Signal K").forEach { compose.onNodeWithText(it).assertExists() }
-        compose.onNodeWithContentDescription("4 need attention").assertExists()
+        // Each of the four comes from an answer of its own.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().isNotEmpty() }
+        listOf("Boat", "Access requests", "Signal K", "Restart Signal K to finish").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test fun oneKindNeedsNoHeading() {
@@ -274,6 +277,8 @@ class AnsweringTest {
         assertEquals(emptyList<String>(), answers.toList())
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
         compose.waitUntil(5_000) { !isThere("can’t run") }
+        // The row goes before the boat is asked.
+        compose.waitUntil(5_000) { answers.isNotEmpty() }
         assertTrue(answers.single().startsWith("/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"))
     }
 
@@ -310,7 +315,15 @@ class AnsweringTest {
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()
     }
 
-    private fun scrollTo(words: String) = compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words))
+    /** Waits for it too. What is below the screen isn't drawn, so [see] can't. */
+    private fun scrollTo(words: String) = compose.waitUntil("$words is in the list", 10_000) {
+        try {
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words))
+            true
+        } catch (_: AssertionError) {
+            false
+        }
+    }
 
     @Test fun anAdminHasTheBoatsSettingsAndCanRestartIt() {
         arrive()
