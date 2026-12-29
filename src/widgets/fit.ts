@@ -4,23 +4,29 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 const START = 3
 
 /**
- * A name cut before its last word, which is often what tells two apart, as in "Fresh wa… 1" and "Fresh wa… 2". Nothing
- * when the last word leaves no room for a start.
+ * A name cut before its last word, as in "Fresh wa… 1", with as much of the start as fits. Nothing when the last word
+ * leaves no room for a start.
  */
 export function cutBeforeEnd(name: string, fits: (text: string) => boolean): string | undefined {
-  const at = name.lastIndexOf(' ')
-  const letters = [...name.slice(0, Math.max(at, 0)).trimEnd()]
-  for (let length = letters.length - 1; length >= START; length--) {
-    const cut = `${letters.slice(0, length).join('').trimEnd()}… ${name.slice(at + 1)}`
-    if (fits(cut)) return cut
+  const [, start, end] = /^(.*\S)\s+(\S+)$/su.exec(name.trim()) ?? []
+  if (!start) return undefined
+  const letters = [...start]
+  const cutAt = (length: number) => `${letters.slice(0, length).join('').trimEnd()}… ${end}`
+  // Halving, since each try lays out the page.
+  let [shortest, longest] = [START - 1, letters.length - 1]
+  while (shortest < longest) {
+    const middle = Math.ceil((shortest + longest) / 2)
+    if (fits(cutAt(middle))) shortest = middle
+    else longest = middle - 1
   }
+  return shortest < START ? undefined : cutAt(shortest)
 }
 
 /**
- * The first of a few wordings, longest first, that fits its box on one line, or the last when none does. `cut` is then
- * that one with its last word whole, where there is room for it.
+ * The first of a few wordings, longest first, that fits its box on one line, or the last when none does. With
+ * `keepsEnd`, `cut` is then that one with its last word whole, where there is room for it.
  */
-export function useFitting(wordings: readonly string[]) {
+export function useFitting(wordings: readonly string[], keepsEnd = false) {
   // Held as state, so a box that is drawn later is measured then.
   const [box, setBox] = useState<HTMLSpanElement | null>(null)
   const [index, setIndex] = useState(0)
@@ -41,7 +47,7 @@ export function useFitting(wordings: readonly string[]) {
       }
       const first = each.findIndex(fits)
       setIndex(first < 0 ? each.length - 1 : first)
-      setCut(first < 0 ? cutBeforeEnd(each.at(-1) ?? '', fits) : undefined)
+      setCut(first < 0 && keepsEnd ? cutBeforeEnd(each.at(-1) ?? '', fits) : undefined)
       probe.remove()
     }
     measure()
@@ -51,7 +57,7 @@ export function useFitting(wordings: readonly string[]) {
     // The first measure can come before the font has loaded, and is then of another font's letters.
     void document.fonts?.ready.then(measure)
     return () => watching.disconnect()
-  }, [box, all])
+  }, [box, all, keepsEnd])
   return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', cut }
 }
 

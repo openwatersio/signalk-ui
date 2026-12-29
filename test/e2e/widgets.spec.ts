@@ -975,8 +975,8 @@ for (const width of [360, 390, 430])
     const tanks = page.locator('[data-widget="tank"]')
     await expect(tanks.locator('[data-mark="alarm"]')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    const names = [tanks.nth(1).getByText(/^Fresh?.* 1$/), tanks.nth(2).getByText(/^Fre.* 2$/)]
-    for (const name of names) {
+    // The narrower the phone, the less of the start. The one with a mark has the least.
+    for (const name of [tanks.nth(1).getByText(/^Fresh.*1$/), tanks.nth(2).getByText(/^Fre.*… 2$/)]) {
       await expect(name).toBeVisible()
       // All of what it says is drawn, on one line.
       expect(await name.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true)
@@ -988,6 +988,31 @@ for (const width of [360, 390, 430])
     )
     expect(Math.abs(numbers[0]!.y - numbers[1]!.y)).toBeLessThan(1)
   })
+
+test('cuts a name at its end where the last word is one that others share', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 })
+  await report(page, {
+    propulsion: { engine1: { revolutions: plain(20, '') } },
+    tanks: { fuel: { 0: { name: { value: 'Fuel Starboard Tank' }, currentLevel: plain(0.6, '') } } }
+  })
+  await seed('user', [
+    {
+      type: 'widget',
+      widget: 'number',
+      id: 'n',
+      size: '1x1',
+      paths: { value: { path: 'propulsion.engine1.revolutions' } }
+    },
+    { type: 'widget', widget: 'tank', root: 'tanks.fuel.0', id: 't', size: '1x2' }
+  ])
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  for (const text of ['Engine1 RPM', 'Fuel Starboard Tank']) {
+    const name = page.locator('[data-widget]').getByText(text, { exact: true })
+    await expect(name).toBeVisible()
+    expect(await name.evaluate((box) => box.scrollWidth > box.clientWidth)).toBe(true)
+  }
+})
 
 test('keeps a name of two lines inside a short tile', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 500 })

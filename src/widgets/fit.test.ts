@@ -9,6 +9,10 @@ describe('cutting a name before its last word', () => {
     expect(cutBeforeEnd('Fresh water port', within(12))).toBe('Fresh… port')
   })
 
+  it('takes no notice of spaces at its ends', () => {
+    expect(cutBeforeEnd(' Fresh water 2 ', within(11))).toBe('Fresh wa… 2')
+  })
+
   it('leaves alone a name whose last word leaves no room for a start, or that is one word', () => {
     expect(cutBeforeEnd('Fresh water starboard', within(13))).toBeUndefined()
     expect(cutBeforeEnd('Starboard', within(5))).toBeUndefined()
