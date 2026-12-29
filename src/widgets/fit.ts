@@ -1,14 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+/** The fewest letters that say how a name starts. */
+const START = 3
+
 /**
- * The first of a few wordings, longest first, that fits its box on one line, or the last when none does. `isTight` says
- * that the one shown wouldn't fit with `spare` pixels less.
+ * A name cut before its last word, which is often what tells two apart, as in "Fresh wa… 1" and "Fresh wa… 2". Nothing
+ * when the last word leaves no room for a start.
  */
-export function useFitting(wordings: readonly string[], spare = 0) {
+export function cutBeforeEnd(name: string, fits: (text: string) => boolean): string | undefined {
+  const at = name.lastIndexOf(' ')
+  const letters = [...name.slice(0, Math.max(at, 0)).trimEnd()]
+  for (let length = letters.length - 1; length >= START; length--) {
+    const cut = `${letters.slice(0, length).join('').trimEnd()}… ${name.slice(at + 1)}`
+    if (fits(cut)) return cut
+  }
+}
+
+/**
+ * The first of a few wordings, longest first, that fits its box on one line, or the last when none does. `cut` is then
+ * that one with its last word whole, where there is room for it.
+ */
+export function useFitting(wordings: readonly string[]) {
   // Held as state, so a box that is drawn later is measured then.
   const [box, setBox] = useState<HTMLSpanElement | null>(null)
   const [index, setIndex] = useState(0)
-  const [isTight, setIsTight] = useState(false)
+  const [cut, setCut] = useState<string>()
   const all = JSON.stringify(wordings)
   useLayoutEffect(() => {
     if (!box) return
@@ -19,15 +35,14 @@ export function useFitting(wordings: readonly string[], spare = 0) {
       probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
       box.append(probe)
       const room = box.getBoundingClientRect().width
-      const widths = each.map((wording) => {
-        probe.textContent = wording
-        return probe.getBoundingClientRect().width
-      })
-      const first = widths.findIndex((width) => width <= room)
+      const fits = (text: string) => {
+        probe.textContent = text
+        return probe.getBoundingClientRect().width <= room
+      }
+      const first = each.findIndex(fits)
+      setIndex(first < 0 ? each.length - 1 : first)
+      setCut(first < 0 ? cutBeforeEnd(each.at(-1) ?? '', fits) : undefined)
       probe.remove()
-      const shown = first < 0 ? each.length - 1 : first
-      setIndex(shown)
-      setIsTight(widths[shown]! > room - spare)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -36,8 +51,8 @@ export function useFitting(wordings: readonly string[], spare = 0) {
     // The first measure can come before the font has loaded, and is then of another font's letters.
     void document.fonts?.ready.then(measure)
     return () => watching.disconnect()
-  }, [box, all, spare])
-  return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', isTight }
+  }, [box, all])
+  return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', cut }
 }
 
 /** How long a number keeps the size of a longer one it has just been, in milliseconds. */

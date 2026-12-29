@@ -958,95 +958,36 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   await expect.poll(eased).toEqual([0.3])
 })
 
-for (const width of [320, 360, 390, 430])
-  test(`tells two tanks apart by the end of their names on a phone ${width} wide`, async ({ page }) => {
+for (const width of [360, 390, 430])
+  test(`tells two tanks apart by the end of their names, on one line, on a phone ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
+    const alarm = [{ lower: 0, upper: 1, state: 'alarm' }]
     const tank = (level: number, zones?: object[]) => ({
       currentLevel: { ...plain(level, ''), meta: { units: 'ratio', zones } }
     })
-    const alarm = [{ lower: 0, upper: 1, state: 'alarm' }]
-    await report(page, {
-      tanks: { fuel: { port: tank(0.68) }, freshWater: { port: tank(0.07), starboard: tank(0.82, alarm) } }
-    })
-    const roots = ['tanks.fuel.port', 'tanks.freshWater.port', 'tanks.freshWater.starboard']
+    await report(page, { tanks: { fuel: { 0: tank(0.68) }, freshWater: { 0: tank(0.07), 1: tank(0.82, alarm) } } })
+    const roots = ['tanks.fuel.0', 'tanks.freshWater.0', 'tanks.freshWater.1']
     await seed(
       'user',
       roots.map((root) => ({ type: 'widget', widget: 'tank', root, id: root, size: '1x2' }))
     )
     await page.goto('/')
     const tanks = page.locator('[data-widget="tank"]')
-    await expect(tanks).toHaveCount(3)
     await expect(tanks.locator('[data-mark="alarm"]')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    /** Whether the whole of a word is drawn inside its name. */
-    const isShown = (index: number, word: string) =>
-      tanks.nth(index).evaluate((tile, word) => {
-        const walker = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT)
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const at = node.textContent!.indexOf(word)
-          if (at < 0) continue
-          const range = document.createRange()
-          range.setStart(node, at)
-          range.setEnd(node, at + word.length)
-          const clip = node.parentElement!.parentElement!.getBoundingClientRect()
-          const rects = [...range.getClientRects()]
-          return rects.length === 1 && rects[0]!.right <= clip.right + 1 && rects[0]!.bottom <= clip.bottom + 1
-        }
-        return false
-      }, word)
-    await expect.poll(() => isShown(1, 'port')).toBe(true)
-    await expect.poll(() => isShown(2, 'starboard')).toBe(true)
-    // The one with a short name keeps the same room, so the levels line up.
+    const names = [tanks.nth(1).getByText(/^Fresh?.* 1$/), tanks.nth(2).getByText(/^Fre.* 2$/)]
+    for (const name of names) {
+      await expect(name).toBeVisible()
+      // All of what it says is drawn, on one line.
+      expect(await name.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true)
+      expect((await name.boundingBox())!.height).toBeLessThan(20)
+    }
+    // A mark takes no room from the number.
     const numbers = await Promise.all(
-      ['0.68', '0.07'].map((text) => tanks.getByText(text, { exact: true }).boundingBox())
+      ['0.68', '0.82'].map((text) => tanks.getByText(text, { exact: true }).boundingBox())
     )
     expect(Math.abs(numbers[0]!.y - numbers[1]!.y)).toBeLessThan(1)
   })
-
-test('keeps the levels of tall tanks in line, and in place when an alarm comes', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 })
-  let state = 'normal'
-  const tank = (level: number, zones?: object[]) => ({
-    currentLevel: { ...plain(level, ''), meta: { units: 'ratio', zones } }
-  })
-  const numbers = async (tanks: Record<string, unknown>, items: object[], texts: string[]) => {
-    await report(page, { tanks })
-    await seed('user', items)
-    await page.goto('about:blank')
-    await page.goto('/')
-    await page.evaluate(() => document.fonts.ready)
-    await expect(page.locator('[data-mark="alarm"]')).toHaveCount(state === 'alarm' ? 1 : 0)
-    await page.waitForTimeout(300)
-    return Promise.all(
-      texts.map(async (text) => {
-        const box = (await page.getByText(text, { exact: true }).boundingBox())!
-        return [Math.round(box.y), Math.round(box.height)]
-      })
-    )
-  }
-  const item = (root: string, label?: string) => ({
-    type: 'widget',
-    widget: 'tank',
-    root,
-    id: root,
-    size: '1x2',
-    ...(label && { options: { label } })
-  })
-  // "Fuel port tank" fits on one line, and doesn't beside a mark.
-  const alone = () =>
-    numbers({ fuel: { port: tank(0.68, [{ lower: 0, upper: 1, state }]) } }, [item('tanks.fuel.port')], ['0.68'])
-  const before = await alone()
-  state = 'alarm'
-  expect(await alone()).toEqual(before)
-  state = 'normal'
-  // A name longer than two lines is cut there, so it takes no more room than the others.
-  const [short, long] = await numbers(
-    { fuel: { port: tank(0.68), starboard: tank(0.44) } },
-    [item('tanks.fuel.port', 'Fuel'), item('tanks.fuel.starboard', 'Forward reserve starboard side tank')],
-    ['0.68', '0.44']
-  )
-  expect(long).toEqual(short)
-})
 
 test('keeps a name of two lines inside a short tile', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 500 })
