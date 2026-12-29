@@ -338,27 +338,16 @@ private extension WidgetSlot {
 }
 private let track = Color(.tertiarySystemFill)
 
-/// A level that lies down, with where the alarm zones are under it.
+/// A level that lies down.
 private struct Bar: View {
     let slot: WidgetSlot
 
     var body: some View {
         if let share = slot.ends == nil ? nil : slot.share ?? 0 {
-            VStack(spacing: 4) {
-                Capsule().fill(track).frame(height: 12).overlay(alignment: .leading) {
-                    GeometryReader { Capsule().fill(slot.fill).frame(width: $0.size.width * share) }
-                }
-                .clipShape(.capsule)
-                if !slot.bands.isEmpty {
-                    GeometryReader { room in
-                        ForEach(Array(slot.bands.enumerated()), id: \.offset) { _, band in
-                            Capsule().fill(.zone(band.level)).frame(width: room.size.width * (band.to - band.from))
-                                .offset(x: room.size.width * band.from)
-                        }
-                    }
-                    .frame(height: 4)
-                }
+            Capsule().fill(track).frame(height: 12).overlay(alignment: .leading) {
+                GeometryReader { Capsule().fill(slot.fill).frame(width: $0.size.width * share) }
             }
+            .clipShape(.capsule)
         }
     }
 }
@@ -379,7 +368,7 @@ private struct Tower: View {
     }
 }
 
-/// A value on a dial, with its alarm zones around it.
+/// A value on a dial.
 private struct Gauge: View {
     let slot: WidgetSlot
     let isSmall: Bool
@@ -398,9 +387,6 @@ private struct Gauge: View {
             let size = max(min(small, room.size.width / needed), min(fits, min(room.size.width, room.size.height) * 0.6 / needed))
             ZStack {
                 arc(center, 40 * unit, 0, 1).stroke(track, style: .init(lineWidth: 7 * unit, lineCap: .round))
-                ForEach(Array(slot.bands.enumerated()), id: \.offset) { _, band in
-                    arc(center, 47 * unit, band.from, band.to).stroke(.zone(band.level), lineWidth: 2 * unit)
-                }
                 if let share = slot.share {
                     if slot.dial.isAngle {
                         Circle().fill(slot.fill).stroke(Color(.secondarySystemGroupedBackground), lineWidth: 2.5 * unit)

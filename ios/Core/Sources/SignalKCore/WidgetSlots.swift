@@ -2,13 +2,6 @@ import Foundation
 
 /// One of a widget's values as it is drawn.
 public struct WidgetSlot: Sendable, Equatable {
-    /// Part of a dial or a bar in an alarm zone, from 0 to 1.
-    public struct Band: Sendable, Equatable {
-        public let from: Double
-        public let to: Double
-        public let level: UrgentLevel
-    }
-
     /// How a dial turns, in degrees clockwise from the top. An angle can run the other way.
     public struct Dial: Sendable, Equatable {
         public let start: Double
@@ -27,7 +20,6 @@ public struct WidgetSlot: Sendable, Equatable {
     public let share: Double?
     /// The ends of its range, as they read.
     public let ends: (lower: String, upper: String)?
-    public let bands: [Band]
     public let dial: Dial
     public let level: UrgentLevel?
     public let message: String?
@@ -47,7 +39,7 @@ public struct WidgetSlot: Sendable, Equatable {
 
     public static func == (a: Self, b: Self) -> Bool {
         a.name == b.name && a.number == b.number && a.unit == b.unit && a.share == b.share && a.ends?.lower == b.ends?.lower
-            && a.ends?.upper == b.ends?.upper && a.bands == b.bands && a.dial == b.dial && a.level == b.level
+            && a.ends?.upper == b.ends?.upper && a.dial == b.dial && a.level == b.level
             && a.message == b.message && a.isStale == b.isStale && a.isOn == b.isOn && a.path == b.path && a.source == b.source && a.canSwitch == b.canSwitch
     }
 }
@@ -169,22 +161,12 @@ extension BoatData {
         func shown(_ value: Double) -> String {
             plain(significant(units?.formula.flatMap { Units.convert(value, $0) } ?? value, 3))
         }
-        let zones = choice.ignoresZones ? [] : item?.meta?.fields["zones"]?.array ?? []
         let isFromBottom = choice.isZeroAtBottom ?? ((item?.meta?.fields["displayScale"]?["zero"]?.string ?? Defaults.at(choice.path)?.zero) == "bottom")
         return WidgetSlot(
             name: label ?? item?.name ?? choice.path, number: number, unit: unit,
             widest: isSided ? Angles.part(.pi, units, decimals: decimals).text : number.text,
             share: drawn.flatMap { drawn in value.map { share(isTurn ? place($0, drawn, isSided) : $0) } },
             ends: range.map { (shown($0.lowerBound), shown($0.upperBound)) },
-            bands: drawn == nil ? [] : zones.flatMap { zone -> [WidgetSlot.Band] in
-                guard let level = zone.level else { return [] }
-                let (lower, upper) = (zone["lower"]?.number, zone["upper"]?.number)
-                return (isTurn && lower != nil && upper != nil ? [-2, -1, 0, 1, 2] : [0]).compactMap { turns in
-                    let from = share((lower ?? drawn!.lowerBound) + turns * turn)
-                    let to = share((upper ?? drawn!.upperBound) + turns * turn)
-                    return to > from ? .init(from: from, to: to, level: level) : nil
-                }
-            },
             dial: isTurn && drawn != nil ? dial(drawn!, isFromBottom) : .init(start: -135, sweep: 270, isAngle: false),
             level: zone?.level, message: zone?.message, isStale: isStale, isOn: isOn, path: choice.path, source: choice.source,
             canSwitch: slot.isFlag && item?.meta?.fields["supportsPut"]?.bool == true
