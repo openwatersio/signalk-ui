@@ -441,7 +441,8 @@ test('adds a widget about one device, chosen from the ones the boat has', async 
   await settings.getByRole('button', { name: /^Fresh water tank 2/ }).click()
   await add.click()
   const tank = page.locator('[data-widget="tank"]')
-  await expect(tank).toContainText('Fresh water tank 2')
+  // Its full name is too wide for the tile.
+  await expect(tank).toContainText('Fresh water 2')
   await expect(page.getByRole('button', { name: 'Arrange Fresh water tank 2' })).toBeVisible()
   await expect(tank).toContainText('12%')
   // The zone the level is in colors the whole tile's state.
