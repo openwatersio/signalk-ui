@@ -245,7 +245,7 @@ class AnsweringTest {
         needMuch()
         arrive()
         // Each of the four comes from an answer of its own.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
         listOf("Boat", "Access requests", "Signal K", "Restart Signal K to finish").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
@@ -316,12 +316,15 @@ class AnsweringTest {
     }
 
     /** Waits for it too. What is below the screen isn't drawn, so [see] can't. */
-    private fun scrollTo(words: String) = compose.waitUntil("$words is in the list", 10_000) {
-        try {
-            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words))
-            true
-        } catch (_: AssertionError) {
-            false
+    private fun scrollTo(words: String) {
+        val list = compose.onNode(hasScrollToNodeAction()).assertExists()
+        compose.waitUntil("$words is in the list", 10_000) {
+            try {
+                list.performScrollToNode(hasText(words))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
         }
     }
 
