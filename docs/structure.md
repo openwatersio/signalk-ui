@@ -23,6 +23,7 @@ This document covers the second: what the sections are, what they're called, and
 - **Settings**
   - **The boat's page**: who is signed in, with sign in and sign out. For admins, also restart and the boat's settings:
     - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
+    - **Home background**: the default
     - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
     - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
     - **Users**
@@ -30,7 +31,7 @@ This document covers the second: what the sections are, what they're called, and
     - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
     - **Server**: a section on the boat's page itself, with the version and its update, then network, the server log, data logs, backups and server features
     - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
-  - **On the first page itself**, for everyone: appearance, units, sound and the Home background
+  - **On the first page itself**, for everyone: colors, the Home background, units and sound
   - **In the More menu of every page**: Help, for everyone, and the standard admin UI, for admins
 
 **On every page**

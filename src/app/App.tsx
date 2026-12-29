@@ -19,6 +19,8 @@ import { ChecksPage } from '@/pages/ChecksPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
 import { ServerPage } from '@/pages/ServerPage'
+import { BackgroundPage } from '@/pages/BackgroundPage'
+import { PhotosPage } from '@/pages/PhotosPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
 import { SecurityPage } from '@/pages/SecurityPage'
@@ -116,7 +118,8 @@ export const router = createHashRouter([
                 errorElement: IN_PAGE,
                 children: [
                   { index: true, element: <SettingsPage /> },
-                  { path: 'server', element: <ServerPage /> }
+                  { path: 'server', element: <ServerPage /> },
+                  { path: 'photos', element: <PhotosPage /> }
                 ]
               },
               {
@@ -125,6 +128,7 @@ export const router = createHashRouter([
                 children: [
                   { path: 'boat', element: <BoatPage /> },
                   { path: 'antennas', element: <AntennasPage /> },
+                  { path: 'background', element: <BackgroundPage /> },
                   { path: 'users', element: <UsersPage /> },
                   { path: 'users/new', element: <NewUserPage /> },
                   { path: 'users/:id', element: <UserPage /> },

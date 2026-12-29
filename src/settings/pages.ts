@@ -136,7 +136,18 @@ export function settingsGroups({
           line: 'Where each antenna is on the boat',
           keywords: 'gnss position offset bow centerline',
           schema: antennaSchema([])
-        }
+        },
+        // Without security, Signal K keeps nothing for the boat's apps, so there is no default to choose.
+        ...(hasPhotos && isSecure
+          ? [
+              {
+                to: '/settings/background',
+                title: 'Home background',
+                line: 'The default',
+                keywords: 'photo picture everyone'
+              }
+            ]
+          : [])
       ],
       found: hasPhotos
         ? [own(OWN.background, 'Home background', 'What shows behind Home', 'preferences photo picture')]
