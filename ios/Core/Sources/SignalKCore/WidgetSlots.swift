@@ -218,10 +218,4 @@ extension JSON {
         guard let lower = json?["lower"]?.number, let upper = json?["upper"]?.number, upper > lower else { return nil }
         return lower...upper
     }
-
-    /// What a zone says about a value in it, when that is any trouble. One this app doesn't know still means that something is off.
-    fileprivate var level: UrgentLevel? {
-        let state = self["state"]?.string ?? ""
-        return state == "normal" || state == "nominal" ? nil : UrgentLevel(rawValue: state) ?? .alert
-    }
 }
