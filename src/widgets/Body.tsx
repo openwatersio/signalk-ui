@@ -118,9 +118,9 @@ function stack(part: Part, drawing: Drawing) {
   )
 }
 
-/** How wide Barlow's characters are, as a share of their size. Anything else is about as wide as a digit. */
-const WIDTHS: Record<string, number> = { '.': 0.25, ',': 0.25, '-': 0.38, '%': 0.81, '°': 0.35 }
-const DIGIT = 0.52
+/** How wide Roboto Flex's characters are, less the letter spacing, as a share of their size. Anything else is about as wide as a digit. */
+const WIDTHS: Record<string, number> = { '.': 0.28, ',': 0.28, '-': 0.32, '%': 0.9, '°': 0.35 }
+const DIGIT = 0.54
 const widthOf = (text: string) => [...text].reduce((sum, character) => sum + (WIDTHS[character] ?? DIGIT), 0)
 /** The room of the chevrons beside a number. */
 const CHEVRONS = 1.2
