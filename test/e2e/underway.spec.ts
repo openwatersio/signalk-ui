@@ -828,24 +828,33 @@ test.describe('on a phone', () => {
     expect(await colorOf(first.locator('.truncate'))).not.toBe(await colorOf(second.locator('.truncate')))
   })
 
-  test('leaves out who took the photo, in the panel and beside the app', async ({ page }) => {
+  test('says who took the photo on a dashboard of widgets, and not on one with an app', async ({ page }) => {
     const home = { pages: TWO, background: { kind: 'auto' } }
     expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
     await standIn(page)
+    await page.goto('./')
+    const by = page.getByText('Photo by')
+    const next = page.getByRole('button', { name: 'Next photo' })
+    await expect(by).toBeInViewport({ ratio: 1 })
+    await expect(next).toBeVisible()
+
     await openPage(page)
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(page.locator('html')).toHaveAttribute('data-photo', '')
-    await expect(page.getByText('Photo by')).toHaveCount(0)
+    await expect(by).toHaveCount(0)
+    await expect(next).toHaveCount(0)
     await handle(page).click()
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByText('Photo by')).toHaveCount(0)
+    await expect(by).toHaveCount(0)
+    // Beside the app, on a phone on its side and on a tablet, where there is no panel.
     for (const [width, height] of [
       [844, 390],
       [1180, 820]
     ] as const) {
       await page.setViewportSize({ width, height })
-      await expect(page.locator('main iframe')).toBeVisible()
-      await expect(page.getByText('Photo by')).toHaveCount(0)
+      await expect(handle(page)).toHaveCount(0)
+      await expect(by).toHaveCount(0)
+      await expect(next).toHaveCount(0)
     }
   })
 

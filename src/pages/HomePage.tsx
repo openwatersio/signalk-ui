@@ -675,7 +675,7 @@ export function HomePage() {
           }}
         </Loaded>
       </Page>
-      {/* At the bottom of a dashboard too short to scroll. An app covers most of the photo, so one with an app has none. */}
+      {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
       {!isFramed && background && (
         <div className="mt-auto">
           <Credit photo={background} />
