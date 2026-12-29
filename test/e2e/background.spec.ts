@@ -89,12 +89,15 @@ test('an admin chooses the default, and a person’s own choice still wins', asy
   await expect(own).toContainText('Default')
   await choose(page, own, /^Automatic/)
   await expect(own).toContainText('Automatic')
+  // The list shows a choice before it is saved, and loading the page again would cut the save off.
+  await expect.poll(() => saved('user')).toEqual({ kind: 'auto' })
   await page.goto('./')
   await expect(html).toHaveAttribute('data-photo', '')
   // And back to the default, which the list names.
   await open(page)
   await choose(page, own, /^Default\s*None/)
   await expect(own).toContainText('Default')
+  await expect.poll(() => saved('user')).toEqual({})
   await page.goto('./')
   await expect(html).not.toHaveAttribute('data-photo')
 
