@@ -20,6 +20,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,6 +100,7 @@ fun MainScreen(
         window.isShort -> NavigationSuiteType.WideNavigationRailCollapsed
         else -> NavigationSuiteScaffoldDefaults.navigationSuiteType(window)
     }
+    SideEffect { leaving.whereNow = { navigator.current } }
     LaunchedEffect(navigator.current) { leaving.forget() }
     val isAtSide = menu == NavigationSuiteType.WideNavigationRailCollapsed
     val labels = labelDensity(isAtSide)

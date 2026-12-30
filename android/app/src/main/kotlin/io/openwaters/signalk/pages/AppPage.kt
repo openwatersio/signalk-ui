@@ -103,6 +103,9 @@ class Leaving {
     /** What to do once someone agrees to lose the changes. */
     internal var asked by mutableStateOf<(() -> Unit)?>(null)
 
+    /** Which page of the app shows. An alarm can open another before anything is drawn again. */
+    internal var whereNow: () -> Any? = { null }
+
     private var times = 0
 
     /** Someone went somewhere else, so an answer has nothing left to do. */
@@ -114,9 +117,10 @@ class Leaving {
     fun leave(then: () -> Unit) {
         val web = page ?: return then()
         val time = ++times
+        val where = whereNow()
         // A busy page answers late, when someone may have touched something else or be somewhere else.
         fun answer(isUnsaved: Boolean) {
-            if (time != times || page !== web) return
+            if (time != times || page !== web || whereNow() != where) return
             times++
             if (isUnsaved) asked = then else then()
         }
@@ -141,6 +145,7 @@ fun AppPage(
     val home by session.home.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val app = find(home)
+    val isGone = app == null && !home.isLoading && home.error == null
     // The app stays open while the boat is away, since loading it again would lose what someone was doing.
     var url by remember { mutableStateOf<String?>(null) }
     if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
@@ -158,8 +163,8 @@ fun AppPage(
                     // Without the app its places are still there, or they would only be behind Back.
                     if (app != null || places != null) More(
                         places,
-                        // Without an address there is no page yet, only a boat to look for.
-                        onReload = if (app == null) null else ({ if (url == null) session.reconnect() else leaving.leave { reloads++ } }),
+                        // Without an address or the boat's list of apps there is no page yet, only a boat to look for.
+                        onReload = if (isGone) null else ({ if (app == null || url == null) session.reconnect() else leaving.leave { reloads++ } }),
                         onOther?.takeIf { app?.isWebUI == true }?.let { open -> { screen -> leaving.leave { open(screen) } } },
                         isAdmin = state.access?.isAdmin == true,
                     )
@@ -170,7 +175,7 @@ fun AppPage(
     ) { inside ->
         val origin = url
         when {
-            app == null && !home.isLoading && home.error == null ->
+            isGone ->
                 Message("This app isn’t here", "It may have been disabled or uninstalled.", Modifier.padding(inside))
             app == null || origin == null -> Loading(Modifier.padding(inside))
             else -> {
@@ -266,6 +271,7 @@ private fun WebApp(
         // Another boat can be at this address by now, so nothing is asked of it before the search has found the right one.
         client.isReloading = true
         if (session.state.value.url != origin) return@LaunchedEffect session.reconnect()
+        client.mayLoseChanges = true
         view?.reload()
     }
     Box(modifier) {
@@ -296,9 +302,9 @@ private fun WebApp(
                         override fun onShowCustomView(view: View, page: CustomViewCallback) = full.show(view, page)
                         override fun onHideCustomView() = full.hide()
 
-                        /** Someone who asked for the page again has been asked about the changes. */
+                        /** Someone who asked for the page again has been asked about the changes, but not about any made while the boat was away. */
                         override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                            if (!app.isWebUI || !client.isReloading) return false
+                            if (!app.isWebUI || !client.mayLoseChanges) return false
                             result.confirm()
                             return true
                         }
@@ -575,17 +581,22 @@ private class BoatClient(
     /** Whether someone asked for the page again. */
     var isReloading = false
 
+    /** Whether they agreed to lose what isn't saved, and nothing has changed since. */
+    var mayLoseChanges = false
+
     /** Loading a form's answer again would send the form again, so that leads back to the form. */
     override fun onFormResubmission(view: WebView, dontResend: Message, resend: Message) {
         dontResend.sendToTarget()
         if (isReloading && view.canGoBack()) view.goBack()
         isReloading = false
+        mayLoseChanges = false
     }
 
     override fun onPageCommitVisible(view: WebView, url: String) = onDrawn()
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         isReloading = false
+        mayLoseChanges = false
         onLeft()
         onMoved(view.canGoBack())
     }

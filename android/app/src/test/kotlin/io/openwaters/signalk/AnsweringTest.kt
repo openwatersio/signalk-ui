@@ -79,12 +79,14 @@ class AnsweringTest {
     @Volatile private var dismissing = 200
     @Volatile private var hasAlarm = true
     @Volatile private var hasWebUI = true
+    @Volatile private var webapps = 200
     @Volatile private var canRestart = true
     private val full = FullScreen()
     private val leaving = Leaving()
     /** The last question about the page that got an answer. */
     private var answered: ValueCallback<String>? = null
     private lateinit var back: OnBackPressedDispatcher
+    private lateinit var navigator: Navigator
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -115,7 +117,8 @@ class AnsweringTest {
                 }
             }).build()
             path == "/skServer/plugins" && plugins != null -> json(plugins!!)
-            path == "/skServer/webapps" -> json("[]")
+            path == "/skServer/webapps" -> json("[]", webapps)
+            path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json("{}")
             path == "/ui/" && hasWebUI -> json("<!doctype html>")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
             path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
@@ -157,7 +160,8 @@ class AnsweringTest {
         val alerts = Alerts(ApplicationProvider.getApplicationContext()) {}
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, rememberNavigator(), Appearance.LIGHT, full = full, leaving = leaving) {} }
+            navigator = rememberNavigator()
+            SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} }
         }
         compose.onNodeWithText("Notifications").performClick()
         see(first)
@@ -516,6 +520,39 @@ class AnsweringTest {
         button("Leave").performClick()
         compose.waitUntil(5_000) { leaving.page == null }
         assertFalse(isThere("Leave without saving?"))
+    }
+
+    @Test fun aLateAnswerLeavesTheAlarmSomeoneOpened() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.waitUntil(5_000) { leaving.page != null }
+        see("Wren: Man overboard")
+        val page = shadowOf(leaving.page!!)
+        compose.onNodeWithContentDescription("Back").performClick()
+        val late = page.lastEvaluatedJavascriptCallback
+        // The answer comes before anything is drawn again.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Wren: Man overboard").performClick()
+        compose.runOnUiThread { late.onReceiveValue("false") }
+        compose.mainClock.autoAdvance = true
+        see("Acknowledge")
+    }
+
+    @Test fun anAppWhoseBoatDoesNotSayWhatItHasCanBeAskedForAgain() {
+        webapps = 500
+        arrive()
+        compose.runOnIdle { navigator.go(Place.HOME); navigator.open(Screen.App("kip")) }
+        compose.onNodeWithContentDescription("More").performClick()
+        webapps = 200
+        button("Reload").performClick()
+        see("This app isn’t here")
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Data").assertExists()
+        assertFalse(isThere("Reload"))
     }
 
     @Test fun anAppThatFillsTheScreenHidesTheMainMenu() {

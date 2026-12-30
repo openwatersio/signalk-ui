@@ -42,7 +42,7 @@ struct WebAppView: View {
                 if page.isLoading { ProgressView() }
             }
         }
-        // It stays above the keyboard, which covers the menu and the line that other pages have there.
+        // It stays above the keyboard, which covers the line that other pages have there.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let alarm = servers.alarm(isAppOpen: true) {
                 AlarmLine(alarm: alarm.first, more: alarm.more).padding(.vertical, 4).background(.bar)
@@ -67,8 +67,13 @@ struct WebAppView: View {
                     if !app.isWebUI {
                         // Back leads to the place it was opened from.
                         ForEach(Place.allCases.filter { $0 != place }) { other in
-                            Button(other.title, systemImage: other.systemImage) { place = other }
-                                .badge(other == .notifications ? session.waitingCount : 0)
+                            Button { place = other } label: {
+                                Label(other.title, systemImage: other.systemImage)
+                                // A menu shows no badge.
+                                if other == .notifications, session.waitingCount > 0 {
+                                    Text(session.waitingCount == 1 ? "1 needs attention" : "\(session.waitingCount) need attention")
+                                }
+                            }
                         }
                         Divider()
                     }
@@ -99,13 +104,13 @@ struct WebAppView: View {
             page.hasAlarm = !now.isEmpty
             // The same one with less to say, or less urgent, is no news.
             let hasNews = now.contains { key, alarm in before[key].map { alarm.level > $0.level || alarm.isAnother(than: $0) } ?? true }
-            if hasNews { page.makeWay() }
+            if hasNews { makeWay() }
             files.look()
         }
         .onChange(of: isNight, initial: true) { page.canFill = !isNight }
         // Someone touched a notification, which opens another page under it.
-        .onChange(of: servers.timesTouched) { page.makeWay() }
-        .onChange(of: servers.destination) { page.makeWay() }
+        .onChange(of: servers.timesTouched) { makeWay() }
+        .onChange(of: servers.destination) { makeWay() }
         .onAppear { openApps.insert(id) }
         .onDisappear {
             openApps.remove(id)
@@ -117,6 +122,11 @@ struct WebAppView: View {
             guard !Task.isCancelled, session.link == nil else { return }
             page.giveUp("Can’t reach \(session.server.name). Check that this device is on the boat’s network.")
         }
+    }
+
+    private func makeWay() {
+        leaving = nil
+        page.makeWay()
     }
 
     private func reload() {
@@ -410,6 +420,11 @@ final class WebAppPage: NSObject {
         // The form is still there on the page that sent it.
         if isForForm, isTab { return leave() }
         isDue = true
+        // Whoever asked for the page again agreed to lose what wasn't saved, and can't add to it until then.
+        if isUnsaved {
+            isUnsaved = false
+            view?.isUserInteractionEnabled = false
+        }
         startWaiting()
     }
 
@@ -421,6 +436,7 @@ final class WebAppPage: NSObject {
 
     func reload() {
         if isForForm, isTab { return leave() }
+        view?.isUserInteractionEnabled = true
         startWaiting()
         if hasArrived, !isForForm {
             view?.reload()

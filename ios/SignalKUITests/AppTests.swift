@@ -181,7 +181,7 @@ final class AppTests: XCTestCase {
     /// Goes there from an open web app, which has no tabs.
     @MainActor private func leaveApp(to place: String) {
         see(app.navigationBars.buttons["More"]).tap()
-        go(to: place)
+        see(labeled(place)).tap()
     }
 
     /// Opens the boat's page from Settings, whose first row it is.
@@ -246,7 +246,7 @@ final class AppTests: XCTestCase {
         picture("4 Web app", after: 6)
         app.navigationBars.buttons["More"].tap()
         see(app.buttons["Reload"])
-        for place in ["Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[place].firstMatch.isHittable, "\(place) isn’t in its menu") }
+        for place in ["Data", "Notifications", "Settings"] { XCTAssertTrue(labeled(place).isHittable, "\(place) isn’t in its menu") }
         XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
         picture("4a Its menu", after: 1)
         app.buttons["Reload"].tap()
@@ -306,6 +306,13 @@ final class AppTests: XCTestCase {
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
             XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && delay.exists, "It left all the same")
+            // An alarm takes the question away, and leaves the page as it is.
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Keep editing"])
+            try await raise("mob", "emergency", "")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && delay.exists, "The question covers the alarm")
+            see(labeled("Aurora: Man overboard"))
+            try await raise("mob", "normal", "")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -763,6 +770,32 @@ final class AppTests: XCTestCase {
         // The old page shows until the new one loads or fails.
         XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2 * patience), "It didn’t come back")
         picture("2 Answered")
+    }
+
+    /// Someone who agrees to lose what isn't saved gets the page as the boat has it, even when the boat is away just then.
+    @MainActor func testReloadOfUnsavedSettingsWhileTheBoatIsAway() async throws {
+        let way = try await Way(to: servers[0])
+        let page = "<button onclick=\"document.documentElement.dataset.unsaved = 1; this.textContent = 'Changed'\">Change</button>"
+        way.pages = ["/ui/": ("text/html", page)]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(app.buttons["GPS antennas"].firstMatch).tap()
+        see(app.webViews.buttons["Change"]).tap()
+        see(app.webViews.buttons["Changed"])
+        way.isOpen = false
+        // The app has to notice first.
+        try await Task.sleep(for: .seconds(8))
+        reload()
+        see(app.alerts.buttons["Leave"]).tap()
+        try await Task.sleep(for: .seconds(2))
+        way.isOpen = true
+        see(app.webViews.buttons["Change"]).tap()
+        see(app.webViews.buttons["Changed"])
+        XCTAssertFalse(app.activityIndicators.firstMatch.exists, "Still loading")
     }
 
     /// A web app goes on asking the boat while another tab shows, and another boat could be at its address by then.
