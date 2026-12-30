@@ -109,7 +109,7 @@ For the last kind, a device counts from when it first saw the notification. One 
 - **The boat's clock can be wrong,** such as a Raspberry Pi's before it has GPS. Ages are measured by the clock in the server's first message, not the device's own.
 - **It starts again when the priority changes,** up or down. A created time says when the notification was first raised, so a device that saw the change counts from then.
 - **It waits while the boat is out of reach,** since the notification may have ended or been answered. What was sounding goes on, and climbs no further until the boat is heard again. Its sound still builds within its level.
-- **It carries on through a dropped connection,** for a notification that is back within 5 minutes, unless it carries a later time than before, which usually means it was raised again in between. That is the same time the [toasts](#toasts) allow.
+- **It carries on through a dropped connection,** for a notification that is back within 5 minutes, unless it carries a later time than before, which usually means it was raised again in between. That is the same time the [banner and toasts](#the-banner-and-toasts) allow.
 - **It starts again after a restart that forgot the answer.** Somebody had already seen it, so it doesn't come back at its loudest. The time it carries counts only if it is later than the last one, since a boat's clock can go back when it restarts.
 
 ## What each client does
@@ -148,7 +148,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 | Tool | What it does | Today |
 | --- | --- | --- |
 | **One situation, one notification** | Two sources reporting the same low battery show as one notification, with both sources inside it | Each client is to group them. This one lists one for each source |
-| **Settling in** | After a device reconnects, notifications it has already sounded don't sound again | Built for toasts and sound, for 5 minutes. Each client remembers on its own |
+| **Settling in** | After a device reconnects, notifications it has already sounded don't sound again | Built for the banner, toasts and sound, for 5 minutes. Each client remembers on its own |
 | **Wait** | The value has to stay past the limit for a set time. A tank that sloshes raises nothing | Merged in the server, not released. The limit editor offers it only when the server has it |
 | **Margin** | The value has to come back past the limit by some amount before the notification ends | Needs the server |
 | **Lost data** | A value with a limit that stops arriving is a warning of its own, so a dead sensor doesn't look like safe water | Needs the server |
@@ -171,7 +171,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 ## On screen
 
 - **Notifications is in the main menu for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
-- **The banner belongs to the shell.** It sits over any open app and any open dialog, at the top edge, and doesn't take focus or block touches beside it. Its first version is a [toast](#toasts).
+- **The banner belongs to the shell.** It sits over any open app and any open dialog, where the page has its own bar, and doesn't take focus or block touches beside it. It moves nothing on the page. See [the banner and toasts](#the-banner-and-toasts).
 - **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
 - **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
 - **A notification links to where it's dealt with:** the value in Data, the chart for an anchor or a nearby vessel, the plugin that raised it.
@@ -191,21 +191,25 @@ Anything a person or a plugin wrote stays as it is.
 
 The cases every app follows are the limits in [notifications.json](../../test/contract/notifications.json).
 
-### Toasts
+### The banner and toasts
 
-Whatever needs an answer, or joins Notifications while the UI is open, is also a toast over the page, for whoever would see it in the list.
+Whatever needs an answer, or joins Notifications while the UI is open, also shows over the page, for whoever would see it in the list. What the boat raises is the banner, and Signal K's own business is a toast.
+
+- **The banner covers the page's own bar,** as wide as the page beside the menu, and at the top of an open app. It is filled with the color of its priority: red for an emergency or alarm, amber for a warning and blue for an alert. In the night colors all of them are red or orange, told apart by their icons and words. It shows the icon, the message, the priority with how long ago, and its answers at the end. A message takes two lines at most, and with two the banner reaches a little below the page's own bar.
+- **For its first 0.7 seconds a touch goes through it** to the page's own bar. When another notification takes its place, or the same one gets worse, a touch does nothing for as long, so nobody answers one they haven't read.
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing plugins.
 - **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
-- **An alarm or emergency has no way to close it,** only Silence and Acknowledge, so that what each press does is clear. A warning is the same once it has climbed to an alarm's sound.
+- **Whoever can answer an alarm or emergency has no way to close it,** only Silence and Acknowledge, so that what each press does is clear. Someone who can't answer can close it, which gives them the page's own bar back and answers nothing. So can someone whose answer failed. The answers stay beside the x to try again, unless Signal K refused. A warning is the same once it has climbed to an alarm's sound.
 - **Anyone can close the others,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
-- **Silence isn't enough.** A silenced alarm still waits for someone to acknowledge it, so its toast stays, says "Alarm · silenced", and has only Acknowledge. A warning that had climbed to an alarm's sound makes none once it is silenced, so its toast goes.
-- **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
+- **Silence isn't enough.** A silenced alarm still waits for someone to acknowledge it, so its banner stays, says "Alarm · silenced", and has only Acknowledge. A warning that had climbed to an alarm's sound makes none once it is silenced, so its banner goes.
+- **An alarm or emergency is answered on its banner.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
 - **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where its choices are in view.
-- **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the toast.
-- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and of two as urgent the one that sounds, and "and 2 more" leads to Notifications. An access request comes after any alarm.
+- **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the banner.
+- **One banner at a time.** It shows the most urgent, and of two as urgent the one that sounds, and "and 2 more" leads to Notifications. One that leaves by itself waits behind one that stays, and has its 8 seconds after it.
+- **Two toasts at most,** below the banner: one for those that stay and one for those that leave.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
-- **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
+- **A value that hovers at its limit** doesn't show again within a minute, unless it's an alarm or an emergency.
 - **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
 - **On the sign-in page too,** for someone who can see the boat without signing in.
 - **Over the sign-in page that covers unsaved changes,** whatever stays shows for as long as Signal K sends it, whether or not it makes a sound. It says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking, and how many more there are. That is so on a boat open to everyone too, which can hide some notifications from visitors. It has no answers, which need a sign-in, and leads nowhere.
@@ -311,7 +315,7 @@ For a plugin to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the menu showing how many wait and how urgent they are, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
-| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the toast that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
+| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the banner that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |
 
@@ -347,7 +351,8 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **An alarm can arrive without sound after [a warning that was silenced or acknowledged](../server-issues.md#an-answered-warning-can-take-the-sound-off-the-alarm-after-it),** from a plugin that copies the method of the notification it replaces, as the Anchor Alarm plugin does. It looks the same as one whose sound an admin disabled, so it stops at Shown.
 - **Silence has no end.** Until the server times it, a silenced notification stays quiet until it ends or gets more urgent, whether or not anyone acknowledges it.
 - **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
-- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can disable all sound in Settings, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
+- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can disable all sound in Settings, emergencies included. Closing its banner leaves the sound on. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
+- **An answer can meet an alarm that has just got worse.** Signal K keeps the same ID and answers whatever the notification is by then, so one on its way when an alarm becomes an emergency answers the emergency.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
