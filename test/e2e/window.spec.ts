@@ -8,6 +8,8 @@ const PHOTO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#4080c0"/></svg>'
 // That color under the black the backdrop lays over the top of a photo.
 const UNDER_PHOTO = '#23466a'
+// And with the black a page that isn't a dashboard adds.
+const UNDER_SOFT_PHOTO = '#152a3f'
 // And under the black that brings a photo this bright down to what a cabin can take after dark.
 const UNDER_DIMMED_PHOTO = '#09121a'
 // The one photo the boat has to choose from, so its brightness is known too.
@@ -26,9 +28,10 @@ const PHOTOS = [
     url: 'https://www.pexels.com/photo/1/'
   }
 ]
-const PAGE = '#f2f4f7'
 
-test('the status bar takes the color of Home’s photo, and the page’s color elsewhere', async ({ page }) => {
+test('the status bar takes the color of the photo, which is darker behind a page that isn’t a dashboard', async ({
+  page
+}) => {
   await page.route('**/signalk-ui/backgrounds', (route) => route.fulfill({ json: { photos: PHOTOS } }))
   await page.route('**/signalk-ui/backgrounds/*.jpg', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: PHOTO })
@@ -50,11 +53,10 @@ test('the status bar takes the color of Home’s photo, and the page’s color e
     await expect(strip).toHaveCSS('background-clip', 'text')
     expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(12)
 
-    // Another page has no photo behind it.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data' }).click()
-    await expect(html).not.toHaveAttribute('data-photo')
-    await expect(bar).toHaveAttribute('content', PAGE)
-    await expect(html).toHaveCSS('background-color', 'rgb(242, 244, 247)')
+    await expect(html).toHaveAttribute('data-photo', 'soft')
+    await expect(bar).toHaveAttribute('content', UNDER_SOFT_PHOTO)
+    await expect(html).toHaveCSS('background-color', 'rgb(21, 42, 63)')
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
     await expect(bar).toHaveAttribute('content', UNDER_PHOTO)
 

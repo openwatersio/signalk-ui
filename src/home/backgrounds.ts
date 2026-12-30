@@ -401,11 +401,11 @@ export const usePhotos = () => useQuery({ queryKey: LIST, queryFn: list, staleTi
 
 type Shown = Photo & { isChosen: boolean; src: string; dim: number }
 const ShownBackground = createContext<Shown | undefined>(undefined)
-/** Hands the photo behind Home to the page, so its credit names the photo the shell is showing. */
+/** Hands the photo behind the page to it, so a dashboard's credit names the photo the shell is showing. */
 export const BackgroundProvider = ShownBackground.Provider
 export const useShownBackground = () => useContext(ShownBackground)
 
-/** The photo behind Home, or none in the Night look, where a picture would cost night vision. */
+/** The photo behind every page, or none in the Night look, where a picture would cost night vision. */
 export function useBackground(isShown: boolean): Shown | undefined {
   const look = useLook()
   // `?sky=storm&light=night&sea=heavy` and the like show a scene whatever it is outside, to try one out.

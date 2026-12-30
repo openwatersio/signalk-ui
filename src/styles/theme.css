@@ -139,7 +139,7 @@
   mix-blend-mode: screen;
 }
 /*
- * Over Home's photo everything is dark glass with white words: the menu, buttons, and what they open. Dark reads on a
+ * Over the photo everything is dark glass with white words: the menu, buttons, and what they open. Dark reads on a
  * bright beach and on a storm alike, so it is the same in the light and dark looks.
  */
 html[data-photo] {
@@ -180,8 +180,12 @@ html[data-photo] :is([data-slot='select-content'], [data-slot='combobox-content'
 html[data-photo] nav[aria-label='Main'] {
   border-color: transparent;
 }
-/* Words that sit straight on the photo need an edge. */
-html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
+/* What scrolls under a page's title and buttons is blurred there, since no color covers it. */
+html[data-photo='soft'] .page-bar::before {
+  backdrop-filter: blur(24px);
+}
+/* Words that sit straight on a sharp photo need an edge. */
+html[data-photo=''] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 /*

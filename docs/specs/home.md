@@ -112,7 +112,7 @@ What the boat reports is shown by widgets under the header, which someone can ch
 
 ## Background
 
-A photo shows behind Home and its menu, and the page and menu turn to glass over it. The Night colors show no photo, to keep night vision.
+A photo shows behind every page and the menu, which turn to glass over it. It is sharp behind a dashboard. Behind every other page it is blurred and darkened, so small text can be read over the brightest one. The Night colors show no photo, to keep night vision, and neither do pages of this UI that a phone app opens, since the app's own bars are plain.
 
 ### Which photo
 
@@ -131,17 +131,17 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 ### Choosing
 
-"Home background" on the first page of Settings is a list with Default, Automatic, None, the photo someone has chosen, and "Select photo…". That opens all the photos on their own page, where they can be narrowed to a kind of scene. A choice takes effect at once, and a person's own wins over the default.
+"Background" on the first page of Settings is a list with Default, Automatic, None, the photo someone has chosen, and "Select photo…". That opens all the photos on their own page, where they can be narrowed to a kind of scene. A choice takes effect at once, and a person's own wins over the default.
 
-An admin chooses the default on "Home background" on the boat's page. It is Automatic until they do. With security disabled there is no default, since Signal K keeps nothing for the boat's apps then, and the list starts at Automatic.
+An admin chooses the default on "Background" on the boat's page. It is Automatic until they do. With security disabled there is no default, since Signal K keeps nothing for the boat's apps then, and the list starts at Automatic.
 
 The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
 
 ### Where photos come from
 
-The photos are from [Pexels](https://www.pexels.com), chosen by hand and tagged with the scene each shows. Its license doesn't allow handing the files on, so the package holds only the list, in [plugin/backgrounds.json](../../plugin/backgrounds.json). The boat fetches a photo from Pexels the first time a device asks for it, and keeps it in the plugin's data folder, so every device on board gets it from the boat from then on. When the boat can't reach Pexels for a photo, it is taken to be offline for an hour: Home chooses among the photos already kept, and shows none when there are none. A photo Pexels no longer has is left out, and the next best shows.
+The photos are from [Pexels](https://www.pexels.com), chosen by hand and tagged with the scene each shows. Its license doesn't allow handing the files on, so the package holds only the list, in [plugin/backgrounds.json](../../plugin/backgrounds.json). The boat fetches a photo from Pexels the first time a device asks for it, and keeps it in the plugin's data folder, so every device on board gets it from the boat from then on. When the boat can't reach Pexels for a photo, it is taken to be offline for an hour: the UI chooses among the photos already kept, and shows none when there are none. A photo Pexels no longer has is left out, and the next best shows.
 
-Each photo is credited to its photographer, with a link to its page on Pexels. The credit, and the button beside it, are at the bottom of a dashboard. A dashboard with an app shown in place has neither, on any screen, since the app usually covers most of the photo. The same photo is behind the other dashboards, which do credit it.
+Each photo is credited to its photographer, with a link to its page on Pexels. The credit, and the button beside it, are at the bottom of a dashboard. A dashboard with an app shown in place has neither, on any screen, since the app usually covers most of the photo. The same photo is behind the other dashboards, which do credit it. Pages that aren't dashboards don't credit it.
 
 [scripts/backgrounds.mjs](../../scripts/backgrounds.mjs) builds the list. `gather` searches Pexels, which needs `PEXELS_API_KEY`, and lays the candidates out in sheets to review. `build` turns the chosen photos and their tags into the list.
 

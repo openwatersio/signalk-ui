@@ -22,7 +22,7 @@ test.afterEach(async () => {
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const open = async (page: Page) => {
   await openSettings(page)
-  return page.getByRole('combobox', { name: 'Home background' })
+  return page.getByRole('combobox', { name: 'Background' })
 }
 const choose = async (page: Page, list: Locator, name: RegExp | string) => {
   await list.click()
@@ -71,10 +71,49 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   await expect(backdrop(page)).toHaveAttribute('src', new RegExp(`/${id}\\.jpg$`))
 })
 
+test('one photo is behind every page, blurred where there are words to read', async ({ page }) => {
+  await page.goto('./')
+  const html = page.locator('html')
+  const blur = () =>
+    backdrop(page).evaluate((photo) => getComputedStyle(photo.parentElement!).filter.replace(/^none$/, ''))
+  await expect(html).toHaveAttribute('data-photo', '')
+  await expect.poll(blur).toBe('')
+  const src = (await backdrop(page).getAttribute('src'))!
+  for (const path of ['data', 'notifications', 'plugins', 'settings', 'settings/server']) {
+    await page.goto(`./#/${path}`)
+    await expect(html).toHaveAttribute('data-photo', 'soft')
+    await expect(backdrop(page)).toHaveAttribute('src', src)
+    await expect.poll(blur).toBe('blur(32px)')
+    await expect(page.getByText('Photo by')).toHaveCount(0)
+  }
+  await page.goto('./#/')
+  await expect(html).toHaveAttribute('data-photo', '')
+  await expect.poll(blur).toBe('')
+
+  await open(page)
+  await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
+  await expect(html).not.toHaveAttribute('data-photo')
+  await expect(backdrop(page)).toHaveCount(0)
+})
+
+test('a page that a phone app opens has no photo behind it', async ({ page }) => {
+  // The apps mark the page once there is one to mark, and this can run before that.
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.goto('./#/settings')
+  // The setting is there once the photos are known.
+  await expect(page.getByRole('combobox', { name: 'Background' })).toBeEnabled()
+  await expect(page.locator('html')).not.toHaveAttribute('data-photo')
+  await expect(backdrop(page)).toHaveCount(0)
+})
+
 test('an admin chooses the default, and a person’s own choice still wins', async ({ page }) => {
   const html = page.locator('html')
   await page.goto('./#/settings/server')
-  await page.getByRole('link', { name: /^Home background/ }).click()
+  await page.getByRole('link', { name: /^Background/ }).click()
   const byDefault = page.getByRole('combobox', { name: 'Default' })
   await expect(byDefault).toContainText('Automatic')
   await choose(page, byDefault, /^None/)
@@ -127,7 +166,7 @@ test('a photo by someone with a long name fits a narrow phone', async ({ page })
   await admin.post(`${HOME.replace('SCOPE', 'user')}/background`, { data: { kind: 'photo', id: longest.id } })
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('./#/settings')
-  const background = page.getByRole('combobox', { name: 'Home background' })
+  const background = page.getByRole('combobox', { name: 'Background' })
   await expect(background).toContainText(/^Photo/)
   await expect(background).toBeInViewport({ ratio: 1 })
   await background.click()
@@ -147,7 +186,7 @@ test('a choice that can’t be read isn’t shown as the default', async ({ page
   const failed = page.waitForResponse(own)
   await page.goto('./#/settings')
   await failed
-  const background = page.getByRole('combobox', { name: 'Home background' })
+  const background = page.getByRole('combobox', { name: 'Background' })
   await expect(background).toBeVisible()
   await expect(background).toBeDisabled()
   await page.waitForTimeout(500)
@@ -159,7 +198,7 @@ test('says why there is no photo in the Night colors', async ({ page }) => {
   await page.goto('./')
   await openSettings(page)
   const why = page.getByText('The Night colors show no photo')
-  await expect(page.getByRole('combobox', { name: 'Home background' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Background' })).toBeVisible()
   await expect(why).toHaveCount(0)
   await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
   await expect(why).toBeVisible()
