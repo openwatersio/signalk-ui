@@ -1,5 +1,5 @@
 import type { RJSFSchema } from '@rjsf/utils'
-import type { Connection } from '@/server/types'
+import type { Connection, Status } from '@/server/types'
 import { isWebSocket } from './remoteAccess'
 import { explain } from './schema'
 
@@ -165,6 +165,15 @@ export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
   const type = KINDS[c.type]
   const kind = type?.kinds[String(c.options?.type)]
   return [type?.title ?? c.type, kind?.title].filter(Boolean).join(' · ')
+}
+
+/** How a connection is doing, from what the server last said about it and how many updates a second it sends. */
+export function healthOf(c: Connection, statuses: Status[] | undefined, rate: number | undefined) {
+  const status = statuses?.find((s) => s.statusType === 'provider' && s.id === c.id)
+  if (c.enabled === false) return { text: 'Disabled', isProblem: false }
+  if (status?.type === 'error') return { text: status.message, isProblem: true }
+  const flow = rate === undefined ? undefined : rate ? `${Math.round(rate)} updates a second` : 'No data coming in'
+  return { text: [flow, status?.message].filter(Boolean).join(' · ') || typeTitle(c), isProblem: rate === 0 }
 }
 
 /** What another gateway can send, by the names canboat gives them. */
