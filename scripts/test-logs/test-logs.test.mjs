@@ -1,8 +1,7 @@
-// @vitest-environment node
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { changes } from './compare.mjs'
 import { testsIn } from './gradle.mjs'
 import { Log } from './log.mjs'
@@ -23,8 +22,6 @@ const one = (pid, parent, command, own, { ended = 0, memory = 10 * MB } = {}) =>
   memory,
   command
 })
-
-afterEach(() => vi.unstubAllEnvs())
 
 it('finds this process, with the time and memory it has used', async () => {
   const found = (await processes()).find(({ pid }) => pid === process.pid)
@@ -149,7 +146,6 @@ it('leaves a log when the run failed before its first test', async () => {
 it('writes a line for each test and each second, with nothing about what ran', async () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'test-logs-'))
   const before = process.cwd()
-  vi.stubEnv('GITHUB_STEP_SUMMARY', path.join(folder, 'summary.md'))
   process.chdir(folder)
   try {
     const log = new Log('unit', { kinds: [], root: process.pid, otherwise: 'tests' })
@@ -159,7 +155,7 @@ it('writes a line for each test and each second, with nothing about what ran', a
     const until = Date.now() + 300
     while (Date.now() < until);
     log.test({ title: 'a | b', result: 'passed', seconds: 0.3, steps: [] }, began)
-    await log.end('passed', 'Unit tests')
+    await log.end('passed', 'Unit tests', path.join(folder, 'summary.md'))
   } finally {
     process.chdir(before)
   }
