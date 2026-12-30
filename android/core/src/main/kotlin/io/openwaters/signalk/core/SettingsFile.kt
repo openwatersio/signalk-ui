@@ -197,6 +197,12 @@ private fun isEmpty(value: JsonElement?) = value == null || value is JsonNull ||
 /** Compares the text, which writes 36 and 36.0 alike. A [JsonPrimitive] keeps a number as it was written, so the two aren't equal as they are. */
 internal fun isSame(one: JsonElement?, other: JsonElement?) = one?.text == other?.text
 
+/** Whether two values hold the same, in whatever order their fields are and however a number was written. */
+fun JsonElement.holdsSameAs(other: JsonElement): Boolean = when {
+    this is JsonObject && other is JsonObject -> keys == other.keys && all { (key, value) -> value.holdsSameAs(other.getValue(key)) }
+    else -> isSame(this, other)
+}
+
 /** Whether a value counts as on, as the web's code reads it. */
 private fun isOn(value: JsonElement?): Boolean = when (value) {
     null, is JsonNull -> false

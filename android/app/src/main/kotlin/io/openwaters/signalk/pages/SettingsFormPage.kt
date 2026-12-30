@@ -40,6 +40,7 @@ import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
+import io.openwaters.signalk.core.holdsSameAs
 import io.openwaters.signalk.core.writing
 import io.openwaters.signalk.covered
 import io.openwaters.signalk.rowOf
@@ -82,7 +83,8 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
     var isLeaving by remember { mutableStateOf(false) }
     /** What saving would lose, while it is asked about. */
     var question by remember { mutableStateOf<SettingsFile.Question?>(null) }
-    val isChanged = loaded?.let { it.values != values } == true
+    // A number typed again as it was is no change, though it is written another way.
+    val isChanged = loaded?.let { !it.values.holdsSameAs(values) } == true
 
     suspend fun load() {
         loadProblem = null

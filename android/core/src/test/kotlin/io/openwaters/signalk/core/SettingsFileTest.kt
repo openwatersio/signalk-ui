@@ -35,6 +35,13 @@ class SettingsFileTest {
         else -> value
     }
 
+    @Test fun aNumberWrittenAnotherWayIsNoChange() {
+        fun json(text: String) = Json.parseToJsonElement(text)
+        assertTrue(json("""{"a":{"b":45.0,"c":"x"},"d":1}""").holdsSameAs(json("""{"d":1,"a":{"c":"x","b":45}}""")))
+        assertFalse(json("""{"a":{"b":45.0}}""").holdsSameAs(json("""{"a":{"b":46}}""")))
+        assertFalse(json("""{"a":1}""").holdsSameAs(json("""{"a":1,"b":2}""")))
+    }
+
     @Test fun keepsTheBoatsIdentityAsItIs() {
         assertEquals(setOf(".mmsi"), SettingsFile.all.getValue("boat").fixed)
         assertEquals(emptySet<String>(), SettingsFile.all.getValue("timeouts").fixed)
