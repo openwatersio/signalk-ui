@@ -9,7 +9,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 1. **A widget says what to show, not how it looks.** It is a list of fields. The host lays them out, so a widget by someone with no eye for design still looks like the rest.
 2. **One definition, drawn everywhere.** It holds no code that runs in the app, so the web UI, the iOS and Android apps and a phone's own home screen all draw the same one. Another Signal K app can draw it too, in its own way.
 3. **One format, whoever makes it.** Our own widgets, a plugin's and one put together by hand are the same data.
-4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm bands from the path's metadata, unless the person overrides them.
+4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm zones from the path's metadata, unless the person overrides them.
 5. **The host does the work.** Subscriptions, sources, units, stale data, colors, text size and the tile's frame belong to the host.
 6. **A drawing is the way out,** for something the fields can't show. It follows rules that keep it readable.
 
@@ -98,8 +98,8 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `show` | Is | Needs |
 | --- | --- | --- |
 | `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
-| `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
-| `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
+| `level` | A bar that fills, in the color of the alarm zone its value is in | A range. Without one it is only the number, since an empty bar would read as an empty tank |
+| `gauge` | A dial, in the color of the alarm zone its value is in, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
@@ -387,7 +387,7 @@ What is made is a definition in the format above. A battery built by hand is the
 - **Only choices are saved.** Defaults stay with the definition, so a better default reaches every widget that never changed it.
 - **Paths are relative to the boat itself,** with no `self.` in front.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
-- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves out the alarm bands.
+- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves the value in its usual color with no mark, whatever zone it is in.
 - **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. When none does, the short one is cut at the end. A device's name is cut before its last word instead, where that word fits and isn't the kind of device. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
 - **One whose definition is missing** keeps everything it has and shows a placeholder naming it. Nothing is dropped on save.
 
@@ -430,8 +430,8 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
-| `bar` | A level, with zones marked | `value`, `direction` |
-| `gauge` | An arc that fills to the value, with zones | `value` |
+| `bar` | A level, in the color of the zone it is in | `value`, `direction` |
+| `gauge` | An arc that fills to the value, in the color of the zone it is in | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
 In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.

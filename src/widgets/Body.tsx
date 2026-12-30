@@ -7,7 +7,7 @@ import { LEVEL_ICONS } from '@/notifications/levels'
 import { Switch } from './Control'
 import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
-import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
+import { saidOf, severityOf, shareOf, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -491,10 +491,6 @@ function icon(part: Part, drawing: Drawing) {
   return <Icon aria-hidden style={{ ...room(part), color: ROLE_COLORS[role] }} className="size-4" />
 }
 
-/** The parts of a range that are bad, and the color of each. */
-const bands = (slot: SlotData) =>
-  zoneShares(slot).flatMap(({ from, to, state }) => (isOff(state) ? [{ from, to, color: COLORS[state] }] : []))
-
 function bar(part: Part, drawing: Drawing) {
   const slot = slotOf(part, drawing)
   if (!slot) return null
@@ -502,7 +498,6 @@ function bar(part: Part, drawing: Drawing) {
   const share = shareOf(slot)
   // With no range to draw against, an empty track would read as an empty tank.
   if (!slot.scale) return null
-  const marks = bands(slot)
   const track = (
     <span
       role="presentation"
@@ -533,23 +528,7 @@ function bar(part: Part, drawing: Drawing) {
         {track}
       </span>
     )
-  return (
-    <span style={{ flex: 'none' }} className="flex flex-col gap-1">
-      {track}
-      {/* Where the alarm zones are, beside the level they are about. */}
-      {marks.length > 0 && (
-        <span role="presentation" className="relative h-1 w-full flex-none">
-          {marks.map((mark) => (
-            <span
-              key={`${mark.from}-${mark.to}`}
-              className="absolute h-full rounded-full"
-              style={{ left: `${mark.from * 100}%`, width: `${(mark.to - mark.from) * 100}%`, background: mark.color }}
-            />
-          ))}
-        </span>
-      )}
-    </span>
-  )
+  return track
 }
 
 /** How much of a circle a dial covers, in degrees clockwise from the top. An angle can run the other way. */
@@ -592,7 +571,6 @@ function gauge(part: Part, drawing: Drawing) {
   if (!slot) return null
   const isSmall = drawing.size === '1x1'
   const share = shareOf(slot)
-  const marks = bands(slot)
   const isAngle = !!slot.zero
   const dial = dialOf(slot)
   const [x, y] = pointAt(RADIUS, dial, share ?? 0)
@@ -601,15 +579,6 @@ function gauge(part: Part, drawing: Drawing) {
     <span style={{ ...room(part), containerType: 'size' }} className={cn(MEASURED, 'relative')}>
       <svg viewBox={isAngle ? '0 0 100 100' : '0 0 100 92'} className="absolute inset-0 size-full" aria-hidden>
         <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
-        {marks.map((mark) => (
-          <path
-            key={`${mark.from}-${mark.to}`}
-            d={arc(47, dial, mark.from, mark.to)}
-            fill="none"
-            stroke={mark.color}
-            strokeWidth="2"
-          />
-        ))}
         {/* An angle is a direction to point in, where anything else is an amount to fill up to. */}
         {share !== undefined && isAngle && (
           <circle cx={x} cy={y} r="6" fill={COLORS[slot.state]} stroke="var(--card)" strokeWidth="2.5" />
