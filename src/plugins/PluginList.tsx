@@ -3,7 +3,7 @@ import { cn } from 'cn'
 import { TriangleAlert } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
-import { hasProblem, needsAttention, type Change, type Plugin } from './model'
+import { addressOf, hasProblem, needsAttention, type Change, type Plugin } from './model'
 import { PluginIcon } from './PluginIcon'
 
 // One card of rows on a phone, then as many columns of cards as fit.
@@ -27,9 +27,20 @@ interface PluginListProps {
   end?: (plugin: Plugin) => ReactNode
   /** A button beside each row. */
   action?: (plugin: Plugin) => ReactNode
+  /** Shows each name and line whole on a narrow screen, where a button and the chevron leave too little room for one line. */
+  whole?: boolean
 }
 
-export function PluginList({ plugins, short, line = (e) => e.line, end = installState, action }: PluginListProps) {
+export function PluginList({
+  plugins,
+  short,
+  line = (e) => e.line,
+  end = installState,
+  action,
+  whole
+}: PluginListProps) {
+  const shown = (text: ReactNode) =>
+    whole && text ? <span className="wrap-anywhere whitespace-normal">{text}</span> : text
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
       {plugins.map((e) => {
@@ -39,8 +50,8 @@ export function PluginList({ plugins, short, line = (e) => e.line, end = install
             key={e.id}
             to={addressOf(e)}
             media={<PluginIcon plugin={e} />}
-            title={e.name}
-            line={line(e)}
+            title={shown(e.name)}
+            line={shown(line(e))}
             end={withProblem(e, mark)}
             action={action?.(e)}
             className={CELL}
@@ -51,8 +62,7 @@ export function PluginList({ plugins, short, line = (e) => e.line, end = install
   )
 }
 
-export const addressOf = (e: Pick<Plugin, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
-  `/plugins/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
+export { addressOf }
 
 /** Where an update goes from and to. Until a restart, what is installed says the version it had before. */
 export function versionsOf({ installed, change }: Plugin) {
@@ -83,6 +93,19 @@ export const withProblem = (e: Plugin, mark: ReactNode) =>
   ) : (
     mark
   )
+
+/** What a plugin says about itself matters most when it's a problem. */
+export function statusLine(e: Plugin) {
+  const status = e.installed?.status
+  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is disabled</span>
+  if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
+  return e.line
+}
+
+export function onOff(e: Plugin) {
+  if (e.change) return <ChangeMark change={e.change} />
+  return e.installed?.state === 'off' && 'Disabled'
+}
 
 function installState(e: Plugin) {
   if (e.change) return <ChangeMark change={e.change} />

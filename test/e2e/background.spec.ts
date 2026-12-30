@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
+import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
 import { openSettings } from '../account'
 
 const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
@@ -22,7 +22,7 @@ test.afterEach(async () => {
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const open = async (page: Page) => {
   await openSettings(page)
-  return page.getByRole('combobox', { name: 'Home background' })
+  return page.getByRole('combobox', { name: 'Background' })
 }
 const choose = async (page: Page, list: Locator, name: RegExp | string) => {
   await list.click()
@@ -71,10 +71,51 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   await expect(backdrop(page)).toHaveAttribute('src', new RegExp(`/${id}\\.jpg$`))
 })
 
+test('one photo is behind every page, blurred where there are words to read', async ({ page }) => {
+  await page.goto('./')
+  const html = page.locator('html')
+  const blur = () =>
+    backdrop(page).evaluate((photo) => getComputedStyle(photo.parentElement!).filter.replace(/^none$/, ''))
+  await expect(html).toHaveAttribute('data-photo', '')
+  await expect.poll(blur).toBe('')
+  // The photo may change once, when the boat has said what it is like outside.
+  await page.waitForLoadState('networkidle')
+  const src = (await backdrop(page).getAttribute('src'))!
+  for (const path of ['data', 'notifications', 'plugins', 'settings', 'settings/server']) {
+    await page.goto(`./#/${path}`)
+    await expect(html).toHaveAttribute('data-photo', 'soft')
+    await expect(backdrop(page)).toHaveAttribute('src', src)
+    await expect.poll(blur).toBe('blur(32px)')
+    await expect(page.getByText('Photo by')).toHaveCount(0)
+  }
+  await page.goto('./#/')
+  await expect(html).toHaveAttribute('data-photo', '')
+  await expect.poll(blur).toBe('')
+
+  await open(page)
+  await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
+  await expect(html).not.toHaveAttribute('data-photo')
+  await expect(backdrop(page)).toHaveCount(0)
+})
+
+test('a page that a phone app opens has no photo behind it', async ({ page }) => {
+  // The apps mark the page once there is one to mark, and this can run before that.
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.goto('./#/settings')
+  // The setting is there once the photos are known.
+  await expect(page.getByRole('combobox', { name: 'Background' })).toBeEnabled()
+  await expect(page.locator('html')).not.toHaveAttribute('data-photo')
+  await expect(backdrop(page)).toHaveCount(0)
+})
+
 test('an admin chooses the default, and a person’s own choice still wins', async ({ page }) => {
   const html = page.locator('html')
   await page.goto('./#/settings/server')
-  await page.getByRole('link', { name: /^Home background/ }).click()
+  await page.getByRole('link', { name: /^Background/ }).click()
   const byDefault = page.getByRole('combobox', { name: 'Default' })
   await expect(byDefault).toContainText('Automatic')
   await choose(page, byDefault, /^None/)
@@ -127,7 +168,7 @@ test('a photo by someone with a long name fits a narrow phone', async ({ page })
   await admin.post(`${HOME.replace('SCOPE', 'user')}/background`, { data: { kind: 'photo', id: longest.id } })
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('./#/settings')
-  const background = page.getByRole('combobox', { name: 'Home background' })
+  const background = page.getByRole('combobox', { name: 'Background' })
   await expect(background).toContainText(/^Photo/)
   await expect(background).toBeInViewport({ ratio: 1 })
   await background.click()
@@ -147,19 +188,33 @@ test('a choice that can’t be read isn’t shown as the default', async ({ page
   const failed = page.waitForResponse(own)
   await page.goto('./#/settings')
   await failed
-  const background = page.getByRole('combobox', { name: 'Home background' })
+  const background = page.getByRole('combobox', { name: 'Background' })
   await expect(background).toBeVisible()
   await expect(background).toBeDisabled()
   await page.waitForTimeout(500)
   await expect(background).toBeDisabled()
   await expect(background).not.toContainText(/\w/)
+  // It may have been to show none.
+  await expect(page.locator('html')).not.toHaveAttribute('data-photo')
+})
+
+test('a default that can’t be read shows no photo, and a person’s own choice still does', async ({ page }) => {
+  await page.route('**/applicationData/global/signalk-ui/**', (route) => route.fulfill({ status: 500 }))
+  await page.goto('./#/settings')
+  const html = page.locator('html')
+  const own = page.getByRole('combobox', { name: 'Background' })
+  await expect(own).toBeEnabled()
+  await expect(html).not.toHaveAttribute('data-photo')
+  await choose(page, own, /^Automatic/)
+  await expect(html).toHaveAttribute('data-photo', 'soft')
+  await expect.poll(() => saved('user')).toEqual({ kind: 'auto' })
 })
 
 test('says why there is no photo in the Night colors', async ({ page }) => {
   await page.goto('./')
   await openSettings(page)
   const why = page.getByText('The Night colors show no photo')
-  await expect(page.getByRole('combobox', { name: 'Home background' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Background' })).toBeVisible()
   await expect(why).toHaveCount(0)
   await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
   await expect(why).toBeVisible()
@@ -202,4 +257,92 @@ test('a photo Pexels no longer has gives way to the next, without the boat count
   await page.route('**/signalk-ui/backgrounds/1.jpg', (route) => route.fulfill({ status: 404 }))
   await page.goto('./#/?sky=storm')
   await expect(backdrop(page)).toHaveAttribute('src', /\/2\.jpg$/)
+})
+
+test('only a dashboard’s address tries out a scene', async ({ page }) => {
+  // Settings has a `setting` in its addresses, which is also a part of a scene.
+  const photos = [
+    { id: 1, sky: 'storm', ...scene, ...credit },
+    { id: 2, sky: 'clear', ...scene, ...credit }
+  ]
+  await page.route(LIST, (route) => route.fulfill({ json: { photos } }))
+  const shown = async (address: string) => {
+    await page.goto('about:blank')
+    await page.goto(address)
+    await expect(backdrop(page)).toHaveCSS('opacity', '1')
+    return backdrop(page).getAttribute('src')
+  }
+  expect(await shown('./#/?sky=storm')).not.toBe(await shown('./#/?sky=clear'))
+  expect(await shown('./#/settings?sky=storm')).toBe(await shown('./#/settings?sky=clear'))
+})
+
+test('small words straight on a page can be read over a bright photo', async ({ page }) => {
+  // The color of the brightest photo in the list, and what no photo is brighter than.
+  for (const [photo, words] of [
+    ['#daccc9', ['--foreground', '--muted-foreground', '--destructive', '--warning']],
+    ['#ffffff', ['--foreground', '--muted-foreground']]
+  ] as const) {
+    await page.route(LIST, (route) =>
+      route.fulfill({ json: { photos: [{ id: 1, sky: 'clear', ...scene, ...credit, color: photo }] } })
+    )
+    const body = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${photo}"/></svg>`
+    await page.route('**/signalk-ui/backgrounds/*.jpg', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body })
+    )
+    await page.goto('about:blank')
+    await page.goto('./#/settings')
+    await expect(page.getByRole('combobox', { name: 'Background' })).toBeEnabled()
+    await expect(page.locator('html')).toHaveAttribute('data-photo', 'soft')
+    await page.addStyleTag({ content: 'main { visibility: hidden }' })
+    // Past the photo's fading in.
+    await page.waitForTimeout(1200)
+    // Halfway down, where the shade over a photo is lightest.
+    const { width, height } = page.viewportSize()!
+    const clip = { x: width * 0.6, y: height / 2, width: 4, height: 4 }
+    const behind = (await page.screenshot({ clip })).toString('base64')
+    const contrasts = await page.evaluate(
+      async ([behind, words]) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${behind}`
+        await image.decode()
+        const context = document.createElement('canvas').getContext('2d')!
+        const luminance = () => {
+          const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((part) =>
+            part <= 10 ? part / 3294 : ((part / 255 + 0.055) / 1.055) ** 2.4
+          )
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+        }
+        return words.map((name) => {
+          context.drawImage(image, 0, 0, 1, 1)
+          const under = luminance()
+          context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name)
+          context.fillRect(0, 0, 1, 1)
+          return { name, contrast: (luminance() + 0.05) / (under + 0.05) }
+        })
+      },
+      [behind, words] as const
+    )
+    for (const { name, contrast } of contrasts) expect(contrast, `${name} on ${photo}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+test.describe('on a boat with public viewing', () => {
+  // Owned by the hooks, so the server is put back even when a test times out.
+  const allowReadOnly = async (allow_readonly: boolean) => {
+    const config = await (await admin.get('/skServer/security/config')).json()
+    const saved = await admin.put('/skServer/security/config', { data: { ...config, allow_readonly } })
+    expect(saved.ok()).toBe(true)
+  }
+  test.beforeEach(() => allowReadOnly(true))
+  test.afterEach(() => allowReadOnly(false))
+
+  test('someone who isn’t signed in has a photo too', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    await stubPhotos(context)
+    const visitor = await context.newPage()
+    await visitor.goto('./#/notifications')
+    await expect(visitor.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+    await expect(visitor.locator('html')).toHaveAttribute('data-photo', 'soft')
+    await context.close()
+  })
 })

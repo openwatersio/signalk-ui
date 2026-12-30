@@ -353,6 +353,13 @@ test('Settings: the boat’s page', async ({ page }) => {
   await shoot(page, 'settings-boat')
 })
 
+test('Settings: the plugins on the boat’s page', async ({ page }) => {
+  await open(page, 'light', './#/settings/server')
+  const heading = page.getByRole('heading', { name: 'Plugins', exact: true })
+  await heading.evaluate((h) => h.scrollIntoView({ block: 'center' }))
+  await shoot(page, 'settings-plugins')
+})
+
 test('Settings: finding one', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 560 })
   await open(page, 'light', './#/settings?q=https')

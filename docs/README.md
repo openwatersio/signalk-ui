@@ -21,7 +21,8 @@
 
 - [Home](specs/home.md): apps, the header, the background, dashboards, ten kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
 - [The main menu](specs/navigation.md): dashboards in the menu, Notifications and its tab on a phone, the bar over an open app, and Settings for everyone. Built on the web
-- [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
+- [Widgets](specs/widgets.md): how widgets work, in one place: the format, values, units and alarm colors, layout, controls, the web and the apps, plugins, and what is open. Built in part
+- [Settings pages as files](specs/settings-forms.md): the format that seven pages of settings are written in, for the web and both apps to read. Built on the web
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
 ## Native apps
@@ -48,6 +49,7 @@
 - [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps
 - [Disconnected clients](research/13-disconnected-clients.md): what happens when Signal K can't be reached, here and in other apps, with a proposal for one set of rules
 - [Widget layouts](research/14-widget-layouts.md): how a widget could be put together from parts, with a compass as the first one built that way
+- [Dashboard templates](research/15-dashboard-templates.md): what the makers of marine displays ship, and a ready-made dashboard for each of 15 situations
 - [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
 - [One Settings](research/17-settings-and-plugin-config.md): reaching plugins from Settings, where a preference belongs, and server settings described by a schema
 - [Settings pages as schemas](research/18-settings-as-schemas.md): which pages the web and native apps can draw from one file, why the others can't, and what would have to change
