@@ -339,7 +339,22 @@ A path that is only read needs no control: `light` shows whether something is on
 
 - **A `call` goes only to an address under `/signalk/`** on the boat's own server, as the person signed in, so it can do nothing they couldn't.
 - **Letting go always counts.** A finger that slides off, a call that covers the screen or going to another dashboard is the same as letting go.
-- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#open-decisions).
+- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#when-the-writes-stop).
+
+### When the writes stop
+
+This is a proposal for Signal K. A path's metadata says how many seconds the equipment runs without another write. The plugin that carries out the writes sets it, and turns the equipment off when that time is up.
+
+Signal K is discussing a related idea in [RFC 3456](https://github.com/SignalK/signalk-server/issues/3456): whoever sends a reading can say how long it stays valid, as a `ttl`. That is about readings, and nothing in it is decided. Three of the rules suggested there fit a held write too:
+
+- **The time is a length, counted from when the write arrives.** Clocks that disagree then don't matter.
+- **The end that acts sets the limit.** An app can't ask for longer.
+- **A late write must not bring back what is over.** The app has to see to that. The plugin gets only a value, so it can't tell a late repeat from a new press, and can't turn one away. The app sends the writes of one press over one connection, in order, and nothing after the release. Once a write fails or the connection drops, that press is over, and the app sends no more until someone presses again.
+
+A `ttl` can't do the job by itself:
+
+- **On the reading, it stops nothing.** When a reading expires, the server clears the value and marks it stale. The equipment runs on. `timeout` in the metadata is also about the reading.
+- **On the write, it doesn't reach the plugin.** The server hands a plugin [only the vessel, the path and the value](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/put.ts). If it passed on a `ttl`, a plugin that doesn't know about it would ignore it and leave the equipment on. An app has to know before the first write that the equipment stops, and the metadata is where it can look.
 
 ### Every control
 
@@ -491,4 +506,4 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
 | Whether widgets in the iOS and Android apps use Roboto Flex too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
-| How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |
+| How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. [When the writes stop](#when-the-writes-stop) has the rules it shares with Signal K's own discussion of values that expire. Its name isn't settled. Held buttons aren't built before it exists |
