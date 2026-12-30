@@ -386,6 +386,8 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(row).toContainText('11')
 
+  // Its bar would cover the page's own once the value is out of sight.
+  await report(page, { 'notifications.environment.inside.pauseTest': { state: 'normal', method: [], message: '' } })
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
   await expect(page.getByRole('link', { name: /^Pause later/ })).toBeVisible()
