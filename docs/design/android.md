@@ -32,7 +32,7 @@ A rule marked **ours** is our own choice where Google gives none.
 - Inside the app, the arrow in the bar and the Back gesture lead to the same page. Only Back can leave the app, so Home has no arrow. [Android](https://developer.android.com/guide/navigation/principles) **Ours:** in an open web app, Back goes through its own pages first, and the arrow closes it.
 - Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks)
 - Swiping never moves between places in the menu, and a dashboard is one. The app has no dashboards besides Home yet. [Material](https://m3.material.io/components/navigation-bar/guidelines)
-- **Ours:** The menu stays under an open web app on a phone.
+- **Ours:** An open web app has the whole screen under its bar. The bar's "⋮" menu has the other places. The boat's settings are pages of the web UI, and keep the menu.
 - An arrow goes back to the page before. An X closes something that opened over the page. [Material](https://m3.material.io/components/dialogs/guidelines)
 
 ## Bars
