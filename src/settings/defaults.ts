@@ -5,8 +5,16 @@ import validator from '@rjsf/validator-ajv8'
 export const asObject = (schema: RJSFSchema = {}): RJSFSchema => repaired({ ...schema, type: 'object' })
 
 /**
- * Works around two mistakes that would leave a form nobody could ever save: requiring a setting that isn't described, and
- * a list of choices with nothing in it, such as devices a plugin only finds once it's running.
+ * Works around what would leave a form that nobody could save or that saves what nobody set:
+ *
+ * - a required setting that isn't described, and a list of choices with nothing in it, such as devices a plugin only
+ *   finds once it's running
+ * - a menu whose choices are constants and that has no type, as TypeBox writes one, which RJSF has no field for
+ * - a default of null, which the standard admin UI takes as no default. Filled in, it would be saved for a heading, and
+ *   would stop a number from being saved at all. A setting keeps it only where it is required and can be null, since
+ *   nothing else could be put there.
+ *
+ * Only the schema is changed. What it holds as data, such as a default, stays as the plugin wrote it.
  */
 function repaired<T>(node: T): T {
   if (Array.isArray(node)) return node.map(repaired) as T
@@ -14,14 +22,54 @@ function repaired<T>(node: T): T {
   const result: Record<string, unknown> = Object.fromEntries(
     Object.entries(node)
       .filter(([key, value]) => !(CHOICES.has(key) && Array.isArray(value) && !value.length))
-      .map(([key, value]) => [key, repaired(value)])
+      .filter(([key, value]) => !(key === 'default' && value === null && !allowsNull(node)))
+      .map(([key, value]) => [key, DATA.has(key) ? value : NAMED.has(key) ? named(value) : repaired(value)])
   )
   if (isObject(node.properties) && Array.isArray(node.required))
     result.required = node.required.filter((name) => describes(node, String(name)))
+  if (isObject(result.properties)) {
+    const required = Array.isArray(result.required) ? result.required : []
+    result.properties = Object.fromEntries(
+      Object.entries(result.properties).map(([name, setting]) => {
+        if (!isObject(setting) || setting.default !== null) return [name, setting]
+        if (required.includes(name) && allowsNull(setting)) return [name, setting]
+        const { default: _, ...rest } = setting
+        return [name, rest]
+      })
+    )
+  }
+  const type = result.type === undefined && constantsType(result.oneOf ?? result.anyOf)
+  if (type) result.type = type
   return result as T
 }
 
 const CHOICES = new Set(['enum', 'oneOf', 'anyOf'])
+/** Keywords that hold data, not a schema. */
+const DATA = new Set(['default', 'const', 'examples', 'enum'])
+/** Keywords that hold schemas by name, where a name can be the same as a keyword. */
+const NAMED = new Set(['properties', 'patternProperties', 'definitions', '$defs', 'dependencies', 'dependentSchemas'])
+
+const named = (schemas: unknown) =>
+  isObject(schemas)
+    ? Object.fromEntries(Object.entries(schemas).map(([name, schema]) => [name, repaired(schema)]))
+    : repaired(schemas)
+
+/** Whether null is a value the setting can have. One that says nothing about its type can have any. */
+function allowsNull({ type, nullable, enum: values, anyOf, oneOf }: Record<string, unknown>): boolean {
+  if (Array.isArray(values)) return values.includes(null)
+  if (type !== undefined) return type === 'null' || nullable === true || (Array.isArray(type) && type.includes('null'))
+  const choices = anyOf ?? oneOf
+  return !Array.isArray(choices) || choices.some((choice) => !isObject(choice) || allowsNull(choice))
+}
+
+/** The one type that every choice's constant has. */
+function constantsType(choices: unknown) {
+  if (!Array.isArray(choices) || !choices.length || !choices.every((choice) => isObject(choice) && 'const' in choice))
+    return undefined
+  const types = new Set(choices.map((choice: { const: unknown }) => typeof choice.const))
+  const [type] = types
+  return types.size === 1 && (type === 'string' || type === 'number' || type === 'boolean') ? type : undefined
+}
 
 /** Looks everywhere below, because a setting can be described in one of several alternatives. */
 const describes = (node: unknown, name: string): boolean =>

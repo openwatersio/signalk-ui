@@ -736,6 +736,48 @@ it('names the choices to tick as the plugin does in enumNames', async () => {
   expect(onSave).toHaveBeenCalledWith({ detailPageSections: ['floorplan'] })
 })
 
+it('draws a menu whose choices are constants and that has no type, as TypeBox writes one', async () => {
+  // signalk-espos-manager
+  const channel = {
+    title: 'Update channel',
+    default: 'stable',
+    anyOf: [
+      { const: 'stable', type: 'string' },
+      { const: 'beta', type: 'string' }
+    ]
+  }
+  const { onSave, user } = show({ properties: { channel } } as RJSFSchema, { channel: 'stable' })
+  await user.click(screen.getByRole('combobox', { name: 'Update channel' }))
+  await user.click(await screen.findByRole('option', { name: 'beta' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ channel: 'beta' })
+})
+
+it('takes a default of null as no default, so a heading isn’t saved and an empty number can be', async () => {
+  const { onSave, user } = show(
+    {
+      properties: {
+        name: { type: 'string', title: 'Name' },
+        // caveman-chartplotter
+        pathChecks: {
+          title: 'Path Checks',
+          type: 'object',
+          properties: {
+            'navigation.position': { title: '❌ navigation.position', type: 'null', readOnly: true, default: null }
+          }
+        },
+        // A number that is empty until someone sets it, as in @meri-imperiumi/signalk-reticulum.
+        days: { type: 'number', title: 'Days', default: null }
+      }
+    } as RJSFSchema,
+    {}
+  )
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await user.type(await screen.findByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Bow' })
+})
+
 it('keeps each name with its value when the uiSchema puts the choices in another order', async () => {
   const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
   const { onSave, user } = show(
@@ -759,4 +801,38 @@ it('uses the names in the uiSchema over those in the schema', async () => {
   await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
   expect(await screen.findByRole('option', { name: 'nav' })).toBeTruthy()
   expect(screen.getByRole('option', { name: 'Everything' })).toBeTruthy()
+})
+
+it('keeps a default of null where the setting is required and can be null', () => {
+  const schema: RJSFSchema = {
+    required: ['limit', 'depth', 'status'],
+    properties: {
+      limit: { type: ['number', 'null'], title: 'Limit', default: null },
+      // How TypeBox writes a number that can be null.
+      depth: { anyOf: [{ type: 'number' }, { type: 'null' }], title: 'Depth', default: null },
+      status: { type: 'null', title: 'Status', default: null },
+      // Not required, so it is left out, as the standard admin UI leaves it.
+      offset: { type: ['number', 'null'], title: 'Offset', default: null },
+      // Null isn't one of these, so it can't start as null.
+      speeds: { type: 'array', default: [], items: { type: 'number', default: null } },
+      unit: { anyOf: [{ type: 'number' }, { type: 'string' }], title: 'Unit', default: null }
+    }
+  }
+  expect(startingConfiguration(schema)).toEqual({
+    configuration: { limit: null, depth: null, status: null, speeds: [] },
+    isComplete: true
+  })
+  show(schema, undefined)
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
+it('leaves what a default holds as the plugin wrote it', () => {
+  const { configuration } = startingConfiguration({
+    properties: {
+      // A setting can have the name of a keyword.
+      default: { type: 'string', default: 'kept' },
+      rules: { type: 'array', default: [{ default: null, anyOf: [{ const: 'x' }] }], items: { type: 'object' } }
+    }
+  })
+  expect(configuration).toEqual({ default: 'kept', rules: [{ default: null, anyOf: [{ const: 'x' }] }] })
 })
