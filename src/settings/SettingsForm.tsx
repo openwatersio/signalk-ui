@@ -51,7 +51,7 @@ interface SettingsFormProps {
   saveStatus?: string
   /** What goes above the form and changes a setting it doesn't show, which is saved along with the rest. */
   above?: (data: Record<string, unknown>, change: (more: Record<string, unknown>) => void) => ReactNode
-  /** Gives a long form its own search box, for settings that Settings doesn't search. */
+  /** Gives a long form its own search box, which narrows the form where it is. */
   canSearch?: boolean
 }
 
