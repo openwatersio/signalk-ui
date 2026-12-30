@@ -756,6 +756,61 @@ test('someone whose answer Signal K refuses can close the alarm', async ({ page 
   await expect(alarm).toHaveCount(0)
 })
 
+test('an alarm can be closed while Signal K can’t be reached', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  await page.route('**/notifications/*/acknowledge', (route) => route.abort())
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  await alarm.getByRole('button', { name: 'Close' }).click()
+  await expect(alarm).toHaveCount(0)
+})
+
+test('an alarm keeps an open sheet where it was for a touch on its way', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Add', exact: true })
+  await expect(sheet).toBeVisible()
+  // As soon as the bar is there, and again once it takes touches: what is at each point down the top of the sheet.
+  await page.evaluate(() => {
+    const isOutside = () => {
+      const { x, y, width } = document.querySelector('[role=dialog]')!.getBoundingClientRect()
+      return [10, 20, 30, 40, 50].some((down) => {
+        const under = document.elementFromPoint(x + width / 2, y + down)
+        return !under?.closest('[role=dialog], [data-alert-bar]')
+      })
+    }
+    const top = document.querySelector('[role=dialog]')!.getBoundingClientRect().y
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')) return
+      seeing.disconnect()
+      const moved = document.querySelector('[role=dialog]')!.getBoundingClientRect().y - top
+      document.body.dataset.first = `${moved} ${isOutside()}`
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', '0 false')
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+  // No gap to touch between them.
+  const [bar, box] = [(await toasts(page).getByRole('group').boundingBox())!, (await sheet.boundingBox())!]
+  expect(Math.abs(box.y - bar.y - bar.height)).toBeLessThan(1)
+})
+
+test('one that is replaced at once takes the touch meant for it', async ({ page }) => {
+  await open(page)
+  await page.clock.install()
+  await says({ [LOW]: LOW_FUEL })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
+  await expect(page.locator('[data-takes-touches]')).toHaveCount(0)
+  await page.clock.pauseAt(Date.now() + 100)
+  await says({ [FAST]: DRAGGING })
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+})
+
 test('of two warnings, the one that chimed comes first', async ({ page }) => {
   await open(page)
   await says({ [LOW]: { ...LOW_FUEL, method: ['visual', 'sound'] } })
@@ -833,6 +888,21 @@ test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an
       return y >= (await bottom()) && y + height <= 320
     })
     .toBe(true)
+})
+
+test('a toast stays on the screen under a very long title', async ({ page, playwright }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, `./#/settings/users/${'W'.repeat(500)}`)
+  const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+  const clientId = `title-${Date.now()}`
+  await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Mast display' } })
+  try {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
+    await expect(toasts(page).getByRole('group', { name: 'Mast display wants access' })).toBeInViewport({ ratio: 1 })
+  } finally {
+    await page.request.put(`/skServer/security/access/requests/${clientId}/denied`, { data: {} })
+    await device.dispose()
+  }
 })
 
 test('an alarm covers no title of a page that has only a message', async ({ page }) => {

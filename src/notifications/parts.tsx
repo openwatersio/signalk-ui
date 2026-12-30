@@ -76,12 +76,11 @@ export const useCanAnswer = (notification?: BoatNotification) =>
 /** Both are for everyone, from whoever may write to the server, so nobody else is offered them. */
 export function Answers({
   notification,
-  onRefused,
+  onFailed,
   className
 }: {
   notification: BoatNotification
-  /** Signal K says that whoever is here may not answer, which it can say to someone who may write everywhere else. */
-  onRefused?: () => void
+  onFailed?: () => void
   className?: string
 }) {
   const canWrite = useCanWrite()
@@ -90,8 +89,8 @@ export function Answers({
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onRefused={onRefused} />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" onRefused={onRefused} />}
+      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onFailed={onFailed} />}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" onFailed={onFailed} />}
     </span>
   )
 }
@@ -102,7 +101,7 @@ const ANSWERS = {
 } as const
 
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-function Answer({ id, answer, onRefused }: { id: string; answer: keyof typeof ANSWERS; onRefused?: () => void }) {
+function Answer({ id, answer, onFailed }: { id: string; answer: keyof typeof ANSWERS; onFailed?: () => void }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
   return (
@@ -112,9 +111,7 @@ function Answer({ id, answer, onRefused }: { id: string; answer: keyof typeof AN
       aria-label={name}
       title={name}
       disabled={send.isPending}
-      onClick={() =>
-        send.mutate(id, { onError: (error) => error instanceof ServerError && error.status === 403 && onRefused?.() })
-      }
+      onClick={() => send.mutate(id, { onError: onFailed })}
     >
       <Icon className="size-5" />
     </Button>

@@ -21,11 +21,14 @@
   --alert-left: 0px;
   --toast-top: calc(env(safe-area-inset-top) + var(--alert-bar, 0px) + 0.5rem);
 }
-/* What a sheet keeps clear of. */
-:root:has([data-alert-bar]) {
-  --alert-bottom: calc(var(--alert-top) + var(--alert-bar, 0px) + 0.5rem);
+/*
+ * What a sheet keeps clear of. An open one stays until the bar takes touches, and then has no gap above it, so a touch
+ * meant for its top never lands outside it, which would close it.
+ */
+:root:has([data-takes-touches]) {
+  --alert-bottom: calc(var(--alert-top) + var(--alert-bar, 0px));
 }
 /* A key reaches none of what can't be seen behind it. What someone is typing in stays. */
-:root:has([data-takes-touches]) [data-page-bar] :is(a, button) {
+:root:has([data-takes-touches]) [data-page-bar] :is(a, button, input:not(:focus)) {
   visibility: hidden;
 }

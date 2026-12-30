@@ -181,7 +181,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   return createPortal(
     <section aria-label="New notifications">
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
-      <AlertBar isUp={inBar.length > 0}>
+      <AlertBar front={inFront}>
         <div aria-live="assertive">
           {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
           {barStays && <Bar key={inFront} items={inBar} onClose={() => closeAll(inBar.slice(0, 1))} />}
@@ -221,12 +221,15 @@ const namesOf = (items: { id: string; urgency: number }[]) =>
   items.map(({ id, urgency }) => `${id} ${urgency}`).join('\n')
 
 /** Over the page's own bar and beside the menu, in front of everything, dialogs included. */
-function AlertBar({ isUp, children }: { isUp: boolean; children: ReactNode }) {
+function AlertBar({ front, children }: { front?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   // Toasts and messages go below it where it is taller than the page's own.
   usePublishedHeight(box, '--alert-bar')
   // Until then a touch reaches the page's own bar. After that, one meant for an alarm that another replaced does nothing.
-  const takesTouches = useHasWaited(isUp)
+  const [first, setFirst] = useState(front)
+  if (!front !== !first) setFirst(front)
+  const hasWaited = useHasWaited(!!front)
+  const takesTouches = !!front && (hasWaited || (!!first && front !== first))
   // A key would still press what had focus there, though toasts.css hides it.
   useEffect(() => {
     const focused = document.activeElement
@@ -274,8 +277,9 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
   const { stays, title, line, to, state } = first!
   const notification = first!.notification!
   const now = useNow()
-  const [isRefused, setIsRefused] = useState(false)
-  const canAnswer = useCanAnswer(notification) && !isRefused
+  // Such as with the connection down, when nothing else would give the page's bar back.
+  const [hasFailed, setHasFailed] = useState(false)
+  const canAnswer = useCanAnswer(notification) && !hasFailed
   const isReady = useHasWaited(true)
   return (
     <div
@@ -322,7 +326,7 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
         </p>
       </div>
       {stays && canAnswer
-        ? to && <Answers notification={notification} onRefused={() => setIsRefused(true)} className="relative" />
+        ? to && <Answers notification={notification} onFailed={() => setHasFailed(true)} className="relative" />
         : // Whoever can't answer it still gets the page's own bar back. The page to sign in again has none.
           to && (
             <Button variant="ghost" size="icon" aria-label="Close" className="relative" onClick={onClose}>

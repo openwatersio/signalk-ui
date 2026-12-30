@@ -200,7 +200,7 @@ Whatever needs an answer, or joins Notifications while the UI is open, also show
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing plugins.
 - **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
-- **Whoever can answer an alarm or emergency has no way to close it,** only Silence and Acknowledge, so that what each press does is clear. Someone who can't answer can close it, which gives them the page's own bar back and answers nothing. So can someone whose answer Signal K refused, since it can hold back answers from one who may write. A warning is the same once it has climbed to an alarm's sound.
+- **Whoever can answer an alarm or emergency has no way to close it,** only Silence and Acknowledge, so that what each press does is clear. Someone who can't answer can close it, which gives them the page's own bar back and answers nothing. So can someone whose answer failed, because Signal K refused it or couldn't be reached. A warning is the same once it has climbed to an alarm's sound.
 - **Anyone can close the others,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 - **Silence isn't enough.** A silenced alarm still waits for someone to acknowledge it, so its banner stays, says "Alarm · silenced", and has only Acknowledge. A warning that had climbed to an alarm's sound makes none once it is silenced, so its banner goes.
 - **An alarm or emergency is answered on its banner.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
@@ -352,6 +352,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **Silence has no end.** Until the server times it, a silenced notification stays quiet until it ends or gets more urgent, whether or not anyone acknowledges it.
 - **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
 - **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can disable all sound in Settings, emergencies included. Closing its banner leaves the sound on. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
+- **An answer can meet an alarm that has just got worse.** Signal K keeps the same ID and answers whatever the notification is by then, so one on its way when an alarm becomes an emergency answers the emergency.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.

@@ -69,7 +69,7 @@ An emergency has only Acknowledge, because Signal K doesn't let one be silenced.
 
 **Dismiss** hides a failing plugin from Notifications for every admin on every device, while it stays marked in Plugins. It comes back if the plugin fails again after working for 10 minutes, or if another try at installing it fails. A plugin that reports an error is listed once the error has lasted a minute.
 
-The bar of an alarm or emergency has no way to close it but these two. Anything else can be closed, and so can an alarm by someone who can't answer it. Closing answers nothing: it stays in the list, and is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
+The bar of an alarm or emergency has no way to close it but these two. Anything else can be closed, and so can an alarm by someone who can't answer it or whose answer failed. Closing answers nothing: it stays in the list, and is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
 Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can disable all sound for their own device in Settings, emergencies included.
 
