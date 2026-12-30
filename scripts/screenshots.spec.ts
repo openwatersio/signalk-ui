@@ -486,6 +486,37 @@ test('Notifications: clearing one', async ({ page }) => {
   }
 })
 
+test('Notifications: one that ended', async ({ page }) => {
+  const battery = (state: string) =>
+    report(page, {
+      'notifications.electrical.batteries.house.capacity.stateOfCharge': {
+        state,
+        message: 'House battery is at 20%',
+        method: ['visual', 'sound']
+      }
+    })
+  const anchor = (state: string) =>
+    report(page, {
+      'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }
+    })
+  await page.setViewportSize({ width: 1100, height: 400 })
+  await page.clock.install()
+  await open(page, 'dark', './#/notifications')
+  try {
+    await anchor('alarm')
+    await expect(page.getByText('The anchor is dragging')).toBeVisible()
+    await anchor('normal')
+    await expect(page.getByText(/ended/)).toBeVisible()
+    await page.clock.fastForward('12:00')
+    await battery('warn')
+    await expect(page.getByText('House battery is at 20%')).toBeVisible()
+    await shoot(page, 'notifications-ended')
+  } finally {
+    await anchor('normal')
+    await battery('normal')
+  }
+})
+
 test('Notifications: an alarm over the page', async ({ page }) => {
   const anchor = (state: string) =>
     report(page, {

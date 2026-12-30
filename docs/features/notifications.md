@@ -16,6 +16,10 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 It is all one list, in that order. Each row says what it is with its icon and its words. Of the boat's, those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
+One that ends before anyone acknowledges it stays at the bottom of the list as "Alarm · ended 12 min ago", so an alarm that came and went isn't missed. It leaves when someone [clears](#answering) it, when it is raised again, or after a day. Nothing counts it in the menu, since it needs no answer. Each device keeps its own list of these, for as long as the page is open. One that ended while the connection was down is there too, without a time, once Signal K has been back for 5 minutes.
+
+<img src="../screenshots/notifications-ended.png" alt="Notifications with a low battery that waits for an answer, and below it, dimmed, an anchor alarm that ended 12 minutes ago" width="800">
+
 The message is what the limit, plugin or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
 
 The page says that nothing needs attention only once Signal K has said what there is. While a plugin reports an error that hasn't lasted long enough to list, it says which one it is checking.
@@ -66,6 +70,7 @@ A warning or an alarm has two answers, and one that was acknowledged can have a 
   - **With a mouse,** press the x on its row.
   - **On a touch screen,** swipe its row to the left. A long swipe clears it, and a short one shows a Clear button.
   - **Clear all** in the More menu at the top clears every one that was acknowledged and can be cleared.
+  - **One that ended** before anyone acknowledged it is cleared in the same ways, but only from the device in use. Someone who can't answer can clear it too.
 
 <img src="../screenshots/notifications-clear.png" alt="An acknowledged collision alarm in Notifications, with an x to clear it, and the More menu at the top" width="800">
 
@@ -90,8 +95,9 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - Sound settings are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
-- It keeps no history. A notification leaves the list when it ends.
-- The phone apps have no Clear yet.
+- It keeps no history. One that ended is listed only on a device that had the page open when it was raised, until that page is reloaded.
+- One that ended after someone changed its limit can show Signal K's own message for the limit, with the value's path and in its stored unit.
+- The phone apps have no Clear yet, and don't list what ended.
 - With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
 - With a dialog open, the bar can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.

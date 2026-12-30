@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type APIRequestContext, type Browser } from '../fixtures'
+import { expect, SIGNED_IN, test, type APIRequestContext, type Browser, type Locator } from '../fixtures'
 
 const META = '/signalk/v1/api/vessels/self/navigation/speedOverGround/meta'
 const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
@@ -131,16 +131,16 @@ test.describe('on a touch screen', () => {
       const finger = await page.context().newCDPSession(page)
       const touch = (type: string, at: [number, number][]) =>
         finger.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) } as never)
-      const swipe = async (to: number) => {
-        const { x, y, width, height } = (await collision.boundingBox())!
+      const swipe = async (item: Locator, to: number) => {
+        const { x, y, width, height } = (await item.boundingBox())!
         const [from, down] = [x + width - 40, y + height / 2]
         await touch('touchStart', [[from, down]])
         for (let step = 1; step <= 10; step++) await touch('touchMove', [[from - (to * step) / 10, down]])
         await touch('touchEnd', [])
       }
-      await swipe(80)
+      await swipe(collision, 80)
       await expect(collision.locator('[data-behind]')).toHaveText('Clear')
-      await swipe(220)
+      await swipe(collision, 220)
       await expect(collision).toHaveCount(0)
       // It opened nothing.
       await expect(page).toHaveURL(/#\/notifications$/)
@@ -149,11 +149,35 @@ test.describe('on a touch screen', () => {
       await page.getByRole('menuitem', { name: 'Clear all' }).click()
       await expect(items.filter({ hasText: 'is open' })).toHaveCount(0)
       await expect(page.getByRole('main').getByRole('button', { name: 'More' })).toHaveCount(0)
-      await expect(items.filter({ hasText: 'Going too fast' })).toBeVisible()
+      const limit = items.filter({ hasText: 'Going too fast' })
+      await expect(limit).toBeVisible()
+
+      // One that ended goes the same ways.
+      await removeLimits()
+      await expect(limit).toContainText('ended')
+      await swipe(limit, 220)
+      await expect(limit).toHaveCount(0)
     } finally {
       for (const id of ids) await admin.delete(`${api}/${id}`)
     }
   })
+})
+
+test('one that ended before anyone acknowledged it stays in the list until it is cleared', async ({ page }) => {
+  await page.goto('#/notifications')
+  const item = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Going too fast' })
+  await expect(item.getByRole('button', { name: 'Acknowledge' })).toBeVisible()
+  await removeLimits()
+  await expect(item.getByText(/^Alarm · ended (just now|\d+ s ago)$/)).toBeVisible()
+  await expect(item.getByRole('button')).toHaveAccessibleName('Clear')
+  await expect(item.getByRole('link')).toHaveAttribute('href', /navigation\/speedOverGround$/)
+  // Nothing waits, so the menu counts nothing.
+  await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible()
+  // A press just after it ended was meant for Acknowledge.
+  await expect(async () => {
+    await item.getByRole('button', { name: 'Clear' }).click({ timeout: 500 })
+    await expect(item).toHaveCount(0, { timeout: 500 })
+  }).toPass()
 })
 
 test('a limit without a message is told in the units its value is shown in', async ({ page }) => {
@@ -183,5 +207,11 @@ test('someone who can only look sees it, and can’t answer it', async ({ browse
   const list = page.getByRole('main')
   await expect(list.getByText('Going too fast')).toBeVisible()
   await expect(list.getByRole('list').getByRole('button')).toHaveCount(0)
+  // One that ended is only on this device's list, so anyone can clear it.
+  await removeLimits()
+  await expect(list.getByText(/^Alarm · ended/)).toBeVisible()
+  await list.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Clear all' }).click()
+  await expect(list.getByText('Going too fast')).toHaveCount(0)
   await context.close()
 })

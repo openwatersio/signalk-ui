@@ -228,6 +228,74 @@ it('has the notifications the boat already had once the server answers what came
   expect(connection.isUpToDate).toBe(true)
 })
 
+describe('what ended', () => {
+  const tell = (path: string, state: string, status = {}) =>
+    FakeSocket.last.receive({
+      context: OWN,
+      updates: [{ $source: 'n2k', values: [{ path, value: { state, message: path, status } }] }]
+    })
+  const caughtUp = () => {
+    const { requestId } = FakeSocket.last.sent.find((one) => 'requestId' in one) as unknown as { requestId: string }
+    FakeSocket.last.receive({ requestId, statusCode: 404 })
+  }
+  const dropAndOpen = () => {
+    FakeSocket.last.onclose!()
+    vi.advanceTimersByTime(2000)
+    FakeSocket.last.onopen!()
+  }
+  const ended = () => connection.ended.map(({ path, endedAt }) => [path.slice(-1), endedAt !== undefined])
+
+  it('is kept until it is raised again or cleared, unless someone acknowledged it', () => {
+    caughtUp()
+    for (const name of ['a', 'b', 'c']) tell(`notifications.${name}`, 'alarm')
+    tell('notifications.c', 'alarm', { acknowledged: true })
+    for (const name of ['a', 'b', 'c']) tell(`notifications.${name}`, 'normal')
+    expect(ended()).toEqual([
+      ['b', true],
+      ['a', true]
+    ])
+    tell('notifications.a', 'alarm')
+    expect(ended()).toEqual([['b', true]])
+    connection.forgetEnded(connection.ended.map(({ key }) => key))
+    expect(ended()).toEqual([])
+  })
+
+  it('has what a lost connection left out, once an instrument has had time to repeat itself', () => {
+    caughtUp()
+    for (const name of ['a', 'b', 'c']) tell(`notifications.${name}`, 'alarm')
+    dropAndOpen()
+    tell('notifications.a', 'alarm')
+    caughtUp()
+    vi.advanceTimersByTime(4 * 60_000)
+    tell('notifications.b', 'alarm')
+    expect(ended()).toEqual([])
+    vi.advanceTimersByTime(60_000)
+    expect(ended()).toEqual([['c', false]])
+  })
+
+  it('waits as long again when the connection is lost twice', () => {
+    caughtUp()
+    tell('notifications.a', 'alarm')
+    dropAndOpen()
+    caughtUp()
+    vi.advanceTimersByTime(4 * 60_000)
+    dropAndOpen()
+    caughtUp()
+    vi.advanceTimersByTime(4 * 60_000)
+    expect(ended()).toEqual([])
+    vi.advanceTimersByTime(60_000)
+    expect(ended()).toEqual([['a', false]])
+  })
+
+  it('isn’t for the next person who signs in', () => {
+    tell('notifications.a', 'alarm')
+    tell('notifications.a', 'normal')
+    stop()
+    stop = connection.start(client)
+    expect(ended()).toEqual([])
+  })
+})
+
 describe('with live data turned off', () => {
   const waiting = () => Object.keys(localStorage).filter((key) => key.startsWith('signalk-ui.waiting.'))
   /** What answers where live data would be, or 0 when nothing does. */

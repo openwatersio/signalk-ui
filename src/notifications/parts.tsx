@@ -9,6 +9,7 @@ import { ago } from '@/data/model'
 import { ServerError } from '@/server/http'
 import { useCanWrite } from '@/server/queries'
 import { useAnswer, useClearAll, type Answered } from './answers'
+import type { EndedNotification } from './ended'
 import { useSaysOnPage } from './inView'
 import { LEVEL_ICONS } from './levels'
 import { useAlarming, useSound } from './sounder'
@@ -49,6 +50,12 @@ export function standing(notification: BoatNotification, now: number) {
   if (notification.isSilenced && notification.level !== 'emergency') return `${level} · silenced`
   const when = ago(notification.createdAt ?? notification.timestamp, now)
   return when ? `${level} · ${when}` : level
+}
+
+/** Where one that ended stands: "Alarm · ended 12 min ago". */
+export function endedStanding({ level, endedAt }: EndedNotification, now: number) {
+  const when = ago(endedAt, now)
+  return `${LEVEL_NAMES[level]} · ended${when ? ` ${when}` : ''}`
 }
 
 /** Whether this one should sound here and can't: a browser makes no sound until someone has touched the page. */
@@ -93,10 +100,8 @@ export function Answers({ notification, className, hasSwipe, onFailed }: Answers
       {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onFailed={onFailed} />}
       {canAcknowledge && <Answer id={id} answer="acknowledge" onFailed={onFailed} />}
       {canClear && (
-        <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
-          {/* Another can take its place on the same row, and starts its wait over. */}
-          <Clear key={id} id={id} acknowledgedAt={acknowledgedAt} />
-        </span>
+        // Another can take its place on the same row, and starts its wait over.
+        <Clear key={id} id={id} acknowledgedAt={acknowledgedAt} hasSwipe={hasSwipe} />
       )}
     </span>
   )
@@ -177,21 +182,33 @@ function Answer({
 const CLEAR_WAITS = 1000
 
 /** Ends a notification that was acknowledged. A swipe on its row does the same. */
-function Clear(it: Answered) {
+function Clear({ hasSwipe, ...it }: Answered & { hasSwipe?: boolean }) {
   const { send, isPending } = useSend('clear')
+  return <ClearButton isPending={isPending} hasSwipe={hasSwipe} onClear={() => send(it)} />
+}
+
+interface ClearButtonProps {
+  isPending?: boolean
+  hasSwipe?: boolean
+  onClear: () => void
+}
+
+export function ClearButton({ isPending, hasSwipe, onClear }: ClearButtonProps) {
   const [shownAt] = useState(() => performance.now())
   return (
-    <Button
-      variant="outline"
-      size="icon"
-      aria-label="Clear"
-      title="Clear"
-      className="text-foreground"
-      disabled={isPending}
-      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(it)}
-    >
-      <X className="size-5" />
-    </Button>
+    <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label="Clear"
+        title="Clear"
+        className="text-foreground"
+        disabled={isPending}
+        onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && onClear()}
+      >
+        <X className="size-5" />
+      </Button>
+    </span>
   )
 }
 

@@ -4,6 +4,8 @@ import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
 import { applyDelta, asMeta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
+import { RETURN_MS } from '@/notifications/arrivals'
+import { addEnded, without, type EndedNotification } from '@/notifications/ended'
 import { timeOf } from '@/notifications/ladder'
 import {
   applyNotifications,
@@ -271,6 +273,11 @@ class Connection {
   private notified: ReadonlyMap<string, BoatNotification> = new Map()
   /** What on the boat needs someone, kept current whenever connected, whatever page is showing. */
   notifications: readonly BoatNotification[] = []
+  /** What ended before anyone acknowledged it, since this page opened. */
+  ended: readonly EndedNotification[] = []
+  /** What was listed when the connection was lost and hasn't come back. Each may have ended, or be on its way. */
+  private awaited: readonly BoatNotification[] = []
+  private awaiting?: ReturnType<typeof setTimeout>
   /** Whether everything the boat already had when this page first connected is among them. */
   hasNotifications = false
   /** The same for the connection that is open now, which starts the list over. */
@@ -288,10 +295,13 @@ class Connection {
     this.vessels.reset(undefined)
     this.conditions = undefined
     this.hasNotifications = false
+    this.ended = []
+    this.awaited = []
     this.setNotified(new Map())
     this.notify()
     this.open()
     return () => {
+      clearTimeout(this.awaiting)
       clearTimeout(this.retry)
       const socket = this.socket
       this.socket = undefined
@@ -334,6 +344,8 @@ class Connection {
       this.set('open')
       if (wasLost) void this.refresh(() => this.socket === socket && this.state === 'open')
       void this.askForConditions(socket)
+      clearTimeout(this.awaiting)
+      this.awaited = [...without(this.awaited, this.notifications), ...this.notifications]
       this.setNotified(new Map())
       this.subscribeToNotifications()
       // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
@@ -347,6 +359,7 @@ class Connection {
     socket.onclose = () => {
       clearTimeout(limit)
       if (this.socket !== socket) return
+      clearTimeout(this.awaiting)
       this.unfollow()
       wentAway()
       if (this.state === 'open') this.missing = { since: Date.now(), wentDown: false, wasHere: true }
@@ -418,6 +431,7 @@ class Connection {
     if (message.requestId === ALL_NOTIFIED) {
       this.hasNotifications = true
       this.isUpToDate = true
+      this.awaiting = setTimeout(() => this.stopAwaiting(), RETURN_MS)
       this.notify()
       return
     }
@@ -481,7 +495,11 @@ class Connection {
       for (const { path } of delta.updates?.flatMap(({ meta }) => meta ?? []) ?? [])
         this.refreshMeta(queries.valueMeta(path).queryKey)
       // Only your own boat's. Others' arrive too while their data is being read.
-      this.setNotified(applyNotifications(this.notified, delta))
+      const next = applyNotifications(this.notified, delta)
+      const gone = [...this.notified.values()].filter(({ key }) => !next.has(key))
+      this.ended = without(addEnded(this.ended, gone, Date.now(), Date.now()), next.values())
+      this.awaited = without(this.awaited, next.values())
+      this.setNotified(next)
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
     const feed = this.feeds.get(context)
     feed?.keepMeta(delta)
@@ -564,6 +582,19 @@ class Connection {
 
   private subscribeToNotifications() {
     this.socket?.send(JSON.stringify({ context: SELF, subscribe: [{ path: 'notifications.*', policy: 'instant' }] }))
+  }
+
+  /** An instrument can take a while to repeat itself after a restart. What is still missing by now has ended. */
+  private stopAwaiting() {
+    this.ended = addEnded(this.ended, this.awaited, Date.now())
+    this.awaited = []
+    this.notify()
+  }
+
+  /** Takes these off this device's list of what ended. */
+  forgetEnded(keys: readonly string[]) {
+    this.ended = this.ended.filter(({ key }) => !keys.includes(key))
+    this.notify()
   }
 
   private setNotified(next: ReadonlyMap<string, BoatNotification>) {
@@ -660,8 +691,11 @@ export const useHasBoatNotifications = () =>
 /** Whether the list has everything the boat has now. False again after the connection was lost, until it comes. */
 export const useIsBoatUpToDate = () => useSyncExternalStore(connection.subscribe, () => connection.isUpToDate)
 /** What on the boat needs someone, each with what its headline takes from the metadata of the value it's about. */
-export function useBoatNotifications() {
-  const notifications = useSyncExternalStore(connection.subscribe, () => connection.notifications)
+export const useBoatNotifications = () =>
+  useNamed(useSyncExternalStore(connection.subscribe, () => connection.notifications))
+/** What ended before anyone acknowledged it, since this page opened. */
+export const useEndedNotifications = () => useNamed(useSyncExternalStore(connection.subscribe, () => connection.ended))
+function useNamed<T extends BoatNotification>(notifications: readonly T[]): readonly T[] {
   const subjects = useMemo(() => [...new Set(notifications.filter(needsMeta).map(subjectOf))], [notifications])
   const metas = useQueries({ queries: subjects.map(queries.valueMeta), combine: dataOf })
   // The same list until something in it changes.

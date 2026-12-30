@@ -247,6 +247,12 @@ An access request is Shown until someone answers it, and Signal K's own are Show
 
 A device also lists the notifications that ended since it opened the page, so one that came and went isn't missed. A lasting history needs the server.
 
+- **Only those nobody had acknowledged.** Someone has seen the others.
+- **Last in the list,** dimmed, newest first, as "Alarm · ended 12 min ago". They need nothing, so they have no banner or sound and don't count in the menu.
+- **One row each.** One that is raised again leaves, and has its place among those that wait. So a value that hovers at its limit has one row. One raised through the server's API has a new id each time, so it is taken for the same when its value, its source and its message are the same.
+- **Clear takes one off this device's list,** by the x, a swipe or Clear all. Nothing goes to Signal K, so anyone can. The rest leave after a day.
+- **After a lost connection** one that hasn't come back in 5 minutes is listed as ended, without a time. That is the time an instrument has to repeat itself in the rest of this design. One that is raised and ends while a device is away is never known there.
+
 ## Asleep and away
 
 A ladder worked out by each client only climbs where a client is awake. Three things reach past that.
@@ -321,7 +327,7 @@ For a plugin to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the menu showing how many wait and how urgent they are, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
-| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the banner that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
+| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. The web lists what ended since the page opened. Next is taking over the screen at Reaching out | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |
 
