@@ -24,13 +24,13 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
 
 ## Where it shows
 
-- **A bar** over the page's own says what is wrong on the boat, in red for an emergency or alarm, amber for a warning and blue for an alert. Nothing else on the page moves.
+- **A bar** over the page's own says what is wrong on the boat, in red for an emergency or alarm, amber for a warning and blue for an alert. At night they are all red or orange. Nothing else on the page moves.
   - An alarm or emergency stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. It is silenced or acknowledged on the bar, even with a dialog open.
   - A warning or alert shows only when it's new, and leaves after a few seconds.
   - The bar shows the most urgent, and how many more there are. A page that already says the same shows none.
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
 - **A toast** tells admins that someone wants access, or that an update or a plugin needs them. An access request stays until it is answered, and touching it opens it in Notifications. The others leave after a few seconds.
-- **Notifications in the main menu** leads to the list, from every page and from an open app. It counts what is waiting and takes the color of the most urgent.
+- **Notifications in the main menu** leads to the list from every page. On a phone, an open app has it in its More menu. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. Touching the mark on a level opens the notification. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
 

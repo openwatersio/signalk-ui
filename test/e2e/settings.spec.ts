@@ -628,7 +628,14 @@ test('puts sources in order', async ({ page }) => {
 
 test('asks before leaving an unsaved source priority', async ({ page }) => {
   await page.goto('#/settings/priority')
+  // The phone apps ask by themselves. This tells the iPhone app when, and Android's asks as a browser does.
+  const marked = page.locator('html[data-unsaved]')
+  await expect(page.getByLabel('Delay (seconds)')).toBeVisible()
+  await expect(marked).toHaveCount(0)
   await page.getByLabel('Delay (seconds)').fill('30')
+  await expect(marked).toHaveCount(1)
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  expect(await asks()).toBe(true)
   await page.getByRole('button', { name: 'Back' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
@@ -636,6 +643,24 @@ test('asks before leaving an unsaved source priority', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click()
   await dialog.getByRole('button', { name: 'Leave' }).click()
   await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(marked).toHaveCount(0)
+  expect(await asks()).toBe(false)
+})
+
+test('asks once before a browser’s Back leaves an unsaved source priority', async ({ page }) => {
+  await page.goto('#/settings/server')
+  await page.getByRole('link', { name: /^Source priority/ }).click()
+  const delay = page.getByLabel('Delay (seconds)')
+  await delay.fill('30')
+  await page.goBack()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(delay).toHaveValue('30')
+  await page.goBack()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(dialog).toHaveCount(0)
 })
 
 test('saves data timeouts', async ({ page }) => {
@@ -804,4 +829,31 @@ test('has Restart, Help and the standard admin UI in the menu of every page, aft
     await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length ? 2 : 1)
     await page.keyboard.press('Escape')
   }
+})
+
+test('leaves the menu, the way back and Help to a phone app that shows a page of it', async ({ page }) => {
+  // The apps mark the page once there is one to mark, and this can run before that.
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.goto('#/settings/users')
+  await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+
+  // Further in, the app's own way back would leave all of it.
+  await page.getByRole('link', { name: 'Add user' }).click()
+  await expect(page.getByRole('heading', { name: 'Add user', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+
+  // What only this page can do stays with it.
+  await page.goto('#/settings/server-log')
+  await page.reload()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clear the log'])
 })

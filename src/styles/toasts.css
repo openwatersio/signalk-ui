@@ -6,6 +6,7 @@
 :root {
   /* The bar of an alarm covers the page's own, so nothing moves when it comes. */
   --alert-top: calc(env(safe-area-inset-top) + var(--bars, 0px));
+  --alert-left: var(--main-left, 0px);
   --toast-top: calc(
     env(safe-area-inset-top) + var(--bars, 0px) + max(var(--page-bar, 0.5rem), var(--alert-bar, 0px)) + 0.5rem +
       max(
@@ -17,10 +18,14 @@
 /* The page to sign in again covers all of those, and its title is in the middle. */
 :root[data-covered] {
   --alert-top: env(safe-area-inset-top);
-  --main-left: 0px;
+  --alert-left: 0px;
   --toast-top: calc(env(safe-area-inset-top) + var(--alert-bar, 0px) + 0.5rem);
 }
 /* What a sheet keeps clear of. */
 :root:has([data-alert-bar]) {
   --alert-bottom: calc(var(--alert-top) + var(--alert-bar, 0px) + 0.5rem);
+}
+/* A key reaches none of what can't be seen behind it. What someone is typing in stays. */
+:root:has([data-takes-touches]) [data-page-bar] :is(a, button) {
+  visibility: hidden;
 }

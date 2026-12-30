@@ -74,15 +74,24 @@ export const useCanAnswer = (notification?: BoatNotification) =>
   useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
 
 /** Both are for everyone, from whoever may write to the server, so nobody else is offered them. */
-export function Answers({ notification, className }: { notification: BoatNotification; className?: string }) {
+export function Answers({
+  notification,
+  onRefused,
+  className
+}: {
+  notification: BoatNotification
+  /** Signal K says that whoever is here may not answer, which it can say to someone who may write everywhere else. */
+  onRefused?: () => void
+  className?: string
+}) {
   const canWrite = useCanWrite()
   const { id, level, canSilence, canAcknowledge } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" />}
+      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onRefused={onRefused} />}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" onRefused={onRefused} />}
     </span>
   )
 }
@@ -93,7 +102,7 @@ const ANSWERS = {
 } as const
 
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
+function Answer({ id, answer, onRefused }: { id: string; answer: keyof typeof ANSWERS; onRefused?: () => void }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
   return (
@@ -103,7 +112,9 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
       aria-label={name}
       title={name}
       disabled={send.isPending}
-      onClick={() => send.mutate(id)}
+      onClick={() =>
+        send.mutate(id, { onError: (error) => error instanceof ServerError && error.status === 403 && onRefused?.() })
+      }
     >
       <Icon className="size-5" />
     </Button>

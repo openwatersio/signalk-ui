@@ -163,10 +163,12 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const staying = hidden
     ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
     : showing.filter((item) => item.stays).sort(byUrgency)
-  const leaving = showing.filter((item) => !item.stays)
+  const leaving = showing.filter((item) => !item.stays).sort(byUrgency)
   // The bar has one at a time, the most urgent. What stays is more urgent than what leaves, which waits its turn.
   const inBar = [...staying, ...leaving].filter((item) => item.notification)
   const barStays = !!inBar[0]?.stays
+  // One that got worse, or was raised again, hasn't been read either.
+  const inFront = inBar[0] && `${inBar[0].id} ${inBar[0].urgency} ${inBar[0].notification?.id}`
   const [stayingToasts, leavingToasts] = [staying, leaving].map((all) => all.filter((item) => !item.notification)) as [
     typeof showing,
     typeof showing
@@ -182,12 +184,12 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
       <AlertBar isUp={inBar.length > 0}>
         <div aria-live="assertive">
           {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
-          {barStays && <Bar key={inBar[0]!.id} items={inBar} onClose={() => closeAll(inBar.slice(0, 1))} />}
+          {barStays && <Bar key={inFront} items={inBar} onClose={() => closeAll(inBar.slice(0, 1))} />}
         </div>
         <div aria-live="polite">
           {inBar.length > 0 && !barStays && (
             <Leaving names={namesOf(inBar)} onLeave={() => closeAll(inBar)}>
-              <Bar key={inBar[0]!.id} items={inBar} onClose={() => closeAll(inBar)} onOpen={() => closeAll(inBar)} />
+              <Bar key={inFront} items={inBar} onClose={() => closeAll(inBar)} onOpen={() => closeAll(inBar)} />
             </Leaving>
           )}
         </div>
@@ -225,11 +227,18 @@ function AlertBar({ isUp, children }: { isUp: boolean; children: ReactNode }) {
   usePublishedHeight(box, '--alert-bar')
   // Until then a touch reaches the page's own bar. After that, one meant for an alarm that another replaced does nothing.
   const takesTouches = useHasWaited(isUp)
+  // A key would still press what had focus there, though toasts.css hides it.
+  useEffect(() => {
+    const focused = document.activeElement
+    if (takesTouches && focused instanceof HTMLElement && focused.matches('[data-page-bar] :is(a, button)'))
+      focused.blur()
+  }, [takesTouches])
   return (
     <div
       ref={box}
+      data-takes-touches={takesTouches || undefined}
       className={cn(
-        'fixed top-(--alert-top) right-0 left-(--main-left,0px) z-[60]',
+        'fixed top-(--alert-top) right-0 left-(--alert-left) z-[60]',
         takesTouches ? 'pointer-events-auto' : 'pointer-events-none'
       )}
     >
@@ -265,7 +274,8 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
   const { stays, title, line, to, state } = first!
   const notification = first!.notification!
   const now = useNow()
-  const canAnswer = useCanAnswer(notification)
+  const [isRefused, setIsRefused] = useState(false)
+  const canAnswer = useCanAnswer(notification) && !isRefused
   const isReady = useHasWaited(true)
   return (
     <div
@@ -273,9 +283,9 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
       aria-label={title}
       data-alert-bar
       className={cn(
-        'relative flex min-h-[max(4rem,var(--page-bar,0px))] animate-in items-center gap-3 px-4 py-2 duration-200 fade-in-0 motion-reduce:animate-none md:px-8',
+        'relative flex min-h-[var(--page-bar,4rem)] animate-in items-center gap-3 px-4 py-1.5 duration-200 fade-in-0 motion-reduce:animate-none md:px-8',
         // On its fill a button is a shade of its words.
-        '[&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-current/15 [&_[data-slot=button]]:text-inherit [&_[data-slot=button]:hover]:bg-current/25',
+        '[&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-current/15 [&_[data-slot=button]]:text-inherit [&_[data-slot=button]:focus-visible]:ring-current [&_[data-slot=button]:hover]:bg-current/25',
         isReady ? 'pointer-events-auto' : 'pointer-events-none',
         FILLS[notification.level]
       )}
@@ -312,7 +322,7 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
         </p>
       </div>
       {stays && canAnswer
-        ? to && <Answers notification={notification} className="relative" />
+        ? to && <Answers notification={notification} onRefused={() => setIsRefused(true)} className="relative" />
         : // Whoever can't answer it still gets the page's own bar back. The page to sign in again has none.
           to && (
             <Button variant="ghost" size="icon" aria-label="Close" className="relative" onClick={onClose}>

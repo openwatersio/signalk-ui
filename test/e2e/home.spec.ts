@@ -127,7 +127,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByText('Nothing needs your attention')).toBeVisible()
   await menu.getByRole('link', { name: 'Home' }).click()
 
-  // They stay while an app has the room.
+  // They stay beside an app where there is room.
   await page.getByRole('link', { name: 'KIP' }).click()
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
   await expect(notifications).toBeInViewport({ ratio: 1 })
@@ -135,6 +135,8 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
 
   await page.setViewportSize({ width: 390, height: 760 })
+  await expect(menu).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back' }).click()
   await expect(menu.getByRole('link')).toHaveText(MENU)
   await expect(notifications).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
@@ -299,6 +301,39 @@ test.describe('the bar over an app', () => {
     await expect(inside(page).getByText(/^Load/)).not.toHaveText(before!)
     // It stays where it was.
     expect(page.frames().at(-1)!.url()).toMatch(/#charts$/)
+  })
+
+  test('has the other places in its menu on a phone, where the main menu makes room', async ({ page }) => {
+    const main = page.getByRole('navigation', { name: 'Main' })
+    const more = page.locator('main').getByRole('button', { name: 'More' })
+    for (const size of [
+      { width: 390, height: 760 },
+      { width: 844, height: 390 }
+    ]) {
+      await page.setViewportSize(size)
+      await page.goto('./#/')
+      await page.getByRole('link', { name: 'KIP' }).click()
+      await expect(inside(page).getByText(/^Load/)).toBeVisible()
+      await expect(main).toHaveCount(0)
+      const app = (await page.locator('iframe[title="KIP"]').boundingBox())!
+      expect([app.x, app.width, app.y + app.height]).toEqual([0, size.width, size.height])
+      await more.click()
+      await expect(page.getByRole('menuitem')).toHaveText([
+        'Data',
+        'Plugins',
+        /^\s*Notifications/,
+        'Settings',
+        'Reload',
+        'Open in new tab'
+      ])
+      await page.getByRole('menuitem', { name: 'Data' }).click()
+      await expect(page).toHaveURL(/#\/data$/)
+      await expect(main).toBeVisible()
+    }
+    // One that is gone still leads elsewhere.
+    await page.goto('./#/apps/not-installed')
+    await more.click()
+    await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', /^\s*Notifications/, 'Settings'])
   })
 
   test('leads back to the page before, whatever was done in the app', async ({ page }) => {

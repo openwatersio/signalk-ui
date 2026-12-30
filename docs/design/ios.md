@@ -8,7 +8,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 1. It works at the largest accessibility text size, in an iPad window of any width, and with VoiceOver.
 2. Everything a swipe, a hold or a drag does can also be done with a visible control.
-3. The tab bar is there on every page, an open web app included.
+3. The tab bar is there on every page. An open web app has the screen to itself, with the other places in its "…" menu.
 4. It uses the system's control, with the system's colors and no background of its own.
 5. It stays readable with Reduce Transparency and Increase Contrast on, and at Night.
 

@@ -20,7 +20,7 @@ export function Sheet({ open, onOpenChange, label, finalFocus, children }: Sheet
         <Dialog.Popup
           aria-label={label}
           finalFocus={finalFocus}
-          className="fixed inset-x-0 top-[max(calc(env(safe-area-inset-top)+2.5rem),var(--alert-bottom,0px))] bottom-0 z-50 flex flex-col rounded-t-card bg-popover text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:top-[max(10vh,var(--alert-bottom,0px))] sm:bottom-auto sm:mx-auto sm:max-h-[75vh] sm:w-full sm:max-w-lg sm:rounded-card data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+          className="fixed inset-x-0 top-[max(calc(env(safe-area-inset-top)+2.5rem),var(--alert-bottom,0px))] bottom-0 z-50 flex flex-col rounded-t-card bg-popover text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:top-[max(10vh,var(--alert-bottom,0px))] sm:bottom-auto sm:mx-auto sm:max-h-[min(75vh,calc(100dvh-max(10vh,var(--alert-bottom,0px))-1rem))] sm:w-full sm:max-w-lg sm:rounded-card data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
         >
           {children}
         </Dialog.Popup>

@@ -331,6 +331,8 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await expect(async () => {
     const [over, title] = [(await toast.boundingBox())!, (await signIn.getByRole('heading').boundingBox())!]
     expect(over.y + over.height).toBeLessThanOrEqual(title.y)
+    // It leaves no room for the menu, which that page covers.
+    expect(over.x).toBe(0)
   }).toPass({ timeout: 5000 })
   await expect(toasts(page).getByRole('button')).toHaveCount(0)
   await expect(toasts(page).getByText('The anchor is dragging')).toHaveCount(0)
@@ -651,7 +653,12 @@ for (const [device, size] of Object.entries({
     const app = page.locator('main iframe')
     await expect(app).toBeVisible()
     await expect(alarm).toBeVisible()
-    expect((await box(alarm)).y).toBe((await box(page.locator('main'))).y)
+    // It takes no room from the app, once it has the height of that page's bar.
+    await expect(async () => {
+      const bar = await box(alarm)
+      expect(bar.y).toBe((await box(page.locator('main'))).y)
+      expect(bar.y + bar.height).toBeLessThanOrEqual((await box(app)).y)
+    }).toPass({ timeout: 5000 })
   })
 }
 
@@ -703,6 +710,57 @@ test('a touch meant for a warning doesn’t answer the alarm that took its place
   await expect(page.locator('body')).toHaveAttribute('data-first', 'nothing')
   await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toHaveCount(0)
+})
+
+test('a touch meant for an alarm doesn’t answer it once it has got worse', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  const acknowledge = toasts(page).getByRole('button', { name: 'Acknowledge' })
+  await acknowledge.hover()
+  await page.evaluate(() => {
+    const { x, y, width, height } = document
+      .querySelector('[data-alert-bar] [aria-label=Acknowledge]')!
+      .getBoundingClientRect()
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')?.textContent?.includes('Emergency')) return
+      seeing.disconnect()
+      const under = document.elementFromPoint(x + width / 2, y + height / 2)
+      document.body.dataset.first = under?.closest('button, a') ? 'answers' : 'nothing'
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'nothing')
+  await acknowledge.click()
+  await expect(toasts(page).getByRole('group')).toHaveCount(0)
+})
+
+test('an alarm keeps the keyboard from what it covers, and gives it back', async ({ page }) => {
+  await open(page)
+  const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
+  await more.focus()
+  await says({ [FAST]: DRAGGING })
+  await expect(more).toBeHidden()
+  await expect(page.locator(':focus')).toHaveCount(0)
+  await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(more).toBeVisible()
+})
+
+test('someone whose answer Signal K refuses can close the alarm', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  await page.route('**/notifications/*/acknowledge', (route) => route.fulfill({ status: 403, json: {} }))
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(page.getByText('Couldn’t acknowledge it')).toBeVisible()
+  await alarm.getByRole('button', { name: 'Close' }).click()
+  await expect(alarm).toHaveCount(0)
+})
+
+test('of two warnings, the one that chimed comes first', async ({ page }) => {
+  await open(page)
+  await says({ [LOW]: { ...LOW_FUEL, method: ['visual', 'sound'] } })
+  await says({ [OTHER]: { ...FLAT, state: 'warn', method: ['visual'] } })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toContainText('and 1 more')
 })
 
 test('someone who can only look can close an alarm to get the page’s bar back', async ({ page, browser }) => {
@@ -767,6 +825,14 @@ test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an
   await says({ [FAST]: DRAGGING })
   await expect(alarm).toBeVisible()
   await expect.poll(async () => (await top(sheet)) - (await bottom())).toBeGreaterThanOrEqual(0)
+  // A phone on its side.
+  await page.setViewportSize({ width: 740, height: 320 })
+  await expect
+    .poll(async () => {
+      const { y, height } = (await sheet.boundingBox())!
+      return y >= (await bottom()) && y + height <= 320
+    })
+    .toBe(true)
 })
 
 test('an alarm covers no title of a page that has only a message', async ({ page }) => {

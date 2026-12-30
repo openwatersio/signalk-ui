@@ -116,7 +116,6 @@ test('every place in the menu shows, with its whole name, on a narrow phone and 
   for (const [address, width, height] of [
     ['#/data', 320, 640],
     ['#/data', 844, 300],
-    ['#/apps/%40mxtommy%2Fkip', 844, 300],
     ['#/data', 1100, 300]
   ] as const) {
     await page.setViewportSize({ width, height })
