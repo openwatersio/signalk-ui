@@ -381,8 +381,8 @@ interface PictureProps {
 
 /**
  * A photo, with a small blurred copy over it for a page of words. The copy is made once: a blur in CSS is worked out
- * again for every frame of a fade, which a device without a graphics chip is slow at. It is only for a photo that
- * can't be copied.
+ * again for every frame of a fade, which a device without a graphics chip is slow at. A photo
+ * that can't be copied is blurred in CSS instead.
  */
 function Picture({ src, isSoft, onLoad, onError, className }: PictureProps) {
   const soft = useRef<HTMLCanvasElement>(null)
@@ -398,7 +398,7 @@ function Picture({ src, isSoft, onLoad, onError, className }: PictureProps) {
         }}
         onError={onError}
         className={cn(
-          'absolute inset-0 size-full object-cover transition-[visibility] duration-300 motion-reduce:transition-none',
+          'absolute inset-0 size-full object-cover transition-[visibility,filter,scale] duration-300 motion-reduce:transition-none',
           // Hidden once the copy covers it, so it isn't drawn for nothing.
           isSoft && (hasCopy ? 'invisible' : 'scale-112 blur-[32px]')
         )}
