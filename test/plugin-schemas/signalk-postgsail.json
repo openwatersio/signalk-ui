@@ -1,0 +1,52 @@
+{
+  "package": "signalk-postgsail",
+  "version": "0.6.1",
+  "license": "Apache-2.0",
+  "source": "index.js:221",
+  "schema": {
+    "type": "object",
+    "required": ["token"],
+    "properties": {
+      "host": {
+        "type": "string",
+        "title": "Host (Optional - only if you use your own self hosted PostgSail instance)",
+        "default": "https://api.openplotter.cloud/"
+      },
+      "token": {
+        "type": "string",
+        "title": "Token (obtain free from https://iot.openplotter.cloud/)"
+      },
+      "source": {
+        "type": "string",
+        "title": "GPS source (Optional - Only if you have multiple GPS sources and you want to use an explicit source, important to leave empty if unsure)"
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up",
+      "saves": false
+    },
+    {
+      "name": "empty",
+      "configuration": {},
+      "saves": false
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "host": "https://api.openplotter.cloud/",
+        "token": "token 1",
+        "source": "source 1"
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "host": "https://api.openplotter.cloud/",
+        "token": "token 1",
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

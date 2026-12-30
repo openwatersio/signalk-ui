@@ -1,0 +1,115 @@
+{
+  "package": "signalk-tidal-currents",
+  "version": "0.8.1",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:184",
+  "assumed": [
+    ".properties.dataDir.default: app.getDataDirPath() taken as /home/pi/.signalk/plugin-config-data/signalk-tidal-currents"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "dataDir": {
+        "type": "string",
+        "title": "Data Directory",
+        "description": "Single directory for all tidal-current data: a HARMONIC + HARMONIC.IDX pair, GRIB2 files (*.grb2, *.grib2, *.grb, *.grib), and UTCEF files (*.utcef, *.utcef.gz) are all found anywhere under this directory, searched recursively. The Tidal Currents Manager webapp organizes its own downloads into harmonic/grib/utcef subfolders (further split by region for GRIB2/UTCEF) purely for browsability — nothing requires that structure, so files you drop in yourself (e.g. from Saildocs, or an existing OpenCPN tcdata folder copied/symlinked in) work in any layout. New/updated files are picked up automatically within a minute, no restart needed.",
+        "default": "/home/pi/.signalk/plugin-config-data/signalk-tidal-currents"
+      },
+      "preferGrib": {
+        "type": "boolean",
+        "title": "Prefer GRIB over stations",
+        "description": "When both a GRIB grid and a harmonic station cover the position, use the GRIB forecast; stations remain the fallback outside GRIB coverage or beyond its time range. (Legacy — superseded by Source Priority below when set.)",
+        "default": true
+      },
+      "sourcePriority": {
+        "type": "array",
+        "title": "Source Priority",
+        "description": "Order to try the 3 source TYPES in when several cover a position (Phase 1: applies per data type, not per dataset). This is a fallback control surface — the Tidal Currents Manager webapp's reorder list is the primary way to change it, and any change made there is saved independently of this form.",
+        "items": {
+          "type": "string",
+          "enum": ["grib2", "utcef", "harmonic"]
+        },
+        "default": ["grib2", "utcef", "harmonic"]
+      },
+      "publishDelta": {
+        "type": "boolean",
+        "title": "Publish environment.current",
+        "description": "Publish the predicted set/drift at the vessel position as Signal K deltas",
+        "default": true
+      },
+      "updateSeconds": {
+        "type": "number",
+        "title": "Delta Update Period (s)",
+        "default": 60,
+        "minimum": 10
+      },
+      "maxStationDistanceKm": {
+        "type": "number",
+        "title": "Max Station Distance (km)",
+        "description": "Only use a station (UTCEF or harmonic) when a vector-capable one is within this range — for environment.current, the REST API and the map overlay alike; capped at 50 km (GRIB coverage is not distance-limited)",
+        "default": 15,
+        "minimum": 1
+      },
+      "catalogUrl": {
+        "type": "string",
+        "title": "Tide/Current Catalog URL",
+        "description": "Source of the downloadable-dataset catalog used by the Tidal Currents Manager webapp (schema 1.0.0, see signalk-router-data). Cached locally so the webapp keeps working offline after the first successful fetch.",
+        "default": "https://raw.githubusercontent.com/marcelrv/signalk-router-data/main/tide-current-index.json"
+      },
+      "catalogRefreshHours": {
+        "type": "number",
+        "title": "Catalog Refresh Interval (hours)",
+        "description": "Re-fetch the catalog at most this often; a failed refresh keeps serving the last cached copy.",
+        "default": 24,
+        "minimum": 1
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "dataDir": "/home/pi/.signalk/plugin-config-data/signalk-tidal-currents",
+        "preferGrib": true,
+        "sourcePriority": ["grib2", "utcef", "harmonic"],
+        "publishDelta": true,
+        "updateSeconds": 60,
+        "maxStationDistanceKm": 15,
+        "catalogUrl": "https://raw.githubusercontent.com/marcelrv/signalk-router-data/main/tide-current-index.json",
+        "catalogRefreshHours": 24
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "dataDir": "/home/pi/.signalk/plugin-config-data/signalk-tidal-currents",
+        "preferGrib": false,
+        "sourcePriority": ["grib2", "utcef"],
+        "publishDelta": false,
+        "updateSeconds": 61,
+        "maxStationDistanceKm": 16,
+        "catalogUrl": "https://raw.githubusercontent.com/marcelrv/signalk-router-data/main/tide-current-index.json",
+        "catalogRefreshHours": 25
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "dataDir": "/home/pi/.signalk/plugin-config-data/signalk-tidal-currents",
+        "preferGrib": false,
+        "publishDelta": false,
+        "updateSeconds": 61,
+        "catalogUrl": "https://raw.githubusercontent.com/marcelrv/signalk-router-data/main/tide-current-index.json",
+        "catalogRefreshHours": 25,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

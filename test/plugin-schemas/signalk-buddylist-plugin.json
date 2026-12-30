@@ -1,0 +1,103 @@
+{
+  "package": "signalk-buddylist-plugin",
+  "version": "1.3.1",
+  "license": "Apache-2.0",
+  "source": "index.js:313",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "buddies": {
+        "type": "array",
+        "title": "Buddies",
+        "items": {
+          "type": "object",
+          "required": ["urn"],
+          "properties": {
+            "urn": {
+              "type": "string",
+              "title": "URN",
+              "description": "The Signal K urn of the buddy (ex: urn:mrn:imo:mmsi:123456)"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "Optional name of the buddy"
+            }
+          }
+        }
+      },
+      "alert": {
+        "type": "boolean",
+        "title": "Alert",
+        "description": "Send a notification when a buddy is near",
+        "default": true
+      },
+      "resendAlerts": {
+        "type": "boolean",
+        "title": "Resend Alerts",
+        "description": "Continually send notifications when a buddy is near",
+        "default": false
+      },
+      "alertDistance": {
+        "type": "number",
+        "title": "Alert Distance",
+        "description": "Sent the notification when a buddy is this near (km)",
+        "default": 1
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "buddies": [],
+        "alert": true,
+        "resendAlerts": false,
+        "alertDistance": 1
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "buddies": [
+          {
+            "urn": "urn 1",
+            "name": "name 1"
+          },
+          {
+            "urn": "urn 1",
+            "name": "name 1"
+          }
+        ],
+        "alert": false,
+        "resendAlerts": true,
+        "alertDistance": 2
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "buddies": [
+          {
+            "urn": "urn 1",
+            "name": "name 1"
+          },
+          {
+            "urn": "urn 1",
+            "name": "name 1"
+          }
+        ],
+        "alert": false,
+        "alertDistance": 2,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

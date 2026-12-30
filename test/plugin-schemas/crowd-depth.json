@@ -1,0 +1,187 @@
+{
+  "package": "crowd-depth",
+  "version": "1.3.0",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Open Waters",
+  "source": "dist/plugin.js:55",
+  "assumed": [
+    "path.default: omitted, no environment.depth.* value yet so DepthPaths.find returns undefined",
+    "sounder.source.enum/enumNames: [] and default omitted, no depth source reported yet; description is the no-data branch",
+    "gnss.source.enum/enumNames: [] and default omitted, no navigation.position source yet; description is the no-data branch",
+    "sounder.{x,y,z,draft}.default, gnss.{x,y}.default: omitted, getSelfPath returns undefined (a boat with sensor offsets or draft set in server settings gets those values)"
+  ],
+  "schema": {
+    "type": "object",
+    "description": "By enabling this plugin, you agree to share your position and depth data with the IHO data collection service under the terms of Creative Commons 1.0 Universal public domain dedication (CCO).",
+    "properties": {
+      "path": {
+        "type": "string",
+        "title": "Path",
+        "description": "The path to the depth data. (e.g. environment.depth.belowTransducer)",
+        "enum": ["belowSurface", "belowTransducer", "belowKeel"]
+      },
+      "sounder": {
+        "type": "object",
+        "title": "Depth Sounder",
+        "required": ["x", "y"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Depth source",
+            "enum": [],
+            "enumNames": [],
+            "description": "No depth data available — reload this page once it is being received."
+          },
+          "y": {
+            "type": "number",
+            "title": "Distance of the transducer from the bow (meters)",
+            "minimum": 0
+          },
+          "x": {
+            "type": "number",
+            "title": "Distance of the transducer from the center (meters)",
+            "description": "+ve to starboard, -ve to port"
+          },
+          "z": {
+            "type": "number",
+            "title": "Distance of the transducer below the waterline (meters)",
+            "description": "Leave empty if unknown: depths below the transducer are then shared as measured from the transducer, not the waterline."
+          },
+          "draft": {
+            "type": "number",
+            "title": "Draft",
+            "description": "The draft of the vessel in meters."
+          },
+          "make": {
+            "type": "string",
+            "title": "Make",
+            "description": "The manufacturer of the sounder. (e.g. Raymarine)"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "The model of the sounder. (e.g. ST60+)"
+          },
+          "frequency": {
+            "type": "number",
+            "title": "Frequency",
+            "description": "The frequency of the sounder in Hz."
+          },
+          "transducer": {
+            "type": "string",
+            "title": "Transducer",
+            "description": "The transducer used by the sounder."
+          }
+        }
+      },
+      "gnss": {
+        "type": "object",
+        "title": "GPS Receiver",
+        "required": ["x", "y", "z"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Position source",
+            "enum": [],
+            "enumNames": [],
+            "description": "No position data available — reload this page once it is being received."
+          },
+          "y": {
+            "type": "number",
+            "title": "Distance of the antenna from the bow (meters)",
+            "minimum": 0
+          },
+          "x": {
+            "type": "number",
+            "title": "Distance of the antenna from the center (meters)",
+            "description": "+ve to starboard, -ve to port"
+          },
+          "z": {
+            "type": "number",
+            "title": "Distance of the antenna above the waterline (meters)"
+          },
+          "make": {
+            "type": "string",
+            "title": "Make",
+            "description": "The manufacturer of the GPS receiver. (e.g. Kongsberg Maritime)"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "The model of the GPS Receiver. (e.g. Seapath 330+)"
+          }
+        }
+      },
+      "sharing": {
+        "type": "object",
+        "title": "Data Sharing",
+        "properties": {
+          "anonymous": {
+            "type": "boolean",
+            "default": false,
+            "title": "Share data anonymously",
+            "description": "If you do not wish to share your vessel name and MMSI, you can share anonymously with a unique UUID instead."
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "path": "belowKeel",
+        "sounder": {
+          "source": "source 1",
+          "y": 1,
+          "x": 7,
+          "z": 7,
+          "draft": 7,
+          "make": "make 1",
+          "model": "model 1",
+          "frequency": 7,
+          "transducer": "transducer 1"
+        },
+        "gnss": {
+          "source": "source 1",
+          "y": 1,
+          "x": 7,
+          "z": 7,
+          "make": "make 1",
+          "model": "model 1"
+        },
+        "sharing": {
+          "anonymous": true
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "path": "belowKeel",
+        "sounder": {
+          "source": "source 1",
+          "y": 1,
+          "z": 7,
+          "draft": 7,
+          "model": "model 1",
+          "frequency": 7,
+          "removedSetting": "kept from an older version"
+        },
+        "sharing": {
+          "anonymous": true,
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      },
+      "saves": false
+    }
+  ]
+}

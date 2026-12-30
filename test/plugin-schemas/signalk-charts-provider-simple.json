@@ -1,0 +1,229 @@
+{
+  "package": "signalk-charts-provider-simple",
+  "version": "2.39.0",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2025 Signal K Community",
+  "source": "dist/index.js:264",
+  "assumed": [
+    "properties.chartPath.description: SIGNALK_CHARTS_HOST_PATH unset, config dir /home/pi/.signalk",
+    "properties.chartPath.default: getDefaultChartsPath() = <configPath>/charts-simple (the script had \"\")"
+  ],
+  "schema": {
+    "title": "Charts Provider Simple",
+    "type": "object",
+    "properties": {
+      "chartPath": {
+        "type": "string",
+        "title": "Chart path",
+        "description": "Main directory for chart files. Defaults to \"/home/pi/.signalk/charts-simple\". Subfolders will be scanned recursively.",
+        "default": "/home/pi/.signalk/charts-simple"
+      },
+      "cpuBudget": {
+        "type": "string",
+        "title": "CPU budget for chart conversion",
+        "description": "How much of the host CPU chart conversion may use. \"single-core\" keeps Signal K maximally responsive but conversions are slowest. \"half\" (default) balances conversion speed and Signal K responsiveness. \"all\" uses every core for fastest single-bundle conversion; Signal K may be sluggish during a conversion.",
+        "enum": ["single-core", "half", "all"],
+        "default": "half"
+      },
+      "conversionEngine": {
+        "type": "string",
+        "title": "Chart conversion engine",
+        "description": "\"wasm\" (default) converts with the built-in GDAL (WebAssembly) inside Signal K; nothing else is needed. \"container\" converts with GDAL and tippecanoe in a helper container, through the signalk-container plugin and Docker or Podman. It needs less memory in the Signal K process, for computers with little RAM, and fails a conversion it cannot run.",
+        "enum": ["wasm", "container"],
+        "default": "wasm"
+      },
+      "onlineCacheLimitMB": {
+        "type": "integer",
+        "title": "Space for online chart tiles kept offline (MB)",
+        "description": "Online charts that may be kept offline keep every tile a plotter shows. Above this size the tiles kept longest are removed first. Areas downloaded with \"Offline area\" count towards it but are never removed this way, so with more areas than fit, only the tiles viewed last stay. 0 keeps everything.",
+        "minimum": 0,
+        "default": 2048
+      },
+      "onlineTileRefreshDays": {
+        "type": "integer",
+        "title": "Check kept online chart tiles after (days)",
+        "description": "A kept tile older than this is asked for again the next time a plotter shows it or an area download reaches it. Providers that say which version a tile is (ETag or Last-Modified) only send it again when it changed; otherwise it is downloaded again. Without internet, kept tiles are served however old they are.",
+        "minimum": 1,
+        "maximum": 365,
+        "default": 30
+      },
+      "maskedCacheLimitMB": {
+        "type": "integer",
+        "title": "Space for masked chart tiles (MB)",
+        "description": "Masked chart versions (\"Water only\", \"Land only\") keep each tile once it has been masked, so it is not masked again. Above this size the versions used longest ago lose their masked tiles first; they are made again when needed. A version that alone fills this space keeps what it has and masks newer tiles each time they are shown. The online chart tiles they are made from are not affected. 0 keeps nothing.",
+        "minimum": 0,
+        "default": 1024
+      },
+      "_notificationsHeader": {
+        "type": "null",
+        "title": "Notifications"
+      },
+      "disableUpdateNotifications": {
+        "type": "boolean",
+        "title": "Disable chart update notifications",
+        "description": "When enabled, suppresses Signal K warn notifications about available chart catalog updates.",
+        "default": false
+      },
+      "_meteredHeader": {
+        "type": "null",
+        "title": "Metered connections"
+      },
+      "allowMeteredChartDownloads": {
+        "type": "boolean",
+        "title": "Download online chart tiles on metered connections",
+        "description": "While the signalk-internet plugin reports a metered connection (for example satellite data billed per GB), online charts show only the tiles already kept on this server, and the plugin checks for nothing on its own. Turn this on to keep fetching (and keeping) online chart tiles on a metered connection. Offline or behind a sign-in page nothing is fetched either way; downloads you start yourself always run.",
+        "default": false
+      },
+      "multihelmLocalCopy": {
+        "type": "boolean",
+        "title": "Keep a copy of the charts of the other servers of this boat (Multihelm)",
+        "description": "For boats with several Signal K servers, one per nav station, paired in the Multihelm plugin: this server keeps its own copy of the charts and shared ENC cells of the servers that do the same, and changes, enabled states and deletions on one follow on the others, also on a server that was off. A station with a copy keeps its charts when the others are off, at the cost of the disk space. Off by default. Without Multihelm this setting does nothing.",
+        "default": false
+      },
+      "multihelmFromMaster": {
+        "type": "boolean",
+        "title": "Show the master's charts (Multihelm)",
+        "description": "On a server that is not the boat's master in the Multihelm plugin: list the master's charts next to this server's own, without a copy here. Tiles are read from the master while it is there, through this server, so a browser at this station needs no access to the master. A chart this server also has is served from its own copy. On by default; without Multihelm this setting does nothing.",
+        "default": true
+      },
+      "_encStoreHeader": {
+        "type": "null",
+        "title": "Shared ENC cells"
+      },
+      "keepEncCells": {
+        "type": "boolean",
+        "title": "Keep the ENC cells of converted charts",
+        "description": "Keep the S-57 cells of every ENC chart converted from an upload, a folder on the server or the Chart Catalog in the shared ENC store, as delivered, where other plugins such as signalk-underkeel read them. The cells of ENC Charts sets are always shared, without taking extra space. Kept cells take about as much space as the unzipped download; remove them in the ENC Charts tab.",
+        "default": false
+      },
+      "encAreaDownloads": {
+        "type": "boolean",
+        "title": "Download the ENC cells around the vessel",
+        "description": "When another plugin such as signalk-underkeel asks for the ENC cells around the vessel, add the free ENC units reaching that area to the chart set \"Around the vessel\" and download it, so its cells are shared and its chart served. The set only grows along the voyage; edit or delete it in the ENC Charts tab. On a metered, offline or captive internet connection the download waits.",
+        "default": false
+      },
+      "_tidalCurrentsHeader": {
+        "type": "null",
+        "title": "Current forecasts"
+      },
+      "tidalCurrents": {
+        "type": "boolean",
+        "title": "Current and water level forecasts around the vessel (S-111, S-104)",
+        "description": "While the signalk-tidal-currents plugin runs, keep its current and water level forecasts for the area around the vessel in the chart folder \"tidal-currents\", served as S-100 charts. Files that did not change are not made again. Without that plugin this setting does nothing.",
+        "default": true
+      },
+      "tidalCurrentsRadiusNm": {
+        "type": "integer",
+        "title": "Area around the vessel for these forecasts (nm)",
+        "minimum": 10,
+        "maximum": 300,
+        "default": 100
+      },
+      "_wfsHeader": {
+        "type": "null",
+        "title": "Local WFS proxy"
+      },
+      "wfsProxy": {
+        "type": "boolean",
+        "title": "Keep the WFS data other plugins read",
+        "description": "Other plugins on this server read WFS servers through this plugin: each area is downloaded once, kept under the data directory, and read from there again. Add the servers to keep, see what is kept and delete it in the WFS Data tab of the Charts Manager. The proxy listens on this machine alone (127.0.0.1); a plugin reads any WFS not listed directly.",
+        "default": true
+      },
+      "wfsCacheMaxAgeDays": {
+        "type": "integer",
+        "title": "Download a kept WFS area again after (days)",
+        "description": "A kept area older than this is downloaded again when it is next read. On a metered, offline or captive internet connection the kept copy is read whatever its age.",
+        "minimum": 1,
+        "default": 30
+      },
+      "wfsCacheLimitMB": {
+        "type": "integer",
+        "title": "Space for kept WFS data (MB)",
+        "description": "Above this size the areas downloaded longest ago are removed first; they are downloaded again when next read. 0 keeps everything.",
+        "minimum": 0,
+        "default": 1024
+      }
+    }
+  },
+  "uiSchema": {},
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "chartPath": "/home/pi/.signalk/charts-simple",
+        "cpuBudget": "half",
+        "conversionEngine": "wasm",
+        "onlineCacheLimitMB": 2048,
+        "onlineTileRefreshDays": 30,
+        "maskedCacheLimitMB": 1024,
+        "disableUpdateNotifications": false,
+        "allowMeteredChartDownloads": false,
+        "multihelmLocalCopy": false,
+        "multihelmFromMaster": true,
+        "keepEncCells": false,
+        "encAreaDownloads": false,
+        "tidalCurrents": true,
+        "tidalCurrentsRadiusNm": 100,
+        "_wfsHeader": null,
+        "wfsProxy": true,
+        "wfsCacheMaxAgeDays": 30,
+        "wfsCacheLimitMB": 1024
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "chartPath": "/home/pi/.signalk/charts-simple",
+        "cpuBudget": "all",
+        "conversionEngine": "container",
+        "onlineCacheLimitMB": 2049,
+        "onlineTileRefreshDays": 31,
+        "maskedCacheLimitMB": 1025,
+        "_notificationsHeader": null,
+        "disableUpdateNotifications": true,
+        "_meteredHeader": null,
+        "allowMeteredChartDownloads": true,
+        "multihelmLocalCopy": true,
+        "multihelmFromMaster": false,
+        "_encStoreHeader": null,
+        "keepEncCells": true,
+        "encAreaDownloads": true,
+        "_tidalCurrentsHeader": null,
+        "tidalCurrents": false,
+        "tidalCurrentsRadiusNm": 101,
+        "_wfsHeader": null,
+        "wfsProxy": false,
+        "wfsCacheMaxAgeDays": 31,
+        "wfsCacheLimitMB": 1025
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "chartPath": "/home/pi/.signalk/charts-simple",
+        "cpuBudget": "all",
+        "onlineCacheLimitMB": 2049,
+        "onlineTileRefreshDays": 31,
+        "_notificationsHeader": null,
+        "disableUpdateNotifications": true,
+        "allowMeteredChartDownloads": true,
+        "multihelmLocalCopy": true,
+        "_encStoreHeader": null,
+        "keepEncCells": true,
+        "_tidalCurrentsHeader": null,
+        "tidalCurrents": false,
+        "_wfsHeader": null,
+        "wfsProxy": false,
+        "wfsCacheLimitMB": 1025,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

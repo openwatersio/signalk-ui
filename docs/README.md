@@ -50,3 +50,4 @@
 - [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
 - [One Settings](research/17-settings-and-plugin-config.md): reaching plugins from Settings, where a preference belongs, and server settings described by a schema
 - [Settings pages as schemas](research/18-settings-as-schemas.md): which pages the web and native apps can draw from one file, why the others can't, and what would have to change
+- [Plugin settings survey](research/19-plugin-settings-survey.md): the settings of the 100 most used plugins through the form, and what it got wrong

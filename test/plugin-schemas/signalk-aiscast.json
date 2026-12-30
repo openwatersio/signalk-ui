@@ -1,0 +1,213 @@
+{
+  "package": "signalk-aiscast",
+  "version": "0.8.1",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Open Water Software, LLC <openwaters.io>",
+  "source": "dist/index.js:28",
+  "assumed": [
+    "uiSchema.share.position: the no-MMSI branch (disabled). With an MMSI in Vessel settings it is only {\"ui:help\": \"When an AIS transponder is not available, but GPS position is, synthesize class B AIS reports from Signal K data.\"}",
+    "uiSchema.advanced.token: no ui:help, because stationHelp is null until a token names the station"
+  ],
+  "schema": {
+    "type": "object",
+    "description": "By enabling this plugin, you agree to the Open Waters AIS Contributor Agreement (https://github.com/openwatersio/aiscast/blob/main/docs/contributor-agreement.md): the AIS data you share is dedicated to the public domain.",
+    "properties": {
+      "share": {
+        "type": "object",
+        "title": "Share",
+        "properties": {
+          "targets": {
+            "type": "boolean",
+            "title": "Share AIS targets I receive",
+            "default": true
+          },
+          "ownShip": {
+            "type": "boolean",
+            "title": "Share my own ship's AIS transponder data",
+            "default": true
+          },
+          "position": {
+            "type": "boolean",
+            "title": "Fallback to self-reported AIS position",
+            "default": true
+          },
+          "udp": {
+            "type": "array",
+            "title": "Also send to other AIS networks",
+            "items": {
+              "type": "object",
+              "required": ["host", "port"],
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "title": "Host or IP address"
+                },
+                "port": {
+                  "type": "integer",
+                  "title": "UDP port",
+                  "minimum": 1,
+                  "maximum": 65535
+                }
+              }
+            }
+          }
+        }
+      },
+      "receive": {
+        "type": "object",
+        "title": "Receive",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "title": "Show traffic from aiscast",
+            "enum": ["off", "auto", "always"],
+            "enumNames": ["Off", "Auto (when no local receiver available)", "Always (fills in beyond local VHF range)"],
+            "default": "auto"
+          },
+          "radiusNm": {
+            "type": "number",
+            "title": "Radius around the vessel (nautical miles)",
+            "default": 50,
+            "minimum": 5,
+            "maximum": 200
+          },
+          "nmea0183out": {
+            "type": "boolean",
+            "title": "Send aiscast traffic to NMEA 0183 output",
+            "default": true
+          }
+        }
+      },
+      "advanced": {
+        "type": "object",
+        "title": "Advanced",
+        "properties": {
+          "server": {
+            "type": "string",
+            "title": "Server",
+            "default": "https://ais.openwaters.io"
+          },
+          "token": {
+            "type": "string",
+            "title": "Access token (optional)",
+            "description": "Leave empty: the plugin creates a keypair on first start and requests its own personal token, which works from any network address. Paste a token here only if the aiscast operator issued you one for a named station with higher limits."
+          }
+        }
+      }
+    }
+  },
+  "uiSchema": {
+    "ui:order": ["share", "receive", "advanced"],
+    "share": {
+      "targets": {
+        "ui:help": "Other vessels visible from a connected NMEA 0183/2000 AIS receiver."
+      },
+      "ownShip": {
+        "ui:help": "Forward what the AIS transponder broadcasts; it is already public on VHF."
+      },
+      "position": {
+        "ui:disabled": true,
+        "ui:help": "Needs an MMSI in Vessel settings."
+      },
+      "udp": {
+        "ui:help": "MarineTraffic, AISHub, and similar networks give you a host and a UDP port when you register a station with them. Each one added here gets what the switches above share, as plain NMEA 0183."
+      }
+    },
+    "receive": {
+      "mode": {
+        "ui:widget": "radio"
+      },
+      "nmea0183out": {
+        "ui:help": "Relay aiscast targets as !AIVDM on the nmea0183out event, so chartplotters and tablet apps reading the server's NMEA 0183 connections see them. NMEA cannot carry source credits: display the attribution from sensors.aiscast separately, or turn this off. Also turn off if another plugin (signalk-vessels-to-ais) already converts them."
+      }
+    },
+    "advanced": {
+      "token": {
+        "ui:widget": "password"
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "share": {
+          "targets": true,
+          "ownShip": true,
+          "position": true,
+          "udp": []
+        },
+        "receive": {
+          "mode": "auto",
+          "radiusNm": 50,
+          "nmea0183out": true
+        },
+        "advanced": {
+          "server": "https://ais.openwaters.io"
+        }
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "share": {
+          "targets": false,
+          "ownShip": false,
+          "position": false,
+          "udp": [
+            {
+              "host": "host 1",
+              "port": 2
+            },
+            {
+              "host": "host 1",
+              "port": 2
+            }
+          ]
+        },
+        "receive": {
+          "mode": "always",
+          "radiusNm": 51,
+          "nmea0183out": false
+        },
+        "advanced": {
+          "server": "https://ais.openwaters.io",
+          "token": "token 1"
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "share": {
+          "targets": false,
+          "ownShip": false,
+          "udp": [
+            {
+              "host": "host 1",
+              "port": 2
+            },
+            {
+              "host": "host 1",
+              "port": 2
+            }
+          ],
+          "removedSetting": "kept from an older version"
+        },
+        "receive": {
+          "mode": "always",
+          "radiusNm": 51,
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

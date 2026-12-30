@@ -1,0 +1,197 @@
+{
+  "package": "@rhizomatics/signalk-bluetti-plugin",
+  "version": "2.3.0",
+  "license": "Apache-2.0",
+  "source": "index.js:118",
+  "assumed": [
+    "useBleManagerApi: included, app.bleApi exists on a current server (>= 2.31.0)",
+    "registersDir.description and uiSchema registersDir.ui:placeholder: default dir /home/pi/.signalk/bluetti (app.config.configPath + \"bluetti\")",
+    "devices.items.address.enum/enumNames: [\"\"] / placeholder, nothing discovered or configured",
+    "devices.items.builtinModel.enum/default: the bundled devices/*.yaml names, no user YAML files; default is the first (\"ac180\")",
+    "devices.items.encryptionCsvPath.default: \"\", no matching CSV in the home directory"
+  ],
+  "schema": {
+    "type": "object",
+    "required": [],
+    "properties": {
+      "scanOnStart": {
+        "type": "boolean",
+        "title": "Scan for new devices on plugin start",
+        "description": "Runs a short BLE scan and logs discovered Bluetti devices. Useful for finding device addresses.",
+        "default": true
+      },
+      "useBleManagerApi": {
+        "type": "boolean",
+        "title": "Use the SignalK BLE Manager API",
+        "description": "Route all Bluetooth access through SignalK server's BLE Manager API (server >= 2.31.0) instead of connecting to BlueZ directly, so this plugin can share the BLE adapter with other BLE plugins. Requires the server to have a Bluetooth local adapter or BLE gateway available (Server → Settings → Bluetooth). SignalK server 2.34.0 or later recommended. Turn off to fall back to direct BlueZ access.",
+        "default": true
+      },
+      "registersDir": {
+        "type": "string",
+        "title": "Custom Device Configuration Directory",
+        "description": "Directory to scan for your own device configuration YAML files (e.g. for a model this plugin doesn't bundle yet), in addition to the ones built in. Leave blank to use the default: /home/pi/.signalk/bluetti.",
+        "default": ""
+      },
+      "devices": {
+        "type": "array",
+        "title": "Devices",
+        "description": "One entry per Bluetti device you want to monitor.",
+        "items": {
+          "type": "object",
+          "required": ["address", "name"],
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "title": "Enabled",
+              "default": true
+            },
+            "address": {
+              "type": "string",
+              "title": "Device",
+              "description": "Bluetti devices discovered nearby. If yours isn't listed, make sure it's powered on and in range, give the plugin a minute to scan, then reopen this page.",
+              "enum": [""],
+              "enumNames": ["No Bluetti devices detected yet"]
+            },
+            "name": {
+              "type": "string",
+              "title": "Device name (used in SignalK path)",
+              "description": "e.g. \"house\" → electrical.batteries.house.voltage"
+            },
+            "builtinModel": {
+              "type": "string",
+              "title": "Device Configuration",
+              "description": "Select a device configuration for your model — bundled with the plugin, or dropped into the custom device configuration directory above.",
+              "enum": [
+                "ac180",
+                "ac180p",
+                "ac180t",
+                "ac200l",
+                "ac200m",
+                "ac200p",
+                "ac200pl",
+                "ac2a",
+                "ac2p",
+                "ac300",
+                "ac500",
+                "ac50b",
+                "ac60",
+                "ac60p",
+                "ac70",
+                "ac70p",
+                "ap300",
+                "eb3a",
+                "el100v2",
+                "el30v2",
+                "ep2000",
+                "ep500",
+                "ep500p",
+                "ep600",
+                "ep760",
+                "ep800",
+                "handsfree1",
+                "pr100v2",
+                "pr30v2"
+              ],
+              "default": "ac180"
+            },
+            "encryptionCsvPath": {
+              "type": "string",
+              "title": "Bluetti encryption CSV path (optional)",
+              "description": "Path to the encrypted CSV file provided by Bluetti for your device. Leave blank for unencrypted devices.",
+              "default": ""
+            },
+            "pollIntervalSeconds": {
+              "type": "number",
+              "title": "Poll interval (seconds)",
+              "default": 10,
+              "minimum": 2
+            }
+          }
+        },
+        "default": []
+      }
+    }
+  },
+  "uiSchema": {
+    "registersDir": {
+      "ui:placeholder": "/home/pi/.signalk/bluetti"
+    },
+    "devices": {
+      "items": {
+        "name": {
+          "ui:placeholder": "house"
+        },
+        "encryptionCsvPath": {
+          "ui:placeholder": "e.g. /path/to/19e1646709e0421b755fa9dda74.csv"
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "scanOnStart": true,
+        "useBleManagerApi": true,
+        "registersDir": "",
+        "devices": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "scanOnStart": false,
+        "useBleManagerApi": false,
+        "registersDir": "registersDir 1",
+        "devices": [
+          {
+            "enabled": false,
+            "address": "",
+            "name": "name 1",
+            "builtinModel": "pr30v2",
+            "encryptionCsvPath": "navigation.speedOverGround",
+            "pollIntervalSeconds": 11
+          },
+          {
+            "enabled": false,
+            "address": "",
+            "name": "name 1",
+            "builtinModel": "pr30v2",
+            "encryptionCsvPath": "navigation.speedOverGround",
+            "pollIntervalSeconds": 11
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "scanOnStart": false,
+        "useBleManagerApi": false,
+        "devices": [
+          {
+            "enabled": false,
+            "address": "",
+            "builtinModel": "pr30v2",
+            "encryptionCsvPath": "navigation.speedOverGround"
+          },
+          {
+            "enabled": false,
+            "address": "",
+            "builtinModel": "pr30v2",
+            "encryptionCsvPath": "navigation.speedOverGround"
+          }
+        ],
+        "removedSetting": "kept from an older version"
+      },
+      "saves": false
+    }
+  ]
+}

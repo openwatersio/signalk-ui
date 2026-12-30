@@ -1,0 +1,93 @@
+{
+  "package": "signalk-victron-ble",
+  "version": "0.1.9",
+  "license": "Apache-2.0",
+  "source": "index.js:65",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "devices": {
+        "type": "array",
+        "title": "Victron Devices",
+        "items": {
+          "type": "object",
+          "required": ["id", "mac", "key"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Device ID in SignalK",
+              "default": "0"
+            },
+            "mac": {
+              "type": "string",
+              "title": "MAC Address",
+              "default": "00:00:00:00:00:00"
+            },
+            "key": {
+              "type": "string",
+              "title": "Advertisement Key",
+              "default": "00000000000000000000000000000000"
+            },
+            "secondary_battery": {
+              "type": "string",
+              "title": "Secondary Battery Device ID (if relevant)",
+              "default": "starter"
+            }
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "devices": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "devices": [
+          {
+            "id": "0",
+            "mac": "00:00:00:00:00:00",
+            "key": "00000000000000000000000000000000",
+            "secondary_battery": "starter"
+          },
+          {
+            "id": "0",
+            "mac": "00:00:00:00:00:00",
+            "key": "00000000000000000000000000000000",
+            "secondary_battery": "starter"
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "devices": [
+          {
+            "id": "0",
+            "mac": "00:00:00:00:00:00",
+            "secondary_battery": "starter"
+          },
+          {
+            "id": "0",
+            "mac": "00:00:00:00:00:00",
+            "secondary_battery": "starter"
+          }
+        ],
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

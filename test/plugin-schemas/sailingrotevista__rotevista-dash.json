@@ -1,0 +1,556 @@
+{
+  "package": "@sailingrotevista/rotevista-dash",
+  "version": "10.0.0",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Sailing Rotevista",
+  "source": "index.js:548",
+  "schema": {
+    "type": "object",
+    "title": "Rotevista Dashboard Settings",
+    "properties": {
+      "alarms": {
+        "type": "object",
+        "title": "Depth Safety Alarms",
+        "description": "Configure safety thresholds for depth monitoring based on your boat's draft.",
+        "properties": {
+          "depthDanger": {
+            "type": "number",
+            "title": "Emergency Depth (Red + Sound)",
+            "description": "Critical depth level. Below this limit, the display turns RED and the audible 'Bing-Bing' alarm starts.",
+            "default": 2.5
+          },
+          "depthWarning": {
+            "type": "number",
+            "title": "Safety Margin (Yellow)",
+            "description": "Shallow water warning. The depth value turns YELLOW below this threshold to alert you to pay attention.",
+            "default": 5
+          }
+        }
+      },
+      "graphs": {
+        "type": "object",
+        "title": "Performance History & Reef Alerts",
+        "description": "Settings for chart timelines and tactical wind alerts.",
+        "properties": {
+          "reef1": {
+            "type": "number",
+            "title": "1st Reef Alert (Orange)",
+            "description": "Wind speed at which the graph turns orange. This threshold applies to the active mode: in TWS it indicates weather intensity, in AWS it indicates pressure on sails/rigging.",
+            "default": 15
+          },
+          "reef2": {
+            "type": "number",
+            "title": "2nd Reef Alert (Red)",
+            "description": "Critical wind speed at which the graph turns red. This threshold applies to the active mode: in TWS it warns of high sea state, in AWS it warns of excessive load on the mast/sails.",
+            "default": 20
+          },
+          "historyMinutes": {
+            "type": "number",
+            "title": "Strategic Timeline (Minutes)",
+            "description": "Sets the time duration for all charts. It also defines the comparison window for the Strategic Weather Trend (the dot in the TWD compass) to detect long-term wind shifts.",
+            "default": 5,
+            "enum": [5, 10, 15, 30, 60]
+          }
+        }
+      },
+      "averaging": {
+        "type": "object",
+        "title": "Tactical Brain & Stability",
+        "description": "Fine-tune how the dashboard reacts to boat movements and maneuvers.",
+        "properties": {
+          "longWindow": {
+            "type": "number",
+            "title": "Decision Stability Window (ms)",
+            "description": "The time range used to calculate MEAN values. A longer window (e.g. 30s) provides a solid base for strategy, while a shorter one reacts faster to every oscillation.",
+            "default": 30000
+          },
+          "smoothWindow": {
+            "type": "number",
+            "title": "Needle Fluidity (ms)",
+            "description": "Controls how smoothly pointers move. It filters out sensor 'shaking' without delaying the real-time feel.",
+            "default": 2000
+          },
+          "minSpeed": {
+            "type": "number",
+            "title": "Harbor Silence (knots)",
+            "description": "Minimum speed required to enable orange blinking alerts. This prevents the display from flashing due to GPS noise while docked or at anchor.",
+            "default": 0.5
+          },
+          "stabilityThreshold": {
+            "type": "number",
+            "title": "Steering Precision (Sensitivity)",
+            "description": "How strictly the system judges data coherence (0.0 to 1.0). Due to internal smoothing, 0.97-0.98 requires racing precision; 0.93-0.95 is ideal for cruising in waves. Below this, the display rarely alerts for instability.",
+            "default": 0.95
+          },
+          "stabilityBreakout": {
+            "type": "number",
+            "title": "Maneuver Detection Limit (degrees)",
+            "description": "If the boat or wind shifts more than these degrees, the display blinks orange to warn you that the current average is no longer reliable.",
+            "default": 15
+          }
+        }
+      },
+      "scales": {
+        "type": "object",
+        "title": "Chart Scale Calibration",
+        "description": "Customize how charts adapt to your boat's performance in both Standard and Hercules Zoom modes.",
+        "properties": {
+          "stw": {
+            "type": "object",
+            "title": "STW (Speed Through Water)",
+            "properties": {
+              "stdMax": {
+                "type": "number",
+                "title": "Standard Max",
+                "description": "Default top limit of the graph.",
+                "default": 12
+              },
+              "step": {
+                "type": "number",
+                "title": "Scale Jump",
+                "description": "Amount the scale increases when you exceed the limit.",
+                "default": 2
+              },
+              "hercSpan": {
+                "type": "number",
+                "title": "Hercules Grid Step (Resolution)",
+                "description": "Select the multiplier step for the Hercules zoom. The scale boundaries will always snap to multiples of this value.",
+                "enum": [0.5, 1, 2, 3],
+                "default": 1
+              }
+            }
+          },
+          "sog": {
+            "type": "object",
+            "title": "SOG (Speed Over Ground)",
+            "properties": {
+              "stdMax": {
+                "type": "number",
+                "title": "Standard Max",
+                "default": 12
+              },
+              "step": {
+                "type": "number",
+                "title": "Scale Jump",
+                "default": 2
+              },
+              "hercSpan": {
+                "type": "number",
+                "title": "Hercules Grid Step (Resolution)",
+                "description": "Select the multiplier step for the Hercules zoom. The scale boundaries will always snap to multiples of this value.",
+                "enum": [0.5, 1, 2, 3],
+                "default": 1
+              }
+            }
+          },
+          "tws": {
+            "type": "object",
+            "title": "TWS (True Wind Speed)",
+            "properties": {
+              "stdMax": {
+                "type": "number",
+                "title": "Standard Max",
+                "default": 25
+              },
+              "step": {
+                "type": "number",
+                "title": "Scale Jump",
+                "default": 5
+              },
+              "hercSpan": {
+                "type": "number",
+                "title": "Hercules Grid Step (Resolution)",
+                "description": "Select the multiplier step for the Hercules zoom. The scale boundaries will always snap to multiples of this value.",
+                "enum": [1, 2, 3, 5, 10],
+                "default": 2
+              }
+            }
+          },
+          "depth": {
+            "type": "object",
+            "title": "Depth",
+            "properties": {
+              "stdMax": {
+                "type": "number",
+                "title": "Standard Max",
+                "default": 20
+              },
+              "step": {
+                "type": "number",
+                "title": "Scale Jump",
+                "default": 10
+              },
+              "hercSpan": {
+                "type": "number",
+                "title": "Hercules Grid Step (Resolution)",
+                "description": "Select the multiplier step for the Hercules zoom. The scale boundaries will always snap to multiples of this value.",
+                "enum": [1, 2, 3, 5, 10],
+                "default": 2
+              }
+            }
+          }
+        }
+      },
+      "aisAlerter": {
+        "type": "object",
+        "title": "AIS Collision & Crossing Monitor (ARPA)",
+        "description": "Real-time tactical collision avoidance, COLREGs-72 crossing advisor, and smart anchoring guard.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enable AIS Collision Alerter",
+            "description": "Activate real-time ARPA collision calculations, crossing advisor, and dashboard tactical alert banners.",
+            "default": true
+          },
+          "ignoreOwnTarget": {
+            "type": "string",
+            "title": "Ignore Own AIS Target (MMSI or Callsign)",
+            "description": "Your own vessel MMSI, Callsign, or Name to ignore from incoming AIS targets, preventing self-collision false alarms.",
+            "default": "106125"
+          },
+          "vectorMinutes": {
+            "type": "number",
+            "title": "Course Vector Length (Minutes)",
+            "description": "Forward course projection and retained AIS trail duration in minutes. The map displays the most recent third of the trail, or the full retained history for the selected target. History is compressed to a maximum of 60 points per target.",
+            "default": 15
+          },
+          "criticalProximity": {
+            "type": "number",
+            "title": "Safe Proximity Bubble (Meters)",
+            "description": "Current hull clearance for stationary targets in recognized mooring areas. Visual proximity warning only; acknowledge it for the current local harbor context. Moving targets and stationary targets outside recognized areas retain normal CPA/TCPA alarms.",
+            "exclusiveMinimum": 0,
+            "default": 45
+          },
+          "baseTcpaMinutes": {
+            "type": "number",
+            "title": "Base Advance Warning (Minutes)",
+            "description": "Earlier warnings for targets moving faster than your vessel. Minimum own speed for scaling: 4 kn; maximum lookahead: 30 min. Red and orange share the effective time window. Lower risk must persist for one fifth of this base time before the alarm clears or decreases.",
+            "exclusiveMinimum": 0,
+            "maximum": 30,
+            "default": 10
+          },
+          "thresholdPolicyVersion": {
+            "type": "integer",
+            "default": 0,
+            "description": "Internal migration version; preserved when saving configuration."
+          },
+          "pleasureCraft": {
+            "type": "object",
+            "title": "Pleasure Craft",
+            "description": "Reference speed: 7.5 kn. Alarm distance scales up above this speed; warning distance is twice the effective alarm distance.",
+            "properties": {
+              "redCpa": {
+                "type": "number",
+                "title": "Base AIS Alarm Distance (Meters)",
+                "description": "Minimum predicted hull clearance at the reference speed. Distance never shrinks below this base value.",
+                "exclusiveMinimum": 0,
+                "default": 250
+              }
+            }
+          },
+          "commercialShips": {
+            "type": "object",
+            "title": "Commercial Ships",
+            "description": "Reference speed: 10 kn. Alarm distance scales up above this speed; warning distance is twice the effective alarm distance.",
+            "properties": {
+              "redCpa": {
+                "type": "number",
+                "title": "Base AIS Alarm Distance (Meters)",
+                "description": "Minimum predicted hull clearance at the reference speed. Distance never shrinks below this base value.",
+                "exclusiveMinimum": 0,
+                "default": 800
+              }
+            }
+          },
+          "workboats": {
+            "type": "object",
+            "title": "Fishing & Workboats",
+            "description": "Reference speed: 10 kn. Alarm distance scales up above this speed; warning distance is twice the effective alarm distance.",
+            "properties": {
+              "redCpa": {
+                "type": "number",
+                "title": "Base AIS Alarm Distance (Meters)",
+                "description": "Minimum predicted hull clearance at the reference speed. Distance never shrinks below this base value.",
+                "exclusiveMinimum": 0,
+                "default": 400
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "uiSchema": {
+    "alarms": {
+      "ui:field": "collapsible",
+      "collapse": {
+        "field": "ObjectField",
+        "wrapClassName": "panel-group"
+      }
+    },
+    "graphs": {
+      "ui:field": "collapsible",
+      "collapse": {
+        "field": "ObjectField",
+        "wrapClassName": "panel-group"
+      }
+    },
+    "averaging": {
+      "ui:field": "collapsible",
+      "collapse": {
+        "field": "ObjectField",
+        "wrapClassName": "panel-group"
+      }
+    },
+    "scales": {
+      "ui:field": "collapsible",
+      "collapse": {
+        "field": "ObjectField",
+        "wrapClassName": "panel-group"
+      },
+      "stw": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      },
+      "sog": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      },
+      "tws": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      },
+      "depth": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      }
+    },
+    "aisAlerter": {
+      "ui:field": "collapsible",
+      "collapse": {
+        "field": "ObjectField",
+        "wrapClassName": "panel-group"
+      },
+      "ui:order": [
+        "enabled",
+        "ignoreOwnTarget",
+        "vectorMinutes",
+        "criticalProximity",
+        "baseTcpaMinutes",
+        "thresholdPolicyVersion",
+        "pleasureCraft",
+        "commercialShips",
+        "workboats"
+      ],
+      "thresholdPolicyVersion": {
+        "ui:widget": "hidden"
+      },
+      "pleasureCraft": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      },
+      "commercialShips": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      },
+      "workboats": {
+        "ui:field": "collapsible",
+        "collapse": {
+          "field": "ObjectField",
+          "wrapClassName": "panel-group"
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "alarms": {
+          "depthDanger": 2.5,
+          "depthWarning": 5
+        },
+        "graphs": {
+          "reef1": 15,
+          "reef2": 20,
+          "historyMinutes": 5
+        },
+        "averaging": {
+          "longWindow": 30000,
+          "smoothWindow": 2000,
+          "minSpeed": 0.5,
+          "stabilityThreshold": 0.95,
+          "stabilityBreakout": 15
+        },
+        "scales": {
+          "stw": {
+            "stdMax": 12,
+            "step": 2,
+            "hercSpan": 1
+          },
+          "sog": {
+            "stdMax": 12,
+            "step": 2,
+            "hercSpan": 1
+          },
+          "tws": {
+            "stdMax": 25,
+            "step": 5,
+            "hercSpan": 2
+          },
+          "depth": {
+            "stdMax": 20,
+            "step": 10,
+            "hercSpan": 2
+          }
+        },
+        "aisAlerter": {
+          "enabled": true,
+          "ignoreOwnTarget": "106125",
+          "vectorMinutes": 15,
+          "criticalProximity": 45,
+          "baseTcpaMinutes": 10,
+          "thresholdPolicyVersion": 0,
+          "pleasureCraft": {
+            "redCpa": 250
+          },
+          "commercialShips": {
+            "redCpa": 800
+          },
+          "workboats": {
+            "redCpa": 400
+          }
+        }
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "alarms": {
+          "depthDanger": 3.5,
+          "depthWarning": 6
+        },
+        "graphs": {
+          "reef1": 16,
+          "reef2": 21,
+          "historyMinutes": 60
+        },
+        "averaging": {
+          "longWindow": 30001,
+          "smoothWindow": 2001,
+          "minSpeed": 1.5,
+          "stabilityThreshold": 1.95,
+          "stabilityBreakout": 16
+        },
+        "scales": {
+          "stw": {
+            "stdMax": 13,
+            "step": 3,
+            "hercSpan": 3
+          },
+          "sog": {
+            "stdMax": 13,
+            "step": 3,
+            "hercSpan": 3
+          },
+          "tws": {
+            "stdMax": 26,
+            "step": 6,
+            "hercSpan": 10
+          },
+          "depth": {
+            "stdMax": 21,
+            "step": 11,
+            "hercSpan": 10
+          }
+        },
+        "aisAlerter": {
+          "enabled": false,
+          "ignoreOwnTarget": "106125",
+          "vectorMinutes": 16,
+          "criticalProximity": 46,
+          "baseTcpaMinutes": 11,
+          "thresholdPolicyVersion": 1,
+          "pleasureCraft": {
+            "redCpa": 251
+          },
+          "commercialShips": {
+            "redCpa": 801
+          },
+          "workboats": {
+            "redCpa": 401
+          }
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "alarms": {
+          "depthDanger": 3.5,
+          "depthWarning": 6,
+          "removedSetting": "kept from an older version"
+        },
+        "graphs": {
+          "reef1": 16,
+          "reef2": 21,
+          "removedSetting": "kept from an older version"
+        },
+        "scales": {
+          "stw": {
+            "stdMax": 13,
+            "step": 3
+          },
+          "sog": {
+            "stdMax": 13,
+            "step": 3
+          },
+          "depth": {
+            "stdMax": 21,
+            "step": 11
+          },
+          "removedSetting": "kept from an older version"
+        },
+        "aisAlerter": {
+          "enabled": false,
+          "ignoreOwnTarget": "106125",
+          "criticalProximity": 46,
+          "baseTcpaMinutes": 11,
+          "pleasureCraft": {
+            "redCpa": 251
+          },
+          "commercialShips": {
+            "redCpa": 801
+          },
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

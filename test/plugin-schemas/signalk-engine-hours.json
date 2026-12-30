@@ -1,0 +1,67 @@
+{
+  "package": "signalk-engine-hours",
+  "version": "1.8.0",
+  "license": "MIT",
+  "source": "index.js:1479",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "monitorPath": {
+        "type": "string",
+        "default": "propulsion.*.revolutions",
+        "title": "How to detect a running engine",
+        "description": "Revolutions suits most boats. Choose state if your engine only reports started/stopped. Switching keeps the logged hours.",
+        "enum": ["propulsion.*.revolutions", "propulsion.*.state"],
+        "enumNames": ["Engine speed (propulsion.*.revolutions)", "Engine state (propulsion.*.state)"]
+      },
+      "updateRate": {
+        "type": "integer",
+        "default": 60,
+        "minimum": 1,
+        "title": "Check engines every (seconds)",
+        "description": "The default of 60 is fine for most boats."
+      },
+      "minReportInterval": {
+        "type": "number",
+        "default": 12,
+        "minimum": 0,
+        "maximum": 168,
+        "title": "Re-send unchanged hours every (hours)",
+        "description": "Keeps loggers and dashboards supplied while the engine is off. Default 12, 0 turns it off."
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "monitorPath": "propulsion.*.revolutions",
+        "updateRate": 60,
+        "minReportInterval": 12
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "monitorPath": "propulsion.*.state",
+        "updateRate": 61,
+        "minReportInterval": 13
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "monitorPath": "propulsion.*.state",
+        "updateRate": 61,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

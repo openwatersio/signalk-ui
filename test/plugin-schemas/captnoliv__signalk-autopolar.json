@@ -1,0 +1,545 @@
+{
+  "package": "@captnoliv/signalk-autopolar",
+  "version": "1.5.0",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Olivier Brial",
+  "source": "index.js:193",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "sources": {
+        "type": "object",
+        "title": "Data sources — SignalK paths",
+        "description": "The defaults match a standard SignalK installation. Change a path only if this boat publishes that data somewhere else — for instance a derived-data plugin under a different key, or a wind instrument that only feeds apparent wind.",
+        "properties": {
+          "sogPath": {
+            "type": "string",
+            "title": "Speed over ground",
+            "default": "navigation.speedOverGround"
+          },
+          "stwPath": {
+            "type": "string",
+            "title": "Speed through water",
+            "default": "navigation.speedThroughWater"
+          },
+          "awsPath": {
+            "type": "string",
+            "title": "Apparent wind speed",
+            "default": "environment.wind.speedApparent"
+          },
+          "awaPath": {
+            "type": "string",
+            "title": "Apparent wind angle",
+            "default": "environment.wind.angleApparent"
+          },
+          "twsPath": {
+            "type": "string",
+            "title": "True wind speed",
+            "description": "Only read if fresh — recomputed internally from apparent wind otherwise, so a boat with no true-wind source still works.",
+            "default": "environment.wind.speedTrue"
+          },
+          "twaPath": {
+            "type": "string",
+            "title": "True wind angle",
+            "description": "Same fallback as true wind speed above.",
+            "default": "environment.wind.angleTrueWater"
+          },
+          "cogPath": {
+            "type": "string",
+            "title": "Course over ground",
+            "default": "navigation.courseOverGroundTrue"
+          },
+          "headingTruePath": {
+            "type": "string",
+            "title": "Heading (true)",
+            "default": "navigation.headingTrue"
+          },
+          "headingMagPath": {
+            "type": "string",
+            "title": "Heading (magnetic)",
+            "description": "Used only when the true heading above is stale.",
+            "default": "navigation.headingMagnetic"
+          },
+          "variationPath": {
+            "type": "string",
+            "title": "Magnetic variation",
+            "description": "Added to the magnetic heading when the true heading is missing. Without it a magnetic heading is off by the local variation, which would land straight in the leeway measurement (course over ground minus heading).",
+            "default": "navigation.magneticVariation"
+          },
+          "rotPath": {
+            "type": "string",
+            "title": "Rate of turn",
+            "default": "navigation.rateOfTurn"
+          },
+          "navStatePath": {
+            "type": "string",
+            "title": "Navigation state",
+            "default": "navigation.state"
+          },
+          "attitudePath": {
+            "type": "string",
+            "title": "Attitude (roll/pitch, for sea state)",
+            "default": "navigation.attitude"
+          }
+        }
+      },
+      "allowDeclaredSailing": {
+        "type": "boolean",
+        "title": "Let the crew declare \"sailing\" when the boat has no engine data at all",
+        "description": "Without any engine signal nothing can be collected, which is the safe answer but leaves some boats with nothing. This lets you say so yourself. The declaration expires on its own, so forgetting to renew it only costs you points — there is no way to forget to switch it off and quietly feed motoring into the polar. Points recorded this way are tagged and are left out of shared polars.",
+        "default": true
+      },
+      "declaredSailingMinutes": {
+        "type": "number",
+        "title": "How long a \"sailing\" declaration lasts (minutes)",
+        "default": 90
+      },
+      "vmgOffsetsDeg": {
+        "type": "array",
+        "title": "Angles compared either side of best VMG (deg)",
+        "description": "Knowing the best angle does not tell you what it costs to leave it. These offsets are shown either side of the optimum so you can see what you give up by luffing or bearing away.",
+        "items": {
+          "type": "number"
+        },
+        "default": [5, 10]
+      },
+      "idleAlertMin": {
+        "type": "number",
+        "title": "Alert over ntfy after N minutes of sailing with nothing recorded (0 = never)",
+        "description": "Counts minutes actually spent sailing since the last accepted point, not wall-clock time. The message names the dominant rejection reasons, which is usually enough to know which threshold to relax — instead of finding out on the dock that nothing was collected.",
+        "default": 20
+      },
+      "ntfyUrl": {
+        "type": "string",
+        "title": "ntfy URL (topic included)",
+        "default": ""
+      },
+      "ntfyToken": {
+        "type": "string",
+        "title": "ntfy token",
+        "default": ""
+      },
+      "boatModel": {
+        "type": "string",
+        "title": "Boat model — required",
+        "description": "Nothing is collected until this and the name below are filled in. The model is what makes a polar useful to anyone else: \"Beneteau Oceanis 48 (2013)\" is useful, \"sloop\" is not. Add the year or the rig variant if the design changed during its production run.",
+        "default": ""
+      },
+      "shareName": {
+        "type": "string",
+        "title": "Name to publish the polar under — required",
+        "description": "Free text: your boat name, or a pseudonym if you would rather stay anonymous — nothing checks it. The collected data contains no position of any kind, not one latitude, so a shared polar says nothing about where you sail.",
+        "default": ""
+      },
+      "sharePolar": {
+        "type": "boolean",
+        "title": "Contribute my polar to the shared pool",
+        "description": "This plugin is free and stays free. In exchange it sends the polar it has learned to a shared pool, on its own, every few hundred new points — nothing to click, nothing to remember. What leaves the boat is the polar, the boat model and the name above — no position, no track, no raw log, and nothing that says where you sail. The polar goes out twice over, read in speed over ground and in speed through water: they are two readings of the same points, and neither is trustworthy on its own (GPS speed carries the current, water speed carries whatever the paddle wheel gets wrong). So the payload also carries what is needed to tell them apart: the speed-sensor verdict (does the gap follow the boat or the sea, and by how much), and the leeway measured from the difference between course over ground and heading. Current direction and compass bias stay on board — they describe where you are, not what your boat does. It also says how the engine-off check was made for those points (measured state, RPM, or a declaration), because a polar nobody can second-guess is a polar nobody can trust. If you have drafted a polar from the server history store, those points count in the shared polar too, and the payload says how many of them there are. The exact payload is readable at any time in the webapp, under Share. Turning this off leaves the plugin fully working; it just stops the pool from growing.",
+        "default": true
+      },
+      "shareEveryPoints": {
+        "type": "number",
+        "title": "Send an updated polar every N new points",
+        "description": "A polar frozen at its first 500 points is worth much less than the same one at 3000, so each send replaces the previous one for your boat. Sending is never on a clock: nothing goes out unless new points came in.",
+        "default": 500
+      },
+      "publishPerformance": {
+        "type": "boolean",
+        "title": "Publish performance.* into SignalK (target speed, ratio)",
+        "description": "Leave off until the polar has proved itself, and off entirely if another polar plugin is installed: they would all write to the same paths.",
+        "default": false
+      },
+      "polarBins": {
+        "type": "object",
+        "title": "Wind speed columns of the polar (kn)",
+        "description": "Rarely needs to change — the default already matches the resolution routing software expects.",
+        "properties": {
+          "twsBins": {
+            "type": "array",
+            "title": "Bin centres (kn)",
+            "description": "Boundaries fall halfway between two centres. A 2 kn step keeps enough resolution for routing software; wider bins gather more points per cell but blur the curve.",
+            "items": {
+              "type": "number"
+            },
+            "default": [4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 30]
+          }
+        }
+      },
+      "advanced": {
+        "type": "object",
+        "title": "Advanced settings — do not change unless you know exactly what you are doing",
+        "description": "The defaults below were tuned on real passages. Loosening them lets in noise; tightening them starves the polar of points.",
+        "properties": {
+          "windowS": {
+            "type": "number",
+            "title": "Steady state required before a point is recorded (s)",
+            "description": "The boat must hold these conditions without a break. Longer means cleaner but rarer points. 60 s is a good trade-off over a 24 h passage.",
+            "default": 60
+          },
+          "awaDriftMaxDeg": {
+            "type": "number",
+            "title": "Max apparent wind angle drift across the window (deg)",
+            "description": "THE point-of-sail criterion. The mean of the last third of the window is compared with the mean of the first third: beyond this, you have luffed, borne away or changed the autopilot setting, and the point no longer describes one single regime. Not to be confused with the spread below — apparent wind can swing widely without drifting.",
+            "default": 15
+          },
+          "awaSpreadMaxDeg": {
+            "type": "number",
+            "title": "Max apparent wind angle spread (deg)",
+            "description": "A ceiling, not a demand for steadiness: it is judged once the masthead swing has been averaged out (see the next setting), and what remains is the wind itself wandering — which is exactly what gets averaged into the point. Past the ceiling nothing is being measured any more.",
+            "default": 45
+          },
+          "awaSmoothS": {
+            "type": "number",
+            "title": "Average the masthead swing out over (s)",
+            "description": "Set it to your roll period. Downwind in a swell the masthead unit measures its own motion as well as the wind: a couple of knots of sideways speed, which is ±50 deg of apparent angle in 7 kn of apparent wind. Read raw, that looks like an erratic wind and like a gybe every minute, and almost nothing is recorded. A running average cancels a swing only if it lasts one full period — shorter leaves part of it, longer adds nothing. It is used to judge the window (tack and spread), never to compute the recorded point. 0 judges the raw readings.",
+            "default": 5
+          },
+          "twsDriftMaxKn": {
+            "type": "number",
+            "title": "Max wind speed drift across the window (kn)",
+            "description": "The wind is clearly building or dying: the start and the end of the window no longer belong to the same polar cell.",
+            "default": 3
+          },
+          "twsSpreadMaxKn": {
+            "type": "number",
+            "title": "Max wind speed spread (kn)",
+            "description": "A ceiling: gusts are normal and get averaged, but a huge spread means a squall or a rogue reading.",
+            "default": 8
+          },
+          "sogDriftMaxKn": {
+            "type": "number",
+            "title": "Max boat speed drift across the window (kn)",
+            "description": "The boat is still accelerating or slowing down: she has not reached the steady state a polar describes.",
+            "default": 1.5
+          },
+          "sogSpreadMaxKn": {
+            "type": "number",
+            "title": "Max boat speed spread (kn)",
+            "description": "A ceiling: surfing down a swell is normal and gets averaged.",
+            "default": 2.5
+          },
+          "rotMaxDegS": {
+            "type": "number",
+            "title": "Max mean rate of turn (deg/s)",
+            "description": "Catches manoeuvres. This is the mean over the window, not a peak: one slew off a wave invalidates nothing, a sustained turn does.",
+            "default": 6
+          },
+          "minSogKn": {
+            "type": "number",
+            "title": "Minimum boat speed to record (kn)",
+            "default": 1
+          },
+          "minAwsKn": {
+            "type": "number",
+            "title": "Minimum apparent wind speed (kn)",
+            "default": 1.5
+          },
+          "minTwaDeg": {
+            "type": "number",
+            "title": "Minimum true wind angle (deg)",
+            "description": "Below this you are head to wind: nothing to learn, and the true wind computation is very noisy.",
+            "default": 25
+          },
+          "maxUpwindSpeedRatio": {
+            "type": "number",
+            "title": "Reject points faster than this × the true wind, close-hauled",
+            "description": "A physical sanity check, applied below 70° of true wind angle: under sail, a keelboat does not outrun the true wind upwind. It catches engine hours on boats whose engine data is present but never changes — a gateway stuck on \"stopped\", or a rev count that was never wired and reads zero. Set to 0 to switch it off (foiling boats really do exceed it). The raw log is never filtered by it, so a replay can always revisit the decision.",
+            "default": 1
+          },
+          "autostateFallback": {
+            "type": "boolean",
+            "title": "Fall back on navigation.state when engine data is missing",
+            "description": "If RPM stops arriving (broken MQTT link), accept navigation.state = sailing as proof the engine is off. Safe in practice: signalk-autostate keeps the last known state, so it stays on \"motoring\" if the outage happens under engine. Affected points are tagged and can be filtered out afterwards.",
+            "default": true
+          },
+          "staleMs": {
+            "type": "number",
+            "title": "Max age for a reading to count as fresh (ms)",
+            "default": 6000
+          },
+          "engineStaleMs": {
+            "type": "number",
+            "title": "Max age for engine data (ms)",
+            "description": "Much longer than the rest, and it matters: engine data often arrives on a slow bridge (once a minute over MQTT from a Cerbo GX, for instance) while wind and speed come off the NMEA 2000 bus several times a second. With one common threshold the engine would read \"unknown\" 54 s out of every 60 and nothing would ever be collected.",
+            "default": 180000
+          },
+          "rawSamples": {
+            "type": "boolean",
+            "title": "Also log raw data, second by second",
+            "description": "The safety net: lets you rebuild every point with different thresholds without sailing the passage again. About 15 MB per 30 h, and only while sailing; one file per month, gzipped (about six times smaller) once the month is over.",
+            "default": true
+          },
+          "maxSampleMB": {
+            "type": "number",
+            "title": "Max size of the raw log (MB)",
+            "description": "Counted on disk, compressed months included — 500 MB holds roughly 4,000 hours of sailing. When it is reached, raw logging stops (points are still collected) unless the option below is on.",
+            "default": 500
+          },
+          "dropOldestSamples": {
+            "type": "boolean",
+            "title": "When the raw log is full, delete its oldest month",
+            "description": "Keeps raw logging going by deleting whole closed months, oldest first, until it fits again. Never the current month. Off by default: a deleted month can no longer be replayed. Each deletion is logged on the server.",
+            "default": false
+          },
+          "twaStep": {
+            "type": "number",
+            "title": "Angle step of the polar (deg)",
+            "default": 5
+          },
+          "minSamples": {
+            "type": "number",
+            "title": "Minimum points before a polar cell is shown",
+            "default": 1
+          },
+          "sailHistoryDays": {
+            "type": "number",
+            "title": "Hide handled sail-plan stretches older than (days)",
+            "description": "A stretch you have corrected or confirmed stops asking for attention once it is this old. Without it the list only ever grows, one passage after another, and the periods that still need a decision get lost among those that do not. Nothing is deleted — a toggle brings them all back.",
+            "default": 2
+          },
+          "sailUnhandledDays": {
+            "type": "number",
+            "title": "Hide sail-plan stretches nobody reviewed older than (days)",
+            "description": "A stretch you never corrected or confirmed stops asking too, once it is this old: past a few days nobody remembers when the reef went in, and a question that cannot be answered only buries the ones that can. Its points keep the sail plan they were recorded with. Nothing is deleted — the same toggle brings them back.",
+            "default": 5
+          },
+          "sailHandledCoverage": {
+            "type": "number",
+            "title": "Share of a stretch that must already be labelled to count as handled",
+            "description": "Segment boundaries are deduced from the polar, so they move a little every time the polar grows: a stretch confirmed last week rarely lines up to the minute with today's cut. A stretch therefore counts as handled when this share of ITS POINTS falls inside what you have already corrected or confirmed — not when the clock times match. Below the threshold it stays in the list and says what is missing (\"20 of 32 points\"), because hiding half a stretch nobody ever labelled would be worse than asking again.",
+            "default": 0.9
+          },
+          "sailChangeSide": {
+            "type": "number",
+            "title": "Points compared each side of a candidate sail change",
+            "description": "Used by the sail-change suggester. Wider is less noisy but blind to short-lived configurations — a sail plan that only lasted 40 minutes disappears into the averages. 6 works well on a day-long passage.",
+            "default": 6
+          },
+          "sailChangeMinStepKn": {
+            "type": "number",
+            "title": "Minimum performance step to flag a sail change (kn)",
+            "description": "How big a jump in \"faster or slower than the polar predicts\" is worth flagging. Lower catches more real changes and a lot of noise with them; the suggestions are candidates to review, never a verdict.",
+            "default": 0.5
+          },
+          "seaStateModerateDeg": {
+            "type": "number",
+            "title": "Pitch swing above which the sea counts as moderate (deg)",
+            "description": "Sea state is measured, not typed in: it is the peak-to-peak pitch over the window. These two thresholds turn that number into a word, and they are a starting guess for a 15 m boat — check them against a day you remember and adjust. The measurement itself is stored raw either way. Defaults are 3 (moderate) and 8 (rough); with a DST810 the recommended pair is 0.8 and 2.0 — its attitude sensor reports smaller, cleaner pitch swings.",
+            "default": 3
+          },
+          "seaStateRoughDeg": {
+            "type": "number",
+            "title": "Pitch swing above which the sea counts as rough (deg)",
+            "description": "Default 8. With a DST810, use 2.0 (its attitude sensor reads smaller, cleaner pitch swings than a typical IMU).",
+            "default": 8
+          },
+          "historyResolutionS": {
+            "type": "number",
+            "title": "Force the history time resolution (s, 0 = measured)",
+            "description": "Leave at 0 and autopolar measures it: it tries 1, 2, 3, 5 then 10 s buckets on a sample of the range and keeps the finest one whose buckets come back full. Set a value only to override that — too fine and the buckets have holes that break every window, too coarse and a whole window rests on two readings.",
+            "default": 0
+          },
+          "historyProvider": {
+            "type": "string",
+            "title": "History API provider to draft a polar from",
+            "description": "Leave empty to use whichever provider the server has set as default. Name a plugin id (for instance signalk-history-sqlite) if several are installed and you want to be sure which store is read. Nothing is read until you press \"Check history data\" in the webapp — this option only decides where that button looks.",
+            "default": ""
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "sources": {
+          "sogPath": "navigation.speedOverGround",
+          "stwPath": "navigation.speedThroughWater",
+          "awsPath": "environment.wind.speedApparent",
+          "awaPath": "environment.wind.angleApparent",
+          "twsPath": "environment.wind.speedTrue",
+          "twaPath": "environment.wind.angleTrueWater",
+          "cogPath": "navigation.courseOverGroundTrue",
+          "headingTruePath": "navigation.headingTrue",
+          "headingMagPath": "navigation.headingMagnetic",
+          "variationPath": "navigation.magneticVariation",
+          "rotPath": "navigation.rateOfTurn",
+          "navStatePath": "navigation.state",
+          "attitudePath": "navigation.attitude"
+        },
+        "allowDeclaredSailing": true,
+        "declaredSailingMinutes": 90,
+        "vmgOffsetsDeg": [5, 10],
+        "idleAlertMin": 20,
+        "ntfyUrl": "",
+        "ntfyToken": "",
+        "boatModel": "",
+        "shareName": "",
+        "sharePolar": true,
+        "shareEveryPoints": 500,
+        "publishPerformance": false,
+        "polarBins": {
+          "twsBins": [4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 30]
+        },
+        "advanced": {
+          "windowS": 60,
+          "awaDriftMaxDeg": 15,
+          "awaSpreadMaxDeg": 45,
+          "awaSmoothS": 5,
+          "twsDriftMaxKn": 3,
+          "twsSpreadMaxKn": 8,
+          "sogDriftMaxKn": 1.5,
+          "sogSpreadMaxKn": 2.5,
+          "rotMaxDegS": 6,
+          "minSogKn": 1,
+          "minAwsKn": 1.5,
+          "minTwaDeg": 25,
+          "maxUpwindSpeedRatio": 1,
+          "autostateFallback": true,
+          "staleMs": 6000,
+          "engineStaleMs": 180000,
+          "rawSamples": true,
+          "maxSampleMB": 500,
+          "dropOldestSamples": false,
+          "twaStep": 5,
+          "minSamples": 1,
+          "sailHistoryDays": 2,
+          "sailUnhandledDays": 5,
+          "sailHandledCoverage": 0.9,
+          "sailChangeSide": 6,
+          "sailChangeMinStepKn": 0.5,
+          "seaStateModerateDeg": 3,
+          "seaStateRoughDeg": 8,
+          "historyResolutionS": 0,
+          "historyProvider": ""
+        }
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "sources": {
+          "sogPath": "navigation.speedOverGround",
+          "stwPath": "navigation.speedThroughWater",
+          "awsPath": "environment.wind.speedApparent",
+          "awaPath": "environment.wind.angleApparent",
+          "twsPath": "environment.wind.speedTrue",
+          "twaPath": "environment.wind.angleTrueWater",
+          "cogPath": "navigation.courseOverGroundTrue",
+          "headingTruePath": "navigation.headingTrue",
+          "headingMagPath": "navigation.headingMagnetic",
+          "variationPath": "navigation.magneticVariation",
+          "rotPath": "navigation.rateOfTurn",
+          "navStatePath": "navigation.state",
+          "attitudePath": "navigation.attitude"
+        },
+        "allowDeclaredSailing": false,
+        "declaredSailingMinutes": 91,
+        "vmgOffsetsDeg": [7, 8],
+        "idleAlertMin": 21,
+        "ntfyUrl": "ntfyUrl 1",
+        "ntfyToken": "ntfyToken 1",
+        "boatModel": "boatModel 1",
+        "shareName": "shareName 1",
+        "sharePolar": false,
+        "shareEveryPoints": 501,
+        "publishPerformance": true,
+        "polarBins": {
+          "twsBins": [7, 8]
+        },
+        "advanced": {
+          "windowS": 61,
+          "awaDriftMaxDeg": 16,
+          "awaSpreadMaxDeg": 46,
+          "awaSmoothS": 6,
+          "twsDriftMaxKn": 4,
+          "twsSpreadMaxKn": 9,
+          "sogDriftMaxKn": 2.5,
+          "sogSpreadMaxKn": 3.5,
+          "rotMaxDegS": 7,
+          "minSogKn": 2,
+          "minAwsKn": 2.5,
+          "minTwaDeg": 26,
+          "maxUpwindSpeedRatio": 2,
+          "autostateFallback": false,
+          "staleMs": 6001,
+          "engineStaleMs": 180001,
+          "rawSamples": false,
+          "maxSampleMB": 501,
+          "dropOldestSamples": true,
+          "twaStep": 6,
+          "minSamples": 2,
+          "sailHistoryDays": 3,
+          "sailUnhandledDays": 6,
+          "sailHandledCoverage": 1.9,
+          "sailChangeSide": 7,
+          "sailChangeMinStepKn": 1.5,
+          "seaStateModerateDeg": 4,
+          "seaStateRoughDeg": 9,
+          "historyResolutionS": 1,
+          "historyProvider": "historyProvider 1"
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "sources": {
+          "sogPath": "navigation.speedOverGround",
+          "stwPath": "navigation.speedThroughWater",
+          "awaPath": "environment.wind.angleApparent",
+          "twsPath": "environment.wind.speedTrue",
+          "cogPath": "navigation.courseOverGroundTrue",
+          "headingTruePath": "navigation.headingTrue",
+          "variationPath": "navigation.magneticVariation",
+          "rotPath": "navigation.rateOfTurn",
+          "attitudePath": "navigation.attitude",
+          "removedSetting": "kept from an older version"
+        },
+        "allowDeclaredSailing": false,
+        "vmgOffsetsDeg": [7, 8],
+        "idleAlertMin": 21,
+        "ntfyToken": "ntfyToken 1",
+        "boatModel": "boatModel 1",
+        "sharePolar": false,
+        "shareEveryPoints": 501,
+        "polarBins": {
+          "twsBins": [7, 8],
+          "removedSetting": "kept from an older version"
+        },
+        "advanced": {
+          "windowS": 61,
+          "awaDriftMaxDeg": 16,
+          "awaSmoothS": 6,
+          "twsDriftMaxKn": 4,
+          "sogDriftMaxKn": 2.5,
+          "sogSpreadMaxKn": 3.5,
+          "minSogKn": 2,
+          "minAwsKn": 2.5,
+          "maxUpwindSpeedRatio": 2,
+          "autostateFallback": false,
+          "engineStaleMs": 180001,
+          "rawSamples": false,
+          "dropOldestSamples": true,
+          "twaStep": 6,
+          "sailHistoryDays": 3,
+          "sailUnhandledDays": 6,
+          "sailChangeSide": 7,
+          "sailChangeMinStepKn": 1.5,
+          "seaStateRoughDeg": 9,
+          "historyResolutionS": 1,
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

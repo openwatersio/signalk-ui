@@ -1,0 +1,75 @@
+{
+  "package": "@signalk/open-meteo-provider",
+  "version": "1.4.1",
+  "license": "Apache-2.0",
+  "source": "plugin/index.js:47",
+  "schema": {
+    "properties": {
+      "weather": {
+        "title": "Open-Meteo",
+        "type": "object",
+        "description": "Weather service settings.",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "title": "API Key (optional)",
+            "default": "",
+            "description": "Leave blank for free personal use. Go to https://open-meteo.com for a paid API."
+          },
+          "cacheTTL": {
+            "type": "number",
+            "title": "Cache TTL (minutes)",
+            "default": 10,
+            "description": "How long to cache weather data before fetching fresh data."
+          }
+        }
+      }
+    }
+  },
+  "uiSchema": {
+    "weather": {
+      "apiKey": {
+        "ui:disabled": false,
+        "ui-help": ""
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "weather": {
+          "apiKey": "",
+          "cacheTTL": 10
+        }
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "weather": {
+          "apiKey": "apiKey 1",
+          "cacheTTL": 11
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "weather": {
+          "apiKey": "apiKey 1",
+          "cacheTTL": 11,
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

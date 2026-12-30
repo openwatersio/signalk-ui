@@ -1,0 +1,156 @@
+{
+  "package": "signalk-onvif-camera",
+  "version": "1.4.1",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2016 - 2018 Futomi Hatano",
+  "source": "dist/index.js:139",
+  "schema": {
+    "type": "object",
+    "title": "Onvif Camera Interface",
+    "description": "Make an ONVIF user profile to camera(s) and add camera(s) IP below",
+    "properties": {
+      "ipAddress": {
+        "type": "string",
+        "title": "IP address of this server on the LAN where the cameras are. Leave empty to search all networks."
+      },
+      "userName": {
+        "type": "string",
+        "title": "Default ONVIF username for camera(s)"
+      },
+      "password": {
+        "type": "string",
+        "title": "Default ONVIF password for camera(s)"
+      },
+      "autoDiscoveryInterval": {
+        "type": "number",
+        "title": "Auto-discovery interval in seconds (0 to disable)",
+        "default": 0
+      },
+      "snapshotInterval": {
+        "type": "number",
+        "title": "Snapshot refresh interval in milliseconds",
+        "default": 100,
+        "minimum": 50
+      },
+      "enableSignalKIntegration": {
+        "type": "boolean",
+        "title": "Publish camera data to Signal K paths",
+        "default": false
+      },
+      "discoverOnStart": {
+        "type": "boolean",
+        "title": "Run camera discovery when plugin starts",
+        "default": true
+      },
+      "startupDiscoveryDelay": {
+        "type": "number",
+        "title": "Delay before startup discovery in seconds",
+        "default": 5,
+        "minimum": 1
+      },
+      "cameras": {
+        "type": "array",
+        "title": "Camera List",
+        "items": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "address": {
+              "type": "string",
+              "title": "Camera address, e.g. 192.168.1.50, camera.local:8080 or the URL of its ONVIF service. Also used for cameras that discovery cannot find"
+            },
+            "name": {
+              "type": "string",
+              "title": "Camera display name"
+            },
+            "nickname": {
+              "type": "string",
+              "title": "Signal K path nickname (e.g., \"bow\", \"stern\", \"mast\"). Used in path: sensors.camera.[nickname]"
+            },
+            "userName": {
+              "type": "string",
+              "title": "Camera-specific username (overrides default)"
+            },
+            "password": {
+              "type": "string",
+              "title": "Camera-specific password (overrides default)"
+            }
+          }
+        }
+      }
+    }
+  },
+  "uiSchema": {
+    "password": {
+      "ui:widget": "password"
+    },
+    "cameras": {
+      "items": {
+        "password": {
+          "ui:widget": "password"
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "autoDiscoveryInterval": 0,
+        "snapshotInterval": 100,
+        "enableSignalKIntegration": false,
+        "discoverOnStart": true,
+        "startupDiscoveryDelay": 5,
+        "cameras": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "ipAddress": "ipAddress 1",
+        "userName": "userName 1",
+        "password": "password 1",
+        "autoDiscoveryInterval": 1,
+        "snapshotInterval": 101,
+        "enableSignalKIntegration": true,
+        "discoverOnStart": false,
+        "startupDiscoveryDelay": 6,
+        "cameras": [
+          {
+            "address": "address 1",
+            "name": "name 1",
+            "nickname": "nickname 1",
+            "userName": "userName 1",
+            "password": "password 1"
+          },
+          {
+            "address": "address 1",
+            "name": "name 1",
+            "nickname": "nickname 1",
+            "userName": "userName 1",
+            "password": "password 1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "ipAddress": "ipAddress 1",
+        "userName": "userName 1",
+        "autoDiscoveryInterval": 1,
+        "snapshotInterval": 101,
+        "discoverOnStart": false,
+        "startupDiscoveryDelay": 6,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

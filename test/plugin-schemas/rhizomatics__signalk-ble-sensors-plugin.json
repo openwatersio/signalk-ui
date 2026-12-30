@@ -1,0 +1,152 @@
+{
+  "package": "@rhizomatics/signalk-ble-sensors-plugin",
+  "version": "1.2.0",
+  "license": "Apache-2.0",
+  "source": "index.js:16",
+  "assumed": [
+    "outsidePressureSource.enum/enumNames: [\"\"] / placeholder, no devices recognized",
+    "sensors.items.mac.enum/enumNames: [\"\"] / placeholder, no devices recognized"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "outsidePressureSource": {
+        "type": "string",
+        "title": "Outside pressure source",
+        "description": "Optional. Also publish this sensor's pressure reading to environment.outside.pressure — the SignalK-standard path other plugins (e.g. barometer trend) expect — in addition to its own environment.<zone>.pressure. Only sensors that have actually reported a pressure reading since the plugin started (e.g. a RuuviTag, but not the pressure-less RuuviTag Pro IP68) are listed here; the device must also be added as a registered sensor below to actually be read.",
+        "enum": [""],
+        "enumNames": ["No pressure-capable sensors detected yet"]
+      },
+      "sensors": {
+        "type": "array",
+        "title": "Registered sensors",
+        "description": "Sensors to publish to SignalK. Only devices already recognised as a supported sensor type appear in the dropdown below — after installing, give the plugin a minute or two to run (with the sensor in Bluetooth range) and then reopen this configuration page.",
+        "items": {
+          "type": "object",
+          "title": "Sensor",
+          "required": ["mac"],
+          "properties": {
+            "mac": {
+              "type": "string",
+              "title": "Device",
+              "enum": [""],
+              "enumNames": ["No recognised sensors detected yet"]
+            },
+            "name": {
+              "type": "string",
+              "title": "Name override",
+              "description": "Used in sensors.<name>.* paths (the $source is the plugin id plus the sensor type). Defaults to the device's advertised name if it regularly sends one, otherwise its sensor type (e.g. 'SwitchBot Meter') — worth setting explicitly."
+            },
+            "zone": {
+              "type": "string",
+              "title": "Zone / location",
+              "description": "Used in environment.<zone>.* paths. The SignalK spec puts indoor zones under 'inside', e.g. 'inside.mainCabin' becomes environment.inside.mainCabin.*; use 'outside' for the outside air.",
+              "examples": [
+                "outside",
+                "inside",
+                "inside.mainCabin",
+                "inside.galley",
+                "inside.refrigerator",
+                "inside.freezer",
+                "inside.engineRoom"
+              ]
+            },
+            "batteryAlerts": {
+              "type": "string",
+              "title": "Low-battery alerts",
+              "description": "Disabled turns off only the low-battery notifications; battery strength and voltage are still published.",
+              "enum": ["default", "custom", "disabled"],
+              "enumNames": ["Default", "Custom thresholds", "Disabled"],
+              "default": "default"
+            },
+            "batteryLow": {
+              "type": "number",
+              "title": "Battery low threshold",
+              "description": "Battery strength (0-1) at or below which to alert. Only used with custom thresholds.",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.5
+            },
+            "batteryVeryLow": {
+              "type": "number",
+              "title": "Battery very low threshold",
+              "description": "Battery strength (0-1) below which to warn; must not be above the low threshold, and 0 turns this level off. Only used with custom thresholds.",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.3
+            },
+            "enabled": {
+              "type": "boolean",
+              "title": "Enabled",
+              "default": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "sensors": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "outsidePressureSource": "",
+        "sensors": [
+          {
+            "mac": "",
+            "name": "name 1",
+            "zone": "outside",
+            "batteryAlerts": "disabled",
+            "batteryLow": 1,
+            "batteryVeryLow": 1,
+            "enabled": false
+          },
+          {
+            "mac": "",
+            "name": "name 1",
+            "zone": "outside",
+            "batteryAlerts": "disabled",
+            "batteryLow": 1,
+            "batteryVeryLow": 1,
+            "enabled": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "outsidePressureSource": "",
+        "sensors": [
+          {
+            "mac": "",
+            "name": "name 1",
+            "batteryAlerts": "disabled",
+            "batteryLow": 1,
+            "enabled": false
+          },
+          {
+            "mac": "",
+            "name": "name 1",
+            "batteryAlerts": "disabled",
+            "batteryLow": 1,
+            "enabled": false
+          }
+        ],
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

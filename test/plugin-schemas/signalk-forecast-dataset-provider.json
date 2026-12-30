@@ -1,0 +1,93 @@
+{
+  "package": "signalk-forecast-dataset-provider",
+  "version": "0.4.1",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:31",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "storageDirectory": {
+        "type": "string",
+        "title": "Storage directory",
+        "description": "Empty uses this plugin’s Signal K data directory. Must support hard links and atomic file rename.",
+        "default": ""
+      },
+      "maxAssetMiB": {
+        "type": "number",
+        "title": "Maximum size per asset (MiB)",
+        "description": "1 MiB = 1,048,576 bytes. Decimal values are allowed; the byte limit is rounded down.",
+        "minimum": 9.5367431640625e-7,
+        "maximum": 8589934591.999999,
+        "default": 2048
+      },
+      "maxDatasetMiB": {
+        "type": "number",
+        "title": "Maximum size per publication (MiB)",
+        "description": "Combined size of all assets in one publication, not a global disk quota. 1 MiB = 1,048,576 bytes.",
+        "minimum": 9.5367431640625e-7,
+        "maximum": 8589934591.999999,
+        "default": 8192
+      },
+      "maxAssets": {
+        "type": "integer",
+        "title": "Maximum assets per publication",
+        "minimum": 1,
+        "default": 1024
+      },
+      "maxStaging": {
+        "type": "integer",
+        "title": "Maximum unfinished publications",
+        "minimum": 1,
+        "default": 16
+      },
+      "maxConcurrentExports": {
+        "type": "integer",
+        "title": "Maximum concurrent forecast exports",
+        "description": "Each export uses a separate process. Background analysis can use one free slot.",
+        "minimum": 1,
+        "default": 2
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "storageDirectory": "",
+        "maxAssetMiB": 2048,
+        "maxDatasetMiB": 8192,
+        "maxAssets": 1024,
+        "maxStaging": 16,
+        "maxConcurrentExports": 2
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "storageDirectory": "storageDirectory 1",
+        "maxAssetMiB": 2049,
+        "maxDatasetMiB": 8193,
+        "maxAssets": 1025,
+        "maxStaging": 17,
+        "maxConcurrentExports": 3
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "storageDirectory": "storageDirectory 1",
+        "maxAssetMiB": 2049,
+        "maxAssets": 1025,
+        "maxStaging": 17,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

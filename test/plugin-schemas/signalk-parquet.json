@@ -1,0 +1,384 @@
+{
+  "package": "signalk-parquet",
+  "version": "1.0.1",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2025 Maurice Tamman",
+  "source": "dist/index.js:88",
+  "assumed": ["The schema is put together as the plugin runs. A reviewer wrote it out from the source."],
+  "schema": {
+    "type": "object",
+    "title": "SignalK to Parquet Data Store",
+    "description": "The archiving commands, paths and other processes are managed in the companion 'SignalK to Parquet Data Store' in the Webapp section.\n\nThese settings here underpin the system.",
+    "properties": {
+      "bufferSize": {
+        "type": "number",
+        "title": "Memory Buffer Size",
+        "description": "Number of SignalK data records to hold in memory before writing to the SQLite buffer. Higher values use more RAM but reduce disk writes. Recommended: 1000-5000 for most systems.",
+        "default": 1000,
+        "minimum": 10,
+        "maximum": 10000
+      },
+      "saveIntervalSeconds": {
+        "type": "number",
+        "title": "Buffer Flush Interval (seconds)",
+        "description": "Maximum time between flushing the memory buffer to SQLite. Data is written when either this interval passes OR the buffer size is reached, whichever comes first.",
+        "default": 30,
+        "minimum": 5,
+        "maximum": 300
+      },
+      "outputDirectory": {
+        "type": "string",
+        "title": "Data Storage Directory",
+        "description": "Relative path from ~/.signalk (e.g., \"data\" becomes ~/.signalk/data). Leave empty for default (~/.signalk/signalk-parquet-data). Absolute paths also supported.",
+        "default": ""
+      },
+      "filenamePrefix": {
+        "type": "string",
+        "title": "Filename Prefix",
+        "description": "Prefix added to all generated Parquet files. Useful if running multiple instances or for organizing data. Example: \"boat_name\" produces \"boat_name_2024-01-15T1200.parquet\"",
+        "default": "signalk_data"
+      },
+      "retentionDays": {
+        "type": "integer",
+        "title": "Retention Period (days)",
+        "description": "Days to keep raw-tier Parquet files. Aggregated tiers scale automatically (5s: 2x, 60s: 4x, 1h: 12x). 0 = keep forever (default). Cleanup runs once per day, right after the daily export.",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 36500
+      },
+      "pathRetentionOverrides": {
+        "type": "array",
+        "title": "Per-Path Retention Overrides",
+        "description": "Override retention for specific SignalK paths. Each rule has a glob pattern (* matches any chars, including dots), a number of days (0 = keep forever), and an optional skipAggregation flag (true = path stays raw-only, never rolled up). The most specific pattern wins; ties broken in declaration order. Example: pattern \"environment.wind.*\", days 1, skipAggregation true => wind paths kept for 24h in tier=raw and never aggregated.",
+        "items": {
+          "type": "object",
+          "required": ["pattern", "days"],
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "title": "Path pattern",
+              "description": "Glob over the SignalK path. * matches any chars."
+            },
+            "days": {
+              "type": "integer",
+              "title": "Days",
+              "description": "0 = keep forever.",
+              "minimum": 0,
+              "maximum": 36500
+            },
+            "skipAggregation": {
+              "type": "boolean",
+              "title": "Skip aggregation",
+              "description": "When true, paths matching this rule are not rolled up into 5s/60s/1h tiers.",
+              "default": false
+            }
+          }
+        },
+        "default": []
+      },
+      "exportBatchSize": {
+        "type": "number",
+        "title": "Export Batch Size",
+        "description": "Number of records loaded from SQLite into memory per batch when exporting to Parquet. The export loops through all pending records in chunks of this size. Higher values use more memory but export faster.",
+        "default": 50000,
+        "minimum": 1000,
+        "maximum": 200000
+      },
+      "dailyExportHour": {
+        "type": "number",
+        "title": "Daily Export Hour (UTC)",
+        "description": "Hour of day in UTC (0-23) when daily Parquet export runs. This is shown in local time on the Status tab. Default is 4 (4:00 UTC).",
+        "default": 4,
+        "minimum": 0,
+        "maximum": 23
+      },
+      "autoDiscovery": {
+        "type": "object",
+        "title": "Auto-Discovery",
+        "description": "Automatically configure paths for recording when historical data is requested but not available",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enable auto-discovery",
+            "description": "When enabled, paths requested via history API that are not being recorded will be automatically configured",
+            "default": true
+          },
+          "maxAutoConfiguredPaths": {
+            "type": "number",
+            "title": "Max auto-configured paths",
+            "description": "Maximum number of paths that can be auto-configured to prevent runaway configuration",
+            "default": 100,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "requireLiveData": {
+            "type": "boolean",
+            "title": "Require live data",
+            "description": "Only auto-configure paths that have live data in SignalK",
+            "default": true
+          },
+          "excludePatterns": {
+            "type": "array",
+            "title": "Exclude patterns",
+            "description": "Glob patterns for paths that should never be auto-configured",
+            "items": {
+              "type": "string"
+            },
+            "default": ["design.*", "communication.*", "notifications.*"]
+          }
+        }
+      },
+      "cloudUpload": {
+        "type": "object",
+        "title": "Cloud Storage Configuration",
+        "description": "Upload Parquet files to Amazon S3 or Cloudflare R2 for backup/archive",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Cloud Provider",
+            "description": "Select cloud storage provider (S3 or R2)",
+            "enum": ["none", "s3", "r2"],
+            "enumNames": ["Disabled", "Amazon S3", "Cloudflare R2"],
+            "default": "none"
+          },
+          "bucket": {
+            "type": "string",
+            "title": "Bucket Name",
+            "description": "Name of the S3 or R2 bucket to upload to",
+            "default": ""
+          },
+          "keyPrefix": {
+            "type": "string",
+            "title": "Key Prefix",
+            "description": "Optional prefix for object keys (e.g., \"marine-data/\")",
+            "default": ""
+          },
+          "accessKeyId": {
+            "type": "string",
+            "title": "Access Key ID",
+            "description": "AWS Access Key ID or R2 API token access key",
+            "default": ""
+          },
+          "secretAccessKey": {
+            "type": "string",
+            "title": "Secret Access Key",
+            "description": "AWS Secret Access Key or R2 API token secret key",
+            "default": ""
+          },
+          "deleteAfterUpload": {
+            "type": "boolean",
+            "title": "Delete Local Files After Upload",
+            "description": "Delete local files after successful upload to cloud storage",
+            "default": false
+          }
+        },
+        "dependencies": {
+          "provider": {
+            "oneOf": [
+              {
+                "properties": {
+                  "provider": {
+                    "enum": ["none"]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "provider": {
+                    "enum": ["s3"]
+                  },
+                  "region": {
+                    "type": "string",
+                    "title": "AWS Region",
+                    "description": "AWS region where the S3 bucket is located.",
+                    "default": "us-east-1"
+                  },
+                  "endpoint": {
+                    "type": "string",
+                    "title": "Custom Endpoint URL (optional)",
+                    "description": "Override the S3 endpoint for self-hosted S3-compatible storage (e.g. Garage, MinIO). Include the protocol and port, e.g. \"https://garage.example.com:3900\". Leave blank for AWS S3.",
+                    "default": ""
+                  },
+                  "forcePathStyle": {
+                    "type": "boolean",
+                    "title": "Use Path-Style Addressing",
+                    "description": "Use path-style bucket addressing (https://endpoint/bucket) instead of virtual-hosted-style (https://bucket.endpoint). Often required by self-hosted S3-compatible services like Garage or MinIO. If left unset, defaults to enabled when a custom endpoint is configured."
+                  },
+                  "allowPrivateEndpoint": {
+                    "type": "boolean",
+                    "title": "Allow Private/Local Endpoints",
+                    "description": "Permit custom S3 endpoints on private, loopback, or link-local addresses (e.g. 192.168.x.x, localhost). Required for self-hosted services on the local network, but disabled by default to prevent SSRF.",
+                    "default": false
+                  }
+                },
+                "description": "NOTE: Querying S3 buckets incurs AWS data transfer costs that can rise quickly with large or frequent queries. Typically, R2 has no such fees. Self-hosted services like Garage typically have no such fees either."
+              },
+              {
+                "properties": {
+                  "provider": {
+                    "enum": ["r2"]
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "title": "Cloudflare Account ID",
+                    "description": "Your Cloudflare account ID (found in the R2 dashboard URL)",
+                    "default": ""
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "recordVesselIdentity": {
+        "type": "boolean",
+        "title": "Record Vessel Identity",
+        "description": "Record each vessel's name, MMSI, AIS ship type, length, beam, callsign and AIS class as one 'identity' object path, written when the vessel is first heard and again only when something changes. Retention-exempt and never aggregated. Applies to every vessel the server hears that reports any of these fields, whether or not it has other recorded data.",
+        "default": true
+      },
+      "enableRawSql": {
+        "type": "boolean",
+        "title": "Enable Raw SQL Queries",
+        "description": "Enable the /api/query endpoint for raw SQL queries. Use with caution.",
+        "default": false
+      },
+      "homePortLatitude": {
+        "type": "number",
+        "title": "Home Port Latitude (Optional)",
+        "description": "Home port latitude for vessel context. If not set (0), will use vessel position from navigation.position",
+        "default": 0
+      },
+      "homePortLongitude": {
+        "type": "number",
+        "title": "Home Port Longitude (Optional)",
+        "description": "Home port longitude for vessel context. If not set (0), will use vessel position from navigation.position",
+        "default": 0
+      },
+      "setCurrentLocationAction": {
+        "type": "object",
+        "title": "Home Port Location Actions",
+        "description": "Actions for setting the home port location",
+        "properties": {
+          "setCurrentLocation": {
+            "type": "boolean",
+            "title": "Set Current Location as Home Port",
+            "description": "Check this box and save to use the vessel's current position as the home port coordinates",
+            "default": false
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "bufferSize": 1000,
+        "saveIntervalSeconds": 30,
+        "outputDirectory": "",
+        "filenamePrefix": "signalk_data",
+        "retentionDays": 0,
+        "pathRetentionOverrides": [],
+        "exportBatchSize": 50000,
+        "dailyExportHour": 4,
+        "autoDiscovery": {
+          "enabled": true,
+          "maxAutoConfiguredPaths": 100,
+          "requireLiveData": true,
+          "excludePatterns": ["design.*", "communication.*", "notifications.*"]
+        },
+        "cloudUpload": {
+          "provider": "none",
+          "bucket": "",
+          "keyPrefix": "",
+          "accessKeyId": "",
+          "secretAccessKey": "",
+          "deleteAfterUpload": false
+        },
+        "recordVesselIdentity": true,
+        "enableRawSql": false,
+        "homePortLatitude": 0,
+        "homePortLongitude": 0,
+        "setCurrentLocationAction": {
+          "setCurrentLocation": false
+        }
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "bufferSize": 1001,
+        "saveIntervalSeconds": 31,
+        "outputDirectory": "outputDirectory 1",
+        "filenamePrefix": "signalk_data",
+        "retentionDays": 1,
+        "pathRetentionOverrides": [
+          {
+            "pattern": "pattern 1",
+            "days": 1,
+            "skipAggregation": true
+          },
+          {
+            "pattern": "pattern 1",
+            "days": 1,
+            "skipAggregation": true
+          }
+        ],
+        "exportBatchSize": 50001,
+        "dailyExportHour": 5,
+        "autoDiscovery": {
+          "enabled": false,
+          "maxAutoConfiguredPaths": 101,
+          "requireLiveData": false,
+          "excludePatterns": ["excludePatterns 1", "excludePatterns 2"]
+        },
+        "cloudUpload": {
+          "provider": "r2",
+          "bucket": "bucket 1",
+          "keyPrefix": "keyPrefix 1",
+          "accessKeyId": "accessKeyId 1",
+          "secretAccessKey": "secretAccessKey 1",
+          "deleteAfterUpload": true,
+          "accountId": "accountId 1"
+        },
+        "recordVesselIdentity": false,
+        "enableRawSql": true,
+        "homePortLatitude": 1,
+        "homePortLongitude": 1,
+        "setCurrentLocationAction": {
+          "setCurrentLocation": true
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "bufferSize": 1001,
+        "saveIntervalSeconds": 31,
+        "filenamePrefix": "signalk_data",
+        "retentionDays": 1,
+        "exportBatchSize": 50001,
+        "dailyExportHour": 5,
+        "cloudUpload": {
+          "provider": "r2",
+          "bucket": "bucket 1",
+          "accessKeyId": "accessKeyId 1",
+          "secretAccessKey": "secretAccessKey 1",
+          "accountId": "accountId 1",
+          "removedSetting": "kept from an older version"
+        },
+        "recordVesselIdentity": false,
+        "homePortLatitude": 1,
+        "homePortLongitude": 1,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "package": "@signalk/tracks-plugin",
+  "version": "3.10.0",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:4253",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer",
+        "minimum": 0,
+        "title": "Track resolution (milliseconds)",
+        "default": 10000
+      },
+      "recordOtherVessels": {
+        "type": "boolean",
+        "title": "Record other vessels (AIS)",
+        "description": "Records the tracks of AIS targets and every other vessel the server reports, beside the own vessel's. Turned off, only the own vessel is recorded: nothing more of another vessel is recorded, its name included, so a chart plotter that draws trails from this plugin, such as Freeboard, draws no new ones for them. What was recorded of them before stays until the days to keep them below run out, or for good with those at 0.",
+        "default": true
+      },
+      "aisRetentionDays": {
+        "type": "integer",
+        "minimum": 0,
+        "title": "Days to keep other vessels' positions",
+        "description": "The own vessel is not affected: its track is kept unless the danger zone below says otherwise. Other vessels' positions are removed once older than this, and a vessel with none left is dropped: a busy harbour puts hundreds of AIS targets past the receiver in a day, and a neighbour that never leaves range would otherwise grow without bound. 0 keeps them indefinitely.",
+        "default": 7
+      },
+      "segmentGapMinutes": {
+        "type": "integer",
+        "title": "Split a track after this many minutes without a fix",
+        "description": "A gap longer than this starts a new track segment, so a stop overnight or a spell out of AIS range does not draw a straight line across it. 0 (the default) returns the track as a single line, as before. Note that slow-updating AIS targets can legitimately go many minutes between fixes, so a low value will fragment their tracks.",
+        "default": 0
+      },
+      "recycleBinDays": {
+        "type": "integer",
+        "minimum": 1,
+        "title": "Days to keep a deleted track in the recycle bin",
+        "description": "A deleted track, or part of one, can be restored from the recycle bin in the Tracks webapp until it is purged after this many days.",
+        "default": 180
+      },
+      "storageTolerance": {
+        "type": "number",
+        "minimum": 0,
+        "title": "Simplify stored tracks older than a day to this many metres",
+        "description": "Keeps reads fast on a small board. Once a day is a day old, a position that lies within this distance of the line its neighbours draw is deleted, as simplifying the track to it would leave it out, keeping at least one a minute. 0.5 m is below a GPS's own noise. What is deleted cannot be brought back: to keep every position, archive a copy elsewhere, a GPX export of the track or a history provider such as signalk-questdb. 0 turns it off, and detail recorded finer than the track resolution is thinned back to it after a day instead.",
+        "default": 0.5
+      },
+      "maxSpeedKnots": {
+        "type": "integer",
+        "title": "Discard positions implying a speed above this (knots)",
+        "description": "A receiver occasionally reports a position far from the vessel. On a live map it flickers past; in a stored track it is permanent, stretching the bounding box and drawing a line across the chart. A fix that would require travelling faster than this since the previous one is discarded. The default is well above any real vessel, and glitches miss it by orders of magnitude. 0 disables the check.",
+        "default": 100
+      },
+      "pauseWhenState": {
+        "type": "array",
+        "title": "Pause recording while navigation.state is one of",
+        "description": "Stops recording the own vessel while it is not going anywhere, so a winter on a mooring costs no rows. Needs navigation.state to be set, by signalk-autostate or by hand. By default it pauses while moored, not-under-way or aground; clear the list to always record. The history import leaves out the same states, read from the provider's navigation.state. Note that 'anchored' is offered but rarely wanted: an anchor alarm watches exactly the track a vessel makes while swinging on its rode. AIS targets are never gated, since their status comes from the transponder and is often stale.",
+        "items": {
+          "type": "string",
+          "enum": ["moored", "not-under-way", "anchored", "aground"]
+        },
+        "uniqueItems": true,
+        "default": ["moored", "not-under-way", "aground"]
+      },
+      "detectStationary": {
+        "type": "boolean",
+        "title": "Count the vessel as moored while it lies still and reports no navigation.state",
+        "description": "For a boat without signalk-autostate: while no navigation.state is set, the own vessel counts as 'moored' when it has not moved beyond the position noise below, so pausing while moored applies to it too. With a heading, ten minutes of a steady heading (within 5 degrees) and positions within the noise decide; a heading that turns keeps it recording; without a heading, or one reported only now and then, an hour of positions within the noise. A boat swinging at anchor turns with the wind and keeps recording, even when it swings only a few metres; so does one on a mooring buoy. A move of twice the noise resumes recording at once. The history import applies the hour rule, from positions alone, to days whose history holds no navigation.state. Off by default: a reported navigation.state is always more reliable.",
+        "default": false
+      },
+      "stationaryNoiseMetres": {
+        "type": "number",
+        "title": "Typical position noise while lying still (metres)",
+        "description": "The radius that 95 % of the own vessel's positions stay within while it lies still in its berth. 2 m suits a good receiver at 1 Hz; an older one may need more. Too large a value can take a calm anchorage for a berth.",
+        "default": 2,
+        "minimum": 0
+      },
+      "stateResolutions": {
+        "type": "array",
+        "title": "Own vessel resolution by navigation.state",
+        "description": "Records the own vessel at a different spacing while navigation.state has the given value, finer or coarser than the track resolution. The default records every second at anchor, so an anchor alarm or a look back at the night sees the swing around the anchor. After a day it is simplified with the rest of the track, which keeps the swing, or, with that turned off, thinned back to the track resolution. Needs navigation.state to be set, by signalk-autostate or by hand.",
+        "items": {
+          "type": "object",
+          "required": ["state", "resolution"],
+          "properties": {
+            "state": {
+              "type": "string",
+              "title": "navigation.state",
+              "examples": ["anchored", "moored", "sailing"]
+            },
+            "resolution": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Resolution (milliseconds)"
+            }
+          }
+        },
+        "default": [
+          {
+            "state": "anchored",
+            "resolution": 1000
+          }
+        ]
+      },
+      "otherVesselsResolution": {
+        "type": "integer",
+        "minimum": 0,
+        "title": "Resolution for other vessels (milliseconds)",
+        "description": "Spacing of recorded fixes for AIS and other vessels. Leave empty to use the track resolution. Their navigation.state is not used: it is what the transponder was last set to, and often stale."
+      },
+      "dangerZone": {
+        "type": "object",
+        "title": "Danger zone",
+        "description": "Settings here delete data for good. Nothing deleted by them goes to the recycle bin, and nothing can bring it back.",
+        "properties": {
+          "ownRetentionDays": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Days to keep the own vessel's track",
+            "description": "0 (the default) keeps the own vessel's track indefinitely. Any other number PERMANENTLY DELETES the own vessel's positions once they are older than that many days, every hour, with no recycle bin and no way to restore them. That includes what GPX imports and the history import wrote into the own vessel's track; both leave out anything older than this. Other boats' imported tracks are not affected. To keep the own track, archive it elsewhere first: a GPX export, a backup of tracks.db, or a history provider.",
+            "default": 0
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "resolution": 10000,
+        "recordOtherVessels": true,
+        "aisRetentionDays": 7,
+        "segmentGapMinutes": 0,
+        "recycleBinDays": 180,
+        "storageTolerance": 0.5,
+        "maxSpeedKnots": 100,
+        "pauseWhenState": ["moored", "not-under-way", "aground"],
+        "detectStationary": false,
+        "stationaryNoiseMetres": 2,
+        "stateResolutions": [
+          {
+            "state": "anchored",
+            "resolution": 1000
+          }
+        ],
+        "dangerZone": {
+          "ownRetentionDays": 0
+        }
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "resolution": 10001,
+        "recordOtherVessels": false,
+        "aisRetentionDays": 8,
+        "segmentGapMinutes": 1,
+        "recycleBinDays": 181,
+        "storageTolerance": 1.5,
+        "maxSpeedKnots": 101,
+        "pauseWhenState": ["moored", "not-under-way"],
+        "detectStationary": true,
+        "stationaryNoiseMetres": 3,
+        "stateResolutions": [
+          {
+            "state": "anchored",
+            "resolution": 1
+          },
+          {
+            "state": "anchored",
+            "resolution": 1
+          }
+        ],
+        "otherVesselsResolution": 1,
+        "dangerZone": {
+          "ownRetentionDays": 1
+        }
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "resolution": 10001,
+        "recordOtherVessels": false,
+        "segmentGapMinutes": 1,
+        "recycleBinDays": 181,
+        "maxSpeedKnots": 101,
+        "pauseWhenState": ["moored", "not-under-way"],
+        "stationaryNoiseMetres": 3,
+        "stateResolutions": [
+          {
+            "state": "anchored",
+            "resolution": 1
+          },
+          {
+            "state": "anchored",
+            "resolution": 1
+          }
+        ],
+        "dangerZone": {
+          "ownRetentionDays": 1,
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "package": "@meri-imperiumi/signalk-teltonika-rutx11",
+  "version": "0.7.3",
+  "license": "MIT",
+  "source": "index.js:364",
+  "schema": {
+    "type": "object",
+    "description": "For Teltonika RUT240, 360, 950, 955, X9, X11, X14 modems",
+    "properties": {
+      "RUT240": {
+        "type": "boolean",
+        "title": "Select only in case using RUT240 with older firmware than 7.x",
+        "default": false
+      },
+      "enable_gps": {
+        "type": "boolean",
+        "title": "Get GPS position from the RUT",
+        "default": true
+      },
+      "GPSBE": {
+        "type": "boolean",
+        "title": "Select only in case GPS data is big endian (usualy identified by unexpected values for longitude and latitude).",
+        "default": false
+      },
+      "ip": {
+        "type": "string",
+        "default": "192.168.1.1",
+        "title": "Modem IP address"
+      },
+      "port": {
+        "type": "integer",
+        "default": 502,
+        "title": "Modem Modbus port (note: Modbus must be enabled on the router)"
+      },
+      "interval": {
+        "type": "integer",
+        "default": 60,
+        "title": "How often to fetch the status (in seconds)"
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "RUT240": false,
+        "enable_gps": true,
+        "GPSBE": false,
+        "ip": "192.168.1.1",
+        "port": 502,
+        "interval": 60
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "RUT240": true,
+        "enable_gps": false,
+        "GPSBE": true,
+        "ip": "192.168.1.1",
+        "port": 503,
+        "interval": 61
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "RUT240": true,
+        "enable_gps": false,
+        "ip": "192.168.1.1",
+        "port": 503,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

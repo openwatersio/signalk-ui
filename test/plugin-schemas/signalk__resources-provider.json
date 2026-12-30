@@ -1,0 +1,162 @@
+{
+  "package": "@signalk/resources-provider",
+  "version": "1.6.0",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:136",
+  "schema": {
+    "properties": {
+      "standard": {
+        "type": "object",
+        "title": "Resources (standard)",
+        "description": "ENABLE / DISABLE provider for the following SignalK resource types.",
+        "properties": {
+          "routes": {
+            "type": "boolean",
+            "title": "ROUTES"
+          },
+          "waypoints": {
+            "type": "boolean",
+            "title": "WAYPOINTS"
+          },
+          "notes": {
+            "type": "boolean",
+            "title": "NOTES"
+          },
+          "regions": {
+            "type": "boolean",
+            "title": "REGIONS"
+          },
+          "charts": {
+            "type": "boolean",
+            "title": "CHART SOURCES"
+          },
+          "logentries": {
+            "type": "boolean",
+            "title": "LOG ENTRIES",
+            "default": false,
+            "description": "Log entries are normally provided by a logbook plugin (e.g. signalk-logbook) implementing the logentries resource contract. Enable only to keep log entries in generic file storage instead."
+          }
+        }
+      },
+      "custom": {
+        "type": "array",
+        "title": "Resources (custom)",
+        "description": "Add provider for custom resource collections.",
+        "items": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Collection Name",
+              "description": "/signalk/v2/api/resources/{name}"
+            },
+            "description": {
+              "type": "string",
+              "title": "Description",
+              "description": "Type of resource in this collection."
+            }
+          }
+        }
+      }
+    }
+  },
+  "uiSchema": {
+    "standard": {
+      "routes": {
+        "ui:widget": "checkbox",
+        "ui:title": " ",
+        "ui:help": "/signalk/v2/api/resources/routes"
+      },
+      "waypoints": {
+        "ui:widget": "checkbox",
+        "ui:title": " ",
+        "ui:help": "/signalk/v2/api/resources/waypoints"
+      },
+      "notes": {
+        "ui:widget": "checkbox",
+        "ui:title": " ",
+        "ui:help": "/signalk/v2/api/resources/notes"
+      },
+      "regions": {
+        "ui:widget": "checkbox",
+        "ui:title": " ",
+        "ui:help": "/signalk/v2/api/resources/regions"
+      },
+      "charts": {
+        "ui:widget": "checkbox",
+        "ui:title": " ",
+        "ui:help": "/signalk/v2/api/resources/charts"
+      },
+      "logentries": {
+        "ui:widget": "checkbox",
+        "ui:title": " ",
+        "ui:help": "/signalk/v2/api/resources/logentries"
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "standard": {
+          "logentries": false
+        },
+        "custom": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "standard": {
+          "routes": true,
+          "waypoints": true,
+          "notes": true,
+          "regions": true,
+          "charts": true,
+          "logentries": true
+        },
+        "custom": [
+          {
+            "name": "name 1",
+            "description": "description 1"
+          },
+          {
+            "name": "name 1",
+            "description": "description 1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "standard": {
+          "routes": true,
+          "waypoints": true,
+          "regions": true,
+          "charts": true,
+          "removedSetting": "kept from an older version"
+        },
+        "custom": [
+          {
+            "name": "name 1",
+            "description": "description 1"
+          },
+          {
+            "name": "name 1",
+            "description": "description 1"
+          }
+        ],
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

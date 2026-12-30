@@ -1,0 +1,698 @@
+{
+  "package": "@signalk/collision-alerts",
+  "version": "0.11.1",
+  "license": "Apache-2.0",
+  "source": "plugin/index.js:78",
+  "assumed": [
+    "The schema is put together as the plugin runs. A reviewer wrote it out from the source.",
+    ".dependencies.preset.oneOf[*].properties: no silentRegions, because the server has no regions and none saved, so regionChoices() returns undefined and formSchema deletes the field (its uiSchema entry remains)"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "area": {
+        "type": "object",
+        "title": "Where do you sail? Choose your sailing area",
+        "description": "",
+        "properties": {}
+      },
+      "preset": {
+        "type": "string",
+        "title": "Sailing area",
+        "description": "(There are two kinds of notification, by how serious the risk is: first a **WARNING**, then an **ALARM** when the boat comes closer. Each area has its own distances and times for both. You can change them below.)",
+        "enumNames": ["In harbour", "Along the coast", "Offshore"],
+        "default": "coastal",
+        "enum": ["harbour", "coastal", "offshore"]
+      }
+    },
+    "required": [],
+    "dependencies": {
+      "preset": {
+        "oneOf": [
+          {
+            "properties": {
+              "preset": {
+                "enum": ["harbour"]
+              },
+              "harbour": {
+                "title": "",
+                "default": {
+                  "warnDistance": 100,
+                  "warnMinutes": 5,
+                  "alarmDistance": 50,
+                  "alarmMinutes": 2,
+                  "passingDistance": 15
+                },
+                "type": "object",
+                "properties": {
+                  "warnGroup": {
+                    "type": "null",
+                    "title": "A: WARNING"
+                  },
+                  "warnDistance": {
+                    "title": "• When a boat will cross ahead of you closer than X metres",
+                    "description": "(Default: 100 m)",
+                    "minimum": 0,
+                    "default": 100,
+                    "type": "number"
+                  },
+                  "warnMinutes": {
+                    "title": "• X minutes before it crosses",
+                    "description": "(Default: 5 min)",
+                    "minimum": 0,
+                    "default": 5,
+                    "type": "number"
+                  },
+                  "alarmSpace": {
+                    "type": "null",
+                    "title": " "
+                  },
+                  "alarmGroup": {
+                    "type": "null",
+                    "title": "B: ALARM"
+                  },
+                  "alarmDistance": {
+                    "title": "• When a boat will cross ahead of you closer than X metres",
+                    "description": "(Default: 50 m)",
+                    "minimum": 0,
+                    "default": 50,
+                    "type": "number"
+                  },
+                  "alarmMinutes": {
+                    "title": "• X minutes before it crosses",
+                    "description": "(Default: 2 min)",
+                    "minimum": 0,
+                    "default": 2,
+                    "type": "number"
+                  },
+                  "passingDistance": {
+                    "title": "• When a boat will pass alongside you closer than X metres",
+                    "description": "(Default: 15 m)",
+                    "minimum": 0,
+                    "default": 15,
+                    "type": "number"
+                  }
+                }
+              },
+              "quietTimes": {
+                "type": "object",
+                "title": "When should alarms be quiet?",
+                "description": "(Alarms are always on unless you choose otherwise here. To silence a marina, draw it as a region in Freeboard, covering its entrance too: it will then appear here.)",
+                "properties": {}
+              },
+              "whileMoored": {
+                "type": "string",
+                "title": "• When you are moored at your berth",
+                "description": "*(Your boat is stopped and the Automatic Vessel State plugin reports it as moored.)*",
+                "enumNames": ["Alarms as usual", "Only for boats coming straight at you", "No alarms"],
+                "default": "normal",
+                "enum": ["normal", "harbour", "silent"]
+              },
+              "whileAnchored": {
+                "type": "string",
+                "title": "• When you are at anchor",
+                "description": "*(Your boat is stopped and reported as anchored. Careful: with no alarms, a boat dragging onto you raises none either.)*",
+                "enumNames": ["Alarms as usual", "No alarms"],
+                "default": "normal",
+                "enum": ["normal", "silent"]
+              },
+              "pauseMinutes": {
+                "title": "• Pause button: stop all alarms for X minutes",
+                "description": "*(A switch in KIP, or a voice command, on* `navigation.collisionAlerts.paused`*: 1 pauses, 0 resumes. Alarms come back by themselves.)*",
+                "minimum": 1,
+                "default": 30,
+                "type": "number"
+              },
+              "advanced": {
+                "type": "object",
+                "title": "Advanced settings",
+                "description": "(For experienced users. Change them with care.)",
+                "properties": {}
+              },
+              "slowSpeed": {
+                "title": "• Use the harbour distances when both boats are slower than X knots",
+                "description": "*(Default: 3 kn. 0 turns this off.)*",
+                "minimum": 0,
+                "default": 3,
+                "type": "number"
+              },
+              "maxAlarms": {
+                "title": "• No more than X boats raising alarms at the same time",
+                "description": "*(The most urgent ones. Default: 3)*",
+                "minimum": 1,
+                "maximum": 5,
+                "default": 3,
+                "type": "integer"
+              },
+              "maxRange": {
+                "title": "• Ignore boats farther away than X nautical miles",
+                "description": "*(Default: 12 NM)*",
+                "minimum": 0,
+                "default": 12,
+                "type": "number"
+              },
+              "maxAgeMinutes": {
+                "title": "• Stop tracking a boat after X minutes without data from it",
+                "description": "*(Default: 6 min)*",
+                "minimum": 0.1,
+                "default": 6,
+                "type": "number"
+              },
+              "interval": {
+                "title": "• Check for collision risk every X seconds",
+                "description": "*(Default: 2 s)*",
+                "minimum": 1,
+                "default": 2,
+                "type": "number"
+              },
+              "integration": {
+                "type": "object",
+                "title": "Integration with other apps",
+                "description": "",
+                "properties": {}
+              },
+              "publishClosestApproach": {
+                "title": "Send each boat's closest approach to chart apps such as Freeboard",
+                "default": true,
+                "type": "boolean"
+              },
+              "save": {
+                "type": "object",
+                "title": "",
+                "description": "Remember to press Save Configuration: changes take effect only once saved.",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "properties": {
+              "preset": {
+                "enum": ["coastal"]
+              },
+              "coastal": {
+                "title": "",
+                "default": {
+                  "warnDistance": 926,
+                  "warnMinutes": 12,
+                  "alarmDistance": 463,
+                  "alarmMinutes": 6,
+                  "passingDistance": 50
+                },
+                "type": "object",
+                "properties": {
+                  "warnGroup": {
+                    "type": "null",
+                    "title": "A: WARNING"
+                  },
+                  "warnDistance": {
+                    "title": "• When a boat will cross ahead of you closer than X metres",
+                    "description": "(Default: 926 m)",
+                    "minimum": 0,
+                    "default": 926,
+                    "type": "number"
+                  },
+                  "warnMinutes": {
+                    "title": "• X minutes before it crosses",
+                    "description": "(Default: 12 min)",
+                    "minimum": 0,
+                    "default": 12,
+                    "type": "number"
+                  },
+                  "alarmSpace": {
+                    "type": "null",
+                    "title": " "
+                  },
+                  "alarmGroup": {
+                    "type": "null",
+                    "title": "B: ALARM"
+                  },
+                  "alarmDistance": {
+                    "title": "• When a boat will cross ahead of you closer than X metres",
+                    "description": "(Default: 463 m)",
+                    "minimum": 0,
+                    "default": 463,
+                    "type": "number"
+                  },
+                  "alarmMinutes": {
+                    "title": "• X minutes before it crosses",
+                    "description": "(Default: 6 min)",
+                    "minimum": 0,
+                    "default": 6,
+                    "type": "number"
+                  },
+                  "passingDistance": {
+                    "title": "• When a boat will pass alongside you closer than X metres",
+                    "description": "(Default: 50 m)",
+                    "minimum": 0,
+                    "default": 50,
+                    "type": "number"
+                  }
+                }
+              },
+              "quietTimes": {
+                "type": "object",
+                "title": "When should alarms be quiet?",
+                "description": "(Alarms are always on unless you choose otherwise here. To silence a marina, draw it as a region in Freeboard, covering its entrance too: it will then appear here.)",
+                "properties": {}
+              },
+              "whileMoored": {
+                "type": "string",
+                "title": "• When you are moored at your berth",
+                "description": "*(Your boat is stopped and the Automatic Vessel State plugin reports it as moored.)*",
+                "enumNames": ["Alarms as usual", "Only for boats coming straight at you", "No alarms"],
+                "default": "normal",
+                "enum": ["normal", "harbour", "silent"]
+              },
+              "whileAnchored": {
+                "type": "string",
+                "title": "• When you are at anchor",
+                "description": "*(Your boat is stopped and reported as anchored. Careful: with no alarms, a boat dragging onto you raises none either.)*",
+                "enumNames": ["Alarms as usual", "No alarms"],
+                "default": "normal",
+                "enum": ["normal", "silent"]
+              },
+              "pauseMinutes": {
+                "title": "• Pause button: stop all alarms for X minutes",
+                "description": "*(A switch in KIP, or a voice command, on* `navigation.collisionAlerts.paused`*: 1 pauses, 0 resumes. Alarms come back by themselves.)*",
+                "minimum": 1,
+                "default": 30,
+                "type": "number"
+              },
+              "advanced": {
+                "type": "object",
+                "title": "Advanced settings",
+                "description": "(For experienced users. Change them with care.)",
+                "properties": {}
+              },
+              "slowSpeed": {
+                "title": "• Use the harbour distances when both boats are slower than X knots",
+                "description": "*(Default: 3 kn. 0 turns this off.)*",
+                "minimum": 0,
+                "default": 3,
+                "type": "number"
+              },
+              "maxAlarms": {
+                "title": "• No more than X boats raising alarms at the same time",
+                "description": "*(The most urgent ones. Default: 3)*",
+                "minimum": 1,
+                "maximum": 5,
+                "default": 3,
+                "type": "integer"
+              },
+              "maxRange": {
+                "title": "• Ignore boats farther away than X nautical miles",
+                "description": "*(Default: 12 NM)*",
+                "minimum": 0,
+                "default": 12,
+                "type": "number"
+              },
+              "maxAgeMinutes": {
+                "title": "• Stop tracking a boat after X minutes without data from it",
+                "description": "*(Default: 6 min)*",
+                "minimum": 0.1,
+                "default": 6,
+                "type": "number"
+              },
+              "interval": {
+                "title": "• Check for collision risk every X seconds",
+                "description": "*(Default: 2 s)*",
+                "minimum": 1,
+                "default": 2,
+                "type": "number"
+              },
+              "integration": {
+                "type": "object",
+                "title": "Integration with other apps",
+                "description": "",
+                "properties": {}
+              },
+              "publishClosestApproach": {
+                "title": "Send each boat's closest approach to chart apps such as Freeboard",
+                "default": true,
+                "type": "boolean"
+              },
+              "save": {
+                "type": "object",
+                "title": "",
+                "description": "Remember to press Save Configuration: changes take effect only once saved.",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "properties": {
+              "preset": {
+                "enum": ["offshore"]
+              },
+              "offshore": {
+                "title": "",
+                "default": {
+                  "warnDistance": 1852,
+                  "warnMinutes": 20,
+                  "alarmDistance": 926,
+                  "alarmMinutes": 10,
+                  "passingDistance": 100
+                },
+                "type": "object",
+                "properties": {
+                  "warnGroup": {
+                    "type": "null",
+                    "title": "A: WARNING"
+                  },
+                  "warnDistance": {
+                    "title": "• When a boat will cross ahead of you closer than X metres",
+                    "description": "(Default: 1852 m)",
+                    "minimum": 0,
+                    "default": 1852,
+                    "type": "number"
+                  },
+                  "warnMinutes": {
+                    "title": "• X minutes before it crosses",
+                    "description": "(Default: 20 min)",
+                    "minimum": 0,
+                    "default": 20,
+                    "type": "number"
+                  },
+                  "alarmSpace": {
+                    "type": "null",
+                    "title": " "
+                  },
+                  "alarmGroup": {
+                    "type": "null",
+                    "title": "B: ALARM"
+                  },
+                  "alarmDistance": {
+                    "title": "• When a boat will cross ahead of you closer than X metres",
+                    "description": "(Default: 926 m)",
+                    "minimum": 0,
+                    "default": 926,
+                    "type": "number"
+                  },
+                  "alarmMinutes": {
+                    "title": "• X minutes before it crosses",
+                    "description": "(Default: 10 min)",
+                    "minimum": 0,
+                    "default": 10,
+                    "type": "number"
+                  },
+                  "passingDistance": {
+                    "title": "• When a boat will pass alongside you closer than X metres",
+                    "description": "(Default: 100 m)",
+                    "minimum": 0,
+                    "default": 100,
+                    "type": "number"
+                  }
+                }
+              },
+              "quietTimes": {
+                "type": "object",
+                "title": "When should alarms be quiet?",
+                "description": "(Alarms are always on unless you choose otherwise here. To silence a marina, draw it as a region in Freeboard, covering its entrance too: it will then appear here.)",
+                "properties": {}
+              },
+              "whileMoored": {
+                "type": "string",
+                "title": "• When you are moored at your berth",
+                "description": "*(Your boat is stopped and the Automatic Vessel State plugin reports it as moored.)*",
+                "enumNames": ["Alarms as usual", "Only for boats coming straight at you", "No alarms"],
+                "default": "normal",
+                "enum": ["normal", "harbour", "silent"]
+              },
+              "whileAnchored": {
+                "type": "string",
+                "title": "• When you are at anchor",
+                "description": "*(Your boat is stopped and reported as anchored. Careful: with no alarms, a boat dragging onto you raises none either.)*",
+                "enumNames": ["Alarms as usual", "No alarms"],
+                "default": "normal",
+                "enum": ["normal", "silent"]
+              },
+              "pauseMinutes": {
+                "title": "• Pause button: stop all alarms for X minutes",
+                "description": "*(A switch in KIP, or a voice command, on* `navigation.collisionAlerts.paused`*: 1 pauses, 0 resumes. Alarms come back by themselves.)*",
+                "minimum": 1,
+                "default": 30,
+                "type": "number"
+              },
+              "advanced": {
+                "type": "object",
+                "title": "Advanced settings",
+                "description": "(For experienced users. Change them with care.)",
+                "properties": {}
+              },
+              "slowSpeed": {
+                "title": "• Use the harbour distances when both boats are slower than X knots",
+                "description": "*(Default: 3 kn. 0 turns this off.)*",
+                "minimum": 0,
+                "default": 3,
+                "type": "number"
+              },
+              "maxAlarms": {
+                "title": "• No more than X boats raising alarms at the same time",
+                "description": "*(The most urgent ones. Default: 3)*",
+                "minimum": 1,
+                "maximum": 5,
+                "default": 3,
+                "type": "integer"
+              },
+              "maxRange": {
+                "title": "• Ignore boats farther away than X nautical miles",
+                "description": "*(Default: 12 NM)*",
+                "minimum": 0,
+                "default": 12,
+                "type": "number"
+              },
+              "maxAgeMinutes": {
+                "title": "• Stop tracking a boat after X minutes without data from it",
+                "description": "*(Default: 6 min)*",
+                "minimum": 0.1,
+                "default": 6,
+                "type": "number"
+              },
+              "interval": {
+                "title": "• Check for collision risk every X seconds",
+                "description": "*(Default: 2 s)*",
+                "minimum": 1,
+                "default": 2,
+                "type": "number"
+              },
+              "integration": {
+                "type": "object",
+                "title": "Integration with other apps",
+                "description": "",
+                "properties": {}
+              },
+              "publishClosestApproach": {
+                "title": "Send each boat's closest approach to chart apps such as Freeboard",
+                "default": true,
+                "type": "boolean"
+              },
+              "save": {
+                "type": "object",
+                "title": "",
+                "description": "Remember to press Save Configuration: changes take effect only once saved.",
+                "properties": {}
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "uiSchema": {
+    "preset": {
+      "ui:enableMarkdownInDescription": true,
+      "ui:options": {
+        "label": false
+      }
+    },
+    "harbour": {
+      "ui:enableMarkdownInDescription": true,
+      "warnDistance": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "warnMinutes": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "alarmDistance": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "alarmMinutes": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "passingDistance": {
+        "ui:enableMarkdownInDescription": true
+      }
+    },
+    "coastal": {
+      "ui:enableMarkdownInDescription": true,
+      "warnDistance": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "warnMinutes": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "alarmDistance": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "alarmMinutes": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "passingDistance": {
+        "ui:enableMarkdownInDescription": true
+      }
+    },
+    "offshore": {
+      "ui:enableMarkdownInDescription": true,
+      "warnDistance": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "warnMinutes": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "alarmDistance": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "alarmMinutes": {
+        "ui:enableMarkdownInDescription": true
+      },
+      "passingDistance": {
+        "ui:enableMarkdownInDescription": true
+      }
+    },
+    "whileMoored": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "whileAnchored": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "silentRegions": {
+      "ui:enableMarkdownInDescription": true,
+      "ui:widget": "checkboxes"
+    },
+    "pauseMinutes": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "slowSpeed": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "maxAlarms": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "maxRange": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "maxAgeMinutes": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "interval": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "publishClosestApproach": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "area": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "quietTimes": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "advanced": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "integration": {
+      "ui:enableMarkdownInDescription": true
+    },
+    "save": {
+      "ui:enableMarkdownInDescription": true
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "preset": "coastal",
+        "coastal": {
+          "warnDistance": 926,
+          "warnMinutes": 12,
+          "alarmGroup": null,
+          "alarmDistance": 463,
+          "alarmMinutes": 6,
+          "passingDistance": 50
+        },
+        "whileMoored": "normal",
+        "whileAnchored": "normal",
+        "pauseMinutes": 30,
+        "slowSpeed": 3,
+        "maxAlarms": 3,
+        "maxRange": 12,
+        "maxAgeMinutes": 6,
+        "interval": 2,
+        "publishClosestApproach": true
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "area": {},
+        "preset": "offshore",
+        "offshore": {
+          "warnGroup": null,
+          "warnDistance": 1853,
+          "warnMinutes": 21,
+          "alarmSpace": null,
+          "alarmGroup": null,
+          "alarmDistance": 927,
+          "alarmMinutes": 11,
+          "passingDistance": 101
+        },
+        "quietTimes": {},
+        "whileMoored": "silent",
+        "whileAnchored": "silent",
+        "pauseMinutes": 31,
+        "advanced": {},
+        "slowSpeed": 4,
+        "maxAlarms": 4,
+        "maxRange": 13,
+        "maxAgeMinutes": 7,
+        "interval": 3,
+        "integration": {},
+        "publishClosestApproach": false,
+        "save": {}
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "area": {
+          "removedSetting": "kept from an older version"
+        },
+        "preset": "offshore",
+        "quietTimes": {
+          "removedSetting": "kept from an older version"
+        },
+        "whileMoored": "silent",
+        "pauseMinutes": 31,
+        "advanced": {
+          "removedSetting": "kept from an older version"
+        },
+        "maxAlarms": 4,
+        "maxRange": 13,
+        "interval": 3,
+        "integration": {
+          "removedSetting": "kept from an older version"
+        },
+        "save": {
+          "removedSetting": "kept from an older version"
+        },
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "package": "signalk-saillogger",
+  "version": "6.1.0",
+  "license": "Apache-2.0",
+  "source": "index.js:40",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "uuid": {
+        "type": "string",
+        "title": "Collector ID",
+        "description": "From saillogger.com, Settings › Boat. If you pair the plugin from the Anchor Alarm App instead, this is filled in for you. To stop using it, tick Unpair from Saillogger: emptying this field does not unpair the plugin."
+      },
+      "source": {
+        "type": "string",
+        "title": "GPS source (optional)",
+        "description": "The Signal K source of navigation.position for the log and the anchor alarm, for example \"can0.3\". While it gives no position, nothing is logged, and the anchor alarm uses another GPS. Leave empty with one GPS, or to follow the one Signal K prefers."
+      },
+      "unpair": {
+        "type": "boolean",
+        "title": "Unpair from Saillogger",
+        "description": "Forgets the pairing with Saillogger, the Collector ID and the data not sent yet, so the plugin can be paired again. The plugin clears this box once done; if it still shows ticked, reload the page before you save again."
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {}
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "uuid": "uuid 1",
+        "source": "source 1",
+        "unpair": true
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "uuid": "uuid 1",
+        "source": "source 1",
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "package": "signalk-to-influxdb",
+  "version": "1.11.0",
+  "license": "Apache-2.0",
+  "source": "built/index.js:203",
+  "schema": {
+    "type": "object",
+    "required": ["host", "port", "database"],
+    "properties": {
+      "protocol": {
+        "type": "string",
+        "enum": ["http", "https"],
+        "default": "http"
+      },
+      "host": {
+        "type": "string",
+        "title": "Host",
+        "default": "localhost"
+      },
+      "port": {
+        "type": "number",
+        "title": "Port",
+        "default": 8086
+      },
+      "username": {
+        "type": "string",
+        "title": "Username (not required if InfluxDb is not authenticated)"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password"
+      },
+      "database": {
+        "type": "string",
+        "title": "Database"
+      },
+      "batchWriteInterval": {
+        "type": "number",
+        "title": "Batch writes interval (in seconds, 0 means don't batch)",
+        "default": 10
+      },
+      "resolution": {
+        "type": "number",
+        "title": "Resolution (ms)",
+        "default": 200
+      },
+      "recordTrack": {
+        "type": "boolean",
+        "title": "Record Track",
+        "description": "When enabled the vessels position will be stored",
+        "default": false
+      },
+      "separateLatLon": {
+        "type": "boolean",
+        "title": "Latitude and Longitude as separate measurements to Influxdb",
+        "description": "Enable location data to be used in various ways e.g. in Grafana (mapping, functions, ...)",
+        "default": false
+      },
+      "overrideTimeWithNow": {
+        "type": "boolean",
+        "title": "Override time with current timestamp",
+        "description": "By default the timestamp in the incoming data is used. Check this if you want log playback to simulate getting new data",
+        "default": false
+      },
+      "storeOthers": {
+        "type": "boolean",
+        "title": "Record Others",
+        "description": "When enabled data from other vessels, atons and sar aircraft will be stored ",
+        "default": false
+      },
+      "blackOrWhite": {
+        "type": "string",
+        "title": "Type of List",
+        "description": "With a blacklist, all numeric values except the ones in the list below will be stored in InfluxDB. With a whitelist, only the values in the list below will be stored.",
+        "default": "Black",
+        "enum": ["White", "Black"]
+      },
+      "blackOrWhitelist": {
+        "title": "SignalK Paths",
+        "description": "A list of SignalK paths to be exluded or included based on selection above",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "title": "Path"
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up",
+      "saves": false
+    },
+    {
+      "name": "empty",
+      "configuration": {},
+      "saves": false
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "protocol": "https",
+        "host": "localhost",
+        "port": 8087,
+        "username": "username 1",
+        "password": "password 1",
+        "database": "database 1",
+        "batchWriteInterval": 11,
+        "resolution": 201,
+        "recordTrack": true,
+        "separateLatLon": true,
+        "overrideTimeWithNow": true,
+        "storeOthers": true,
+        "blackOrWhite": "White",
+        "blackOrWhitelist": ["blackOrWhitelist 1", "blackOrWhitelist 2"]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "protocol": "https",
+        "host": "localhost",
+        "username": "username 1",
+        "password": "password 1",
+        "batchWriteInterval": 11,
+        "resolution": 201,
+        "separateLatLon": true,
+        "overrideTimeWithNow": true,
+        "blackOrWhite": "White",
+        "blackOrWhitelist": ["blackOrWhitelist 1", "blackOrWhitelist 2"],
+        "removedSetting": "kept from an older version"
+      },
+      "saves": false
+    }
+  ]
+}

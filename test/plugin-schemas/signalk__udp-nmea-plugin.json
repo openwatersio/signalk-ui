@@ -1,0 +1,121 @@
+{
+  "package": "@signalk/udp-nmea-plugin",
+  "version": "2.0.0",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:91",
+  "assumed": [
+    ".properties.destinations.items.properties.broadcastAddress.enum: one IPv4 interface on 192.168.1.0/24, so \"-\" plus 192.168.1.255"
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "destinations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "ipaddress": {
+              "type": "string",
+              "title": "IP Address (overrides broadcast address if entered)"
+            },
+            "broadcastAddress": {
+              "type": "string",
+              "enum": ["-", "192.168.1.255"],
+              "default": "-"
+            },
+            "port": {
+              "type": "number",
+              "title": "Port",
+              "default": 2000
+            },
+            "nmea0183": {
+              "type": "boolean",
+              "title": "Use server event nmea0183",
+              "default": true
+            },
+            "nmea0183out": {
+              "type": "boolean",
+              "title": "Use server event nmea0183out",
+              "default": true
+            },
+            "additionalEvents": {
+              "type": "array",
+              "title": "Additional events whose data should be sent",
+              "items": {
+                "type": "string"
+              }
+            },
+            "lineDelimiter": {
+              "type": "string",
+              "title": "Line delimiter",
+              "enum": ["None", "LF", "CRLF"],
+              "default": "None"
+            }
+          }
+        }
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "destinations": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "destinations": [
+          {
+            "ipaddress": "ipaddress 1",
+            "broadcastAddress": "192.168.1.255",
+            "port": 2001,
+            "nmea0183": false,
+            "nmea0183out": false,
+            "additionalEvents": ["additionalEvents 1", "additionalEvents 2"],
+            "lineDelimiter": "CRLF"
+          },
+          {
+            "ipaddress": "ipaddress 1",
+            "broadcastAddress": "192.168.1.255",
+            "port": 2001,
+            "nmea0183": false,
+            "nmea0183out": false,
+            "additionalEvents": ["additionalEvents 1", "additionalEvents 2"],
+            "lineDelimiter": "CRLF"
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "destinations": [
+          {
+            "ipaddress": "ipaddress 1",
+            "broadcastAddress": "192.168.1.255",
+            "nmea0183": false,
+            "nmea0183out": false,
+            "lineDelimiter": "CRLF"
+          },
+          {
+            "ipaddress": "ipaddress 1",
+            "broadcastAddress": "192.168.1.255",
+            "nmea0183": false,
+            "nmea0183out": false,
+            "lineDelimiter": "CRLF"
+          }
+        ],
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

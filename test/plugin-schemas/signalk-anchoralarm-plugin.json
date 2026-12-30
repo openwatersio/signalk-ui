@@ -1,0 +1,140 @@
+{
+  "package": "signalk-anchoralarm-plugin",
+  "version": "2.0.1",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:1281",
+  "schema": {
+    "title": "Anchor Alarm",
+    "type": "object",
+    "required": ["radius", "active"],
+    "properties": {
+      "delay": {
+        "type": "number",
+        "title": "Send a notification after the boat has been outside of the alarms radius for the given number of seconds (0 for immediate)",
+        "default": 0
+      },
+      "warningPercentage": {
+        "type": "number",
+        "title": "Percentage of alarm radius to set a warning (0 for none)",
+        "default": 0
+      },
+      "warningNotification": {
+        "type": "boolean",
+        "title": "Send a notification when past the warning percentage",
+        "default": false
+      },
+      "noPositionAlarmTime": {
+        "type": "number",
+        "title": "Send a notification if no position is received for the given number of seconds (0 to disable)",
+        "default": 10
+      },
+      "fudge": {
+        "type": "number",
+        "title": "Alarm Radius Fudge Factor (m)",
+        "description": "When setting an automatic alarm, this will be added to the alarm radius to handle gps accuracy or a slightly off anchor position",
+        "default": 0
+      },
+      "bowHeight": {
+        "type": "number",
+        "title": "The height of the bow from the water (m)",
+        "description": "This is used to calculate rode length",
+        "default": 0
+      },
+      "state": {
+        "title": "State",
+        "description": "When an anchor drift notification is sent, this wil be used as the notification state",
+        "type": "string",
+        "default": "emergency",
+        "enum": ["alert", "warn", "alarm", "emergency"]
+      },
+      "incompleteAnchorAlarmTime": {
+        "type": "number",
+        "title": "Incomplete Anchor Alarm Time",
+        "description": "An alarm will be sent after this many minutes if the anchoring process has not been completed (0 to disable)",
+        "default": 10
+      },
+      "enableRodeAutomation": {
+        "type": "boolean",
+        "title": "Enable Rode Counter Automation",
+        "description": "Automatically control anchor alarm based on rode counter value",
+        "default": false
+      },
+      "rodeCounterPath": {
+        "type": "string",
+        "title": "Rode Counter Signal K Path",
+        "description": "Signal K path for the rode counter value (e.g. \"steering.rudderAngle\" or custom path)",
+        "default": "navigation.anchor.rodeCounterLength"
+      },
+      "rodeActivationMethod": {
+        "type": "string",
+        "title": "Activation Method",
+        "description": "Method to determine when the anchor position is recorded. \"Depth\" sets it when the anchor reaches the seabed, while \"Length\" sets it when the rode counter reaches the specified length.",
+        "enum": ["depth", "length"],
+        "enumNames": ["Depth", "Rode length"],
+        "default": "depth"
+      },
+      "rodeThreshold": {
+        "type": "number",
+        "title": "Rode Deployment Threshold (m)",
+        "description": "Rode length in meters to automatically enable anchor alarm when Rode Length deployment detection is set to \"Rode length\"",
+        "default": 5
+      },
+      "rodeStabilizationTime": {
+        "type": "number",
+        "title": "Rode Stabilization Time (s)",
+        "description": "Time in seconds to wait after rode stops changing before completing anchoring process",
+        "default": 10
+      },
+      "useRodeCounterAsRadius": {
+        "type": "boolean",
+        "title": "Use Rode Counter as Alarm Radius",
+        "description": "Use the rode counter to calculate the alarm radius instead of gps position",
+        "default": false
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "delay": 1,
+        "warningPercentage": 1,
+        "warningNotification": true,
+        "noPositionAlarmTime": 11,
+        "fudge": 1,
+        "bowHeight": 1,
+        "state": "alarm",
+        "incompleteAnchorAlarmTime": 11,
+        "enableRodeAutomation": true,
+        "rodeCounterPath": "navigation.anchor.rodeCounterLength",
+        "rodeActivationMethod": "length",
+        "rodeThreshold": 6,
+        "rodeStabilizationTime": 11,
+        "useRodeCounterAsRadius": true
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "delay": 1,
+        "warningPercentage": 1,
+        "noPositionAlarmTime": 11,
+        "fudge": 1,
+        "state": "alarm",
+        "incompleteAnchorAlarmTime": 11,
+        "rodeCounterPath": "navigation.anchor.rodeCounterLength",
+        "rodeActivationMethod": "length",
+        "rodeStabilizationTime": 11,
+        "useRodeCounterAsRadius": true,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

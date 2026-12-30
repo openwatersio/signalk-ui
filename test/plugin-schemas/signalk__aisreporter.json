@@ -1,0 +1,123 @@
+{
+  "package": "@signalk/aisreporter",
+  "version": "1.5.0",
+  "license": "Apache-2.0",
+  "source": "dist/index.js:378",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "endpoints": {
+        "type": "array",
+        "title": "UDP endpoints to send updates",
+        "items": {
+          "type": "object",
+          "required": ["ipaddress", "port"],
+          "properties": {
+            "ipaddress": {
+              "type": "string",
+              "title": "UDP endpoint IP address",
+              "default": "0.0.0.0"
+            },
+            "port": {
+              "type": "number",
+              "title": "Port",
+              "default": 12345
+            }
+          }
+        }
+      },
+      "updaterate": {
+        "type": "number",
+        "title": "Position Update Rate (s)",
+        "default": 60
+      },
+      "staticupdaterate": {
+        "type": "number",
+        "title": "Static Update Rate (s)",
+        "default": 360
+      },
+      "lastpositionupdaterate": {
+        "type": "number",
+        "title": "Last Known Position Update Rate (s)",
+        "default": 180
+      },
+      "lastpositionupdate": {
+        "type": "boolean",
+        "title": "Keep sending last known position when position data is not updated",
+        "default": false
+      },
+      "othervessels": {
+        "type": "boolean",
+        "title": "Also report the other vessels and aids to navigation received by your own AIS",
+        "default": true
+      },
+      "othervesselsstaticupdaterate": {
+        "type": "number",
+        "title": "Other vessels: Static Update Rate (s)",
+        "default": 360
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "endpoints": [],
+        "updaterate": 60,
+        "staticupdaterate": 360,
+        "lastpositionupdaterate": 180,
+        "lastpositionupdate": false,
+        "othervessels": true,
+        "othervesselsstaticupdaterate": 360
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "endpoints": [
+          {
+            "ipaddress": "0.0.0.0",
+            "port": 12346
+          },
+          {
+            "ipaddress": "0.0.0.0",
+            "port": 12346
+          }
+        ],
+        "updaterate": 61,
+        "staticupdaterate": 361,
+        "lastpositionupdaterate": 181,
+        "lastpositionupdate": true,
+        "othervessels": false,
+        "othervesselsstaticupdaterate": 361
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "endpoints": [
+          {
+            "ipaddress": "0.0.0.0",
+            "port": 12346
+          },
+          {
+            "ipaddress": "0.0.0.0",
+            "port": 12346
+          }
+        ],
+        "updaterate": 61,
+        "lastpositionupdaterate": 181,
+        "lastpositionupdate": true,
+        "othervesselsstaticupdaterate": 361,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

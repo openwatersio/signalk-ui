@@ -1,0 +1,429 @@
+{
+  "package": "@signalk/charts-plugin",
+  "version": "3.10.0",
+  "license": "Apache-2.0",
+  "source": "plugin/index.js:396",
+  "assumed": [
+    ".properties.versionWarning: omitted, since on Node 22+ the spread adds nothing",
+    ".properties.chartPaths.items.description, .properties.cachePath.description: configPath taken as /home/pi/.signalk; no scan counts before the first start"
+  ],
+  "schema": {
+    "title": "Signal K Charts",
+    "type": "object",
+    "properties": {
+      "chartPaths": {
+        "type": "array",
+        "title": "Chart paths",
+        "items": {
+          "type": "string",
+          "title": "Path",
+          "description": "Path to find charts, relative to \"/home/pi/.signalk\". Defaults to \"/home/pi/.signalk/charts\""
+        }
+      },
+      "cachePath": {
+        "type": "string",
+        "title": "Cache path",
+        "description": "Directory for cached tiles. Defaults to \"/home/pi/.signalk/charts\""
+      },
+      "onlineChartProviders": {
+        "type": "array",
+        "title": "Online chart providers",
+        "items": {
+          "type": "object",
+          "title": "Provider",
+          "required": ["name", "minzoom", "maxzoom", "format", "url"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "minzoom": {
+              "type": "number",
+              "title": "Minimum zoom level, between [1, 24]",
+              "maximum": 24,
+              "minimum": 1,
+              "default": 1
+            },
+            "maxzoom": {
+              "type": "number",
+              "title": "Maximum zoom level, between [1, 24]",
+              "maximum": 24,
+              "minimum": 1,
+              "default": 15
+            },
+            "serverType": {
+              "type": "string",
+              "title": "Map source / server type",
+              "default": "tilelayer",
+              "enum": ["tilelayer", "S-57", "WMS", "WMTS", "mapstyleJSON", "tileJSON"],
+              "description": "Map data source type served by the supplied url. (Use tilelayer for xyz / tms tile sources.)"
+            },
+            "format": {
+              "type": "string",
+              "title": "Format",
+              "default": "png",
+              "enum": ["png", "jpg", "pbf", "mvt", "webp"],
+              "description": "Format of map tiles: raster (png, jpg, webp, etc.) / vector (pbf, mvt)."
+            },
+            "url": {
+              "type": "string",
+              "title": "URL",
+              "description": "Map URL (for tilelayer include {z}, {x} and {y} parameters, e.g. \"http://example.org/{z}/{x}/{y}.png\")"
+            },
+            "proxy": {
+              "type": "boolean",
+              "title": "Proxy through signalk server",
+              "description": "Serve remote tiles through the Signal K server. Tiles are cached unless \"Cache proxied tiles\" is disabled. Ignored for mapstyleJSON and tileJSON providers, whose URL is a document rather than a tile source.",
+              "default": false
+            },
+            "headers": {
+              "type": "array",
+              "title": "Headers",
+              "items": {
+                "title": "Header Name: Value",
+                "description": "HTTP header sent to the remote server when proxying tiles, as Name: Value (e.g. \"User-Agent: MyApp/1.0\").",
+                "type": "string"
+              }
+            },
+            "style": {
+              "type": "string",
+              "title": "Vector Map Style",
+              "description": "Path to file containing map style definitions for Vector maps (e.g. \"http://example.org/styles/mymapstyle.json\")"
+            },
+            "layers": {
+              "type": "array",
+              "title": "Layers",
+              "items": {
+                "title": "Layer Name",
+                "description": "Map layer id to display (use with WMS / WMTS types).",
+                "type": "string"
+              }
+            }
+          },
+          "dependencies": {
+            "proxy": {
+              "oneOf": [
+                {
+                  "properties": {
+                    "proxy": {
+                      "const": false
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "proxy": {
+                      "const": true
+                    },
+                    "cacheEnabled": {
+                      "type": "boolean",
+                      "title": "Cache proxied tiles",
+                      "description": "Store and reuse proxied tiles on the server for offline use. Disable to fetch every tile request from the remote server without reading or writing the tile cache. Existing cache files are kept. Does not change browser caching.",
+                      "default": true
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "tokenProviders": {
+        "type": "array",
+        "title": "Token providers",
+        "items": {
+          "type": "object",
+          "title": "Token provider",
+          "description": "Declarative configs for chart providers that need a token fetched from a separate URL. The token is cached for ttlSeconds and templated into the tile URL/headers as {token.<field>}. Use {a-b} in URLs for sharded hostnames (random integer in [a,b]).",
+          "required": ["identifier", "name", "tokenEndpoint", "tile"],
+          "properties": {
+            "identifier": {
+              "type": "string",
+              "title": "Identifier",
+              "description": "Stable ID used in tile URLs (URL-safe; e.g. \"navionics\")."
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "cacheEnabled": {
+              "type": "boolean",
+              "title": "Cache proxied tiles",
+              "description": "Store and reuse tiles on the server. Disable to bypass the tile cache while keeping the proxy and token refresh. Existing cache files are kept. Does not change browser caching.",
+              "default": true
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "type": {
+              "type": "string",
+              "title": "Map source type",
+              "default": "tilelayer",
+              "enum": ["tilelayer", "WMTS"]
+            },
+            "format": {
+              "type": "string",
+              "title": "Format",
+              "default": "png",
+              "enum": ["png", "jpg", "webp", "pbf", "mvt"]
+            },
+            "scale": {
+              "type": "number",
+              "title": "Scale",
+              "default": 250000
+            },
+            "minzoom": {
+              "type": "number",
+              "title": "Min zoom",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "maxzoom": {
+              "type": "number",
+              "title": "Max zoom",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "bounds": {
+              "type": "array",
+              "title": "Bounds [minLon, minLat, maxLon, maxLat]",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "tokenEndpoint": {
+              "type": "object",
+              "title": "Token endpoint",
+              "required": ["url", "ttlSeconds"],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "title": "URL"
+                },
+                "method": {
+                  "type": "string",
+                  "title": "Method",
+                  "default": "GET",
+                  "enum": ["GET", "POST"]
+                },
+                "headers": {
+                  "type": "object",
+                  "title": "Request headers",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "body": {
+                  "type": "string",
+                  "title": "Request body"
+                },
+                "ttlSeconds": {
+                  "type": "number",
+                  "title": "TTL (seconds)",
+                  "description": "How long a fetched token is reused before re-fetching.",
+                  "minimum": 1
+                }
+              }
+            },
+            "tile": {
+              "type": "object",
+              "title": "Tile request template",
+              "required": ["url"],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "title": "URL template",
+                  "description": "Tile URL with {z}/{x}/{y}, {token.<field>}, and {a-b}."
+                },
+                "headers": {
+                  "type": "object",
+                  "title": "Request headers",
+                  "description": "Header template (values may reference {token.<field>}).",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "uiSchema": {
+    "onlineChartProviders": {
+      "items": {
+        "ui:order": [
+          "name",
+          "description",
+          "minzoom",
+          "maxzoom",
+          "serverType",
+          "format",
+          "url",
+          "proxy",
+          "cacheEnabled",
+          "*"
+        ]
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "chartPaths": [],
+        "onlineChartProviders": [],
+        "tokenProviders": []
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "chartPaths": ["navigation.speedOverGround", "navigation.speedOverGround 2"],
+        "cachePath": "navigation.speedOverGround",
+        "onlineChartProviders": [
+          {
+            "name": "name 1",
+            "description": "description 1",
+            "minzoom": 2,
+            "maxzoom": 16,
+            "serverType": "tileJSON",
+            "format": "webp",
+            "url": "url 1",
+            "proxy": true,
+            "headers": ["headers 1", "headers 2"],
+            "style": "style 1",
+            "layers": ["layers 1", "layers 2"],
+            "cacheEnabled": false
+          },
+          {
+            "name": "name 1",
+            "description": "description 1",
+            "minzoom": 2,
+            "maxzoom": 16,
+            "serverType": "tileJSON",
+            "format": "webp",
+            "url": "url 1",
+            "proxy": true,
+            "headers": ["headers 1", "headers 2"],
+            "style": "style 1",
+            "layers": ["layers 1", "layers 2"],
+            "cacheEnabled": false
+          }
+        ],
+        "tokenProviders": [
+          {
+            "identifier": "identifier 1",
+            "name": "name 1",
+            "cacheEnabled": false,
+            "description": "description 1",
+            "type": "WMTS",
+            "format": "mvt",
+            "scale": 250001,
+            "minzoom": 2,
+            "maxzoom": 2,
+            "bounds": [7, 8, 9, 10],
+            "tokenEndpoint": {
+              "url": "url 1",
+              "method": "POST",
+              "headers": {
+                "extra1": "extra 1"
+              },
+              "body": "body 1",
+              "ttlSeconds": 2
+            },
+            "tile": {
+              "url": "url 1",
+              "headers": {
+                "extra1": "extra 1"
+              }
+            }
+          },
+          {
+            "identifier": "identifier 1",
+            "name": "name 1",
+            "cacheEnabled": false,
+            "description": "description 1",
+            "type": "WMTS",
+            "format": "mvt",
+            "scale": 250001,
+            "minzoom": 2,
+            "maxzoom": 2,
+            "bounds": [7, 8, 9, 10],
+            "tokenEndpoint": {
+              "url": "url 1",
+              "method": "POST",
+              "headers": {
+                "extra1": "extra 1"
+              },
+              "body": "body 1",
+              "ttlSeconds": 2
+            },
+            "tile": {
+              "url": "url 1",
+              "headers": {
+                "extra1": "extra 1"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "chartPaths": ["navigation.speedOverGround", "navigation.speedOverGround 2"],
+        "cachePath": "navigation.speedOverGround",
+        "tokenProviders": [
+          {
+            "identifier": "identifier 1",
+            "name": "name 1",
+            "description": "description 1",
+            "type": "WMTS",
+            "scale": 250001,
+            "minzoom": 2,
+            "bounds": [7, 8, 9, 10],
+            "tokenEndpoint": {
+              "url": "url 1",
+              "method": "POST",
+              "body": "body 1",
+              "ttlSeconds": 2
+            }
+          },
+          {
+            "identifier": "identifier 1",
+            "name": "name 1",
+            "description": "description 1",
+            "type": "WMTS",
+            "scale": 250001,
+            "minzoom": 2,
+            "bounds": [7, 8, 9, 10],
+            "tokenEndpoint": {
+              "url": "url 1",
+              "method": "POST",
+              "body": "body 1",
+              "ttlSeconds": 2
+            }
+          }
+        ],
+        "removedSetting": "kept from an older version"
+      },
+      "saves": false
+    }
+  ]
+}

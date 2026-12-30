@@ -1,0 +1,69 @@
+{
+  "package": "@mxtommy/kip",
+  "version": "4.8.5",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2023 mxtommy",
+  "source": "plugin/index.js:958",
+  "assumed": [
+    "properties.nodeSqliteAvailable.default: true; the plugin is enabled by default, so start() has run and set modeConfig, and node:sqlite loads on a current Node.js 22 or later"
+  ],
+  "schema": {
+    "type": "object",
+    "title": "Remote Control and Data Series",
+    "description": "NOTE: All plugin settings are also managed from within KIP's Display Options panel. Changes made here will be overridden when KIP applies settings from the Display Options. See the KIP Time-Series help documentation for details.",
+    "properties": {
+      "nodeSqliteAvailable": {
+        "type": "boolean",
+        "title": "node:sqlite Available",
+        "description": "Indicates if node:sqlite is available in the current runtime (requires Node.js version 22.5.0 or newer). This is set automatically and is read-only.\n\nBefore upgrading Node.js, always verify compatibility with your Signal K server version at https://demo.signalk.org/documentation.",
+        "readOnly": true,
+        "default": true
+      },
+      "historySeriesServiceEnabled": {
+        "type": "boolean",
+        "title": "Enable Automatic Historical Time-Series Capture and Management",
+        "description": "Historical Time-Series are data captures that supply the widget historical data and seed the Data Chart and Wind Trends widgets. If disabled, data capture must be configured in your chosen history provider plugin.",
+        "default": true
+      },
+      "registerAsHistoryApiProvider": {
+        "type": "boolean",
+        "title": "Enable Query Provider",
+        "description": "The built-in History-API query provider is a feature that enables the plugin to respond to History-API requests. If you want to use another History-API provider, disable this option and configure your chosen History-API compatible provider accordingly and KIP will query that provider.",
+        "default": true
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "nodeSqliteAvailable": true,
+        "historySeriesServiceEnabled": true,
+        "registerAsHistoryApiProvider": true
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "nodeSqliteAvailable": false,
+        "historySeriesServiceEnabled": false,
+        "registerAsHistoryApiProvider": false
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "nodeSqliteAvailable": false,
+        "historySeriesServiceEnabled": false,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "package": "signalk-stowage-mgmt",
+  "version": "1.5.1",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Tobias Rosenstock",
+  "source": "plugin/index.js:118",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "autoTheme": {
+        "type": "boolean",
+        "title": "Automatically switch light/dark theme based on sun position",
+        "description": "Webapp follows vessels.self.environment.sun (preferred - dawn/sunrise/day/sunset/dusk/night) or vessels.self.environment.mode (simpler day/night fallback) instead of the manual light/dark toggle. Needs a plugin like signalk-derived-data publishing one of those paths.",
+        "default": false
+      },
+      "dynamicQuantityScale": {
+        "type": "boolean",
+        "title": "Dynamic +/- scale for touch interface",
+        "description": "Overview tab Touch view: the -/+ buttons’ step grows with the quantity (1 for small counts, 10 in the hundreds, 100 in the thousands, and so on) instead of always stepping by 1. Useful once you start tracking bulk goods by weight/volume (e.g. grams) rather than by piece.",
+        "default": false
+      },
+      "qrLabelBaseUrl": {
+        "type": "string",
+        "title": "Server URL for QR labels",
+        "description": "Absolute base URL (e.g. http://192.168.1.50:3000) that a printed location QR label’s link points at. Signal K plugins can’t reliably auto-detect the right LAN address/hostname, so the webapp pre-fills this from the browser’s own address when you open the Print Labels page — only set this if that guess would be wrong (e.g. labels generated from a device other than the boat’s own display).",
+        "default": ""
+      },
+      "detailPageSections": {
+        "type": "array",
+        "title": "Item detail page sections",
+        "description": "Which sections appear on an item’s detail page, and in what order. Remove a section to hide it; reorder to change where it appears. All five are shown by default. When the Floorplan section is hidden, a \"Locate on floorplan\" button appears in Placements instead.",
+        "items": {
+          "type": "string",
+          "enum": ["placements", "floorplan", "history", "properties", "attachments"],
+          "enumNames": ["Placements", "Floorplan", "History", "Properties", "Attachments"]
+        },
+        "default": ["placements", "floorplan", "history", "properties", "attachments"]
+      },
+      "multipleSites": {
+        "type": "boolean",
+        "title": "Enable multiple sites",
+        "description": "Track inventory in more than one place (e.g. the boat and a shed): adds a site switcher and Sites manager to the webapp, per-site stock targets, and limits Signal K stock notifications to the vessel site. Off by default; while off, everything behaves as a single inventory and existing sites are kept but ignored.",
+        "default": false
+      },
+      "publishStockAlertsNotification": {
+        "type": "boolean",
+        "title": "Publish stock alert status to Signal K",
+        "description": "Publishes notifications.stowage.stock, notifications.stowage.expiring, and notifications.stowage.overall summarizing understocked/out-of-stock/expiring items and a forecasted runway, for dashboards like signalk-status-tiles to consume (issue #64).",
+        "default": true
+      },
+      "stockAlertsForecastWindowDays": {
+        "type": "number",
+        "title": "Consumption forecast window (days)",
+        "description": "Trailing window of Store Log history used to estimate each item’s consumption rate for the runway forecast below.",
+        "default": 30
+      },
+      "stockAlertsRunwayWarnDays": {
+        "type": "number",
+        "title": "Forecast runway warning threshold (days)",
+        "description": "An item forecasted to run out within this many days marks notifications.stowage.stock as warn.",
+        "default": 7
+      },
+      "stockAlertsRunwayCritDays": {
+        "type": "number",
+        "title": "Forecast runway critical threshold (days)",
+        "description": "An item forecasted to run out within this many days marks notifications.stowage.stock as alarm.",
+        "default": 2
+      },
+      "stockAlertsStaleDays": {
+        "type": "number",
+        "title": "Inventory staleness threshold (days)",
+        "description": "No inventory activity in this many days marks notifications.stowage.stock as warn.",
+        "default": 7
+      },
+      "stockAlertsExpiringWindowDays": {
+        "type": "number",
+        "title": "Expiring-soon window (days)",
+        "description": "An item with an expiration date within this many days marks notifications.stowage.expiring as warn.",
+        "default": 14
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "autoTheme": false,
+        "dynamicQuantityScale": false,
+        "qrLabelBaseUrl": "",
+        "detailPageSections": ["placements", "floorplan", "history", "properties", "attachments"],
+        "multipleSites": false,
+        "publishStockAlertsNotification": true,
+        "stockAlertsForecastWindowDays": 30,
+        "stockAlertsRunwayWarnDays": 7,
+        "stockAlertsRunwayCritDays": 2,
+        "stockAlertsStaleDays": 7,
+        "stockAlertsExpiringWindowDays": 14
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "autoTheme": true,
+        "dynamicQuantityScale": true,
+        "qrLabelBaseUrl": "qrLabelBaseUrl 1",
+        "detailPageSections": ["placements", "floorplan"],
+        "multipleSites": true,
+        "publishStockAlertsNotification": false,
+        "stockAlertsForecastWindowDays": 31,
+        "stockAlertsRunwayWarnDays": 8,
+        "stockAlertsRunwayCritDays": 3,
+        "stockAlertsStaleDays": 8,
+        "stockAlertsExpiringWindowDays": 15
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "autoTheme": true,
+        "dynamicQuantityScale": true,
+        "detailPageSections": ["placements", "floorplan"],
+        "multipleSites": true,
+        "stockAlertsForecastWindowDays": 31,
+        "stockAlertsRunwayWarnDays": 8,
+        "stockAlertsStaleDays": 8,
+        "stockAlertsExpiringWindowDays": 15,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

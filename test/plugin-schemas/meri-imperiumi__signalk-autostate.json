@@ -1,0 +1,79 @@
+{
+  "package": "@meri-imperiumi/signalk-autostate",
+  "version": "0.6.4",
+  "license": "MIT",
+  "source": "index.js:146",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "default_propulsion": {
+        "type": "string",
+        "default": "sailing",
+        "title": "Default means of propulsion when the vessel is moving",
+        "enum": ["sailing", "motoring"]
+      },
+      "position_minutes": {
+        "type": "integer",
+        "default": 10,
+        "minimum": 2,
+        "title": "How often to check whether vessel is under way (in minutes)"
+      },
+      "underway_threshold": {
+        "type": "integer",
+        "default": 100,
+        "title": "Distance the vessel must move within the time to be considered under way (in meters)"
+      },
+      "moored_threshold": {
+        "type": "number",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 1,
+        "title": "Speed the vessel can have when stopping the engine to be considered moored immediately (in m/s)"
+      },
+      "watch_keep_moving": {
+        "type": "boolean",
+        "default": true,
+        "title": "Keep the vessel under way if there's an active watch schedule running even if speed drops under threshold"
+      }
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up"
+    },
+    {
+      "name": "empty",
+      "configuration": {}
+    },
+    {
+      "name": "saved untouched by the standard admin UI",
+      "configuration": {
+        "default_propulsion": "sailing",
+        "position_minutes": 10,
+        "underway_threshold": 100,
+        "moored_threshold": 0,
+        "watch_keep_moving": true
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "default_propulsion": "motoring",
+        "position_minutes": 11,
+        "underway_threshold": 101,
+        "moored_threshold": 1,
+        "watch_keep_moving": false
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "default_propulsion": "motoring",
+        "position_minutes": 11,
+        "moored_threshold": 1,
+        "watch_keep_moving": false,
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}
