@@ -38,7 +38,7 @@ struct SettingsFormPage: View {
         ScrollViewReader { scroll in
             List {
                 if let loaded {
-                    SchemaFormRows(form: loaded.form, values: $values, errors: errors)
+                    SchemaFormRows(form: loaded.form, values: $values, errors: errors, fixed: file.fixed)
                 } else if let loadProblem {
                     Section {
                         Text("Couldn’t load. \(loadProblem)").foregroundStyle(.wrong)
@@ -57,7 +57,7 @@ struct SettingsFormPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isChanged)
         .toolbar {
-            if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true } } }
+            if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
             ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!isChanged || isSaving) }
         }
         .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
@@ -91,7 +91,8 @@ struct SettingsFormPage: View {
 
     private func save() {
         guard let loaded else { return }
-        errors = loaded.form.errors(in: values)
+        // Nobody can put right what they can't change.
+        errors = loaded.form.errors(in: values).filter { !file.fixed.contains($0.key) }
         if let firstWrong {
             checks += 1
             AccessibilityNotification.Announcement("\(firstWrong.title): \(errors[firstWrong.id] ?? "")").post()

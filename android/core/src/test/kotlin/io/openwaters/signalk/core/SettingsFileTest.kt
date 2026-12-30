@@ -35,6 +35,11 @@ class SettingsFileTest {
         else -> value
     }
 
+    @Test fun keepsTheBoatsIdentityAsItIs() {
+        assertEquals(setOf(".mmsi"), SettingsFile.all.getValue("boat").fixed)
+        assertEquals(emptySet<String>(), SettingsFile.all.getValue("timeouts").fixed)
+    }
+
     @Test fun hasEveryFile() = assertEquals(all.map { it["form"].string }.toSet(), SettingsFile.all.keys)
 
     @Test fun showsTheSettingsForThisServer() = cases.forEach { c ->

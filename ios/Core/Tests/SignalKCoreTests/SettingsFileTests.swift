@@ -40,6 +40,13 @@ struct SettingsFileTests {
         }
     }
 
+    @Test func keepsTheBoatsIdentityAsItIs() throws {
+        let boat = try #require(SettingsFile.all["boat"])
+        #expect(boat.fixed == [".mmsi"])
+        #expect(SchemaForm(boat, for: .object([:])).groups(for: .object([:])).flatMap(\.fields).contains { boat.fixed.contains($0.id) })
+        #expect(try #require(SettingsFile.all["timeouts"]).fixed.isEmpty)
+    }
+
     @Test func leavesTheFormatsOwnWordsOutOfTheForm() throws {
         let file = try #require(SettingsFile.all["network"])
         #expect(!file.schema(for: .object(["options": .object([:])])).text.contains("\"x-"))

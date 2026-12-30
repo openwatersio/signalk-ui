@@ -116,7 +116,8 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
 
     fun save() {
         val from = loaded ?: return
-        errors = from.form.errors(values)
+        // Nobody can put right what they can't change.
+        errors = from.form.errors(values) - file.fixed
         val first = errors.keys.firstOrNull()?.let { from.form.rowOf(it, values) }
         // The first thing that is wrong may be off the screen.
         if (first != null) return scope.launch { list.animateScrollToItem(first) }.let {}
@@ -124,7 +125,8 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
         if (question == null) send()
     }
 
-    fun close() = if (isChanged) isLeaving = true else onClose()
+    // A save that was sent goes on, so leaving waits for it.
+    fun close() = if (isSaving) Unit else if (isChanged) isLeaving = true else onClose()
 
     // The app can open here before the boat has answered.
     LaunchedEffect(session, state.url) { if (loaded == null) load() }
@@ -136,12 +138,12 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
         wasAdmin = access?.isAdmin == true
     }
 
-    BackHandler(isChanged) { isLeaving = true }
+    BackHandler(isChanged || isSaving) { if (!isSaving) isLeaving = true }
     Scaffold(
         topBar = {
             TopAppBar(
                 { Text(file.title) },
-                navigationIcon = { IconButton(::close) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") } },
+                navigationIcon = { IconButton(::close, enabled = !isSaving) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") } },
                 actions = { TextButton(::save, enabled = isChanged && !isSaving) { Text("Save") } },
             )
         },
@@ -158,7 +160,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            schemaFormRows(form, values, errors, isEnabled = !isSaving) { path, value -> values = values.writing(value, path) }
+            schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed) { path, value -> values = values.writing(value, path) }
         }
         else if (problem == null) Loading(Modifier.padding(inside))
         else Message("Couldn’t load. $problem", null, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }

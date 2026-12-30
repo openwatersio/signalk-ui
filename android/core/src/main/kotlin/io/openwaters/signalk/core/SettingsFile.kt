@@ -16,6 +16,9 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 class SettingsFile(val json: JsonElement) {
     val address: String get() = json["address"].string.orEmpty()
+
+    /** The settings an app shows and can't change, by their `id` in the form. A new MMSI makes the boat another one to the app. */
+    val fixed: Set<String> get() = if (address == "/settings/boat") setOf(".mmsi") else emptySet()
     val title: String get() = json["title"].string.orEmpty()
     /** Where the server's answer comes from. */
     val load: String get() = json["load"].string.orEmpty()

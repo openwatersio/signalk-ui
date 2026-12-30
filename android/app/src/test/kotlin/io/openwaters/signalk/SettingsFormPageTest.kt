@@ -160,19 +160,20 @@ class SettingsFormPageTest {
     @Test fun saysWhatIsWrongWhereItIsAndSavesNothing() {
         open("boat")
         see("Tern")
-        field("MMSI").performTextReplacement("12345")
+        // A new one would make the boat another one to the app.
+        see("MMSI")
+        assertEquals(emptyList<Any>(), compose.onAllNodes(hasSetTextAction() and hasText("MMSI")).fetchSemanticsNodes())
         scrollTo("Height (m)")
+        field("Height (m)").performTextReplacement("0")
+        compose.onNodeWithText("Save").performClick()
+        see("Must be > 0")
+        compose.onNodeWithText("Must be > 0").assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Must be > 0")).assertExists()
+        assertEquals(emptyList<String>(), saves.toList())
         field("Height (m)").performTextReplacement("12,5")
         compose.onNodeWithText("Save").performClick()
-        see("Use nine digits")
-        compose.onNodeWithText("Use nine digits").assertIsDisplayed()
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Use nine digits")).assertExists()
-        assertEquals("The help makes room for it", false, isThere("The nine digits that identify the boat on AIS and DSC radio. Leave it empty if it has none."))
-        assertEquals(emptyList<String>(), saves.toList())
-        field("MMSI").performTextReplacement("987654321")
-        compose.onNodeWithText("Save").performClick()
         compose.waitUntil(10_000) { saves.isNotEmpty() }
-        assertEquals("""PUT /skServer/vessel {"name":"Tern","mmsi":"987654321","aisShipType":36,"uuid":"urn:wren","height":12.5}""", saves.single())
+        assertEquals("""PUT /skServer/vessel {"name":"Tern","mmsi":"123456789","aisShipType":36,"uuid":"urn:wren","height":12.5}""", saves.single())
     }
 
     @Test fun asksBeforeItLeavesWithChanges() {
