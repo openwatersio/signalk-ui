@@ -180,7 +180,7 @@ function Note({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-const NAME = 'flex-none text-xs leading-tight text-muted-foreground'
+const NAME = 'flex-none text-(length:--widget-small) leading-tight text-muted-foreground'
 
 /** "an engine", from the title "Engine". */
 const withArticle = (title: string) => `${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()}`

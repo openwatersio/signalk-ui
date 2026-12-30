@@ -15,6 +15,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * The size of a widget's small text: its name, units, words and lines such as "of 200 L". It is a share of the tile's
+ * shorter side and never under 12px, so on a large tile a unit can be read with its number. A length, so it is worked
+ * out once from the tile and is the same in every box inside it.
+ */
+@property --widget-small {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0.75rem;
+}
+[data-widget] > * {
+  --widget-small: max(0.75rem, 5.5cqmin);
+}
+
 /* The room a widget's number is sized for. A number, so its size can ease from one to the next. */
 @property --figure-room {
   syntax: '<number>';
