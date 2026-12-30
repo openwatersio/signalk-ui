@@ -682,6 +682,15 @@ These would help other clients the most:
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
+## A notification raised through the API outlives the app that raised it
+
+- **Where:** `src/api/notifications/notificationManager.ts`, `raise()` and `clean()`.
+- **What happens:** the server keeps a notification raised with `POST /signalk/v2/api/notifications` until someone sets it back to normal or clears it, or the server restarts. It has no expiry and doesn't record who raised it. An app that is closed, or a phone that sleeps, while its alarm is up leaves the alarm active on every device.
+- **Evidence:** a collision alarm from signalk-binnacle 0.24.3 was still active on a 2.37.0 server a day later, long after the other vessel had passed ([signalk-binnacle#107](https://github.com/NearlCrews/signalk-binnacle/issues/107)). That nothing else ends one is from reading 2.38.2.
+- **In this UI:** one that was acknowledged has Clear when `status.canClear` is true. On 2.38.2 the server sets it for one raised through the API, and answers 400 to a clear of one that came in a delta.
+- **What would need to change:** let whoever raises a notification say how long it lasts without being renewed, and end it after that.
+- **Status:** not reported upstream.
+
 ## A screen that isn't signed in can't silence an alarm
 
 - **Where:** `src/api/notifications/index.ts`, which lets only those who may write to the boat silence or acknowledge.

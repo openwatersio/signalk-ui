@@ -57,12 +57,15 @@ One notification sounds at a time, the most urgent, and in a browser with severa
 
 ## Answering
 
-A warning or an alarm has two answers, and both are for everyone.
+A warning or an alarm has two answers, and one that was acknowledged can have a third. All are for everyone.
 
 - **Silence**, the bell with a slash, stops the sound on every device. The notification still waits: an alarm stays over the page as "Alarm · silenced" until someone acknowledges it or it ends. It sounds again if it gets more urgent, or ends and comes back.
 - **Acknowledge**, the check, says someone has seen it. The sound stops on every device, and the notification stays in the list, below the ones still waiting, until the condition ends.
+- **Clear** ends one that was acknowledged and takes it off every device. It is there only when Signal K says the notification can be cleared, which it does for one raised through its notifications API, such as a collision alarm from an app that has since been closed. One from a limit, a plugin's data or an instrument ends when its source says so. Clearing can't be undone, though an app that is still open can raise it again.
 
-An emergency has only Acknowledge, because Signal K doesn't let one be silenced. So does an alert, or anything else with no sound left to stop.
+<img src="../screenshots/notifications-clear.png" alt="An acknowledged collision alarm in Notifications, with a Clear button" width="800">
+
+An emergency that waits has only Acknowledge, because Signal K doesn't let one be silenced. So does an alert, or anything else with no sound left to stop.
 
 **Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices. When two requests use the same name, neither can be approved, because Signal K goes by the name and could give the answer to the other one. Deny on either denies both, and they can ask again.
 
@@ -84,6 +87,7 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. A notification leaves the list when it ends.
+- The phone apps have no Clear yet.
 - With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
 - With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.

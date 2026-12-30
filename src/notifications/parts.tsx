@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { cn } from 'cn'
 import { BellOff, Check } from 'lucide-react'
 import { toast } from 'sonner'
@@ -61,16 +61,17 @@ function whyNot(error: Error) {
   return error.message
 }
 
-/** Both are for everyone, from whoever may write to the server, so nobody else is offered them. */
+/** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
 export function Answers({ notification, className }: { notification: BoatNotification; className?: string }) {
   const canWrite = useCanWrite()
-  const { id, level, canSilence, canAcknowledge } = notification
+  const { id, level, canSilence, canAcknowledge, canClear } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
       {canSilence && level !== 'alert' && <Answer id={id} answer="silence" />}
       {canAcknowledge && <Answer id={id} answer="acknowledge" />}
+      {canClear && <Clear id={id} />}
     </span>
   )
 }
@@ -81,9 +82,12 @@ const ANSWERS = {
 } as const
 
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
+const useSend = (answer: Parameters<typeof useAnswer>[0]) =>
+  useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
+
 function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
-  const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
+  const send = useSend(answer)
   return (
     <Button
       variant={variant}
@@ -94,6 +98,26 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
       onClick={() => send.mutate(id)}
     >
       <Icon className="size-5" />
+    </Button>
+  )
+}
+
+/** How long Clear takes no press, in milliseconds. */
+const CLEAR_WAITS = 1000
+
+/** Ends a notification that was acknowledged. */
+function Clear({ id }: { id: string }) {
+  const send = useSend('clear')
+  // It appears where Acknowledge was, so the second press of a double click would land on it.
+  const [shownAt] = useState(() => performance.now())
+  return (
+    <Button
+      variant="outline"
+      className="text-foreground"
+      disabled={send.isPending}
+      onClick={() => performance.now() - shownAt >= CLEAR_WAITS && send.mutate(id)}
+    >
+      Clear
     </Button>
   )
 }

@@ -138,7 +138,7 @@ function BoatRow({ notification, now }: { notification: BoatNotification; now: n
         className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
       >
         <span className="block leading-snug font-medium">{titleOf(notification)}</span>
-        <span className="block truncate text-sm leading-snug text-muted-foreground">
+        <span className="block text-sm leading-snug text-muted-foreground">
           <Standing notification={notification} now={now} />
         </span>
       </Link>

@@ -65,6 +65,44 @@ test('lists what the boat needs, and an answer on one screen reaches the others'
   await expect(card).toHaveCount(0)
 })
 
+test('one that Signal K says can be cleared goes from every screen, once it was acknowledged', async ({
+  page,
+  context
+}) => {
+  const api = '/signalk/v2/api/notifications'
+  const raised = await admin.post(api, {
+    data: { state: 'alarm', message: 'Collision danger', path: 'navigation.collision' }
+  })
+  const { id } = (await raised.json()) as { id: string }
+  try {
+    await page.goto('#/notifications')
+    const items = page.getByRole('main').getByRole('listitem')
+    const collision = items.filter({ hasText: 'Collision danger' })
+    const clear = collision.getByRole('button', { name: 'Clear' })
+    const other = await context.newPage()
+    await other.goto('#/data/navigation/collision')
+    const card = other.getByRole('group', { name: 'Notification' })
+    await expect(card.getByRole('button', { name: 'Acknowledge' })).toBeVisible()
+    await expect(clear).toHaveCount(0)
+
+    await collision.getByRole('button', { name: 'Acknowledge' }).click()
+    await expect(clear).toBeVisible()
+    await expect(card.getByRole('button')).toHaveAccessibleName('Clear')
+
+    // A press right after it appears does nothing.
+    await expect(async () => {
+      await clear.click({ timeout: 500 })
+      await expect(collision).toHaveCount(0, { timeout: 500 })
+    }).toPass()
+    await expect(card).toHaveCount(0)
+
+    // One that belongs to its source has no Clear, as the first test here shows.
+    await expect(items.filter({ hasText: 'Going too fast' })).toBeVisible()
+  } finally {
+    await admin.delete(`${api}/${id}`)
+  }
+})
+
 test('a limit without a message is told in the units its value is shown in', async ({ page }) => {
   const set = await admin.put(`${META}/zones`, { data: { value: [{ lower: 0, upper: 1000, state: 'alarm' }] } })
   expect(set.ok()).toBe(true)
