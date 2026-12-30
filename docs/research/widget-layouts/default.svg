@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 500" width="976" height="1000" role="img" aria-labelledby="t d" font-family="Barlow, 'Barlow Semi Condensed', 'Helvetica Neue', Arial, sans-serif">
+<title id="t">The default layout at 1x1, 2x1 and 2x2</title>
+<desc id="d">A battery: its charge largest, a bar under it, and voltage, current, power and temperature in smaller numbers. Light above, Night below.</desc>
+<rect x="0" y="0" width="488" height="250" fill="#EEF1F4"/>
+<text x="16" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">1x1</text>
+<rect x="16" y="26" width="80" height="96" rx="14" fill="#FFFFFF"/>
+<text x="26" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House</text>
+<text x="38.82" y="77.63" font-size="24.65" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="67.46" y="77.63" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">%</text>
+<text x="35.35" y="105.3" font-size="18" fill="#16202A" text-anchor="start" font-weight="600">12.8</text>
+<text x="70.93" y="105.3" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">V</text>
+<text x="112" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">2x1</text>
+<rect x="112" y="26" width="172" height="96" rx="14" fill="#FFFFFF"/>
+<text x="122" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<text x="122" y="83.97" font-size="34.2" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="160.57" y="83.97" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">%</text>
+<rect x="122" y="97" width="85.12" height="10" rx="5.0" fill="#DDE3E9"/><rect x="122" y="97" width="69.8" height="10" rx="5.0" fill="#1F6FD1"/>
+<text x="232.7" y="74.3" font-size="18" fill="#16202A" text-anchor="start" font-weight="600">12.8</text>
+<text x="268.28" y="74.3" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">V</text>
+<text x="235.22" y="102.3" font-size="18" fill="#16202A" text-anchor="start" font-weight="600">-4.2</text>
+<text x="268.28" y="102.3" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">A</text>
+<text x="300" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">2x2</text>
+<rect x="300" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="310" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<text x="351.69" y="108.16" font-size="57.6" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="414.59" y="108.16" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">%</text>
+<rect x="310" y="130" width="152" height="10" rx="5.0" fill="#DDE3E9"/><rect x="310" y="130" width="124.64" height="10" rx="5.0" fill="#1F6FD1"/>
+<text x="310" y="171.35" font-size="21" fill="#16202A" text-anchor="start" font-weight="600">12.8</text>
+<text x="351.01" y="171.35" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">V</text>
+<text x="418.21" y="171.35" font-size="21" fill="#16202A" text-anchor="start" font-weight="600">-4.2</text>
+<text x="456.28" y="171.35" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">A</text>
+<text x="310" y="205.35" font-size="21" fill="#16202A" text-anchor="start" font-weight="600">-54</text>
+<text x="342.82" y="205.35" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">W</text>
+<text x="425.72" y="205.35" font-size="21" fill="#16202A" text-anchor="start" font-weight="600">21</text>
+<text x="450.56" y="205.35" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="400">°C</text>
+<rect x="0" y="250" width="488" height="250" fill="#140404"/>
+<text x="16" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">1x1</text>
+<rect x="16" y="276" width="80" height="96" rx="14" fill="#1F0807"/>
+<text x="26" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House</text>
+<text x="38.82" y="327.63" font-size="24.65" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="67.46" y="327.63" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">%</text>
+<text x="35.35" y="355.3" font-size="18" fill="#E0533D" text-anchor="start" font-weight="600">12.8</text>
+<text x="70.93" y="355.3" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">V</text>
+<text x="112" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">2x1</text>
+<rect x="112" y="276" width="172" height="96" rx="14" fill="#1F0807"/>
+<text x="122" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<text x="122" y="333.97" font-size="34.2" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="160.57" y="333.97" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">%</text>
+<rect x="122" y="347" width="85.12" height="10" rx="5.0" fill="#431813"/><rect x="122" y="347" width="69.8" height="10" rx="5.0" fill="#E0533D"/>
+<text x="232.7" y="324.3" font-size="18" fill="#E0533D" text-anchor="start" font-weight="600">12.8</text>
+<text x="268.28" y="324.3" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">V</text>
+<text x="235.22" y="352.3" font-size="18" fill="#E0533D" text-anchor="start" font-weight="600">-4.2</text>
+<text x="268.28" y="352.3" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">A</text>
+<text x="300" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">2x2</text>
+<rect x="300" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="310" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<text x="351.69" y="358.16" font-size="57.6" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="414.59" y="358.16" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">%</text>
+<rect x="310" y="380" width="152" height="10" rx="5.0" fill="#431813"/><rect x="310" y="380" width="124.64" height="10" rx="5.0" fill="#E0533D"/>
+<text x="310" y="421.35" font-size="21" fill="#E0533D" text-anchor="start" font-weight="600">12.8</text>
+<text x="351.01" y="421.35" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">V</text>
+<text x="418.21" y="421.35" font-size="21" fill="#E0533D" text-anchor="start" font-weight="600">-4.2</text>
+<text x="456.28" y="421.35" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">A</text>
+<text x="310" y="455.35" font-size="21" fill="#E0533D" text-anchor="start" font-weight="600">-54</text>
+<text x="342.82" y="455.35" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">W</text>
+<text x="425.72" y="455.35" font-size="21" fill="#E0533D" text-anchor="start" font-weight="600">21</text>
+<text x="450.56" y="455.35" font-size="11" fill="#A8402F" text-anchor="start" font-weight="400">°C</text>
+</svg>
