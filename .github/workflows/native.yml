@@ -23,7 +23,8 @@ concurrency:
 jobs:
   # Decides which apps a change can affect, and checks what each one says it
   # matches. A web change alone runs neither app: each keeps its own copy of the
-  # shared files until it is moved to a newer web commit.
+  # shared files until it is moved to a newer web commit. The cases about what
+  # the web saves are the exception, since both apps read those where they are.
   changes:
     name: Check pins
     runs-on: ubuntu-latest

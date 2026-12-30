@@ -8,7 +8,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `/` | Home | Behind. Shows the boat's numbers among its apps, as someone arranged them, and draws every built-in widget as the web does, with a switch that can be touched. Everything is in one list, with an app shown on a dashboard as its icon and what is on two dashboards once, without the other dashboards or the widgets a template finds, and nothing can be added, moved or removed. No photo |
+| `/` | Home | Behind. Shows the boat's numbers among its apps, as someone arranged them, and draws every built-in widget as the web does, with a switch that can be touched. Everything is in one list, with an app shown on a dashboard as its icon and what is on two dashboards once, without the other dashboards or the widgets a template finds, and nothing can be added, moved or removed. A dashboard's places on the web's grid of 9 by 6 and its spacing aren't used, so a wide screen has the same list. No photo |
 | `apps/:id` | An open web app | Behind. Apps open signed in, under a bar with Back, the app's name and a menu with the other places and Reload. An alarm on any boat shows in a bar above. One can save a file, be given one or a picture someone takes for it, and fill the screen with a video or anything else. None can have the device's location or print |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |

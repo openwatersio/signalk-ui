@@ -1,0 +1,540 @@
+{
+  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what a phone shows of them. The web UI and the iOS and Android apps all run this file as it is, with no copy, so the saved format can't change for one of them alone. `phone` has what is installed, what `own` and `boat` hold, and the one list the phone apps show: every dashboard's things in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list.",
+  "phone": [
+    {
+      "name": "shows a dashboard arranged on the wide grid in the order of its list",
+      "installed": ["@signalk/app-dock", "@signalk/freeboard-sk", "@signalk/instrumentpanel", "@mxtommy/kip"],
+      "own": {
+        "pages": [
+          {
+            "spacing": "tight",
+            "items": [
+              {
+                "type": "widget",
+                "id": "start:navigation.speedOverGround",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "places": {
+                  "9x6": [0, 0, 2, 2]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "start:navigation.courseOverGroundTrue",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.courseOverGroundTrue"
+                  }
+                },
+                "places": {
+                  "9x6": [2, 0, 2, 2]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "start:environment.wind.speedApparent",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "environment.wind.speedApparent"
+                  }
+                },
+                "places": {
+                  "9x6": [6, 0, 2, 2]
+                }
+              },
+              {
+                "type": "app",
+                "id": "@signalk/app-dock",
+                "places": {
+                  "9x6": [8, 0, 1, 1]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "start:environment.depth.belowTransducer",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "environment.depth.belowTransducer"
+                  }
+                },
+                "places": {
+                  "9x6": [4, 1, 1, 1]
+                },
+                "size": "1x1"
+              },
+              {
+                "type": "app",
+                "id": "@signalk/freeboard-sk",
+                "places": {
+                  "9x6": [8, 1, 1, 1]
+                }
+              },
+              {
+                "type": "app",
+                "id": "@signalk/instrumentpanel",
+                "places": {
+                  "9x6": [0, 2, 1, 1]
+                }
+              },
+              {
+                "type": "app",
+                "id": "@mxtommy/kip",
+                "places": {
+                  "9x6": [1, 2, 1, 1]
+                }
+              }
+            ],
+            "id": "home"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "widget": "start:navigation.speedOverGround",
+          "size": "1x1"
+        },
+        {
+          "widget": "start:navigation.courseOverGroundTrue",
+          "size": "1x1"
+        },
+        {
+          "widget": "start:environment.wind.speedApparent",
+          "size": "1x1"
+        },
+        {
+          "app": "@signalk/app-dock"
+        },
+        {
+          "widget": "start:environment.depth.belowTransducer",
+          "size": "1x1"
+        },
+        {
+          "app": "@signalk/freeboard-sk"
+        },
+        {
+          "app": "@signalk/instrumentpanel"
+        },
+        {
+          "app": "@mxtommy/kip"
+        }
+      ]
+    },
+    {
+      "name": "shows an app frame as the app, and a widget at its size whatever room its place has",
+      "installed": ["@signalk/app-dock", "@signalk/freeboard-sk", "@signalk/instrumentpanel", "@mxtommy/kip"],
+      "own": {
+        "pages": [
+          {
+            "id": "underway",
+            "name": "Underway",
+            "icon": "sailboat",
+            "spacing": "tight",
+            "items": [
+              {
+                "type": "frame",
+                "id": "underway:chart",
+                "app": "@signalk/freeboard-sk",
+                "places": {
+                  "9x6": [0, 0, 6, 6]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "underway:navigation.speedOverGround",
+                "widget": "number",
+                "size": "2x1",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "places": {
+                  "9x6": [6, 0, 3, 2]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "underway:environment.depth.belowTransducer",
+                "widget": "number",
+                "size": "2x1",
+                "paths": {
+                  "value": {
+                    "path": "environment.depth.belowTransducer"
+                  }
+                },
+                "places": {
+                  "9x6": [6, 2, 3, 2]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "underway:environment.wind.speedApparent",
+                "widget": "number",
+                "size": "2x1",
+                "paths": {
+                  "value": {
+                    "path": "environment.wind.speedApparent"
+                  }
+                },
+                "places": {
+                  "9x6": [6, 4, 3, 1]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "underway:navigation.courseOverGroundTrue",
+                "widget": "number",
+                "size": "2x1",
+                "paths": {
+                  "value": {
+                    "path": "navigation.courseOverGroundTrue"
+                  }
+                },
+                "places": {
+                  "9x6": [6, 5, 3, 1]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "app": "@signalk/freeboard-sk"
+        },
+        {
+          "widget": "underway:navigation.speedOverGround",
+          "size": "2x1"
+        },
+        {
+          "widget": "underway:environment.depth.belowTransducer",
+          "size": "2x1"
+        },
+        {
+          "widget": "underway:environment.wind.speedApparent",
+          "size": "2x1"
+        },
+        {
+          "widget": "underway:navigation.courseOverGroundTrue",
+          "size": "2x1"
+        }
+      ]
+    },
+    {
+      "name": "takes a widget without a size at the one its kind starts with",
+      "installed": [],
+      "own": {
+        "pages": [
+          {
+            "id": "power",
+            "spacing": "tight",
+            "items": [
+              {
+                "type": "widget",
+                "id": "b",
+                "widget": "battery",
+                "root": "electrical.batteries.house",
+                "places": {
+                  "9x6": [0, 0, 4, 3]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "t",
+                "widget": "tank",
+                "root": "tanks.fuel.0",
+                "places": {
+                  "9x6": [4, 0, 3, 6]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "n",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "places": {
+                  "9x6": [7, 0, 2, 2]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "widget": "b",
+          "size": "2x1"
+        },
+        {
+          "widget": "t",
+          "size": "1x2"
+        },
+        {
+          "widget": "n",
+          "size": "1x1"
+        }
+      ]
+    },
+    {
+      "name": "takes a size its kind doesn't come in as the one it starts with",
+      "installed": [],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "widget",
+                "id": "n",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "size": "2x2",
+                "places": {
+                  "9x6": [0, 0, 4, 4]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "t",
+                "widget": "tank",
+                "root": "tanks.fuel.0",
+                "size": "2x2",
+                "places": {
+                  "9x6": [4, 0, 4, 4]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "widget": "n",
+          "size": "1x1"
+        },
+        {
+          "widget": "t",
+          "size": "1x2"
+        }
+      ]
+    },
+    {
+      "name": "goes by the list where each grid has its own places",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "widget",
+                "id": "first",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "size": "2x1",
+                "places": {
+                  "9x6": [6, 4, 3, 2],
+                  "6x9": [0, 7, 6, 2]
+                }
+              },
+              {
+                "type": "app",
+                "id": "a",
+                "places": {
+                  "9x6": [0, 0, 1, 1],
+                  "6x9": [5, 0, 1, 1]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "last",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "environment.depth.belowTransducer"
+                  }
+                },
+                "places": {
+                  "9x6": [0, 1, 1, 1],
+                  "6x9": [0, 0, 1, 1]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "widget": "first",
+          "size": "2x1"
+        },
+        {
+          "app": "a"
+        },
+        {
+          "widget": "last",
+          "size": "1x1"
+        }
+      ]
+    },
+    {
+      "name": "goes by the list for one that version 0.3 saved, on its grid of 24 by 16",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "widget",
+                "id": "wide",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "size": "2x1",
+                "place": [12, 8, 12, 8]
+              },
+              {
+                "type": "app",
+                "id": "a",
+                "place": [0, 0, 3, 2]
+              },
+              {
+                "type": "frame",
+                "id": "f",
+                "app": "a",
+                "place": [3, 0, 9, 8]
+              },
+              {
+                "type": "widget",
+                "id": "small",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "environment.depth.belowTransducer"
+                  }
+                },
+                "size": "1x1",
+                "place": [0, 2, 3, 2],
+                "places": {
+                  "9x6": [0, 1, 1, 1]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "widget": "wide",
+          "size": "2x1"
+        },
+        {
+          "app": "a"
+        },
+        {
+          "widget": "small",
+          "size": "1x1"
+        }
+      ]
+    },
+    {
+      "name": "shows every dashboard, one after the other",
+      "installed": ["a", "b"],
+      "boat": {
+        "pages": [
+          {
+            "id": "home",
+            "items": [
+              {
+                "type": "app",
+                "id": "a",
+                "places": {
+                  "9x6": [8, 0, 1, 1]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "one",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "places": {
+                  "9x6": [0, 0, 2, 2]
+                }
+              }
+            ]
+          },
+          {
+            "id": "more",
+            "name": "More",
+            "icon": "gauge",
+            "spacing": "none",
+            "items": [
+              {
+                "type": "frame",
+                "id": "f",
+                "app": "b",
+                "places": {
+                  "9x6": [0, 0, 9, 6]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "two",
+                "widget": "number",
+                "paths": {
+                  "value": {
+                    "path": "environment.depth.belowTransducer"
+                  }
+                },
+                "size": "2x1",
+                "places": {
+                  "9x6": [0, 0, 3, 2]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "app": "a"
+        },
+        {
+          "widget": "one",
+          "size": "1x1"
+        },
+        {
+          "app": "b"
+        },
+        {
+          "widget": "two",
+          "size": "2x1"
+        }
+      ]
+    }
+  ]
+}

@@ -20,4 +20,12 @@ Change a rule by changing its case here first. The web's tests run these files a
 
 `home.json` also says where a page’s things go and what a widget says. The web’s side of those is in [src/test/home.test.tsx](../../src/test/home.test.tsx), and in [test/e2e/grid.spec.ts](../e2e/grid.spec.ts) for the places, which only a browser works out.
 
+## What the web saves
+
+The files in [saved](saved) are about what the web UI saves on the server and the apps read back. Nothing copies them: the web's tests and both apps' tests run each file where it is, so a change to a saved format has to pass in all three before it merges. CI tests both apps when one of these files changes.
+
+| File                    | Web                                                    | iOS and Android                                  |
+| ----------------------- | ------------------------------------------------------ | ------------------------------------------------ |
+| `saved/dashboards.json` | [src/home/saved.test.ts](../../src/home/saved.test.ts) | `SavedDashboardsTest` and `SavedDashboardsTests` |
+
 Keep a test in TypeScript when it is about the web's code rather than a rule, such as whether the same object comes back.
