@@ -125,3 +125,23 @@ test('something dragged past the edge scrolls nothing sideways, and lands beside
     expect(after.x + after.width).toBeGreaterThan(start.x + start.width - 12)
   }
 })
+
+test('turning the screen while an edge is pulled leaves the upright arrangement alone', async ({ page }) => {
+  await seed([reading('one', { places: { '9x6': [5, 0, 2, 2] } }), reading('two', { places: { '9x6': [0, 0, 2, 2] } })])
+  await page.setViewportSize(UPRIGHT)
+  await page.goto('./')
+  await expect(widgets(page)).toHaveCount(2)
+  const places = async () => Promise.all((await widgets(page).all()).map(box))
+  const upright = await places()
+  await page.setViewportSize(WIDE)
+  await edit(page)
+  const { x, y, width, height } = await box(widgets(page).last())
+  await page.mouse.move(x + width - 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width + 200, y + height / 2, { steps: 10 })
+  await expect.poll(async () => (await box(widgets(page).last())).width).toBeGreaterThan(width + 50)
+  await page.setViewportSize(UPRIGHT)
+  await page.mouse.move(400, 400, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(places).toEqual(upright)
+})

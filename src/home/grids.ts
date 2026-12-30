@@ -17,7 +17,7 @@ export const olderPlaceOf = (item: LayoutItem): Place | undefined => readPlace(i
 
 export function withPlace<T extends LayoutItem>(item: T, grid: Grid, place: Place): T {
   const next = { ...item, places: { ...placesIn(item), [grid.id]: [...place] } }
-  // An upright screen can be arranged first, and the wide one then still goes by where the older version had it.
+  // Left there it would count as newer. An upright arrangement leaves it for the wide one to go by.
   if (grid.id === WIDE.id) delete next.place
   return next
 }
@@ -29,6 +29,7 @@ interface Moved {
   min: readonly [width: number, height: number]
   /** Takes `min` whatever it had. */
   isFixed?: boolean
+  isFrame?: boolean
 }
 
 const inReadingOrder = (things: readonly Moved[]) =>
@@ -48,13 +49,46 @@ function nearest([column, row, width, height]: Place, taken: readonly Place[], {
   return best.place
 }
 
+/** The two sizes an icon had, in cells of the older grid. */
+const OLDER_UNITS = [4, 3]
+
+/**
+ * Whether everything covers exactly one screen, with widgets along its last column and row. Icons there would leave gaps,
+ * since they don't grow.
+ */
+const isFull = (things: readonly Moved[]) => {
+  const widgets = things.filter(({ isFixed }) => !isFixed)
+  return (
+    widgets.some(({ place }) => place[0] + place[2] === OLDER.columns) &&
+    widgets.some(({ place }) => place[1] + place[3] === OLDER.rows) &&
+    things.every(({ place }) => place[1] + place[3] <= OLDER.rows) &&
+    things.reduce((sum, { place }) => sum + place[2] * place[3], 0) === OLDER.columns * OLDER.rows
+  )
+}
+
+/**
+ * The size of an icon where everything is one or two of it each way, in whole steps, and something is only one. None for
+ * a full screen, which fewer cells would leave partly empty.
+ */
+const stepOf = (things: readonly Moved[]) =>
+  things.some(({ isFrame }) => isFrame) || isFull(things)
+    ? undefined
+    : OLDER_UNITS.find(
+        (unit) =>
+          things.every(
+            ({ place }) => place.every((each) => each % unit === 0) && Math.max(place[2], place[3]) <= 2 * unit
+          ) && things.some(({ place }) => place[2] === unit || place[3] === unit)
+      )
+
 /**
  * An arrangement an older version saved, on this one's grid. Each edge goes to the nearest line, so what touched still
- * does and what filled the screen still fills it. Only something that would be too small for its content goes elsewhere.
+ * does and what filled the screen still fills it. Rows of icons and small widgets would come out uneven that way, so
+ * there each step is a cell, unless they fill the screen. Only something that would be too small for its content goes elsewhere.
  */
 export function fromOlder(things: readonly Moved[]): Places {
-  const across = (column: number) => Math.round((column * WIDE.columns) / OLDER.columns)
-  const down = (row: number) => Math.round((row * WIDE.rows) / OLDER.rows)
+  const step = stepOf(things)
+  const across = (column: number) => (step ? column / step : Math.round((column * WIDE.columns) / OLDER.columns))
+  const down = (row: number) => (step ? row / step : Math.round((row * WIDE.rows) / OLDER.rows))
   const made = new Map<string, Place>()
   for (const { id, place, min, isFixed } of inReadingOrder(things)) {
     const [left, top] = [across(place[0]), down(place[1])]

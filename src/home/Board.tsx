@@ -55,6 +55,7 @@ interface Doing {
   id: string
   isDrag: boolean
   places: Places
+  grid: Grid
 }
 
 const BoardContext = createContext<
@@ -101,6 +102,8 @@ export function Board({ arranging, box: given, least, className, children }: Boa
   const [doing, setDoing] = useState<Doing>()
   // Escape can end editing with an edge still held, and its handle is gone before it is let go of.
   if (doing && !doing.isDrag && !arranging?.isEditing) setDoing(undefined)
+  // A screen turned meanwhile has another grid, where these places mean nothing.
+  if (doing && doing.grid !== arranging?.grid) setDoing(undefined)
   const { sensors, pickUp, letGo } = useHold(!!arranging?.isEditing, arranging?.onEdit)
   const places = doing?.places ?? arranging?.places
   // It doesn't get shorter under something that is being dragged.
@@ -126,7 +129,8 @@ export function Board({ arranging, box: given, least, className, children }: Boa
         autoScroll={{ threshold: { x: 0, y: 0.2 } }}
         onDragStart={({ active }) => {
           pickUp()
-          if (arranging) setDoing({ id: String(active.id), isDrag: true, places: arranging.places })
+          if (arranging)
+            setDoing({ id: String(active.id), isDrag: true, places: arranging.places, grid: arranging.grid })
         }}
         onDragMove={({ active, delta }) => {
           const was = arranging?.places.get(String(active.id))
@@ -135,7 +139,7 @@ export function Board({ arranging, box: given, least, className, children }: Boa
           const row = Math.round(was[1] + (delta.y / box.current.offsetHeight) * rows)
           const next = moveNear(arranging.places, String(active.id), column, row, arranging.mins, arranging.grid)
           // Where there is no room, it lands where it last could.
-          if (next) setDoing({ id: String(active.id), isDrag: true, places: next })
+          if (next) setDoing({ id: String(active.id), isDrag: true, places: next, grid: arranging.grid })
         }}
         onDragCancel={() => {
           letGo()
@@ -231,14 +235,21 @@ const CORNER: Edges = { right: true, bottom: true }
 /** The edges and corners of something that is being arranged, to drag it to another size. The corner that shows says so. */
 export function ResizeHandles({ id }: { id: string }) {
   const board = useContext(BoardContext)
-  const start = useRef<{ x: number; y: number; pointer: number; places: Places; edges: Edges }>(undefined)
+  const start = useRef<{ x: number; y: number; pointer: number; places: Places; grid: Grid; edges: Edges }>(undefined)
   if (!board?.isEditing || (board.doing && board.doing.id !== id) || board.doing?.isDrag) return null
   const { box, rows, grid, mins, onChange, doing, setDoing } = board
   const on = (edges: Edges) => ({
     onPointerDown: (event: PointerEvent) => {
       if (!event.isPrimary || event.button !== 0) return
       event.currentTarget.setPointerCapture(event.pointerId)
-      start.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, places: board.places, edges }
+      start.current = {
+        x: event.clientX,
+        y: event.clientY,
+        pointer: event.pointerId,
+        places: board.places,
+        grid,
+        edges
+      }
     },
     // The drag library listens for these, and would pick the whole thing up.
     onMouseDown: (event: { stopPropagation: () => void }) => event.stopPropagation(),
@@ -246,12 +257,12 @@ export function ResizeHandles({ id }: { id: string }) {
     onPointerMove: (event: PointerEvent) => {
       const began = start.current
       const was = began?.places.get(id)
-      if (!began || !was || began.pointer !== event.pointerId || !box.current) return
+      if (!began || !was || began.pointer !== event.pointerId || began.grid !== grid || !box.current) return
       const across = Math.round(((event.clientX - began.x) / box.current.offsetWidth) * grid.columns)
       const down = Math.round(((event.clientY - began.y) / box.current.offsetHeight) * rows)
       const target = stretched(was, began.edges, [across, down], mins.get(id) ?? [1, 1], rows, grid)
       const next = resize(began.places, id, target, mins, grid)
-      if (next) setDoing({ id, isDrag: false, places: next })
+      if (next) setDoing({ id, isDrag: false, places: next, grid })
     },
     onPointerUp: () => {
       const began = start.current

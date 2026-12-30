@@ -7,6 +7,7 @@ import {
   drawnAt,
   leastOf,
   minsOf,
+  overlaps,
   placesOf,
   readingOrder,
   FRAME_MIN,
@@ -58,8 +59,9 @@ export function arrangementOf(page: LayoutPage | undefined, apps: readonly App[]
 }
 
 /**
- * Places for a grid that has none saved. An upright screen follows the wide arrangement, and a wide one follows what an
- * older version saved. Nothing when there is nothing to follow.
+ * Places from the arrangement a grid follows. An upright screen with none of its own follows the wide one. On a wide one
+ * a `place` is newer than any `places`, since saving those takes it away and only an older version writes it again.
+ * Nothing when there is nothing to follow.
  */
 function followed(
   things: readonly Thing[],
@@ -67,9 +69,9 @@ function followed(
   apps: readonly App[],
   grid: Grid
 ): Places | undefined {
-  if (!page || things.some(({ place }) => place)) return undefined
+  if (!page) return undefined
   if (grid.id !== WIDE.id) {
-    if (!isPlaced(page)) return undefined
+    if (things.some(({ place }) => place) || !isPlaced(page)) return undefined
     const { places } = arrangementOf(page, apps, WIDE)
     return turned(things.map((thing) => ({ ...thing, place: places.get(thing.id)! })))
   }
@@ -79,9 +81,15 @@ function followed(
     return place ? [{ ...thing, place }] : []
   })
   if (!moved.length) return undefined
-  const places = fromOlder(moved)
+  const converted = fromOlder(moved)
+  // Something that didn't show while the rest was arranged comes back where it was, if that is still empty.
+  const current = things.flatMap(({ id, place }) => (place && !converted.has(id) ? [place] : []))
   return placesOf(
-    things.map((thing) => ({ ...thing, place: places.get(thing.id) })),
+    things.map((thing) => {
+      const place = converted.get(thing.id)
+      if (!place) return thing
+      return { ...thing, place: current.some((each) => overlaps(each, place)) ? undefined : place }
+    }),
     grid
   )
 }
@@ -92,16 +100,19 @@ const isPlaced = ({ items }: LayoutPage) => items.some((item) => placeIn(item, W
 const isSame = (a: Place | undefined, b: Place) => !!a && a.every((each, index) => each === b[index])
 
 /**
- * A dashboard with everything in these places. A phone shows it in the order it is read in, until someone changes that
- * order there. A widget that is now drawn at another size has that size on a phone too.
+ * A dashboard with everything in these places. A phone follows the wide arrangement: it shows things in the order that is
+ * read in, until someone changes the order there, and a widget now drawn at another size has that size there too. An
+ * upright one leaves the list alone, since a wide screen that was never arranged is laid out by it.
  */
 function put(page: LayoutPage, before: Places, places: Places, wasInOrder: boolean, grid: Grid): LayoutPage {
   const items = page.items.map((item) => {
     const place = places.get(item.id)
     if (!place) return item
     const was = before.get(item.id)
-    const next = isSame(placeIn(item, grid), place) ? item : withPlace(item, grid, place)
-    if (next.type !== 'widget' || !was) return next
+    // One with an older `place` too is saved again even where it is, to take that away.
+    const isSaved = isSame(placeIn(item, grid), place) && !(grid.id === WIDE.id && item.place)
+    const next = isSaved ? item : withPlace(item, grid, place)
+    if (next.type !== 'widget' || !was || grid.id !== WIDE.id) return next
     const size = drawnAt(place, sizesOf(next))
     return size === drawnAt(was, sizesOf(next)) ? next : { ...next, size }
   })
@@ -113,14 +124,12 @@ function put(page: LayoutPage, before: Places, places: Places, wasInOrder: boole
   return { ...page, items: items.map((item) => (places.has(item.id) ? placed.get(order[index++]!)! : item)) }
 }
 
-/**
- * Whether the list is in the order the dashboard is read in, on this grid or on the wide one it follows. What was never
- * placed is, since it was placed by the list.
- */
+/** Whether the list is to follow the arrangement, as it does until someone puts it in another order on a phone. */
 function isInOrder(page: LayoutPage, apps: readonly App[], grid: Grid) {
-  const isOwn = page.items.some((item) => placeIn(item, grid))
-  if (!isOwn && !isPlaced(page)) return true
-  const { places } = arrangementOf(page, apps, isOwn ? grid : WIDE)
+  if (grid.id !== WIDE.id) return false
+  // What was never placed was placed by the list.
+  if (!isPlaced(page)) return true
+  const { places } = arrangementOf(page, apps, WIDE)
   const listed = page.items.filter(({ id }) => places.has(id))
   return readingOrder(places).every((id, index) => listed[index]?.id === id)
 }
@@ -240,7 +249,15 @@ export function keepPlaces(
       } else homeless.push(item)
     }
     const items = page.items.flatMap((item) => (homeless.includes(item) ? [] : kept.get(item.id)!))
-    made.push(put({ ...page, items }, before, places, isInOrder(old, apps, grid), grid))
+    const changed = { ...page, items }
+    // An upright screen without places of its own goes on without them through a removal, which takes nothing's place.
+    const isFollowing = grid.id !== WIDE.id && !old.items.some((item) => placeIn(item, grid))
+    const isKept = [...places].every(([id, place]) => isSame(before.get(id), place))
+    made.push(
+      isKept && (isFollowing || places.size === before.size)
+        ? changed
+        : put(changed, before, places, isInOrder(old, apps, grid), grid)
+    )
     if (homeless.length) {
       const added = newPage(next, { items: homeless, spacing: spacingOf(page) })
       overflow = made.length
