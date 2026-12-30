@@ -354,7 +354,7 @@ Signal K is discussing a related idea in [RFC 3456](https://github.com/SignalK/s
 A `ttl` can't do the job by itself:
 
 - **On the reading, it stops nothing.** When a reading expires, the server clears the value and marks it stale. The equipment runs on. `timeout` in the metadata is also about the reading.
-- **On the write, it doesn't reach the plugin.** The server hands a plugin [only the path and the value](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/put.ts). If it passed on a `ttl`, a plugin that doesn't know about it would ignore it and leave the equipment on. An app has to know before the first write that the equipment stops, and the metadata is where it can look.
+- **On the write, it doesn't reach the plugin.** The server hands a plugin [only the vessel, the path and the value](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/put.ts). If it passed on a `ttl`, a plugin that doesn't know about it would ignore it and leave the equipment on. An app has to know before the first write that the equipment stops, and the metadata is where it can look.
 
 ### Every control
 
