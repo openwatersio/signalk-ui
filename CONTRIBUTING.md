@@ -26,25 +26,25 @@ If the server accepts what the specification forbids, add it to [docs/server-iss
 
 ## Layout
 
-| Folder                                       | What's in it                                                                                                    |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [src/styles/theme.css](src/styles/theme.css) | Colors, corners, shadows and type, for light, dark and night                                                    |
-| [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones |
-| [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
-| [src/pages](src/pages)                       | One file for each page                                                                                          |
-| [src/home](src/home)                         | The apps on Home                                                                                                |
-| [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                               |
-| [src/plugins](src/plugins)                   | What a plugin or app is, plus search and categories                                                             |
-| [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
-| [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
-| [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
-| [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
-| [gallery](gallery)                           | A page for working on widgets, with each one drawn in every state. It isn't in the build                        |
-| [plugin](plugin)                             | The Signal K plugin                                                                                             |
-| [demo](demo)                                 | The Cloudflare Worker behind the [demo](#demo)                                                                  |
-| [design](design)                             | The colors and corners the web and native apps share                                                            |
-| [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
-| [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                    |
+| Folder                                       | What's in it                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [src/styles/theme.css](src/styles/theme.css) | Colors, corners, shadows and type, for light, dark and night                                                     |
+| [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones  |
+| [src/app](src/app)                           | The menu, signing in and restarting                                                                              |
+| [src/pages](src/pages)                       | One file for each page                                                                                           |
+| [src/home](src/home)                         | The apps on Home                                                                                                 |
+| [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                                |
+| [src/plugins](src/plugins)                   | What a plugin or app is, plus search and categories                                                              |
+| [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                   |
+| [src/settings](src/settings)                 | The form made from a plugin's settings, and the pages of settings that are [files](docs/specs/settings-forms.md) |
+| [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                       |
+| [src/server](src/server)                     | The only code that talks to Signal K                                                                             |
+| [gallery](gallery)                           | A page for working on widgets, with each one drawn in every state. It isn't in the build                         |
+| [plugin](plugin)                             | The Signal K plugin                                                                                              |
+| [demo](demo)                                 | The Cloudflare Worker behind the [demo](#demo)                                                                   |
+| [design](design)                             | The colors and corners the web and native apps share                                                             |
+| [test/contract](test/contract)               | Test cases the web and native apps share                                                                         |
+| [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                     |
 
 Names, descriptions and categories for well-known plugins come from [src/plugins/starter-set.md](src/plugins/starter-set.md).
 
