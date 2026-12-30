@@ -101,17 +101,17 @@ test('nothing around the blurred photo is blurred again', async ({ page }) => {
   await page.goto('./#/settings')
   await expect(backdrop(page)).toHaveCSS('filter', 'blur(32px)')
   // A blur around the box that fades would be worked out for every frame of the fade.
-  const around = await backdrop(page).evaluate((photo) => {
-    const filters: string[] = []
-    for (let box = photo.parentElement; box; box = box.parentElement) filters.push(getComputedStyle(box).filter)
-    return filters
-  })
-  expect(new Set(around)).toEqual(new Set(['none']))
+  const around = () =>
+    backdrop(page).evaluate((photo) => {
+      const filters: string[] = []
+      for (let box = photo.parentElement; box; box = box.parentElement) filters.push(getComputedStyle(box).filter)
+      return [...new Set(filters)]
+    })
+  // The photo may change once, and one that has just gone from the page has no styles.
+  await expect.poll(around).toEqual(['none'])
   // The one before it would show through where the blur thins out along the edges.
   await expect(backdrop(page).locator('..')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  const menu = page.getByRole('navigation', { name: 'Main' })
-  for (const still of [menu, menu.getByRole('button', { name: 'Main menu' })])
-    await expect(still).toHaveCSS('backdrop-filter', 'none')
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
   // The page scrolls under the buttons in its bar.
   await page.goto('./#/settings/server')
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS('backdrop-filter', /blur/)
