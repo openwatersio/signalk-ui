@@ -5,7 +5,8 @@ import { openSettings } from '../account'
 test.use({ colorScheme: 'light' })
 
 test('the boat chooses the colors, until someone picks others', async ({ page }) => {
-  // A page with no photo behind it. Home's photo colors the status bar itself, which window.spec.ts covers.
+  // With no photo, which would color the status bar itself. window.spec.ts covers that.
+  await page.route('**/signalk-ui/backgrounds', (route) => route.fulfill({ json: { photos: [] } }))
   await page.goto('#/data')
   const html = page.locator('html')
   // The device's status bar takes the page's color.

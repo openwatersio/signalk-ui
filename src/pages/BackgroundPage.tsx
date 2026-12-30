@@ -14,7 +14,7 @@ import { useLayout } from '@/home/useLayout'
 import { queries } from '@/server/queries'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
-/** The boat's default for what is behind Home, for admins. Everyone chooses their own on the first page of Settings. */
+/** The boat's default background, for admins. Everyone chooses their own on the first page of Settings. */
 export function BackgroundPage() {
   const photos = usePhotos() ?? []
   const { background, saveBackgroundForBoat } = useLayout()
@@ -34,7 +34,7 @@ export function BackgroundPage() {
     }
   }
   return (
-    <Page title="Home background" back={BOAT_ADDRESS}>
+    <Page title="Background" back={BOAT_ADDRESS}>
       <Loaded query={saved} what="the default">
         {() => (
           <>

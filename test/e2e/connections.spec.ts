@@ -308,6 +308,24 @@ test('keeps what Save found wrong when the serial ports and canboat answer late'
   await expect(problem).toBeVisible()
 })
 
+test('shows that a connection opens, after its switch', async ({ page }) => {
+  await add(page, {
+    id: 'here',
+    enabled: false,
+    logging: false,
+    type: 'NMEA0183',
+    options: { type: 'udp', port: '10110' }
+  })
+  await page.goto('#/settings/connections')
+  const row = page.locator('main div:has(> a)').filter({ has: page.getByRole('switch', { name: 'here enabled' }) })
+  const toggle = await row.getByRole('switch', { name: 'here enabled' }).boundingBox()
+  const chevron = await row.locator('.lucide-chevron-right').boundingBox()
+  expect(chevron!.x).toBeGreaterThan(toggle!.x + toggle!.width)
+  // The chevron is part of what opens the page.
+  await page.mouse.click(chevron!.x + chevron!.width / 2, chevron!.y + chevron!.height / 2)
+  await expect(page).toHaveURL(/#\/settings\/connections\/here$/)
+})
+
 /* The bus as each kind of gateway sends it: the rate of turn, from a device at address 14. */
 const GATEWAYS: Record<string, { kind: string; send: (socket: Socket) => void }> = {
   maretron: {

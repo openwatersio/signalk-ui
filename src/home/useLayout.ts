@@ -156,7 +156,7 @@ export function useLayout(apps: App[] = [], starters = '') {
       (id: string) => change('lastUsed', (saved) => ({ ...saved.lastUsed, [id]: Date.now() }), { quietly: true }),
       [change]
     ),
-    /** What this person chose to have behind Home, and what the boat has for everyone who hasn't chosen. */
+    /** What this person chose to have behind every page, and what the boat has for everyone who hasn't chosen. */
     background: useMemo(
       () => ({ own: own.background, boat: boat.background, isBoatKnown: !hasServerCopy || !!boatQuery.data }),
       [own.background, boat.background, hasServerCopy, boatQuery.data]
