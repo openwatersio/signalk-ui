@@ -554,6 +554,9 @@ final class AppTests: XCTestCase {
 
     /// An admin adds, changes and removes a user, then renames and removes a device, with the web's words throughout.
     @MainActor func testUsersAndDevices() async throws {
+        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[1] + "/ui/")!)
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { return }
         let server = Boat(address: servers[1])
         // Names of their own, so that a run which was cut short leaves nothing in the way of the next. Pictures have plain ones.
         let end = isForPictures ? "" : " \(UUID().uuidString.prefix(4))"
