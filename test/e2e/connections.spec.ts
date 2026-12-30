@@ -321,6 +321,9 @@ test('shows that a connection opens, after its switch', async ({ page }) => {
   const toggle = await row.getByRole('switch', { name: 'here enabled' }).boundingBox()
   const chevron = await row.locator('.lucide-chevron-right').boundingBox()
   expect(chevron!.x).toBeGreaterThan(toggle!.x + toggle!.width)
+  // The chevron is part of what opens the page.
+  await page.mouse.click(chevron!.x + chevron!.width / 2, chevron!.y + chevron!.height / 2)
+  await expect(page).toHaveURL(/#\/settings\/connections\/here$/)
 })
 
 /* The bus as each kind of gateway sends it: the rate of turn, from a device at address 14. */
