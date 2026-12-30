@@ -8,7 +8,6 @@ const slot = (more: Partial<SlotData>): SlotData => ({
   isWritable: false,
   text: '—',
   name: '',
-  zones: [],
   state: 'normal',
   isStale: false,
   shown: String,

@@ -1,8 +1,10 @@
 # Settings
 
-Settings is in the menu for everyone. Its first page has the boat, with who is signed in, then what belongs to this person and this device: colors, units, sound and the Home background. Admins also have a search there.
+Settings is in the menu for everyone. Its first page has the boat, with who is signed in, then what belongs to this person and this device: colors, the Home background, units and sound. Admins also have a search there.
 
-<img src="../screenshots/settings.png" alt="Settings, with a boat called Cerulean, then colors, units and sound" width="800">
+With security enabled, units and the background each offer Default to whoever can choose, which is what an admin chose for the boat, and says what that is.
+
+<img src="../screenshots/settings.png" alt="Settings, with a boat called Cerulean, then colors, the Home background, units and sound" width="800">
 
 The "…" menu on every page of Settings has Help and, for admins, the standard admin UI.
 
@@ -14,7 +16,7 @@ The boat's row opens its page, where people sign in and out. For admins it also 
 
 | Group | What's in it |
 | --- | --- |
-| **The boat** | Its name, MMSI, size and type, and where each GPS antenna is |
+| **The boat** | Its name, MMSI, size and type, where each GPS antenna is, and the default Home background |
 | **People and devices** | Users, the displays and apps that have access, and security |
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
 | **Server** | Updates, restarting, network, the server log, data logs, backups and server features |

@@ -111,7 +111,7 @@ Settings is in the menu for everyone. Its first row is the boat, and the rest be
 | **Appearance** and **Alerts,** under "This iPhone" or "This phone" | Each its own page | The phone apps |
 | **Privacy policy** | The policy, in the browser | The phone apps |
 
-On the web, colors, units, sound and the Home background are on the first page itself, under the boat's row. Every page of Settings there has Help, which is Signal K's documentation, in its "…" menu, and the standard admin UI for admins.
+On the web, colors, the Home background, units and sound are on the first page itself, under the boat's row. Its headings are Server, Appearance, Preferences and Sound. Every page of Settings there has Help, which is Signal K's documentation, in its "…" menu, and the standard admin UI for admins.
 
 On an iPad or an Android tablet the heading names that device in the same way.
 
@@ -138,6 +138,7 @@ No address stops working.
 | `/settings` | The first page of Settings, for everyone |
 | `/settings/server` | The boat's page, for everyone. It takes a search as `?q=` and a setting as `?setting=` |
 | `/settings?setting=version` | The version on the boat's page, since that address was in a release and the version moves there |
+| `/settings/photos` | The photos for the Home background, for everyone |
 | Any other page under `/settings/` | The page of that setting, for admins. Its Back leads to the boat's page |
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/` | The first dashboard |

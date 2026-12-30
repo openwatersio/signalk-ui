@@ -208,7 +208,7 @@ test.describe('for people who aren’t admins', () => {
     // Settings is theirs too, without what belongs to admins.
     await crew.getByRole('link', { name: 'Settings', exact: true }).click()
     const main = crew.getByRole('main')
-    await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('Appearance')
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Server', 'Appearance', 'Preferences', 'Sound'])
     await main.getByRole('button', { name: 'More', exact: true }).click()
     await expect(crew.getByRole('menuitem')).toHaveText(['Help'])
     // Reading it leaves the boat's alarms running here.

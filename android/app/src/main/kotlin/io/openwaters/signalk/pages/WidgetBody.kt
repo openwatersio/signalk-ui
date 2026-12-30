@@ -336,19 +336,12 @@ private val WidgetSlot.fill: Color @Composable get() = level?.zoneColor ?: Mater
 /** What a level is drawn on. */
 private val track: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest
 
-/** A level that lies down, with where the alarm zones are under it. */
+/** A level that lies down. */
 @Composable
 private fun Bar(slot: WidgetSlot) {
     if (slot.ends == null) return
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(track)) {
-            Box(Modifier.fillMaxWidth((slot.share ?: 0.0).toFloat()).fillMaxHeight().background(slot.fill, CircleShape))
-        }
-        if (slot.bands.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp)) {
-            slot.bands.forEach {
-                Box(Modifier.offset(x = maxWidth * it.from.toFloat()).width(maxWidth * (it.to - it.from).toFloat()).fillMaxHeight().background(it.level.zoneColor, CircleShape))
-            }
-        }
+    Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(track)) {
+        Box(Modifier.fillMaxWidth((slot.share ?: 0.0).toFloat()).fillMaxHeight().background(slot.fill, CircleShape))
     }
 }
 
@@ -360,7 +353,7 @@ private fun Tower(slot: WidgetSlot) = Box(Modifier.fillMaxSize(), Alignment.Cent
     }
 }
 
-/** A value on a dial, with its alarm zones around it. */
+/** A value on a dial. */
 @Composable
 private fun Gauge(slot: WidgetSlot, isSmall: Boolean) {
     val needed = held(slot.room)
@@ -375,7 +368,6 @@ private fun Gauge(slot: WidgetSlot, isSmall: Boolean) {
         val short = min(maxWidth, maxHeight)
         // A long number in the smallest tile comes closer to the dial instead of being too small to read.
         val size = maxOf(min(small, maxWidth / needed.toFloat()), min(fits, short * 0.6f / needed.toFloat()))
-        val bands = slot.bands.map { it to it.level.zoneColor }
         val (track, fill, tile) = Triple(track, slot.fill, MaterialTheme.colorScheme.surfaceContainer)
         Canvas(Modifier.fillMaxSize()) {
             val u = unit.toPx()
@@ -385,7 +377,6 @@ private fun Gauge(slot: WidgetSlot, isSmall: Boolean) {
                 center - Offset(radius * u, radius * u), Size(2 * radius * u, 2 * radius * u), style = Stroke(width * u, cap = cap),
             )
             arc(track, 40f, 0.0, 1.0, 7f, StrokeCap.Round)
-            bands.forEach { (band, color) -> arc(color, 47f, band.from, band.to, 2f, StrokeCap.Butt) }
             val share = slot.share ?: return@Canvas
             if (!dial.isAngle) {
                 if (share > 0) arc(fill, 40f, 0.0, share, 7f, StrokeCap.Round)
