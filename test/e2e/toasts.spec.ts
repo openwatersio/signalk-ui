@@ -308,11 +308,9 @@ test('a sign-in page over unsaved changes hides what is new from whoever is look
   await says({ [LOW]: LOW_FUEL })
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
-  await expect(toast).toBeVisible()
-  // Raised meanwhile, so it is news.
-  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
-  // Answered before, and still is.
-  await expect(toasts(page).getByRole('group')).toHaveCount(2)
+  // The fuel was raised meanwhile, so it is news. The anchor was answered before, and still is.
+  await expect(toast).toContainText('and 1 more')
+  await expect(toasts(page).getByRole('group')).toHaveCount(1)
 })
 
 test('an alarm that makes no sound shows over a sign-in page that covers unsaved changes', async ({
@@ -625,51 +623,150 @@ for (const [device, size] of Object.entries({
   tablet: { width: 820, height: 1180 },
   laptop: { width: 1280, height: 800 }
 })) {
-  test(`an alarm covers no title and no button of the page’s bar, on a ${device}`, async ({ page }) => {
+  test(`an alarm covers the page’s bar and moves nothing, on a ${device}`, async ({ page }) => {
     await page.setViewportSize(size)
-    await says({ [FAST]: DRAGGING })
-    const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
-    for (const address of [
-      './#/',
-      './#/data',
-      './#/plugins/signalk-to-nmea2000',
-      './#/settings',
-      './#/apps/%40mxtommy%2Fkip'
-    ]) {
-      await page.goto(address)
-      await expect(toast).toBeVisible()
-      // It moves as it arrives, and the page's title comes once it is known.
-      await expect(async () => {
-        const { y } = (await toast.boundingBox())!
-        const above = [
-          page.getByRole('heading', { level: 1 }),
-          page.locator('main').getByRole('button', { name: 'More', exact: true })
-        ]
-        for (const each of above) {
-          const box = (await each.boundingBox())!
-          expect(box.y + box.height).toBeLessThanOrEqual(y)
-        }
-      }).toPass({ timeout: 5000 })
+    const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+    const box = async (it: Locator) => (await it.boundingBox())!
+    const title = page.getByRole('heading', { level: 1 })
+    for (const address of ['./#/', './#/data', './#/plugins/signalk-to-nmea2000', './#/settings']) {
+      await open(page, address)
+      const before = await box(title)
+      await says({ [FAST]: DRAGGING })
+      await expect(alarm).toBeVisible()
+      const [bar, main, more] = [
+        await box(alarm),
+        await box(page.locator('main')),
+        await box(page.locator('main').getByRole('button', { name: 'More', exact: true }))
+      ]
+      expect(await box(title)).toEqual(before)
+      // As wide as the page, beside the menu.
+      expect([bar.x, bar.width, bar.y]).toEqual([main.x, main.width, main.y])
+      expect(bar.y + bar.height).toBeGreaterThanOrEqual(more.y + more.height)
+      expect(bar.y + bar.height).toBeLessThanOrEqual(before.y)
+      await says({ [FAST]: OVER })
+      await expect(alarm).toHaveCount(0)
     }
+    await says({ [FAST]: DRAGGING })
+    await page.goto('./#/apps/%40mxtommy%2Fkip')
+    const app = page.locator('main iframe')
+    await expect(app).toBeVisible()
+    await expect(alarm).toBeVisible()
+    expect((await box(alarm)).y).toBe((await box(page.locator('main'))).y)
   })
 }
 
-test('an alarm keeps clear of an open menu, and stays on the screen under a very long title', async ({ page }) => {
+test('an alarm lets a finger on its way to the page’s bar through, and then takes the next', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
+  await open(page)
+  const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
+  const { x, y, width, height } = (await more.boundingBox())!
+  // Under the finger as soon as it is there, and again once it has been read.
+  const under = () =>
+    page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label'),
+      [x + width / 2, y + height / 2]
+    )
+  await page.evaluate(() => {
+    const spot = document.querySelector('main [aria-label=More]')!.getBoundingClientRect()
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')) return
+      seeing.disconnect()
+      const under = document.elementFromPoint(spot.x + spot.width / 2, spot.y + spot.height / 2)
+      document.body.dataset.first = under?.closest('button')?.getAttribute('aria-label') ?? ''
+    }).observe(document.body, { childList: true, subtree: true })
+  })
   await says({ [FAST]: DRAGGING })
-  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
-  await page.goto('./#/apps/%40mxtommy%2Fkip')
-  await expect(toast).toBeVisible()
-  await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
-  await expect(async () => {
-    const [menu, over] = [(await page.getByRole('menu').boundingBox())!, (await toast.boundingBox())!]
-    expect(menu.y + menu.height).toBeLessThanOrEqual(over.y)
-  }).toPass({ timeout: 5000 })
-  await page.getByRole('menuitem', { name: 'Reload' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'More')
+  await expect.poll(under).toBe('Acknowledge')
+})
 
-  await page.goto(`./#/settings/users/${'W'.repeat(500)}`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
-  await expect(toast).toBeInViewport({ ratio: 1 })
+test('a touch meant for a warning doesn’t answer the alarm that took its place', async ({ page }) => {
+  await open(page)
+  await says({ [LOW]: LOW_FUEL })
+  const close = toasts(page).getByRole('button', { name: 'Close' })
+  // Once it takes touches.
+  await close.hover()
+  const { x, y, width, height } = (await close.boundingBox())!
+  await page.evaluate(
+    ([x, y]) => {
+      new MutationObserver((_, seeing) => {
+        const button = document.querySelector('[data-alert-bar] [aria-label=Acknowledge]')
+        if (!button) return
+        seeing.disconnect()
+        const under = document.elementFromPoint(x!, y!)
+        document.body.dataset.first = under?.closest('button, a') ? 'answers' : 'nothing'
+      }).observe(document.body, { childList: true, subtree: true })
+    },
+    [x + width / 2, y + height / 2]
+  )
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'nothing')
+  await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toHaveCount(0)
+})
+
+test('someone who can only look can close an alarm to get the page’s bar back', async ({ page, browser }) => {
+  const userId = `looks-${Date.now()}`
+  await page.request.post(`/skServer/security/users/${userId}`, { data: { type: 'readonly', password: 'a-password' } })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  try {
+    await context.request.post('/signalk/v1/auth/login', { data: { username: userId, password: 'a-password' } })
+    const other = await context.newPage()
+    await open(other)
+    await says({ [FAST]: DRAGGING })
+    const alarm = toasts(other).getByRole('group', { name: 'The anchor is dragging' })
+    await expect(alarm.getByRole('button')).toHaveAccessibleName('Close')
+    await alarm.getByRole('button').click()
+    await expect(alarm).toHaveCount(0)
+    await other.locator('main').getByRole('button', { name: 'More', exact: true }).click()
+    await expect(other.getByRole('menu')).toBeVisible()
+    // Until it gets worse.
+    await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+    await expect(alarm).toBeVisible()
+  } finally {
+    await page.request.delete(`/skServer/security/users/${userId}`)
+    await context.close()
+  }
+})
+
+test('a warning behind an alarm waits its turn', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await says({ [FAST]: DRAGGING, [LOW]: LOW_FUEL })
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(alarm).toContainText('and 1 more')
+  await page.clock.runFor(10_000)
+  await expect(alarm).toContainText('and 1 more')
+  await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  const warning = toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })
+  await expect(warning).toBeVisible()
+  await page.clock.runFor(10_000)
+  await expect(warning).toHaveCount(0)
+})
+
+test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an admin is asked', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  await says({ [FAST]: DRAGGING })
+  await expect(alarm).toBeVisible()
+  const bottom = async () => {
+    const { y, height } = (await alarm.boundingBox())!
+    return y + height
+  }
+  const top = async (it: Locator) => (await it.boundingBox())!.y
+  expect(await top(page.getByRole('menuitem').first())).toBeGreaterThanOrEqual(await bottom())
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await says({ [FAST]: OVER })
+  await expect(alarm).toHaveCount(0)
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Add', exact: true })
+  await expect(sheet).toBeVisible()
+  await says({ [FAST]: DRAGGING })
+  await expect(alarm).toBeVisible()
+  await expect.poll(async () => (await top(sheet)) - (await bottom())).toBeGreaterThanOrEqual(0)
 })
 
 test('an alarm covers no title of a page that has only a message', async ({ page }) => {
@@ -688,7 +785,7 @@ test('an alarm covers no title of a page that has only a message', async ({ page
       await expect(toast).toBeVisible()
       await expect(async () => {
         const [words, over] = [(await page.getByText(title).boundingBox())!, (await toast.boundingBox())!]
-        expect(words.y + words.height).toBeLessThanOrEqual(over.y)
+        expect(over.y + over.height).toBeLessThanOrEqual(words.y)
       }).toPass({ timeout: 5000 })
     }
   }

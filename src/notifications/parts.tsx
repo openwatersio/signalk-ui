@@ -20,6 +20,14 @@ const COLORS: Record<UrgentLevel, string> = {
   emergency: 'text-destructive'
 }
 
+/** What fills the bar of one, and the words on it. */
+export const FILLS: Record<UrgentLevel, string> = {
+  alert: 'bg-fill-alert text-fill-alert-foreground',
+  warn: 'bg-fill-warning text-fill-warning-foreground',
+  alarm: 'bg-fill-alarm text-fill-alarm-foreground',
+  emergency: 'bg-fill-alarm text-fill-alarm-foreground'
+}
+
 export const levelColor = (level: UrgentLevel) => COLORS[level]
 
 export function LevelIcon({ level, className }: { level: UrgentLevel; className?: string }) {
@@ -60,6 +68,10 @@ function whyNot(error: Error) {
   if (status === 400 || status === 404) return 'It may have ended, or been answered somewhere else.'
   return error.message
 }
+
+/** Whether whoever is here can answer it. */
+export const useCanAnswer = (notification?: BoatNotification) =>
+  useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
 
 /** Both are for everyone, from whoever may write to the server, so nobody else is offered them. */
 export function Answers({ notification, className }: { notification: BoatNotification; className?: string }) {

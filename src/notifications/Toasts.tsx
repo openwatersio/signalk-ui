@@ -18,7 +18,7 @@ import { useAnnouncements, type Announcement } from './housekeeping'
 import { CoveredContext } from './covered'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
-import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
+import { Answers, FILLS, LevelIcon, Standing, useCanAnswer, useIsUnheard } from './parts'
 import { useAlarming } from './sounder'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -35,9 +35,26 @@ interface Item extends Waiting {
 }
 type ItemLists = Record<string, Item[] | undefined>
 
+/** How long a bar that just came takes no touch, in milliseconds, since the finger was on its way to something else. */
+const BAR_WAITS = 700
+
+function useHasWaited(isUp: boolean) {
+  const [hasWaited, setHasWaited] = useState(false)
+  useEffect(() => {
+    if (!isUp) return
+    const timer = setTimeout(() => setHasWaited(true), BAR_WAITS)
+    return () => {
+      clearTimeout(timer)
+      setHasWaited(false)
+    }
+  }, [isUp])
+  return hasWaited
+}
+
 /**
  * Says what in Notifications needs an answer, over whatever page is open, until someone answers or it ends. What else
- * has just joined shows for a while and leaves by itself. Closing one changes nothing in Notifications.
+ * has just joined shows for a while and leaves by itself. Closing one changes nothing in Notifications. What is about
+ * the boat is a bar over the page's own, and the rest are toasts.
  */
 export function Toasts() {
   return useIsAdmin() ? <ForAdmins /> : <Arrivals />
@@ -147,46 +164,92 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
     ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
     : showing.filter((item) => item.stays).sort(byUrgency)
   const leaving = showing.filter((item) => !item.stays)
+  // The bar has one at a time, the most urgent. What stays is more urgent than what leaves, which waits its turn.
+  const inBar = [...staying, ...leaving].filter((item) => item.notification)
+  const barStays = !!inBar[0]?.stays
+  const [stayingToasts, leavingToasts] = [staying, leaving].map((all) => all.filter((item) => !item.notification)) as [
+    typeof showing,
+    typeof showing
+  ]
   const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.
   useEffect(() => {
     if ((arrivals.alarms || needsAnswer) && document.fullscreenElement) document.exitFullscreen().catch(() => {})
   }, [arrivals.alarms, needsAnswer])
   return createPortal(
-    <Stack>
+    <section aria-label="New notifications">
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
-      <div aria-live="assertive">
-        {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
-        {staying.length > 0 && <Toast items={staying} onClose={() => closeAll(staying.slice(0, 1))} />}
-      </div>
-      <div aria-live="polite">
-        {leaving.length > 0 && (
-          <Leaving
-            names={leaving.map(({ id, urgency }) => `${id} ${urgency}`).join('\n')}
-            onLeave={() => closeAll(leaving)}
-          >
-            <Toast items={leaving} onClose={() => closeAll(leaving)} onOpen={() => closeAll(leaving)} />
-          </Leaving>
-        )}
-      </div>
-    </Stack>,
+      <AlertBar isUp={inBar.length > 0}>
+        <div aria-live="assertive">
+          {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
+          {barStays && <Bar key={inBar[0]!.id} items={inBar} onClose={() => closeAll(inBar.slice(0, 1))} />}
+        </div>
+        <div aria-live="polite">
+          {inBar.length > 0 && !barStays && (
+            <Leaving names={namesOf(inBar)} onLeave={() => closeAll(inBar)}>
+              <Bar key={inBar[0]!.id} items={inBar} onClose={() => closeAll(inBar)} onOpen={() => closeAll(inBar)} />
+            </Leaving>
+          )}
+        </div>
+      </AlertBar>
+      <Stack>
+        <div aria-live="assertive">
+          {stayingToasts.length > 0 && (
+            <Toast items={stayingToasts} onClose={() => closeAll(stayingToasts.slice(0, 1))} />
+          )}
+        </div>
+        <div aria-live="polite">
+          {leavingToasts.length > 0 && (
+            <Leaving names={namesOf(leavingToasts)} onLeave={() => closeAll(leavingToasts)}>
+              <Toast
+                items={leavingToasts}
+                onClose={() => closeAll(leavingToasts)}
+                onOpen={() => closeAll(leavingToasts)}
+              />
+            </Leaving>
+          )}
+        </div>
+      </Stack>
+    </section>,
     document.body
+  )
+}
+
+const namesOf = (items: { id: string; urgency: number }[]) =>
+  items.map(({ id, urgency }) => `${id} ${urgency}`).join('\n')
+
+/** Over the page's own bar and beside the menu, in front of everything, dialogs included. */
+function AlertBar({ isUp, children }: { isUp: boolean; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Toasts and messages go below it where it is taller than the page's own.
+  usePublishedHeight(box, '--alert-bar')
+  // Until then a touch reaches the page's own bar. After that, one meant for an alarm that another replaced does nothing.
+  const takesTouches = useHasWaited(isUp)
+  return (
+    <div
+      ref={box}
+      className={cn(
+        'fixed top-(--alert-top) right-0 left-(--main-left,0px) z-[60]',
+        takesTouches ? 'pointer-events-auto' : 'pointer-events-none'
+      )}
+    >
+      {children}
+    </div>
   )
 }
 
 /** Over everything, dialogs included, and only as wide as the toasts, so the page beside them can still be touched. */
 function Stack({ children }: { children: ReactNode }) {
-  const box = useRef<HTMLElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   // Passing messages, such as "Couldn’t save", go below these. See PassingMessages.tsx.
   usePublishedHeight(box, '--arrivals')
   return (
-    <section
+    <div
       ref={box}
-      aria-label="New notifications"
       className="pointer-events-none fixed inset-x-0 top-(--toast-top) z-[60] mx-auto w-[calc(100%-2rem)] max-w-md"
     >
       {children}
-    </section>
+    </div>
   )
 }
 
@@ -197,10 +260,72 @@ interface ToastProps {
   onOpen?: () => void
 }
 
+/** What is wrong on the boat, filled with the color of how urgent it is: the most urgent, and how many more there are. */
+function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
+  const { stays, title, line, to, state } = first!
+  const notification = first!.notification!
+  const now = useNow()
+  const canAnswer = useCanAnswer(notification)
+  const isReady = useHasWaited(true)
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      data-alert-bar
+      className={cn(
+        'relative flex min-h-[max(4rem,var(--page-bar,0px))] animate-in items-center gap-3 px-4 py-2 duration-200 fade-in-0 motion-reduce:animate-none md:px-8',
+        // On its fill a button is a shade of its words.
+        '[&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-current/15 [&_[data-slot=button]]:text-inherit [&_[data-slot=button]:hover]:bg-current/25',
+        isReady ? 'pointer-events-auto' : 'pointer-events-none',
+        FILLS[notification.level]
+      )}
+    >
+      <LevelIcon level={notification.level} className="text-current" />
+      <div className="min-w-0 flex-1">
+        {to ? (
+          <Link
+            to={to}
+            state={state}
+            onClick={onOpen}
+            className="outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-current focus-visible:after:ring-inset"
+          >
+            <span className="line-clamp-2 leading-snug font-medium">{title}</span>
+          </Link>
+        ) : (
+          <p className="leading-snug font-medium">{title}</p>
+        )}
+        <p className="flex gap-2 text-sm leading-snug">
+          <span className="truncate empty:hidden">
+            {line === undefined ? <Standing notification={notification} now={now} /> : line}
+          </span>
+          {others.length > 0 && !to && <span className="flex-none">and {others.length} more</span>}
+          {others.length > 0 && to && (
+            // Taller than its words, to be easy to touch.
+            <Link
+              to="/notifications"
+              onClick={onOpen}
+              className="relative -my-3 flex-none rounded-full px-2 py-3 font-medium outline-none focus-visible:ring-3 focus-visible:ring-current"
+            >
+              and {others.length} more
+            </Link>
+          )}
+        </p>
+      </div>
+      {stays && canAnswer
+        ? to && <Answers notification={notification} className="relative" />
+        : // Whoever can't answer it still gets the page's own bar back. The page to sign in again has none.
+          to && (
+            <Button variant="ghost" size="icon" aria-label="Close" className="relative" onClick={onClose}>
+              <X className="size-5" />
+            </Button>
+          )}
+    </div>
+  )
+}
+
 /** The most urgent of them, and how many more there are. */
 function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
-  const { icon: Icon, notification, stays, title, line, to, state } = first!
-  const now = useNow()
+  const { icon: Icon, title, line, to, state } = first!
   return (
     <div
       role="group"
@@ -209,11 +334,7 @@ function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
       className="pointer-events-auto relative mb-2 animate-in rounded-card border bg-popover p-4 text-popover-foreground shadow-lg duration-200 fade-in-0 slide-in-from-top-4 motion-reduce:animate-none"
     >
       <div className={cn('flex gap-3', line === '' ? 'items-center' : 'items-start')}>
-        {notification ? (
-          <LevelIcon level={notification.level} />
-        ) : (
-          Icon && <Icon className="size-6 flex-none text-primary" />
-        )}
+        {Icon && <Icon className="size-6 flex-none text-primary" />}
         <div className="min-w-0 flex-1">
           {to ? (
             <Link
@@ -228,9 +349,7 @@ function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
             <p className="leading-snug font-medium">{title}</p>
           )}
           <p className="flex gap-2 text-sm leading-snug text-muted-foreground">
-            <span className="truncate empty:hidden">
-              {notification && line === undefined ? <Standing notification={notification} now={now} /> : line}
-            </span>
+            <span className="truncate empty:hidden">{line}</span>
             {others.length > 0 && !to && <span className="flex-none">and {others.length} more</span>}
             {others.length > 0 && to && (
               // Taller than its words, to be easy to touch.
@@ -244,14 +363,9 @@ function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
             )}
           </p>
         </div>
-        {stays && notification ? (
-          // One at a time, so what someone started on one doesn't carry over to the next.
-          to && <Answers key={notification.key} notification={notification} className="relative self-center" />
-        ) : (
-          <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
-            <X className="size-5" />
-          </Button>
-        )}
+        <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
+          <X className="size-5" />
+        </Button>
       </div>
     </div>
   )
