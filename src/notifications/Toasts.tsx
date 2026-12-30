@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
@@ -7,10 +7,16 @@ import { Leaving } from '@/components/Leaving'
 import { isSearch } from '@/settings/find'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
+import { useIsAskingToLeave } from '@/lib/unsaved'
 import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
 import { LEVEL_NAMES } from '@/data/meta'
-import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
+import {
+  useBoatNotifications,
+  useConnectionOpens,
+  useHasBoatNotifications,
+  useIsBoatUpToDate
+} from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { ServerError } from '@/server/http'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
@@ -19,8 +25,8 @@ import { useAnnouncements, type Announcement } from './housekeeping'
 import { CoveredContext } from './covered'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
-import { Answers, FILLS, LevelIcon, Standing, useCanAnswer, useIsUnheard } from './parts'
-import { useAlarming } from './sounder'
+import { Answers, FILLS, LevelIcon, Standing, useCanAnswer, useIsUnheard, useSends } from './parts'
+import { useAlarming, useReaching } from './sounder'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
 /** One thing a toast can show. Those in the same list are in the order they are shown. */
@@ -33,8 +39,12 @@ interface Item extends Waiting {
   state?: object
   icon?: LucideIcon
   notification?: BoatNotification
+  /** Nobody has answered it for so long that it covers the screen. */
+  takesOver?: boolean
 }
 type ItemLists = Record<string, Item[] | undefined>
+
+const NOTHING: readonly string[] = []
 
 /** How long a bar that just came takes no touch, in milliseconds, since the finger was on its way to something else. */
 const BAR_WAITS = 700
@@ -86,7 +96,12 @@ const announced = (all: Announcement[] | undefined, { pathname, search }: Locati
       [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 
-function fromBoat(n: BoatNotification, onPage: readonly string[], alarming: readonly string[]): Item {
+function fromBoat(
+  n: BoatNotification,
+  onPage: readonly string[],
+  alarming: readonly string[],
+  reaching: readonly string[]
+): Item {
   const isUrgent = n.level === 'alarm' || n.level === 'emergency'
   // A warning that nobody answered sounds like an alarm by now, so it needs its toast back to be answered on.
   const hasClimbed = !isUrgent && alarming.includes(n.key)
@@ -102,13 +117,19 @@ function fromBoat(n: BoatNotification, onPage: readonly string[], alarming: read
     isInView: onPage.includes(n.key),
     title: titleOf(n),
     to: dataPath(subjectOf(n)),
-    notification: n
+    notification: n,
+    takesOver: reaching.includes(n.key)
   }
 }
 
-/** Of two as urgent, one with its sound left comes first, so what is heard isn't behind one that was silenced. */
+/**
+ * Of two as urgent, one that has waited long enough to take over the screen comes first. After that one with its sound
+ * left does, so what is heard isn't behind one that was silenced.
+ */
 const byUrgency = (a: Item, b: Item) =>
-  b.urgency - a.urgency || Number(!!b.notification?.hasSound) - Number(!!a.notification?.hasSound)
+  b.urgency - a.urgency ||
+  Number(!!b.takesOver) - Number(!!a.takesOver) ||
+  Number(!!b.notification?.hasSound) - Number(!!a.notification?.hasSound)
 
 /** Says only that something is wrong, for a sign-in page that anyone may be looking at. */
 const unnamed = ({ notification }: Item, isHeard: boolean, isUnheard: boolean): Item & { id: string } => ({
@@ -132,9 +153,12 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const isInView = location.pathname === '/notifications' && !isCovered
   const now = useNow()
   const alarming = useAlarming()
+  const reaches = useReaching()
+  // Until a connection that is back has caught up, what sounds goes by what each of them was before.
+  const reaching = useIsBoatUpToDate() ? reaches : NOTHING
   const onPage = isCovered ? [] : visible
   const lists: ItemLists = {
-    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onPage, alarming)) : undefined,
+    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onPage, alarming, reaching)) : undefined,
     ...Object.fromEntries(Object.entries(forAdmins).map(([list, all]) => [list, announced(all, location)]))
   }
 
@@ -167,6 +191,11 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const leaving = showing.filter((item) => !item.stays).sort(byUrgency)
   // The bar has one at a time, the most urgent. What stays is more urgent than what leaves, which waits its turn.
   const inBar = [...staying, ...leaving].filter((item) => item.notification)
+  // Two over the whole screen that each repeat every second would otherwise take turns, too fast to answer either.
+  const [front, setFront] = useState<string>()
+  const kept = inBar.findIndex((item) => item.id === front && item.takesOver && item.urgency === inBar[0]!.urgency)
+  if (kept > 0) inBar.unshift(...inBar.splice(kept, 1))
+  if (inBar[0]?.id !== front) setFront(inBar[0]?.id)
   const barStays = !!inBar[0]?.stays
   // One that got worse, or was raised again, hasn't been read either.
   const inFront = inBar[0] && `${inBar[0].id} ${inBar[0].urgency} ${inBar[0].notification?.id}`
@@ -179,30 +208,37 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   useEffect(() => {
     if ((arrivals.alarms || needsAnswer) && document.fullscreenElement) document.exitFullscreen().catch(() => {})
   }, [arrivals.alarms, needsAnswer])
+  // The page to sign in again is there for work that wasn't saved, and says nothing of what it's about.
+  // Neither does one cover the question whether to leave without saving, which opening what it's about can ask.
+  const isAskingToLeave = useIsAskingToLeave()
+  const takesOver = barStays && !isCovered && !isAskingToLeave && !!inBar[0]!.takesOver
   return createPortal(
     <section aria-label="New notifications">
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
       <AlertBar front={inFront}>
         <div aria-live="assertive">
           {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
-          {barStays && <Bar key={inFront} items={inBar} onClose={() => closeAll(inBar.slice(0, 1))} />}
+          {barStays && (
+            <Alarm key={inFront} items={inBar} takesOver={takesOver} onClose={() => closeAll(inBar.slice(0, 1))} />
+          )}
         </div>
         <div aria-live="polite">
           {inBar.length > 0 && !barStays && (
             <Leaving names={namesOf(inBar)} onLeave={() => closeAll(inBar)}>
-              <Bar key={inFront} items={inBar} onClose={() => closeAll(inBar)} onOpen={() => closeAll(inBar)} />
+              <Alarm key={inFront} items={inBar} onClose={() => closeAll(inBar)} onOpen={() => closeAll(inBar)} />
             </Leaving>
           )}
         </div>
       </AlertBar>
       <Stack>
         <div aria-live="assertive">
-          {stayingToasts.length > 0 && (
+          {stayingToasts.length > 0 && !takesOver && (
             <Toast items={stayingToasts} onClose={() => closeAll(stayingToasts.slice(0, 1))} />
           )}
         </div>
         <div aria-live="polite">
-          {leavingToasts.length > 0 && (
+          {/* Behind an alarm that takes over the screen they would leave unseen. */}
+          {leavingToasts.length > 0 && !takesOver && (
             <Leaving names={namesOf(leavingToasts)} onLeave={() => closeAll(leavingToasts)}>
               <Toast
                 items={leavingToasts}
@@ -274,16 +310,31 @@ interface ToastProps {
   onOpen?: () => void
 }
 
-/** What is wrong on the boat, filled with the color of how urgent it is: the most urgent, and how many more there are. */
-function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
-  const { stays, title, line, to, state } = first!
-  const notification = first!.notification!
-  const now = useNow()
-  // Such as with the connection down, when nothing else would give the page's bar back.
+/** Whether it can be answered here, and why an answer failed. Whoever can't answer can close it, and so can they after that. */
+function useAnswering(notification: BoatNotification) {
+  // Such as with the connection down, when nothing else would give back what it covers.
   const [failure, setFailure] = useState<Error>()
   // Trying again helps with anything but a refusal.
   const isRefused = failure instanceof ServerError && failure.status === 403
-  const canAnswer = useCanAnswer(notification) && !isRefused
+  return { canAnswer: useCanAnswer(notification) && !isRefused, failure, setFailure, sends: useSends() }
+}
+
+interface AlarmProps extends ToastProps {
+  answering: ReturnType<typeof useAnswering>
+}
+
+/** What is wrong on the boat. An answer on its way, or one that failed, stays known when its bar takes over the screen. */
+function Alarm({ takesOver = false, ...props }: ToastProps & { takesOver?: boolean }) {
+  const answering = useAnswering(props.items[0]!.notification!)
+  return takesOver ? <Takeover {...props} answering={answering} /> : <Bar {...props} answering={answering} />
+}
+
+/** Filled with the color of how urgent it is: the most urgent, and how many more there are. */
+function Bar({ items: [first, ...others], onClose, onOpen, answering }: AlarmProps) {
+  const { stays, title, line, to, state } = first!
+  const notification = first!.notification!
+  const now = useNow()
+  const { canAnswer, failure, setFailure, sends } = answering
   const isReady = useHasWaited(true)
   return (
     <div
@@ -329,7 +380,9 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
           )}
         </p>
       </div>
-      {to && stays && canAnswer && <Answers notification={notification} onFailed={setFailure} className="relative" />}
+      {to && stays && canAnswer && (
+        <Answers notification={notification} sends={sends} onFailed={setFailure} className="relative" />
+      )}
       {/* Whoever can't answer still gets the page's own bar back. The page to sign in again has none. */}
       {to && (!stays || !canAnswer || failure) && (
         <Button variant="ghost" size="icon" aria-label="Close" className="relative" onClick={onClose}>
@@ -337,6 +390,127 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
         </Button>
       )}
     </div>
+  )
+}
+
+/** Keeps everything behind it out of reach and as it was, but for a message, such as why an answer failed. */
+function useCoversScreen(box: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const { activeElement } = document
+    const covered = new Set<HTMLElement>()
+    const cover = () => {
+      for (const one of document.body.children) {
+        if (!(one instanceof HTMLElement) || one.inert || one.contains(box.current) || one.matches('[data-messages]'))
+          continue
+        one.inert = true
+        covered.add(one)
+      }
+    }
+    cover()
+    // Such as a dialog that opens once something it waited for has loaded.
+    const opening = new MutationObserver(cover)
+    opening.observe(document.body, { childList: true })
+    // A page's shortcuts would still work, and Escape would close the dialog behind this.
+    const stop = (event: KeyboardEvent) => event.stopPropagation()
+    const stopOutside = (event: KeyboardEvent) => {
+      const isHere = event.target instanceof Element && event.target.closest('[data-takeover], [data-messages]')
+      if (!isHere) stop(event)
+    }
+    const here = box.current
+    // After whatever here, or in a message, takes the key.
+    document.body.addEventListener('keydown', stop)
+    addEventListener('keydown', stopOutside, true)
+    // Nothing shows in front of what fills the screen.
+    const leaveFullScreen = () => void (document.fullscreenElement && document.exitFullscreen().catch(() => {}))
+    leaveFullScreen()
+    document.addEventListener('fullscreenchange', leaveFullScreen)
+    here?.focus()
+    return () => {
+      opening.disconnect()
+      document.body.removeEventListener('keydown', stop)
+      removeEventListener('keydown', stopOutside, true)
+      document.removeEventListener('fullscreenchange', leaveFullScreen)
+      for (const one of covered) one.inert = false
+      if (activeElement instanceof HTMLElement) activeElement.focus({ preventScroll: true })
+    }
+  }, [box])
+}
+
+/** An emergency, or an alarm nobody has answered for a while: the same as its bar, over the whole screen. */
+function Takeover({ items: [first, ...others], onClose, answering }: AlarmProps) {
+  const { title, to, state } = first!
+  const notification = first!.notification!
+  const now = useNow()
+  const { canAnswer, failure, setFailure, sends } = answering
+  const isReady = useHasWaited(true)
+  const box = useRef<HTMLDivElement>(null)
+  useCoversScreen(box)
+  // Straight in the page, since an open list of choices takes a touch on what was there before it as one to close it.
+  return createPortal(
+    <div
+      ref={box}
+      role="alertdialog"
+      aria-modal
+      aria-label={title}
+      tabIndex={-1}
+      data-takeover
+      className="pointer-events-auto fixed inset-0 z-[60] animate-in text-center duration-200 fade-in-0 outline-none motion-reduce:animate-none"
+    >
+      <div
+        className={cn(
+          'flex h-full flex-col items-center gap-6 pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]',
+          !isReady && 'pointer-events-none'
+        )}
+      >
+        {/* Only the words scroll, so the answers are always in reach. */}
+        <div className="flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto">
+          <div className="m-auto flex flex-col items-center gap-4 p-2">
+            <Link
+              to={to!}
+              state={state}
+              className="flex flex-col items-center gap-4 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-current"
+            >
+              <LevelIcon level={notification.level} className="size-20 text-current md:size-28" />
+              <span className="text-4xl leading-tight font-semibold text-balance wrap-anywhere md:text-6xl">
+                {title}
+              </span>
+              <span className="text-xl md:text-2xl">
+                <Standing notification={notification} now={now} />
+              </span>
+            </Link>
+            {others.length > 0 && (
+              <Link
+                to="/notifications"
+                className="-my-2 rounded-full px-4 py-3 text-lg font-medium outline-none focus-visible:ring-3 focus-visible:ring-current"
+              >
+                and {others.length} more
+              </Link>
+            )}
+          </div>
+        </div>
+        {canAnswer && (
+          <Answers
+            notification={notification}
+            sends={sends}
+            onFailed={setFailure}
+            isLarge
+            className="w-full max-w-xl flex-col-reverse *:w-full *:flex-none sm:flex-row sm:*:w-auto sm:*:flex-1"
+          />
+        )}
+        {(!canAnswer || failure) && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close"
+            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))]"
+            onClick={onClose}
+          >
+            <X className="size-5" />
+          </Button>
+        )}
+      </div>
+    </div>,
+    document.body
   )
 }
 

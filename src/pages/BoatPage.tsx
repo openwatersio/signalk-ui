@@ -24,7 +24,7 @@ export function BoatPage() {
             isFirstTime={false}
             transformErrors={explainErrors}
             onSave={(form) =>
-              save.mutate(toServer(form), {
+              save.mutate(toServer(form, vessel), {
                 onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
               })
             }

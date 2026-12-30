@@ -3,6 +3,8 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
+import { PluginIcon } from '@/plugins/PluginIcon'
+import { onOff, statusLine, withProblem } from '@/plugins/PluginList'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SettingsSearch } from '@/settings/SettingsSearch'
 import { ServerVersion } from '@/settings/ServerVersion'
@@ -28,13 +30,24 @@ export function ServerPage() {
                 <Section key={title ?? ''} title={title}>
                   <Card>
                     {hasVersion && <ServerVersion />}
-                    {pages.map(({ to, title, line }) => (
-                      <Row key={to} to={to} title={title} line={line} />
-                    ))}
-                    {hasVersion && <Restart />}
+                    {pages.map(({ to, title, line, plugin }) =>
+                      plugin ? (
+                        <Row
+                          key={to}
+                          to={to}
+                          media={<PluginIcon plugin={plugin} />}
+                          title={title}
+                          line={statusLine(plugin)}
+                          end={withProblem(plugin, onOff(plugin))}
+                        />
+                      ) : (
+                        <Row key={to} to={to} title={title} line={line} />
+                      )
+                    )}
                   </Card>
                 </Section>
               ))}
+              <Restart />
             </>
           )}
         </SettingsSearch>
@@ -70,21 +83,24 @@ function Who() {
   )
 }
 
+/** The last thing on the page, under however many plugins there are. */
 function Restart() {
   const { ask } = useRestart()
   const canRestart = useCanRestart()
   const isInstalling = useIsInstalling()
   if (!canRestart) return null
   return (
-    <SoughtRow id={RESTART}>
-      <Row
-        title="Restart Signal K"
-        end={
-          <Button size="sm" variant="secondary" disabled={isInstalling} onClick={ask}>
-            Restart
-          </Button>
-        }
-      />
-    </SoughtRow>
+    <Card className="mt-6">
+      <SoughtRow id={RESTART}>
+        <Row
+          title="Restart Signal K"
+          end={
+            <Button size="sm" variant="secondary" disabled={isInstalling} onClick={ask}>
+              Restart
+            </Button>
+          }
+        />
+      </SoughtRow>
+    </Card>
   )
 }
