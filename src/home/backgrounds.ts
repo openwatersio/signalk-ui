@@ -407,17 +407,12 @@ const ShownBackground = createContext<Shown | undefined>(undefined)
 export const BackgroundProvider = ShownBackground.Provider
 export const useShownBackground = () => useContext(ShownBackground)
 
-/** Whether the background someone chose, or the boat's default, still has to come. */
-const isChoiceUnknown = ({ background: { own, isBoatKnown } }: ReturnType<typeof useLayout>) => !own && !isBoatKnown
-
-/** Whether there is likely to be a photo that can't be told yet, since the list of them or the choice hasn't come. */
+/** Whether there is likely to be a photo that can't be told yet, since the list of them hasn't come. A dashboard waits for the choice itself. */
 export function useIsPhotoComing(): boolean {
   const look = useLook()
-  const layout = useLayout()
-  const photos = useList()
-  const { own, boat } = layout.background
-  if (isInPhoneApp() || look === 'night' || layout.error || (own ?? boat)?.kind === 'none') return false
-  return photos.isPending || (!!photos.data?.length && isChoiceUnknown(layout))
+  const { own, boat } = useLayout().background
+  const { isPending } = useList()
+  return isPending && !isInPhoneApp() && look !== 'night' && (own ?? boat)?.kind !== 'none'
 }
 
 /** The photo behind every page, or none in the Night look, where a picture would cost night vision. */
@@ -447,7 +442,7 @@ export function useBackground(isShown: boolean): Shown | undefined {
     refetchInterval: TEN_MINUTES
   }).data
   // Without the saved choice, a photo could be one this person turned off.
-  const isUnknown = layout.isPending || !!layout.error || isChoiceUnknown(layout)
+  const isUnknown = layout.isPending || !!layout.error || !(layout.background.own || layout.background.isBoatKnown)
   if (!isShown || look === 'night' || !photos?.length || isUnknown) return undefined
   const isOffline = lastFailed > 0 && now - lastFailed < RETRY_MS
   const conditions: Record<string, string | undefined> = conditionsFor(known ?? {}, now)
