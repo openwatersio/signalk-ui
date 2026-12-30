@@ -63,6 +63,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,7 +80,7 @@ import kotlin.time.Duration.Companion.seconds
 val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
 
 /** Where the system or the camera covers the screen. */
-private val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+internal val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
 /** A page with a large title that shrinks as it scrolls, or a small one where there is little height. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -217,6 +219,7 @@ fun Footer(text: String) = Text(
  * @param end what someone touches or looks for at its end, which stays there.
  * @param isAction whether touching it does something at once, on a page where the rows beside it are choices.
  * @param isSelected for one of several to choose from, whether it is the one chosen.
+ * @param isOn for a switch, whether it is on.
  */
 @Composable
 fun Row(
@@ -232,6 +235,7 @@ fun Row(
     stacks: Boolean = false,
     isSelected: Boolean? = null,
     isAction: Boolean = false,
+    isOn: Boolean? = null,
 ) {
     val isStacked = value != null && (stacks || end != null || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
@@ -239,10 +243,15 @@ fun Row(
     val shapes = ListItemDefaults.segmentedShapes(index, count)
     val headline: @Composable () -> Unit = { Text(title, color = if (isAction) MaterialTheme.colorScheme.primary else Color.Unspecified) }
     val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    val states = when {
+        isSelected != null -> Modifier.semantics { role = Role.RadioButton; selected = isSelected }
+        isOn != null -> Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(isOn) }
+        else -> Modifier
+    }
     if (onClick == null) SegmentedListItem(
         shapes, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     ) else SegmentedListItem(
-        onClick, shapes, if (isSelected == null) Modifier else Modifier.semantics { role = Role.RadioButton; selected = isSelected }, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
+        onClick, shapes, states, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     )
 }
 

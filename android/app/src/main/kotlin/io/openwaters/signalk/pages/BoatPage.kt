@@ -83,7 +83,13 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         }
         if (state.access?.isAdmin == true) when (home.hasWebUI) {
             true -> settings(session, state, home.serverVersion, house, onOpen)
-            false -> single { Row("Standard admin UI", onClick = { onOpen(Screen.StandardAdmin) }) }
+            false -> {
+                // The pages the app draws itself need nothing installed on the boat.
+                val drawn = BoatSettings.groups(isSecure = state.access?.isOpen != true, home.serverVersion).flatMap { it.pages }
+                    .map { it.title to settingsScreen(it.address) }.filter { (_, screen) -> screen is Screen.Form }
+                val rows = drawn + ("Standard admin UI" to Screen.StandardAdmin)
+                group(rows) { (title, screen), index -> Row(title, index, rows.size, { onOpen(screen) }) }
+            }
             null -> Unit
         }
     }
@@ -110,7 +116,7 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
         val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
         val rows = first + settings.pages
         group(rows, settings.title) { page, index ->
-            val open = { onOpen(Screen.Web(page.address)) }
+            val open = { onOpen(settingsScreen(page.address)) }
             when (page) {
                 VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
                 RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)

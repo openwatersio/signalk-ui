@@ -22,7 +22,8 @@ public enum BoatSettings {
             Group(title: title, hasVersion: hasVersion, pages: pages.map { Page(title: $0, address: "/settings/\($1)") })
         }
         return [
-            group(nil, [("Boat", "boat"), ("GPS antennas", "antennas")]),
+            // The photos behind Home are kept for people, so there are none to choose without security.
+            group(nil, [("Boat", "boat"), ("GPS antennas", "antennas")] + (isSecure ? [("Home background", "background")] : [])),
             group("People and devices", (isSecure ? [("Users", "users"), ("Devices", "devices")] : []) + [("Security", "security")]),
             group(
                 "Data",

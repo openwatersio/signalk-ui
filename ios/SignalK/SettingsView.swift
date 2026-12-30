@@ -7,11 +7,13 @@ enum SettingsStep: Hashable {
     case boat, boats, units, appearance, alerts
     /// The boat's settings, on the boat.
     case web(WebApp)
+    /// A page of the boat's settings that is a file, by its name.
+    case form(String)
 
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .web: true
+        case .boat, .units, .web, .form: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -55,6 +57,7 @@ struct SettingsView: View {
                 case .appearance: AppearanceView()
                 case .alerts: AlertsView()
                 case .web(let app): WebAppView(app: app)
+                case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
                 }
             }
         }
@@ -107,7 +110,18 @@ private struct BoatView: View {
                 }
             }
             if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
-                if hasWebUI { settings } else { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) }
+                if hasWebUI {
+                    settings
+                } else {
+                    Section {
+                        // The pages the app draws itself need nothing installed on the boat.
+                        let groups = BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion)
+                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil }, id: \.address) { page in
+                            row(page.address) { Text(page.title) }
+                        }
+                        NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin))
+                    }
+                }
             }
         }
         .navigationTitle(session.server.name)
@@ -138,7 +152,8 @@ private struct BoatView: View {
     }
 
     private func row(_ address: String, label: () -> some View) -> some View {
-        NavigationLink(value: SettingsStep.web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+        let form = SettingsFormPage.name(at: address).map(SettingsStep.form)
+        return NavigationLink(value: form ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
     }
 }
 

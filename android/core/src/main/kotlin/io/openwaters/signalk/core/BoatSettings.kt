@@ -5,7 +5,7 @@ object BoatSettings {
     /** @param hasVersion starts with Signal K's version and with restarting it. */
     data class Group(val title: String?, val pages: List<Page>, val hasVersion: Boolean = false)
 
-    /** A page the web UI has. The app opens it there. */
+    /** A page the web UI has. The app opens it there, unless it draws the page itself. */
     data class Page(val title: String, val address: String)
 
     /** Where the web UI has Signal K's version and its update. */
@@ -15,7 +15,11 @@ object BoatSettings {
     fun groups(isSecure: Boolean, version: String?): List<Group> {
         fun page(title: String, name: String) = Page(title, "/settings/$name")
         return listOf(
-            Group(null, listOf(page("Boat", "boat"), page("GPS antennas", "antennas"))),
+            Group(null, listOfNotNull(
+                page("Boat", "boat"), page("GPS antennas", "antennas"),
+                // The photos behind Home are kept for people, so there are none to choose without security.
+                page("Home background", "background").takeIf { isSecure },
+            )),
             Group("People and devices", listOfNotNull(
                 page("Users", "users").takeIf { isSecure }, page("Devices", "devices").takeIf { isSecure }, page("Security", "security"),
             )),

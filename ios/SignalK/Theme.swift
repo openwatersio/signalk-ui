@@ -110,10 +110,10 @@ extension View {
 
     /// Asks before something that can't be undone, or that others notice. At night a sheet of ours asks, because the system's has white text.
     func confirm(
-        _ title: String, isPresented: Binding<Bool>, message: String, action: String, role: ButtonRole? = .destructive,
-        perform: @escaping () -> Void
+        _ title: String, isPresented: Binding<Bool>, message: String = "", action: String, cancel: String = "Cancel",
+        role: ButtonRole? = .destructive, perform: @escaping () -> Void
     ) -> some View {
-        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, role: role, perform: perform))
+        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, cancel: cancel, role: role, perform: perform))
     }
 
     /// Says something that has to be read, in the same way.
@@ -127,9 +127,10 @@ private struct Confirm: ViewModifier {
     @Binding var isPresented: Bool
     let message: String
     var action: String?
+    var cancel = "Cancel"
     var role: ButtonRole?
     var perform: () -> Void = {}
-    private var close: String { action == nil ? "Close" : "Cancel" }
+    private var close: String { action == nil ? "Close" : cancel }
     @Environment(\.isNight) private var isNight
 
     func body(content: Content) -> some View {
@@ -137,11 +138,11 @@ private struct Confirm: ViewModifier {
             .alert(title, isPresented: Binding { isPresented && !isNight } set: { isPresented = $0 }) {
                 if let action { Button(action, role: role, action: perform) }
                 Button(close, role: .cancel) {}
-            } message: { Text(message) }
+            } message: { if !message.isEmpty { Text(message) } }
             .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
                 VStack(spacing: 16) {
                     Text(title).font(.headline)
-                    Text(message).font(.subheadline).foregroundStyle(.secondary)
+                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary) }
                     if let action {
                         Button(action, role: role) {
                             isPresented = false

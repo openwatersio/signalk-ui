@@ -45,6 +45,9 @@ sealed class Screen(val address: String) {
     /** A page of the web UI, by its address there, for what the app has no page of its own for. */
     data class Web(val page: String) : Screen("web $page")
 
+    /** A page of the boat's settings that is a file, by its name. */
+    data class Form(val name: String) : Screen("form $name")
+
     /** Whether it is a page from the boat. */
     val isWeb get() = this is App || this is Web || this == StandardAdmin || this == Help
 
@@ -52,7 +55,7 @@ sealed class Screen(val address: String) {
     val isApp get() = isWeb && this !is Web
 
     /** Whether the main menu makes room for it. */
-    val isFullScreen get() = isApp || this == AddServer || this == Join(Joining.ADDED)
+    val isFullScreen get() = isApp || this is Form || this == AddServer || this == Join(Joining.ADDED)
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -61,6 +64,7 @@ sealed class Screen(val address: String) {
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
             "notice" -> Notice(address.substringAfter(' '))
+            "form" -> Form(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
             else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, StandardAdmin, Help).first { it.address == address }

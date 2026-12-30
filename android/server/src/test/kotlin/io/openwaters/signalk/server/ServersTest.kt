@@ -6,6 +6,7 @@ import io.openwaters.signalk.core.Attention
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Permission
+import io.openwaters.signalk.core.SettingsFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +20,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import okhttp3.tls.HeldCertificate
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import mockwebserver3.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -366,6 +369,34 @@ class ServersTest {
         val back = session.untilHouse { it.restart == null }
         assertNull(back.waitingForRestart)
         looking.cancel()
+    }
+
+    @Test fun aSavedPageOfSettingsWaitsForARestart() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val file = SettingsFile.all.getValue("timeouts")
+        boat.instead[file.load] = { boat.json("""{"staleness":{},"port":3000}""") }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        val answer = session.load(file)
+        boat.instead.remove(file.load)
+        val values = JsonObject(mapOf("useDefaultTimeouts" to JsonPrimitive(false)))
+        session.save(file.body(values, answer), file, file.restart(values, answer))
+        assertEquals("""PUT /skServer/settings {"options":{},"staleness":{"useDefaultTimeouts":false}}""", boat.answers.single())
+        assertEquals("Wind and Data timeouts", session.housekeeping.value.waitingForRestart)
+        // Saving it again names it once.
+        session.save(file.body(values, answer), file, "Data timeouts")
+        assertEquals("Wind and Data timeouts", session.housekeeping.value.waitingForRestart)
+        assertNull(session.housekeeping.value.housekeeping.restarted().waitingForRestart)
+        looking.cancel()
+    }
+
+    @Test fun aPageFromSomethingOnTheWayIsNoSettings() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val file = SettingsFile.all.getValue("boat")
+        boat.instead[file.load] = { MockResponse(200, body = "<html>Sign in to the marina</html>") }
+        val session = add(boat.url).signedIn()
+        assertEquals("Can’t reach Signal K.", runCatching { session.load(file) }.exceptionOrNull()?.message)
     }
 
     @Test fun saysWhyItCouldNotRestart() = runBlocking<Unit> {

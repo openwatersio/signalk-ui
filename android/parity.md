@@ -21,9 +21,11 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | Address | Page | State |
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings, whose pages open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
-| `settings/boat` | The boat | Behind |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The other pages open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first |
 | `settings/antennas` | Antennas | Behind |
+| `settings/background` | Home background | Behind |
+| `settings/photos` | Photos | Behind |
 | `settings/users` | Users | Behind |
 | `settings/users/new` | A new user | Behind |
 | `settings/users/:id` | One user | Behind |
@@ -37,7 +39,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/data-logs` | Data logs | Behind |
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Behind |
-| `settings/timeouts` | Timeouts | Behind |
+| `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
 | `settings/connections` | Connections | Behind |
 | `settings/connections/new` | A new connection | Behind |
 | `settings/connections/:id` | One connection | Behind |
@@ -80,7 +82,7 @@ Built last, after the web's own redesign.
 | A demo boat to look at, saved on a new install and offered wherever a boat is added | Different on purpose. A browser is already at a boat |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on. The most urgent keeps the sound. One that nobody answers gets louder. One stopped on the phone stays stopped there until its priority rises |
-| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Different on purpose. They are rows in Notifications and count on its badge. The restart is the first of them, where the web has a bar on every page. It waits only for what Signal K says has changed, so a setting changed in a browser asks for it only there. None pops up or reaches a locked phone |
+| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Different on purpose. They are rows in Notifications and count on its badge. The restart is the first of them, where the web has a bar on every page. It waits for what Signal K says has changed and for settings saved in the app, so a setting changed in a browser asks for it only there. None pops up or reaches a locked phone |
 | A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the page it's about shows it |
 | Pausing Data to read a value | Behind |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |
