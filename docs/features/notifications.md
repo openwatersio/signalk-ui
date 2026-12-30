@@ -91,7 +91,6 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. A notification leaves the list when it ends.
-- The phone apps have no Clear yet.
 - With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
 - With a dialog open, the bar can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.
