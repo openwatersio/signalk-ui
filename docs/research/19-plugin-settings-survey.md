@@ -26,7 +26,7 @@ Nothing else was found:
 
 The survey read each schema from source. [The plugin report](../../scripts/plugin-report/README.md) gets them the sure way: it loads the same 100 plugins, at the same versions, in a Signal K server on a CI runner and asks the server for each schema.
 
-In [a run on 2026-12-30](RUNURL):
+In [a run on 2026-12-30](https://github.com/openwatersio/signalk-ui/actions/runs/52864765493):
 
 - All 100 installed and loaded without their install scripts.
 - The same 15 have no settings.
