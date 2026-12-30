@@ -75,5 +75,5 @@ It runs on a released server as it is. The fifth principle is where the server m
 
 ## Open questions
 
-- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#from-a-plugin) has the ways there are.
+- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#from-a-plugin) has the ways there are, and the [UI host draft](specs/ui-host.md) proposes one.
 - How a plugin adds to a map. Signal K's resources already carry routes, waypoints, notes and charts from plugins to chart apps, which is a place to start.

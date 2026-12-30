@@ -465,7 +465,7 @@ A plugin ships its definitions as data, with any drawings they use, and the host
 - **A definition that breaks the format isn't offered,** and its plugin's page says why.
 - **Another Signal K app can draw the same definitions.** Nothing a plugin provides should need this UI.
 
-Where a plugin declares its widgets is not settled. These are the ways there are:
+Where a plugin declares its widgets is not settled. The [UI host draft](ui-host.md#widgets) proposes the last of these, with the definition as a property of the widget's entry. These are the ways there are:
 
 | Way | For | Against |
 | --- | --- | --- |

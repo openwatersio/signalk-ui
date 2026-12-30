@@ -309,7 +309,7 @@ A plugin can attach to notifications of a kind:
 - **Actions.** Freeboard-SK's Next point and Stop on arrival, End MOB, Locate.
 - **A place to open.** "Show on chart" on an anchor alarm opens Freeboard-SK there, and a marker on the chart can open the notification.
 
-How a plugin declares these is open. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
+How a plugin declares these is open. The [UI host draft](ui-host.md#notifications) proposes a way. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
 
 ### What it has to match
 
