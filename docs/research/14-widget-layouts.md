@@ -1,8 +1,8 @@
 # Layouts for composing a widget
 
-Research and a proposal for how a widget is put together from parts, for the format in [widgets.md](../specs/widgets.md). It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
+Research and a design for how a widget is put together from parts, for the format in [widgets.md](../specs/widgets.md). It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
 
-Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a proposal. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [12-widget-platforms.md](12-widget-platforms.md) and isn't repeated here.
+Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is the design that follows from the [decisions](#decisions). None of it is built, and [widgets.md](../specs/widgets.md) doesn't have it yet. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [12-widget-platforms.md](12-widget-platforms.md) and isn't repeated here.
 
 ## Summary
 
@@ -154,7 +154,7 @@ No host can load a definition from outside yet, so nobody has met this.
 - **A part finds its own slot** from what it is. `in` is for the few that could go in more than one, and most widgets never have it.
 - **The list keeps its one order.** First is most important. In `stacked` it is also the innermost.
 - **Changing a layout loses no value.** Where a slot can't draw a value as it is, the value is a number, which is what happens to a second gauge in a battery today.
-- **What can't go in a slot isn't squeezed in.** `stacked` has no slot for a widget, a group, a control, a graph or a drawing. What a host does with one there is an [open question](#open-questions).
+- **What can't go in a slot isn't squeezed in.** `stacked` has no slot for a widget, a group, a control, a graph or a drawing. The check for authors refuses one there. A host that meets one leaves it out and says so.
 
 ### What nests in what
 
@@ -237,7 +237,7 @@ This is all of it. Everything else in the examples exists in the spec.
 | `pointer` | `reference` | `bow` or `north`: what the angle is measured from. Required |
 | `pointer` | `points` | `in` for where something comes from, such as wind, and `out` for where it goes, such as a course or a current. Left out, it is `out` |
 
-`"layout": "equal"` would take the place of `"equal": true`, which no host has built. A widget then has one way to say how it is arranged.
+`"layout": "equal"` takes the place of the spec's `"equal": true`, which no host has built. A widget then has one way to say how it is arranged.
 
 ### The slots
 
@@ -568,7 +568,7 @@ Changing the arrangement later keeps the parts. What is saved is the same defini
 
 ### From a plugin
 
-A plugin ships the same JSON, whichever way its definitions reach the host. The proposal needs nothing from that decision: no code, no file beside the definition, and nothing that depends on the host asking the plugin. Fields filled by a plugin's [`content`](../specs/widgets.md#content-from-a-plugin) work in any slot. A `compass` and a `pointer` take a plain `value` in radians there.
+A plugin ships the same JSON, whichever way its definitions reach the host. The design needs nothing from that decision: no code, no file beside the definition, and nothing that depends on the host asking the plugin. Fields filled by a plugin's [`content`](../specs/widgets.md#content-from-a-plugin) work in any slot. A `compass` and a `pointer` take a plain `value` in radians there.
 
 ## 8. What each host builds
 
@@ -641,7 +641,7 @@ They check places, angles and shares, and not how a mark looks.
 - **`layout` and `in` need no new version.** They are fixed names and can't be bound to a value, which is what the spec's rule is about. The schema already says that a host passes over a property it doesn't know, and the list alone still makes a sensible widget.
 - **A part that is a widget or a group does.** A host that expects a `show` in every field has nothing to draw for one.
 - **So do `compass` and `pointer`, by the rule as it is written:** "A new `show` or a new property that can be bound raises the version."
-- **Proposed: keep `"widgets": 1` until a host first accepts a definition from outside.** No plugin or person can hand a host a definition today, so nobody has written one against version 1. The schema already describes less than the spec, and the graph is joining version 1 the same way. From the first definition that comes from outside, the rule holds and the next new `show` makes it 2.
+- **Decided: `"widgets": 1` stays until a host first accepts a definition from outside.** No plugin or person can hand a host a definition today, so nobody has written one against version 1. The schema already describes less than the spec, and the graph is joining version 1 the same way. From the first definition that comes from outside, the rule holds and the next new `show` makes it 2.
 - **What a host must do has to be right before then.** The three hosts differ today, as the table in [section 1](#1-what-exists-here) says. This is the rule to give them:
 
   | The host meets | It |
@@ -689,22 +689,19 @@ Steps 6, 7 and 8 don't depend on each other, and steps 7 to 10 don't need the co
 - **North at the top,** as something a person sets.
 - **A layout for power flow,** with a slot each for sources, battery and loads.
 
-## Open questions
+## Decisions
 
-**Decided:**
-
-- Values, widgets and groups nest, in named layouts from a closed list, and a dashboard is the outermost one, with `grid`.
-- In a tile, only `equal` holds widgets and groups at first. A layout where one part leads comes [later](#later).
-
-| Question | Recommended |
+| Question | Decided |
 | --- | --- |
-| Does an author or a person say that `equal` is a row or a column? | No. The host picks from the shape of the tile. The cost is that nobody can insist on a row |
-| Is a group one tile, or a set of separate tiles that move together? | One tile with one frame |
-| Is a compass a ring that other fields go around, or one instrument with parts turned on? | A ring, with each arrow a field of its own. Then the compass is the first widget built this way, and the wind instrument is the same file with other fields |
-| In a stack, does one list order mean both "nearest the center" and "most important"? | Yes, with `main` for the exception. The cost is that Victron's order, battery outermost, needs `main` on the battery to keep it at small sizes |
-| Does `"layout": "equal"` replace the spec's `"equal": true`? | Yes. Nothing is built on the old one |
+| How is a widget put together from parts? | Values, widgets and groups nest, in named layouts from a closed list. A dashboard is the outermost one, with `grid` |
+| Which layouts in a tile hold widgets and groups at first? | Only `equal`. One where a part leads comes [later](#later) |
+| Can someone say that `equal` is a row or a column? | No. The host picks from the shape of the tile |
+| Is a group one tile, or separate tiles that move together? | One tile with one frame |
+| Is a compass a ring that other fields go around, or one instrument with parts turned on? | A ring, with each arrow a field of its own. The compass is the first widget built this way, and a wind instrument is the same file with other fields |
+| In a stack, does one list order mean both "nearest the center" and "most important"? | Yes, with `main` for the exception. Victron's order, battery outermost, needs `main` on the battery to keep it at small sizes |
+| Does `"layout": "equal"` replace the spec's `"equal": true`? | Yes |
 | Does version 1 stay open until the first definition from a plugin or a person? | Yes, and it closes on that day |
-| Is a compass always heading up at first? | Yes. Wind and rudder are read from the bow, and north up can be added as a person's setting |
+| Is a compass always heading up at first? | Yes. North up can be added as a person's setting |
 | What happens to a control, a graph or a drawing in a layout with no slot for it, such as a switch in `stacked`? | The check for authors refuses it. A host that meets one leaves the field out and says so, as it does with a `show` it doesn't know |
 
 ## 12. Not verified
