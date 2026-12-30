@@ -659,10 +659,11 @@ public final class Session: Identifiable {
         // It has ended, which is what was asked for.
         if now["value"]?["state"]?.string == "normal" { return }
         let status = now["value"]?["status"]
-        // The boat can have said so while that answer was on its way.
-        let shown = notifications.first { $0.serverID == id }
+        // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
+        // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
+        let heard = raised.ordered.first { $0.serverID == id }
         guard status?["acknowledged"]?.bool == true, status?["acknowledgedAt"]?.string == notification.acknowledgedAt,
-            shown?.acknowledgedAt == notification.acknowledgedAt
+            heard?.canClear == true, heard?.acknowledgedAt == notification.acknowledgedAt
         else { throw ServerError(status: 400, message: "It has changed since it was acknowledged") }
         _ = try await boat.data(path, method: "DELETE")
     }
@@ -670,7 +671,7 @@ public final class Session: Identifiable {
     /// Those someone here can clear: acknowledged, and Signal K allows it.
     public var clearable: [BoatNotification] { notifications.filter { answers(to: $0).contains(.clear) } }
 
-    /// Clears each of them, and tells why for each it couldn't. The server can only be asked for one at a time.
+    /// Clears each of them, and tells why for each it couldn't. The server has no way to ask for all at once.
     public func clear(_ all: [BoatNotification]) async -> [any Error] {
         let tasks = all.map { notification in
             Task { () -> (any Error)? in

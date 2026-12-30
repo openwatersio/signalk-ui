@@ -691,16 +691,17 @@ class Session(
             // It has ended, which is what was asked for.
             if (now["state"].string == "normal") return@async
             val status = now["status"]
-            // The boat can have said so while that answer was on its way.
-            val shown = state.value.notifications.ordered.find { it.id == id }
+            // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
+            // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
+            val heardNow = heard.ordered.find { it.id == id }
             val isSame = status["acknowledged"].bool == true && status["acknowledgedAt"].string == notification.acknowledgedAt &&
-                shown?.acknowledgedAt == notification.acknowledgedAt
+                heardNow?.canClear == true && heardNow.acknowledgedAt == notification.acknowledgedAt
             if (!isSame) throw ServerError(400, "It has changed since it was acknowledged")
             http.ask(path, method = "DELETE")
         }.await()
     }
 
-    /** Clears each of them, and tells why for each it couldn't. The server can only be asked for one at a time. */
+    /** Clears each of them, and tells why for each it couldn't. The server has no way to ask for all at once. */
     suspend fun clear(all: List<BoatNotification>): List<IOException> = coroutineScope {
         all.map { one ->
             async {

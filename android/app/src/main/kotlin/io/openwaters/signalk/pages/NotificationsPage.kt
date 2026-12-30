@@ -103,7 +103,7 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
                     val notification = entry.notification
                     val answering = rememberAnswering(session)
                     val answers = state.answersTo(notification)
-                    Answerable(answers, { answering.send(notification, it) }, { answering.give(notification, Answer.CLEAR) }) {
+                    Answerable(notification, answers, { answering.send(notification, it) }, { answering.give(notification, Answer.CLEAR) }) {
                         Row(
                             state.titleOf(notification), index, entries.size, { onOpen(Screen.Alarm(notification.key)) },
                             leading = { LevelIcon(notification.level, notification.isAcknowledged) },

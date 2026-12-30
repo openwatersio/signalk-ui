@@ -1,5 +1,6 @@
 package io.openwaters.signalk.pages
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
@@ -8,6 +9,8 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -207,16 +213,25 @@ class SwipeAction(val label: String, val icon: Int, val isMain: Boolean, val onC
  * meant for something else.
  */
 @Composable
-fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, onClear: suspend () -> Unit, row: @Composable () -> Unit) = Swipeable(
-    answers.map { SwipeAction(it.label, it.icon, isMain = it == Answer.ACKNOWLEDGE) { onAnswer(it) } },
-    onWhole = onClear.takeIf { answers == listOf(Answer.CLEAR) },
-    row = row,
-)
+fun Answerable(
+    notification: BoatNotification, answers: List<Answer>, onAnswer: (Answer) -> Unit, onClear: suspend () -> Unit, row: @Composable () -> Unit,
+) {
+    val isCleared = answers == listOf(Answer.CLEAR)
+    // A swipe is for the one it began on. Another at the same path, or the same one acknowledged again, starts closed.
+    key(notification.id, notification.acknowledgedAt, isCleared) {
+        Swipeable(
+            answers.map { SwipeAction(it.label, it.icon, isMain = it == Answer.ACKNOWLEDGE) { onAnswer(it) } },
+            onWhole = onClear.takeIf { isCleared },
+            row = row,
+        )
+    }
+}
 
 /**
  * A row with something to do about it behind a swipe, which only shows the buttons. The row stays whole beside them.
  *
- * @param onWhole what a swipe past half the row does when the finger lifts. The row stays aside until it is done.
+ * @param onWhole what a swipe does that ends past half the row with the one finger lifted. The row stays aside until it is done.
+ * Where the buttons go under the words, a swipe only shows them.
  */
 @Composable
 fun Swipeable(actions: List<SwipeAction>, onWhole: (suspend () -> Unit)? = null, row: @Composable () -> Unit) {
@@ -235,21 +250,61 @@ fun Swipeable(actions: List<SwipeAction>, onWhole: (suspend () -> Unit)? = null,
         state.updateAnchors(DraggableAnchors {
             Side.CLOSED at 0f
             Side.OPEN at with(density) { -room.toPx() }
-            if (onWhole != null && whole != Dp.Unspecified) Side.WHOLE at with(density) { -whole.toPx() }
+            if (onWhole != null && whole != Dp.Unspecified && !isUnder) Side.WHOLE at with(density) { -whole.toPx() }
         })
     }
+    // The system can take a touch away, and a second finger makes it something else. Neither is a swipe that was finished.
+    val finger = remember { object { var isLifted = false; var isMeant = false } }
     val whenWhole by rememberUpdatedState(onWhole)
     LaunchedEffect(state.settledValue) {
         if (state.settledValue != Side.WHOLE) return@LaunchedEffect
-        whenWhole?.invoke()
+        val isMeant = finger.isMeant
+        finger.isMeant = false
+        if (isMeant) whenWhole?.invoke()
         state.animateTo(Side.CLOSED)
     }
-    // How fast the finger went doesn't count towards the whole of it, only how far.
     val settle = AnchoredDraggableDefaults.flingBehavior(state)
-    val byPlace = remember(settle) {
+    val fast = with(density) { FAST.toPx() }
+    val byPlace = remember(settle, fast) {
         object : TargetedFlingBehavior {
-            override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit) =
-                with(settle) { performFling(0f, onRemainingDistanceUpdated) }
+            override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
+                val anchors = state.anchors
+                if (!anchors.hasPositionFor(Side.WHOLE)) return with(settle) { performFling(initialVelocity, onRemainingDistanceUpdated) }
+                val from = state.requireOffset()
+                val open = anchors.positionOf(Side.OPEN)
+                val all = anchors.positionOf(Side.WHOLE)
+                // How fast the finger went doesn't count towards the whole of it, only how far.
+                finger.isMeant = finger.isLifted && from <= all / 2
+                val to = when {
+                    finger.isMeant -> all
+                    initialVelocity <= -fast -> open
+                    initialVelocity >= fast -> 0f
+                    else -> if (from <= open / 2) open else 0f
+                }
+                var last = from
+                animate(from, to) { value, _ ->
+                    scrollBy(value - last)
+                    last = value
+                    onRemainingDistanceUpdated(to - value)
+                }
+                return 0f
+            }
+        }
+    }
+    val lifts = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            finger.isLifted = false
+            finger.isMeant = false
+            var isAlone = true
+            var isTaken: Boolean
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1) isAlone = false
+                // A touch that is taken away ends as one that something else already used.
+                isTaken = event.changes.any { it.isConsumed }
+            } while (event.changes.any { it.pressed })
+            finger.isLifted = isAlone && !isTaken
         }
     }
     // Answered somewhere else, it has nothing to show any more.
@@ -260,7 +315,8 @@ fun Swipeable(actions: List<SwipeAction>, onWhole: (suspend () -> Unit)? = null,
     }
     val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        if (actions.isEmpty()) Modifier else Modifier.onSizeChanged { whole = with(density) { it.width.toDp() } }.anchoredDraggable(state, isMirrored, Orientation.Horizontal, flingBehavior = if (onWhole == null) settle else byPlace)
+        if (actions.isEmpty()) Modifier else Modifier.onSizeChanged { whole = with(density) { it.width.toDp() } }.then(if (onWhole == null) Modifier else lifts)
+            .anchoredDraggable(state, isMirrored, Orientation.Horizontal, flingBehavior = if (onWhole == null) settle else byPlace)
             .semantics(mergeDescendants = true) { customActions = actions.map { CustomAccessibilityAction(it.label) { choose(it); true } } },
     ) {
         val moved = state.offset.takeIf { !it.isNaN() } ?: 0f
@@ -305,3 +361,4 @@ private val NARROW_BUTTON = 96.dp
 private val BUTTON_GAP = 4.dp
 private val LEAST_WORDS = 140.dp
 private val TOUCH_HEIGHT = 48.dp
+private val FAST = 125.dp

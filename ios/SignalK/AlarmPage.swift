@@ -113,6 +113,7 @@ struct AlarmPage: View {
                             takesClear = true
                         } catch {}
                     }
+                    .onDisappear { takesClear = false }
                 } else {
                     acknowledge.hidden()
                 }
