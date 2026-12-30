@@ -152,8 +152,9 @@ fun ListPage(
     title: String,
     onBack: (() -> Unit)? = null,
     floatingButton: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
-) = Page({ Text(title) }, onBack, floatingButton = floatingButton) { inside ->
+) = Page({ Text(title) }, onBack, floatingButton, actions) { inside ->
     val direction = LocalLayoutDirection.current
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),

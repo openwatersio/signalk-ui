@@ -223,7 +223,7 @@ data class HomeState(
 class Session(
     saved: SavedServer,
     private val clients: Clients,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     private val onSave: () -> Unit,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -246,8 +246,15 @@ class Session(
     /** Follows what Signal K itself needs while anyone collects it, for an admin. What it last said stays after that. */
     val housekeeping: StateFlow<HousekeepingState> = _housekeeping.asStateFlow()
 
+    internal val connectionsNow = MutableStateFlow(ConnectionsState())
+    /** How instruments reach Signal K, for an admin. Read once something shows it. */
+    val connections: StateFlow<ConnectionsState> = connectionsNow.asStateFlow()
+    /** Count the times each was asked for, since only the last answer is current. */
+    internal var connectionReads = 0
+    internal var sourceNameReads = 0
+
     /** Everything below is only touched here, one step at a time. */
-    private val line = dispatcher.limitedParallelism(1)
+    internal val line = dispatcher.limitedParallelism(1)
     private var running: Job? = null
     @Volatile private var isWanted = false
     private var stream: Stream? = null
@@ -404,7 +411,10 @@ class Session(
                 launch { loadHome(http, login) }
                 launch { readName(http) }
                 launch { readUnits(http) }
-                if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else _housekeeping.value = HousekeepingState()
+                if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else {
+                    _housekeeping.value = HousekeepingState()
+                    connectionsNow.value = ConnectionsState()
+                }
                 launch {
                     while (true) {
                         readRequestsNow(http)
@@ -732,9 +742,9 @@ class Session(
 
     private fun hasEnded() = ServerError(404, "It has ended, or was answered somewhere else.")
 
-    private fun isStill(before: Int, http: Http) = era == before && state.value.url == http.url
+    internal fun isStill(before: Int, http: Http) = era == before && state.value.url == http.url
 
-    private fun checkStill(before: Int, http: Http) {
+    internal fun checkStill(before: Int, http: Http) {
         if (!isStill(before, http)) throw IOException("The connection has changed.")
     }
 
@@ -743,7 +753,7 @@ class Session(
         scope.launch(line) { state.value.url?.let { readRequestsNow(http(it)) } }
     }
 
-    private fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
+    internal fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
 
     /** The server announces an answer a moment before it takes the request off its list. */
     private fun readRequestsSoon() {
@@ -774,7 +784,7 @@ class Session(
         }
     }
 
-    private fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+    internal fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     private suspend fun readName(http: Http) {
         val name = try {
@@ -987,6 +997,7 @@ class Session(
             }
             for (message in stream.messages) {
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
+                else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
                     keepHouse { it.hear(message) }
@@ -1233,7 +1244,8 @@ class Session(
     }
 
     /** Counts the times that who is let in here changed. An answer to a request made before the last one is too late. */
-    @Volatile private var era = 0
+    @Volatile internal var era = 0
+        private set
 
     private fun signedIn(token: String, user: String, url: String) {
         era++
@@ -1262,6 +1274,9 @@ class Session(
         waitingForReturn?.cancel()
         dismissalReads++
         _housekeeping.value = HousekeepingState()
+        connectionReads++
+        sourceNameReads++
+        connectionsNow.value = ConnectionsState()
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
     }
 
