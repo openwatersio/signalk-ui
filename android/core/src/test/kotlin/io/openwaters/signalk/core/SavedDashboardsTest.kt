@@ -2,8 +2,12 @@ package io.openwaters.signalk.core
 
 import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -15,21 +19,39 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class SavedDashboardsTest(private val name: String, private val case: JsonElement) {
     @Test fun `shows what a phone shows`() {
-        val installed = case["installed"].array.map { BoatApp(it.string!!, it.string!!, null, "/") }
-        val shown = Home.of(installed, case["own"], case["boat"]).items(null).map {
+        val webapps = JsonArray(case["installed"].array.map { JsonObject(mapOf("name" to it)) })
+        // What the web saved, where the case is about saving.
+        val own = case["saved"]?.let { JsonObject(mapOf("pages" to it)) } ?: case["own"]
+        val shown = Home.of(BoatApp.from(webapps), own, case["boat"]).items(null).map {
             when (it) {
                 is Home.Item.App -> mapOf("app" to it.id)
                 is Home.Item.Tile -> mapOf("widget" to it.id, "size" to it.size.run { "${columns}x$rows" })
             }
         }
-        assertEquals(name, case["expected"].array.map { thing -> thing.fields.mapValues { it.value.string } }, shown)
+        val expected = (case["phone"] ?: case["expected"]).array
+        assertEquals(name, expected.map { thing -> thing.fields.mapValues { it.value.string } }, shown)
     }
 
     companion object {
+        private val folder = File(System.getProperty("saved"))
+        private val lists = listOf("phone", "saves")
+
         @JvmStatic @Parameterized.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> {
-            val file = File(System.getProperty("saved"), "dashboards.json")
-            return Json.parseToJsonElement(file.readText())["phone"].array.map { arrayOf(it["name"].string!!, it) }
+            val file = Json.parseToJsonElement(File(folder, "dashboards.json").readText())
+            return lists.flatMap { list ->
+                file[list].array.also { check(it.isNotEmpty()) { "$list has no cases" } }.map { arrayOf(it["name"].string!!, it) }
+            }
+        }
+    }
+
+    /** A new file or list fails here until something runs it. */
+    class Whole {
+        @Test fun `every file and list is run`() {
+            assertEquals(listOf("dashboards.json"), folder.list()!!.sorted())
+            val file = Json.parseToJsonElement(File(folder, "dashboards.json").readText())
+            assertEquals(setOf("about") + lists, file.fields.keys)
+            assertTrue(file["about"] is JsonPrimitive)
         }
     }
 }

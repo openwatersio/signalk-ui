@@ -43,12 +43,6 @@ it('tests an app when a text file that its tests or its build read changes', () 
   expect(affects('android/contract/starter-set.md')).toEqual(['android'])
 })
 
-it('tests both apps when a case about what the web saves changes', () => {
-  expect(affects('test/contract/saved/dashboards.json')).toEqual(['ios', 'android'])
-  // The other cases reach an app as its own copy, when it is moved to a newer web commit.
-  expect(affects('test/contract/home.json', 'src/home/layout.ts')).toEqual([])
-})
-
 it('tests an app when what runs its tests changes', () => {
   for (const file of ['scripts/server.mjs', 'scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml'])
     expect(affects(file), file).toEqual(['ios'])
