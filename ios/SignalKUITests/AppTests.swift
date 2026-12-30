@@ -1567,7 +1567,10 @@ final class AppTests: XCTestCase {
         asking.httpBody = try JSONSerialization.data(withJSONObject: ["clientId": id, "description": tablet, "permissions": "readwrite"])
         _ = try await URLSession.shared.data(for: asking)
         picture("4 Someone asks", after: 3)
-        see(app.staticTexts["\(tablet) wants access"]).tap()
+        let asks = see(app.staticTexts["\(tablet) wants access"])
+        // One list, where each row says what it is.
+        for heading in ["Boat", "Access requests", "Signal K"] { XCTAssertFalse(app.staticTexts[heading].exists, "\(heading) is a heading") }
+        asks.tap()
         see(app.buttons["Approve"])
         see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
         picture("5 Request", after: 1)
