@@ -28,22 +28,26 @@ export function blurAcross(from: ArrayLike<number>, width: number, height: numbe
   return to
 }
 
-/** Draws a small blurred copy of a photo that has loaded, for the page to stretch over the screen. */
+/**
+ * Draws a small blurred copy of a photo that has loaded, for the page to stretch over the screen. False where it can't:
+ * a photo from another site, as on the demo, can be shown but not read.
+ */
 export function drawSoft(image: HTMLImageElement, canvas: HTMLCanvasElement) {
   const { naturalWidth, naturalHeight } = image
-  if (!naturalWidth || !naturalHeight) return
+  if (!naturalWidth || !naturalHeight) return false
   canvas.width = WIDTH
   canvas.height = Math.max(1, Math.round((WIDTH * naturalHeight) / naturalWidth))
   const { width, height } = canvas
   const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
-  if (!context) return
+  if (!context) return false
   context.imageSmoothingQuality = 'high'
   context.drawImage(image, 0, 0, width, height)
   try {
     const pixels = context.getImageData(0, 0, width, height)
     pixels.data.set(blurAcross(blurAcross(pixels.data, width, height), height, width))
     context.putImageData(pixels, 0, 0)
+    return true
   } catch {
-    // A photo from somewhere else can be drawn but not read. Stretched from this size, it is soft anyway.
+    return false
   }
 }

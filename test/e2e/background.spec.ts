@@ -101,6 +101,36 @@ test('one photo is behind every page, blurred where there are words to read', as
   await expect(backdrop(page)).toHaveCount(0)
 })
 
+test('the copy of a photo is blurred, and a photo that can’t be copied is blurred in CSS', async ({ page }) => {
+  await page.route(LIST, (route) => route.fulfill({ json: { photos: [{ id: 1, sky: 'clear', ...scene, ...credit }] } }))
+  // Black on the left and white on the right.
+  const body =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"><rect width="96" height="64"/><rect x="48" width="48" height="64" fill="#fff"/></svg>'
+  await page.route('**/signalk-ui/backgrounds/*.jpg', (route) => route.fulfill({ contentType: 'image/svg+xml', body }))
+  await page.goto('./#/settings')
+  const copy = backdrop(page).locator('+ canvas')
+  await expect(copy).toHaveCSS('opacity', '1')
+  const across = await copy.evaluate((canvas: HTMLCanvasElement) =>
+    [0, 44, 47, 48, 51, 95].map((x) => canvas.getContext('2d')!.getImageData(x, 32, 1, 1).data[0]!)
+  )
+  expect(across[0]).toBe(0)
+  expect(across[5]).toBe(255)
+  for (const [index, light] of across.slice(1, 5).entries()) expect(light).toBeGreaterThan(across[index]! + 10)
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
+
+  // The demo's photos come from another site, where a browser refuses this.
+  await page.addInitScript(() => {
+    CanvasRenderingContext2D.prototype.getImageData = () => {
+      throw new DOMException('The canvas has been tainted by cross-origin data.', 'SecurityError')
+    }
+  })
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-photo', 'soft')
+  await expect(backdrop(page)).toHaveCSS('filter', 'blur(32px)')
+  await expect(backdrop(page)).toHaveCSS('visibility', 'visible')
+  await expect(copy).toHaveCSS('opacity', '0')
+})
+
 test('a page that a phone app opens has no photo behind it', async ({ page }) => {
   // The apps mark the page once there is one to mark, and this can run before that.
   await page.addInitScript(() => {
