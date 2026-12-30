@@ -9,8 +9,9 @@ import { buildPlugins } from './model'
 const WATCH_MS = 5000
 
 /** Every plugin the server knows about, installed or not. Installed ones arrive first and don't need the internet. */
-export function usePlugins() {
-  const plugins = useQuery(queries.plugins)
+export function usePlugins({ kept = false } = {}) {
+  // `kept` goes by what the server last said about its plugins. This reader then asks only when it has said nothing yet.
+  const plugins = useQuery({ ...queries.plugins, ...(kept && { staleTime: Infinity }) })
   const webapps = useQuery(queries.webapps)
   const store = useQuery({
     ...queries.store,

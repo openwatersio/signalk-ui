@@ -25,6 +25,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 - **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page.
 - **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
+- **A list that grows goes after what stays the same.** On a page of groups, one whose length depends on the boat comes after the groups that are always the same few rows, so those stay where people learned to find them. The installed plugins are the last group on the boat's page in Settings, where a new boat already has a dozen. A single action that ends the page, such as Restart Signal K, stays last.
 - **Where people arrange things themselves, they decide the layout.** The app suggests a starting point and never a fixed arrangement. Nothing they didn't touch moves, except to make way, and no space is held for something that isn't there.
 
 ## Repeated things match
@@ -56,7 +57,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Courses, headings and bearings are whole degrees by default.** Someone who wants decimals sets them for the value or on one widget.
 - **A heading names what is under it, never what it isn't.** "Other", "More" or "Something else" says only that something came before. When no name fits, the group usually needs no heading: a form under a list of choices is plainly a form. Nor does a list whose rows each say what they are: in Notifications an alarm, a device asking for access and an update differ in their icons and words.
 - **On the first page of Settings each group has a heading, even with one row in it.** A group without one looks like part of the group above, and only the headings can be read at a glance. They are Server, Appearance, Preferences and Sound.
-- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there. Under "Restarting Signal K…" that is what to do if it takes too long, and until then nothing. What the page will do by itself, such as carry on afterwards, goes without saying.
+- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there. Under "Restarting Signal K…" that is what to do if it takes too long, and until then nothing. What the page will do by itself, such as carry on afterwards, goes without saying. A row whose line would only say its title again has no line, as with a plugin described by nothing but its name.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off, and the cut leaves the part that tells it from the ones beside it where that is known, such as the end of a tank's name: "Fresh wa… 2".
 
