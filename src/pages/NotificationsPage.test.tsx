@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { FailingPlugins } from '@/plugins/FailingPlugins'
+import { readNotification } from '@/notifications/model'
 import { connection } from '@/server/connection'
 import { queries } from '@/server/queries'
 import { plugin, store } from '@/test/samples'
@@ -138,4 +139,32 @@ it('says all is well when an error passes', async () => {
   expect(screen.getByText('Checking Tides')).toBeTruthy()
   await pass(65_000)
   expect(screen.getByText(ALL_WELL)).toBeTruthy()
+})
+
+it('lists every kind together, each with its icon and without headings', async () => {
+  const value = { state: 'warn', message: 'House battery is at 20%', method: [] }
+  connection.notifications = [readNotification('notifications.electrical.batteries.house', value)!]
+  const rows = () =>
+    within(screen.getByRole('list'))
+      .getAllByRole('listitem')
+      .map((row) => [
+        row.querySelector('.font-medium')?.textContent,
+        [...row.querySelector('svg')!.classList].find((name) => name.startsWith('lucide-'))
+      ])
+  const battery = ['House battery is at 20%', 'lucide-triangle-exclamation-point']
+  const update = ['Signal K has an update', 'lucide-circle-arrow-up']
+  try {
+    const has = await openWith(ERROR)
+    await has(queries.store, store({ storeAvailable: true, serverUpdate: '99.0.0' }))
+    await pass(65_000)
+    expect(rows()).toEqual([battery, ['Tides has a problem', 'lucide-puzzle'], update])
+
+    // With security on, what an admin dismissed isn't known here, so the plugin isn't listed.
+    await has(queries.accessRequests, [{ requestId: '1', accessIdentifier: 'galley' }])
+    await has(queries.login, { status: 'loggedIn', authenticationRequired: true, username: 'a', userLevel: 'admin' })
+    expect(rows()).toEqual([battery, ['galley wants access', 'lucide-monitor-smartphone'], update])
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Notifications'])
+  } finally {
+    connection.notifications = []
+  }
 })
