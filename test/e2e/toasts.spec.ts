@@ -870,6 +870,38 @@ test('an emergency lets a page ask about unsaved changes before it opens the val
   await expect(page).toHaveURL(/#\/data\/tanks/)
 })
 
+test('what took over the screen before the connection dropped doesn’t speak for what is there after', async ({
+  page
+}) => {
+  let drop = () => {}
+  let holds = false
+  let answer = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    const server = socket.connectToServer()
+    server.onMessage((message) => {
+      // What says that everything has been sent.
+      if (holds && String(message).includes('requestId')) answer = () => socket.send(message)
+      else socket.send(message)
+    })
+    drop = () => {
+      void socket.close()
+      void server.close()
+    }
+  })
+  await open(page)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(takeover(page)).toBeVisible()
+  holds = true
+  drop()
+  await says({ [FAST]: { ...DRAGGING, state: 'alarm' } })
+  const bar = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(bar).toContainText('Alarm')
+  await expect(takeover(page)).toHaveCount(0)
+  answer()
+  await expect(bar).toBeVisible()
+  await expect(takeover(page)).toHaveCount(0)
+})
+
 test('no shortcut opens anything behind an emergency', async ({ page }) => {
   await open(page, './#/')
   await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })

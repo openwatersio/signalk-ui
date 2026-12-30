@@ -11,7 +11,12 @@ import { useIsAskingToLeave } from '@/lib/unsaved'
 import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
 import { LEVEL_NAMES } from '@/data/meta'
-import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
+import {
+  useBoatNotifications,
+  useConnectionOpens,
+  useHasBoatNotifications,
+  useIsBoatUpToDate
+} from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { ServerError } from '@/server/http'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
@@ -21,7 +26,6 @@ import { CoveredContext } from './covered'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, FILLS, LevelIcon, Standing, useCanAnswer, useIsUnheard, useSends } from './parts'
-import { attentionFor } from './ladder'
 import { useAlarming, useReaching } from './sounder'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -39,6 +43,8 @@ interface Item extends Waiting {
   takesOver?: boolean
 }
 type ItemLists = Record<string, Item[] | undefined>
+
+const NOTHING: readonly string[] = []
 
 /** How long a bar that just came takes no touch, in milliseconds, since the finger was on its way to something else. */
 const BAR_WAITS = 700
@@ -112,8 +118,7 @@ function fromBoat(
     title: titleOf(n),
     to: dataPath(subjectOf(n)),
     notification: n,
-    // What sounds is a moment behind when a connection is back, and can still hold what this one was before.
-    takesOver: reaching.includes(n.key) && attentionFor(n, 0).makesSound
+    takesOver: reaching.includes(n.key)
   }
 }
 
@@ -148,7 +153,9 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const isInView = location.pathname === '/notifications' && !isCovered
   const now = useNow()
   const alarming = useAlarming()
-  const reaching = useReaching()
+  const reaches = useReaching()
+  // Until a connection that is back has caught up, what sounds goes by what each of them was before.
+  const reaching = useIsBoatUpToDate() ? reaches : NOTHING
   const onPage = isCovered ? [] : visible
   const lists: ItemLists = {
     boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onPage, alarming, reaching)) : undefined,
