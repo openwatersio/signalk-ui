@@ -163,7 +163,7 @@ A check on the outline. Each should have one obvious answer.
 ## Open questions
 
 1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
-2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are separate sections of one list today, with access requests between them, and [notifications.md](specs/notifications.md) proposes the rest.
+2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are in one list today, the boat's first, then access requests, then Signal K's own, and [notifications.md](specs/notifications.md) proposes the rest.
 3. **Is there a "status" widget**, and where does it live?
 4. **What do admins land on?** Home is the landing page for everyday users.
 5. **How do you move between the plugin list and one plugin?** The list has to be easy to get around and the settings pleasant to read.

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { FailingPlugins } from '@/plugins/FailingPlugins'
+import { readNotification } from '@/notifications/model'
 import { connection } from '@/server/connection'
 import { queries } from '@/server/queries'
 import { plugin, store } from '@/test/samples'
@@ -138,4 +139,21 @@ it('says all is well when an error passes', async () => {
   expect(screen.getByText('Checking Tides')).toBeTruthy()
   await pass(65_000)
   expect(screen.getByText(ALL_WELL)).toBeTruthy()
+})
+
+it('lists every kind together, without headings', async () => {
+  const value = { state: 'warn', message: 'House battery is at 20%', method: [] }
+  connection.notifications = [readNotification('notifications.electrical.batteries.house', value)!]
+  try {
+    await openWith(ERROR)
+    await pass(65_000)
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(rows.map((row) => row.querySelector('.font-medium')?.textContent)).toEqual([
+      'House battery is at 20%',
+      'Tides has a problem'
+    ])
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Notifications'])
+  } finally {
+    connection.notifications = []
+  }
 })
