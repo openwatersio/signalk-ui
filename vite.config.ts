@@ -91,11 +91,27 @@ export default defineConfig(({ command, mode }) => {
       }
     },
     test: {
-      include: ['{src,gallery}/**/*.test.{ts,tsx}', '{scripts,test,demo}/**/*.test.mjs'],
-      environment: 'jsdom',
-      setupFiles: ['src/test/setup.ts'],
-      // GitHub gives each step these files to write to. A test that runs what writes to them gives it files of its own.
-      env: { GITHUB_ENV: '', GITHUB_OUTPUT: '', GITHUB_PATH: '', GITHUB_STATE: '', GITHUB_STEP_SUMMARY: '' }
+      // Preparing a page takes longer than most tests, so only those that render get one. Another that needs it asks with
+      // `// @vitest-environment jsdom`.
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'components',
+            include: ['{src,gallery}/**/*.test.tsx'],
+            environment: 'jsdom',
+            setupFiles: ['src/test/setup.ts']
+          }
+        },
+        {
+          extends: true,
+          test: {
+            name: 'logic',
+            include: ['{src,gallery}/**/*.test.ts', '{scripts,test,demo}/**/*.test.mjs'],
+            environment: 'node'
+          }
+        }
+      ]
     }
   }
 })
