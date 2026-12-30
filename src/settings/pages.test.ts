@@ -97,12 +97,12 @@ it.each(['security off', 'security disabled'])('finds Security by “%s” while
   expect(find(query, { isSecure: false })).toEqual(['/settings/security'])
 })
 
-it('finds the Home background only when there are photos', () => {
+it('finds the background only when there are photos', () => {
   expect(find('background')).toContain('/settings?setting=background')
   expect(find('background', { hasPhotos: false })).not.toContain('/settings?setting=background')
 })
 
-it('finds the default for the Home background only when the boat can have one', () => {
+it('finds the default background only when the boat can have one', () => {
   expect(find('background')).toContain('/settings/background')
   expect(find('background', { isSecure: false })).not.toContain('/settings/background')
   expect(find('background', { hasPhotos: false })).not.toContain('/settings/background')
@@ -266,7 +266,7 @@ it.each([
 it('says only the page for a setting in a group that has no title', () => {
   const all = createSettingsSearch(settingsGroups(situation))('')
   // The server's own pages name every group they show a heading for.
-  expect(all.filter((f) => /·\s*[a-z]/.test(f.line))).toEqual([])
+  expect(all.filter((f) => /·\s*[a-z]/.test(f.line ?? ''))).toEqual([])
 })
 
 it('goes by a setting’s default while nothing is saved for it', () => {

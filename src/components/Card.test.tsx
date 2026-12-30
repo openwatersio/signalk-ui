@@ -22,3 +22,14 @@ it('keeps one chevron and the same link when an action comes and goes', () => {
   expect(chevrons()).toBe(1)
   expect(screen.getByRole('link')).toBe(link)
 })
+
+it('shows the chevron after a button of its own', () => {
+  render(
+    <MemoryRouter>
+      <Row title="NMEA 2000" to="/settings/connections/n2k" action={<button>Enabled</button>} />
+    </MemoryRouter>
+  )
+  const chevron = document.querySelector('.lucide-chevron-right')!
+  expect(chevrons()).toBe(1)
+  expect(screen.getByRole('button').compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

@@ -36,7 +36,7 @@ const subscribe = (listener: () => void) => {
 export const useMenuFolded = () => useSyncExternalStore(subscribe, () => isFolded)
 
 /** How far from the screen's edge a swipe is the browser's or the device's own, which goes back. */
-const EDGE_PX = 24
+export const EDGE_PX = 24
 const SWIPE_PX = 40
 
 /** Folds the menu with a finger going left on it, and opens it with one going right. */

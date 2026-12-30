@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
+import { CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
 import { useFailingPlugins } from '@/plugins/FailingPlugins'
 import type { Plugin } from '@/plugins/model'
 import { usePlugins } from '@/plugins/usePlugins'
@@ -78,18 +78,15 @@ export function useHousekeeping(): Housekeeping[] {
           title={<span className="whitespace-normal">{title}</span>}
           line={line}
           action={
-            <span className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Dismiss"
-                title="Dismiss"
-                onClick={() => failing.dismiss(failure)}
-              >
-                <X className="size-5" />
-              </Button>
-              <ChevronRight className="pointer-events-none size-5 flex-none text-muted-foreground/70" />
-            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Dismiss"
+              title="Dismiss"
+              onClick={() => failing.dismiss(failure)}
+            >
+              <X className="size-5" />
+            </Button>
           }
         />
       ),

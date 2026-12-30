@@ -471,6 +471,28 @@ test('Notifications: the list', async ({ page }) => {
   }
 })
 
+test('Notifications: clearing one', async ({ page }) => {
+  const api = '/signalk/v2/api/notifications'
+  await page.setViewportSize({ width: 1100, height: 400 })
+  await page.goto('./')
+  const raised = await page.request.post(api, {
+    data: {
+      state: 'alarm',
+      message: 'Collision danger: Nordic Star, closest in 9 minutes',
+      path: 'navigation.collision'
+    }
+  })
+  const { id } = (await raised.json()) as { id: string }
+  try {
+    expect((await page.request.post(`${api}/${id}/acknowledge`)).ok()).toBe(true)
+    await open(page, 'dark', './#/notifications')
+    await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible()
+    await shoot(page, 'notifications-clear')
+  } finally {
+    await page.request.delete(`${api}/${id}`)
+  }
+})
+
 test('Notifications: an alarm over the page', async ({ page }) => {
   const anchor = (state: string) =>
     report(page, {

@@ -13,7 +13,7 @@ import { ACCESS_LOGGING, COURSE_API_ONLY, dataLogs, features, network, singleSch
 export interface SettingsPage {
   to: string
   title: string
-  line: string
+  line?: string
   /** Other words people look for it by. */
   keywords?: string
   /** The page's form, when it has one, so each of its settings can be found. */
@@ -85,7 +85,7 @@ const serverPages = (server?: ServerSettings): SettingsPage[] => [
 /** What the parts of the first page are called in an address. */
 export const OWN = { colors: 'colors', units: 'units', sound: 'sound', background: 'background' }
 
-const own = (id: string, title: string, line: string, keywords: string): SettingsPage => ({
+const own = (id: string, title: string, line: string | undefined, keywords: string): SettingsPage => ({
   to: settingAddress('/settings', [id]),
   title,
   line,
@@ -117,7 +117,7 @@ const FOUND_ONLY: SettingsPage[] = [
 interface Situation {
   isSecure: boolean
   canChooseHistory: boolean
-  /** Whether there are photos to put behind Home. Without any, the first page has no choice of one. */
+  /** Whether there are photos to put behind the pages. Without any, the first page has no choice of one. */
   hasPhotos: boolean
   /** Not known until the server has answered. */
   security?: SecurityConfig
@@ -165,16 +165,14 @@ export function settingsGroups({
           ? [
               {
                 to: '/settings/background',
-                title: 'Home background',
+                title: 'Background',
                 line: 'The default',
                 keywords: 'photo picture everyone'
               }
             ]
           : [])
       ],
-      found: hasPhotos
-        ? [own(OWN.background, 'Home background', 'What shows behind Home', 'preferences photo picture')]
-        : []
+      found: hasPhotos ? [own(OWN.background, 'Background', undefined, 'preferences photo picture home')] : []
     },
     {
       title: 'People and devices',
@@ -269,7 +267,7 @@ export function settingsGroups({
 interface Found {
   to: string
   title: string
-  line: string
+  line?: string
   keywords?: string
   /** The page a setting is on. Searching for the page finds it alone, not everything on it. */
   page?: string

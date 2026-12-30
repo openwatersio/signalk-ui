@@ -27,9 +27,20 @@ interface PluginListProps {
   end?: (plugin: Plugin) => ReactNode
   /** A button beside each row. */
   action?: (plugin: Plugin) => ReactNode
+  /** Shows each name and line whole on a narrow screen, where a button and the chevron leave too little room for one line. */
+  whole?: boolean
 }
 
-export function PluginList({ plugins, short, line = (e) => e.line, end = installState, action }: PluginListProps) {
+export function PluginList({
+  plugins,
+  short,
+  line = (e) => e.line,
+  end = installState,
+  action,
+  whole
+}: PluginListProps) {
+  const shown = (text: ReactNode) =>
+    whole && text ? <span className="wrap-anywhere whitespace-normal">{text}</span> : text
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
       {plugins.map((e) => {
@@ -39,8 +50,8 @@ export function PluginList({ plugins, short, line = (e) => e.line, end = install
             key={e.id}
             to={addressOf(e)}
             media={<PluginIcon plugin={e} />}
-            title={e.name}
-            line={line(e)}
+            title={shown(e.name)}
+            line={shown(line(e))}
             end={withProblem(e, mark)}
             action={action?.(e)}
             className={CELL}

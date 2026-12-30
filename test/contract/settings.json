@@ -1,5 +1,5 @@
 {
-  "about": "The boat’s settings, as an admin sees them listed. Each case in `groups` has whether security is enabled and which `version` Signal K is, with null until it has said. It may have the installed `plugins`, each with its package name as `id` and the `name` it is shown by, in the order they are listed. `expected` has the groups from first to last. The first has no title. The one with `hasVersion` also has Signal K’s version, which comes first. That isn’t a page, and neither is restarting Signal K, which comes after every group. The plugins are the last group, and there is none without a plugin. A plugin’s address is its own page’s. The boat has photos to put behind Home. Each page has its title and its address in the web UI.",
+  "about": "The boat’s settings, as an admin sees them listed. Each case in `groups` has whether security is enabled and which `version` Signal K is, with null until it has said. It may have the installed `plugins`, each with its package name as `id` and the `name` it is shown by, in the order they are listed. `expected` has the groups from first to last. The first has no title. The one with `hasVersion` also has Signal K’s version, which comes first. That isn’t a page, and neither is restarting Signal K, which comes after every group. The plugins are the last group, and there is none without a plugin. A plugin’s address is its own page’s. The boat has photos to put behind its pages. Each page has its title and its address in the web UI.",
   "groups": [
     {
       "name": "with security enabled",
@@ -17,7 +17,7 @@
               "to": "/settings/antennas"
             },
             {
-              "title": "Home background",
+              "title": "Background",
               "to": "/settings/background"
             }
           ]
@@ -118,7 +118,7 @@
               "to": "/settings/antennas"
             },
             {
-              "title": "Home background",
+              "title": "Background",
               "to": "/settings/background"
             }
           ]
@@ -301,7 +301,7 @@
               "to": "/settings/antennas"
             },
             {
-              "title": "Home background",
+              "title": "Background",
               "to": "/settings/background"
             }
           ]
@@ -392,7 +392,7 @@
               "to": "/settings/antennas"
             },
             {
-              "title": "Home background",
+              "title": "Background",
               "to": "/settings/background"
             }
           ]
@@ -479,7 +479,7 @@
               "to": "/settings/antennas"
             },
             {
-              "title": "Home background",
+              "title": "Background",
               "to": "/settings/background"
             }
           ]
@@ -570,7 +570,7 @@
               "to": "/settings/antennas"
             },
             {
-              "title": "Home background",
+              "title": "Background",
               "to": "/settings/background"
             }
           ]
