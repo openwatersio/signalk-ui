@@ -349,7 +349,7 @@ Signal K is discussing a related idea in [RFC 3456](https://github.com/SignalK/s
 
 - **The time is a length, counted from when the write arrives.** Clocks that disagree then don't matter.
 - **The end that acts sets the limit.** An app can't ask for longer.
-- **A late write doesn't bring back what is over.** A repeat that arrives after the release would turn the equipment on again until its time is up. The writes of one press go over one connection, in order, and none follows the release.
+- **A late write must not bring back what is over.** The app has to see to that. The plugin gets only a value, so it can't tell a late repeat from a new press, and can't turn one away. The app sends the writes of one press over one connection, in order, and nothing after the release. Once a write fails or the connection drops, that press is over, and the app sends no more until someone presses again.
 
 A `ttl` can't do the job by itself:
 
