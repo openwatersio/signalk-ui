@@ -22,6 +22,15 @@ Nothing else was found:
 - No form opened with something to save.
 - No save dropped or altered a setting that was stored. That includes a heading the stock admin UI stored: it is kept.
 
+## Checked against the plugins as published
+
+The survey read each schema from source. [The plugin report](../../scripts/plugin-report/README.md) gets them the sure way: it loads the same 100 plugins, at the same versions, in a Signal K server on a CI runner and asks the server for each schema.
+
+- All 100 installed and loaded without their install scripts.
+- The same 15 have no settings.
+- Of the 85 others, 73 schemas are exactly what the survey read. The 12 that differ have text or choices that are set as the plugin runs, and @meri-imperiumi/signalk-reticulum has 25 settings where the survey could read 14.
+- The form handles all 85. Run on the form as it was before the fixes, the report finds 14 of them wrong.
+
 ## What "saving unchanged" means here
 
 The form offers Save only once something changes, so stored settings can't be saved untouched. What the survey checks is what a save would send besides the change:
@@ -198,5 +207,5 @@ In order of the score.
 - Choices that come from the boat, such as devices found, are tested as a new install has them: mostly empty.
 - The test opens no menu and adds nothing to a list. It checks the name of a chosen menu item only for settings at the top of a form.
 - The reviewers read the source and ran nothing, so a schema that a plugin changes while it runs may differ from what was tested.
-- The survey can't be run again from this repository: the schemas, the script that read them and the RJSF 5 comparison aren't in it.
+- The survey's own reading can't be run again from this repository: the script that read the schemas and the RJSF 5 comparison aren't in it. The plugin report does the same job with the real schemas.
 - The script that read the schemas interprets a package's source. It was not hardened against source written to escape it.

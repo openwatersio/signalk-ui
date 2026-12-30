@@ -22,6 +22,9 @@ function faults(result) {
   if (result.unsavedOnOpen) found.push('opens with something to save')
   if (result.removed?.length) found.push(`saving drops ${result.removed.join(', ')}`)
   if (result.changed?.length) found.push(`saving alters ${result.changed.join(', ')}`)
+  // A heading or an empty setting saved as null is something nobody set.
+  const nulls = (result.added ?? []).filter((added) => added.endsWith('=null'))
+  if (nulls.length) found.push(`saving adds ${nulls.join(', ')}`)
   // Settings the schema itself rejects are rightly refused.
   if (result.refused && result.valid) found.push(`refuses settings the schema allows: ${result.refused.join('; ')}`)
   return found
