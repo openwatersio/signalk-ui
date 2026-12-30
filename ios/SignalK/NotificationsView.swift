@@ -156,8 +156,9 @@ struct NotificationsView: View {
 }
 
 private extension BoatNotification {
-    /// A swipe is for the one it began on. Another at the same path, or the same one acknowledged again, starts closed.
-    var swipe: [String?] { [id, serverID, acknowledgedAt, canClear ? "clear" : nil] }
+    /// A swipe is for the one it began on. Another at the same path, or the same one at another level or acknowledged again,
+    /// starts closed.
+    var swipe: [String?] { [id, serverID, "\(level)", acknowledgedAt, canClear ? "clear" : nil] }
 }
 
 /// One of the boat's, which a swipe answers too. The swipe only shows the buttons, since an answer is for everyone. One that

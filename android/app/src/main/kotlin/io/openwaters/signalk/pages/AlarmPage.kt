@@ -217,8 +217,9 @@ fun Answerable(
     notification: BoatNotification, answers: List<Answer>, onAnswer: (Answer) -> Unit, onClear: suspend () -> Unit, row: @Composable () -> Unit,
 ) {
     val isCleared = answers == listOf(Answer.CLEAR)
-    // A swipe is for the one it began on. Another at the same path, or the same one acknowledged again, starts closed.
-    key(notification.id, notification.acknowledgedAt, isCleared) {
+    // A swipe is for the one it began on. Another at the same path, or the same one at another level or acknowledged again,
+    // starts closed.
+    key(notification.id, notification.level, notification.acknowledgedAt, isCleared) {
         Swipeable(
             answers.map { SwipeAction(it.label, it.icon, isMain = it == Answer.ACKNOWLEDGE) { onAnswer(it) } },
             onWhole = onClear.takeIf { isCleared },

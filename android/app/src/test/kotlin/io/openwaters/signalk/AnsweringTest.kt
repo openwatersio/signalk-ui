@@ -392,6 +392,18 @@ class AnsweringTest {
         assertEquals(emptyList<String>(), answers.toList())
     }
 
+    @Test fun anOpenSwipeClosesWhenItGetsWorse() {
+        level = "alarm"
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Acknowledge")
+        level = "emergency"
+        sockets.forEach { it.send(mob()) }
+        see("Emergency")
+        compose.waitUntil(10_000) { !isThere("Acknowledge") }
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
     @Test fun clearAllIsInTheMenuAndSaysWhatItCouldNot() {
         arriveAcknowledged()
         clearing = 500
