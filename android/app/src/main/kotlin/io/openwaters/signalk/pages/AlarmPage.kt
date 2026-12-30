@@ -295,7 +295,6 @@ fun Swipeable(actions: List<SwipeAction>, onWhole: (suspend () -> Unit)? = null,
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             finger.isLifted = false
-            finger.isMeant = false
             var isAlone = true
             var isTaken: Boolean
             do {
