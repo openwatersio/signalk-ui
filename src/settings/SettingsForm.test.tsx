@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
+import { boatSchema, toForm as boatForm } from './boat'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
 import { timeouts, timeoutsSchema } from './data'
 import { startingConfiguration } from './defaults'
@@ -759,4 +760,71 @@ it('uses the names in the uiSchema over those in the schema', async () => {
   await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
   expect(await screen.findByRole('option', { name: 'nav' })).toBeTruthy()
   expect(screen.getByRole('option', { name: 'Everything' })).toBeTruthy()
+})
+
+it('leaves a menu of titled choices not chosen, and saves none of them', async () => {
+  const { onSave, user } = show(boatSchema, boatForm({ name: 'Wren' }))
+  expect(screen.getByRole('combobox', { name: 'Ship type' }).textContent).toContain('Not set')
+  expect(screen.getByRole('combobox', { name: 'Hull' }).textContent).toContain('Not set')
+  await user.type(screen.getByLabelText('Name'), 'ch')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Wrench' })
+})
+
+const titled = (more: object): RJSFSchema => ({
+  type: 'string',
+  title: 'Trigger',
+  oneOf: [
+    { const: 'subscription', title: 'When a path changes' },
+    { const: 'interval', title: 'On a schedule' }
+  ],
+  ...more
+})
+
+it('asks for a required menu of titled choices before saving', async () => {
+  const { onSave, user } = show(
+    { required: ['trigger'], properties: { trigger: titled({}) } },
+    {},
+    { saveLabel: 'Save' }
+  )
+  expect(screen.getByRole('combobox', { name: 'Trigger' }).textContent).toContain('Not set')
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByText('Required')).toBeTruthy()
+  await user.click(screen.getByRole('combobox', { name: 'Trigger' }))
+  await user.click(await screen.findByRole('option', { name: 'On a schedule' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ trigger: 'interval' })
+})
+
+it('starts a menu of titled choices at the default its schema gives', () => {
+  show({ properties: { trigger: titled({ default: 'interval' }) } }, {})
+  expect(screen.getByRole('combobox', { name: 'Trigger' }).textContent).toContain('On a schedule')
+})
+
+it('starts a new item of a list with its menus not chosen', async () => {
+  const devices = { type: 'array', title: 'Devices', items: { type: 'object', properties: { trigger: titled({}) } } }
+  const { onSave, user } = show({ properties: { devices } } as RJSFSchema, {})
+  await user.click(screen.getByRole('button', { name: /^Add/ }))
+  expect((await screen.findByRole('combobox', { name: 'Trigger' })).textContent).toContain('Not set')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ devices: [{}] })
+})
+
+it('starts a plugin’s menu of titled choices at the first, as the standard admin UI does', async () => {
+  // signalk-einklabel-plugin
+  const devices = { type: 'array', title: 'Devices', items: { type: 'object', properties: { trigger: titled({}) } } }
+  const { onSave, user } = show({ properties: { devices } } as RJSFSchema, {}, { isPlugin: true })
+  await user.click(screen.getByRole('button', { name: /^Add/ }))
+  expect((await screen.findByRole('combobox', { name: 'Trigger' })).textContent).toContain('When a path changes')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ devices: [{ trigger: 'subscription' }] })
+})
+
+it('still starts a setting that can only be one value as that value', async () => {
+  const kind = { type: 'string', title: 'Kind', const: 'serial' }
+  const { onSave, user } = show({ properties: { kind, name: { type: 'string', title: 'Name' } } } as RJSFSchema, {})
+  await user.type(screen.getByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ kind: 'serial', name: 'Bow' })
 })
