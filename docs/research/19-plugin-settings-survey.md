@@ -45,7 +45,7 @@ A plugin's schema is JavaScript, often a function, so it can't be downloaded as 
 1. **By a script.** It parses the source and works out `schema` and `uiSchema` from literals, constants, spreads, the package's own helpers and TypeBox's builders, without executing anything. Whatever it couldn't work out, it marked.
 2. **By a reader.** Every one of the 100 was then compared with its source by a reviewer. The script's reading stood for 75. For 20 the reviewer filled in what is set when the plugin runs, such as a folder or the devices found, as a new install on a boat with nothing discovered has it. For 4 the script had the wrong schema and the reviewer wrote out the right one: signalk-parquet, signalk-to-nmea2000, @signalk/collision-alerts and @signalk/signalk-autopilot.
 
-The tools for the first step are in [scripts/plugin-schemas](../../scripts/plugin-schemas), with how to read a plugin again.
+The tools that fetch a package and make its fixture are in [scripts/plugin-schemas](../../scripts/plugin-schemas). The script that parses the source is not, because it interprets code from the package and needs hardening first.
 
 One schema is only partly known: @meri-imperiumi/signalk-reticulum builds a list for each network interface from a dependency that wasn't read.
 
@@ -200,4 +200,4 @@ In order of the score. A linked name goes to its fixture.
 - Choices that come from the boat, such as devices found, are tested as a new install has them: mostly empty.
 - The test opens no menu and adds nothing to a list. It checks the name of a chosen menu item only for settings at the top of a form.
 - The reviewers read the source and ran nothing, so a schema that a plugin changes while it runs may differ from what was tested.
-- 15 schemas can't be copied under their license and one is too large, so no fixture keeps those 16 tested. Their names are in the table, and the tools read them again, short of what a reviewer filled in.
+- 15 schemas can't be copied under their license and one is too large, so no fixture keeps those 16 tested. Their names are in the table, and their schemas have to be read from the source again.
