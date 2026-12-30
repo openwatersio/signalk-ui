@@ -10,6 +10,8 @@ An installed plugin's page has its switch, its data, its log and its settings. A
 
 <img src="../screenshots/plugin.png" alt="A plugin's page in dark colors, with its switch, data, log and settings" width="800">
 
+The boat's page in [Settings](settings.md#the-boat) lists the installed plugins too, and [its search](settings.md#finding-a-setting) finds their settings. Both open the plugin's page here.
+
 Installing, updating or uninstalling a plugin takes effect when Signal K restarts. A bar on every page says so, with the button for it. See [Restarting](settings.md#restarting).
 
 ## Finding one
@@ -32,6 +34,8 @@ Pages for finding plugins use the full width of the window. Lists go from one co
 2. **Categories:** the ten from the starter set.
 3. **Recently updated:** the same number, from the starter set that have an icon, install and start in the registry's tests, and aren't marked beta or experimental. The catalog records when something was last updated, not when it first appeared, so there's no "New".
 4. **All plugins:** everything, by name.
+
+**A line under a name** says what the plugin does. One whose description is only its name has none.
 
 **Search** covers the whole catalog: names, short lines, descriptions, keywords and authors. Word order doesn't matter, "nodered" finds Node-RED, and one wrong letter is forgiven when nothing matches exactly.
 

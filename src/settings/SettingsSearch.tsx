@@ -8,9 +8,16 @@ import { Loading, Message } from '@/components/Message'
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/SearchField'
 import { useCanChooseHistory } from '@/plugins/useHistoryProviders'
+import { usePlugins } from '@/plugins/usePlugins'
 import { queries, useLogin } from '@/server/queries'
 import { isSearch } from './find'
 import { createSettingsSearch, settingsGroups, type SettingsGroup } from './pages'
+
+const NOTHING = (): ReturnType<ReturnType<typeof createSettingsSearch>> => []
+
+/** Reads every schema once for each list of groups, and not at all without one. */
+const useSearch = (groups?: SettingsGroup[]) =>
+  useMemo(() => (groups ? createSettingsSearch(groups) : NOTHING), [groups])
 
 /** Finds the boat's settings, for admins. Its children show until someone searches. */
 export function SettingsSearch({ children }: { children: (groups: SettingsGroup[]) => ReactNode }) {
@@ -19,19 +26,37 @@ export function SettingsSearch({ children }: { children: (groups: SettingsGroup[
   const isSecure = !!useLogin().data?.authenticationRequired
   const security = useQuery({ ...queries.security, enabled: isSecure })
   const server = useQuery(queries.serverSettings)
+  // A plugin can make its settings with a function, which may be slow. So the search goes by what the server last said
+  // about its plugins, and doesn't ask by itself unless it has said nothing yet. The server says when they change.
+  const plugins = useQuery({ ...queries.plugins, staleTime: Infinity })
+  const { installed } = usePlugins({ kept: true })
+  // Signal K has no plugins to list while they are disabled as a server feature.
+  const hasPlugins = server.data?.interfaces?.plugins !== false
   const groups = useMemo(
-    () => settingsGroups({ isSecure, canChooseHistory, hasPhotos, security: security.data, server: server.data }),
-    [isSecure, canChooseHistory, hasPhotos, security.data, server.data]
+    () =>
+      settingsGroups({
+        isSecure,
+        canChooseHistory,
+        hasPhotos,
+        security: security.data,
+        server: server.data,
+        // What was listed before plugins were disabled is still kept.
+        plugins: hasPlugins ? installed : []
+      }),
+    [isSecure, canChooseHistory, hasPhotos, security.data, server.data, hasPlugins, installed]
   )
-  const search = useMemo(() => createSettingsSearch(groups), [groups])
   // Kept in the address so that Back from a result returns to the same list.
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const navigate = useNavigate()
   const isSearching = isSearch(query)
-  const found = isSearching ? search(query) : []
+  // Only while someone searches. A plugin's status changes often, and each change would read every schema again.
+  const search = useSearch(isSearching ? groups : undefined)
+  const found = search(query)
   // Without these, a setting that exists can't be found yet.
-  const missing = [server, ...(isSecure ? [security] : [])].filter((q) => q.data === undefined)
+  const missing = [server, ...(hasPlugins ? [plugins] : []), ...(isSecure ? [security] : [])].filter(
+    (q) => q.data === undefined
+  )
   const failed = missing.filter((q) => q.error)
   return (
     <>
@@ -63,8 +88,9 @@ export function SettingsSearch({ children }: { children: (groups: SettingsGroup[
         children(groups)
       ) : found.length ? (
         <Card className="mt-6">
-          {found.map(({ to, title, line }) => (
-            <Row key={to} to={to} title={title} line={line} />
+          {found.map(({ to, title, line }, index) => (
+            // Two of a plugin's settings can share an address, when one's name is another's path.
+            <Row key={`${index} ${to}`} to={to} title={title} line={line} />
           ))}
         </Card>
       ) : failed.length ? null : missing.length ? (
@@ -73,13 +99,11 @@ export function SettingsSearch({ children }: { children: (groups: SettingsGroup[
         <Message
           title={`No settings match “${query.trim()}”`}
           action={
-            <ButtonLink variant="secondary" to={`/plugins?q=${encodeURIComponent(query)}`}>
-              Search plugins
+            <ButtonLink variant="secondary" to={`/plugins/add?q=${encodeURIComponent(query)}`}>
+              Search all plugins
             </ButtonLink>
           }
-        >
-          Looking for a plugin? Its settings are on its own page.
-        </Message>
+        />
       )}
     </>
   )

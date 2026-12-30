@@ -62,8 +62,12 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   // Jump sideways to another level first, as you might by scrolling back and picking something else.
   await page.getByRole('link', { name: /^Depth/ }).click()
   await page.getByRole('link', { name: /^Below transducer/ }).click()
+  // Back goes up from the page that shows, and on a busy computer the address changes before the page does.
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\/environment\/depth$/)
+  await expect(value).toHaveCount(0)
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
