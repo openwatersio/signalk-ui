@@ -464,7 +464,7 @@ test('Notifications: the list', async ({ page }) => {
   }
 })
 
-test('Notifications: a toast', async ({ page }) => {
+test('Notifications: an alarm over the page', async ({ page }) => {
   const anchor = (state: string) =>
     report(page, {
       'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }

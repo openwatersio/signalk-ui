@@ -43,7 +43,7 @@ export function AppPage() {
         isPhoneSize && 'pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
       )}
     >
-      <div ref={bar} className="flex flex-none items-center gap-2 border-b bg-card px-3 py-1.5">
+      <div ref={bar} data-page-bar className="flex flex-none items-center gap-2 border-b bg-card px-3 py-1.5">
         {/* Going back in a browser without `navigation` would undo what was done in the app before it leaves it. */}
         <BackButton to="/" up={!('navigation' in window)} />
         {app ? (
