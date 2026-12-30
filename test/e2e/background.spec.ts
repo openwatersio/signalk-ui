@@ -78,6 +78,8 @@ test('one photo is behind every page, blurred where there are words to read', as
     backdrop(page).evaluate((photo) => getComputedStyle(photo.parentElement!).filter.replace(/^none$/, ''))
   await expect(html).toHaveAttribute('data-photo', '')
   await expect.poll(blur).toBe('')
+  // The photo may change once, when the boat has said what it is like outside.
+  await page.waitForLoadState('networkidle')
   const src = (await backdrop(page).getAttribute('src'))!
   for (const path of ['data', 'notifications', 'plugins', 'settings', 'settings/server']) {
     await page.goto(`./#/${path}`)
