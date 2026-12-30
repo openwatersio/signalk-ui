@@ -27,6 +27,7 @@ export function UpdatesPage() {
           <PluginList
             plugins={all}
             line={versionsOf}
+            whole
             end={(e) => e.change && <ChangeMark change={e.change} />}
             action={(e) =>
               hasUpdate(e) && <UpdateButton plugin={e} isStarting={isStarting(e)} onClick={() => update(e)} />

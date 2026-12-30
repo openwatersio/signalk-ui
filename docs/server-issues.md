@@ -77,11 +77,14 @@ These would help other clients the most:
 - **In this UI:** a vessel's updates go on until no page is reading any data.
 - **Status:** fixed by [#3288](https://github.com/SignalK/signalk-server/pull/3288), which isn't released yet.
 
-## The symbol for feet is "foot"
+## Many unit symbols are the unit's name
 
-- **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
-- **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
+- **Where:** `unitpreferences/standard-units-definitions.json`. Many conversions have their own key as the symbol: `foot`, `gallon`, `liter`, `hour`, `pound`, `kilogram`, `horsepower`, `hertz` and about fifty more. The server has no unit with the symbol "ft" or "gal", so no choice in a preset reads better.
+- **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual, a tank reads "of 75.0 gallon", and a time reads "0.5 hour". Preset samples read "kn · foot · °F · inHg".
+- **Evidence:** read in the definitions on the master branch of signalk-server, and seen on a boat running 2.37.0 with the Nautical Imperial (US) preset.
 - **In this UI:** shows the server's symbol as it is.
+- **What would need to change:** the symbols in the definitions file. Presets and stored metadata name a unit by its key, so they would be unaffected.
+- **For now on a boat:** a custom unit with the same formula and the symbol wanted, chosen in a custom preset.
 
 ## Saving or deleting a preset doesn't update open pages
 
@@ -196,7 +199,7 @@ These would help other clients the most:
 - **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
 - **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
 - **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
-- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
+- **In this UI:** the background is saved as an object, `{ "kind": "auto" }`, where a string would do.
 
 ## Standard paths have no short name
 

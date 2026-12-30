@@ -23,7 +23,7 @@ export interface Saved {
 }
 
 /**
- * What is behind Home: a photo to suit the conditions, nothing, or one photo by its id. An object, because the server
+ * What is behind every page: a photo to suit the conditions, nothing, or one photo by its id. An object, because the server
  * stores nothing simpler.
  */
 export type Background = { kind: 'auto' | 'none' } | { kind: 'photo'; id: number }

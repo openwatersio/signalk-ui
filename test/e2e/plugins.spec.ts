@@ -129,6 +129,30 @@ test('updates everything at once', async ({ page }) => {
   await expect.poll(() => asked.toSorted()).toEqual(['@mxtommy/kip', '@signalk/freeboard-sk'])
 })
 
+test('shows both versions of an update on a narrow phone', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    await route.fulfill({
+      response,
+      json: { ...store, updates: [{ name: '@signalk/freeboard-sk', version: '99.0.0' }] }
+    })
+  })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('#/plugins/updates')
+  const versions = page.getByText(/ to 99\.0\.0$/)
+  await expect(versions).toBeVisible()
+  // Measured on the block that would cut it short, which the text is in or is.
+  for (const text of [versions, page.getByRole('main').getByText('Freeboard-SK', { exact: true })])
+    expect(
+      await text.evaluate((e) => {
+        const block = e.closest('.truncate')!
+        return block.scrollWidth <= block.clientWidth
+      })
+    ).toBe(true)
+  await expect(page.locator('main .lucide-chevron-right')).toHaveCount(1)
+})
+
 test('says in one message that several updates were refused', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
