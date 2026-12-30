@@ -1,19 +1,21 @@
 import { cn } from 'cn'
-import { ChevronRight, UserPlus } from 'lucide-react'
+import { ChevronRight, UserPlus, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { listNames } from '@/plugins/PluginList'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
 import { AccessRequestRow, useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping, useHousekeepingChecks } from '@/notifications/housekeeping'
 import { subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
-import { Answers, LevelIcon, Standing } from '@/notifications/parts'
+import { Answers, LevelIcon, Standing, useSend, useSendClearAll } from '@/notifications/parts'
+import { useSwipe } from '@/notifications/useSwipe'
 import { useBoatNotifications, useConnectionState, useIsBoatUpToDate } from '@/server/connection'
 import { dataPath } from './DataPage'
-import { useIsAdmin } from '@/server/queries'
+import { useCanWrite, useIsAdmin } from '@/server/queries'
 
 /** Everything that needs someone: what the boat's data raises, for everyone, and for admins what Signal K itself needs. */
 export function NotificationsPage() {
@@ -52,8 +54,20 @@ function Notifications({
   const isConnected = useConnectionState() === 'open'
   const now = useNow()
   const hasAccess = requests.length > 0 || !!failed
+  const canWrite = useCanWrite()
+  const clearAll = useSendClearAll()
+  const clearable = canWrite ? boat.flatMap(({ id, canClear }) => (id && canClear ? [id] : [])) : []
   return (
-    <Page title="Notifications">
+    <Page
+      title="Notifications"
+      menu={
+        clearable.length > 0 && (
+          <DropdownMenuItem disabled={clearAll.isPending} onClick={() => clearAll.send(clearable)}>
+            <X /> Clear all
+          </DropdownMenuItem>
+        )
+      }
+    >
       {!boat.length &&
         !hasAccess &&
         !housekeeping.length &&
@@ -110,29 +124,59 @@ function Notifications({
 
 /**
  * One thing on the boat. The whole row leads to the value it's about, and its answers sit on top of that, before the
- * chevron as on every other row.
+ * chevron as on every other row. One that can be cleared can be swiped away too.
  */
 function BoatRow({ notification, now }: { notification: BoatNotification; now: number }) {
+  const { id, level, isAcknowledged, canClear } = notification
+  const canSwipe = useCanWrite() && canClear && id !== undefined
+  const { send, isPending } = useSend('clear')
+  // No wait here, unlike the x: a swipe can't be a press that was meant for something else.
+  const clear = () => !isPending && send(id!, () => swipe.close())
+  const swipe = useSwipe({ isOff: !canSwipe, onWhole: clear })
   return (
     <div
       role="listitem"
-      className={cn(
-        'relative flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-muted/50',
-        notification.isAcknowledged && 'text-muted-foreground'
-      )}
+      {...swipe.row}
+      // The browser keeps what goes up and down, and a pinch.
+      className={cn('relative overflow-hidden', canSwipe && 'touch-pan-y touch-pinch-zoom')}
     >
-      <LevelIcon level={notification.level} className={cn(notification.isAcknowledged && 'opacity-60')} />
-      <Link
-        to={dataPath(subjectOf(notification))}
-        className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+      {swipe.aside > 0 && (
+        // The x has the same name, and is what a keyboard and a screen reader find.
+        <button
+          type="button"
+          data-behind
+          aria-hidden
+          tabIndex={-1}
+          disabled={isPending}
+          onClick={clear}
+          style={{ width: swipe.aside }}
+          className="absolute inset-y-0 right-0 overflow-hidden bg-muted font-medium"
+        >
+          Clear
+        </button>
+      )}
+      <div
+        style={swipe.aside > 0 ? { transform: `translateX(-${swipe.aside}px)` } : undefined}
+        className={cn(
+          'relative flex min-h-16 items-center gap-3 px-4 py-2.5',
+          swipe.aside > 0 ? 'bg-card' : 'hover:bg-muted/50',
+          !swipe.isHeld && 'transition-transform motion-reduce:transition-none',
+          isAcknowledged && 'text-muted-foreground'
+        )}
       >
-        <span className="block leading-snug font-medium">{titleOf(notification)}</span>
-        <span className="block text-sm leading-snug text-muted-foreground">
-          <Standing notification={notification} now={now} />
-        </span>
-      </Link>
-      <Answers notification={notification} className="relative" />
-      <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
+        <LevelIcon level={level} className={cn(isAcknowledged && 'opacity-60')} />
+        <Link
+          to={dataPath(subjectOf(notification))}
+          className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+        >
+          <span className="block leading-snug font-medium">{titleOf(notification)}</span>
+          <span className="block text-sm leading-snug text-muted-foreground">
+            <Standing notification={notification} now={now} />
+          </span>
+        </Link>
+        <Answers notification={notification} hasSwipe className="relative" />
+        <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
+      </div>
     </div>
   )
 }

@@ -62,8 +62,11 @@ A warning or an alarm has two answers, and one that was acknowledged can have a 
 - **Silence**, the bell with a slash, stops the sound on every device. The notification still waits: an alarm stays over the page as "Alarm · silenced" until someone acknowledges it or it ends. It sounds again if it gets more urgent, or ends and comes back.
 - **Acknowledge**, the check, says someone has seen it. The sound stops on every device, and the notification stays in the list, below the ones still waiting, until the condition ends.
 - **Clear** ends one that was acknowledged and takes it off every device. It is there only when Signal K says the notification can be cleared, which it does for one raised through its notifications API, such as a collision alarm from an app that has since been closed. One from a limit, a plugin's data or an instrument ends when its source says so. Clearing can't be undone, though an app that is still open can raise it again.
+  - **With a mouse,** press the x on its row.
+  - **On a touch screen,** swipe its row to the left. A long swipe clears it, and a short one shows a Clear button.
+  - **Clear all** in the More menu at the top clears every one that was acknowledged and can be cleared.
 
-<img src="../screenshots/notifications-clear.png" alt="An acknowledged collision alarm in Notifications, with a Clear button" width="800">
+<img src="../screenshots/notifications-clear.png" alt="An acknowledged collision alarm in Notifications, with an x to clear it, and the More menu at the top" width="800">
 
 An emergency that waits has only Acknowledge, because Signal K doesn't let one be silenced. So does an alert, or anything else with no sound left to stop.
 

@@ -910,6 +910,15 @@ export const useRememberDebug = () =>
     mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
   })
 
+async function clearNotification(id: string) {
+  const path = `/signalk/v2/api/notifications/${encodeURIComponent(id)}`
+  // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
+  // worse and waits for someone again.
+  const now = await request<{ value?: { status?: { acknowledged?: boolean } } }>(path)
+  if (now.value?.status?.acknowledged !== true) throw new ServerError(400, 'It is no longer acknowledged')
+  return request(path, { method: 'DELETE' })
+}
+
 /** Silences, acknowledges or clears a notification for every device. The change comes back through the connection. */
 export const useAnswer = (
   answer: 'silence' | 'acknowledge' | 'clear',
@@ -921,13 +930,21 @@ export const useAnswer = (
     onSettled,
     mutationFn: async (id: string) => {
       const path = `/signalk/v2/api/notifications/${encodeURIComponent(id)}`
-      if (answer !== 'clear') return request(`${path}/${answer}`, { method: 'POST' })
-      // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
-      // worse and waits for someone again.
-      const now = await request<{ value?: { status?: { acknowledged?: boolean } } }>(path)
-      if (now.value?.status?.acknowledged !== true) throw new ServerError(400, 'It is no longer acknowledged')
-      return request(path, { method: 'DELETE' })
+      return answer === 'clear' ? clearNotification(id) : request(`${path}/${answer}`, { method: 'POST' })
     }
+  })
+
+/** Clears each of them, and tells how many it couldn't and why. The server can only be asked for one at a time. */
+export const useClearAll = ({ onFailed, onSettled }: { onFailed: (errors: Error[]) => void; onSettled: () => void }) =>
+  useMutation({
+    onSettled,
+    onSuccess: (errors) => {
+      if (errors.length > 0) onFailed(errors)
+    },
+    mutationFn: async (ids: string[]) =>
+      (await Promise.allSettled(ids.map(clearNotification))).flatMap((it) =>
+        it.status === 'rejected' ? [it.reason as Error] : []
+      )
   })
 
 export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })
