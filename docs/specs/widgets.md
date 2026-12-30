@@ -481,7 +481,7 @@ One definition is drawn by three hosts: the web UI, the iOS app and the Android 
 
 | What is shared | Where it is | How an app gets it |
 | --- | --- | --- |
-| The built-in definitions | [src/widgets/builtin](../../src/widgets/builtin), one file each, with [index.json](../../src/widgets/builtin/index.json) for their order | Copied to `contract/widgets` in each app when its pin moves, by `node scripts/native.mjs pin`. `npm run tokens` then makes the app's own list from the copy |
+| The built-in definitions | [src/widgets/builtin](../../src/widgets/builtin), one file each, with [index.json](../../src/widgets/builtin/index.json) for their order | Copied to `contract/widgets` in each app when its pin moves, by `node scripts/native.mjs pin ios` or `pin android`. `npm run tokens` then makes the app's own list from the copy |
 | The format | [widget.schema.json](../../src/widgets/widget.schema.json) | Beside them, as `schema.json` |
 | Which values a widget draws at a size | [widgets.json](../../test/contract/widgets.json) | Beside them, as `cases.json`. All three run the same cases |
 | Colors, the alarm colors among them | [design/tokens.json](../../design/tokens.json) | Copied with the pin as `contract/tokens.json`, from which each app generates its own |
