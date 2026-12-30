@@ -1,0 +1,64 @@
+{
+  "address": "/settings/data-logs",
+  "title": "Data logs",
+  "load": "/skServer/settings",
+  "save": {
+    "method": "PUT",
+    "to": "/skServer/settings",
+    "with": {
+      "options": {}
+    }
+  },
+  "restart": "Data log settings",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "enablePluginLogging": {
+        "type": "boolean",
+        "title": "Allow plugins to keep data logs",
+        "description": "Each plugin’s data log is enabled on its log page.",
+        "x-at": "/options/enablePluginLogging"
+      },
+      "loggingDirectory": {
+        "type": "string",
+        "title": "Folder",
+        "description": "Leave it empty for the settings folder.",
+        "x-at": "/loggingDirectory",
+        "x-empty": ""
+      },
+      "keepMostRecentLogsOnly": {
+        "type": "boolean",
+        "title": "Delete old data logs",
+        "description": "Keeps only the newest files.",
+        "x-at": "/keepMostRecentLogsOnly"
+      }
+    },
+    "dependencies": {
+      "keepMostRecentLogsOnly": {
+        "oneOf": [
+          {
+            "properties": {
+              "keepMostRecentLogsOnly": {
+                "const": true
+              },
+              "logCountToKeep": {
+                "type": "integer",
+                "title": "Files to keep",
+                "description": "Each holds an hour.",
+                "minimum": 1,
+                "x-at": "/logCountToKeep"
+              }
+            }
+          },
+          {
+            "properties": {
+              "keepMostRecentLogsOnly": {
+                "const": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
