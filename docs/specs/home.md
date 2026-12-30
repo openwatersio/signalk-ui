@@ -131,7 +131,11 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 ### Choosing
 
-"Home background" on the first page of Settings offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
+"Home background" on the first page of Settings is a list with Default, Automatic, None, the photo someone has chosen, and "Select photo…". That opens all the photos on their own page, where they can be narrowed to a kind of scene. A choice takes effect at once, and a person's own wins over the default.
+
+An admin chooses the default on "Home background" on the boat's page. It is Automatic until they do. With security disabled there is no default, since Signal K keeps nothing for the boat's apps then, and the list starts at Automatic.
+
+The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
 
 ### Where photos come from
 
