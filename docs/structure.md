@@ -21,9 +21,9 @@ This document covers the second: what the sections are, what they're called, and
   - Search and a source filter, which both narrow the same tree
 - **Plugins** (admins): what's installed, and a place to add more
 - **Settings**
-  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also the boat's settings, and restart at the end:
+  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also the boat's settings, then the installed plugins, and restart at the end:
     - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
-    - **Home background**: the default
+    - **Background**: the default
     - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
     - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
     - **Users**
@@ -31,7 +31,8 @@ This document covers the second: what the sections are, what they're called, and
     - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
     - **Server**: a section on the boat's page itself, with the version and its update, then network, the server log, data logs, backups and server features
     - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
-  - **On the first page itself**, for everyone: colors, the Home background, units and sound
+    - **Plugins**: the installed ones. Each opens its page in Plugins
+  - **On the first page itself**, for everyone: colors, the background, units and sound
   - **In the More menu of every page**: Help, for everyone, and Restart Signal K and the standard admin UI, for admins
 
 **On every page**
@@ -70,13 +71,13 @@ One search for the whole app: data paths, Settings pages, installed plugins and 
 - **Wide screens:** a search field in the bar at the top of every page.
 - **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
 
-Settings has a search of its own at the top of its first page and of the boat's page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below them don't repeat the search. Plugins' settings aren't in it, and a long plugin form has a search box of its own.
+Settings has a search of its own at the top of its first page and of the boat's page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below them don't repeat the search. It finds the installed plugins and their single settings as well, and such a result opens the plugin's page in Plugins at that setting. A long plugin form also has a search box of its own.
 
 The search for the whole app comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
 
 ## Plugins
 
-One landing page with what you have and a place to add more. A plugin's settings and updates are on its own page here, not under Settings. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
+One landing page with what you have and a place to add more. A plugin's settings and updates are on its own page here. The boat's page in Settings lists the installed plugins, and its search finds their settings. Both lead to that page. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
 
 ## Notifications
 
@@ -147,7 +148,7 @@ A check on the outline. Each should have one obvious answer.
 
 | I want to | I'd look in |
 | --- | --- |
-| Change a plugin's settings | Plugins |
+| Change a plugin's settings | Plugins. Also the boat's page in Settings, or its search |
 | Add my NMEA 2000 gateway | Settings > Connections |
 | See what one device sends | Data, filtered to that source. Also its page in Settings > Connections |
 | Find out why there's no wind | Data |

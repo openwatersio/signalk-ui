@@ -20,7 +20,7 @@ This UI is an alpha, and a prototype of these ideas. What it does for the crew a
 | What a plugin provides | Where it shows | State |
 | --- | --- | --- |
 | Data | Data | Built |
-| Notifications | Notifications | Built, with sound that grows more urgent when nobody answers. Taking over the screen is not. See the [spec](specs/notifications.md) |
+| Notifications | Notifications | Built, with sound that grows more urgent when nobody answers, and then the whole screen. Reaching a phone that is asleep is not. See the [spec](specs/notifications.md) |
 | Settings | Its page in Plugins, as a form made from its schema | Built |
 | Widgets | Home, and a phone's own home screen | A [draft format](specs/widgets.md). Not built |
 | Things on a map | A chart app | Not designed here |
@@ -75,5 +75,5 @@ It runs on a released server as it is. The fifth principle is where the server m
 
 ## Open questions
 
-- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#open-decisions) has a proposal.
+- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#from-a-plugin) has the ways there are.
 - How a plugin adds to a map. Signal K's resources already carry routes, waypoints, notes and charts from plugins to chart apps, which is a place to start.

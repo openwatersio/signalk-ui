@@ -1,62 +1,19 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { GnssSensor, GnssSettings } from '@/server/types'
-import { explain } from './schema'
+import { asFile, explainFor, schemaFor } from './binding'
+import antennasFile from './forms/antennas.json'
 
-export const explainErrors = explain({}, { source: 'Choose a source' })
+export const explainErrors = explainFor(asFile(antennasFile))
 
 interface AntennaForm {
   correction: GnssSettings['correction']
   antennas: { id?: string; source?: string; fromBow?: number; side?: 'port' | 'starboard'; fromCenter?: number }[]
 }
 
-const meters = (title: string, description?: string): RJSFSchema => ({
-  type: 'number',
-  title: `${title} (m)`,
-  minimum: 0,
-  ...(description && { description })
-})
+const file = asFile(antennasFile)
 
-export function antennaSchema(sources: string[]): RJSFSchema {
-  return {
-    type: 'object',
-    properties: {
-      correction: {
-        type: 'string',
-        title: 'Reported position',
-        description: 'Chart plotters and AIS expect the middle of the boat. This needs the length and beam.',
-        default: 'off',
-        oneOf: [
-          { const: 'off', title: 'Position of the antenna' },
-          { const: 'replace', title: 'Position of the middle of the boat' },
-          { const: 'both', title: 'Both, as separate sources' }
-        ]
-      },
-      antennas: {
-        type: 'array',
-        title: 'Antennas',
-        items: {
-          type: 'object',
-          title: 'Antenna',
-          required: ['source'],
-          properties: {
-            source: { type: 'string', title: 'Source', enum: sources },
-            fromBow: meters('From the bow'),
-            side: {
-              type: 'string',
-              title: 'Side',
-              default: 'starboard',
-              oneOf: [
-                { const: 'port', title: 'Port' },
-                { const: 'starboard', title: 'Starboard' }
-              ]
-            },
-            fromCenter: meters('From the centerline', 'How far to the side. Zero when it is on the centerline.')
-          }
-        }
-      }
-    }
-  }
-}
+/** The form, with the sources an antenna can be. */
+export const antennaSchema = (sources: string[]): RJSFSchema => schemaFor(file, {}, { positionSources: sources })
 
 export function toForm({ correction, sensors }: GnssSettings): AntennaForm {
   return {

@@ -85,6 +85,26 @@ it('makes no sound at all with sound turned off, and remembers it', () => {
   expect(JSON.parse(localStorage.getItem('signalk-ui.sound')!)).toEqual({ isOn: false, volume: 80 })
 })
 
+it('takes over the screen for an alarm nobody has answered for a minute, with sound turned off too', () => {
+  sounder.change({ isOn: false })
+  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm')] })
+  const { key } = raised('alarm')
+  vi.advanceTimersByTime(59_000)
+  expect(sounder.reaching).toEqual([])
+  vi.advanceTimersByTime(2000)
+  expect(sounder.reaching).toEqual([key])
+  hears({ notifications: [{ ...raised('alarm', ['visual']), isSilenced: true }] })
+  expect(sounder.reaching).toEqual([])
+  hears({ notifications: [raised('emergency')] })
+  expect(sounder.reaching).toEqual([key])
+})
+
+it('never takes over the screen for an alarm that makes no sound', () => {
+  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm', ['visual'])] })
+  vi.advanceTimersByTime(600_000)
+  expect(sounder.reaching).toEqual([])
+})
+
 const listens = () => hears({ hasNotifications: true, isUpToDate: true })
 
 it('chimes for a warning a moment after it arrives, unless it has ended or sound was turned off', () => {
