@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import type { Look } from '@/app/look'
 import { useLook } from '@/app/theme'
 import { useNow } from '@/data/useBoatData'
@@ -401,14 +401,16 @@ export const usePhotos = () => useQuery({ queryKey: LIST, queryFn: list, staleTi
 
 type Shown = Photo & { isChosen: boolean; src: string; dim: number }
 const ShownBackground = createContext<Shown | undefined>(undefined)
-/** Hands the photo behind Home to the page, so its credit names the photo the shell is showing. */
+/** Hands the photo behind the page to it, so a dashboard's credit names the photo the shell is showing. */
 export const BackgroundProvider = ShownBackground.Provider
 export const useShownBackground = () => useContext(ShownBackground)
 
-/** The photo behind Home, or none in the Night look, where a picture would cost night vision. */
+/** The photo behind every page, or none in the Night look, where a picture would cost night vision. */
 export function useBackground(isShown: boolean): Shown | undefined {
   const look = useLook()
-  // `?sky=storm&light=night&sea=heavy` and the like show a scene whatever it is outside, to try one out.
+  // `?sky=storm&light=night&sea=heavy` and the like on a dashboard show a scene whatever it is outside, to try one out.
+  // In Settings `setting` is the one to go to.
+  const isDashboard = useLocation().pathname === '/'
   const [asked] = useSearchParams()
   const now = useNow(TEN_MINUTES)
   const skips = useSyncExternalStore(watch, () => skipped)
@@ -429,11 +431,12 @@ export function useBackground(isShown: boolean): Shown | undefined {
     staleTime: TEN_MINUTES,
     refetchInterval: TEN_MINUTES
   }).data
-  // Until the saved choice is read, a photo could be one this person turned off.
-  if (!isShown || look === 'night' || !photos?.length || layout.isPending) return undefined
+  // Without the saved choice, a photo could be one this person turned off.
+  const isUnknown = layout.isPending || !!layout.error || !(layout.background.own || layout.background.isBoatKnown)
+  if (!isShown || look === 'night' || !photos?.length || isUnknown) return undefined
   const isOffline = lastFailed > 0 && now - lastFailed < RETRY_MS
   const conditions: Record<string, string | undefined> = conditionsFor(known ?? {}, now)
-  for (const axis of AXES) conditions[axis] = asked.get(axis) ?? conditions[axis]
+  for (const axis of AXES) conditions[axis] = (isDashboard && asked.get(axis)) || conditions[axis]
   const found = photoFor(
     photos.filter(
       (each) => !lost.some((one) => one.id === each.id && one.until > now) && !(isOffline && failed.includes(each.id))
