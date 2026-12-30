@@ -44,6 +44,47 @@ jobs:
           npm ci --ignore-scripts --prefix demo
           npm run deploy --prefix demo -- --dry-run
 
+  # The registry's score for a release depends on these passing there: in a copy outside /home, with no network, and with
+  # 60 seconds for all the tests. The commands and limits are those of its test-harness/runner.ts, in
+  # https://github.com/SignalK/signalk-plugin-registry.
+  registry:
+    name: Tests as the plugin registry runs them
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SANDBOX: firejail --quiet --noprofile --net=none --read-only=/home --read-only=/etc --read-only=/var --
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+          cache: npm
+
+      - name: Install firejail
+        run: |
+          sudo apt-get update -qq -o Acquire::Retries=3
+          sudo apt-get install -y -qq -o Acquire::Retries=3 firejail
+
+      - run: cp -a . /tmp/source
+
+      - run: npm ci --ignore-scripts
+        working-directory: /tmp/source
+
+      - run: $SANDBOX timeout --kill-after=10s 120s npm run build
+        working-directory: /tmp/source
+
+      - working-directory: /tmp/source
+        env:
+          SIGNALK_REGISTRY_TEST: '1'
+        run: |
+          code=0
+          $SANDBOX timeout --kill-after=10s 60s npm test || code=$?
+          if [ $code = 124 ]; then echo '::error::npm test took longer than the 60 seconds that the registry gives it'; fi
+          exit $code
+
   # A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests. Pushes to main always run everything.
   changes:
     name: Can it affect the web UI?
