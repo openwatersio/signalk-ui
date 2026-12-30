@@ -11,8 +11,10 @@ Runs the settings of published plugins through the settings form and says which 
 
 It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, which can be started by hand. The table is the run's summary, and the schemas and results are its artifact.
 
-Loading a plugin runs its code. Run this in CI and not on your own machine: `schemas.mjs` refuses to start outside CI unless it is passed `--here`.
+Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. Don't run it on your own machine.
+
+The server and each plugin are checked against their pinned hash before they are installed and again after, and the run stops if anything else is on the disk. What they depend on is not pinned: npm resolves it on each run.
 
 A plugin is "not installed" when npm can't install it or gives another hash than the pinned one, and "not loaded" when the server doesn't list it, which is what a plugin that needs its install scripts looks like.
 
-To move a plugin to a newer version, change its `version` and `integrity` (`npm view <name>@<version> dist.integrity`) and start the workflow.
+To move a plugin or the server to a newer version, change its `version` and `integrity` (`npm view <name>@<version> dist.integrity`) and start the workflow.

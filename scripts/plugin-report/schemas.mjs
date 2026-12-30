@@ -10,6 +10,9 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
+
+/** Ends the whole run, where going on would start a server with a package nobody pinned. */
+class Stop extends Error {}
 const work = path.resolve(process.argv[2] ?? '')
 if (!process.argv[2]) throw new Error('usage: node scripts/plugin-report/schemas.mjs <work dir>')
 if (!process.env.CI && !process.argv.includes('--here'))
@@ -30,39 +33,52 @@ const lastLine = (error) =>
 
 for (const dir of [serverDir, configDir, outDir]) fs.mkdirSync(dir, { recursive: true })
 fs.writeFileSync(path.join(configDir, 'package.json'), '{"private":true,"dependencies":{}}')
-await run('npm', [
-  'install',
-  '--global',
-  '--prefix',
-  serverDir,
-  '--no-audit',
-  '--no-fund',
-  `signalk-server@${lock.server}`
-])
+/** The hash the registry gives for a version. Asked before anything is unpacked, so a wrong package never reaches the disk. */
+async function published(name, version) {
+  const { stdout } = await run('npm', ['view', `${name}@${version}`, 'dist.integrity'])
+  return stdout.trim()
+}
+
+/** The hash npm recorded for what it installed. */
+function installed(dir, name) {
+  const file = path.join(dir, 'package-lock.json')
+  return JSON.parse(fs.readFileSync(file, 'utf8')).packages[`node_modules/${name}`]?.integrity
+}
+
+// Install scripts stay off everywhere: a schema doesn't need what they build, and they are one more thing that runs.
+const flags = ['--ignore-scripts', '--no-audit', '--no-fund', '--save-exact']
+
+if ((await published('signalk-server', lock.server.version)) !== lock.server.integrity)
+  throw new Error('signalk-server is not the package plugins.json pins.')
+fs.writeFileSync(path.join(serverDir, 'package.json'), '{"private":true,"dependencies":{}}')
+await run('npm', ['install', ...flags, `signalk-server@${lock.server.version}`], { cwd: serverDir, maxBuffer: 1 << 26 })
+if (installed(serverDir, 'signalk-server') !== lock.server.integrity)
+  throw new Error('npm installed another signalk-server than plugins.json pins.')
 
 const status = []
 for (const { name, version, integrity } of lock.plugins) {
   const entry = { name, version, status: 'not installed' }
   status.push(entry)
   try {
-    // Install scripts stay off: a schema doesn't need what they build, and they are one more thing that runs.
-    const flags = ['--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', '--save-exact']
-    await run('npm', ['install', ...flags, `${name}@${version}`], { cwd: configDir, maxBuffer: 1 << 26 })
-    const installed = JSON.parse(fs.readFileSync(path.join(configDir, 'package-lock.json'), 'utf8')).packages
-    const got = installed[`node_modules/${name}`]?.integrity
-    if (got !== integrity) {
-      entry.why = `npm gave ${got}, and plugins.json pins ${integrity}`
-      await run('npm', ['uninstall', '--no-audit', '--no-fund', name], { cwd: configDir }).catch(() => {})
-      continue
+    const offered = await published(name, version)
+    if (offered !== integrity) {
+      entry.why = `npm offers ${offered}, and plugins.json pins ${integrity}`
+    } else {
+      const options = { cwd: configDir, maxBuffer: 1 << 26 }
+      await run('npm', ['install', ...flags, '--legacy-peer-deps', `${name}@${version}`], options)
+      // Something other than what was pinned is on the disk, and the server would run it.
+      if (installed(configDir, name) !== integrity)
+        throw new Stop(`npm installed another ${name} than plugins.json pins.`)
+      entry.status = 'not loaded'
     }
-    entry.status = 'not loaded'
   } catch (error) {
+    if (error instanceof Stop) throw error
     entry.why = lastLine(error)
   }
   console.log(`${name}@${version}: ${entry.status === 'not loaded' ? 'installed' : `not installed: ${entry.why}`}`)
 }
 
-const bin = path.join(serverDir, 'lib/node_modules/signalk-server/bin/signalk-server')
+const bin = path.join(serverDir, 'node_modules/signalk-server/bin/signalk-server')
 const log = fs.createWriteStream(path.join(work, 'server.log'))
 const server = spawn(process.execPath, [bin, '-c', configDir], {
   cwd: serverDir,

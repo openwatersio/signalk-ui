@@ -33,8 +33,18 @@ jobs:
 
       - run: npm ci
 
+      # In a container that has the work folder and nothing else of the runner: not its environment, its tokens or the
+      # checkout. The plugins' code runs in there.
       - name: Read each plugin's schema from a server
-        run: node scripts/plugin-report/schemas.mjs "$RUNNER_TEMP/plugins"
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugins"
+          chmod 777 "$RUNNER_TEMP/plugins"
+          docker run --rm --user node --cap-drop ALL --security-opt no-new-privileges --env CI=1 \
+            --volume "$PWD/scripts/plugin-report:/tool:ro" --volume "$RUNNER_TEMP/plugins:/work" \
+            "$NODE_IMAGE" node /tool/schemas.mjs /work
+        env:
+          # node:24-bookworm-slim
+          NODE_IMAGE: node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
       - name: Make stored settings
         run: |
