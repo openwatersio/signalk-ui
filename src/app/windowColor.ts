@@ -51,12 +51,12 @@ const ROWS = 2
 
 /**
  * The colors along the top of a photo, as far as a box it covers shows it. A photo is cropped to fill the box, so
- * what is at the top depends on the box's shape. Nothing for a photo that hasn't loaded or can't be read.
+ * what is at the top depends on the box's shape. `zoom` is how much larger than that it is drawn, from the middle. Nothing for a photo that hasn't loaded or can't be read.
  */
-export function topOf(image: HTMLImageElement, width: number, height: number): Top | undefined {
+export function topOf(image: HTMLImageElement, width: number, height: number, zoom = 1): Top | undefined {
   const { naturalWidth, naturalHeight } = image
   if (!image.complete || !naturalWidth || !naturalHeight || !width || !height) return undefined
-  const scale = Math.max(width / naturalWidth, height / naturalHeight)
+  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom
   const [shownWidth, shownHeight] = [width / scale, height / scale]
   const canvas = document.createElement('canvas')
   canvas.width = COLUMNS

@@ -158,7 +158,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 
 On iOS, glass belongs to what floats over content: bars, the menu, buttons in bars, and sheets. The system adds it. Rows, cards and values are content and never get glass, because translucent text is hard to read in sun and at night.
 
-Home is the one place with a photo behind it:
+In the apps Home is the one place with a photo behind it. On the web a photo is behind every page, and blurred where it isn't a dashboard. For Home:
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
