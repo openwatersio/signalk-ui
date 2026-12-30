@@ -5,6 +5,7 @@ const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
 let admin: APIRequestContext
 const forget = async () => {
   for (const scope of ['user', 'global']) await admin.post(`${HOME.replace('SCOPE', scope)}/background`, { data: {} })
+  await admin.post(`${HOME.replace('SCOPE', 'user')}/pages`, { data: {} })
 }
 const saved = async (scope: string) =>
   ((await (await admin.get(HOME.replace('SCOPE', scope))).json()) as { background?: unknown }).background
@@ -98,13 +99,21 @@ test('one photo is behind every page, blurred where there are words to read', as
 })
 
 test('widgets keep their size when the photo arrives after them', async ({ page }) => {
+  const paths = ['navigation.speedOverGround', 'environment.depth.belowTransducer', 'environment.wind.speedApparent']
+  const items = paths.map((path, index) => ({
+    type: 'widget',
+    id: `w${index}`,
+    widget: 'number',
+    size: '1x1',
+    paths: { value: { path } }
+  }))
+  await admin.post(`${HOME.replace('SCOPE', 'user')}/pages`, { data: [{ id: 'home', items }] })
   await page.goto('./')
   await expect(page.getByText('Photo by')).toBeVisible()
-  // The room the credit needs counts, and with it so do the sizes of the widgets above.
   const widgets = page.locator('main [data-widget]')
+  await expect(widgets).toHaveCount(items.length)
   const boxes = () => widgets.evaluateAll((all) => all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect))
   const settled = await boxes()
-  expect(settled.length).toBeGreaterThan(0)
 
   let answer!: () => void
   const asked = new Promise<void>((resolve) => (answer = resolve))
@@ -113,7 +122,7 @@ test('widgets keep their size when the photo arrives after them', async ({ page 
     await route.continue()
   })
   await page.reload()
-  await expect(widgets).toHaveCount(settled.length)
+  await expect(widgets).toHaveCount(items.length)
   await expect.poll(boxes).toEqual(settled)
   await expect(page.getByText('Photo by')).toHaveCount(0)
   answer()

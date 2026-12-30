@@ -683,7 +683,7 @@ export function HomePage() {
       {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
       {!isFramed && (background || isPhotoComing) && (
         // As tall before there is a photo to credit, so the widgets above keep their size when it comes.
-        <div className="mt-auto h-8 flex-none">{background && <Credit photo={background} />}</div>
+        <div className="mt-auto min-h-8 flex-none">{background && <Credit photo={background} />}</div>
       )}
     </div>
   )
@@ -695,7 +695,7 @@ const cannotSave = (why: string) => void toast.error('Couldn’t save', { descri
 /** Who took the photo behind the page, which Pexels asks to be shown with it. */
 function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p data-credit className="flex h-8 items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
+    <p data-credit className="flex min-h-8 items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
