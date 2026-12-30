@@ -5,14 +5,26 @@ import SwiftUI
 /// Where a row of Settings leads.
 enum SettingsStep: Hashable {
     case boat, boats, units, appearance, alerts
+    case connections(ConnectionStep)
     /// The boat's settings, on the boat.
     case web(WebApp)
+
+    /// One of the web UI's pages of Settings.
+    static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
 
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .web: true
+        case .boat, .units, .connections, .web: true
         case .boats, .appearance, .alerts: false
+        }
+    }
+
+    /// Whether it shows what only an admin may see.
+    fileprivate var isForAdmins: Bool {
+        switch self {
+        case .connections, .web: true
+        case .boat, .units, .boats, .appearance, .alerts: false
         }
     }
 }
@@ -54,6 +66,7 @@ struct SettingsView: View {
                 case .units: UnitsView()
                 case .appearance: AppearanceView()
                 case .alerts: AlertsView()
+                case .connections(let step): ConnectionsPage(step: step)
                 case .web(let app): WebAppView(app: app)
                 }
             }
@@ -61,10 +74,11 @@ struct SettingsView: View {
         // An open page would go on talking to whoever is at the address now.
         .onChange(of: session.state) {
             switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path.removeAll { if case .web = $0 { true } else { false } }
+            case .needsSignIn, .otherBoat, .certificate: path.removeAll(where: \.isForAdmins)
             default: break
             }
         }
+        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path.removeAll(where: \.isForAdmins) } }
         .onChange(of: session.id) { path.removeAll(where: \.isOfBoat) }
     }
 }
@@ -138,7 +152,7 @@ private struct BoatView: View {
     }
 
     private func row(_ address: String, label: () -> some View) -> some View {
-        NavigationLink(value: SettingsStep.web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+        NavigationLink(value: address == BoatConnection.listPage ? .connections(.list) : SettingsStep.settings(address), label: label)
     }
 }
 

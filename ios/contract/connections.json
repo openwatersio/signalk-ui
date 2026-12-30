@@ -1,0 +1,1002 @@
+{
+  "about": "The ways instruments reach Signal K, and the devices behind them. `titles` says what kind a connection is, by its `type` and the `kind` in its options, with null for none. `health` has the line under a connection, given the server’s `statuses` and the `rate` it counts updates at, which are left out until it has said, and whether the line is about a problem. `devices` lists the sources of one connection in order, each with its name and a second line, given every source heard, the names people gave, and the server’s `tree` of sources, which is null until it has been read. `details` has the rows about one device. `data` has what one source reports, by path, given the `boat` as the server has it.",
+  "titles": [
+    {
+      "type": "NMEA2000",
+      "kind": "ngt-1-canboatjs",
+      "expected": "NMEA 2000 · Actisense NGT-1, over USB"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "ikonvert-canboatjs",
+      "expected": "NMEA 2000 · Digital Yacht iKonvert, over USB"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "ydwg02-usb-canboatjs",
+      "expected": "NMEA 2000 · Yacht Devices YDNU-02 or YDWG-02, over USB"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "ydwg02-canboatjs",
+      "expected": "NMEA 2000 · Yacht Devices YDWG-02 or YDEN-02, over TCP"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "ydwg02-udp-canboatjs",
+      "expected": "NMEA 2000 · Yacht Devices YDWG-02 or YDEN-02, over UDP"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "navlink2-tcp-canboatjs",
+      "expected": "NMEA 2000 · Digital Yacht NavLink 2, over TCP"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "w2k-1-n2k-ascii-canboatjs",
+      "expected": "NMEA 2000 · Actisense W2K-1, N2K ASCII"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "w2k-1-n2k-actisense-canboatjs",
+      "expected": "NMEA 2000 · Actisense W2K-1, Actisense format"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "canbus-canboatjs",
+      "expected": "NMEA 2000 · CAN bus on Signal K’s computer (SocketCAN)"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "maretron-ipg-canboatjs",
+      "expected": "NMEA 2000 · Maretron IPG100, over TCP"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "n2k-ip-gateway-canboatjs",
+      "expected": "NMEA 2000 · Another gateway, over TCP"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "canboat-csv-canboatjs",
+      "expected": "NMEA 2000 · canboat-pipeline, over TCP"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "ngt-1",
+      "expected": "NMEA 2000 · Actisense NGT-1, over USB, read by canboat"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": "canbus",
+      "expected": "NMEA 2000 · CAN bus on Signal K’s computer, read by canboat"
+    },
+    {
+      "type": "NMEA0183",
+      "kind": "serial",
+      "expected": "NMEA 0183 · Serial port or USB"
+    },
+    {
+      "type": "NMEA0183",
+      "kind": "tcp",
+      "expected": "NMEA 0183 · TCP, from another device"
+    },
+    {
+      "type": "NMEA0183",
+      "kind": "tcpserver",
+      "expected": "NMEA 0183 · TCP, sent to Signal K, usually on port 10110"
+    },
+    {
+      "type": "NMEA0183",
+      "kind": "udp",
+      "expected": "NMEA 0183 · UDP"
+    },
+    {
+      "type": "NMEA0183",
+      "kind": "gpsd",
+      "expected": "NMEA 0183 · gpsd"
+    },
+    {
+      "type": "SignalK",
+      "kind": "ws",
+      "expected": "Signal K · WebSocket"
+    },
+    {
+      "type": "SignalK",
+      "kind": "wss",
+      "expected": "Signal K · Secure WebSocket"
+    },
+    {
+      "type": "SignalK",
+      "kind": "tcp",
+      "expected": "Signal K · TCP"
+    },
+    {
+      "type": "SignalK",
+      "kind": "udp",
+      "expected": "Signal K · UDP"
+    },
+    {
+      "type": "SignalK",
+      "kind": "serial",
+      "expected": "Signal K · Serial port or USB"
+    },
+    {
+      "type": "Seatalk",
+      "kind": "gpiod",
+      "expected": "SeaTalk 1, through GPIO · gpiod"
+    },
+    {
+      "type": "Seatalk",
+      "kind": "pigpio",
+      "expected": "SeaTalk 1, through GPIO · pigpio"
+    },
+    {
+      "type": "FileStream",
+      "kind": null,
+      "expected": "Playback from a file"
+    },
+    {
+      "type": "NMEA0183",
+      "kind": "carrier-pigeon",
+      "expected": "NMEA 0183"
+    },
+    {
+      "type": "NMEA2000",
+      "kind": null,
+      "expected": "NMEA 2000"
+    },
+    {
+      "type": "Custom",
+      "kind": "tcp",
+      "expected": "Custom"
+    }
+  ],
+  "health": [
+    {
+      "name": "says how many updates come in, and what the server last said",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "provider",
+          "type": "status",
+          "message": "Connected to /dev/ttyUSB0"
+        }
+      ],
+      "rate": 41.6,
+      "expected": {
+        "text": "42 updates a second · Connected to /dev/ttyUSB0",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "says only the updates when the server said nothing",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [],
+      "rate": 3,
+      "expected": {
+        "text": "3 updates a second",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "rounds a trickle down and is still no problem",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [],
+      "rate": 0.2,
+      "expected": {
+        "text": "0 updates a second",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "is a problem once nothing comes in",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "provider",
+          "type": "status",
+          "message": "Connected"
+        }
+      ],
+      "rate": 0,
+      "expected": {
+        "text": "No data coming in · Connected",
+        "isProblem": true
+      }
+    },
+    {
+      "name": "says only what is wrong after an error",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "provider",
+          "type": "error",
+          "message": "Cannot open /dev/ttyUSB0"
+        }
+      ],
+      "rate": 5,
+      "expected": {
+        "text": "Cannot open /dev/ttyUSB0",
+        "isProblem": true
+      }
+    },
+    {
+      "name": "says what the server last said before its updates are counted",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "provider",
+          "type": "status",
+          "message": "Connecting"
+        }
+      ],
+      "expected": {
+        "text": "Connecting",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "says what kind it is until anything is known",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "expected": {
+        "text": "NMEA 2000 · Actisense NGT-1, over USB",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "says what kind it is when the server’s words are empty",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "provider",
+          "type": "status",
+          "message": ""
+        }
+      ],
+      "expected": {
+        "text": "NMEA 2000 · Actisense NGT-1, over USB",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "is no problem while it is disabled, whatever was said before",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": false,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "provider",
+          "type": "error",
+          "message": "Cannot open /dev/ttyUSB0"
+        }
+      ],
+      "rate": 0,
+      "expected": {
+        "text": "Disabled",
+        "isProblem": false
+      }
+    },
+    {
+      "name": "is enabled unless it says otherwise",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000"
+      },
+      "statuses": [],
+      "rate": 0,
+      "expected": {
+        "text": "No data coming in",
+        "isProblem": true
+      }
+    },
+    {
+      "name": "takes nothing from a plugin with the same name, or from another connection",
+      "connection": {
+        "id": "gateway",
+        "type": "NMEA2000",
+        "enabled": true,
+        "options": {
+          "type": "ngt-1-canboatjs"
+        }
+      },
+      "statuses": [
+        {
+          "id": "gateway",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        },
+        {
+          "id": "gps",
+          "statusType": "provider",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "expected": {
+        "text": "NMEA 2000 · Actisense NGT-1, over USB",
+        "isProblem": false
+      }
+    }
+  ],
+  "devices": [
+    {
+      "name": "lists one connection’s devices by number, with their models and makers",
+      "sources": ["can0.10", "can0.9", "serial.GP", "can0.11", "can01.9"],
+      "connection": "can0",
+      "aliases": {},
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": [
+        {
+          "source": "can0.9",
+          "title": "GPS 24xd",
+          "line": "Garmin · 9"
+        },
+        {
+          "source": "can0.10",
+          "title": "10",
+          "line": "Airmar"
+        },
+        {
+          "source": "can0.11",
+          "title": "B&G",
+          "line": "11"
+        }
+      ]
+    },
+    {
+      "name": "goes by the names someone gave them",
+      "sources": ["can0.9", "can0.10"],
+      "connection": "can0",
+      "aliases": {
+        "can0.9": "Mast GPS",
+        "can0.10": "Airmar"
+      },
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": [
+        {
+          "source": "can0.9",
+          "title": "Mast GPS",
+          "line": "Garmin · 9"
+        },
+        {
+          "source": "can0.10",
+          "title": "Airmar",
+          "line": "10"
+        }
+      ]
+    },
+    {
+      "name": "says what kind of equipment a talker is",
+      "sources": ["serial.GP", "serial.II", "serial.ZZ", "serial.nav"],
+      "connection": "serial",
+      "aliases": {},
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": [
+        {
+          "source": "serial.GP",
+          "title": "GPS",
+          "line": "Talker GP"
+        },
+        {
+          "source": "serial.II",
+          "title": "Instruments",
+          "line": "Talker II"
+        },
+        {
+          "source": "serial.nav",
+          "title": "nav",
+          "line": null
+        },
+        {
+          "source": "serial.ZZ",
+          "title": "ZZ",
+          "line": null
+        }
+      ]
+    },
+    {
+      "name": "keeps the dots of an ID, and knows nothing without the server’s list",
+      "sources": ["venus.com.victronenergy.tank.23", "venus.com.victronenergy.tank.3"],
+      "connection": "venus",
+      "aliases": {},
+      "tree": null,
+      "expected": [
+        {
+          "source": "venus.com.victronenergy.tank.3",
+          "title": "com.victronenergy.tank.3",
+          "line": null
+        },
+        {
+          "source": "venus.com.victronenergy.tank.23",
+          "title": "com.victronenergy.tank.23",
+          "line": null
+        }
+      ]
+    },
+    {
+      "name": "has a source with no device beside those with one",
+      "sources": ["log.II", "log"],
+      "connection": "log",
+      "aliases": {},
+      "tree": {},
+      "expected": [
+        {
+          "source": "log",
+          "title": "log",
+          "line": null
+        },
+        {
+          "source": "log.II",
+          "title": "Instruments",
+          "line": "Talker II"
+        }
+      ]
+    },
+    {
+      "name": "names a source with no device as someone did",
+      "sources": ["log"],
+      "connection": "log",
+      "aliases": {
+        "log": "Last summer"
+      },
+      "tree": {},
+      "expected": [
+        {
+          "source": "log",
+          "title": "Last summer",
+          "line": "log"
+        }
+      ]
+    },
+    {
+      "name": "has none for a connection nothing was heard from",
+      "sources": ["can0.9"],
+      "connection": "serial",
+      "aliases": {},
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": []
+    }
+  ],
+  "details": [
+    {
+      "name": "has what an NMEA 2000 device says about itself",
+      "source": "can0.9",
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": [
+        ["Manufacturer", "Garmin"],
+        ["Model", "GPS 24xd"],
+        ["Instance", "0"],
+        ["Serial number", "3978"],
+        ["Software version", "5.40"]
+      ]
+    },
+    {
+      "name": "leaves out what a device doesn’t say",
+      "source": "can0.8",
+      "tree": {
+        "can0": {
+          "8": {
+            "n2k": {
+              "manufacturerCode": "Airmar",
+              "modelId": "",
+              "deviceInstance": 2
+            }
+          }
+        }
+      },
+      "expected": [
+        ["Manufacturer", "Airmar"],
+        ["Instance", "2"]
+      ]
+    },
+    {
+      "name": "has an NMEA 0183 device’s talker",
+      "source": "serial.GP",
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": [["Talker ID", "GP"]]
+    },
+    {
+      "name": "has nothing for one the server doesn’t list",
+      "source": "can0.77",
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "has nothing for a source with no device",
+      "source": "can0",
+      "tree": {
+        "can0": {
+          "type": "NMEA2000",
+          "label": "can0",
+          "9": {
+            "n2k": {
+              "manufacturerCode": "Garmin",
+              "modelId": "GPS 24xd",
+              "deviceInstance": 0,
+              "modelSerialCode": "3978",
+              "softwareVersionCode": "5.40"
+            }
+          },
+          "10": {
+            "n2k": {
+              "manufacturerCode": "Airmar"
+            }
+          },
+          "11": {
+            "n2k": {
+              "manufacturerCode": "B&G",
+              "modelId": "B&G"
+            }
+          }
+        },
+        "serial": {
+          "label": "serial",
+          "type": "NMEA0183",
+          "GP": {
+            "talker": "GP",
+            "sentences": {}
+          },
+          "nav": {
+            "talker": "XX"
+          }
+        }
+      },
+      "expected": []
+    }
+  ],
+  "data": [
+    {
+      "name": "has one device’s own readings, also where another is in use",
+      "boat": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "can0.9",
+            "values": {
+              "can0.9": {
+                "value": 2
+              },
+              "serial.GP": {
+                "value": 3
+              }
+            }
+          },
+          "headingTrue": {
+            "value": 1,
+            "$source": "can0.10"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowKeel": {
+              "value": 4,
+              "$source": "can0.9"
+            }
+          }
+        }
+      },
+      "source": "serial.GP",
+      "expected": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3,
+          "source": "serial.GP"
+        }
+      ]
+    },
+    {
+      "name": "has everything one device reports",
+      "boat": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "can0.9",
+            "values": {
+              "can0.9": {
+                "value": 2
+              },
+              "serial.GP": {
+                "value": 3
+              }
+            }
+          },
+          "headingTrue": {
+            "value": 1,
+            "$source": "can0.10"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowKeel": {
+              "value": 4,
+              "$source": "can0.9"
+            }
+          }
+        }
+      },
+      "source": "can0.9",
+      "expected": [
+        {
+          "path": "environment.depth.belowKeel",
+          "value": 4,
+          "source": "can0.9"
+        },
+        {
+          "path": "navigation.speedOverGround",
+          "value": 2,
+          "source": "can0.9"
+        }
+      ]
+    },
+    {
+      "name": "has all of a connection’s devices when only the connection is named",
+      "boat": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "can0.9",
+            "values": {
+              "can0.9": {
+                "value": 2
+              },
+              "serial.GP": {
+                "value": 3
+              }
+            }
+          },
+          "headingTrue": {
+            "value": 1,
+            "$source": "can0.10"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowKeel": {
+              "value": 4,
+              "$source": "can0.9"
+            }
+          }
+        }
+      },
+      "source": "can0",
+      "expected": [
+        {
+          "path": "environment.depth.belowKeel",
+          "value": 4,
+          "source": "can0.9"
+        },
+        {
+          "path": "navigation.headingTrue",
+          "value": 1,
+          "source": "can0.10"
+        },
+        {
+          "path": "navigation.speedOverGround",
+          "value": 2,
+          "source": "can0.9"
+        }
+      ]
+    }
+  ]
+}
