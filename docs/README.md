@@ -48,3 +48,4 @@
 - [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps
 - [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
 - [One Settings](research/17-settings-and-plugin-config.md): reaching plugins from Settings, where a preference belongs, and server settings described by a schema
+- [Settings pages as schemas](research/18-settings-as-schemas.md): which pages the web and native apps can draw from one file, why the others can't, and what would have to change
