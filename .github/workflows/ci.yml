@@ -19,38 +19,6 @@ jobs:
     name: Check, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version-file: mise.toml
-          cache: npm
-
-      - run: npm ci
-
-      - run: npm run check
-
-      - run: npm test
-
-      - run: npm run build
-
-      - run: npm pack --dry-run
-
-      - name: Check that the demo can be deployed
-        run: |
-          npm ci --ignore-scripts --prefix demo
-          npm run deploy --prefix demo -- --dry-run
-
-  # The registry's score for a release depends on these passing there: in a copy outside /home, with no network, and with
-  # 60 seconds for all the tests. The commands and limits are those of its test-harness/runner.ts, in
-  # https://github.com/SignalK/signalk-plugin-registry.
-  registry:
-    name: Tests as the plugin registry runs them
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     env:
       SANDBOX: firejail --quiet --noprofile --net=none --read-only=/home --read-only=/etc --read-only=/var --
     steps:
@@ -63,6 +31,13 @@ jobs:
           node-version-file: mise.toml
           cache: npm
 
+      - run: npm ci --ignore-scripts
+
+      - run: npm run check
+
+      # The Signal K plugin registry builds and tests each release like this, and its score depends on both passing: in a
+      # copy outside /home, without a network, and in this many seconds. See checkSourceTests in its test-harness/runner.ts,
+      # in https://github.com/SignalK/signalk-plugin-registry.
       - name: Install firejail
         run: |
           sudo apt-get update -qq -o Acquire::Retries=3
@@ -70,20 +45,19 @@ jobs:
 
       - run: cp -a . /tmp/source
 
-      - run: npm ci --ignore-scripts
+      - run: $SANDBOX timeout --verbose --kill-after=10s 120s npm run build
         working-directory: /tmp/source
 
-      - run: $SANDBOX timeout --kill-after=10s 120s npm run build
+      - run: $SANDBOX timeout --verbose --kill-after=10s 60s npm test
         working-directory: /tmp/source
 
-      - working-directory: /tmp/source
-        env:
-          SIGNALK_REGISTRY_TEST: '1'
+      - run: npm pack --dry-run
+        working-directory: /tmp/source
+
+      - name: Check that the demo can be deployed
         run: |
-          code=0
-          $SANDBOX timeout --kill-after=10s 60s npm test || code=$?
-          if [ $code = 124 ]; then echo '::error::npm test took longer than the 60 seconds that the registry gives it'; fi
-          exit $code
+          npm ci --ignore-scripts --prefix demo
+          npm run deploy --prefix demo -- --dry-run
 
   # A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests. Pushes to main always run everything.
   changes:
