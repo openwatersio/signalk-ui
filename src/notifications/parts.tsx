@@ -80,18 +80,20 @@ interface AnswersProps {
   onFailed?: (error: Error) => void
   /** Where a finger can swipe it away. Clear is then out of sight on a touch screen, until a keyboard reaches it. */
   hasSwipe?: boolean
+  /** With their names, where one fills the screen. */
+  isLarge?: boolean
 }
 
 /** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
-export function Answers({ notification, className, hasSwipe, onFailed }: AnswersProps) {
+export function Answers({ notification, className, hasSwipe, isLarge, onFailed }: AnswersProps) {
   const canWrite = useCanWrite()
   const { id, level, canSilence, canAcknowledge, canClear, acknowledgedAt } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onFailed={onFailed} />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" onFailed={onFailed} />}
+      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" isLarge={isLarge} onFailed={onFailed} />}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" isLarge={isLarge} onFailed={onFailed} />}
       {canClear && (
         <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
           {/* Another can take its place on the same row, and starts its wait over. */}
@@ -147,24 +149,29 @@ export function useSendClearAll() {
 function Answer({
   id,
   answer,
-  onFailed
+  onFailed,
+  isLarge
 }: {
   id: string
   answer: keyof typeof ANSWERS
   onFailed?: (error: Error) => void
+  isLarge?: boolean
 }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const { send, isPending } = useSend(answer)
   return (
     <Button
       variant={variant}
-      size="icon"
+      size={isLarge ? 'default' : 'icon'}
+      data-main={(isLarge && answer === 'acknowledge') || undefined}
       aria-label={name}
-      title={name}
+      title={isLarge ? undefined : name}
+      className={cn(isLarge && 'h-16 flex-1 rounded-2xl text-lg')}
       disabled={isPending}
       onClick={() => send({ id }, onFailed)}
     >
-      <Icon className="size-5" />
+      <Icon className={isLarge ? 'size-6' : 'size-5'} />
+      {isLarge && name}
     </Button>
   )
 }

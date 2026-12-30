@@ -61,7 +61,7 @@ test('an emergency sounds with its sound turned off, until someone acknowledges 
   await listen(page)
   await raise('emergency', ['visual'])
   await page.goto('./')
-  const toast = page.getByRole('group', { name: 'Going too fast' })
+  const toast = page.getByRole('alertdialog', { name: 'Going too fast' })
   await expect.poll(() => tones(page)).toBeGreaterThan(3)
   await expect(toast.getByRole('button')).toHaveCount(1)
   await toast.getByRole('button', { name: 'Acknowledge' }).click()

@@ -121,7 +121,7 @@ A level means the same thing everywhere. What it looks and sounds like depends o
 | **Listed** | In Notifications, a count in the menu, color on the value | The same, and a count on its icon | Only in the app |
 | **Shown** | A banner along one edge of every page, and one soft chime | The same, and a notification when it isn't in front | A notification |
 | **Asking** | The banner stays, and the chime repeats, closer together | The same | A notification that breaks through Focus |
-| **Sounding** | The banner grows to hold the notification's actions, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |
+| **Sounding** | The banner stays until it is answered, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |
 | **Reaching out** | It takes over the screen | The same | The same, repeated |
 
 A browser tab only does any of this while it's open and awake. Reaching a device that is asleep is covered in [Asleep and away](#asleep-and-away).
@@ -179,7 +179,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 - **Notifications is in the main menu for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
 - **The banner belongs to the shell.** It sits over any open app and any open dialog, where the page has its own bar, and doesn't take focus or block touches beside it. It moves nothing on the page. See [the banner and toasts](#the-banner-and-toasts).
 - **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
-- **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
+- **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and the answers, large and in words. See [taking over the screen](#taking-over-the-screen).
 - **A notification links to where it's dealt with:** the value in Data, the chart for an anchor or a nearby vessel, the plugin that raised it.
 - **At night**, nothing flashes the whole screen. A notification is told apart by shape, position and motion as well as color, because a red notification disappears in a red theme.
 
@@ -219,6 +219,21 @@ Whatever needs an answer, or joins Notifications while the UI is open, also show
 - **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
 - **On the sign-in page too,** for someone who can see the boat without signing in.
 - **Over the sign-in page that covers unsaved changes,** whatever stays shows for as long as Signal K sends it, whether or not it makes a sound. It says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking, and how many more there are. That is so on a boat open to everyone too, which can hide some notifications from visitors. It has no answers, which need a sign-in, and leads nowhere.
+
+### Taking over the screen
+
+An emergency at once, and an alarm that nobody has answered for a minute, cover the whole screen in place of the banner: the menu, open dialogs and an open app too. It is the same notification with the same words and answers, so everything above holds but where it sits.
+
+- **It is filled with its color,** except at night, when the screen stays dark and only what is on it has the color. A whole screen of color would dazzle.
+- **Acknowledge is the main button,** and Silence is beside it, both with their names. Silencing an alarm brings its banner back, since it still waits for someone to acknowledge it.
+- **Touching the message opens the value it's about,** and "and 2 more" opens Notifications. It isn't shown on those pages, and is back on leaving them until it is answered.
+- **Someone who can't answer has an x,** and so has someone whose answer failed. The reason shows in front of it.
+- **It takes no touch for its first 0.7 seconds,** and none goes through to what it covers.
+- **It keeps what it covers.** The keyboard and a screen reader can't reach what is behind it. When it goes, an open dialog is as it was, and so is what someone was typing and where.
+- **Only the words scroll,** so the answers are in view however long the message is.
+- **It doesn't depend on this device's sound,** which may be disabled. A notification that makes no sound for anyone never gets this far.
+- **Toasts wait behind it,** and have their 8 seconds after it.
+- **The sign-in page over unsaved changes keeps the banner.** That page names nothing and has no answers.
 
 ### Failing plugins
 
@@ -321,7 +336,7 @@ For a plugin to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the menu showing how many wait and how urgent they are, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
-| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the banner that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
+| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. [Taking over the screen](#taking-over-the-screen) is built on the web. Next is what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |
 

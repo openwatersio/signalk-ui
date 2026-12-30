@@ -17,6 +17,9 @@ const OVER = { state: 'normal', message: '', method: [] }
 /** What stands over the page. The list and the menu say the same things. */
 const toasts = (page: Page) => page.getByRole('region', { name: 'New notifications' })
 
+/** An emergency, or an alarm nobody has answered for a minute. */
+const takeover = (page: Page) => toasts(page).getByRole('alertdialog')
+
 const inMenu = (page: Page) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
 
@@ -155,10 +158,13 @@ test('a silenced alarm still waits on every screen, until it gets worse or someo
   await expect(toast).toContainText('Alarm · silenced')
   // Signal K refuses to silence an emergency.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
-  await expect(toast).toContainText('Emergency · just now')
-  await expect(toast.getByRole('button')).toHaveCount(1)
-  await there.getByRole('button', { name: 'Acknowledge' }).click()
-  for (const one of [toast, there]) await expect(one).toHaveCount(0)
+  await expect(takeover(page)).toContainText('Emergency · just now')
+  await expect(takeover(page).getByRole('button')).toHaveCount(1)
+  await takeover(other).getByRole('button', { name: 'Acknowledge' }).click()
+  for (const screen of [page, other]) {
+    await expect(takeover(screen)).toHaveCount(0)
+    await expect(toasts(screen).getByRole('group')).toHaveCount(0)
+  }
 })
 
 test('the alarm that sounds comes before a newer one that was silenced', async ({ page }) => {
@@ -348,7 +354,7 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
-  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
 })
 
 test('that page doesn’t name an alarm that the boat hides from visitors', async ({ page, context, browser }) => {
@@ -712,6 +718,85 @@ test('a touch meant for a warning doesn’t answer the alarm that took its place
   await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toHaveCount(0)
 })
 
+test('an alarm nobody answers takes over the screen after a minute, and gives back what it covered', async ({
+  page
+}) => {
+  await page.clock.install()
+  await open(page)
+  await page.getByRole('button', { name: 'Filter by source' }).click()
+  const choices = page.getByRole('dialog')
+  await expect(choices).toBeVisible()
+  await says({ [FAST]: DRAGGING, [LOW]: LOW_FUEL })
+  const bar = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(bar).toBeVisible()
+  await page.clock.fastForward(50_000)
+  await expect(takeover(page)).toHaveCount(0)
+  await page.clock.fastForward(12_000)
+  await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
+  await expect(takeover(page)).toContainText('Alarm · 1 min ago')
+  await expect(bar).toHaveCount(0)
+  // The keyboard reaches nothing behind it.
+  await expect(takeover(page)).toBeFocused()
+  await page.clock.runFor(1000)
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !document.activeElement!.closest('#root, [role=dialog]'))).toBe(true)
+  }
+  // Silencing stops the sound, and it still waits.
+  await takeover(page).getByRole('button', { name: 'Silence' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+  await expect(bar).toContainText('Alarm · silenced')
+  await expect(page.locator('#root')).not.toHaveJSProperty('inert', true)
+})
+
+test('an emergency gives back a dialog as it was', async ({ page }) => {
+  await open(page, './#/settings')
+  await askToRestart(page)
+  const cancel = page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' })
+  await cancel.focus()
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(takeover(page)).toBeFocused()
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+  await expect(cancel).toBeFocused()
+  await cancel.click()
+})
+
+test('an emergency opens the value it’s about, and is back on leaving that page', async ({ page }) => {
+  await open(page, './#/plugins')
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await takeover(page).getByRole('link', { name: 'The anchor is dragging' }).click()
+  await expect(page).toHaveURL(/#\/data\/navigation\/anchor$/)
+  await expect(page.getByRole('main').getByRole('group', { name: 'Notification' })).toBeVisible()
+  await expect(takeover(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(takeover(page)).toBeVisible()
+})
+
+test('an emergency says why it couldn’t be answered, and can then be closed', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await page.route('**/notifications/*/acknowledge', (route) => route.abort())
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  const message = page.getByRole('region', { name: 'Messages' })
+  await expect(message).toContainText('Couldn’t acknowledge it')
+  // In front, where it can be read and closed.
+  await message.getByRole('button', { name: 'Close' }).click()
+  await expect(takeover(page).getByRole('button', { name: 'Acknowledge' })).toBeEnabled()
+  await takeover(page).getByRole('button', { name: 'Close' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+})
+
+test('however long its message, the answers to an alarm that takes over are in view', async ({ page }) => {
+  await page.setViewportSize({ width: 660, height: 320 })
+  await open(page)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency', message: 'Water in the bilge. '.repeat(30) } })
+  await expect(takeover(page).getByRole('button', { name: 'Acknowledge' })).toBeInViewport({ ratio: 1 })
+  // The start of it can be reached, which it can't when what is too tall is centered.
+  const top = await takeover(page).getByRole('img', { name: 'Emergency' }).boundingBox()
+  expect(top!.y).toBeGreaterThanOrEqual(0)
+})
+
 test('a touch meant for an alarm doesn’t answer it once it has got worse', async ({ page }) => {
   await open(page)
   await says({ [FAST]: DRAGGING })
@@ -722,7 +807,7 @@ test('a touch meant for an alarm doesn’t answer it once it has got worse', asy
       .querySelector('[data-alert-bar] [aria-label=Acknowledge]')!
       .getBoundingClientRect()
     new MutationObserver((_, seeing) => {
-      if (!document.querySelector('[data-alert-bar]')?.textContent?.includes('Emergency')) return
+      if (!document.querySelector('[data-takeover]')) return
       seeing.disconnect()
       const under = document.elementFromPoint(x + width / 2, y + height / 2)
       document.body.dataset.first = under?.closest('button, a') ? 'answers' : 'nothing'
@@ -843,7 +928,10 @@ test('someone who can only look can close an alarm to get the page’s bar back'
     await expect(other.getByRole('menu')).toBeVisible()
     // Until it gets worse.
     await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
-    await expect(alarm).toBeVisible()
+    await expect(takeover(other).getByRole('button')).toHaveAccessibleName('Close')
+    await takeover(other).getByRole('button').click()
+    await expect(takeover(other)).toHaveCount(0)
+    await expect(alarm).toHaveCount(0)
   } finally {
     await page.request.delete(`/skServer/security/users/${userId}`)
     await context.close()

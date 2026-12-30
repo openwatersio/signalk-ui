@@ -32,3 +32,31 @@
 :root:has([data-takes-touches]) [data-page-bar] :is(a, button, input:not(:focus)) {
   visibility: hidden;
 }
+/* An alarm that takes over the screen. */
+[data-takeover] {
+  --screen: var(--fill-alarm);
+  --on-screen: var(--fill-alarm-foreground);
+  background: var(--screen);
+  color: var(--on-screen);
+}
+/* A whole screen of color would dazzle at night, so only what is on it has the color. */
+[data-theme='night'] [data-takeover] {
+  --screen: var(--background);
+  --on-screen: var(--destructive);
+}
+[data-takeover] [data-slot='button'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--on-screen) 18%, var(--screen));
+  color: var(--on-screen);
+}
+[data-takeover] [data-slot='button'][data-main] {
+  background: var(--on-screen);
+  color: var(--screen);
+}
+[data-takeover] [data-slot='button']:hover {
+  opacity: 0.9;
+}
+[data-takeover] [data-slot='button']:focus-visible {
+  outline: 3px solid var(--on-screen);
+  outline-offset: 3px;
+}
