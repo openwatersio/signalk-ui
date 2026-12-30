@@ -166,7 +166,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   await expect.poll(() => order(crew)).toEqual(['Freeboard-SK', 'KIP'])
 
   await edit(crew)
-  // It starts the second row, so it can only go up.
+  // It is on the second row, so it goes up to come first.
   await step(crew, 'KIP', 'Move up')
   await crew.getByRole('button', { name: 'Done' }).click()
   await crew.reload()

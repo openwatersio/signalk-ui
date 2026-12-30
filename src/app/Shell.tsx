@@ -9,13 +9,12 @@ import {
   type RefObject
 } from 'react'
 import { cn } from 'cn'
-import { Ellipsis, PanelLeft } from 'lucide-react'
+import { Ellipsis } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +27,6 @@ import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashbo
 import { ArrangeMenu, Handle, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
-import { setMenuFolded, useFoldSwipe, useMenuFolded } from './menuFold'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 import { isInPhoneApp } from './phoneApp'
@@ -38,9 +36,8 @@ import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
- * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider, which can be folded to icons. An open app gets the room, so the list is icons beside it, and gone on a
- * phone. The dashboards are first, and Notifications and Settings sit at its foot, so they are there whatever the page is.
+ * The menu around every page: a bar at the bottom on a phone, and icons with small names down the side on anything wider.
+ * On a phone it makes room for an open app. The dashboards are first, and Notifications and Settings sit at its foot, so they are there whatever the page is.
  */
 export function Shell() {
   return (
@@ -63,7 +60,7 @@ function Frame() {
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
       {photo && <Backdrop photo={photo} isSoft={pathname !== '/'} />}
-      {hasMenu && <Menu isBesideApp={isBesideApp} />}
+      {hasMenu && <Menu />}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />
@@ -93,13 +90,7 @@ function usePublishedLeft(main: RefObject<HTMLElement | null>) {
   }, [main])
 }
 
-/** What the browser keeps of a finger on the menu, which folds it by going sideways: scrolling and zooming. */
-const SWIPED = 'lg:touch-pan-y lg:touch-pinch-zoom'
-
-function Menu({ isBesideApp }: { isBesideApp: boolean }) {
-  const isFolded = useMenuFolded()
-  const swipe = useFoldSwipe(isBesideApp)
-  const isWide = !isBesideApp && !isFolded
+function Menu() {
   const isAdmin = useIsAdmin()
   const { pathname } = useLocation()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
@@ -133,7 +124,7 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
     const isInMore = hidden.includes(place)
     // Each is in one place at a time, to be dragged from and dropped on, and on a phone More has those the bar hasn't.
     const Item = place.isDashboard && !(isBar && isInMore) ? ArrangedDestination : Destination
-    return <Item {...place} key={place.id} isWide={isWide} isInMore={isInMore} />
+    return <Item {...place} key={place.id} isInMore={isInMore} />
   }
   const draw = (id: string) => {
     const place = dashboards.find((each) => each.id === id)
@@ -144,8 +135,8 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
         <span className="truncate">{place.label}</span>
       </span>
     ) : (
-      <span className={menuItem(isWide)}>
-        {place.picture(menuIcon(isWide))}
+      <span className={menuItem}>
+        {place.picture(menuIcon)}
         <span className="max-w-full truncate">{place.label}</span>
       </span>
     )
@@ -154,55 +145,21 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
     <ArrangeMenu ids={dashboards.map(({ id }) => id)} onMore={() => setIsMoreOpen(true)} draw={draw}>
       <nav
         aria-label="Main"
-        {...swipe}
-        className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))] md:[@media(max-height:28rem)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]',
-          !isBesideApp && SWIPED,
-          isWide && 'lg:w-60'
-        )}
+        className="grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))] md:[@media(max-height:28rem)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]"
       >
         {isMissing && <FindDashboards />}
-        <div
-          className={cn(
-            'hidden flex-none items-center justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            !isBesideApp &&
-              'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex lg:[@media(max-height:28rem)]:py-0'
-          )}
-        >
-          <Logo className={cn('h-8', !isBesideApp && 'lg:hidden')} />
-          {isWide && <Logo name className="ml-3 hidden h-6 lg:block" />}
-          {/* Beside an app and on a narrower screen there is no room for the names, whatever was chosen. */}
-          {!isBesideApp && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Main menu"
-              title="Main menu"
-              aria-expanded={!isFolded}
-              onClick={() => setMenuFolded(!isFolded)}
-              className={cn(
-                'hidden text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground lg:inline-flex lg:[@media(max-height:28rem)]:h-9',
-                isFolded && 'mx-auto'
-              )}
-            >
-              <PanelLeft />
-            </Button>
-          )}
+        <div className="hidden flex-none items-center justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden">
+          <Logo className="h-8" />
         </div>
         {/* Scrolls by itself, so Notifications is always in sight below it. */}
-        <div
-          className={cn(
-            'contents md:-mx-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1 md:overflow-y-auto md:px-3',
-            !isBesideApp && SWIPED
-          )}
-        >
+        <div className="contents md:-mx-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1 md:overflow-y-auto md:px-3">
           {dashboards.map(item)}
           <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
           {rest.map(item)}
         </div>
         {/* One row with the rest on a phone, and at the foot of the side menu. */}
         <div className="contents md:flex md:flex-none md:flex-col md:gap-1">
-          <Notifications isWide={isWide} />
+          <Notifications />
           {item(settings)}
         </div>
         {/* In a side menu it would be a place out of sight that something dragged could be over. */}
@@ -238,9 +195,9 @@ function More({ hidden, open, onOpenChange }: MoreProps) {
       <DropdownMenuTrigger
         ref={spot}
         aria-current={hidden.some(({ isCurrent }) => isCurrent) ? 'page' : undefined}
-        className={cn(menuItem(false), 'md:hidden')}
+        className={cn(menuItem, 'md:hidden')}
       >
-        <Ellipsis className={menuIcon(false)} />
+        <Ellipsis className={menuIcon} />
         More
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" aria-label="More">
@@ -435,13 +392,12 @@ function useWindowColor(color: Rgb) {
 }
 
 interface DestinationProps extends Place {
-  isWide: boolean
   /** A phone has it behind More, and not in its bar. */
   isInMore: boolean
   drag?: ReturnType<typeof useArranged>
 }
 
-function Destination({ to, label, picture, isCurrent, isWide, isInMore, drag }: DestinationProps) {
+function Destination({ to, label, picture, isCurrent, isInMore, drag }: DestinationProps) {
   return (
     <Link
       {...drag?.spot}
@@ -449,13 +405,11 @@ function Destination({ to, label, picture, isCurrent, isWide, isInMore, drag }: 
       aria-current={isCurrent ? 'page' : undefined}
       // Names that someone chose can be longer than there is room for.
       title={label}
-      className={cn(menuItem(isWide), 'relative', isInMore && 'max-md:hidden', drag?.spot.className)}
+      className={cn(menuItem, 'relative', isInMore && 'max-md:hidden', drag?.spot.className)}
     >
-      {picture(menuIcon(isWide))}
+      {picture(menuIcon)}
       <span className="max-w-full truncate">{label}</span>
-      {drag?.hasHandle && (
-        <Handle className={cn('absolute top-1.5 right-0.5 size-4', isWide && 'lg:static lg:ml-auto lg:size-5')} />
-      )}
+      {drag?.hasHandle && <Handle className="absolute top-1.5 right-0.5 size-4" />}
     </Link>
   )
 }

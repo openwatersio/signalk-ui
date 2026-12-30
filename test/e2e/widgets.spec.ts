@@ -120,7 +120,7 @@ test('a Home nobody has arranged starts with a few widgets for what the boat rep
 
 test('adds a widget and keeps it', async ({ page }) => {
   // Any wider and the whole name fits.
-  await page.setViewportSize({ width: 1080, height: 820 })
+  await page.setViewportSize({ width: 936, height: 820 })
   await seed('user', APPS)
   await page.goto('./')
   await edit(page)
@@ -348,7 +348,7 @@ test('shows a widget of a kind it doesn’t know, and keeps it', async ({ page }
   await page.getByRole('button', { name: 'Remove KIP' }).click()
   await doneAndReload(page)
   await expect(tile.getByText('“ext:somewhere/thing” isn’t available here.')).toBeVisible()
-  expect((await stored('user')).pages[0].items).toContainEqual({ ...unknown, place: expect.any(Array) })
+  expect((await stored('user')).pages[0].items).toContainEqual({ ...unknown, places: expect.any(Object) })
   expect(errors).toEqual([])
 })
 
@@ -1025,7 +1025,7 @@ test('keeps a name of two lines inside a short tile', async ({ page }) => {
     const more = { name: 'app-0', signalk: { displayName: 'Canboat Visual Analyzer' } }
     await route.fulfill({ response, json: [...(await response.json()), more] })
   })
-  await seed('user', [{ type: 'app', id: 'app-0', place: [0, 0, 3, 3] }])
+  await seed('user', [{ type: 'app', id: 'app-0', places: { '9x6': [0, 0, 1, 1] } }])
   await page.goto('/')
   const link = page.locator('main').getByRole('link', { name: 'Canboat Visual Analyzer' })
   await expect(link).toBeVisible()
@@ -1064,7 +1064,14 @@ test('keeps a charger’s two large numbers apart', async ({ page }) => {
     electrical: { chargers: { 9: { voltage: plain(13.09, 'V', '0.00'), current: plain(-7.8, 'A', '0.00') } } }
   })
   await seed('user', [
-    { type: 'widget', widget: 'charger', root: 'electrical.chargers.9', id: 'c', size: '2x1', place: [0, 0, 12, 6] }
+    {
+      type: 'widget',
+      widget: 'charger',
+      root: 'electrical.chargers.9',
+      id: 'c',
+      size: '2x1',
+      places: { '9x6': [0, 0, 4, 2] }
+    }
   ])
   await page.goto('/')
   const box = async (text: string) => (await page.getByText(text, { exact: true }).boundingBox())!

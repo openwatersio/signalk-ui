@@ -19,8 +19,8 @@ interface PlaceProps {
 }
 
 /** Notifications in the main menu, for everyone. It counts what is waiting and takes the color of the most urgent. */
-export function Notifications({ isWide }: { isWide: boolean }) {
-  return <Counted>{(waiting) => <BellLink isWide={isWide} {...waiting} />}</Counted>
+export function Notifications() {
+  return <Counted>{(waiting) => <BellLink {...waiting} />}</Counted>
 }
 
 /** Notifications in the menu of an open app, on a phone. */
@@ -67,23 +67,22 @@ function Count({ forAdmins = 0, children }: { forAdmins?: number; children: (wai
   return children({ count, color: urgent ? COLOR[urgent.level] : 'bg-primary' })
 }
 
-function BellLink({ isWide, count, color }: PlaceProps & { isWide: boolean }) {
+function BellLink({ count, color }: PlaceProps) {
   const { pathname } = useLocation()
   return (
     <Link
       to="/notifications"
       aria-current={pathname === '/notifications' ? 'page' : undefined}
       aria-label={nameWith(count)}
-      className={menuItem(isWide)}
+      className={menuItem}
     >
       <span className="relative flex-none">
-        <Bell className={menuIcon(isWide)} />
+        <Bell className={menuIcon} />
         {count > 0 && (
           <span
             className={cn(
               'absolute -top-1.5 left-3 min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground ring-2 ring-card',
-              color,
-              isWide && 'lg:hidden'
+              color
             )}
           >
             {count}
@@ -92,16 +91,6 @@ function BellLink({ isWide, count, color }: PlaceProps & { isWide: boolean }) {
       </span>
       {/* The longest name in the menu, which is just wider than its place on the narrowest phones. */}
       <span className="max-w-full truncate max-[22rem]:tracking-tight">Notifications</span>
-      {count > 0 && isWide && (
-        <span
-          className={cn(
-            'ml-auto hidden min-w-6 rounded-full px-2 text-center text-sm font-medium text-primary-foreground lg:block',
-            color
-          )}
-        >
-          {count}
-        </span>
-      )}
     </Link>
   )
 }
