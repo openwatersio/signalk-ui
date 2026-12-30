@@ -80,7 +80,7 @@ export function Answers({
   className
 }: {
   notification: BoatNotification
-  onFailed?: () => void
+  onFailed?: (error: Error) => void
   className?: string
 }) {
   const canWrite = useCanWrite()
@@ -101,7 +101,15 @@ const ANSWERS = {
 } as const
 
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-function Answer({ id, answer, onFailed }: { id: string; answer: keyof typeof ANSWERS; onFailed?: () => void }) {
+function Answer({
+  id,
+  answer,
+  onFailed
+}: {
+  id: string
+  answer: keyof typeof ANSWERS
+  onFailed?: (error: Error) => void
+}) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
   return (

@@ -12,6 +12,7 @@ import { dataPath } from '@/pages/DataPage'
 import { LEVEL_NAMES } from '@/data/meta'
 import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
+import { ServerError } from '@/server/http'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
 import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
@@ -226,10 +227,11 @@ function AlertBar({ front, children }: { front?: string; children: ReactNode }) 
   // Toasts and messages go below it where it is taller than the page's own.
   usePublishedHeight(box, '--alert-bar')
   // Until then a touch reaches the page's own bar. After that, one meant for an alarm that another replaced does nothing.
-  const [first, setFirst] = useState(front)
-  if (!front !== !first) setFirst(front)
+  const [{ first, isReplaced }, setSeen] = useState({ first: front, isReplaced: false })
+  if (!front !== !first) setSeen({ first: front, isReplaced: false })
+  else if (front !== first && !isReplaced) setSeen({ first, isReplaced: true })
   const hasWaited = useHasWaited(!!front)
-  const takesTouches = !!front && (hasWaited || (!!first && front !== first))
+  const takesTouches = !!front && (hasWaited || isReplaced)
   // A key would still press what had focus there, though toasts.css hides it.
   useEffect(() => {
     const focused = document.activeElement
@@ -278,8 +280,10 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
   const notification = first!.notification!
   const now = useNow()
   // Such as with the connection down, when nothing else would give the page's bar back.
-  const [hasFailed, setHasFailed] = useState(false)
-  const canAnswer = useCanAnswer(notification) && !hasFailed
+  const [failure, setFailure] = useState<Error>()
+  // Trying again helps with anything but a refusal.
+  const isRefused = failure instanceof ServerError && failure.status === 403
+  const canAnswer = useCanAnswer(notification) && !isRefused
   const isReady = useHasWaited(true)
   return (
     <div
@@ -325,14 +329,13 @@ function Bar({ items: [first, ...others], onClose, onOpen }: ToastProps) {
           )}
         </p>
       </div>
-      {stays && canAnswer
-        ? to && <Answers notification={notification} onFailed={() => setHasFailed(true)} className="relative" />
-        : // Whoever can't answer it still gets the page's own bar back. The page to sign in again has none.
-          to && (
-            <Button variant="ghost" size="icon" aria-label="Close" className="relative" onClick={onClose}>
-              <X className="size-5" />
-            </Button>
-          )}
+      {to && stays && canAnswer && <Answers notification={notification} onFailed={setFailure} className="relative" />}
+      {/* Whoever can't answer still gets the page's own bar back. The page to sign in again has none. */}
+      {to && (!stays || !canAnswer || failure) && (
+        <Button variant="ghost" size="icon" aria-label="Close" className="relative" onClick={onClose}>
+          <X className="size-5" />
+        </Button>
+      )}
     </div>
   )
 }

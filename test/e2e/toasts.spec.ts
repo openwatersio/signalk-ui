@@ -752,6 +752,7 @@ test('someone whose answer Signal K refuses can close the alarm', async ({ page 
   const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await alarm.getByRole('button', { name: 'Acknowledge' }).click()
   await expect(page.getByText('Couldn’t acknowledge it')).toBeVisible()
+  await expect(alarm.getByRole('button')).toHaveCount(1)
   await alarm.getByRole('button', { name: 'Close' }).click()
   await expect(alarm).toHaveCount(0)
 })
@@ -762,6 +763,9 @@ test('an alarm can be closed while Signal K can’t be reached', async ({ page }
   await page.route('**/notifications/*/acknowledge', (route) => route.abort())
   const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(alarm.getByRole('button', { name: 'Close' })).toBeVisible()
+  // To try again once it can be.
+  await expect(alarm.getByRole('button', { name: 'Acknowledge' })).toBeEnabled()
   await alarm.getByRole('button', { name: 'Close' }).click()
   await expect(alarm).toHaveCount(0)
 })
@@ -808,6 +812,10 @@ test('one that is replaced at once takes the touch meant for it', async ({ page 
   await page.clock.pauseAt(Date.now() + 100)
   await says({ [FAST]: DRAGGING })
   await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+  // Nor does it let them through again when the first comes back.
+  await says({ [FAST]: OVER })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
   await expect(page.locator('[data-takes-touches]')).toBeAttached()
 })
 
@@ -918,6 +926,7 @@ test('an alarm covers no title of a page that has only a message', async ({ page
       ['./#/apps/not-an-app', 'This app isn’t here']
     ] as const) {
       await page.goto(address)
+      await expect(page.getByText(title)).toBeVisible()
       await expect(toast).toBeVisible()
       await expect(async () => {
         const [words, over] = [(await page.getByText(title).boundingBox())!, (await toast.boundingBox())!]
