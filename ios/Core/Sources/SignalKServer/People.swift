@@ -42,31 +42,47 @@ extension Session {
         try await change("users/\(name.asPathPart)", "POST", ["password": .string(password), "type": .string(permission.rawValue)])
     }
 
-    /// - Parameter password: Their new one. Without one, theirs stays as it is.
-    public func save(user name: String, permission: Permission, password: String?) async throws {
-        var body: JSON.Object = ["type": .string(permission.rawValue)]
-        if let password, !password.isEmpty { body["password"] = .string(password) }
-        try await change("users/\(name.asPathPart)", "PUT", body)
+    /// - Parameters:
+    ///   - permission: What they may do from now on. Without one, it stays as the server has it, whatever someone else made it since.
+    ///   - password: Their new one. Without one, theirs stays as it is.
+    public func save(user name: String, permission: Permission?, password: String?) async throws {
+        let password = password.flatMap { $0.isEmpty ? nil : $0 }
+        guard permission != nil || password != nil else { return }
+        var body: JSON.Object = [:]
+        if let permission { body["type"] = .string(permission.rawValue) }
+        if let password { body["password"] = .string(password) }
+        try await change("users/\(name.asPathPart)", "PUT", body, keeping: permission == nil || permission == .admin ? nil : name)
     }
 
-    public func remove(user name: String) async throws { try await change("users/\(name.asPathPart)", "DELETE") }
+    public func remove(user name: String) async throws { try await change("users/\(name.asPathPart)", "DELETE", keeping: name) }
 
-    /// - Parameter name: What an admin calls it. Without one, the server is sent none.
-    public func save(device id: String, permission: Permission, name: String?) async throws {
-        var body: JSON.Object = ["permissions": .string(permission.rawValue)]
-        if let name, !name.isEmpty { body["description"] = .string(name) }
+    /// - Parameters:
+    ///   - permission: What it may do from now on. Without one, it stays as the server has it.
+    ///   - name: What an admin calls it. Without one, it stays as the server has it.
+    public func save(device id: String, permission: Permission?, name: String?) async throws {
+        let name = name.flatMap { $0.isEmpty ? nil : $0 }
+        guard permission != nil || name != nil else { return }
+        var body: JSON.Object = [:]
+        if let permission { body["permissions"] = .string(permission.rawValue) }
+        if let name { body["description"] = .string(name) }
         try await change("devices/\(id.asPathPart)", "PUT", body)
     }
 
     public func remove(device id: String) async throws { try await change("devices/\(id.asPathPart)", "DELETE") }
 
     /// Asks the server how it stands right before each change, since a page that was already open may not know that security
-    /// was disabled. The server answers a change in plain text.
-    private func change(_ path: String, _ method: String, _ body: JSON.Object? = nil) async throws {
+    /// was disabled, or that the admins have changed. The server answers a change in plain text.
+    ///
+    /// - Parameter name: The user who is about to be removed or to lose admin, which the server allows of its last admin too.
+    private func change(_ path: String, _ method: String, _ body: JSON.Object? = nil, keeping name: String? = nil) async throws {
         let link = try reached()
-        if try await people(on: link).isTurningOff { throw ServerError(status: nil, message: "Signal K has to restart first.") }
-        // Someone who signed out or changed boats in the meantime changes nothing.
-        guard self.link === link else { throw CancellationError() }
+        let people = try await people(on: link)
+        if people.isTurningOff { throw ServerError(status: nil, message: "Signal K has to restart first.") }
+        if let why = people.users.first(where: { $0.id == name })?.whyKeep(among: people.users, me: access?.name) {
+            throw ServerError(status: nil, message: why)
+        }
+        // A connection that dropped or went to another boat in the meantime takes no change meant for this one.
+        guard self.link === link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         _ = try await link.data("\(Self.security)/\(path)", method: method, body: body.map(JSON.object))
     }
 }

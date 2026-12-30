@@ -134,6 +134,8 @@ private struct NewUserForm: View {
     }
 
     private func add() {
+        // The server takes the spaces off both ends, so the name it would keep is the one to check.
+        let name = self.name.trimmingCharacters(in: .whitespaces)
         nameProblem = BoatUser.problem(withName: name)
         passwordProblem = BoatUser.problem(withPassword: password)
         guard nameProblem == nil, passwordProblem == nil else { return }
@@ -188,7 +190,7 @@ private struct UserForm: View {
         }
     }
 
-    private func save() { change("save") { try await session.save(user: user.id, permission: permission, password: password) } }
+    private func save() { change("save") { try await session.save(user: user.id, permission: permission == saved ? nil : permission, password: password) } }
 
     /// - Parameter what: Finishes "Couldn’t…".
     private func change(_ what: String, _ change: @escaping () async throws -> Void) {
@@ -283,7 +285,7 @@ private struct AccessDeviceForm: View {
         ) { change("remove it") { try await session.remove(device: device.id) } }
     }
 
-    private func save() { change("save") { try await session.save(device: device.id, permission: permission, name: name) } }
+    private func save() { change("save") { try await session.save(device: device.id, permission: permission == saved.permission ? nil : permission, name: name == saved.name ? nil : name) } }
 
     /// - Parameter what: Finishes "Couldn’t…".
     private func change(_ what: String, _ change: @escaping () async throws -> Void) {

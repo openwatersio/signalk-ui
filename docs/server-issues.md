@@ -333,6 +333,15 @@ These would help other clients the most:
 - **What would need to change:** take an empty `description` as no description.
 - **Status:** not reported upstream.
 
+## A removed device keeps the stream it has open
+
+- **Where:** `src/tokensecurity.ts`, `deleteDevice` and `verifyWS`. Removing a device takes it off the list and closes nothing. An open stream is checked again only once more than 60 seconds have passed since its last check.
+- **What happens:** a device that is removed while it is connected keeps receiving the boat's data for up to a minute.
+- **Evidence:** 2.38.2's own code.
+- **In this UI:** the question before removing a device says "It loses access right away", on the web and in the native apps. That is true of every new request and connection, and not of a stream that is already open.
+- **What would need to change:** close a device's streams when it is removed.
+- **Status:** not reported upstream.
+
 ## Application data doesn't exist with security disabled
 
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is disabled, and answers every save with 405.

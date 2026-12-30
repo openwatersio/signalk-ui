@@ -3,6 +3,9 @@ package io.openwaters.signalk
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -83,7 +86,7 @@ class UsersPageTest {
         touch("Add user")
         compose.onNodeWithText("Enter a username", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Enter a password", substring = true).assertIsDisplayed()
-        field("Username").performTextInput("new")
+        field("Username").performTextInput(" new ")
         compose.onNodeWithText("Enter a username", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Enter a password", substring = true).assertExists()
         field("Password").performTextInput("secret")
@@ -96,7 +99,7 @@ class UsersPageTest {
 
     @Test fun addsSomeoneOnceAndCloses() {
         showNewUser()
-        field("Username").performTextInput("cleo")
+        field("Username").performTextInput("cleo ")
         field("Password").performTextInput("secret")
         compose.onNodeWithText("Can see the boat’s data", substring = true).performClick()
         touch("Read and write")
@@ -141,12 +144,24 @@ class UsersPageTest {
     @Test fun aFailedSaveSaysWhyAndKeepsTheForm() {
         showUser("anna")
         touch("Save")
-        assertEquals("No new password keeps the old one", listOf("READ_ONLY null"), sent)
+        assertEquals("What wasn’t changed isn’t sent, so it stays as the server has it", listOf("null null"), sent)
         answer.completeExceptionally(ServerError(500, "Unable to save."))
         compose.waitForIdle()
         compose.onNodeWithText("Couldn’t save. Unable to save.").assertIsDisplayed()
         compose.onNode(hasText("Save") and hasClickAction()).assertIsEnabled()
         assertEquals(0, backs)
+    }
+
+    /** Someone else made bo read only while the form was open. The page reads the users again, when the connection comes back for one. */
+    @Test fun aNewPasswordLeavesWhatSomeoneElseChangedSince() {
+        var now by mutableStateOf(users)
+        show { UserForm("bo", now, "admin", { backs++ }, onSave = { permission, password -> sent += "$permission $password" }, onRemove = {}) }
+        now = listOf(BoatUser("admin", "admin"), BoatUser("anna", "admin"), BoatUser("bo", "readonly"))
+        compose.waitForIdle()
+        field("New password").performTextInput("secret")
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(listOf("null secret"), sent)
     }
 
     @Test fun aLostConnectionIsSaidInPlainWords() {

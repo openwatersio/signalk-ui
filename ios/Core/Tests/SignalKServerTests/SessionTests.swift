@@ -344,8 +344,9 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(try await user()?.type == "readwrite")
         #expect(await signsIn(with: "first"), "No new password keeps the old one")
 
-        try await admin.save(user: name, permission: .readwrite, password: "second")
+        try await admin.save(user: name, permission: nil, password: "second")
         #expect(await signsIn(with: "second"))
+        #expect(try await user()?.type == "readwrite", "A new password alone leaves what they may do as the server has it")
         #expect(await !signsIn(with: "first"))
 
         try await admin.remove(user: name)
@@ -374,6 +375,9 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await admin.save(device: listed.id, permission: .readwrite, name: "\(name) renamed")
         #expect(try await now()?.name == "\(name) renamed")
         #expect(try await now()?.permissions == "readwrite")
+        try await admin.save(device: listed.id, permission: nil, name: "\(name) again")
+        #expect(try await now()?.name == "\(name) again")
+        #expect(try await now()?.permissions == "readwrite", "A new name alone leaves what it may do as the server has it")
 
         try await admin.remove(device: listed.id)
         #expect(try await now() == nil)
@@ -396,6 +400,22 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         // An older server has nothing to say about it, and can't disable security.
         way.answer("/skServer/security/hasBackup", with: "Not found", status: 404)
         #expect(try await admin.people() == People(users: [], isTurningOff: false))
+        admin.stop()
+    }
+
+    /// The page was opened while there was another admin, who has lost it since. The server would remove its last one.
+    @Test func keepsTheOnlyAdminWhoeverElseChangedSince() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/security/users", with: #"[{"userId":"admin","type":"admin"},{"userId":"never","type":"readonly"}]"#)
+        let admin = try await signedInAdmin(at: way.address)
+        let isYou = ServerError(status: nil, message: "This is you. Sign in as another admin to change it.")
+        await #expect(throws: isYou) { try await admin.remove(user: "admin") }
+        await #expect(throws: isYou) { try await admin.save(user: "admin", permission: .readonly, password: nil) }
+        way.answer("/skServer/security/users", with: #"[{"userId":"only","type":"admin"},{"userId":"never","type":"readonly"}]"#)
+        let isOnly = ServerError(status: nil, message: "This is the only admin. Make someone else an admin first.")
+        await #expect(throws: isOnly) { try await admin.remove(user: "only") }
+        await #expect(throws: isOnly) { try await admin.save(user: "only", permission: .readwrite, password: "x") }
+        #expect(!way.asked.contains { $0.contains("/security/") && !$0.hasPrefix("GET ") })
         admin.stop()
     }
 

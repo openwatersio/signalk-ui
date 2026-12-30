@@ -62,18 +62,24 @@ class PeopleTest {
         session.addUser("anna/ö b", "secret", Permission.READ_AND_WRITE)
         session.saveUser("anna", Permission.READ_ONLY, "")
         session.saveUser("anna", Permission.ADMIN, "new one")
+        session.saveUser("anna", null, "another")
+        session.saveUser("anna", null, "")
         session.removeUser("anna")
         session.saveDevice("a b", Permission.READ_ONLY, "")
         session.saveDevice("a b", Permission.READ_AND_WRITE, "Galley tablet")
+        session.saveDevice("a b", null, "Chart table")
+        session.saveDevice("a b", null, null)
         session.removeDevice("a b")
         assertEquals(
             listOf(
                 """POST /skServer/security/users/anna%2F%C3%B6%20b {"password":"secret","type":"readwrite"}""",
                 """PUT /skServer/security/users/anna {"type":"readonly"}""",
                 """PUT /skServer/security/users/anna {"type":"admin","password":"new one"}""",
+                """PUT /skServer/security/users/anna {"password":"another"}""",
                 "DELETE /skServer/security/users/anna",
                 """PUT /skServer/security/devices/a%20b {"permissions":"readonly"}""",
                 """PUT /skServer/security/devices/a%20b {"permissions":"readwrite","description":"Galley tablet"}""",
+                """PUT /skServer/security/devices/a%20b {"description":"Chart table"}""",
                 "DELETE /skServer/security/devices/a%20b",
             ),
             boat.answers.toList(),
@@ -94,6 +100,27 @@ class PeopleTest {
         // An older server has nothing to say about it, and can't disable security.
         boat.instead.remove("/skServer/security/hasBackup")
         assertEquals(People(emptyList(), isTurningOff = false), session.people())
+    }
+
+    /** The page was opened while there was another admin, who has lost it since. The server would remove its last one. */
+    @Test fun keepsTheOnlyAdminWhoeverElseChangedSince() = runBlocking<Unit> {
+        has("""[{"userId":"skipper","type":"admin"},{"userId":"bo","type":"readonly"}]""")
+        val session = admin()
+        val only = "This is the only admin. Make someone else an admin first."
+        val changes = listOf<Pair<String, suspend () -> Unit>>(
+            "This is you. Sign in as another admin to change it." to { session.removeUser("skipper") },
+            "This is you. Sign in as another admin to change it." to { session.saveUser("skipper", Permission.READ_ONLY, null) },
+        )
+        for ((why, change) in changes) assertEquals(why, assertThrows(ServerError::class.java) { runBlocking { change() } }.message)
+        has("""[{"userId":"anna","type":"admin"},{"userId":"bo","type":"readonly"}]""")
+        for (change in listOf<suspend () -> Unit>({ session.removeUser("anna") }, { session.saveUser("anna", Permission.READ_AND_WRITE, "new one") })) {
+            assertEquals(only, assertThrows(ServerError::class.java) { runBlocking { change() } }.message)
+        }
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        // Their password is theirs to change, and so is anyone who isn't the last admin.
+        session.saveUser("anna", null, "new one")
+        session.removeUser("bo")
+        assertEquals(listOf("""PUT /skServer/security/users/anna {"password":"new one"}""", "DELETE /skServer/security/users/bo"), boat.answers.toList())
     }
 
     @Test fun saysWhyTheServerRefused() = runBlocking<Unit> {

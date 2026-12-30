@@ -49,25 +49,40 @@ suspend fun Session.accessDevices() =
 suspend fun Session.addUser(name: String, password: String, permission: Permission) =
     change("users/${part(name)}", "POST", mapOf("password" to password, "type" to permission.id))
 
-/** @param password their new one. Without one, theirs stays as it is. */
-suspend fun Session.saveUser(name: String, permission: Permission, password: String?) =
-    change("users/${part(name)}", "PUT", listOfNotNull("type" to permission.id, password?.ifEmpty { null }?.let { "password" to it }).toMap())
+/**
+ * @param permission what they may do from now on. Without one, it stays as the server has it, whatever someone else made it since.
+ * @param password their new one. Without one, theirs stays as it is.
+ */
+suspend fun Session.saveUser(name: String, permission: Permission?, password: String?) {
+    val body = listOfNotNull(permission?.let { "type" to it.id }, password?.ifEmpty { null }?.let { "password" to it }).toMap()
+    if (body.isNotEmpty()) change("users/${part(name)}", "PUT", body, keeping = name.takeIf { permission != null && permission != Permission.ADMIN })
+}
 
-suspend fun Session.removeUser(name: String) = change("users/${part(name)}", "DELETE")
+suspend fun Session.removeUser(name: String) = change("users/${part(name)}", "DELETE", keeping = name)
 
-/** @param name what an admin calls it. Without one, the server is sent none. */
-suspend fun Session.saveDevice(id: String, permission: Permission, name: String?) =
-    change("devices/${part(id)}", "PUT", listOfNotNull("permissions" to permission.id, name?.ifEmpty { null }?.let { "description" to it }).toMap())
+/**
+ * @param permission what it may do from now on. Without one, it stays as the server has it.
+ * @param name what an admin calls it. Without one, it stays as the server has it.
+ */
+suspend fun Session.saveDevice(id: String, permission: Permission?, name: String?) {
+    val body = listOfNotNull(permission?.let { "permissions" to it.id }, name?.ifEmpty { null }?.let { "description" to it }).toMap()
+    if (body.isNotEmpty()) change("devices/${part(id)}", "PUT", body)
+}
 
 suspend fun Session.removeDevice(id: String) = change("devices/${part(id)}", "DELETE")
 
 /**
  * Asks the server how it stands right before each change, since a page that was already open may not know that security was
- * disabled. The server answers a change in plain text.
+ * disabled, or that the admins have changed. The server answers a change in plain text.
+ *
+ * @param keeping the user who is about to be removed or to lose admin, which the server allows of its last admin too.
  */
-private suspend fun Session.change(path: String, method: String, body: Map<String, String>? = null) {
+private suspend fun Session.change(path: String, method: String, body: Map<String, String>? = null, keeping: String? = null) {
+    val me = state.value.access?.name
     ask { ask ->
-        if (people(ask).isTurningOff) throw ServerError(409, "Signal K has to restart first.")
+        val people = people(ask)
+        if (people.isTurningOff) throw ServerError(409, "Signal K has to restart first.")
+        people.users.find { it.id == keeping }?.whyKeep(people.users, me)?.let { throw ServerError(409, it) }
         ask("$SECURITY/$path", body?.let { JsonObject(it.mapValues { (_, value) -> JsonPrimitive(value) }) }, method)
     }
 }

@@ -132,9 +132,10 @@ internal fun NewUserForm(onBack: () -> Unit, onAdd: suspend (name: String, passw
     var passwordProblem by rememberSaveable { mutableStateOf<String?>(null) }
     FormPage(
         "Add user", "Add user", "Couldn’t add them.", isChanged = name.isNotEmpty() || password.text.isNotEmpty() || permission != Permission.READ_ONLY, onBack,
-        onSend = { onAdd(name, password.text.toString(), permission) },
+        // The server takes the spaces off both ends, so the name it would keep is the one to check.
+        onSend = { onAdd(name.trim(), password.text.toString(), permission) },
         isValid = {
-            nameProblem = BoatUser.problemWithName(name)
+            nameProblem = BoatUser.problemWithName(name.trim())
             passwordProblem = BoatUser.problemWithPassword(password.text.toString())
             nameProblem == null && passwordProblem == null
         },
@@ -167,16 +168,17 @@ fun UserPage(session: Session, id: String, onBack: () -> Unit, onOpen: (Screen) 
 
 @Composable
 internal fun UserForm(
-    id: String, users: List<BoatUser>, me: String?, onBack: () -> Unit, onSave: suspend (Permission, password: String?) -> Unit, onRemove: suspend () -> Unit,
+    id: String, users: List<BoatUser>, me: String?, onBack: () -> Unit, onSave: suspend (Permission?, password: String?) -> Unit, onRemove: suspend () -> Unit,
 ) {
     val user = users.find { it.id == id } ?: return ClosablePage(id, onBack) { Message("There’s no such user", "They may have been removed.", it) }
     val keep = user.whyKeep(users, me)
-    val before = permissionOf(user.type) ?: Permission.READ_ONLY
+    // As it was when the form opened, and kept with the field: against a later read, an untouched field would pass for a change.
+    val before = rememberSaveable { permissionOf(user.type) ?: Permission.READ_ONLY }
     var permission by rememberSaveable { mutableStateOf(before) }
     val password = rememberTextFieldState()
     FormPage(
         id, "Save", "Couldn’t save.", isChanged = permission != before || password.text.isNotEmpty(), onBack,
-        onSend = { onSave(permission, password.text.toString().ifEmpty { null }) },
+        onSend = { onSave(permission.takeIf { it != before }, password.text.toString().ifEmpty { null }) },
         removal = Removal("Remove user", "Remove $id?", "They won’t be able to sign in again.", "Couldn’t remove them.", canRemove = keep == null, onRemove),
     ) {
         PermissionField(permission, keep) { permission = it }

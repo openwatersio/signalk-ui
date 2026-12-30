@@ -599,6 +599,7 @@ final class AppTests: XCTestCase {
 
         // Someone new, whose name the web UI couldn't open. The page behind the sheet has a button of the same name.
         let add = app.navigationBars["Add user"].buttons["Add user"]
+        let atFirst = try await users()
         app.navigationBars["Users"].buttons["Add user"].tap()
         type("new", in: app.textFields["Username"])
         add.tap()
@@ -606,7 +607,7 @@ final class AppTests: XCTestCase {
         see(says("Enter a password"))
         picture("2 A new user with mistakes", after: 1)
         let before = try await users()
-        XCTAssertEqual(Array(before.keys), ["admin"], "Nothing is sent with a mistake in it")
+        XCTAssertEqual(before, atFirst, "Nothing is sent with a mistake in it")
         let username = app.textFields["Username"]
         username.tap()
         username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + name)

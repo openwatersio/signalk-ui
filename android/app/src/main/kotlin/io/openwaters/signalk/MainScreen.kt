@@ -133,7 +133,7 @@ fun MainScreen(
             Modifier.onGloballyPositioned { below = (height - it.boundsInWindow().bottom.toInt()).coerceAtLeast(0) }
                 .consumeWindowInsets(WindowInsets(bottom = below)).then(if (isAtSide) Modifier.consumeWindowInsets(beside) else Modifier),
         ) {
-            val isCovered = Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }) { session, notification ->
+            val isCovered = Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }, saysWhenLost = navigator.current.saysWhenLost) { session, notification ->
                 servers.open(session)
                 navigator.showNotifications(session.id, notification.key)
             }

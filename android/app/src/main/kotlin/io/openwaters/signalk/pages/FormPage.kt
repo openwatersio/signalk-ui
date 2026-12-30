@@ -46,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -55,8 +58,8 @@ import io.openwaters.signalk.FORM_WIDTH
 import io.openwaters.signalk.R
 import io.openwaters.signalk.isShort
 import io.openwaters.signalk.server.ServerError
-import kotlinx.coroutines.launch
 import java.io.IOException
+import kotlinx.coroutines.launch
 
 /** A page that opens over the one before, and closes with an X. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -100,6 +103,7 @@ internal fun FormPage(
     isValid: () -> Boolean = { true }, removal: Removal? = null, fields: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     var isBusy by remember { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     var isLeaving by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +112,7 @@ internal fun FormPage(
     fun run(failure: String, what: suspend () -> Unit) {
         if (isBusy) return
         isBusy = true
+        focus.clearFocus()
         problem = null
         scope.launch {
             try {
@@ -130,7 +135,11 @@ internal fun FormPage(
     }) { modifier ->
         Column(
             modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
-                .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH),
+                .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH)
+                // What is being sent is what was in the fields, so they take nothing more until it has an answer.
+                .pointerInput(isBusy) {
+                    if (isBusy) awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+                },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Above the fields, where a keyboard doesn't cover it.

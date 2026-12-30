@@ -62,6 +62,9 @@ sealed class Screen(val address: String) {
     /** Whether the main menu makes room for it. */
     val isFullScreen get() = isApp || this == AddServer || this == Join(Joining.ADDED) || isForm
 
+    /** Whether it says by itself that the boat can't be reached. A web page keeps its own connection, and a form has none to show. */
+    val saysWhenLost get() = isWeb || isFullScreen && !isForm
+
     /** Whether it has fields to save together, which the main menu would lose. */
     private val isForm get() = this == NewUser || this is User || this is AccessDevice
 

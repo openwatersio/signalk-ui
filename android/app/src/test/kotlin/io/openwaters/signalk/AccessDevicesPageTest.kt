@@ -2,6 +2,9 @@ package io.openwaters.signalk
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -63,6 +66,39 @@ class AccessDevicesPageTest {
         compose.waitForIdle()
         assertEquals(listOf("ADMIN Chart table"), sent)
         assertEquals(1, backs)
+    }
+
+    /** Someone else may have changed its permission since the page was opened. */
+    @Test fun aNewNameLeavesItsPermissionAlone() {
+        showDevice("1234")
+        compose.onNode(hasText("Name") and hasSetTextAction()).performTextReplacement("Chart table")
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(listOf("null Chart table"), sent)
+    }
+
+    /** Someone else made it read only and named it while the form was open, and the page read the devices again. */
+    @Test fun aNewNameLeavesWhatSomeoneElseChangedSince() {
+        var now by mutableStateOf(devices)
+        show { AccessDeviceForm("1234", now, { backs++ }, onSave = { permission, name -> sent += "$permission $name" }, onRemove = {}) }
+        now = listOf(AccessDevice("1234", "readonly", "Saloon tablet"))
+        compose.waitForIdle()
+        compose.onNode(hasText("Name") and hasSetTextAction()).performTextReplacement("Chart table")
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(listOf("null Chart table"), sent)
+    }
+
+    @Test fun aNewPermissionLeavesTheNameSomeoneElseGaveItSince() {
+        var now by mutableStateOf(devices)
+        show { AccessDeviceForm("1234", now, { backs++ }, onSave = { permission, name -> sent += "$permission $name" }, onRemove = {}) }
+        now = listOf(AccessDevice("1234", "readwrite", "Saloon tablet"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Can see the boat’s data and change it, such as steering", substring = true).performClick()
+        touch("Read only")
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(listOf("READ_ONLY null"), sent)
     }
 
     @Test fun removesItOnlyAfterAsking() {

@@ -49,15 +49,17 @@ fun AccessDevicePage(session: Session, id: String, onBack: () -> Unit, onOpen: (
 
 @Composable
 internal fun AccessDeviceForm(
-    id: String, devices: List<AccessDevice>, onBack: () -> Unit, onSave: suspend (Permission, name: String) -> Unit, onRemove: suspend () -> Unit,
+    id: String, devices: List<AccessDevice>, onBack: () -> Unit, onSave: suspend (Permission?, name: String?) -> Unit, onRemove: suspend () -> Unit,
 ) {
     val device = devices.find { it.id == id } ?: return ClosablePage("Device", onBack) { Message("There’s no such device", "It may have been removed.", it) }
-    val before = permissionOf(device.permissions) ?: Permission.READ_ONLY
-    var name by rememberSaveable { mutableStateOf(device.description.orEmpty()) }
+    // As they were when the form opened, and kept with the fields: against a later read, an untouched field would pass for a change.
+    val before = rememberSaveable { permissionOf(device.permissions) ?: Permission.READ_ONLY }
+    val nameBefore = rememberSaveable { device.description.orEmpty() }
+    var name by rememberSaveable { mutableStateOf(nameBefore) }
     var permission by rememberSaveable { mutableStateOf(before) }
     FormPage(
-        device.name, "Save", "Couldn’t save.", isChanged = name != device.description.orEmpty() || permission != before, onBack,
-        onSend = { onSave(permission, name) },
+        device.name, "Save", "Couldn’t save.", isChanged = name != nameBefore || permission != before, onBack,
+        onSend = { onSave(permission.takeIf { it != before }, name.takeIf { it != nameBefore }) },
         removal = Removal(
             "Remove device", "Remove ${device.name}?", "It loses access right away. To connect again, it has to request access.", "Couldn’t remove it.", remove = onRemove,
         ),
