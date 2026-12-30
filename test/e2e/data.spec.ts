@@ -296,7 +296,7 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/#\/data\/environment\/depth\/belowTransducer$/)
     for (const level of ['Depth', 'Environment']) {
       await page.getByRole('button', { name: 'Back' }).click()
-      await expect(page.getByRole('heading', { level: 1, name: level })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: level, exact: true })).toBeVisible()
     }
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page.getByLabel('Search the boat’s data')).toBeVisible()

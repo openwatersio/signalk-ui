@@ -343,39 +343,26 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
-      <div
-        className={cn(
-          'absolute inset-0 transition-[filter,scale] duration-300 motion-reduce:transition-none',
-          isSoft && 'blur-[32px]'
-        )}
-        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
-      >
-        {settled && (
-          <img
-            key={settled.src}
-            src={settled.src}
-            alt=""
-            onLoad={measure}
-            className="absolute inset-0 size-full object-cover"
-          />
-        )}
-        {isArriving && (
-          <img
-            key={photo.src}
-            src={photo.src}
-            alt=""
-            onLoad={() => {
-              setLoaded(photo.src)
-              measure()
-            }}
-            onError={() => void photoFailed(photo.id)}
-            className={cn(
-              'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
-              !hasLoaded && 'opacity-0'
-            )}
-          />
-        )}
-      </div>
+      {settled && (
+        <Picture key={settled.src} src={settled.src} color={settled.color} isSoft={isSoft} onLoad={measure} />
+      )}
+      {isArriving && (
+        <Picture
+          key={photo.src}
+          src={photo.src}
+          color={photo.color}
+          isSoft={isSoft}
+          onLoad={() => {
+            setLoaded(photo.src)
+            measure()
+          }}
+          onError={() => void photoFailed(photo.id)}
+          className={cn(
+            'transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
+            !hasLoaded && 'opacity-0'
+          )}
+        />
+      )}
       <div
         className="absolute inset-0 bg-black transition-opacity duration-300 motion-reduce:transition-none"
         style={{ opacity: isSoft ? SOFT_SHADE : 0 }}
@@ -387,6 +374,39 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
       <div
         className="absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)*1.6)] bg-linear-to-b from-black from-60% to-transparent transition-opacity duration-1000"
         style={{ opacity: scrim }}
+      />
+    </div>
+  )
+}
+
+interface PictureProps {
+  src: string
+  /** Behind the photo, so the one before it doesn't show through where a blur thins out along the edges. */
+  color: string
+  isSoft: boolean
+  onLoad: () => void
+  onError?: () => void
+  /** For the box around the photo, which is what fades. */
+  className?: string
+}
+
+/**
+ * One photo. The blur is on the photo and the fade on the box around it, so the photo is blurred once. A blur around
+ * what fades is worked out again for every frame, which a device without a graphics chip is slow at.
+ */
+function Picture({ src, color, isSoft, onLoad, onError, className }: PictureProps) {
+  return (
+    <div className={cn('absolute inset-0', className)} style={{ backgroundColor: color }}>
+      <img
+        src={src}
+        alt=""
+        onLoad={onLoad}
+        onError={onError}
+        className={cn(
+          'absolute inset-0 size-full object-cover transition-[filter,scale] duration-300 motion-reduce:transition-none',
+          isSoft && 'blur-[32px]'
+        )}
+        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
       />
     </div>
   )
