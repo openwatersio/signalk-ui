@@ -27,15 +27,11 @@ export function ServerPage() {
               {groups.map(({ title, hasVersion, pages }) => (
                 <Section key={title ?? ''} title={title}>
                   <Card>
-                    {hasVersion && (
-                      <>
-                        <ServerVersion />
-                        <Restart />
-                      </>
-                    )}
+                    {hasVersion && <ServerVersion />}
                     {pages.map(({ to, title, line }) => (
                       <Row key={to} to={to} title={title} line={line} />
                     ))}
+                    {hasVersion && <Restart />}
                   </Card>
                 </Section>
               ))}

@@ -20,7 +20,7 @@ export interface SettingsPage {
 
 export interface SettingsGroup {
   title?: string
-  /** Starts with Signal K's version and its update. */
+  /** Starts with Signal K's version and its update, and ends with restarting it. */
   hasVersion?: boolean
   pages: SettingsPage[]
   /** What search finds in it that isn't a page. */

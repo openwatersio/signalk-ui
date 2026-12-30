@@ -1,11 +1,10 @@
-import { Fragment } from 'react'
 import { cn } from 'cn'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, UserPlus } from 'lucide-react'
 import { Link } from 'react-router'
 import { listNames } from '@/plugins/PluginList'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
-import { Page, Section } from '@/components/Page'
+import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
 import { AccessRequestRow, useAccessRequests } from '@/notifications/AccessRequest'
@@ -53,7 +52,6 @@ function Notifications({
   const isConnected = useConnectionState() === 'open'
   const now = useNow()
   const hasAccess = requests.length > 0 || !!failed
-  const hasSeveral = [boat.length > 0, hasAccess, housekeeping.length > 0].filter(Boolean).length > 1
   return (
     <Page title="Notifications">
       {!boat.length &&
@@ -75,46 +73,37 @@ function Notifications({
         ) : (
           <Message title="Nothing needs your attention">Notifications show up here when something does.</Message>
         ))}
-      <div className="space-y-8">
-        {boat.length > 0 && (
-          <Section title={hasSeveral ? 'Boat' : undefined}>
-            <Card role="list" className="divide-y">
-              {boat.map((notification) => (
-                <BoatRow key={notification.key} notification={notification} now={now} />
-              ))}
-            </Card>
-          </Section>
-        )}
-        {hasAccess && (
-          <Section title={hasSeveral ? 'Access requests' : undefined}>
-            <Card className="divide-y">
-              {failed && (
-                <Row
-                  title="Couldn’t load access requests"
-                  line={failed.why}
-                  end={
-                    <Button size="sm" variant="secondary" onClick={() => void failed.retry()}>
-                      Try again
-                    </Button>
-                  }
-                />
-              )}
-              {requests.map((request) => (
-                <AccessRequestRow key={request.requestId} request={request} />
-              ))}
-            </Card>
-          </Section>
-        )}
-        {housekeeping.length > 0 && (
-          <Section title={hasSeveral ? 'Signal K' : undefined}>
-            <Card>
-              {housekeeping.map(({ id, content }) => (
-                <Fragment key={id}>{content}</Fragment>
-              ))}
-            </Card>
-          </Section>
-        )}
-      </div>
+      {(boat.length > 0 || hasAccess || housekeeping.length > 0) && (
+        <Card role="list" className="mt-6 divide-y">
+          {boat.map((notification) => (
+            <BoatRow key={notification.key} notification={notification} now={now} />
+          ))}
+          {failed && (
+            <div role="listitem">
+              <Row
+                media={<UserPlus aria-hidden className="size-6 flex-none text-primary" />}
+                title="Couldn’t load access requests"
+                line={failed.why}
+                end={
+                  <Button size="sm" variant="secondary" onClick={() => void failed.retry()}>
+                    Try again
+                  </Button>
+                }
+              />
+            </div>
+          )}
+          {requests.map((request) => (
+            <div key={request.requestId} role="listitem">
+              <AccessRequestRow request={request} />
+            </div>
+          ))}
+          {housekeeping.map(({ id, content }) => (
+            <div key={id} role="listitem">
+              {content}
+            </div>
+          ))}
+        </Card>
+      )}
     </Page>
   )
 }

@@ -1,5 +1,5 @@
 {
-  "about": "The boat’s settings, as an admin sees them listed. Each case in `groups` has whether security is enabled and which `version` Signal K is, with null until it has said. `expected` has the groups from first to last. The first has no title. The one with `hasVersion` starts with Signal K’s version and with restarting it, which aren’t pages. The boat has photos to put behind Home. Each page has its title and its address in the web UI.",
+  "about": "The boat’s settings, as an admin sees them listed. Each case in `groups` has whether security is enabled and which `version` Signal K is, with null until it has said. `expected` has the groups from first to last. The first has no title. The one with `hasVersion` also has Signal K’s version, which comes first, and restarting it. Those aren’t pages. The boat has photos to put behind Home. Each page has its title and its address in the web UI.",
   "groups": [
     {
       "name": "with security enabled",

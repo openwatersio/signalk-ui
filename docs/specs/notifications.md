@@ -226,15 +226,17 @@ An error is listed once it has lasted a minute, so starting up and a dropped con
 
 ### The list
 
-Notifications is a page of its own. It has a place in the main menu, which a phone always shows, as [the menu's spec](navigation.md#notifications) says. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
+Notifications is a page of its own. It has a place in the main menu, which a phone always shows, as [the menu's spec](navigation.md#notifications) says. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. Everything is in one list, in this order.
 
-| Section | Holds | Who sees it |
+| Kind | Holds | Who sees it |
 | --- | --- | --- |
-| **Boat** | Data notifications, most urgent first | Everyone |
+| **The boat's** | Data notifications: those nobody has acknowledged first, then the most urgent, then the newest | Everyone |
 | **Access requests** | People and devices requesting access, answered in place | Admins |
-| **Signal K** | Updates, failing plugins, and a history plugin that isn't keeping history | Admins |
+| **Signal K's own** | Updates, failing plugins, and a history plugin that isn't keeping history | Admins |
 
-An access request is Shown until someone answers it, and everything under Signal K is Shown once when it arrives. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
+The kinds have no headings, because each row says what it is. One about the boat has the icon and name of its priority. An access request has a person or a device, what it wants, and Approve and Deny. Signal K's own have the icon their toast has: an arrow for an update, a puzzle piece for a plugin with a problem, and a clock for history. The phone apps still group them under headings.
+
+An access request is Shown until someone answers it, and Signal K's own are Shown once when they arrive. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
 A device also lists the notifications that ended since it opened the page, so one that came and went isn't missed. A lasting history needs the server.
 

@@ -142,7 +142,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
-test('restarting is on the boat’s page, not in each page’s menu', async ({ page }) => {
+test('restarting is in the menu of Settings, not in the menu of other pages', async ({ page }) => {
   await page.goto('./')
   await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()
@@ -209,6 +209,11 @@ test.describe('for people who aren’t admins', () => {
     await crew.getByRole('link', { name: 'Settings', exact: true }).click()
     const main = crew.getByRole('main')
     await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Server', 'Appearance', 'Preferences', 'Sound'])
+    const forAdmins: string[] = []
+    crew.on(
+      'request',
+      (request) => /\/skServer\/(plugins|appstore)/.test(request.url()) && forAdmins.push(request.url())
+    )
     await main.getByRole('button', { name: 'More', exact: true }).click()
     await expect(crew.getByRole('menuitem')).toHaveText(['Help'])
     // Reading it leaves the boat's alarms running here.
@@ -219,6 +224,7 @@ test.describe('for people who aren’t admins', () => {
     await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()
     await expect(main.getByRole('link')).toHaveCount(0)
     await expect(main.getByText('Restart Signal K')).toHaveCount(0)
+    expect(forAdmins).toEqual([])
 
     await crew.goto('#/settings/users')
     await expect(crew.getByText('This part is for admins')).toBeVisible()
