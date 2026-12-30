@@ -8,11 +8,13 @@ struct SchemaFormRows: View {
     @Binding var values: JSON
     /// What is wrong, by the setting's `id`.
     let errors: [String: String]
+    /// The settings that can be read and not changed, by `id`.
+    var fixed: Set<String> = []
 
     var body: some View {
         ForEach(form.groups(for: values)) { group in
             Section {
-                ForEach(group.fields) { field in row(field).id(field.id) }
+                ForEach(group.fields) { field in row(field).id(field.id).disabled(fixed.contains(field.id)) }
             } header: {
                 if let title = group.title { Text(title) }
             }

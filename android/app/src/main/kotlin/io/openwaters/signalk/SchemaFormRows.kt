@@ -54,10 +54,10 @@ import kotlinx.serialization.json.JsonPrimitive
  * @param onChange is handed where the setting's value is in the form, and the value, or nothing once it is empty.
  */
 fun LazyListScope.schemaFormRows(
-    form: SchemaForm, values: JsonObject, errors: Map<String, String>, isEnabled: Boolean = true, onChange: (path: List<String>, value: JsonElement?) -> Unit,
+    form: SchemaForm, values: JsonObject, errors: Map<String, String>, isEnabled: Boolean = true, fixed: Set<String> = emptySet(), onChange: (path: List<String>, value: JsonElement?) -> Unit,
 ) {
     for (group in form.groups(values)) group(group.fields, group.title, key = { it.id }) { field, index ->
-        Setting(field, values.read(field.path), errors[field.id], index, group.fields.size, isEnabled) { onChange(field.path, it) }
+        Setting(field, values.read(field.path), errors[field.id], index, group.fields.size, isEnabled && field.id !in fixed) { onChange(field.path, it) }
     }
 }
 

@@ -62,10 +62,11 @@ Each app has two parts, which mirror [binding.ts](../../src/settings/binding.ts)
 
 The page around them loads, saves, asks before leaving with changes, and puts what is wrong under its setting. It is [SettingsFormPage.swift](../../ios/SignalK/SettingsFormPage.swift) on iOS, with the rows in [SchemaFormView.swift](../../ios/SignalK/SchemaFormView.swift). On Android it is [SettingsFormPage.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/pages/SettingsFormPage.kt), with the rows in [SchemaFormRows.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/SchemaFormRows.kt).
 
-The apps draw text, numbers, switches and one choice from several, in groups. They don't draw lists yet. A choice nobody made stays empty, and isn't sent.
+The apps draw text, numbers, switches and one choice from several, in groups. They don't draw lists yet. A choice nobody made stays empty, and isn't sent. The MMSI on Boat can be read and not changed, because a new one makes the boat another one to the app.
 
 ## What stays in code
 
 - **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`, and its case holds what that code gives. Whether its save waits for a restart is in the server's reply. Its sources come from live data, through `x-choices`.
 - **The way back** that Server features names before plugins or web apps are disabled.
+- **What an app leaves alone.** The MMSI on Boat can be read in the apps and not changed, by a rule in each app's `SettingsFile`.
 - **The words for a limit**, such as "Must be <= 65535", which come from the web's validator.

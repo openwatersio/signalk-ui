@@ -575,13 +575,17 @@ final class AppTests: XCTestCase {
         picture("2 Leaving")
         app.buttons["Keep editing"].tap()
 
-        let mmsi = see(app.textFields["MMSI"])
-        mmsi.tap()
-        mmsi.typeText("12")
+        // A new one would make the boat another one to the app.
+        XCTAssertFalse(see(app.textFields["MMSI"]).isEnabled)
+        app.swipeUp()
+        let length = see(app.textFields["Length overall (m)"])
+        let had = length.value as? String ?? ""
+        length.tap()
+        length.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: had.count) + "0")
         save.tap()
-        see(says("Use nine digits"))
+        see(says("Must be > 0"))
         picture("3 Wrong")
-        mmsi.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        length.typeText(XCUIKeyboardKey.delete.rawValue + had)
         save.tap()
         XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
         let now = try await admin("GET", "/skServer/vessel") as? [String: Any]
