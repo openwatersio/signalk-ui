@@ -701,3 +701,62 @@ it('waits for the mouse to come up before the page gets longer', async () => {
   await user.pointer({ keys: '[/MouseLeft]' })
   expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
+
+// The schemas below are parts of real plugins' schemas, from the fixtures in test/plugin-schemas.
+
+it('names a menu’s choices as the plugin does in enumNames', async () => {
+  // signalk-cloud
+  const dataToSend = {
+    type: 'string',
+    title: 'Data To Send',
+    enum: ['nav', 'nav+environment', 'all'],
+    enumNames: ['Navigation related data only', 'Navigation data and Environmental data', 'All Data'],
+    default: 'nav+environment'
+  }
+  const { onSave, user } = show({ properties: { dataToSend } } as RJSFSchema, { dataToSend: 'nav' })
+  const menu = screen.getByRole('combobox', { name: 'Data To Send' })
+  expect(menu.textContent).toContain('Navigation related data only')
+  await user.click(menu)
+  await user.click(await screen.findByRole('option', { name: 'All Data' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ dataToSend: 'all' })
+})
+
+it('names the choices to tick as the plugin does in enumNames', async () => {
+  // signalk-stowage-mgmt
+  const detailPageSections = {
+    type: 'array',
+    title: 'Item detail page sections',
+    uniqueItems: true,
+    items: { type: 'string', enum: ['placements', 'floorplan'], enumNames: ['Placements', 'Floorplan'] }
+  }
+  const { onSave, user } = show({ properties: { detailPageSections } } as RJSFSchema, { detailPageSections: [] })
+  await user.click(screen.getByRole('checkbox', { name: 'Floorplan' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ detailPageSections: ['floorplan'] })
+})
+
+it('keeps each name with its value when the uiSchema puts the choices in another order', async () => {
+  const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
+  const { onSave, user } = show(
+    { properties: { dataToSend } } as RJSFSchema,
+    { dataToSend: 'all' },
+    { uiSchema: { dataToSend: { 'ui:enumOrder': ['all', 'nav'] } } }
+  )
+  await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
+  await user.click(await screen.findByRole('option', { name: 'Navigation only' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ dataToSend: 'nav' })
+})
+
+it('uses the names in the uiSchema over those in the schema', async () => {
+  const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
+  const { user } = show(
+    { properties: { dataToSend } } as RJSFSchema,
+    { dataToSend: 'all' },
+    { uiSchema: { dataToSend: { 'ui:enumNames': ['nav', 'Everything'] } } }
+  )
+  await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
+  expect(await screen.findByRole('option', { name: 'nav' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Everything' })).toBeTruthy()
+})
