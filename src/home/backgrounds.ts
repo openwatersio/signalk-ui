@@ -407,12 +407,16 @@ const ShownBackground = createContext<Shown | undefined>(undefined)
 export const BackgroundProvider = ShownBackground.Provider
 export const useShownBackground = () => useContext(ShownBackground)
 
-/** Whether there is likely to be a photo that can't be told yet, since the list of them hasn't come. A dashboard waits for the choice itself. */
+/**
+ * Whether there is likely to be a photo that can't be told yet, since the list of them hasn't come. A dashboard waits for the
+ * choice itself, and one that can't be read means no photo.
+ */
 export function useIsPhotoComing(): boolean {
   const look = useLook()
-  const { own, boat } = useLayout().background
+  const { own, boat, isBoatKnown } = useLayout().background
   const { isPending } = useList()
-  return isPending && !isInPhoneApp() && look !== 'night' && (own ?? boat)?.kind !== 'none'
+  const isWanted = (!!own || isBoatKnown) && (own ?? boat)?.kind !== 'none'
+  return isPending && isWanted && !isInPhoneApp() && look !== 'night'
 }
 
 /** The photo behind every page, or none in the Night look, where a picture would cost night vision. */
