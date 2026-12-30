@@ -273,6 +273,12 @@ describe('what ended', () => {
     expect(ended()).toEqual([['c', false]])
   })
 
+  it('leaves out one whose end is the first this hears of someone acknowledging it', () => {
+    tell('notifications.a', 'alarm')
+    tell('notifications.a', 'normal', { acknowledged: true })
+    expect(ended()).toEqual([])
+  })
+
   it('goes by what Signal K repeats of one that is over', () => {
     caughtUp()
     for (const name of ['a', 'b']) tell(`notifications.${name}`, 'alarm')

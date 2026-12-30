@@ -91,7 +91,8 @@ test('one that Signal K says can be cleared goes from every screen, once it was 
 
     // A press in the second after it appears does nothing, so it may take another.
     await expect(async () => {
-      await clear.click({ timeout: 500 })
+      // It can go between two tries, when the server is slow to say so.
+      if (await clear.isVisible()) await clear.click({ timeout: 500 })
       await expect(collision).toHaveCount(0, { timeout: 500 })
     }).toPass()
     await expect(card).toHaveCount(0)

@@ -497,16 +497,17 @@ class Connection {
         this.refreshMeta(queries.valueMeta(path).queryKey)
       // Only your own boat's. Others' arrive too while their data is being read.
       const next = applyNotifications(this.notified, delta)
+      const over = next !== this.notified || this.awaited.length > 0 ? endedIn(delta) : new Map()
       if (next !== this.notified) {
         this.addEnded(
-          [...this.notified.values()].filter(({ key }) => !next.has(key)),
+          [...this.notified.values()].filter(({ key }) => !next.has(key) && !over.get(key)?.isAcknowledged),
           Date.now()
         )
         this.ended = without(this.ended, next.values())
         this.awaited = without(this.awaited, next.values())
         this.setNotified(next)
       }
-      if (this.awaited.length > 0) this.settleAwaited(endedIn(delta))
+      if (this.awaited.length > 0) this.settleAwaited(over)
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
     const feed = this.feeds.get(context)
     feed?.keepMeta(delta)
