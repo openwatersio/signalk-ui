@@ -694,6 +694,22 @@ These would help other clients the most:
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
+## A notification that ended unanswered can't be found afterwards
+
+- **Where:** in 2.38.2, `src/api/notifications/alarm.ts:112-134`, `syncFromNotificationUpdate()`, and `:266-275`, `clear()`; `src/api/notifications/notificationManager.ts:297-315`, `clean()`; `src/zones.ts:150-185`, `getNotificationDelta()`; and `src/deltacache.ts:281`, which keeps the last value of each path and source.
+- **What happens:** an alarm that ends before anyone acknowledges it leaves nothing that says so. A device that was asleep while the anchor dragged for ten minutes can't learn of it from Signal K.
+  - **Kept in memory:** the path at `state: normal`, with the time it ended, its ID and its `status`. A new subscriber gets it. `status.acknowledged` stays true for one that was acknowledged.
+  - **Lost:** its level and when it was raised. Its words go too unless whatever ends it sends them again: a limit's become "Value is within normal range". One raised through the API keeps its words.
+  - **In the API:** `GET /signalk/v2/api/notifications` lists it until `clean()` removes it, one to two minutes after it ended.
+  - **On disk:** nothing by default, and a restart forgets all of it.
+- **It looks like one that never was.** A value with limits sends the same `state: normal`, not acknowledged, the first time it is read, though it was never past them. So a client that lists every `normal` nobody acknowledged would list values that were fine all along, without a level or a message.
+- **Evidence:** tried on 2.38.2 with an alarm sent in a delta, one from a limit and one raised through the API. After they ended, a new subscriber got each as `normal`, two minutes later the `GET` was empty, and after a restart both were. A speed first read within its limit after that restart gave the same value, but for its ID and time, as the one whose alarm had ended. In 2.28.0 `clean()` is the same, and ending an alarm there keeps `acknowledged` too, from reading the code.
+- **In this UI:** a notification leaves Notifications when it ends, so one that came and went while nobody was looking isn't seen. A client that was connected the whole time could remember what it saw end, for itself alone. A server plugin could keep a record for every device, since it sees each notification as it is raised.
+- **On a boat today:** the [Alert Center](research/02-signalk-ui-ecosystem.md#alert-center) plugin keeps a history of its own.
+- **What would need to change:** the least is to keep the last level, message and raised time in the value when a notification goes to `normal` without having been acknowledged, and for `clean()` to leave such a one for a day or until someone acknowledges it. Every client could then show the same list, and one acknowledgment would clear it for all. That is in memory, so a restart would still lose it. It hasn't been tried.
+- **Upstream:** the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439), open) has a state for this, `rtn-unacknowledged`, kept until someone acknowledges it and across restarts, and a history. It is for `alerts.*`, and nothing found in it carries `notifications.*` over, which is where limits, NMEA 2000 and today's plugins raise theirs. Its [data model](https://github.com/SignalK/signalk-server/issues/1857) and [plan](https://github.com/SignalK/signalk-server/issues/2993) are open too. [#2856](https://github.com/SignalK/signalk-server/issues/2856) asked for the same of notifications themselves, "retained until acknowledged", and was closed in favor of [#2868](https://github.com/SignalK/signalk-server/issues/2868), under which a notification needs no answer.
+- **Status:** the smaller change isn't reported upstream.
+
 ## A notification raised through the API outlives the app that raised it
 
 - **Where:** `src/api/notifications/notificationManager.ts`, `raise()` and `clean()`.
