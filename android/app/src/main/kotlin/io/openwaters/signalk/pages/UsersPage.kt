@@ -63,14 +63,8 @@ internal fun <T> SecurityOn(
     read: suspend (People) -> T, content: @Composable (T) -> Unit,
 ) {
     val state by session.state.collectAsStateWithLifecycle()
-    val isAdmin = state.access?.isAdmin
     val isOpen = state.access?.isOpen == true
-    var wasAdmin by remember(session) { mutableStateOf(false) }
-    LaunchedEffect(isAdmin) {
-        // The app can also open here, before the boat has answered.
-        if (isAdmin == false || isAdmin == null && wasAdmin) onBack()
-        wasAdmin = isAdmin == true
-    }
+    AdminsOnly(session, onBack)
     var answer by remember(session) { mutableStateOf<Answer<T>?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     val isConnecting = state.url == null && state.connection == Connection.CONNECTING
@@ -87,6 +81,19 @@ internal fun <T> SecurityOn(
     val shown = if (isOpen) Answer.SecurityDisabled else answer
     if (shown is Answer.Known) content(shown.value)
     else frame { modifier -> Unready(shown, what, onRetry = { answer = null; tries++ }, onEnable = { onOpen(Screen.Web("/settings/security")) }, modifier) }
+}
+
+/** Takes whoever may no longer change the boat's settings back from the page it is on. */
+@Composable
+internal fun AdminsOnly(session: Session, onBack: () -> Unit) {
+    val state by session.state.collectAsStateWithLifecycle()
+    val isAdmin = state.access?.isAdmin
+    var wasAdmin by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(isAdmin) {
+        // The app can also open here, before the boat has answered.
+        if (isAdmin == false || isAdmin == null && wasAdmin) onBack()
+        wasAdmin = isAdmin == true
+    }
 }
 
 @Composable

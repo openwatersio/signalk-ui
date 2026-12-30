@@ -90,6 +90,8 @@ private struct BoatView: View {
     @Environment(\.joining) @Binding private var joining
     /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
     @State private var signingOut: Session?
+    @State private var isOrderingSources = false
+    @State private var isOpeningAdmin = false
 
     var body: some View {
         List {
@@ -117,6 +119,8 @@ private struct BoatView: View {
         .navigationTitle(session.server.name)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: session.link?.address) { await session.loadUnits() }
+        .sheet(isPresented: $isOrderingSources) { SourcePriorityView { isOpeningAdmin = true }.themed() }
+        .navigationDestination(isPresented: $isOpeningAdmin) { WebAppView(app: .standardAdmin) }
         .confirm(
             "Sign out of \(signingOut?.server.name ?? "")?",
             isPresented: Binding { signingOut != nil } set: { if !$0 { signingOut = nil } },
@@ -141,8 +145,21 @@ private struct BoatView: View {
         }
     }
 
-    private func row(_ address: String, label: () -> some View) -> some View {
-        NavigationLink(value: Self.own[address] ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+    @ViewBuilder private func row(_ address: String, label: () -> some View) -> some View {
+        if address == "/settings/priority" {
+            // A form is a sheet, and its row looks like the ones that open a page.
+            Button { isOrderingSources = true } label: {
+                HStack {
+                    label().foregroundStyle(Color.primary)
+                    Spacer()
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: Self.own[address] ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+        }
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.

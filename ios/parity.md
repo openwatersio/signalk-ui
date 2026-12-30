@@ -36,7 +36,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/server-log/detail` | Debugging | Behind |
 | `settings/data-logs` | Data logs | Behind |
 | `settings/backups` | Backups | Behind |
-| `settings/priority` | Source priority | Behind |
+| `settings/priority` | Source priority | Done. The form is a sheet with Cancel and Save. A source is put in order by the handle at the end of its row, where the web has an up and a down arrow, and VoiceOver moves it with the handle’s own actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Behind |
 | `settings/connections` | Connections | Behind |
 | `settings/connections/new` | A new connection | Behind |

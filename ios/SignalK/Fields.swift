@@ -36,6 +36,8 @@ struct Problem: View {
 struct FormSheet<Fields: View>: View {
     let title: String
     var save = "Save"
+    /// Whether rows that can be put in order show their handles, which a list only does while it is edited.
+    var hasHandles = false
     let hasChanges: Bool
     let isBusy: Bool
     let onSave: () -> Void
@@ -46,6 +48,7 @@ struct FormSheet<Fields: View>: View {
     var body: some View {
         NavigationStack {
             Form { fields }
+                .environment(\.editMode, .constant(hasHandles ? .active : .inactive))
                 .disabled(isBusy)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)

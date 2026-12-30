@@ -419,6 +419,38 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         admin.stop()
     }
 
+    @Test func readsAndSavesTheSourcePriority() async throws {
+        let admin = try await signedInAdmin()
+        let saved = try await admin.priorities()
+        let groups = try await admin.sourceGroups()
+        _ = await admin.sourceNames()
+        let longer = Priorities.delay(of: saved) + 6_000
+        let result = await Task { @MainActor in
+            try await admin.save(priorities: Priorities.toServer(saved: saved, groups: groups, changed: [], delay: longer))
+            let now = try await admin.priorities()
+            #expect(Priorities.delay(of: now) == longer)
+            #expect(now["groups"] == saved["groups"], "A group nobody put in order isn’t saved")
+            #expect(now["overrides"] == saved["overrides"])
+        }.result
+        await #expect(throws: Never.self) { try await admin.save(priorities: saved) }
+        try result.get()
+        #expect(try await admin.priorities() == saved)
+        admin.stop()
+    }
+
+    @Test func ignoresCoursesFromInstrumentsWhenTold() async throws {
+        let admin = try await signedInAdmin()
+        let before = try #require(try await admin.ignoresInstrumentCourses())
+        let result = await Task { @MainActor in
+            try await admin.ignoreInstrumentCourses(!before)
+            #expect(try await admin.ignoresInstrumentCourses() == !before)
+        }.result
+        await #expect(throws: Never.self) { try await admin.ignoreInstrumentCourses(before) }
+        try result.get()
+        #expect(try await admin.ignoresInstrumentCourses() == before)
+        admin.stop()
+    }
+
     @Test func choosesUnits() async throws {
         let (admin, config, own) = (try await admin(), "/signalk/v1/unitpreferences/config", "/signalk/v1/applicationData/user/unitpreferences/1.0.0")
         let custom = "/signalk/v1/unitpreferences/presets/custom/test-\(UUID().uuidString.lowercased())"
