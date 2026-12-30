@@ -9,7 +9,7 @@ import { LOOKS } from './look'
 import { setTheme, useLook, useTheme } from './theme'
 
 /**
- * Chooses the colors and what is behind Home, on the first page of Settings. The colors are kept on this device, since each
+ * Chooses the colors and the background, on the first page of Settings. The colors are kept on this device, since each
  * screen has its own light. The background follows the person, as the rest of Home does.
  */
 export function AppearanceSettings() {

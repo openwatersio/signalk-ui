@@ -166,7 +166,8 @@ Check every button, menu item, field and page name against these.
 ## Surfaces
 
 - **Text is readable over whatever is behind it.** A surface that opens over other content, such as a menu over a form or a form over a photo, is opaque enough that nothing behind shows through its words.
-- **Every part can be seen in every look.** A thing is checked in the light, dark and night looks, and over Home's photo in each, before it ships. Over the photo the page's own color is clear, so nothing is drawn in that color alone, such as the thumb of a switch.
+- **A photo behind words to read is blurred and darkened.** It is sharp only behind a dashboard, where it is part of what is shown. Small text can be read over the brightest photo there is.
+- **Every part can be seen in every look.** A thing is checked in the light, dark and night looks, and over the background photo in each, before it ships. Over the photo the page's own color is clear, so nothing is drawn in that color alone, such as the thumb of a switch.
 - **A control answers a touch at once.** It moves when it is touched and shows that it is still waiting by being fainter, with no outline or mark of its own for that. If the change doesn't happen it goes back and says why.
 - **What is on is Signal K's blue, with a light thumb,** in every look that has a light color, as a phone's own switch is.
 - **What is open on top takes the next click or tap outside it.** That closes it and does nothing else, so with a list of choices open over a form, a press beside the list leaves the form as it is and open. The next press goes to the form. This holds for a select, a menu and a popover, over a page, a sheet or a dialog. An alarm's bar is in front of all of them, and can still be answered.
