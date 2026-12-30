@@ -1,11 +1,14 @@
 /*
- * Where toasts begin, at every width: below the bars over every page, the page's own bar, and its title or the
- * More menu while that is open, so none covers a title or a button. The heights come from usePublishedHeight. However
- * long a title is, a toast stays in view.
+ * Where toasts begin, at every width: below the bars over every page, the page's own bar or that of an alarm over it,
+ * and its title or the More menu while that is open, so none covers a title or a button. The heights come from
+ * usePublishedHeight. However long a title is, a toast stays in view.
  */
 :root {
+  /* The bar of an alarm covers the page's own, so nothing moves when it comes. */
+  --alert-top: calc(env(safe-area-inset-top) + var(--bars, 0px));
+  --alert-left: var(--main-left, 0px);
   --toast-top: calc(
-    env(safe-area-inset-top) + var(--bars, 0px) + var(--page-bar, 0.5rem) + 0.5rem +
+    env(safe-area-inset-top) + var(--bars, 0px) + max(var(--page-bar, 0.5rem), var(--alert-bar, 0px)) + 0.5rem +
       max(
         min(var(--page-title, 0px) + var(--message-title, 0px), 30dvh),
         min(var(--open-menu, -0.75rem) + 0.75rem, 60dvh)
@@ -14,5 +17,18 @@
 }
 /* The page to sign in again covers all of those, and its title is in the middle. */
 :root[data-covered] {
-  --toast-top: calc(env(safe-area-inset-top) + 0.5rem);
+  --alert-top: env(safe-area-inset-top);
+  --alert-left: 0px;
+  --toast-top: calc(env(safe-area-inset-top) + var(--alert-bar, 0px) + 0.5rem);
+}
+/*
+ * What a sheet keeps clear of. An open one stays until the bar takes touches, and then has no gap above it, so a touch
+ * meant for its top never lands outside it, which would close it.
+ */
+:root:has([data-takes-touches]) {
+  --alert-bottom: calc(var(--alert-top) + var(--alert-bar, 0px));
+}
+/* A key reaches none of what can't be seen behind it. What someone is typing in stays. */
+:root:has([data-takes-touches]) [data-page-bar] :is(a, button, input:not(:focus)) {
+  visibility: hidden;
 }

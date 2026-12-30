@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject
+} from 'react'
 import { cn } from 'cn'
 import { Ellipsis, PanelLeft } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
@@ -43,6 +52,7 @@ export function Shell() {
 
 function Frame() {
   const main = useScrollMemory()
+  usePublishedLeft(main)
   const { pathname } = useLocation()
   // Inside a phone app the page sits among the app's own plain bars, where a photo would be a patch.
   const photo = useBackground(!isInPhoneApp())
@@ -65,6 +75,22 @@ function Frame() {
       </div>
     </div>
   )
+}
+
+/** Keeps where the page begins beside the menu in a CSS variable, for the bar of an alarm, which covers no menu. */
+function usePublishedLeft(main: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const { style } = document.documentElement
+    const publish = () => style.setProperty('--main-left', `${main.current!.getBoundingClientRect().left}px`)
+    publish()
+    // The menu takes its room from the page, so the page's size changes with it.
+    const sizes = new ResizeObserver(publish)
+    sizes.observe(main.current!)
+    return () => {
+      sizes.disconnect()
+      style.removeProperty('--main-left')
+    }
+  }, [main])
 }
 
 /** What the browser keeps of a finger on the menu, which folds it by going sideways: scrolling and zooming. */

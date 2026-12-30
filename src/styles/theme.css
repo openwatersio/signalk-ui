@@ -63,6 +63,12 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
+  --color-fill-alarm: var(--fill-alarm);
+  --color-fill-alarm-foreground: var(--fill-alarm-foreground);
+  --color-fill-warning: var(--fill-warning);
+  --color-fill-warning-foreground: var(--fill-warning-foreground);
+  --color-fill-alert: var(--fill-alert);
+  --color-fill-alert-foreground: var(--fill-alert-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -180,6 +186,10 @@ html[data-photo]
 html[data-photo]
   :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message], [data-save-bar]) {
   background: rgb(16 24 34 / 0.96);
+}
+/* The bar of an alarm has its own color behind its buttons, which the glass would change. */
+html[data-photo] [data-alert-bar] [data-slot='button'] {
+  backdrop-filter: none;
 }
 /* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
 html[data-photo] nav[aria-label='Main'] {
