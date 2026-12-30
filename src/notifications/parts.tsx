@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { cn } from 'cn'
 import { BellOff, Check } from 'lucide-react'
 import { toast } from 'sonner'
@@ -111,20 +111,22 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
 }
 
 /**
- * How long after an answer Clear takes no press, in milliseconds. An answer puts Clear where Acknowledge was, or moves
- * another row under the pointer, so the second press of a double click would clear something nobody meant to.
+ * How long Clear takes no press, in milliseconds, after it appears and after any answer here. It appears where
+ * Acknowledge was, even when another device acknowledged, and an answer can move another row under the pointer. A press
+ * meant for something else would then clear for everyone.
  */
 const CLEAR_WAITS = 1000
 
 /** Ends a notification that was acknowledged. */
 function Clear({ id }: { id: string }) {
   const { send, isPending } = useSend('clear')
+  const [shownAt] = useState(() => performance.now())
   return (
     <Button
       variant="outline"
       className="text-foreground"
       disabled={isPending}
-      onClick={() => performance.now() - answeredAt >= CLEAR_WAITS && send(id)}
+      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(id)}
     >
       Clear
     </Button>

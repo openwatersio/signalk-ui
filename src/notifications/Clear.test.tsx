@@ -59,6 +59,7 @@ const ANYONE = { authenticationRequired: false }
 
 it('clears one that was acknowledged', async () => {
   show(ANYONE, raised('a', true))
+  await pass(1000)
   press('Clear')
   await pass(50)
   expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`, `DELETE ${API}/a`])
@@ -67,6 +68,7 @@ it('clears one that was acknowledged', async () => {
 it('leaves one that has got worse and waits for someone again', async () => {
   isStillAcknowledged = false
   show(ANYONE, raised('a', true))
+  await pass(1000)
   press('Clear')
   await pass(50)
   expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
@@ -86,6 +88,15 @@ it('takes no second press of a double click, on the same row or on one that move
   fireEvent.click(screen.getAllByRole('button', { name: 'Clear' })[1]!)
   await pass(50)
   expect(asked).toHaveBeenLastCalledWith(`DELETE ${API}/b`)
+})
+
+it('takes no press meant for Acknowledge when another device has just acknowledged it', async () => {
+  const change = show(ANYONE, raised('a', false))
+  await pass(5000)
+  change(raised('a', true))
+  press('Clear')
+  await pass(50)
+  expect(asked).not.toHaveBeenCalled()
 })
 
 it('waits from when the server answered, when it was slow to', async () => {
