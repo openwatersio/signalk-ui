@@ -1,4 +1,3 @@
-import { useCanRestart, useIsInstalling, useRestart } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
@@ -6,8 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SettingsSearch } from '@/settings/SettingsSearch'
 import { ServerVersion } from '@/settings/ServerVersion'
-import { BOAT_ADDRESS, RESTART } from '@/settings/pages'
-import { SoughtRow } from '@/settings/SoughtRow'
+import { BOAT_ADDRESS } from '@/settings/pages'
 import { useServerName, useWho } from '@/settings/who'
 
 /** The boat's page: who is signed in, for everyone, and the boat's settings, for admins. */
@@ -27,12 +25,7 @@ export function ServerPage() {
               {groups.map(({ title, hasVersion, pages }) => (
                 <Section key={title ?? ''} title={title}>
                   <Card>
-                    {hasVersion && (
-                      <>
-                        <ServerVersion />
-                        <Restart />
-                      </>
-                    )}
+                    {hasVersion && <ServerVersion />}
                     {pages.map(({ to, title, line }) => (
                       <Row key={to} to={to} title={title} line={line} />
                     ))}
@@ -71,24 +64,5 @@ function Who() {
         }
       />
     </Card>
-  )
-}
-
-function Restart() {
-  const { ask } = useRestart()
-  const canRestart = useCanRestart()
-  const isInstalling = useIsInstalling()
-  if (!canRestart) return null
-  return (
-    <SoughtRow id={RESTART}>
-      <Row
-        title="Restart Signal K"
-        end={
-          <Button size="sm" variant="secondary" disabled={isInstalling} onClick={ask}>
-            Restart
-          </Button>
-        }
-      />
-    </SoughtRow>
   )
 }

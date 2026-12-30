@@ -49,7 +49,7 @@ it.each([
   ['conections', '/settings/connections'],
   ['units', '/settings?setting=units'],
   ['upgrade', '/settings/server?setting=version'],
-  ['restart', '/settings/server?setting=restart'],
+  ['restart', 'restart'],
   ['background', '/settings?setting=background'],
   ['dark mode', '/settings?setting=colors'],
   ['volume', '/settings?setting=sound'],
@@ -77,7 +77,7 @@ it('finds a setting that another one hides only while it shows', () => {
 })
 
 it('finds Restart only where Signal K can restart itself', () =>
-  expect(find('restart signal', { isSecure: false })).not.toContain('/settings/server?setting=restart'))
+  expect(find('restart signal', { isSecure: false })).not.toContain('restart'))
 
 it('gives every setting an address of its own', () => {
   const all = find('')

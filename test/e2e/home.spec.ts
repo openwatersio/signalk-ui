@@ -142,7 +142,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
-test('restarting is on the boat’s page, not in each page’s menu', async ({ page }) => {
+test('restarting is in the menu of Settings, not in every page’s', async ({ page }) => {
   await page.goto('./')
   await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()

@@ -34,9 +34,10 @@ const searchable = (schema: RJSFSchema, isOn: boolean): RJSFSchema =>
 /** The boat's page, with who is signed in and the list of the boat's settings. */
 export const BOAT_ADDRESS = '/settings/server'
 
-/** What the rows for the version and for restarting are called in an address, as a setting is. */
+/** What the row for the version is called in an address, as a setting is. */
 export const VERSION = 'version'
 export const VERSION_ADDRESS = settingAddress(BOAT_ADDRESS, [VERSION])
+/** Stands for restarting Signal K in what search finds. It is a button there, with no page to lead to. */
 export const RESTART = 'restart'
 
 /** Pages about the server itself. Their settings are only known once it has answered. */
@@ -232,9 +233,7 @@ export function settingsGroups({
       hasVersion: true,
       pages: serverPages(server),
       // Signal K only restarts itself while security is enabled.
-      found: isSecure
-        ? [{ to: settingAddress(BOAT_ADDRESS, [RESTART]), title: 'Restart Signal K', line: 'Server' }]
-        : []
+      found: isSecure ? [{ to: RESTART, title: 'Restart Signal K', line: 'Server' }] : []
     }
   ]
 }

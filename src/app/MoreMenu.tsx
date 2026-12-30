@@ -1,5 +1,5 @@
 import { createContext, use, useRef, type ReactNode } from 'react'
-import { CircleHelp, Ellipsis, MonitorCog } from 'lucide-react'
+import { CircleHelp, Ellipsis, MonitorCog, RotateCw } from 'lucide-react'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,14 +10,25 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin } from '@/server/queries'
+import { useCanRestart, useIsInstalling, useRestart } from './Restart'
 
 /** What every page of a section has in its More menu, after the page's own. */
 export const SectionMenu = createContext<ReactNode>(undefined)
 
-/** Ways out of this UI, on every page of Settings. */
+/** Restarting Signal K, and ways out of this UI, on every page of Settings. */
 export function SettingsMenu() {
+  const { ask } = useRestart()
+  const isInstalling = useIsInstalling()
   return (
     <>
+      {useCanRestart() && (
+        <>
+          <DropdownMenuItem disabled={isInstalling} onClick={ask}>
+            <RotateCw /> Restart Signal K
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
         <CircleHelp /> Help
       </DropdownMenuItem>
