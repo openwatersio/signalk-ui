@@ -14,10 +14,15 @@ interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
+  /** Signal K answers this one with JSON, as it does every read. */
+  answersJson?: boolean
 }
 
 /** Every request to the server goes through here. `path` is absolute, such as `/skServer/plugins`. */
-export async function request<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  { method = 'GET', body, signal, answersJson = method === 'GET' }: Options = {}
+): Promise<T> {
   const response = await fetch(path, {
     method,
     signal,
@@ -37,8 +42,8 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
   }
   if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
   // Signal K answers every read with JSON. Anything else came from something in between, such as a proxy with its
-  // sign-in page. A save can't be told apart this way: Signal K answers some in plain text (docs/server-issues.md).
-  if (method === 'GET' && !response.headers.get('Content-Type')?.includes('json'))
+  // sign-in page. Not every save can be told apart this way: Signal K answers some in plain text (docs/server-issues.md).
+  if (answersJson && !response.headers.get('Content-Type')?.includes('json'))
     throw new ServerError(response.status, NOT_AN_ANSWER)
   return data as T
 }

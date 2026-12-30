@@ -147,27 +147,11 @@ Each photo is credited to its photographer, with a link to its page on Pexels. T
 
 ## Milestone 3: Widgets
 
-A widget is a tile on Home that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a trend. Widgets sit in the same grid as the apps, in a few fixed sizes, and are added, moved and removed the same way. The number is the biggest thing in a tile.
+A widget is a tile on Home that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch. Widgets sit in the same grid as the apps, and are added, moved and removed the same way.
 
-The format, the types and the order they are built in are in [widgets.md](widgets.md).
-
-### What Home has
-
-- **Ten kinds.** Three show one value: Number, Level as a bar, and Gauge as a dial. Switch sets one that is on or off. Six show a device: a battery, tank, engine, solar charger, charger or alternator.
-- **Adding one.** Add opens a list with a picture of each type, drawn with sample values at one shared size. The one that is chosen is then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
-- **An app is a widget too,** to the people who use it: the first in the list, and also found there by its own name. Its settings choose the app, and Icon or Pane in place of a size. A pane is an [app frame](#app-frames). To whoever writes widgets it is not one, since it runs code. It is saved as an item of its own kind, and no plugin can define one.
-- **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether it takes the color and mark of an alarm zone it is in, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut only when there is neither. It is cut at the end, except that a device's name keeps its last word where that fits and isn't the kind of device, so two tanks can be told apart as "Fresh wa… 1" and "Fresh wa… 2". The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, the usual one for a common value such as an engine's revolutions, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
-- **Sizes.** On a phone an app's icon is one cell of the grid, and a widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow. Larger screens have [a grid of their own](#the-grid), where a widget is any number of cells.
-- **Touching one** opens its value in Data, except on a Switch's own switch, which turns the thing on or off. While editing it opens a menu with Settings, the sizes on a phone, and the same moves an app has.
-- **States.** A value in an alarm zone is drawn in the zone's color, as are the bar or dial that show it, and its widget has the zone's mark in the top right corner: the shape Notifications has for that level. A widget with several values has one mark, for the most serious. The closed panel on a phone has the mark before the value's name. Where the zones begin is not drawn on a bar or a dial. A mark takes its room from the name, so no number shrinks or moves to make way for it. A screen reader says the level and what the zone says. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it, and a Switch says "Not heard lately" and stays where it last was. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
+Everything about widgets is in [widgets.md](widgets.md): the format, what Home has and how adding one and its settings work ([Widgets on Home](widgets.md#widgets-on-home)), how a value's units and alarm colors reach it ([Values and units](widgets.md#values-and-units)), and what is built ([What is built](widgets.md#what-is-built)).
 
 Widgets are saved in the layout as items of type `widget`, holding only what the person chose. [widgets.md](widgets.md#a-widget-on-a-dashboard) has the fields.
-
-### What comes next
-
-Widgets that people and plugins make, and a tap that opens a larger view. See the [build order](widgets.md#build-order).
-
-KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
 ## Dashboards
 
