@@ -6,81 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
-  suite:
-    name: Suite, ${{ matrix.kind }}
+  compare:
+    name: ${{ matrix.kind }} ${{ matrix.try }}
     strategy:
       fail-fast: false
       matrix:
         kind: [plain, trimmed]
+        try: [1, 2]
     runs-on: xcode-27
-    timeout-minutes: 100
-    env:
-      SIGNALK_TEST_SERVERS: http://localhost:3710,http://localhost:3720
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version-file: mise.toml
-      - name: Build
-        run: xcodebuild build-for-testing -quiet -project ios/SignalK.xcodeproj -scheme SignalK -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
-      - name: Start two Signal K servers
+      - name: Start the simulator and look three times
         run: |
-          for boat in 3710:Aurora 3720:Wren; do
-            port=${boat%:*}
-            PORT=$port SIGNALK_DEV_NAME=${boat#*:} SIGNALK_DEV_DIR="$RUNNER_TEMP/$port" node scripts/server.mjs > "$RUNNER_TEMP/$port.log" 2>&1 &
-            for _ in $(seq 1 90); do
-              if curl -fs --max-time 5 "http://localhost:$port/skServer/loginStatus" | grep -q '"authenticationRequired":true'; then continue 2; fi
-              sleep 2
-            done
-            exit 1
-          done
-      - name: Start the simulator
-        run: |
-          id=$(xcrun simctl create trial 'iPhone 18 Pro'); echo "ID=$id" >> "$GITHUB_ENV"
+          id=$(xcrun simctl create trial 'iPhone 18 Pro')
           off=(); if [ "$KIND" = trimmed ]; then while read -r l; do off+=("--disabledJob=$l"); done < trial/off.txt; fi
+          free() { memory_pressure | awk '/percentage/{print "free", $NF}'; }
+          free
           began=$SECONDS; xcrun simctl boot "$id" ${off[@]+"${off[@]}"}; xcrun simctl bootstatus "$id" > /dev/null
           echo "MEASURED $KIND ready after $((SECONDS - began)) s"
-          sleep 120; trial/measure.sh "$KIND after boot"
+          for wait in 30 60 120; do sleep $wait; trial/measure.sh "$KIND $((SECONDS - began))s"; free; sysctl vm.swapusage; done
+          echo "MOST"; sort -k2 -h -r /tmp/t.top | head -40
+          awk '{print $4}' /tmp/t.ps | sed 's|.*/||' | sort | uniq -c | sort -rn | head -100
         env:
           KIND: ${{ matrix.kind }}
-      - name: Test
-        run: >-
-          began=$SECONDS;
-          xcodebuild test-without-building -project ios/SignalK.xcodeproj -scheme SignalK -destination "id=$ID"
-          -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult"; result=$?;
-          echo "MEASURED $KIND tests took $((SECONDS - began)) s"; trial/measure.sh "$KIND after tests"; exit $result
-        shell: bash {0}
-        env:
-          KIND: ${{ matrix.kind }}
-          TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
-          TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
-      - if: always()
-        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SignalK.xcresult"
-      - if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: trial-${{ matrix.kind }}
-          path: ${{ runner.temp }}/*.xcresult
-          retention-days: 3
-  script:
-    name: One test by name
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version-file: mise.toml
-      - run: npm run test:ios -- testTwoBoats
-        env:
-          TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
-      - name: Nothing is left
-        if: always()
-        run: |
-          xcrun simctl list devices | grep 'signalk-ui test' && exit 1
-          pgrep -fl 'scripts/server.mjs|signalk-server' && exit 1
-          exit 0
