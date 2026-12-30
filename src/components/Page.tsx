@@ -83,6 +83,7 @@ export function Page({
     >
       <div
         ref={bar}
+        data-page-bar
         className={cn(
           'sticky top-0 z-20 -mx-(--page-x) min-h-16 items-center gap-3 px-(--page-x) pt-4',
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.

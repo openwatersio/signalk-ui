@@ -20,6 +20,14 @@ const COLORS: Record<UrgentLevel, string> = {
   emergency: 'text-destructive'
 }
 
+/** What fills the bar of one, and the words on it. */
+export const FILLS: Record<UrgentLevel, string> = {
+  alert: 'bg-fill-alert text-fill-alert-foreground',
+  warn: 'bg-fill-warning text-fill-warning-foreground',
+  alarm: 'bg-fill-alarm text-fill-alarm-foreground',
+  emergency: 'bg-fill-alarm text-fill-alarm-foreground'
+}
+
 export const levelColor = (level: UrgentLevel) => COLORS[level]
 
 export function LevelIcon({ level, className }: { level: UrgentLevel; className?: string }) {
@@ -61,16 +69,28 @@ function whyNot(error: Error) {
   return error.message
 }
 
+/** Whether whoever is here can answer it. */
+export const useCanAnswer = (notification?: BoatNotification) =>
+  useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
+
 /** Both are for everyone, from whoever may write to the server, so nobody else is offered them. */
-export function Answers({ notification, className }: { notification: BoatNotification; className?: string }) {
+export function Answers({
+  notification,
+  onFailed,
+  className
+}: {
+  notification: BoatNotification
+  onFailed?: (error: Error) => void
+  className?: string
+}) {
   const canWrite = useCanWrite()
   const { id, level, canSilence, canAcknowledge } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" />}
+      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onFailed={onFailed} />}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" onFailed={onFailed} />}
     </span>
   )
 }
@@ -81,7 +101,15 @@ const ANSWERS = {
 } as const
 
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
+function Answer({
+  id,
+  answer,
+  onFailed
+}: {
+  id: string
+  answer: keyof typeof ANSWERS
+  onFailed?: (error: Error) => void
+}) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
   return (
@@ -91,7 +119,7 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
       aria-label={name}
       title={name}
       disabled={send.isPending}
-      onClick={() => send.mutate(id)}
+      onClick={() => send.mutate(id, { onError: onFailed })}
     >
       <Icon className="size-5" />
     </Button>
