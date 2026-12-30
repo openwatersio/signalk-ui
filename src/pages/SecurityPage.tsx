@@ -24,7 +24,7 @@ import {
   useLogin,
   useSaveSecurity
 } from '@/server/queries'
-import { explainErrors, securitySchema, securityToForm, securityToServer } from '@/settings/security'
+import { explainErrors, securityRestart, securitySchema, securityToForm, securityToServer } from '@/settings/security'
 import { TurningOff } from './UsersPage'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -217,8 +217,8 @@ function SecuritySettings() {
               onSave={(form) =>
                 void save.mutateAsync(securityToServer(current, form)).then(
                   () => {
-                    if ((form.allowedCorsOrigins ?? '') !== (current.allowedCorsOrigins ?? ''))
-                      needsRestartFor('Security')
+                    const waiting = securityRestart(current, form)
+                    if (waiting) needsRestartFor(waiting)
                   },
                   (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
                 )

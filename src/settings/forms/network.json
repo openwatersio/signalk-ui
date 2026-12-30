@@ -1,0 +1,79 @@
+{
+  "address": "/settings/network",
+  "title": "Network",
+  "lead": "Changes take effect when Signal K restarts.",
+  "load": "/skServer/settings",
+  "save": {
+    "method": "PUT",
+    "to": "/skServer/settings",
+    "with": {
+      "options": {}
+    }
+  },
+  "restart": "Network settings",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "port": {
+        "type": "integer",
+        "title": "Port",
+        "minimum": 1,
+        "maximum": 65535,
+        "x-at": "/port",
+        "x-when": {
+          "at": "/runFromSystemd",
+          "not": true
+        }
+      },
+      "ssl": {
+        "type": "boolean",
+        "title": "Use HTTPS",
+        "description": "Needs a certificate in the settings folder.",
+        "x-at": "/options/ssl",
+        "x-when": {
+          "at": "/runFromSystemd",
+          "not": true
+        }
+      },
+      "sslport": {
+        "type": "integer",
+        "title": "HTTPS port",
+        "minimum": 1,
+        "maximum": 65535,
+        "x-at": "/sslport",
+        "x-when": {
+          "at": "/runFromSystemd",
+          "not": true
+        }
+      },
+      "mdns": {
+        "type": "boolean",
+        "title": "Network discovery",
+        "description": "Announces Signal K on the network, so apps and devices can find it.",
+        "x-at": "/options/mdns"
+      },
+      "advanced": {
+        "type": "object",
+        "title": "Advanced",
+        "properties": {
+          "wsCompression": {
+            "type": "boolean",
+            "title": "Compress live data",
+            "description": "Uses less of a slow connection, and more of the computer.",
+            "x-at": "/options/wsCompression"
+          },
+          "trustProxy": {
+            "type": "boolean",
+            "title": "Trust a reverse proxy",
+            "description": "Uses the addresses it reports. Only for a server behind one.",
+            "x-at": "/options/trustProxy",
+            "x-when": {
+              "at": "/options/trustProxy",
+              "type": ["boolean", "absent"]
+            }
+          }
+        }
+      }
+    }
+  }
+}
