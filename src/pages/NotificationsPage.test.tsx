@@ -141,17 +141,28 @@ it('says all is well when an error passes', async () => {
   expect(screen.getByText(ALL_WELL)).toBeTruthy()
 })
 
-it('lists every kind together, without headings', async () => {
+it('lists every kind together, each with its icon and without headings', async () => {
   const value = { state: 'warn', message: 'House battery is at 20%', method: [] }
   connection.notifications = [readNotification('notifications.electrical.batteries.house', value)!]
+  const rows = () =>
+    within(screen.getByRole('list'))
+      .getAllByRole('listitem')
+      .map((row) => [
+        row.querySelector('.font-medium')?.textContent,
+        [...row.querySelector('svg')!.classList].find((name) => name.startsWith('lucide-'))
+      ])
+  const battery = ['House battery is at 20%', 'lucide-triangle-exclamation-point']
+  const update = ['Signal K has an update', 'lucide-circle-arrow-up']
   try {
-    await openWith(ERROR)
+    const has = await openWith(ERROR)
+    await has(queries.store, store({ storeAvailable: true, serverUpdate: '99.0.0' }))
     await pass(65_000)
-    const rows = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(rows.map((row) => row.querySelector('.font-medium')?.textContent)).toEqual([
-      'House battery is at 20%',
-      'Tides has a problem'
-    ])
+    expect(rows()).toEqual([battery, ['Tides has a problem', 'lucide-puzzle'], update])
+
+    // With security on, what an admin dismissed isn't known here, so the plugin isn't listed.
+    await has(queries.accessRequests, [{ requestId: '1', accessIdentifier: 'galley' }])
+    await has(queries.login, { status: 'loggedIn', authenticationRequired: true, username: 'a', userLevel: 'admin' })
+    expect(rows()).toEqual([battery, ['galley wants access', 'lucide-monitor-smartphone'], update])
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Notifications'])
   } finally {
     connection.notifications = []

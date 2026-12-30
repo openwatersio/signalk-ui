@@ -125,10 +125,12 @@ export function useHousekeeping(): Housekeeping[] {
   const lost = historyNotice(history)
   if (lost) {
     const { id, kind, ...said } = lost
+    // Whole, as a failing plugin's is.
+    const title = <span className="whitespace-normal">{said.title}</span>
     items.push({
       id,
       kind,
-      content: <Row media={<KindIcon kind={kind} />} {...said} />,
+      content: <Row media={<KindIcon kind={kind} />} {...said} title={title} />,
       announcements: [{ key: id, icon: ICONS[kind], ...said }]
     })
   }

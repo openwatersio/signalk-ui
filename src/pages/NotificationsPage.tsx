@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, UserPlus } from 'lucide-react'
 import { Link } from 'react-router'
 import { listNames } from '@/plugins/PluginList'
 import { Card, Row } from '@/components/Card'
@@ -81,6 +81,7 @@ function Notifications({
           {failed && (
             <div role="listitem">
               <Row
+                media={<UserPlus aria-hidden className="size-6 flex-none text-primary" />}
                 title="Couldn’t load access requests"
                 line={failed.why}
                 end={
