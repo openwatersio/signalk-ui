@@ -1,0 +1,40 @@
+# A measurement, not to be merged: repeats a few browser tests to find what fails now and then.
+name: Repeat trial
+on:
+  push:
+    branches: [bkeepers/friction-repeat]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: blurred before, before: true, args: 'test/e2e/background.spec.ts -g "nothing around the blurred" --repeat-each=30' }
+          - { name: blurred after, args: 'test/e2e/background.spec.ts -g "nothing around the blurred" --repeat-each=90' }
+          - { name: zone 1, args: 'test/e2e/widgets.spec.ts -g "marks a value in an alarm zone" --repeat-each=60 --trace=retain-on-failure' }
+          - { name: zone 2, args: 'test/e2e/widgets.spec.ts -g "marks a value in an alarm zone" --repeat-each=60 --trace=retain-on-failure' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - if: matrix.before
+        run: git fetch -q origin main && git checkout -q FETCH_HEAD -- test/e2e/background.spec.ts
+      - run: npm run test:e2e -- ${{ matrix.args }}
+      - if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: repeat-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 3
