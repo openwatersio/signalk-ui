@@ -440,7 +440,11 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
 
   // Dead astern is the longest it reads, and has no side.
   const size = () =>
-    keel.getByText(/^\d+°$/).evaluate((number) => [getComputedStyle(number).fontSize, number.getBoundingClientRect().y])
+    keel.getByText(/^\d+°$/).evaluate(async (number) => {
+      // Its box is as tall as its font's letters, and it is drawn in another font until its own has loaded.
+      await document.fonts.ready
+      return [getComputedStyle(number).fontSize, number.getBoundingClientRect().y]
+    })
   const before = await size()
   await report(page, boat(Math.PI))
   await page.reload()
