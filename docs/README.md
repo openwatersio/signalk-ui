@@ -47,4 +47,4 @@
 - [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
 - [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps
 - [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
-- [One Settings](research/17-settings-and-plugin-config.md): plugin configuration in Settings, preferences that plugins declare, and server settings described by a schema
+- [One Settings](research/17-settings-and-plugin-config.md): reaching plugins from Settings, where a preference belongs, and server settings described by a schema
