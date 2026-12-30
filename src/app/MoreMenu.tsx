@@ -17,18 +17,9 @@ export const SectionMenu = createContext<ReactNode>(undefined)
 
 /** Restarting Signal K, and ways out of this UI, on every page of Settings. */
 export function SettingsMenu() {
-  const { ask } = useRestart()
-  const isInstalling = useIsInstalling()
   return (
     <>
-      {useCanRestart() && (
-        <>
-          <DropdownMenuItem disabled={isInstalling} onClick={ask}>
-            <RotateCw /> Restart Signal K
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-        </>
-      )}
+      {useCanRestart() && <Restart />}
       <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
         <CircleHelp /> Help
       </DropdownMenuItem>
@@ -37,6 +28,19 @@ export function SettingsMenu() {
           <MonitorCog /> Standard admin UI
         </DropdownMenuItem>
       )}
+    </>
+  )
+}
+
+/** On its own because it asks what is being installed, which Signal K only tells admins. */
+function Restart() {
+  const { ask } = useRestart()
+  return (
+    <>
+      <DropdownMenuItem disabled={useIsInstalling()} onClick={ask}>
+        <RotateCw /> Restart Signal K
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
     </>
   )
 }

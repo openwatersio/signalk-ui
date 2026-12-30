@@ -801,7 +801,7 @@ test('has Restart, Help and the standard admin UI in the menu of every page, aft
     await page.goto(`#/settings${address}`)
     await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
     await expect(page.getByRole('menuitem')).toHaveText([...own, 'Restart Signal K', 'Help', 'Standard admin UI'])
-    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length + 1)
+    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length ? 2 : 1)
     await page.keyboard.press('Escape')
   }
 })

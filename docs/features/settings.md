@@ -19,7 +19,7 @@ The boat's row opens its page, where people sign in and out. For admins it also 
 | **The boat** | Its name, MMSI, size and type, where each GPS antenna is, and the default Home background |
 | **People and devices** | Users, the displays and apps that have access, and security |
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
-| **Server** | Updates, restarting, network, the server log, data logs, backups and server features |
+| **Server** | Updates, network, the server log, data logs, backups and server features |
 
 ## Connections
 
