@@ -21,7 +21,6 @@ data class WidgetSlot(
     val share: Double?,
     /** The ends of its range, as they read. */
     val ends: Pair<String, String>?,
-    val bands: List<Band>,
     val dial: Dial,
     val level: UrgentLevel?,
     val message: String?,
@@ -35,9 +34,6 @@ data class WidgetSlot(
     /** Whether something on the boat takes a write to it, and it is on, off or no longer heard. */
     val canSwitch: Boolean,
 ) {
-    /** Part of a dial or a bar in an alarm zone, from 0 to 1. */
-    data class Band(val from: Double, val to: Double, val level: UrgentLevel)
-
     /** How a dial turns, in degrees clockwise from the top. An angle can run the other way. */
     data class Dial(
         val start: Double,
@@ -164,24 +160,12 @@ private fun BoatData.slotOf(slot: WidgetFile.Slot, choice: Choice, label: String
     fun share(value: Double) = drawn!!.let { ((value - it.start) / (it.endInclusive - it.start)).coerceIn(0.0, 1.0) }
     fun shown(value: Double) = plain(significant(units?.formula?.let { Units.convert(value, it) } ?: value, 3))
     val zone = if (choice.ignoresZones) null else item?.let { zoneOf(it, choice) }
-    val zones = if (choice.ignoresZones || drawn == null) emptyList() else item?.meta?.fields?.get("zones").array
     val isFromBottom = choice.isZeroAtBottom ?: ((scale["zero"].string ?: known?.zero) == "bottom")
     return WidgetSlot(
         name = label ?: item?.name ?: choice.path, number = number, unit = unit,
         widest = if (isSided) Angles.part(PI, units, decimals).text else number.text,
         share = if (value == null || drawn == null) null else share(if (isTurn) placeOf(value, drawn, isSided) else value),
         ends = range?.let { shown(it.start) to shown(it.endInclusive) },
-        bands = zones.flatMap { each ->
-            val level = levelOf(each) ?: return@flatMap emptyList()
-            val lower = each["lower"].number
-            val upper = each["upper"].number
-            // A zone can be given a turn away from the range.
-            (if (isTurn && lower != null && upper != null) -2..2 else 0..0).mapNotNull { turns ->
-                val from = share((lower ?: drawn!!.start) + turns * TURN)
-                val to = share((upper ?: drawn!!.endInclusive) + turns * TURN)
-                WidgetSlot.Band(from, to, level).takeIf { to > from }
-            }
-        },
         dial = if (isTurn && drawn != null) dialOf(drawn, isFromBottom) else WidgetSlot.Dial(-135.0, 270.0, isAngle = false),
         level = zone?.level, message = zone?.message, isStale = isStale, isOn = isOn, path = choice.path, source = choice.source,
         canSwitch = slot.isFlag && item?.meta?.fields?.get("supportsPut").bool == true && (isOn != null || isStale && (last ?: JsonNull) == JsonNull),

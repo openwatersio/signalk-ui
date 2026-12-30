@@ -9,7 +9,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 1. **A widget says what to show, not how it looks.** It is a list of fields. The host lays them out, so a widget by someone with no eye for design still looks like the rest.
 2. **One definition, drawn everywhere.** It holds no code that runs in the app, so the web UI, the iOS and Android apps and a phone's own home screen all draw the same one. Another Signal K app can draw it too, in its own way.
 3. **One format, whoever makes it.** Our own widgets, a plugin's and one put together by hand are the same data.
-4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm bands from the path's metadata, unless the person overrides them.
+4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm zones from the path's metadata, unless the person overrides them.
 5. **The host does the work.** Subscriptions, sources, units, stale data, colors, text size and the tile's frame belong to the host.
 6. **A drawing is the way out,** for something the fields can't show. It follows rules that keep it readable.
 
@@ -98,8 +98,8 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `show` | Is | Needs |
 | --- | --- | --- |
 | `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
-| `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
-| `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
+| `level` | A bar that fills, in the color of the alarm zone its value is in | A range. Without one it is only the number, since an empty bar would read as an empty tank |
+| `gauge` | A dial, in the color of the alarm zone its value is in, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
@@ -339,7 +339,22 @@ A path that is only read needs no control: `light` shows whether something is on
 
 - **A `call` goes only to an address under `/signalk/`** on the boat's own server, as the person signed in, so it can do nothing they couldn't.
 - **Letting go always counts.** A finger that slides off, a call that covers the screen or going to another dashboard is the same as letting go.
-- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#open-decisions).
+- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#when-the-writes-stop).
+
+### When the writes stop
+
+This is a proposal for Signal K. A path's metadata says how many seconds the equipment runs without another write. The plugin that carries out the writes sets it, and turns the equipment off when that time is up.
+
+Signal K is discussing a related idea in [RFC 3456](https://github.com/SignalK/signalk-server/issues/3456): whoever sends a reading can say how long it stays valid, as a `ttl`. That is about readings, and nothing in it is decided. Three of the rules suggested there fit a held write too:
+
+- **The time is a length, counted from when the write arrives.** Clocks that disagree then don't matter.
+- **The end that acts sets the limit.** An app can't ask for longer.
+- **A late write must not bring back what is over.** The app has to see to that. The plugin gets only a value, so it can't tell a late repeat from a new press, and can't turn one away. The app sends the writes of one press over one connection, in order, and nothing after the release. Once a write fails or the connection drops, that press is over, and the app sends no more until someone presses again.
+
+A `ttl` can't do the job by itself:
+
+- **On the reading, it stops nothing.** When a reading expires, the server clears the value and marks it stale. The equipment runs on. `timeout` in the metadata is also about the reading.
+- **On the write, it doesn't reach the plugin.** The server hands a plugin [only the vessel, the path and the value](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/put.ts). If it passed on a `ttl`, a plugin that doesn't know about it would ignore it and leave the equipment on. An app has to know before the first write that the equipment stops, and the metadata is where it can look.
 
 ### Every control
 
@@ -387,8 +402,8 @@ What is made is a definition in the format above. A battery built by hand is the
 - **Only choices are saved.** Defaults stay with the definition, so a better default reaches every widget that never changed it.
 - **Paths are relative to the boat itself,** with no `self.` in front.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
-- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves out the alarm bands.
-- **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
+- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves the value in its usual color with no mark, whatever zone it is in.
+- **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. When none does, the short one is cut at the end. A device's name is cut before its last word instead, where that word fits and isn't the kind of device. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
 - **One whose definition is missing** keeps everything it has and shows a placeholder naming it. Nothing is dropped on save.
 
 ## From a plugin
@@ -430,8 +445,8 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
-| `bar` | A level, with zones marked | `value`, `direction` |
-| `gauge` | An arc that fills to the value, with zones | `value` |
+| `bar` | A level, in the color of the zone it is in | `value`, `direction` |
+| `gauge` | An arc that fills to the value, in the color of the zone it is in | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
 In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
@@ -491,4 +506,4 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
 | Whether widgets in the iOS and Android apps use Roboto Flex too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
-| How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |
+| How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. [When the writes stop](#when-the-writes-stop) has the rules it shares with Signal K's own discussion of values that expire. Its name isn't settled. Held buttons aren't built before it exists |

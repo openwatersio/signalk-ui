@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest'
 import { connection } from '@/server/connection'
 import { readNotification } from './model'

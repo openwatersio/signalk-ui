@@ -64,7 +64,8 @@ async function run(tasks) {
       if (!(start.getTime() >= began)) continue
       log.test({ ...test, file: report.split(path.sep)[1] }, start)
     }
-  await log.end(code === 0 ? 'passed' : isLate ? 'timedout' : 'failed', 'Android tests and build')
+  const result = code === 0 ? 'passed' : isLate ? 'timedout' : 'failed'
+  await log.end(result, 'Android tests and build', process.env.GITHUB_STEP_SUMMARY)
   process.exitCode = code ?? 1
 }
 

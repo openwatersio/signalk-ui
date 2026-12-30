@@ -11,7 +11,7 @@ test.afterEach(async ({ page }) => {
     await page.request.delete(`/signalk/v1/unitpreferences/presets/custom/${name}`)
 })
 
-test('chooses your own units, and makes them the default', async ({ page }) => {
+test('chooses your own units, or the boat’s default', async ({ page }) => {
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d m$/)
 
@@ -32,16 +32,18 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 
-  // An admin can make theirs the default, and going back to the default keeps it.
+  // An admin chooses the default on the boat's page, and going back to it keeps it.
+  await page.goto('#/settings/units')
+  const byDefault = page.getByRole('combobox', { name: 'Default' })
+  await byDefault.click()
+  await page.getByRole('option', { name: /^Nautical Imperial \(US\)/ }).click()
+  await expect(byDefault).toContainText('Nautical Imperial (US)')
   await page.goto('#/settings')
-  await page.getByRole('button', { name: 'Make default' }).click()
-  await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
   await choose(/^Default/)
   await expect(preset).toContainText('Default')
   await expect
     .poll(async () => (await page.request.get('/signalk/v1/applicationData/user/unitpreferences/1.0.0')).json())
     .not.toHaveProperty('activePreset')
-  await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
   await preset.click()
   await expect(page.getByRole('option', { name: /^Default/ })).toContainText('Nautical Imperial (US)')
   await page.keyboard.press('Escape')

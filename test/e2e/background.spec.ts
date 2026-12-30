@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
 import { openSettings } from '../account'
 
 const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
@@ -22,7 +22,11 @@ test.afterEach(async () => {
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const open = async (page: Page) => {
   await openSettings(page)
-  return page.getByRole('group', { name: 'Home background' })
+  return page.getByRole('combobox', { name: 'Home background' })
+}
+const choose = async (page: Page, list: Locator, name: RegExp | string) => {
+  await list.click()
+  await page.getByRole('option', { name }).click()
 }
 
 test('chooses what is behind Home, and keeps it', async ({ page }) => {
@@ -30,21 +34,33 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   const html = page.locator('html')
   // Until someone chooses, a photo to suit the conditions, with a way on to the next.
   await expect(html).toHaveAttribute('data-photo', '')
-  await expect(page.getByRole('button', { name: 'Next photo' })).toBeVisible()
+  await expect(page.getByText('Photo by').getByRole('link')).toHaveAttribute('href', /pexels\.com\/photo/)
+  const first = (await backdrop(page).getAttribute('src'))!
+  await page.getByRole('button', { name: 'Next photo' }).click()
+  await expect(backdrop(page)).not.toHaveAttribute('src', first)
 
-  const settings = await open(page)
-  await expect(settings.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
-  await settings.getByRole('radio', { name: /^None/ }).click()
+  const background = await open(page)
+  await expect(background).toContainText('Default')
+  await choose(page, background, /^None/)
+  await expect(background).toContainText('None')
   await expect.poll(() => saved('user')).toEqual({ kind: 'none' })
 
-  // Narrowing leaves fewer photos, and picking one shows it.
-  const photos = settings.getByRole('list', { name: 'Photos' }).getByRole('button')
-  await settings.getByRole('button', { name: 'Fog' }).click()
-  await expect(settings.getByRole('button', { name: 'Show more' })).toBeVisible()
+  // The photos are on their own page. Narrowing leaves fewer of them, and picking one shows it.
+  await choose(page, background, 'Select photo…')
+  await expect(page).toHaveURL(/#\/settings\/photos$/)
+  const photos = page.getByRole('list', { name: 'Photos' }).getByRole('button')
+  await page.getByRole('button', { name: 'Fog' }).click()
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible()
+  const by = (await photos.first().getAttribute('aria-label'))!
   await photos.first().click()
   await expect(photos.first()).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => saved('user')).toMatchObject({ kind: 'photo' })
   const { id } = (await saved('user')) as { id: number }
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(background).toContainText(/^Photo(?! by)/)
+  await background.click()
+  await expect(page.getByRole('option', { name: by })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Escape')
   await page.goto('./')
   await expect(backdrop(page)).toHaveAttribute('src', new RegExp(`/${id}\\.jpg$`))
   // A picked photo stays, so there is no next one.
@@ -55,27 +71,98 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   await expect(backdrop(page)).toHaveAttribute('src', new RegExp(`/${id}\\.jpg$`))
 })
 
-test('an admin chooses for everyone, and a person’s own choice still wins', async ({ page }) => {
-  await page.goto('./')
+test('an admin chooses the default, and a person’s own choice still wins', async ({ page }) => {
   const html = page.locator('html')
-  const settings = await open(page)
-  await settings.getByRole('radio', { name: /^None/ }).click()
-  await settings.getByRole('button', { name: 'Use for everyone' }).click()
-  await expect(settings.getByRole('button', { name: 'Use for everyone' })).toHaveCount(0)
-  expect(await saved('global')).toEqual({ kind: 'none' })
+  await page.goto('./#/settings/server')
+  await page.getByRole('link', { name: /^Home background/ }).click()
+  const byDefault = page.getByRole('combobox', { name: 'Default' })
+  await expect(byDefault).toContainText('Automatic')
+  await choose(page, byDefault, /^None/)
+  await expect(byDefault).toContainText('None')
+  await expect.poll(() => saved('global')).toEqual({ kind: 'none' })
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(html).not.toHaveAttribute('data-photo')
 
   // Their own choice over the boat's.
-  await settings.getByRole('radio', { name: /^Automatic/ }).click()
-  await expect(settings.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
+  const own = await open(page)
+  await expect(own).toContainText('Default')
+  await choose(page, own, /^Automatic/)
+  await expect(own).toContainText('Automatic')
+  // The list shows a choice before it is saved, and loading the page again would cut the save off.
+  await expect.poll(() => saved('user')).toEqual({ kind: 'auto' })
   await page.goto('./')
   await expect(html).toHaveAttribute('data-photo', '')
-  // And back to the boat's, which is offered once it differs from Automatic.
+  // And back to the default, which the list names.
   await open(page)
-  await settings.getByRole('radio', { name: /^Same as the boat/ }).click()
-  await expect(settings.getByRole('radio', { name: /^Same as the boat/ })).toBeChecked()
-  await expect(settings.getByRole('button', { name: 'Use for everyone' })).toHaveCount(0)
+  await choose(page, own, /^Default\s*None/)
+  await expect(own).toContainText('Default')
+  await expect.poll(() => saved('user')).toEqual({})
   await page.goto('./')
   await expect(html).not.toHaveAttribute('data-photo')
+
+  // One photo can be the default too.
+  await page.goto('./#/settings/background')
+  await page.getByRole('list', { name: 'Photos' }).getByRole('button').first().click()
+  await expect(byDefault).toContainText(/^Photo(?! by)/)
+  await expect.poll(() => saved('global')).toMatchObject({ kind: 'photo' })
+  await page.goto('./')
+  await expect(html).toHaveAttribute('data-photo', '')
+})
+
+test('a default that can’t be saved stays as it was', async ({ page }) => {
+  await page.goto('./#/settings/background')
+  const byDefault = page.getByRole('combobox', { name: 'Default' })
+  await page.route('**/applicationData/global/**', (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 500 }) : route.fallback()
+  )
+  await choose(page, byDefault, /^None/)
+  await expect(page.getByText('Couldn’t change the default')).toBeVisible()
+  await expect(byDefault).toContainText('Automatic')
+})
+
+test('a photo by someone with a long name fits a narrow phone', async ({ page }) => {
+  const photos = (await (await admin.get('/signalk-ui/backgrounds')).json()) as { photos: { id: number; by: string }[] }
+  const longest = photos.photos.reduce((a, b) => (b.by.length > a.by.length ? b : a))
+  await admin.post(`${HOME.replace('SCOPE', 'user')}/background`, { data: { kind: 'photo', id: longest.id } })
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('./#/settings')
+  const background = page.getByRole('combobox', { name: 'Home background' })
+  await expect(background).toContainText(/^Photo/)
+  await expect(background).toBeInViewport({ ratio: 1 })
+  await background.click()
+  const option = page.getByRole('option', { name: longest.by })
+  await expect(option).toBeVisible()
+  const { right, isCut } = await option.evaluate((e) => ({
+    right: e.getBoundingClientRect().right,
+    isCut: e.scrollWidth > e.clientWidth
+  }))
+  expect(right).toBeLessThanOrEqual(320)
+  expect(isCut).toBe(false)
+})
+
+test('a choice that can’t be read isn’t shown as the default', async ({ page }) => {
+  const own = '**/applicationData/user/signalk-ui/**'
+  await page.route(own, (route) => route.fulfill({ status: 500 }))
+  const failed = page.waitForResponse(own)
+  await page.goto('./#/settings')
+  await failed
+  const background = page.getByRole('combobox', { name: 'Home background' })
+  await expect(background).toBeVisible()
+  await expect(background).toBeDisabled()
+  await page.waitForTimeout(500)
+  await expect(background).toBeDisabled()
+  await expect(background).not.toContainText(/\w/)
+})
+
+test('says why there is no photo in the Night colors', async ({ page }) => {
+  await page.goto('./')
+  await openSettings(page)
+  const why = page.getByText('The Night colors show no photo')
+  await expect(page.getByRole('combobox', { name: 'Home background' })).toBeVisible()
+  await expect(why).toHaveCount(0)
+  await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
+  await expect(why).toBeVisible()
 })
 
 const LIST = '**/signalk-ui/backgrounds'

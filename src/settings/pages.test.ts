@@ -92,3 +92,9 @@ it('finds the Home background only when there are photos', () => {
   expect(find('background')).toContain('/settings?setting=background')
   expect(find('background', { hasPhotos: false })).not.toContain('/settings?setting=background')
 })
+
+it('finds the default for the Home background only when the boat can have one', () => {
+  expect(find('background')).toContain('/settings/background')
+  expect(find('background', { isSecure: false })).not.toContain('/settings/background')
+  expect(find('background', { hasPhotos: false })).not.toContain('/settings/background')
+})

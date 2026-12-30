@@ -41,6 +41,8 @@ export interface BoatNotification {
   acknowledgedAt?: string
   canSilence: boolean
   canAcknowledge: boolean
+  /** Whether someone can end it here. Signal K allows that only for one raised through its notifications API. */
+  canClear: boolean
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -95,7 +97,9 @@ export function readNotification(
       !isAcknowledged &&
       level !== 'emergency' &&
       level !== 'alert',
-    canAcknowledge: id !== undefined && status.canAcknowledge === true && !isAcknowledged
+    canAcknowledge: id !== undefined && status.canAcknowledge === true && !isAcknowledged,
+    // Clearing can't be undone, so one that still waits for someone has to be acknowledged first.
+    canClear: id !== undefined && status.canClear === true && isAcknowledged
   }
 }
 
