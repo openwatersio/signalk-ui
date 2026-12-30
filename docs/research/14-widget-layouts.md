@@ -1,16 +1,19 @@
 # Layouts for composing a widget
 
-Research and a proposal for how a widget is put together from parts, for the format in [widgets.md](../specs/widgets.md). It asks which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
+Research and a proposal for how a widget is put together from parts, for the format in [widgets.md](../specs/widgets.md). It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
 
 Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a proposal. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [12-widget-platforms.md](12-widget-platforms.md) and isn't repeated here.
 
 ## Summary
 
-- **The widget is the container.** It keeps its flat list of fields and gains one property, `layout`, which names an arrangement. The arrangement has named slots, and a field goes to the slot its kind belongs in. The host still decides every size, color and position.
-- **Four layouts:** `default`, which is today's and is what a widget without `layout` has; `stacked`, from the center outward; `overlay`, a number over a graph; and `equal`, the panel that the spec already describes.
+- **A widget shows one thing, or it arranges others.** Its `fields` can hold a value, another widget, or a group with a `layout` of its own, so a row of tanks can end in a column of switches.
+- **A layout is a name from a closed list.** The host still decides every size, color, position and direction.
+- **Four layouts in a tile:** `default`, which is today's and is what a widget without `layout` has; `stacked`, from the center outward; `overlay`, a number over a graph; and `equal`, the panel that the spec already describes and the one that widgets and groups nest in.
+- **A dashboard is the same thing with a fifth, `grid`,** where a person places each part. What is saved for a dashboard already has that shape and doesn't change.
+- **A group can need a large tile.** Nothing in one is dropped, so its smallest size comes from its parts. On a phone, a group of widgets mostly takes the full width.
 - **Two new kinds of field:** `compass`, a scale that turns with the heading, and `pointer`, a mark at an angle. With `gauge` and `number`, which exist, they make a wind instrument, a steering compass and Victron's rings.
 - **The ten built-in widgets don't change.** Their files, their 55 contract cases and how they look stay as they are.
-- **An older host has something to fall back to.** The fields are still a list in order of importance, so one that doesn't know a layout can lay them out as `default`.
+- **An older host has something to fall back to.** The parts are a list in order of importance, so one that doesn't know a layout can lay out the values in it as `default`.
 - **The compass is the first widget to build with it,** since it needs both new kinds of field and is one of the instruments the spec leaves [open](../specs/widgets.md#open-decisions).
 
 ![The slots of the stacked layout: a number in the center, a compass around it, a pointer outside that, and a place beside the circle](widget-layouts/stacked-slots.svg)
@@ -109,28 +112,115 @@ No host can load a definition from outside yet, so nobody has met this.
 
 ## 3. The model
 
+**A widget shows one thing, or it arranges others.** What it arranges can be widgets again, so a row of tanks can end in a column of switches. How they are arranged is always a name from a short, closed list.
+
 | Word | Is |
 | --- | --- |
-| **Container** | The widget. There is one to a widget, and none inside another |
-| **Layout** | The name of an arrangement, from a closed list. The host owns its geometry |
-| **Slot** | A named place in a layout, with the kinds of field it takes and how many at each size |
-| **Component** | A field. Its `show` says what it is, as today |
+| **Layout** | The name of an arrangement. The host owns its geometry |
+| **Part** | One entry in a widget's `fields`: a value, a widget or a group |
+| **Group** | A part that has a `layout` and `fields` of its own |
+| **Slot** | A named place in a layout, with the kinds of part it takes and how many at each size |
+
+| A part is | Written as | Is today |
+| --- | --- | --- |
+| **A value** | `show`, with a `path` | A field |
+| **A widget** | `widget`, the id of a definition, with the `root`, `paths` and `options` that a dashboard saves for one | On a dashboard only |
+| **A group** | `layout` and `fields` | Not there |
 
 ```json
 {
-  "layout": "stacked",
+  "widgets": 1,
+  "id": "tanks-and-switches",
+  "name": "Tanks and switches",
+  "layout": "equal",
   "fields": [
-    { "id": "speed", "show": "number", "path": "environment.wind.speedApparent" },
-    { "id": "voltage", "show": "number", "path": "electrical.batteries.house.voltage", "in": "beside" }
+    { "id": "fuel", "widget": "tank", "root": "tanks.fuel.0" },
+    { "id": "water", "widget": "tank", "root": "tanks.freshWater.0" },
+    { "id": "holding", "widget": "tank", "root": "tanks.blackWater.0" },
+    {
+      "id": "switches",
+      "layout": "equal",
+      "fields": [
+        { "id": "pump", "show": "switch", "path": "electrical.switches.pump.state" },
+        { "id": "lights", "show": "switch", "path": "electrical.switches.lights.state" },
+        { "id": "fan", "show": "switch", "path": "electrical.switches.fan.state" }
+      ]
+    }
   ]
 }
 ```
 
-- **`layout` is a name and nothing else.** There are no sizes, radii, alignments or colors in it.
-- **A field finds its own slot** from what it shows. `in` is for the few that could go in more than one, and most widgets never have it.
+- **`layout` is a name and nothing else.** There are no sizes, radii, alignments, directions or colors in it. `equal` doesn't say whether it is a row or a column, because the same widget is a row in a wide tile and two by two in a square one.
+- **A part finds its own slot** from what it is. `in` is for the few that could go in more than one, and most widgets never have it.
 - **The list keeps its one order.** First is most important. In `stacked` it is also the innermost.
-- **Every field that shows one value works in every layout.** Where a slot can't draw one as it is, the field is a number, which is what happens to a second gauge in a battery today. Changing a widget's layout therefore loses no value.
-- **Controls, graphs and drawings only go where a slot takes them.** `stacked` has no slot for any of them, `overlay` has none for a control, and `equal` has none for a graph or a drawing. What a host does with one there is an [open question](#open-questions).
+- **Changing a layout loses no value.** Where a slot can't draw a value as it is, the value is a number, which is what happens to a second gauge in a battery today.
+- **What can't go in a slot isn't squeezed in.** `stacked` has no slot for a widget, a group, a control, a graph or a drawing. What a host does with one there is an [open question](#open-questions).
+
+### What nests in what
+
+| Layout | Takes values | Takes widgets and groups | Who decides how much room a part gets |
+| --- | --- | --- | --- |
+| `default` | Yes | No | The host. The main field leads |
+| `stacked` | Yes | No | The host, from the center outward |
+| `overlay` | Yes | No | The host |
+| `equal` | Yes | Yes | The host. Every part gets the same |
+| `grid` | No. A value on its own is a widget with one field | Yes, and apps | The person, who places each one |
+
+- **Only two layouts hold widgets.** A tank inside a compass can't be read, so the instruments stay closed. A compass can be a part of an `equal` group.
+- **`grid` is the outermost only.** See [A dashboard is a widget](#a-dashboard-is-a-widget).
+- **Three layouts deep in one tile is the limit:** a group, a group in it, and a widget in that. A host needs some limit, since a definition can come from anyone, and a tile runs out of room before three.
+- **A widget can't contain itself,** by way of others either. The check for authors refuses it, and a host draws the inner one as a placeholder.
+
+### How a group behaves
+
+- **It is one tile with one frame.** Its parts have no background, border or corners of their own. The space between them tells them apart.
+- **Each part has its own name,** alarm color and mark, over it or beside it. A group's own name is its `title`, and is left out unless it has one.
+- **Each part has its own tap.** A tank opens the tank, a value opens in Data, and a switch turns something on. The space between the parts does nothing, so a near miss on a switch opens nothing.
+- **Each part goes stale by itself.** One tank that isn't heard doesn't fade the others.
+- **A part the boat doesn't report keeps its place** in `equal`, with its name and a dash, so a switch is always where the hand expects it.
+- **A screen reader hears the group's name,** then each part in the order of the list.
+
+### Sizes come from the inside out
+
+Each part knows the least room it can be read or touched in. A group's least room is what its parts need together, and that decides the smallest tile it can have.
+
+| Part | The least it needs on a phone, in points |
+| --- | --- |
+| A number with its name | 60 by 40 |
+| A level that stands up, with its name | 60 by 90 |
+| A switch with its name over it | 64 by 48, all of which takes the touch |
+| A compass | 100 by 100 |
+
+These are estimates to start from. They go in the contract, so that all three hosts say the same about which sizes fit.
+
+- **A widget in a group is drawn at the offered size nearest to its room,** by the spec's rule for a tile of any size. A tank in a quarter of a `4x2` is a `1x2`.
+- **Nothing in `equal` is dropped.** A size that doesn't fit all of it isn't offered. Adding a part to a full group makes the tile larger or asks for a larger place.
+- **On a phone this is the cost.** The example needs a `4x2`, the full width of the screen, and phones offer no more than `2x2` today. A group of values alone, such as four switches, fits a `2x2`.
+- **A dashboard arranged on a tablet** is redrawn on a phone in four columns. A group there takes the smallest size that fits it, up to the full width, and as many rows as it needs.
+
+### A dashboard is a widget
+
+A dashboard is what the model calls a group, with `grid` as its layout. What is saved for one already has this shape: a list of items, each a widget's id with the choices made for it.
+
+| Saved for a dashboard today | In this model |
+| --- | --- |
+| `items` | `fields` |
+| An item of `type: "widget"` | A part that is a widget |
+| An item with its own `definition` | A part that is a group, or a widget made by hand |
+| `place` | What `grid` reads, and no other layout does |
+| An item of `type: "app"` or `"frame"` | A part only `grid` takes. An app in a frame is a web page, which can't be drawn in a phone's home screen or by another app |
+| `name`, `icon`, `spacing`, and the background | Not the layout's. They belong to the page around it |
+
+- **What makes `grid` different is who decides.** A person puts each part where they want it, at the size they want. In every other layout the parts share a fixed room and the host decides.
+- **Nothing saved has to change.** A host reads `items` as the parts of a `grid`. Writing dashboards in the new words would break the versions that boats already run, for no gain to anyone.
+- **`grid` doesn't go in a tile.** Its places are for a whole screen, and a phone turns them into a list that scrolls. In a tile that is a second thing that scrolls inside the first, or parts too small to touch.
+
+What it gives:
+
+- **Several widgets can become one.** Someone picks a few on a dashboard and groups them, then moves, copies or shares them together. Ungrouping puts them back.
+- **A plugin can ship a whole panel** in the same format as one widget.
+- **One drawing path in each app.** What draws a part draws it in a tile, in a group and on a phone's home screen.
+- **Touching a group's name can open it larger,** as a page of its own with the same parts. That is the spec's [`expand`](../specs/widgets.md#tapping) with nothing new to write.
 
 ### New vocabulary
 
@@ -138,10 +228,12 @@ This is all of it. Everything else in the examples exists in the spec.
 
 | Where | New | Means |
 | --- | --- | --- |
-| Widget | `layout` | `default`, `stacked`, `overlay` or `equal`. Left out, it is `default` |
-| Field | `in` | The slot, where the usual one for its kind isn't right |
-| Field | `show: "compass"` | A scale of a full turn that turns so the heading is at the top |
-| Field | `show: "pointer"` | A mark at an angle |
+| Widget or group | `layout` | `default`, `stacked`, `overlay` or `equal`. Left out, it is `default`. `grid` is a dashboard's, and nobody writes it in a definition |
+| Part | `widget`, `root`, `paths`, `options` | A widget, in the words a dashboard saves |
+| Part | `fields` | What a group holds |
+| Part | `in` | The slot, where the usual one for its kind isn't right |
+| Part | `show: "compass"` | A scale of a full turn that turns so the heading is at the top |
+| Part | `show: "pointer"` | A mark at an angle |
 | `pointer` | `reference` | `bow` or `north`: what the angle is measured from. Required |
 | `pointer` | `points` | `in` for where something comes from, such as wind, and `out` for where it goes, such as a course or a current. Left out, it is `out` |
 
@@ -151,13 +243,13 @@ This is all of it. Everything else in the examples exists in the spec.
 
 | Layout | Slot | Takes | How many |
 | --- | --- | --- | --- |
-| `default` | The main field, then the rest | Any | As in the [spec](../specs/widgets.md#layout-belongs-to-the-host) |
+| `default` | The main field, then the rest | Any value | As in the [spec](../specs/widgets.md#layout-belongs-to-the-host) |
 | `stacked` | `center` | `number`, `text`, `state` | One |
 | | `ring` | `gauge`, `level`, `compass`, `pointer` | By size |
 | | `beside` | `number`, `text`, `state` | By size |
 | `overlay` | `behind` | `graph`, and later `drawing` | One |
 | | `front` | `number`, `text`, `state` | By size |
-| `equal` | The fields | Any but `graph` and `drawing` | All |
+| `equal` | The parts | Any value but `graph` and `drawing`, a widget, or a group | All |
 
 In `stacked`, the first number goes in the center and later ones beside it.
 
@@ -213,7 +305,13 @@ At `2x1` the circle is about 60 points across. A number inside it would be about
 
 ![A panel of switches at 1x1, 2x1 and 2x2, light and Night](widget-layouts/equal.svg)
 
-This is the spec's [panel](../specs/widgets.md#panels), with its rules: every field has the same room, none is left out, and one the boat doesn't report keeps its place with a dash.
+This is the spec's [panel](../specs/widgets.md#panels), with its rules: every part has the same room, none is left out, and one the boat doesn't report keeps its place with a dash. It is also the layout that widgets and groups go in.
+
+![Three tanks and a column of switches in one tile, as a row at 4x2 and two by two at 4x4, light and Night](widget-layouts/nested.svg)
+
+The host picks the arrangement from the shape of the room: one row where it is wide, one column where it is tall, and an even grid otherwise. Where the parts don't fit that way, it takes the first that they do fit. A group in a group does the same with the room it was given, which is why the switches above are a column in both.
+
+For values alone:
 
 | Size | Fits |
 | --- | --- |
@@ -224,9 +322,10 @@ This is the spec's [panel](../specs/widgets.md#panels), with its rules: every fi
 | `4x2` | 8 |
 | `4x4` | 16 |
 
-- **A widget with more than fits isn't offered at that size.** That already is the spec's rule for a panel.
+- **A widget with more than fits isn't offered at that size.** That already is the spec's rule for a panel. With widgets or groups among the parts, [their least room](#sizes-come-from-the-inside-out) decides in place of this table.
 - **An alarm changes a field's color and never its place.**
-- **It covers "side by side" too.** Two engines' gauges are a panel of two.
+- **It covers "side by side" too.** Two engines are a panel of two engine widgets.
+- **Room is always equal.** One large part beside a few small ones, such as a compass beside a column of switches, needs a layout where one part leads. See [Later](#later).
 
 The numbers in this table are a first guess and need trying with real names.
 
@@ -444,7 +543,9 @@ New: `layout`. `graph` and `span` are in the spec, and are built in [#197](https
 | Tank | `default`, which already stands it upright |
 | Battery with flow | `stacked`: a ring for charge and one for power |
 | Number over a graph | `overlay` |
-| Two engines side by side | `equal` |
+| Two engines side by side | `equal`, with two `engine` widgets |
+| Tanks beside a column of switches | `equal`, with a group in it |
+| A large compass beside a column of switches | Two tiles on a dashboard for now. See [Later](#later) |
 | Laylines, wind sectors, and the boat's outline in the middle | Not yet. See [Later](#later) |
 | Victron's arcs at the left and right of the rings | Not in one widget. They are gauges beside it on the dashboard |
 | Power flowing from sources through a battery to loads | Not by any of these. It needs a layout of its own, with a slot for each |
@@ -455,13 +556,15 @@ New: `layout`. `graph` and `span` are in the spec, and are built in [#197](https
 
 This is the spec's ["New widget"](../specs/widgets.md#making-one-by-hand) with one step in front.
 
+A group can also start from a dashboard: pick a few widgets there and group them. The tile takes their place, and "New widget" isn't needed.
+
 1. **Choose an arrangement from pictures,** each drawn with sample values, since the design rules ask for pictures where things look different.
-2. **Add fields.** Each is a value and a way to show it. The list offers what the layout has a place for first, and a value in radians is offered a pointer.
+2. **Add parts.** Each is a value and a way to show it, or in `equal` a widget from the list people add from. The list offers what the layout has a place for first, and a value in radians is offered a pointer.
 3. **For a pointer,** say whether it is measured from the bow or from north, and whether it shows where something comes from or goes to. The values Signal K defines have an answer already.
 4. **Put them in order.** In a stack the top of the list is the center.
 5. **See it at every size** as it is built, as the settings do today.
 
-Changing the arrangement later keeps the fields. What is saved is the same definition, in the dashboard's `definition`. Nothing new is saved beside it: `paths` is still by field id, and so are range, zero and zones.
+Changing the arrangement later keeps the parts. What is saved is the same definition, in the dashboard's `definition`. In a group made by hand, the choices for a widget are saved in its part, as they are for one on a dashboard. For a part of a plugin's group they are saved beside the definition, in `paths`, by the ids that lead to it: `fuel/level`.
 
 ### From a plugin
 
@@ -469,17 +572,18 @@ A plugin ships the same JSON, whichever way its definitions reach the host. The 
 
 ## 8. What each host builds
 
-`layOut` stays one function from fields to a tree of parts, with a branch for each layout. The new parts are few:
+`layOut` stays one function from fields to a tree, with a branch for each layout. For `equal` it calls itself for each part, with the room that part has. All three hosts draw a tree already, so nesting is new in the layout and not in the drawing. The new nodes are few:
 
-| Part | Holds | Used by |
+| Node | Holds | Used by |
 | --- | --- | --- |
+| `inner` | A widget or a group in a tile: its name, state and tap, with no frame | `equal` |
 | `rings` | A center, and rings from the inside out | `stacked` |
 | `arc` | A value's share of its range, its zones, and where it fills from | A ring |
 | `compass` | The heading, or none, and whether it has letters | A ring |
 | `pointers` | Marks, each with an angle on the screen, in or out, and its state | A ring |
 | `layers` | One part behind another | `overlay` |
 
-`equal` needs no new part. It is rows and columns of what exists.
+`equal` is rows and columns of what exists, with `inner` around a part that is a widget or a group. Subscriptions, choices and stale states are worked out for a whole tile today, and have to be worked out for each part.
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -527,13 +631,16 @@ The cases to write first:
 - a range that crosses zero: the shares the arc runs between
 - a gauge with no range
 - a layout and a `show` that no host knows
+- a group in a group at each size: how many rows and columns, and the sizes that aren't offered
+- a widget in a group that isn't reported, one whose definition is missing, and one that contains itself
 
 They check places, angles and shares, and not how a mark looks.
 
 ## 9. Versions and compatibility
 
 - **`layout` and `in` need no new version.** They are fixed names and can't be bound to a value, which is what the spec's rule is about. The schema already says that a host passes over a property it doesn't know, and the list alone still makes a sensible widget.
-- **`compass` and `pointer` do, by the rule as it is written:** "A new `show` or a new property that can be bound raises the version."
+- **A part that is a widget or a group does.** A host that expects a `show` in every field has nothing to draw for one.
+- **So do `compass` and `pointer`, by the rule as it is written:** "A new `show` or a new property that can be bound raises the version."
 - **Proposed: keep `"widgets": 1` until a host first accepts a definition from outside.** No plugin or person can hand a host a definition today, so nobody has written one against version 1. The schema already describes less than the spec, and the graph is joining version 1 the same way. From the first definition that comes from outside, the rule holds and the next new `show` makes it 2.
 - **What a host must do has to be right before then.** The three hosts differ today, as the table in [section 1](#1-what-exists-here) says. This is the rule to give them:
 
@@ -541,6 +648,7 @@ They check places, angles and shares, and not how a mark looks.
   | --- | --- |
   | A `layout` it doesn't know | Draws the fields in `default`, and says on the tile that it needs a newer version |
   | A `show` it doesn't know | Leaves the field out, and says so |
+  | A widget or a group, where it can't draw one | Leaves it out, and says so |
   | An `in` it doesn't know, or one that slot can't take | Puts the field where its kind usually goes |
   | Nothing left to draw | Shows the widget's name and that it needs a newer version |
 
@@ -549,7 +657,9 @@ They check places, angles and shares, and not how a mark looks.
 
 ## 10. Alternatives
 
-- **Containers inside containers,** as in SwiftUI, or the host's own [tree](../specs/widgets.md#a-tree-of-primitives) opened to authors. It says anything, and makes every author responsible for every size. It has no answer when a value is missing, or for which part to drop at `1x1`. An older host has a tree it can't draw and no list to fall back on. If one widget ever needs two arrangements, a field that is a group with its own `layout` can be added without changing what is here.
+- **A flat list of fields in every widget,** with no groups. It is less to build, and an older host can always draw the list. It can't put tanks and switches in one tile, a person can't group what is on a dashboard, and a dashboard stays a second format.
+- **Containers with rows, columns, weights and alignment,** as in SwiftUI, or the host's own [tree](../specs/widgets.md#a-tree-of-primitives) opened to authors. It says anything, and makes every author responsible for every size. It has no answer when a value is missing, or for which part to drop at `1x1`. Nesting only named layouts keeps those with the host.
+- **`grid` inside a tile,** so that a person places the parts of a group freely. It would do what `equal` can't, at the cost of a second editor inside the first and places that suit one size of tile.
 - **One compass instrument with parts turned on,** as KIP and Raymarine have. It is quicker for the first compass. Each new part is then a new option in every host, a plugin can't add a mark of its own, and Victron's rings need a second instrument. The parts proposed here are the same drawing code, cut where a person would cut it.
 - **Angles, radii and layers written by the author,** as in the Watch Face Format or Home Assistant's picture elements. It gives the most freedom, for one size of tile. The same instrument would look different in every plugin, which goes against the first goal in the spec. A [`drawing`](../specs/widgets.md#drawings) field is already the way out for a shape nobody else has.
 
@@ -565,11 +675,14 @@ Each step can ship on its own.
 6. **`overlay`,** once the graph is in.
 7. **`equal`,** with a panel of switches.
 8. **`4x2` and `4x4` on phones,** with more pointers and more beside the circle.
+9. **Widgets and groups in `equal`,** on all three, with the least room of each part in the contract. It needs steps 7 and 8.
+10. **Grouping on a dashboard:** pick a few widgets, group them, and ungroup them.
 
-Steps 6, 7 and 8 don't depend on each other. If the native pull requests take longer, steps 2 and 4 can go ahead on the web.
+Steps 6, 7 and 8 don't depend on each other, and steps 7 to 10 don't need the compass. If the native pull requests take longer, steps 2 and 4 can go ahead on the web.
 
 ### Later
 
+- **A layout where one part leads,** for a large widget or group with smaller ones beside it. It is `default` with widgets in it, and has to say what is dropped when the tile is small.
 - **`show: "band"`,** a part of a circle between two angles, for laylines, wind sectors and a range to sail in.
 - **The boat's outline** in the center, for a wind instrument whose numbers are beside it.
 - **A dial zoomed to part of a turn,** for sailing close to the wind.
@@ -578,8 +691,13 @@ Steps 6, 7 and 8 don't depend on each other. If the native pull requests take lo
 
 ## Open questions
 
+**Decided:** values, widgets and groups nest, in named layouts from a closed list, and a dashboard is the outermost one, with `grid`.
+
 | Question | Recommended |
 | --- | --- |
+| Which layouts hold widgets and groups at first? | `equal`, and `grid` for a dashboard. One where a part leads comes later |
+| Does an author or a person say that `equal` is a row or a column? | No. The host picks from the shape of the tile. The cost is that nobody can insist on a row |
+| Is a group one tile, or a set of separate tiles that move together? | One tile with one frame |
 | Is a compass a ring that other fields go around, or one instrument with parts turned on? | A ring, with each arrow a field of its own. Then the compass is the first widget built this way, and the wind instrument is the same file with other fields |
 | In a stack, does one list order mean both "nearest the center" and "most important"? | Yes, with `main` for the exception. The cost is that Victron's order, battery outermost, needs `main` on the battery to keep it at small sizes |
 | Does `"layout": "equal"` replace the spec's `"equal": true`? | Yes. Nothing is built on the old one |
@@ -590,6 +708,8 @@ Steps 6, 7 and 8 don't depend on each other. If the native pull requests take lo
 ## 12. Not verified
 
 - **Nothing was drawn by a real host.** The counts at each size, the widths of rings and the sizes of numbers are worked out from the grid and the width of Barlow's digits, and widgets are set in Roboto Flex. They need a trial on a phone, in sunlight and at night.
+- **The least room of each part** is an estimate. Whether three switches in a quarter of a `4x2` can be told apart and touched on a moving boat needs a trial.
+- **How saved versions 0.1 to 0.3 show a group** on a dashboard wasn't tried. By the spec, a widget whose definition is missing keeps its place and shows a placeholder.
 - **The tile's inner size is assumed:** 10 points of padding and 26 for the name.
 - **B&G's SailSteer** is described from this repository's own notes. The manual page that was tried refused the request.
 - **Garmin's layouts page** could not be read in full, because it needs scripts to show its text.
