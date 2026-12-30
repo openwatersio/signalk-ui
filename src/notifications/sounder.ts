@@ -52,6 +52,8 @@ class Sounder {
   isTesting = false
   /** What has climbed as far as an alarm sound on this device. */
   alarming: readonly string[] = []
+  /** What takes over the screen, whether or not this device makes sound. */
+  reaching: readonly string[] = []
   private listeners = new Set<() => void>()
   private player = new Player(() => this.update())
   private tabs = new Tabs(
@@ -185,6 +187,10 @@ class Sounder {
     const hearing = hear(this.heard, this.listed, this.clock, now, this.awaySince)
     const loudest = isOn ? hearing.loudest : undefined
     this.setAlarming(isOn ? hearing.alarming : [])
+    if (hearing.reaching.join('\n') !== this.reaching.join('\n')) {
+      this.reaching = hearing.reaching
+      this.notify()
+    }
     if (connection.hasNotifications && !this.awaySince) {
       this.heard = hearing.heard
       if (hearing.chime && urgencyOf(hearing.chime) > urgencyOf(this.chime) && !this.isEcho(hearing.chime.key))
@@ -271,5 +277,6 @@ class Sounder {
 export const sounder = new Sounder()
 export const useSound = () => useSyncExternalStore(sounder.subscribe, () => sounder.state)
 export const useAlarming = () => useSyncExternalStore(sounder.subscribe, () => sounder.alarming)
+export const useReaching = () => useSyncExternalStore(sounder.subscribe, () => sounder.reaching)
 export const useSoundSettings = () => useSyncExternalStore(sounder.subscribe, () => sounder.settings)
 export const useIsTestingSound = () => useSyncExternalStore(sounder.subscribe, () => sounder.isTesting)
