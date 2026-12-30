@@ -182,6 +182,18 @@ html[data-photo]
   ) {
   backdrop-filter: blur(24px) saturate(1.6);
 }
+/*
+ * Nothing but the blurred photo is behind these, so blurring again shows nothing, and is slow without a graphics chip.
+ * What a page scrolls under keeps its glass: the menu along the bottom of a phone, and the buttons in a page's bar.
+ */
+html[data-photo='soft'] main :is([data-slot='button'], [data-glass]):not([data-page-bar] *) {
+  backdrop-filter: none;
+}
+@media (width >= 64rem) {
+  html[data-photo='soft'] nav[aria-label='Main'] {
+    backdrop-filter: none;
+  }
+}
 /* These are over other words: a list of choices over a sheet that is already glass, a toast over anything, and the bar that saves a form over the form. */
 html[data-photo]
   :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message], [data-save-bar]) {

@@ -35,6 +35,7 @@ import { isInPhoneApp } from './phoneApp'
 import { useIsPhoneSize } from './phoneSize'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
+import { drawSoft } from './softPhoto'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
@@ -277,8 +278,6 @@ const FADE_MS = 1000
 const TOP_SHADE = 0.45
 /** How much more black a blurred photo has over it, so that small words read on the brightest one. */
 const SOFT_SHADE = 0.55
-/** How much larger than the screen a blurred photo is, since a blur fades out along the edges. */
-const SOFT_ZOOM = 1.12
 
 interface BackdropProps {
   photo: NonNullable<ReturnType<typeof useBackground>>
@@ -316,19 +315,15 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
     const { clientWidth, clientHeight } = box.current!
     const found: Record<string, Top> = {}
     for (const image of box.current!.querySelectorAll('img')) {
-      const top = topOf(image, clientWidth, clientHeight, isSoft ? SOFT_ZOOM : 1)
+      const top = topOf(image, clientWidth, clientHeight)
       if (top) found[image.getAttribute('src')!] = top
     }
     // A window being dragged to a new size measures many times over, mostly to find the same colors.
     setTops((tops) => (JSON.stringify(tops) === JSON.stringify(found) ? tops : found))
-  }, [isSoft])
+  }, [])
   useEffect(() => {
-    const frame = requestAnimationFrame(measure)
     addEventListener('resize', measure)
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('resize', measure)
-    }
+    return () => removeEventListener('resize', measure)
   }, [measure])
   // The photo on top: the new one from the moment it starts to fade in.
   const front = hasLoaded || !settled ? photo : settled
@@ -343,39 +338,23 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
-      <div
-        className={cn(
-          'absolute inset-0 transition-[filter,scale] duration-300 motion-reduce:transition-none',
-          isSoft && 'blur-[32px]'
-        )}
-        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
-      >
-        {settled && (
-          <img
-            key={settled.src}
-            src={settled.src}
-            alt=""
-            onLoad={measure}
-            className="absolute inset-0 size-full object-cover"
-          />
-        )}
-        {isArriving && (
-          <img
-            key={photo.src}
-            src={photo.src}
-            alt=""
-            onLoad={() => {
-              setLoaded(photo.src)
-              measure()
-            }}
-            onError={() => void photoFailed(photo.id)}
-            className={cn(
-              'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
-              !hasLoaded && 'opacity-0'
-            )}
-          />
-        )}
-      </div>
+      {settled && <Picture key={settled.src} src={settled.src} isSoft={isSoft} onLoad={measure} />}
+      {isArriving && (
+        <Picture
+          key={photo.src}
+          src={photo.src}
+          isSoft={isSoft}
+          onLoad={() => {
+            setLoaded(photo.src)
+            measure()
+          }}
+          onError={() => void photoFailed(photo.id)}
+          className={cn(
+            'transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
+            !hasLoaded && 'opacity-0'
+          )}
+        />
+      )}
       <div
         className="absolute inset-0 bg-black transition-opacity duration-300 motion-reduce:transition-none"
         style={{ opacity: isSoft ? SOFT_SHADE : 0 }}
@@ -387,6 +366,48 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
       <div
         className="absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)*1.6)] bg-linear-to-b from-black from-60% to-transparent transition-opacity duration-1000"
         style={{ opacity: scrim }}
+      />
+    </div>
+  )
+}
+
+interface PictureProps {
+  src: string
+  isSoft: boolean
+  onLoad: () => void
+  onError?: () => void
+  className?: string
+}
+
+/**
+ * A photo, with a small blurred copy over it for a page of words. The copy is made once: a blur in CSS is worked out
+ * again for every frame of a fade, which a device without a graphics chip is slow at.
+ */
+function Picture({ src, isSoft, onLoad, onError, className }: PictureProps) {
+  const soft = useRef<HTMLCanvasElement>(null)
+  return (
+    <div className={cn('absolute inset-0', className)}>
+      <img
+        src={src}
+        alt=""
+        onLoad={({ currentTarget }) => {
+          drawSoft(currentTarget, soft.current!)
+          onLoad()
+        }}
+        onError={onError}
+        className={cn(
+          'absolute inset-0 size-full object-cover transition-[visibility] duration-300 motion-reduce:transition-none',
+          // Hidden once the copy covers it, so it isn't drawn for nothing.
+          isSoft && 'invisible'
+        )}
+      />
+      <canvas
+        ref={soft}
+        aria-hidden
+        className={cn(
+          'absolute inset-0 size-full object-cover transition-opacity duration-300 motion-reduce:transition-none',
+          !isSoft && 'opacity-0'
+        )}
       />
     </div>
   )

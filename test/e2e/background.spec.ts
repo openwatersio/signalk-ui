@@ -74,10 +74,13 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
 test('one photo is behind every page, blurred where there are words to read', async ({ page }) => {
   await page.goto('./')
   const html = page.locator('html')
-  const blur = () =>
-    backdrop(page).evaluate((photo) => getComputedStyle(photo.parentElement!).filter.replace(/^none$/, ''))
+  // The blurred copy lies over the photo, which isn't drawn under it.
+  const isBlurred = async (blurred: boolean) => {
+    await expect(backdrop(page).locator('+ canvas')).toHaveCSS('opacity', blurred ? '1' : '0')
+    await expect(backdrop(page)).toHaveCSS('visibility', blurred ? 'hidden' : 'visible')
+  }
   await expect(html).toHaveAttribute('data-photo', '')
-  await expect.poll(blur).toBe('')
+  await isBlurred(false)
   // The photo may change once, when the boat has said what it is like outside.
   await page.waitForLoadState('networkidle')
   const src = (await backdrop(page).getAttribute('src'))!
@@ -85,12 +88,12 @@ test('one photo is behind every page, blurred where there are words to read', as
     await page.goto(`./#/${path}`)
     await expect(html).toHaveAttribute('data-photo', 'soft')
     await expect(backdrop(page)).toHaveAttribute('src', src)
-    await expect.poll(blur).toBe('blur(32px)')
+    await isBlurred(true)
     await expect(page.getByText('Photo by')).toHaveCount(0)
   }
   await page.goto('./#/')
   await expect(html).toHaveAttribute('data-photo', '')
-  await expect.poll(blur).toBe('')
+  await isBlurred(false)
 
   await open(page)
   await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
@@ -269,7 +272,7 @@ test('only a dashboard’s address tries out a scene', async ({ page }) => {
   const shown = async (address: string) => {
     await page.goto('about:blank')
     await page.goto(address)
-    await expect(backdrop(page)).toHaveCSS('opacity', '1')
+    await expect(backdrop(page).locator('..')).toHaveCSS('opacity', '1')
     return backdrop(page).getAttribute('src')
   }
   expect(await shown('./#/?sky=storm')).not.toBe(await shown('./#/?sky=clear'))
