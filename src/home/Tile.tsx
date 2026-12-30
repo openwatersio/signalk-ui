@@ -21,6 +21,11 @@ const ICON =
 
 const iconSize = (isScaled: boolean) => (isScaled ? 'clamp(28px, min(52cqh, 64cqw), 128px)' : 64)
 const SCALED = '[container-type:size] justify-center py-1'
+/**
+ * Only the first line of a name counts in centering a scaled icon, so icons beside each other line up whatever their
+ * names. In a tile too short for a second line to hang under that, all of it counts.
+ */
+const FIRST_LINE = '[@container(min-height:6.5rem)]:h-[1lh] w-full flex-none text-[13px] leading-tight'
 const NAME = 'line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words'
 
 /** Puts something on the corner of an icon, laid out as the icon and its name are, without being in their link. */
@@ -32,7 +37,9 @@ function OnIcon({ app, isScaled, children }: { app: App; isScaled: boolean; chil
         {children}
       </span>
       {/* Not text of its own, which would be there twice. */}
-      <span data-name={app.name} className={cn(NAME, 'invisible before:content-[attr(data-name)]')} />
+      <span className={isScaled ? FIRST_LINE : 'contents'}>
+        <span data-name={app.name} className={cn(NAME, 'invisible before:content-[attr(data-name)]')} />
+      </span>
     </div>
   )
 }
@@ -43,7 +50,9 @@ function Icon({ app, isScaled }: { app: App; isScaled: boolean }) {
       <span className="rounded-[14px] shadow-sm transition group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none">
         <PluginIcon plugin={app} size={iconSize(isScaled)} />
       </span>
-      <span className={NAME}>{app.name}</span>
+      <span className={isScaled ? FIRST_LINE : 'contents'}>
+        <span className={NAME}>{app.name}</span>
+      </span>
     </>
   )
 }
@@ -122,6 +131,8 @@ export function Tile({
   const isTouch = useRef(false)
   const { item, app } = shown
   const widget = item.type === 'widget' ? item : undefined
+  /** The widget at the size it has here, which can be another than a phone gives it. */
+  const drawn = widget && given ? { ...widget, size: given } : widget
   const type = widget && typeOf(widget.widget)
   const size = given ?? (widget ? sizeOf(widget, type) : '1x1')
   const said = widget && describe(widget, context)
@@ -171,9 +182,9 @@ export function Tile({
             if (isEditing) {
               event.preventDefault()
               setIsOpen(true)
-            } else if (widget && !path) {
+            } else if (drawn && !path) {
               event.preventDefault()
-              onSettings?.(widget)
+              onSettings?.(drawn)
             }
           }}
           onKeyDown={(event) => {
@@ -201,11 +212,7 @@ export function Tile({
             isDragging && (widget ? 'scale-105 cursor-grabbing' : 'scale-110 cursor-grabbing')
           )}
         >
-          {app ? (
-            <Icon app={app} isScaled={!!given} />
-          ) : (
-            widget && <Widget item={given ? { ...widget, size: given } : widget} context={context} />
-          )}
+          {app ? <Icon app={app} isScaled={!!given} /> : drawn && <Widget item={drawn} context={context} />}
         </Link>
         {isEditing &&
           !isDragging &&
@@ -227,7 +234,7 @@ export function Tile({
           aria-label={`Arrange ${name}`}
         >
           {widget && (
-            <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
+            <DropdownMenuItem disabled={!onSettings} onClick={() => drawn && onSettings?.(drawn)}>
               <Settings2 /> Settings
             </DropdownMenuItem>
           )}

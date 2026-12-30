@@ -41,6 +41,45 @@ describe('a battery that reports only its charge', () => {
   })
 })
 
+describe('a value with alarm zones', () => {
+  const zones = [{ upper: 0.2, state: 'alarm' }]
+  const show = (widget: string, value: number) => {
+    const { container } = render(
+      <Widget
+        item={{
+          type: 'widget',
+          id: 'v',
+          widget,
+          size: widget === 'bar' ? '2x1' : '2x2',
+          paths: { value: { path: CHARGE } }
+        }}
+        context={contextOf({ path: CHARGE, value, meta: { units: 'ratio', zones } })}
+      />
+    )
+    return container
+  }
+
+  it('is a bar in the color of the zone it is in, with no sign of where the zones are', () => {
+    const fillOf = (value: number) => {
+      const container = show('bar', value)
+      const tracks = container.querySelectorAll('[role="presentation"]')
+      expect(tracks).toHaveLength(1)
+      return (tracks[0]!.firstElementChild as HTMLElement).style.background
+    }
+    expect(fillOf(0.21)).toBe('var(--primary)')
+    expect(fillOf(0.19)).toBe('var(--destructive)')
+  })
+
+  it('is a dial in the color of the zone it is in, with no sign of where the zones are', () => {
+    const strokesOf = (value: number) =>
+      [...show('gauge', value).querySelectorAll('svg[viewBox="0 0 100 92"] path')].map((path) =>
+        path.getAttribute('stroke')
+      )
+    expect(strokesOf(0.21)).toEqual(['var(--muted)', 'var(--primary)'])
+    expect(strokesOf(0.19)).toEqual(['var(--muted)', 'var(--destructive)'])
+  })
+})
+
 it('says so when the boat reports nothing about the battery', () => {
   draw()
   screen.getByText('Not reported right now')

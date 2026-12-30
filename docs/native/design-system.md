@@ -97,6 +97,7 @@ Night protects night vision, so the test is whether anything on the screen is wh
 
 - **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too. Menus are as well, and can't have it, so at night a sheet takes the place of one.
 - **The filter leaves second lines dimmer than the token,** at about 2.3:1 where the web has 3.3:1. Judge both in the dark, on a device.
+- **What is in an alarm zone keeps its own color through the filter.** Amber has more green than the filter lets through, so it is set brighter than white, which the screen draws. Pictures of the simulator match the web's; check it on a device.
 - **Neither app can color the clock and battery.** They stay white, and an app can only hide them.
 - **Confirmations at night use our own sheet on iOS,** because a system alert has white text.
 - **For the rest, point to the device's own setting.** iOS can tint the whole screen red with Color Filters, and [nightwatch-ios](https://github.com/openwatersio/nightwatch-ios) shows how to set it up. Appearance links to it.
@@ -118,7 +119,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Roboto Flex in all three, so a widget looks the same everywhere. Each phone app names the typeface in `WidgetFont`, with the widths of its characters and the font files beside it. On the web it is `--font-widget` in [theme.css](../../src/styles/theme.css), with the first `--figure-room` there and the widths in [Body.tsx](../../src/widgets/Body.tsx).
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -130,8 +131,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and unit | 12 px Barlow medium, muted | 13 pt Barlow medium, which follows `caption` | 13 sp Barlow medium |
-| A widget's number | Barlow semibold, as large as the tile allows | The same | The same |
+| A widget's name and unit | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
@@ -279,6 +280,7 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
 | A single switch or choice | Saves at once. If it fails, a toast says why | Saves at once. If it fails, the old choice is marked again and the one touched says why, under its name | The same as iOS |
+| A switch on Home | Moves at once, fainter until the boat reports the change. If it fails, it goes back and a toast says why | The same with the system's switch. If it fails, a message says so, with the server's reason where it gives one | The same, with Material's switch |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
 | Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
@@ -349,8 +351,9 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
-| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
+| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
 | A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
+| A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | The same, with Material's `Switch` |
 | The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.

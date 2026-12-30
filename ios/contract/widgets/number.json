@@ -1,0 +1,36 @@
+{
+  "widgets": 1,
+  "id": "number",
+  "name": "Number",
+  "description": "One value, as large as the tile allows.",
+  "category": "Basics",
+  "sizes": ["1x1", "2x1"],
+  "defaultSize": "1x1",
+  "fields": [
+    {
+      "id": "value",
+      "show": "number",
+      "required": true
+    }
+  ],
+  "options": {
+    "type": "object",
+    "properties": {
+      "decimals": {
+        "type": "integer",
+        "title": "Decimal places",
+        "minimum": 0,
+        "maximum": 3
+      }
+    }
+  },
+  "preview": {
+    "value": {
+      "name": "Depth",
+      "value": 12.4,
+      "meta": {
+        "units": "m"
+      }
+    }
+  }
+}

@@ -23,8 +23,7 @@ import {
   slotData,
   type Context,
   unitsFor,
-  zoneOf,
-  zoneShares
+  zoneOf
 } from './slots'
 
 const item = (path: string, value: unknown, meta: Item['meta'] = {}, rest: Partial<Item> = {}): Item => ({
@@ -155,15 +154,6 @@ describe('slotData', () => {
     it('puts a value where it points on a range of more than a turn', () => {
       const wind = dial(WIND, 90, { scale: { lower: -2 * Math.PI, upper: 2 * Math.PI } })
       expect(shareOf(wind)).toBeCloseTo(0.25)
-    })
-
-    it('marks a zone a turn away from the range, and one across its seam', () => {
-      const zones = (lower: number, upper: number) =>
-        zoneShares(dial(WIND, 0, {}, { zones: [{ lower: lower * RAD, upper: upper * RAD, state: 'alarm' }] }))
-      const [near] = zones(340, 355)
-      expect(near!.from).toBeCloseTo(160 / 360)
-      expect(near!.to).toBeCloseTo(175 / 360)
-      expect(zones(170, 190).map(({ from, to }) => (to - from) * 360)).toEqual([expect.closeTo(10), expect.closeTo(10)])
     })
 
     it('has sides or not as someone chose', () => {
@@ -307,10 +297,9 @@ describe('slotData', () => {
     })
 
     it('ignores them when asked to', () => {
-      expect(slotData({ path: battery.path, ignoreZones: true }, contextOf(battery))).toMatchObject({
-        state: 'normal',
-        zones: []
-      })
+      const ignoring = slotData({ path: battery.path, ignoreZones: true }, contextOf(battery))
+      expect(ignoring.state).toBe('normal')
+      expect(ignoring.message).toBeUndefined()
     })
   })
 })

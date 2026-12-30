@@ -67,7 +67,8 @@ const BoardContext = createContext<
   | undefined
 >(undefined)
 
-const percent = ([column, row, width, height]: Place, rows: number): CSSProperties => ({
+/** Where a place is on a board with this many rows. */
+export const percent = ([column, row, width, height]: Place, rows: number): CSSProperties => ({
   position: 'absolute',
   left: `${(column / COLUMNS) * 100}%`,
   top: `${(row / rows) * 100}%`,

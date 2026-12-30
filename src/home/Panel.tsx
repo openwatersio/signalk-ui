@@ -38,8 +38,6 @@ interface PanelProps {
   context: Context
   /** A finger on something inside is then moving it, and not the panel. */
   isEditing: boolean
-  /** Stays at the bottom, open or closed. */
-  foot?: ReactNode
   children: ReactNode
 }
 
@@ -47,7 +45,7 @@ interface PanelProps {
  * The widgets of a page whose app frame fills a phone. Closed, it shows the main value of the first few. It is pulled up,
  * touched or opened with its handle to show them all. It opens over the frame, which keeps its size.
  */
-export function Panel({ over, summary, context, isEditing, foot, children }: PanelProps) {
+export function Panel({ over, summary, context, isEditing, children }: PanelProps) {
   const [isOpen, setIsOpen] = useState(false)
   // How far open it is while a finger has it, from 0 to 1.
   const [held, setHeld] = useState<number>()
@@ -169,7 +167,7 @@ export function Panel({ over, summary, context, isEditing, foot, children }: Pan
               )}
             >
               <Summary
-                items={summary.slice(0, SHOWN)}
+                items={summary}
                 context={context}
                 isHidden={open === 1}
                 // It has gone before the widgets that repeat it have come.
@@ -199,10 +197,7 @@ export function Panel({ over, summary, context, isEditing, foot, children }: Pan
             </div>
           </div>
         </div>
-        {/* The dots stand on the panel, so they need no surface of their own. */}
-        <div className="relative flex min-h-2 flex-col items-center bg-(--solid) [&_nav]:mb-2 [&_nav]:bg-transparent! [&_nav]:shadow-none [&_nav]:backdrop-filter-none!">
-          {foot}
-        </div>
+        <div className="relative h-2 bg-(--solid)" />
       </div>
     </section>
   )
@@ -256,9 +251,11 @@ function sizeFor(numbers: Reading['main'][]) {
   return `max(0.75rem, min(1.75rem, ${fits.join(', ')}))`
 }
 
-/** The main value of each widget, in one row and at one size. */
-function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
-  const readings = items.map((item) => ({ item, reading: readWidget(item, typeOf(item.widget), context) }))
+/** The main value of the first few widgets, in one row and at one size. */
+export function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
+  const readings = items
+    .slice(0, SHOWN)
+    .map((item) => ({ item, reading: readWidget(item, typeOf(item.widget), context) }))
   const fontSize = sizeFor(readings.map(({ reading }) => reading.main))
   return (
     // The handle above does the same for a keyboard and a screen reader. This is a larger place to touch.

@@ -17,7 +17,11 @@ let admin: APIRequestContext
 const seed = async (page: object) => {
   expect((await admin.post(`${HOME}/pages`, { data: [page] })).ok()).toBe(true)
 }
-test.beforeEach(async ({ playwright, baseURL }) => {
+test.beforeEach(async ({ page, playwright, baseURL }) => {
+  // The real chart takes the keyboard when it has loaded, and then Escape doesn't reach a menu.
+  await page.route('**/@signalk/freeboard-sk/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Chart</p>' })
+  )
   admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   // The credit for a photo is under a dashboard.
   await admin.post(HOME, { data: { background: { kind: 'none' } } })

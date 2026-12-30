@@ -13,13 +13,11 @@ export function SoundSettings() {
   const isTesting = useIsTestingSound()
   useEffect(() => () => sounder.test(false), [])
   return (
-    <Section
-      title="Sound"
-      description="Chimes and alarms on this device, while this page is open and the screen is on."
-    >
+    <Section title="Sound">
       <Card>
         <Row
           title="Sound"
+          line={<span className="whitespace-normal">While this page is open and the screen is on.</span>}
           htmlFor="sound"
           end={<Switch id="sound" checked={isOn} onCheckedChange={(isOn) => sounder.change({ isOn })} />}
         />
@@ -42,7 +40,6 @@ export function SoundSettings() {
         {isOn && (
           <Row
             title="Test alarm"
-            line="Builds until someone answers."
             end={
               <Button variant="secondary" size="sm" onClick={() => sounder.test(!isTesting)}>
                 {isTesting ? 'Stop' : 'Test'}
