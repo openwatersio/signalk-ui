@@ -20,7 +20,15 @@ The core's tests need only Swift, and also run on Linux:
 swift test --package-path Core
 ```
 
-The rest needs two real servers, on boats named Aurora and Wren. Start both from the root of the repository, the second once the first is up:
+The rest needs two real servers. To run one of the app's tests, name it, from the root of the repository:
+
+```bash
+npm run test:ios -- testTwoBoats
+```
+
+That starts two servers and a simulator, and removes them when the test ends or you press Ctrl+C. The result is in `test-results/ios.xcresult`. Leave the full run to CI: it takes about 20 minutes, and a simulator takes a lot of memory.
+
+To keep the servers between runs, or to run the core's tests against them, start both yourself, on boats named Aurora and Wren, the second once the first is up:
 
 ```bash
 PORT=3710 SIGNALK_DEV_NAME=Aurora SIGNALK_DEV_DIR=/tmp/aurora npm run server
@@ -37,10 +45,10 @@ SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 swift test --pa
 ```
 
 ```bash
-TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xcodebuild test -project SignalK.xcodeproj -scheme SignalK -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xcodebuild test -project SignalK.xcodeproj -scheme SignalK -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:SignalKUITests/AppTests/testTwoBoats
 ```
 
-To run one test, add `--filter SessionTests/signsInAndReadsTheBoat` to the `swift test` above, with its servers, or `-only-testing:SignalKUITests/AppTests/testTwoBoats` to `xcodebuild test`.
+For one of the core's tests, add `--filter SessionTests/signsInAndReadsTheBoat` to the `swift test` above.
 
 When an app test fails, look at what happened before changing anything. Add `-resultBundlePath /tmp/SignalK.xcresult` to the command. A failed CI run has the same file as `ios-test-results`. These save its screenshots, recordings and system log:
 
