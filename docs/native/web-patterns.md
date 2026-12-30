@@ -45,7 +45,6 @@ These rules look different on each platform and mean the same, so nothing has to
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
 | A row that opens a page can also have a switch | The switch is on the page, and the row says "Disabled". One row does one thing there | The switch ends the row, after a line that sets it apart |
-| A text field suggests what to type, such as a serial port | A field with a menu of ports beside it | The same |
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |

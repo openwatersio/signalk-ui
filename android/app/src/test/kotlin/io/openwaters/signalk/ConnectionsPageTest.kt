@@ -156,6 +156,28 @@ class ConnectionsPageTest {
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
     }
 
+    @Test fun oneRemovedHereLeadsBackOnce() {
+        var one by mutableStateOf<BoatConnection?>(connection("masthead"))
+        compose.setContent {
+            SignalKTheme(Look.LIGHT) {
+                ConnectionDetails("masthead", one, one?.let { Health("", false) }, emptyList(), Sources(), { did += "back" }, {}, onEnable = {}, onRemove = { one = null })
+            }
+        }
+        remove("Remove")
+        compose.waitForIdle()
+        assertEquals(listOf("back"), did)
+    }
+
+    @Test fun oneRenamedElsewhereLeadsBack() {
+        var one by mutableStateOf<BoatConnection?>(connection("masthead"))
+        compose.setContent {
+            SignalKTheme(Look.LIGHT) { ConnectionDetails("masthead", one, one?.let { Health("", false) }, emptyList(), Sources(), { did += "back" }, {}, {}, {}) }
+        }
+        one = null
+        compose.waitForIdle()
+        assertEquals(listOf("back"), did)
+    }
+
     /** Naming it isn't covered here, as a text field in a dialog never comes to rest under Robolectric. */
     @Test fun aDeviceSaysWhatItIs() {
         var names by mutableStateOf(emptyMap<String, String>())

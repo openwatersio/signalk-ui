@@ -120,6 +120,10 @@ private struct ConnectionView: View {
             }
         }
         .navigationTitle(id)
+        // Someone removed it, or gave it another name on the web UI's page for its settings.
+        .onChange(of: session.connections.list.value?.contains { $0.id == id }) { was, isThere in
+            if was == true, isThere == false, !isRemoving { dismiss() }
+        }
         .task { await session.readData() }
         .confirm(
             "Remove \(id)?", isPresented: $isAskingToRemove, message: "Data that only comes from this connection stops arriving.",
@@ -263,7 +267,7 @@ private struct RenameDevice: View {
             .navigationTitle("Rename")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(isSaving || name == given) }
             }
         }

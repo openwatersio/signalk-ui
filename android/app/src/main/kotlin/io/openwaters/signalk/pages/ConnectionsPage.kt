@@ -148,6 +148,12 @@ internal fun ConnectionDetails(
     val failure = remember { Failure() }
     var isAsking by remember { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
+    var wasThere by remember { mutableStateOf(connection != null) }
+    LaunchedEffect(connection == null) {
+        // Someone removed it, or gave it another name on the web UI's page for its settings.
+        if (connection == null && wasThere && !isRemoving) onBack()
+        wasThere = connection != null
+    }
     val menu: @Composable () -> Unit = { if (connection != null && !isRemoving) More { isAsking = true } }
     when {
         isRemoving -> Page({ Text(id) }, onBack) { Loading(Modifier.padding(it)) }
@@ -230,7 +236,8 @@ internal fun wordsFor(error: IOException) = (error as? ServerError)?.message ?: 
 internal fun KeepConnections(session: Session, onBack: () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val isOver = state.access?.isAdmin == false || state.connection == Connection.LOCKED || state.trouble != null
-    LaunchedEffect(session, state.connection == Connection.OPEN) { if (state.connection == Connection.OPEN) session.loadConnections() }
+    val canLoad = state.connection == Connection.OPEN && state.access?.isAdmin == true
+    LaunchedEffect(session, canLoad) { if (canLoad) session.loadConnections() }
     LaunchedEffect(isOver) { if (isOver) onBack() }
 }
 

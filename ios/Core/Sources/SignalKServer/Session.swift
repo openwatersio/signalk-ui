@@ -933,6 +933,8 @@ public final class Session: Identifiable {
             for task in [reading, recalling] { task.cancel() }
             for task in [checking, looking] { task.cancel() }
             socket.cancel(with: .goingAway, reason: nil)
+            // Nobody says how many there are now.
+            connections.rates = [:]
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {

@@ -124,6 +124,8 @@ class ConnectionsTest {
         assertEquals("No data coming in · Listening", health.text)
         assertTrue(health.isProblem)
         looking.cancel()
+        // Hours later it can be another number, and nobody was there to hear it.
+        withTimeout(20.seconds) { session.connections.first { it.rates.isEmpty() } }
     }
 
     @Test fun namesADeviceAndKeepsTheOtherNames() = runBlocking<Unit> {

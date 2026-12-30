@@ -84,12 +84,12 @@ fun BoatData.reportedBy(source: String): List<Item> {
     }.sortedBy { it.path }
 }
 
-private val PART = Regex("\\d+|\\D+")
+private val PART = Regex("[0-9]+|[^0-9]+")
 
 /** Compares the numbers in names as numbers, and the rest without regard to case. */
 private val naturalOrder = Comparator<String> { a, b ->
     val pairs = PART.findAll(a).map { it.value }.zip(PART.findAll(b).map { it.value })
     pairs.map { (one, other) ->
-        if (one[0].isDigit() && other[0].isDigit()) BigInteger(one).compareTo(BigInteger(other)) else one.compareTo(other, ignoreCase = true)
+        if (one[0] in '0'..'9' && other[0] in '0'..'9') BigInteger(one).compareTo(BigInteger(other)) else one.compareTo(other, ignoreCase = true)
     }.firstOrNull { it != 0 } ?: compareValuesBy(a, b, { it.length }, { it })
 }

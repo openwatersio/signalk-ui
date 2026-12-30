@@ -377,7 +377,6 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
-    /// The server gives the answer to whichever asked first, so a no goes to both.
     @Test func managesConnectionsAsTheyAreByNow() async throws {
         let session = try await session()
         session.start()
@@ -400,6 +399,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let keeping = Task { await session.keepHousekeeping() }
         await until("hears that nothing comes in") { shown().map(session.health)?.isProblem == true }
         keeping.cancel()
+        await keeping.value
+        #expect(session.connections.rates.isEmpty, "Nobody was there to hear another number")
 
         // Someone else changes its port, which enabling and disabling it leaves alone.
         var changed = try #require(before.object), options = try #require(before["options"]?.object)
@@ -460,6 +461,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The server gives the answer to whichever asked first, so a no goes to both.
     @Test func approvesNoneOfTwoWithTheSameName() async throws {
         let session = try await session()
         session.start()

@@ -958,6 +958,9 @@ class Session(
                     hearHousekeeping(http)
                 } catch (_: IOException) {
                     // It is tried again soon, and the boat's own connection says whether Signal K is there.
+                } finally {
+                    // Nobody says how many there are now.
+                    connectionsNow.update { it.copy(rates = emptyMap()) }
                 }
                 delay(RETRY_MS.milliseconds)
             }

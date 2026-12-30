@@ -1,3 +1,4 @@
+#if canImport(Darwin)
 import Foundation
 import SignalKCore
 
@@ -110,3 +111,4 @@ extension Session {
         Dictionary(names.entries.compactMap { source, name in name.string.map { (source, $0) } }) { $1 }
     }
 }
+#endif

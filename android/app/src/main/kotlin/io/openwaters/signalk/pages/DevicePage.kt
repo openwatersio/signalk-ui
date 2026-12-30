@@ -51,7 +51,7 @@ internal fun DeviceDetails(source: String, sources: Sources, reported: List<Item
     var isNaming by rememberSaveable { mutableStateOf(false) }
     val heard = when {
         reported == null -> "…"
-        else -> reported.mapNotNull { it.reading.heardAt ?: timeOf(it.reading.lastTimestamp ?: it.reading.timestamp) }.maxOrNull()?.let { BoatData.ago((now - it).coerceAtLeast(0) / 1000.0) } ?: "Not since Signal K started"
+        else -> reported.mapNotNull { it.reading.run { heardAt ?: timeOf(if (isTimedOut) lastTimestamp else timestamp) } }.maxOrNull()?.let { BoatData.ago((now - it).coerceAtLeast(0) / 1000.0) } ?: "Not since Signal K started"
     }
     val about = sources.detailsOf(source) + listOf("Source" to source, "Last heard" to heard)
     ListPage(sources.titleOf(source), onBack) {
@@ -68,7 +68,9 @@ internal fun DeviceDetails(source: String, sources: Sources, reported: List<Item
 @Composable
 private fun Naming(given: String, ownTitle: String, onName: suspend (String) -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var name by rememberSaveable { mutableStateOf(given) }
+    // Its name can still be on its way, and saving nothing in its place would take it away.
+    var typed by rememberSaveable { mutableStateOf<String?>(null) }
+    val name = typed ?: given
     var isSaving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     AlertDialog(
@@ -76,7 +78,7 @@ private fun Naming(given: String, ownTitle: String, onName: suspend (String) -> 
         title = { Text("Rename") },
         text = {
             Column {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text(ownTitle) }, singleLine = true, enabled = !isSaving)
+                OutlinedTextField(name, { typed = it }, label = { Text("Name") }, placeholder = { Text(ownTitle) }, singleLine = true, enabled = !isSaving)
                 problem?.let {
                     Text("Couldn’t save. $it", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
                 }
@@ -84,6 +86,7 @@ private fun Naming(given: String, ownTitle: String, onName: suspend (String) -> 
         },
         confirmButton = {
             TextButton({
+                if (name == given) return@TextButton onClose()
                 isSaving = true
                 problem = null
                 scope.launch {
@@ -97,7 +100,7 @@ private fun Naming(given: String, ownTitle: String, onName: suspend (String) -> 
                 }
             }, enabled = !isSaving) { Text("Save") }
         },
-        dismissButton = { TextButton(onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClose, enabled = !isSaving) { Text("Cancel") } },
     )
 }
 
