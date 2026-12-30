@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,11 +20,16 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -46,26 +52,32 @@ import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.DataPage
+import io.openwaters.signalk.pages.FullScreen
 import io.openwaters.signalk.pages.HomePage
-import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.JoinPage
+import io.openwaters.signalk.pages.Joining
+import io.openwaters.signalk.pages.Leaving
 import io.openwaters.signalk.pages.NoticePage
+import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.RequestPage
-import io.openwaters.signalk.pages.webPlace
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SettingsPage
-import io.openwaters.signalk.pages.JoinPage
-import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.UnitsPage
 import io.openwaters.signalk.pages.WhileClosed
 import io.openwaters.signalk.pages.picturesOf
+import io.openwaters.signalk.pages.webPlace
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 
 /** The main menu and the page it has open: a bar at the bottom of a phone, a rail beside a tablet. */
 @Composable
-fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, onAppearance: (Appearance) -> Unit) {
+fun MainScreen(
+    servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, full: FullScreen = remember { FullScreen() },
+    leaving: Leaving = remember { Leaving() },
+    onAppearance: (Appearance) -> Unit,
+) {
     val session by servers.open.collectAsStateWithLifecycle()
     val open = session ?: return AddServerPage(servers, onBack = null, onAdded = navigator::arrive)
     // Before anything is drawn, or the last boat's page would show this one's data for a moment.
@@ -81,12 +93,15 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
     // An open page is only made again when it moves, so it has to read this instead of being handed it.
     val chosen by rememberUpdatedState(appearance)
+    val waitingNow by rememberUpdatedState(waiting)
     val window = currentWindowAdaptiveInfoV2()
     val menu = when {
-        navigator.current.isFullScreen -> NavigationSuiteType.None
+        navigator.current.isFullScreen || full.view != null -> NavigationSuiteType.None
         window.isShort -> NavigationSuiteType.WideNavigationRailCollapsed
         else -> NavigationSuiteScaffoldDefaults.navigationSuiteType(window)
     }
+    SideEffect { leaving.whereNow = { navigator.current } }
+    LaunchedEffect(navigator.current) { leaving.forget() }
     val isAtSide = menu == NavigationSuiteType.WideNavigationRailCollapsed
     val labels = labelDensity(isAtSide)
     NavigationSuiteScaffold(
@@ -94,10 +109,9 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
         navigationSuiteItems = {
             for (place in Place.entries) item(
                 selected = place == navigator.place,
-                onClick = { navigator.go(place) },
+                onClick = { leaving.leave { navigator.go(place) } },
                 icon = {
-                    val count = if (place == Place.NOTIFICATIONS) waiting else 0
-                    BadgedBox({ if (count > 0) Badge(Modifier.semantics { contentDescription = if (count == 1) "1 needs attention" else "$count need attention" }) { Text("$count") } }) {
+                    BadgedBox({ if (place == Place.NOTIFICATIONS) Waiting(waiting) }) {
                         Icon(painterResource(place.icon), contentDescription = null)
                     }
                 },
@@ -107,8 +121,14 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     ) {
         // The menu at the side has already made room for a camera there.
         val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-        Column(if (isAtSide) Modifier.consumeWindowInsets(beside) else Modifier) {
-            val isCovered = Notices(servers, open, isFullScreen = navigator.current.isFullScreen) { session, notification ->
+        // The menu at the bottom has made room for the system's bar, and the keyboard covers it.
+        val height = LocalWindowInfo.current.containerSize.height
+        var below by remember { mutableIntStateOf(0) }
+        Column(
+            Modifier.onGloballyPositioned { below = (height - it.boundsInWindow().bottom.toInt()).coerceAtLeast(0) }
+                .consumeWindowInsets(WindowInsets(bottom = below)).then(if (isAtSide) Modifier.consumeWindowInsets(beside) else Modifier),
+        ) {
+            val isCovered = Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }) { session, notification ->
                 servers.open(session)
                 navigator.showNotifications(session.id, notification.key)
             }
@@ -118,13 +138,19 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
                 key(open.id) {
                     NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
                         NavEntry(screen, contentKey = screen.address) {
-                            Destination(screen, servers, open, pictures, alerts, navigator, servers::open, chosen, onAppearance)
+                            Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, servers::open, chosen, onAppearance)
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** How much waits in Notifications. */
+@Composable
+private fun Waiting(count: Int) {
+    if (count > 0) Badge(Modifier.semantics { contentDescription = if (count == 1) "1 needs attention" else "$count need attention" }) { Text("$count") }
 }
 
 /** The largest text, up to the size someone chose, that shows every label in the main menu whole. */
@@ -153,20 +179,31 @@ private fun Destination(
     pictures: ImageLoader,
     alerts: Alerts,
     navigator: Navigator,
+    full: FullScreen,
+    leaving: Leaving,
+    waiting: () -> Int,
     onServer: (Session) -> Unit,
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
 ) {
     val back = navigator::back
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
+    // Back leads to the place an app was opened from.
+    val places: @Composable (() -> Unit) -> Unit = { close ->
+        for (place in Place.entries - navigator.place) DropdownMenuItem(
+            { Text(place.label) }, { close(); navigator.go(place) },
+            trailingIcon = if (place == Place.NOTIFICATIONS && waiting() > 0) ({ Waiting(waiting()) }) else null,
+        )
+    }
     when (screen) {
         Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.SETTINGS); navigator.open(Screen.Servers) }, onValue = openData) {
             navigator.open(Screen.App(it.id))
         }
-        is Screen.App -> AppPage(session, back) { home -> home.installed.find { it.id == screen.id } }
-        Screen.StandardAdmin -> AppPage(session, back) { BoatApp.STANDARD_ADMIN }
+        is Screen.App -> AppPage(session, full, leaving, back, places = places) { home -> home.installed.find { it.id == screen.id } }
+        Screen.StandardAdmin -> AppPage(session, full, leaving, back, places = places) { BoatApp.STANDARD_ADMIN }
+        Screen.Help -> AppPage(session, full, leaving, back, places = places) { BoatApp.HELP }
         // Named as the web's menu names the place it is in.
-        is Screen.Web -> AppPage(session, back) { home ->
+        is Screen.Web -> AppPage(session, full, leaving, back, navigator::open) { home ->
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {

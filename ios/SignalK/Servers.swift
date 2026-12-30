@@ -175,8 +175,8 @@ final class Servers {
     }
 
     /// The most urgent alarm on a boat that isn't open, and how many more there are. A web app covers the open one's too.
-    func alarm(isMenuCovered: Bool) -> (first: Alarm, more: Int)? {
-        let shown = connected.filter { isMenuCovered || $0.id != openID }.flatMap(alarms)
+    func alarm(isAppOpen: Bool) -> (first: Alarm, more: Int)? {
+        let shown = connected.filter { isAppOpen || $0.id != openID }.flatMap(alarms)
         guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
         return (first, shown.count - 1)
     }
