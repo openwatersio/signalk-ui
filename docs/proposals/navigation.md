@@ -158,9 +158,9 @@ It is in the same corner on every page and every size of screen. An open app get
 | --- | --- | --- | --- |
 | <img src="navigation/bell-a-phone-quiet.png" alt="A phone with a red bell and a count of two beside Search" width="180"> | <img src="navigation/bell-a-wide.png" alt="A laptop with a red bell and a count of two beside Search" width="330"> | <img src="navigation/bell-a-app-wide.jpg" alt="KIP on a laptop under a slim bar with Back, its name, the bell and a menu" width="330"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the same slim bar and the tabs" width="180"> |
 
-On a phone the tabs stay under the app to begin with.
+On a phone the tabs could stay under the app. It has the screen under that bar instead, and the other places are in the bar's menu.
 
-| Without the tabs | With the tabs, to begin with |
+| Without the tabs | With the tabs |
 | --- | --- |
 | <img src="navigation/bell-a-app-phone.jpg" alt="KIP on a phone under the slim bar, filling the rest of the screen" width="200"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the slim bar and the tabs" width="200"> |
 
@@ -232,7 +232,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings, with who is signed in, is at `/settings/server`. It is the page `/settings` is today, and it takes the same `?search=`-style addresses a search result on it has today. Every other address stays: the pages under Settings, a dashboard as `?page=` and its id, `/preferences` and `/notifications`.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth when there are more. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
-- **An open app.** It has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
+- **An open app.** It has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and so do the other places on a phone, which has no tabs under the app.
 - **The Underway dashboard** in [pull request 112](https://github.com/openwatersio/signalk-ui/pull/112) becomes a place in the menu, reached by its name where a swipe over its chart would pan the chart.
 - **Widgets on the phones' Home** in [pull request 107](https://github.com/openwatersio/signalk-ui/pull/107) ends with dashboards swiped inside Home, as dots on an iPhone and tabs on Android. They would be places in each system's bar.
 - **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. It keeps that tab.
@@ -250,7 +250,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
 - **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
-- **A phone keeps its tabs under an open app,** to begin with.
+- **A phone has no tabs under an open app.** A chart needs the height, and the other places are in the bar's menu.
 - **Dashboards are named, ordered, added and removed where they show,** while one is edited. Home is one of them, and can be named, moved and removed too.
 - **Dashboards replace Home's tabs, dots and swiping.** A dashboard has one way in on every screen.
 - **Data has no tab of its own on a phone once there are three dashboards.** The first three places show, and Data is behind "…".

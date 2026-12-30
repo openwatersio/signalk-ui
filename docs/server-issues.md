@@ -652,6 +652,15 @@ These would help other clients the most:
 - **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
 - **Status:** not reported upstream.
 
+## Notifications come in an order that says nothing
+
+- **Where:** `src/deltacache.ts`, `getCachedDeltasForContexts()`, for a new subscription, and `src/api/notifications/notificationManager.ts`, `list`.
+- **What happens:** a client that subscribes to `notifications.*` gets the ones that already exist in the order the server first saw their paths since it started, whether or not they were a problem then. One that is already subscribed gets them as they are raised. So two screens that keep the order they are given list the same notifications differently, and opening a page again can reorder it. Neither order has to do with how urgent or how recent they are. `GET /signalk/v2/api/notifications` lists them by when the server first saw them, too, except that one it has dropped, a minute or two after it ended, goes last when it comes back.
+- **Evidence:** tried on 2.38.2 with five notifications, one at a path that had been used and ended before. The open connection got that one fourth, and a new connection and the `GET` had it first. An emergency was third on one and fourth on the other. What happens to one the server has dropped is from reading the code.
+- **In this UI:** the list is sorted here: those nobody has acknowledged first, then the most urgent, then the newest.
+- **What would need to change:** nothing in the order itself, since each app can sort. A [created time on every notification](specs/notifications.md#what-needs-the-server) would let them all sort by when it was raised.
+- **Status:** not reported upstream.
+
 ## An emergency can't be silenced
 
 - **Where:** `src/api/notifications/alarm.ts`, `silence()`. Also `notificationManager.ts`, which sets `canSilence` to false for an emergency raised through the API.
@@ -681,6 +690,15 @@ These would help other clients the most:
 - **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the Anchor Alarm plugin does is from reading its code. What the Victron plugin does was read in 2.4.1 and its main branch, and running the server's own `Alarm` with the values it sends gives the same silent alarm.
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
+
+## A notification raised through the API outlives the app that raised it
+
+- **Where:** `src/api/notifications/notificationManager.ts`, `raise()` and `clean()`.
+- **What happens:** the server keeps a notification raised with `POST /signalk/v2/api/notifications` until someone sets it back to normal or clears it, or the server restarts. It has no expiry and doesn't record who raised it. An app that is closed, or a phone that sleeps, while its alarm is up leaves the alarm active on every device.
+- **Evidence:** a collision alarm from signalk-binnacle 0.24.3 was still active on a 2.37.0 server a day later, long after the other vessel had passed ([signalk-binnacle#107](https://github.com/NearlCrews/signalk-binnacle/issues/107)). That nothing else ends one is from reading 2.38.2.
+- **In this UI:** one that was acknowledged has Clear when `status.canClear` is true. On 2.38.2 the server sets it for one raised through the API, and answers 400 to a clear of one that came in a delta.
+- **What would need to change:** let whoever raises a notification say how long it lasts without being renewed, and end it after that.
+- **Status:** not reported upstream.
 
 ## A screen that isn't signed in can't silence an alarm
 

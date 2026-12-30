@@ -21,8 +21,9 @@ This document covers the second: what the sections are, what they're called, and
   - Search and a source filter, which both narrow the same tree
 - **Plugins** (admins): what's installed, and a place to add more
 - **Settings**
-  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also restart and the boat's settings:
+  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also the boat's settings, and restart at the end:
     - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
+    - **Home background**: the default
     - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
     - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
     - **Users**
@@ -30,8 +31,8 @@ This document covers the second: what the sections are, what they're called, and
     - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
     - **Server**: a section on the boat's page itself, with the version and its update, then network, the server log, data logs, backups and server features
     - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
-  - **On the first page itself**, for everyone: appearance, units, sound and the Home background
-  - **In the More menu of every page**: Help, for everyone, and the standard admin UI, for admins
+  - **On the first page itself**, for everyone: colors, the Home background, units and sound
+  - **In the More menu of every page**: Help, for everyone, and Restart Signal K and the standard admin UI, for admins
 
 **On every page**
 
@@ -157,12 +158,12 @@ A check on the outline. Each should have one obvious answer.
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the boat's page in Settings |
+| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the "…" menu on every page of Settings, or the end of the boat's page |
 
 ## Open questions
 
 1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
-2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are separate sections of one list today, with access requests between them, and [notifications.md](specs/notifications.md) proposes the rest.
+2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are in one list today, the boat's first, then access requests, then Signal K's own, and [notifications.md](specs/notifications.md) proposes the rest.
 3. **Is there a "status" widget**, and where does it live?
 4. **What do admins land on?** Home is the landing page for everyday users.
 5. **How do you move between the plugin list and one plugin?** The list has to be easy to get around and the settings pleasant to read.

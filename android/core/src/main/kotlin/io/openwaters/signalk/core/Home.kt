@@ -15,6 +15,9 @@ data class BoatApp(
     val icon: String?,
     val open: String,
 ) {
+    /** Whether it is a page of the web UI. */
+    val isWebUI get() = open.startsWith(WEB_UI)
+
     companion object {
         /** Where the web UI answers while it is on. */
         const val WEB_UI = "/ui/"
@@ -29,6 +32,9 @@ data class BoatApp(
             val known = if (address == BoatSettings.VERSION_PAGE) "/settings?setting=version" else address.replace(Regex("^/plugins(?=/|$)"), "/addons")
             return BoatApp(address, name, icon = null, open = if (hasWebUI) "$WEB_UI#$known" else "/admin/")
         }
+
+        /** Signal K's documentation. */
+        val HELP = BoatApp("help", "Help", icon = null, open = "/documentation/")
 
         /** Where the boat's settings are without the web UI. */
         val STANDARD_ADMIN = BoatApp("admin", "Standard admin UI", icon = null, open = "/admin/")

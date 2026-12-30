@@ -518,12 +518,6 @@ export function HomePage() {
                 </Message>
               )
             const ids = pageIds(pages)
-            const credit = background && (
-              <Credit
-                photo={background}
-                className={arrangement === 'panel' ? 'px-4 pb-1.5' : 'px-1 pt-2 pb-0 md:px-1'}
-              />
-            )
             return (
               <>
                 {framed.map((id) => {
@@ -566,14 +560,8 @@ export function HomePage() {
                       summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
-                      foot={credit}
                     >
-                      {isShown && hasMore && (
-                        <>
-                          {content}
-                          {arrangement === 'side' && credit}
-                        </>
-                      )}
+                      {isShown && hasMore && content}
                     </FramePage>
                   )
                 })}
@@ -687,7 +675,7 @@ export function HomePage() {
           }}
         </Loaded>
       </Page>
-      {/* At the bottom of a dashboard too short to scroll. One led by an app has it among its widgets. */}
+      {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
       {!isFramed && background && (
         <div className="mt-auto">
           <Credit photo={background} />
@@ -701,18 +689,9 @@ export function HomePage() {
 const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
 
 /** Who took the photo behind Home, which Pexels asks to be shown with it. */
-function Credit({
-  photo,
-  className
-}: {
-  photo: NonNullable<ReturnType<typeof useShownBackground>>
-  className?: string
-}) {
+function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p
-      data-credit
-      className={cn('flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9', className)}
-    >
+    <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
