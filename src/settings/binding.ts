@@ -3,7 +3,7 @@ import { explain } from './schema'
 
 /*
  * A page of settings as a file: its form as a schema, and how the form's values map to what the server keeps. The
- * native apps read the same files, and test/contract/settings-forms.json holds what all three have to agree on.
+ * files are for the native apps to read too, and test/contract/settings-forms.json holds what all three have to agree on.
  * docs/specs/settings-forms.md describes the format.
  */
 
@@ -64,7 +64,13 @@ export const asFile = (file: unknown) => file as FormFile
 
 const isObject = (value: unknown): value is Fields => !!value && typeof value === 'object' && !Array.isArray(value)
 const isEmpty = (value: unknown) => value === undefined || value === null || value === ''
-const steps = (pointer: string) => pointer.split('/').slice(1)
+/** The steps of a JSON Pointer, where a name's own "/" is written "~1" and its "~" is "~0". */
+const steps = (pointer: string) =>
+  pointer
+    .split('/')
+    .slice(1)
+    .map((step) => step.replace(/~1/g, '/').replace(/~0/g, '~'))
+const pointerTo = (path: string[]) => path.map((step) => `/${step.replace(/~/g, '~0').replace(/\//g, '~1')}`).join('')
 
 export function read(from: unknown, pointer: string): unknown {
   return steps(pointer).reduce<unknown>((value, step) => (isObject(value) ? value[step] : undefined), from)
@@ -87,33 +93,46 @@ function shows(when: When | undefined, kept: string | undefined, loaded: unknown
   return 'not' in when ? value !== when.not : value === when.is
 }
 
-/** What a setting holds as the form has it: a number, even when the server keeps it as text, and nothing for empty text. */
+/**
+ * What a setting holds as the form has it: a number, even when the server keeps it as text, and nothing for empty text.
+ * A setting with a default keeps a value the server has as empty, or the form would fill in the default and save it.
+ */
 function asField(setting: Setting, value: unknown) {
+  if (isEmpty(value)) return 'default' in setting ? value : undefined
   if (setting.type === 'number' || setting.type === 'integer') {
-    if (isEmpty(value)) return undefined
     const number = Number(value)
     return Number.isFinite(number) ? number : undefined
   }
-  return isEmpty(value) ? undefined : value
+  return value
 }
 
 interface Found {
   /** Where its value is in the form. */
   path: string[]
   setting: Setting
+  /** For one that only shows after a choice: where the choice is in the form, and what it has to be. */
+  after?: { path: string[]; is: unknown }
 }
+
+/** Whether the form has the choice that brings a setting up. */
+const isChosen = ({ after }: Found, form: Fields) => !after || read(form, pointerTo(after.path)) === after.is
 
 /** The settings that have a place in the server's answer, with those that only show after a choice. */
 function settingsIn(schema: RJSFSchema, path: string[] = []): Found[] {
-  const branches = Object.values(schema.dependencies ?? {}).flatMap((d) =>
-    isObject(d) && Array.isArray(d.oneOf) ? (d.oneOf as RJSFSchema[]) : []
+  const branches = Object.entries(schema.dependencies ?? {}).flatMap(([choice, d]) =>
+    isObject(d) && Array.isArray(d.oneOf)
+      ? (d.oneOf as RJSFSchema[]).map((part) => ({
+          part,
+          after: { path: [...path, choice], is: (part.properties?.[choice] as RJSFSchema | undefined)?.const }
+        }))
+      : []
   )
-  return [schema, ...branches].flatMap((part) =>
+  return [{ part: schema, after: undefined }, ...branches].flatMap(({ part, after }) =>
     Object.entries(part.properties ?? {}).flatMap(([name, child]): Found[] => {
       if (!isObject(child)) return []
       const setting = child as Setting
       if (setting.properties) return settingsIn(setting, [...path, name])
-      return setting['x-at'] === undefined ? [] : [{ path: [...path, name], setting }]
+      return setting['x-at'] === undefined ? [] : [{ path: [...path, name], setting, ...(after && { after }) }]
     })
   )
 }
@@ -148,7 +167,8 @@ export function schemaFor(file: FormFile, loaded: unknown, choices: Record<strin
             // The form drops a setting it hides, so the default brings back what was saved.
             ...(isChosenLater && saved !== undefined && { default: saved }),
             ...(setting['x-other'] &&
-              saved !== undefined &&
+              typeof saved === 'string' &&
+              saved !== '' &&
               !isListed && {
                 oneOf: [
                   ...(setting.oneOf ?? []),
@@ -165,7 +185,7 @@ export function schemaFor(file: FormFile, loaded: unknown, choices: Record<strin
     const kept = others === undefined ? undefined : read(loaded, others)
     const more = isObject(kept)
       ? Object.keys(kept)
-          .filter((name) => !named.has(`${others}/${name}`))
+          .filter((name) => !named.has(`${others}${pointerTo([name])}`))
           .map((name): [string, RJSFSchema] => [name, { type: 'boolean', title: name }])
       : []
     const dependencies = Object.fromEntries(
@@ -188,22 +208,21 @@ export function schemaFor(file: FormFile, loaded: unknown, choices: Record<strin
 function settingsFor(file: FormFile, loaded: unknown): Found[] {
   const listed = settingsIn(file.schema).filter(({ setting }) => shows(setting['x-when'], setting['x-at'], loaded))
   const named = new Set(settingsIn(file.schema).map(({ setting }) => setting['x-at']))
-  const groups = (schema: RJSFSchema, path: string[] = []): Found[] =>
-    Object.entries(schema.properties ?? {}).flatMap(([name, child]): Found[] => {
-      if (!isObject(child) || !(child as Setting).properties) return []
-      const others = (child as Setting)['x-others']
-      const kept = others === undefined ? undefined : read(loaded, others)
-      const more = isObject(kept)
-        ? Object.keys(kept)
-            .filter((key) => !named.has(`${others}/${key}`))
-            .map((key): Found => ({
-              path: [...path, name, key],
-              setting: { type: 'boolean', 'x-at': `${others}/${key}` }
-            }))
-        : []
-      return [...more, ...groups(child as RJSFSchema, [...path, name])]
-    })
-  return [...listed, ...groups(file.schema)]
+  const others = (schema: RJSFSchema, path: string[] = []): Found[] => {
+    const at = (schema as Setting)['x-others']
+    const kept = at === undefined ? undefined : read(loaded, at)
+    const more = isObject(kept)
+      ? Object.keys(kept)
+          .map((key) => ({ key, kept: `${at}${pointerTo([key])}` }))
+          .filter(({ kept }) => !named.has(kept))
+          .map(({ key, kept }): Found => ({ path: [...path, key], setting: { type: 'boolean', 'x-at': kept } }))
+      : []
+    const groups = Object.entries(schema.properties ?? {}).flatMap(([name, child]) =>
+      isObject(child) && (child as Setting).properties ? others(child as RJSFSchema, [...path, name]) : []
+    )
+    return [...more, ...groups]
+  }
+  return [...listed, ...others(file.schema)]
 }
 
 /** The server's answer as the form's values. A setting the answer doesn't have is left out, for its default. */
@@ -211,14 +230,14 @@ export function toForm(file: FormFile, loaded: unknown): Fields {
   const form: Fields = {}
   for (const { path, setting } of settingsFor(file, loaded)) {
     const value = asField(setting, read(loaded, setting['x-at']!))
-    if (value !== undefined) write(form, `/${path.join('/')}`, value)
+    if (value !== undefined) write(form, pointerTo(path), value)
   }
   return form
 }
 
 /**
  * What to send. A setting that is empty and was empty isn't touched, so what the server had stays as it was. One that
- * was emptied is left out, or sent as its `x-empty`.
+ * was emptied is left out, or sent as its `x-empty`. One that only shows after a choice is sent while it shows.
  */
 export function toServer(file: FormFile, loaded: unknown, form: Fields): Fields {
   const { with: always = {}, keep = [], drop = [], dropEmpty } = file.save
@@ -230,9 +249,12 @@ export function toServer(file: FormFile, loaded: unknown, form: Fields): Fields 
     else write(body, pointer, structuredClone(kept))
   }
   for (const pointer of drop) write(body, pointer, undefined)
-  for (const { path, setting } of settingsFor(file, loaded)) {
+  for (const found of settingsFor(file, loaded)) {
+    const { path, setting } = found
+    // One that the form has hidden keeps what the server has.
+    if (!isChosen(found, form)) continue
     const at = setting['x-at']!
-    const value = read(form, `/${path.join('/')}`)
+    const value = read(form, pointerTo(path))
     if (!isEmpty(value)) write(body, at, value)
     else if ('x-empty' in setting) write(body, at, setting['x-empty'])
     else if (!isEmpty(read(loaded, at))) write(body, at, undefined)
@@ -249,14 +271,14 @@ export function restartFor(file: FormFile, loaded: unknown, form: Fields): strin
   return settingsFor(file, loaded).find(
     ({ path, setting }) =>
       setting['x-restart'] &&
-      (read(form, `/${path.join('/')}`) ?? '') !== (asField(setting, read(loaded, setting['x-at']!)) ?? '')
+      (read(form, pointerTo(path)) ?? '') !== (asField(setting, read(loaded, setting['x-at']!)) ?? '')
   )?.setting['x-restart']
 }
 
 /** What turning settings off would lose, for the ones that say. */
 export function lossesOf(file: FormFile, loaded: unknown, form: Fields) {
   return settingsFor(file, loaded).flatMap(({ path, setting }) =>
-    setting['x-loss'] && read(loaded, setting['x-at']!) && !read(form, `/${path.join('/')}`)
+    setting['x-loss'] && read(loaded, setting['x-at']!) && !read(form, pointerTo(path))
       ? [{ title: setting.title ?? path.at(-1)!, loss: setting['x-loss'] }]
       : []
   )

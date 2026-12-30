@@ -1,5 +1,5 @@
 {
-  "about": "A page of settings as a file, in src/settings/forms. Each case names the `form` and has the server’s answer, `loaded`. `shows` has the settings the form then has, in order, each by where its value is in the form, with a dot between a group and its setting. A setting that only shows after a choice isn’t among them. `values` has what the form starts with, before defaults. Each of `saves` has the form as someone left it, the `body` that is sent, and `restart`: the name a restart is then asked for under, or null. Where the file has a question to ask first, `asks` is its title, or null when nothing is asked, and `losses` names the settings it is about.",
+  "about": "A page of settings as a file, in src/settings/forms. Each case names the `form` and has the server’s answer, `loaded`. `shows` has the settings the form then has, in order, each by where its value is in the form, with a dot between a group and its setting. A setting that only shows after a choice isn’t among them. `values` has what the form starts with, before defaults. Each of `saves` has the form as someone left it, the `body` that is sent, and `restart`: the name a restart is then asked for under, or null. A file with `convert` has code map the values, and its case says what that code gives, without `restart`. Where the file has a question to ask first, `asks` is its title, or null when nothing is asked, and `losses` names the settings it is about.",
   "cases": [
     {
       "name": "network, unchanged and with a new port",
@@ -905,6 +905,247 @@
             "aisShipType": 36
           },
           "restart": null
+        }
+      ]
+    },
+    {
+      "name": "security with an empty expiration, which the default must not take the place of",
+      "form": "security",
+      "loaded": {
+        "allow_readonly": false,
+        "expiration": "",
+        "acls": []
+      },
+      "shows": [
+        "allow_readonly",
+        "expiration",
+        "allowNewUserRegistration",
+        "allowDeviceAccessRequests",
+        "allowedCorsOrigins"
+      ],
+      "values": {
+        "allow_readonly": false,
+        "expiration": ""
+      },
+      "saves": [
+        {
+          "form": {
+            "allow_readonly": false,
+            "expiration": ""
+          },
+          "body": {
+            "allow_readonly": false,
+            "expiration": "",
+            "acls": []
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "allow_readonly": true,
+            "expiration": ""
+          },
+          "body": {
+            "allow_readonly": true,
+            "expiration": "",
+            "acls": []
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "allow_readonly": false,
+            "expiration": "1d"
+          },
+          "body": {
+            "allow_readonly": false,
+            "expiration": "1d",
+            "acls": []
+          },
+          "restart": null
+        }
+      ]
+    },
+    {
+      "name": "data logs whose form still holds how many to keep, though it doesn’t show",
+      "form": "data-logs",
+      "loaded": {
+        "options": {
+          "enablePluginLogging": true
+        },
+        "keepMostRecentLogsOnly": false,
+        "logCountToKeep": 24
+      },
+      "shows": ["enablePluginLogging", "loggingDirectory", "keepMostRecentLogsOnly"],
+      "values": {
+        "enablePluginLogging": true,
+        "keepMostRecentLogsOnly": false,
+        "logCountToKeep": 24
+      },
+      "saves": [
+        {
+          "form": {
+            "enablePluginLogging": true,
+            "keepMostRecentLogsOnly": false,
+            "logCountToKeep": 24
+          },
+          "body": {
+            "options": {
+              "enablePluginLogging": true
+            },
+            "loggingDirectory": "",
+            "keepMostRecentLogsOnly": false
+          },
+          "restart": "Data log settings"
+        },
+        {
+          "form": {
+            "enablePluginLogging": true,
+            "keepMostRecentLogsOnly": true,
+            "logCountToKeep": 12
+          },
+          "body": {
+            "options": {
+              "enablePluginLogging": true
+            },
+            "loggingDirectory": "",
+            "keepMostRecentLogsOnly": true,
+            "logCountToKeep": 12
+          },
+          "restart": "Data log settings"
+        }
+      ]
+    },
+    {
+      "name": "antennas, whose values code maps: a side and a distance for a signed number, and a name for a new one",
+      "form": "antennas",
+      "loaded": {
+        "correction": "replace",
+        "sensors": [
+          {
+            "sensorId": "gnss1",
+            "$source": "n2k.1",
+            "fromBow": 4,
+            "fromCenter": -0.5
+          },
+          {
+            "sensorId": "aft",
+            "$source": "",
+            "fromBow": null,
+            "fromCenter": null
+          }
+        ]
+      },
+      "shows": ["correction", "antennas"],
+      "values": {
+        "correction": "replace",
+        "antennas": [
+          {
+            "id": "gnss1",
+            "source": "n2k.1",
+            "fromBow": 4,
+            "side": "port",
+            "fromCenter": 0.5
+          },
+          {
+            "id": "aft",
+            "side": "starboard"
+          }
+        ]
+      },
+      "saves": [
+        {
+          "form": {
+            "correction": "replace",
+            "antennas": [
+              {
+                "id": "gnss1",
+                "source": "n2k.1",
+                "fromBow": 4,
+                "side": "port",
+                "fromCenter": 0.5
+              },
+              {
+                "id": "aft",
+                "side": "starboard"
+              }
+            ]
+          },
+          "body": {
+            "correction": "replace",
+            "sensors": [
+              {
+                "sensorId": "gnss1",
+                "$source": "n2k.1",
+                "fromBow": 4,
+                "fromCenter": -0.5
+              },
+              {
+                "sensorId": "aft",
+                "$source": "",
+                "fromBow": null,
+                "fromCenter": null
+              }
+            ]
+          }
+        },
+        {
+          "form": {
+            "correction": "replace",
+            "antennas": [
+              {
+                "id": "gnss1",
+                "source": "n2k.1",
+                "fromBow": 4,
+                "side": "port",
+                "fromCenter": 0.5
+              },
+              {
+                "id": "aft",
+                "side": "starboard"
+              },
+              {
+                "source": "n2k.2",
+                "fromBow": 1,
+                "side": "port",
+                "fromCenter": 0
+              },
+              {
+                "source": "n2k.3",
+                "side": "starboard",
+                "fromCenter": 0.3
+              }
+            ]
+          },
+          "body": {
+            "correction": "replace",
+            "sensors": [
+              {
+                "sensorId": "gnss1",
+                "$source": "n2k.1",
+                "fromBow": 4,
+                "fromCenter": -0.5
+              },
+              {
+                "sensorId": "aft",
+                "$source": "",
+                "fromBow": null,
+                "fromCenter": null
+              },
+              {
+                "sensorId": "gnss2",
+                "$source": "n2k.2",
+                "fromBow": 1,
+                "fromCenter": 0
+              },
+              {
+                "sensorId": "gnss3",
+                "$source": "n2k.3",
+                "fromBow": null,
+                "fromCenter": 0.3
+              }
+            ]
+          }
         }
       ]
     }

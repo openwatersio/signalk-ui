@@ -17,7 +17,7 @@ describe('the boat form', () => {
   })
 
   it('leaves out empty numbers, which the server would save as zero', () => {
-    expect(toServer({ name: 'Wren', draft: undefined, beam: null, length: '' })).toEqual({ name: 'Wren' })
+    expect(toServer({ name: 'Wren', draft: undefined, beam: null, length: '' }, {})).toEqual({ name: 'Wren' })
   })
 
   it.each([

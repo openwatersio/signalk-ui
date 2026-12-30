@@ -22,7 +22,7 @@
 - [Home](specs/home.md): apps, the header, the background, dashboards, ten kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
 - [The main menu](specs/navigation.md): dashboards in the menu, Notifications and its tab on a phone, the bar over an open app, and Settings for everyone. Built on the web
 - [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
-- [Settings pages as files](specs/settings-forms.md): the format that seven pages of settings are written in, for the web and both apps. Built on the web
+- [Settings pages as files](specs/settings-forms.md): the format that seven pages of settings are written in, for the web and both apps to read. Built on the web
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
 ## Native apps

@@ -2,7 +2,7 @@
 
 **Status: built on the web for seven pages.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps don't draw them yet.
 
-A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The web UI and both apps read the same files, so a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server, and all three run them.
+A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and each app gets them with the files in `contract/settings` when it is pinned to a web commit.
 
 [src/settings/binding.ts](../../src/settings/binding.ts) is the web's reading of a file. The reasons for the format are in [the research](../research/17-settings-and-plugin-config.md#the-server-describing-its-own-settings).
 
@@ -23,7 +23,7 @@ A page of settings is a file in [src/settings/forms](../../src/settings/forms). 
 
 ## The form
 
-The schema is an object. Its properties are the settings, in the order they show. A property that is an object with a `title` is a group. `title`, `description`, `default`, `minimum`, `maximum`, `pattern`, `oneOf` with a `const` and `title` for each choice, and `dependencies` for a setting that shows after a choice all mean what they mean in a plugin's schema.
+The schema is an object. Its properties are the settings, in the order they show. A property that is an object with a `title` is a group. `title`, `description`, `default`, `minimum`, `maximum`, `pattern`, `oneOf` with a `const` and `title` for each choice, and `dependencies` for a setting that shows after a choice, where each branch names the choice with `const`, all mean what they mean in a plugin's schema.
 
 A setting has these keywords of its own:
 
@@ -34,14 +34,14 @@ A setting has these keywords of its own:
 | `x-empty` | What is sent when it is empty. Without it, an empty setting isn't sent |
 | `x-restart` | The name a restart is asked for under, when only a change to this setting waits for one |
 | `x-loss` | What is lost when it is turned off, which the page's `confirm` asks about first |
-| `x-other` | The title of a saved value that isn't one of the choices, which then stays a choice. `{value}` stands for it |
+| `x-other` | The title of saved text that isn't one of the choices, which then stays a choice. `{value}` stands for it |
 | `x-choices` | Names the list its choices come from, which code provides |
 
 A group can have `x-others`, a pointer. Each value kept there that no setting is for shows as a switch in the group, under the server's name for it.
 
 ## Reading and saving
 
-A number shows as a number even when the server keeps it as text. Text that is empty shows as nothing.
+A number shows as a number even when the server keeps it as text. Text that is empty shows as nothing, except for a setting with a `default`, where it shows as it is so that the default doesn't take its place.
 
 What is sent starts as the page's `save.with`. Each part of the server's answer named in `save.keep` goes into it, where an empty pointer is the whole answer, and each part named in `save.drop` comes out. Then each setting's value goes in at its `x-at`:
 
@@ -49,10 +49,12 @@ What is sent starts as the page's `save.with`. Each part of the server's answer 
 - A setting that is empty and was empty isn't touched, so what the server had stays as it was.
 - A setting that someone emptied is left out, or sent as its `x-empty`.
 
-`save.dropEmpty` then leaves out everything empty at the top, except the parts it names. A setting that doesn't show isn't sent.
+`save.dropEmpty` then leaves out everything empty at the top, except the parts it names. A setting that doesn't show isn't sent, and neither is one under `dependencies` while its choice isn't made.
+
+The page's `restart` is asked for after every save. A setting's `x-restart` is asked for only when its value differs from the server's answer.
 
 ## What stays in code
 
-- **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`. Its sources come from live data, through `x-choices`.
+- **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`, and its case holds what that code gives. Whether its save waits for a restart is in the server's reply. Its sources come from live data, through `x-choices`.
 - **The way back** that Server features names before plugins or web apps are disabled.
 - **The words for a limit**, such as "Must be <= 65535", which come from the web's validator.

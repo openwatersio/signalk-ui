@@ -16,8 +16,7 @@ export const toForm = (vessel: Vessel): Record<string, unknown> => formOf(file, 
  * number has to be left out: the server would save it as zero. The legacy GPS offsets go back even when empty, so the
  * server keeps them as they were.
  */
-export const toServer = (form: Record<string, unknown>, vessel: Vessel = {}): Vessel =>
-  bodyOf(file, vessel, form) as Vessel
+export const toServer = (form: Record<string, unknown>, vessel: Vessel): Vessel => bodyOf(file, vessel, form) as Vessel
 
 /** Says what is wrong in words rather than as a rule. */
 export const explainErrors = explainFor(file)
