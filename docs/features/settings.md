@@ -6,7 +6,7 @@ With security enabled, units and the background each offer Default to whoever ca
 
 <img src="../screenshots/settings.png" alt="Settings, with a boat called Cerulean, then colors, the Home background, units and sound" width="800">
 
-The "…" menu on every page of Settings has Help and, for admins, the standard admin UI.
+The "…" menu on every page of Settings has Help. For admins it also has [Restart Signal K](#restarting) and the standard admin UI.
 
 ## The boat
 
@@ -19,7 +19,7 @@ The boat's row opens its page, where people sign in and out. For admins it also 
 | **The boat** | Its name, MMSI, size and type, where each GPS antenna is, and the default Home background |
 | **People and devices** | Users, the displays and apps that have access, and security |
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
-| **Server** | Updates, restarting, network, the server log, data logs, backups and server features |
+| **Server** | Updates, network, the server log, data logs, backups, server features and restarting |
 
 ## Connections
 
@@ -63,10 +63,10 @@ Some changes take effect only when Signal K restarts, such as network settings, 
 
 - While a plugin is still being installed, updated or uninstalled, or waits its turn, there is no bar, since a restart would cut it off. The bar comes once all of them are over. Each plugin's own page shows how far it is.
 - When more than four things wait, the bar names three and says how many more there are. The names take two lines at most, and long ones are cut short.
-- With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The boat's page doesn't offer one either.
+- With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. Settings doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
-Restart Signal K is also on the boat's page for admins, under Server, for any other time. The button is disabled while anything is being installed, updated or uninstalled, once the server has said what is. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
+For any other time, admins have Restart Signal K in the "…" menu on every page of Settings, and at the end of the boat's page, where searching Settings leads. It is disabled while anything is being installed, updated or uninstalled, once the server has said what is. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
 
 ## What isn't in Settings
 
