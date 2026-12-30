@@ -23,14 +23,15 @@ import { setMenuFolded, useFoldSwipe, useMenuFolded } from './menuFold'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 import { isInPhoneApp } from './phoneApp'
+import { useIsPhoneSize } from './phoneSize'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider, which can be folded to icons. An open app gets the room, so the list is icons beside it. The dashboards are first, and Notifications
- * and Settings sit at its foot, so they are there whatever the page is.
+ * anything wider, which can be folded to icons. An open app gets the room, so the list is icons beside it, and gone on a
+ * phone. The dashboards are first, and Notifications and Settings sit at its foot, so they are there whatever the page is.
  */
 export function Shell() {
   return (
@@ -44,10 +45,14 @@ function Frame() {
   const main = useScrollMemory()
   const { pathname } = useLocation()
   const photo = useBackground(pathname === '/')
+  const isPhoneSize = useIsPhoneSize()
+  const isBesideApp = pathname.startsWith('/apps/')
+  // On a phone the app's own bar has the way to the other places.
+  const hasMenu = !isInPhoneApp() && !(isPhoneSize && isBesideApp)
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
       {photo && <Backdrop photo={photo} />}
-      {!isInPhoneApp() && <Menu isBesideApp={pathname.startsWith('/apps/')} />}
+      {hasMenu && <Menu isBesideApp={isBesideApp} />}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />

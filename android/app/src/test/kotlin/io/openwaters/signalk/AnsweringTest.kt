@@ -423,6 +423,7 @@ class AnsweringTest {
         button("GPS antennas").performClick()
         compose.onNodeWithContentDescription("More").performClick()
         for (words in listOf("Reload", "Help", "Standard admin UI")) button(words).assertExists()
+        for (place in Place.entries) compose.onAllNodes(hasText(place.label) and hasClickAction()).assertCountEquals(1)
         button("Standard admin UI").performClick()
         sayWhetherUnsaved(false)
         // It is no page of the web UI, and leads nowhere else.
@@ -430,15 +431,43 @@ class AnsweringTest {
         compose.onNodeWithContentDescription("More").performClick()
         button("Reload").performClick()
         assertFalse(isThere("Help"))
-        // An alarm shows over it, and the menu is under it.
         see("Wren: Man overboard")
-        for (place in listOf("Home", "Data", "Notifications", "Settings")) compose.onAllNodes(hasText(place) and hasClickAction()).onFirst().assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(5_000) { leaving.page != null }
         compose.onNodeWithContentDescription("Back").performClick()
         sayWhetherUnsaved(false)
         see("GPS antennas")
     }
+
+    private fun assertAnAppHasTheScreen() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Standard admin UI").performClick()
+        sayWhetherUnsaved(false)
+        // Its menu has the places the main menu had, but for the one it was opened from.
+        see("Wren: Man overboard")
+        assertFalse(isThere("Data"))
+        compose.onNodeWithContentDescription("More").performClick()
+        for (words in listOf("Home", "Data", "Notifications", "Reload")) button(words).assertExists()
+        assertFalse(isThere("Settings"))
+        compose.onNode(hasText("Notifications") and hasContentDescription("attention", substring = true)).assertExists()
+        button("Data").performClick()
+        compose.waitUntil(5_000) { !isThere("Standard admin UI") }
+        // Coming back finds it open.
+        compose.onNode(hasText("Settings") and hasClickAction()).performClick()
+        see("Standard admin UI")
+        assertFalse(isThere("Data"))
+    }
+
+    @Test fun anAppHasTheScreenAndTheOtherPlacesInItsMenu() = assertAnAppHasTheScreen()
+
+    @Test @Config(qualifiers = "w900dp-h411dp-land")
+    fun anAppHasTheScreenOnAPhoneOnItsSide() = assertAnAppHasTheScreen()
 
     /** The page's answer. There is no browser here to run its scripts. */
     private fun sayWhetherUnsaved(isUnsaved: Boolean) {

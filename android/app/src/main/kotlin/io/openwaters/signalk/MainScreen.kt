@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -91,6 +92,7 @@ fun MainScreen(
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
     // An open page is only made again when it moves, so it has to read this instead of being handed it.
     val chosen by rememberUpdatedState(appearance)
+    val waitingNow by rememberUpdatedState(waiting)
     val window = currentWindowAdaptiveInfoV2()
     val menu = when {
         navigator.current.isFullScreen || full.view != null -> NavigationSuiteType.None
@@ -107,8 +109,7 @@ fun MainScreen(
                 selected = place == navigator.place,
                 onClick = { leaving.leave { navigator.go(place) } },
                 icon = {
-                    val count = if (place == Place.NOTIFICATIONS) waiting else 0
-                    BadgedBox({ if (count > 0) Badge(Modifier.semantics { contentDescription = if (count == 1) "1 needs attention" else "$count need attention" }) { Text("$count") } }) {
+                    BadgedBox({ if (place == Place.NOTIFICATIONS) Waiting(waiting) }) {
                         Icon(painterResource(place.icon), contentDescription = null)
                     }
                 },
@@ -135,13 +136,19 @@ fun MainScreen(
                 key(open.id) {
                     NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
                         NavEntry(screen, contentKey = screen.address) {
-                            Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, servers::open, chosen, onAppearance)
+                            Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, servers::open, chosen, onAppearance)
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** How much waits in Notifications. */
+@Composable
+private fun Waiting(count: Int) {
+    if (count > 0) Badge(Modifier.semantics { contentDescription = if (count == 1) "1 needs attention" else "$count need attention" }) { Text("$count") }
 }
 
 /** The largest text, up to the size someone chose, that shows every label in the main menu whole. */
@@ -172,19 +179,27 @@ private fun Destination(
     navigator: Navigator,
     full: FullScreen,
     leaving: Leaving,
+    waiting: () -> Int,
     onServer: (Session) -> Unit,
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
 ) {
     val back = navigator::back
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
+    // Back leads to the place an app was opened from.
+    val places: @Composable (() -> Unit) -> Unit = { close ->
+        for (place in Place.entries - navigator.place) DropdownMenuItem(
+            { Text(place.label) }, { close(); navigator.go(place) },
+            trailingIcon = if (place == Place.NOTIFICATIONS && waiting() > 0) ({ Waiting(waiting()) }) else null,
+        )
+    }
     when (screen) {
         Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.SETTINGS); navigator.open(Screen.Servers) }, onValue = openData) {
             navigator.open(Screen.App(it.id))
         }
-        is Screen.App -> AppPage(session, full, leaving, back) { home -> home.installed.find { it.id == screen.id } }
-        Screen.StandardAdmin -> AppPage(session, full, leaving, back) { BoatApp.STANDARD_ADMIN }
-        Screen.Help -> AppPage(session, full, leaving, back) { BoatApp.HELP }
+        is Screen.App -> AppPage(session, full, leaving, back, places = places) { home -> home.installed.find { it.id == screen.id } }
+        Screen.StandardAdmin -> AppPage(session, full, leaving, back, places = places) { BoatApp.STANDARD_ADMIN }
+        Screen.Help -> AppPage(session, full, leaving, back, places = places) { BoatApp.HELP }
         // Named as the web's menu names the place it is in.
         is Screen.Web -> AppPage(session, full, leaving, back, navigator::open) { home ->
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }

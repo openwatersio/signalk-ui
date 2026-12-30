@@ -127,11 +127,16 @@ class Leaving {
     }
 }
 
-/** A web app from the boat, already signed in. */
+/**
+ * A web app from the boat, already signed in.
+ *
+ * @param places the rest of the main menu, for its own menu while that one makes room. It is handed what closes the menu.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppPage(
-    session: Session, full: FullScreen, leaving: Leaving, onBack: () -> Unit, onOther: ((Screen) -> Unit)? = null, find: (HomeState) -> BoatApp?,
+    session: Session, full: FullScreen, leaving: Leaving, onBack: () -> Unit, onOther: ((Screen) -> Unit)? = null,
+    places: (@Composable (() -> Unit) -> Unit)? = null, find: (HomeState) -> BoatApp?,
 ) {
     val home by session.home.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
@@ -150,10 +155,12 @@ fun AppPage(
                 modifier = if (full.view == null) Modifier else Modifier.clearAndSetSemantics {},
                 navigationIcon = { BackButton({ leaving.leave(onBack) }) },
                 actions = {
-                    if (app != null) More(
+                    // Without the app its places are still there, or they would only be behind Back.
+                    if (app != null || places != null) More(
+                        places,
                         // Without an address there is no page yet, only a boat to look for.
-                        onReload = { if (url == null) session.reconnect() else leaving.leave { reloads++ } },
-                        onOther?.takeIf { app.isWebUI }?.let { open -> { screen -> leaving.leave { open(screen) } } },
+                        onReload = if (app == null) null else ({ if (url == null) session.reconnect() else leaving.leave { reloads++ } }),
+                        onOther?.takeIf { app?.isWebUI == true }?.let { open -> { screen -> leaving.leave { open(screen) } } },
                         isAdmin = state.access?.isAdmin == true,
                     )
                 },
@@ -326,11 +333,13 @@ private fun WebApp(
 }
 
 @Composable
-private fun More(onReload: () -> Unit, onOther: ((Screen) -> Unit)?, isAdmin: Boolean) = Box {
+private fun More(places: (@Composable (() -> Unit) -> Unit)?, onReload: (() -> Unit)?, onOther: ((Screen) -> Unit)?, isAdmin: Boolean) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
     DropdownMenu(isOpen, { isOpen = false }) {
-        DropdownMenuItem({ Text("Reload") }, { isOpen = false; onReload() })
+        places?.invoke { isOpen = false }
+        if (places != null && onReload != null) HorizontalDivider()
+        if (onReload != null) DropdownMenuItem({ Text("Reload") }, { isOpen = false; onReload() })
         if (onOther != null) {
             HorizontalDivider()
             DropdownMenuItem({ Text("Help") }, { isOpen = false; onOther(Screen.Help) })
@@ -340,7 +349,7 @@ private fun More(onReload: () -> Unit, onOther: ((Screen) -> Unit)?, isAdmin: Bo
 }
 
 /**
- * Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions 0.1.0 and 0.2.0 don't
+ * Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions up to 0.3.0 don't
  * know about that, so their menu is hidden for them.
  */
 private fun markWebUI(web: WebView, origin: String) {

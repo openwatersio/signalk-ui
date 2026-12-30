@@ -60,7 +60,7 @@ The design is in [navigation.md](specs/navigation.md). The web comes first, then
 | **3. Web: dashboards in the menu, built** | Each dashboard as a place, More on a phone, where Notifications keeps its tab, and adding, naming, ordering and removing them [while one is edited](specs/navigation.md#editing-the-dashboards). | Step 1, which makes room in a phone's bar |
 | **4. Web: folding the side menu, built** | A button at its head, a swipe on it, and a screen that remembers | |
 | **5. iOS and Android: Settings in place of Account, built** | The boat's row and page, Boats, and Appearance and Alerts under "This iPhone" or "This phone" | Step 1 |
-| **6. iOS and Android: the bar over an open app, built** | Back, the app's name and a menu with "Reload", the tabs under an open app on a phone, and one bar and one menu over a page of the web UI | Step 2 |
+| **6. iOS and Android: the bar over an open app, built** | Back, the app's name and a menu with the other places and "Reload", and one bar and one menu over a page of the web UI | Step 2 |
 | **7. iOS and Android: dashboards in the menu** | Each dashboard as a place, in the system's bar on iOS, and in a bar with a More of ours or a rail on Android, [edited where they show](specs/navigation.md#editing-the-dashboards) | Step 3, and [dashboards in the apps](native/PLAN.md#stages) |
 
 ### Parity

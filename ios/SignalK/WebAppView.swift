@@ -3,7 +3,7 @@ import SignalKServer
 import SwiftUI
 import WebKit
 
-/// An app from the boat, between a bar of ours and the main menu.
+/// An app from the boat, with the whole screen but for a bar of ours. The web UI's own pages keep the main menu.
 struct WebAppView: View {
     let app: WebApp
     @Environment(Session.self) private var session
@@ -11,6 +11,7 @@ struct WebAppView: View {
     @Environment(\.isNight) private var isNight
     @Environment(\.openURL) private var openURL
     @Environment(\.openApps) @Binding private var openApps: Set<UUID>
+    @Environment(\.place) @Binding private var place: Place
     @State private var page: WebAppPage
     @Environment(\.dismiss) private var dismiss
     /// What to do once someone agrees to lose what isn't saved.
@@ -37,7 +38,7 @@ struct WebAppView: View {
                     Button("Try again", action: reload).mainButton()
                 }
             } else {
-                WebPageView(page: page, onArrival: files.look).ignoresSafeArea(edges: .horizontal).reddenedAtNight(isNight)
+                WebPageView(page: page, onArrival: files.look).ignoresSafeArea(edges: app.isWebUI ? .horizontal : [.horizontal, .bottom]).reddenedAtNight(isNight)
                 if page.isLoading { ProgressView() }
             }
         }
@@ -49,6 +50,7 @@ struct WebAppView: View {
         }
         .navigationTitle(app.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(app.isWebUI ? .automatic : .hidden, for: .tabBar)
         // The system's own way back can't ask first.
         .navigationBarBackButtonHidden(page.isUnsaved)
         .toolbar {
@@ -62,6 +64,14 @@ struct WebAppView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
+                    if !app.isWebUI {
+                        // Back leads to the place it was opened from.
+                        ForEach(Place.allCases.filter { $0 != place }) { other in
+                            Button(other.title, systemImage: other.systemImage) { place = other }
+                                .badge(other == .notifications ? session.waitingCount : 0)
+                        }
+                        Divider()
+                    }
                     Button("Reload", systemImage: "arrow.clockwise", action: page.isUnsaved ? { leaving = reload } : reload)
                     if app.isWebUI {
                         Divider()
@@ -201,7 +211,7 @@ final class WebAppPage: NSObject {
     /// The name the server's own sign-in uses for its cookie.
     private static let cookie = "JAUTHENTICATION"
 
-    /// Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions 0.1.0 and 0.2.0
+    /// Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions up to 0.3.0
     /// don't know about that, so their menu is hidden for them.
     private static let webUIScript = """
         if (location.pathname.startsWith('\(WebApp.webUI)')) {

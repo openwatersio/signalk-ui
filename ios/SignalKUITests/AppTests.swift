@@ -178,6 +178,12 @@ final class AppTests: XCTestCase {
 
     @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
 
+    /// Goes there from an open web app, which has no tabs.
+    @MainActor private func leaveApp(to place: String) {
+        see(app.navigationBars.buttons["More"]).tap()
+        go(to: place)
+    }
+
     /// Opens the boat's page from Settings, whose first row it is.
     @MainActor private func openBoat() { see(app.collectionViews.buttons.firstMatch).tap() }
 
@@ -236,14 +242,16 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The tabs never came back")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
         picture("4 Web app", after: 6)
         app.navigationBars.buttons["More"].tap()
         see(app.buttons["Reload"])
+        for place in ["Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[place].firstMatch.isHittable, "\(place) isn’t in its menu") }
         XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
         picture("4a Its menu", after: 1)
         app.buttons["Reload"].tap()
         // It is still open after looking at something else.
-        go(to: "Data")
+        leaveApp(to: "Data")
         see(app.navigationBars["Data"])
         go(to: "Home")
         see(app.navigationBars["Freeboard-SK"])
@@ -770,7 +778,7 @@ final class AppTests: XCTestCase {
         signIn()
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.staticTexts["Asking"])
-        go(to: "Data")
+        leaveApp(to: "Data")
         see(app.navigationBars["Data"])
         try await Task.sleep(for: .seconds(2))
         XCTAssertTrue(way.signedIn("GET /probe") > 0, "The app never had its sign-in")
