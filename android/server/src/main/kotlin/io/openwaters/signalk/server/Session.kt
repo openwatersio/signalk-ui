@@ -745,6 +745,19 @@ class Session(
 
     private fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
 
+    /**
+     * Asks the boat one thing after another at the address in use, for what only a page keeps. It gives up when the address changes
+     * on the way, and goes on when whoever asked has left the page.
+     */
+    internal suspend fun <T> ask(what: suspend (ask: Ask) -> T): T = scope.async(line) {
+        val http = reachable()
+        val before = era
+        what { path, body, method ->
+            checkStill(before, http)
+            http.ask(path, body, method)
+        }
+    }.await()
+
     /** The server announces an answer a moment before it takes the request off its list. */
     private fun readRequestsSoon() {
         val url = state.value.url ?: return

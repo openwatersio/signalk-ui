@@ -21,14 +21,14 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | Address | Page | State |
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings, whose pages open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users and Devices are the app's own pages, and the rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Behind |
 | `settings/antennas` | Antennas | Behind |
-| `settings/users` | Users | Behind |
-| `settings/users/new` | A new user | Behind |
-| `settings/users/:id` | One user | Behind |
-| `settings/devices` | Devices | Behind |
-| `settings/devices/:id` | One device | Behind |
+| `settings/users` | Users | Done |
+| `settings/users/new` | A new user | Done. The form is a full screen with Close and Save, and a mistake shows under its field |
+| `settings/users/:id` | One user | Done. The form is a full screen with Close and Save, which closes once it is saved, and Remove user is the bar’s menu |
+| `settings/devices` | Devices | Done |
+| `settings/devices/:id` | One device | Done. The form is a full screen with Close and Save, which closes once it is saved, and Remove device is the bar’s menu |
 | `settings/security` | Security | Behind |
 | `settings/network` | Network | Behind |
 | `settings/features` | Features | Behind |

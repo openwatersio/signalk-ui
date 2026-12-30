@@ -324,6 +324,15 @@ These would help other clients the most:
 - **What would need to change:** refuse a request whose `description` isn't text.
 - **Status:** not reported upstream.
 
+## A device's name can't be taken away
+
+- **Where:** `src/tokensecurity.ts`, `updateDevice`. It changes the `description` only when the new one isn't empty.
+- **What happens:** an admin who empties a device's name and saves gets "Device updated", and the device keeps its name.
+- **Evidence:** 2.38.2's own code, and the same lines on its main branch.
+- **In this UI:** saving an empty name changes nothing, on the web and in the native apps. A device can be given another name, and never none.
+- **What would need to change:** take an empty `description` as no description.
+- **Status:** not reported upstream.
+
 ## Application data doesn't exist with security disabled
 
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is disabled, and answers every save with 405.

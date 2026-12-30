@@ -119,4 +119,9 @@ class NavigatorTest {
         restored.go(Place.DATA)
         assertEquals(Screen.Data("navigation.speedOverGround"), restored.current)
     }
+
+    @Test fun usersAndDevicesComeBackAsTheyWere() {
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678")))
+            assertEquals(screen, Screen.at(screen.address))
+    }
 }

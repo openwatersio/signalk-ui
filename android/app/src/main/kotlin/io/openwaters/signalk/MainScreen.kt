@@ -45,6 +45,8 @@ import androidx.navigation3.ui.NavDisplay
 import coil3.ImageLoader
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.BoatApp
+import io.openwaters.signalk.pages.AccessDevicePage
+import io.openwaters.signalk.pages.AccessDevicesPage
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlarmPage
 import io.openwaters.signalk.pages.AlertsPage
@@ -57,6 +59,7 @@ import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.Leaving
+import io.openwaters.signalk.pages.NewUserPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.RequestPage
@@ -65,6 +68,8 @@ import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.UnitsPage
+import io.openwaters.signalk.pages.UserPage
+import io.openwaters.signalk.pages.UsersPage
 import io.openwaters.signalk.pages.WhileClosed
 import io.openwaters.signalk.pages.picturesOf
 import io.openwaters.signalk.pages.webPlace
@@ -187,6 +192,8 @@ private fun Destination(
     onAppearance: (Appearance) -> Unit,
 ) {
     val back = navigator::back
+    // A change can be done after someone went somewhere else, and that page stays.
+    val leave = { if (navigator.current == screen) navigator.back() }
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     // Back leads to the place an app was opened from.
     val places: @Composable (() -> Unit) -> Unit = { close ->
@@ -233,5 +240,10 @@ private fun Destination(
         }.takeIf { screen.how == Joining.ADDED })
         Screen.Alerts -> AlertsPage(alerts, back)
         Screen.Units -> UnitsPage(session, back)
+        Screen.Users -> UsersPage(session, leave, navigator::open)
+        Screen.NewUser -> NewUserPage(session, leave, navigator::open)
+        is Screen.User -> UserPage(session, screen.id, leave, navigator::open)
+        Screen.AccessDevices -> AccessDevicesPage(session, leave, navigator::open)
+        is Screen.AccessDevice -> AccessDevicePage(session, screen.id, leave, navigator::open)
     }
 }

@@ -37,6 +37,14 @@ sealed class Screen(val address: String) {
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
     data object Units : Screen("units")
+    /** Who can sign in to the boat. */
+    data object Users : Screen("users")
+    data object NewUser : Screen("new-user")
+    /** One of them, by their user name. */
+    data class User(val id: String) : Screen("user $id")
+    /** What an admin gave access, which is not what a connection finds on the boat's network. */
+    data object AccessDevices : Screen("access-devices")
+    data class AccessDevice(val id: String) : Screen("access-device $id")
     /** Where the boat's settings are without the web UI. */
     data object StandardAdmin : Screen("admin")
     /** Signal K's documentation. */
@@ -52,7 +60,10 @@ sealed class Screen(val address: String) {
     val isApp get() = isWeb && this !is Web
 
     /** Whether the main menu makes room for it. */
-    val isFullScreen get() = isApp || this == AddServer || this == Join(Joining.ADDED)
+    val isFullScreen get() = isApp || this == AddServer || this == Join(Joining.ADDED) || isForm
+
+    /** Whether it has fields to save together, which the main menu would lose. */
+    private val isForm get() = this == NewUser || this is User || this is AccessDevice
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -61,9 +72,11 @@ sealed class Screen(val address: String) {
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
             "notice" -> Notice(address.substringAfter(' '))
+            "user" -> User(address.substringAfter(' '))
+            "access-device" -> AccessDevice(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, Users, NewUser, AccessDevices, StandardAdmin, Help).first { it.address == address }
         }
     }
 }
