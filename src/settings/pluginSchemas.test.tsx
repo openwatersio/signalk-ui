@@ -97,12 +97,11 @@ function unseen(fixture: Fixture, configuration: unknown) {
     const ui = (fixture.uiSchema?.[name] ?? {}) as UiSchema
     const options = (ui['ui:options'] ?? {}) as Record<string, unknown>
     if (ui['ui:widget'] === 'hidden' || property.type === 'null' || options.label === false) continue
-    // Names in the uiSchema win, and they aren't the ones looked for here.
-    if (ui['ui:enumNames'] || options.enumNames) continue
     const title = (ui['ui:title'] as string | undefined) ?? property.title ?? name
     if (typeof title === 'string' && title.trim() && !page.includes(title.trim())) missing.push(name)
     const at = Array.isArray(property.enum) ? property.enum.indexOf(value[name] as never) : -1
-    const label = at >= 0 ? property.enumNames?.[at] : undefined
+    // Names in the uiSchema win, and they aren't the ones looked for here.
+    const label = at >= 0 && !ui['ui:enumNames'] && !options.enumNames ? property.enumNames?.[at] : undefined
     if (label && String(label) !== String(value[name]) && !page.includes(String(label)))
       unnamed.push(`${name}: ${String(label)}`)
   }
@@ -176,9 +175,13 @@ it.each(cases)('%s', async (_, fixture, stored) => {
       result.threw = `on save: ${error instanceof Error ? error.message : String(error)}`
     }
     if (onSave.mock.calls.length) {
-      const saved = plain(onSave.mock.calls[0]![0])
-      Object.assign(result, differences(plain(stored.configuration ?? {}), saved), { saved })
-      result.nulls = nullsAdded(plain(stored.configuration ?? {}), saved)
+      try {
+        const saved = plain(onSave.mock.calls[0]![0])
+        Object.assign(result, differences(plain(stored.configuration ?? {}), saved), { saved })
+        result.nulls = nullsAdded(plain(stored.configuration ?? {}), saved)
+      } catch (error) {
+        result.threw = `comparing what was saved: ${error instanceof Error ? error.message : String(error)}`
+      }
     } else {
       result.refused = [...document.querySelectorAll('[role=alert]')].map(
         (alert) => `${alert.id}: ${alert.textContent}`

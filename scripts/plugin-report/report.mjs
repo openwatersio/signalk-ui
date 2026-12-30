@@ -23,6 +23,11 @@ function faults(result) {
   if (result.unsavedOnOpen) found.push('opens with something to save')
   if (result.removed?.length) found.push(`saving drops ${result.removed.join(', ')}`)
   if (result.changed?.length) found.push(`saving alters ${result.changed.join(', ')}`)
+  // Nothing stored is what a new plugin has, and it is a fault to refuse it where the schema asks for nothing.
+  if (result.refused && result.valid && NEW.includes(result.stored))
+    found.push(`refuses a new plugin's settings: ${result.refused.join('; ')}`)
+  // Saving did nothing and said nothing.
+  if (result.refused && !result.refused.length) found.push('not saved, with no reason shown')
   // The form adds a null only where the schema requires one, which is rare enough to look at each.
   if (result.nulls?.length) found.push(`saving adds null at ${result.nulls.join(', ')}`)
   return found
@@ -36,12 +41,15 @@ const hasSettings = (schema) =>
 /** The server's stand-in for a schema that the plugin failed to give. */
 const isStandIn = (schema) => /^Error loading plugin configuration schema/.test(schema?.properties?.error?.title ?? '')
 
-const SETS = ['never set up', 'empty', 'filled in', 'from an older version']
+const NEW = ['never set up', 'empty']
+const SETS = [...NEW, 'filled in', 'from an older version']
 
 function row(entry) {
   if (entry.status !== 'read') return { ...entry, result: entry.status, notes: [entry.why ?? ''] }
   const file = `${entry.name.replace(/^@/, '').replace('/', '__')}.json`
-  const schema = maybe(path.join('schemas', file))?.schema
+  const given = maybe(path.join('schemas', file))
+  if (!given) return { ...entry, result: 'not checked', notes: ['its schema was not written down'] }
+  const { schema } = given
   if (isStandIn(schema)) return { ...entry, result: 'not checked', notes: ['the plugin failed to give its schema'] }
   if (!hasSettings(schema)) return { ...entry, result: 'no settings', notes: [] }
   const made = maybe(path.join('cases', file))
@@ -50,6 +58,14 @@ function row(entry) {
   const cases = results.filter((result) => result.package === entry.name)
   const absent = SETS.filter((name) => !cases.some((result) => result.stored === name))
   if (absent.length) return { ...entry, result: 'not checked', notes: [`not run: ${absent.join(', ')}`] }
+  // A case that was cut off has neither.
+  const unfinished = cases.filter((result) => !result.threw && !result.refused && result.saved === undefined)
+  if (unfinished.length)
+    return {
+      ...entry,
+      result: 'not checked',
+      notes: [`cut off: ${unfinished.map((result) => result.stored).join(', ')}`]
+    }
   const notes = [...new Set(cases.flatMap((result) => faults(result).map((fault) => `${result.stored}: ${fault}`)))]
   if (notes.length) return { ...entry, result: 'wrong', notes }
   // A set the form refuses is never saved, so what saving would do to it goes unseen. The made-up settings can be ones

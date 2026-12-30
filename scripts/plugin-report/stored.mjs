@@ -215,7 +215,8 @@ try {
   const valid = (configuration) => validator.isValid(formSchema, configuration, formSchema)
   const add = (name, configuration) =>
     result.stored.push({ name, ...(configuration !== undefined && { configuration, valid: valid(configuration) }) })
-  add('never set up')
+  // A plugin never set up is opened with nothing, which is valid where an empty object is.
+  result.stored.push({ name: 'never set up', valid: valid({}) })
   add('empty', {})
   const filled = plain(fill(formSchema))
   add('filled in', filled)

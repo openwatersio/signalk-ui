@@ -7,8 +7,13 @@ on:
     paths:
       - scripts/plugin-report/**
       - src/settings/**
+      - src/components/**
+      - src/test/**
       - test/plugin-schemas/**
+      - package.json
       - package-lock.json
+      - vite.config.ts
+      - mise.toml
       - .github/workflows/plugin-report.yml
 
 permissions: {}
@@ -69,7 +74,7 @@ jobs:
           PLUGIN_SCHEMAS_DIR: ${{ runner.temp }}/plugins/cases
           PLUGIN_SCHEMAS_OUT: ${{ runner.temp }}/plugins/results.json
 
-      # Runs after a failure too, and says what wasn't checked.
+      # Runs when the form's test failed too, and says what wasn't checked. Without the schemas there is nothing to report.
       - name: Report
         if: always()
         shell: bash

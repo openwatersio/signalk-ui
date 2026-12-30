@@ -26,13 +26,13 @@ Nothing else was found:
 
 The survey read each schema from source. [The plugin report](../../scripts/plugin-report/README.md) gets them the sure way: it loads the same 100 plugins, at the same versions, in a Signal K server on a CI runner and asks the server for each schema.
 
-In [its first run](https://github.com/openwatersio/signalk-ui/actions/runs/52860988824), on 2026-12-30:
+In [a run on 2026-12-30](RUNURL):
 
 - All 100 installed and loaded without their install scripts.
 - The same 15 have no settings.
-- The form got none of the other 85 wrong. For 78 every set of settings was opened and saved. For 7 the made-up settings from an older version lack something the schema requires, so the form rightly refused them and what saving does to them wasn't seen.
+- The form got none of the other 85 wrong. For 78 every set of settings was opened, and the filled-in and older ones were saved. For 7 the made-up settings from an older version lack something the schema requires, so the form rightly refused them and what saving does to them wasn't seen.
 
-Two things were checked by hand against that run and are not part of the workflow:
+Two things were checked by hand against the schemas of that day and are not part of the workflow:
 
 - **The schemas the survey read.** Of the 85, 73 are exactly what the server gives. The 12 that differ have text or choices that are set as the plugin runs, and @meri-imperiumi/signalk-reticulum has 25 settings where the survey could read 14.
 - **Whether the report sees faults.** Run over the same schemas on the form as it was before the fixes, it finds 15 plugins wrong, where the survey found 23. The report looks for a chosen item's name only at the top of a form, so it misses the 8 whose unnamed menus are in a list or a group.
