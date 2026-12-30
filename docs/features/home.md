@@ -6,13 +6,13 @@ This page covers what Home does today. The [spec](../specs/home.md) has the desi
 
 ## Apps and widgets
 
-Apps and widgets share one grid, headed by the boat's name and what it is doing. A Home nobody has changed starts with speed, course, wind and depth, for a boat that reports them, followed by every installed app. An app opens inside the UI, with the main menu still in reach.
+Apps and widgets share one grid, headed by the boat's name and what it is doing. A Home nobody has changed starts with speed, course, wind and depth, for a boat that reports them, followed by every installed app. An app opens inside the UI, with every other place still in reach.
 
 <img src="../screenshots/home.png" alt="Home in dark colors, with widgets for an engine, a battery, solar, tanks, speed, wind, depth and course, beside two apps" width="800">
 
 <img src="../screenshots/app.png" alt="Freeboard-SK open under a bar with Back, its name and the More menu" width="800">
 
-The bar over an open app has Back, the app's name, and a menu with Reload and Open in new tab.
+The bar over an open app has Back, the app's name, and a menu with Reload and Open in new tab. On a phone the app has the rest of the screen, and that menu also leads to Data, Plugins, Notifications and Settings.
 
 To change it, hold an app or a widget, or choose Edit from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make widgets and panes larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 

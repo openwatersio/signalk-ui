@@ -29,7 +29,7 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
   - Anything else shows only when it's new, and leaves after a few seconds.
   - Several at once share a toast. A page that already says the same shows none.
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
-- **Notifications in the main menu** leads to the list, from every page and from an open app. It counts what is waiting and takes the color of the most urgent.
+- **Notifications in the main menu** leads to the list from every page. On a phone, an open app has it in its More menu. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. Touching the mark on a level opens the notification. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
 

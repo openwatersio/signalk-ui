@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import type { RouteObject } from 'react-router'
 import { TITLES } from '../../test/titles'

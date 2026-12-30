@@ -34,6 +34,10 @@ enum BackgroundTime {
     private static var ending: (() -> Void)?
 
     static func begin(_ atEnd: @escaping () -> Void) {
+        #if DEBUG
+        // The system doesn't end it while a UI test runs the app.
+        if CommandLine.arguments.contains("-noBackgroundTime") { return atEnd() }
+        #endif
         guard task == .invalid else { return }
         ending = atEnd
         task = UIApplication.shared.beginBackgroundTask { finish() }
