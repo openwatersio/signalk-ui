@@ -150,7 +150,7 @@ The server is already moving in this direction for another reason. [#2551](https
 | Security options | Mostly | Enabling and disabling security are actions with a password, not settings |
 | Users and devices | Each one's form | They are lists of accounts with rules, such as keeping one admin |
 | Connections | Each type's form | Discovery, status, serial ports found on the computer, and access to another server |
-| Source priority, antennas, unit presets | The stored data | Ordering against live sources, a drawing of the boat, and a table of units |
+| Source priority, antennas, unit presets | The stored data | Ordering against live sources, sources that come from live data, and a table of units |
 
 A settings schema would also need one thing plugins don't: whether a change waits for a restart. The server doesn't say so today, and this UI [keeps its own list](../server-issues.md#nothing-says-that-saved-settings-wait-for-a-restart). A keyword on the property would fix that for every client.
 

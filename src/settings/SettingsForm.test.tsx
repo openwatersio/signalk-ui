@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
-import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
+import { timeouts, timeoutsSchema } from './data'
 import { startingConfiguration } from './defaults'
 import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
@@ -367,10 +367,10 @@ it('doesn’t name an item after a password', async () => {
 })
 
 it('leaves the default timeout to Signal K when it has none set', async () => {
-  const { onSave, user } = show(timeoutsSchema, timeoutsToForm({ options: {} }))
+  const { onSave, user } = show(timeoutsSchema, timeouts.toForm({ options: {} }))
   await user.click(screen.getByRole('switch', { name: /Clear values/ }))
   await user.click(save())
-  const { staleness } = timeoutsToServer(onSave.mock.lastCall![0])
+  const { staleness } = timeouts.toServer(onSave.mock.lastCall![0], { options: {} })
   expect(staleness).toMatchObject({ enforceDataTimeouts: true })
   expect(staleness?.defaultTimeout).toBeUndefined()
 })

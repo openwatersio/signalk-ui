@@ -4,18 +4,16 @@ import { boatSchema, toForm, toServer } from './boat'
 
 describe('the boat form', () => {
   it('shows numbers as numbers, and nothing for what is not set', () => {
-    expect(toForm({ name: 'Wren', length: '12.5', beam: '', aisShipType: '36', mmsi: '' })).toMatchObject({
+    expect(toForm({ name: 'Wren', length: '12.5', beam: '', aisShipType: '36', mmsi: '' })).toEqual({
       name: 'Wren',
       length: 12.5,
-      beam: undefined,
-      aisShipType: 36,
-      mmsi: undefined
+      aisShipType: 36
     })
   })
 
   it('sends everything back, including what the form does not show', () => {
     const vessel = { name: 'Wren', uuid: 'urn:mrn:signalk:uuid:1', gpsFromBow: 2, gpsFromCenter: null, length: 12 }
-    expect(toServer(toForm(vessel))).toEqual(vessel)
+    expect(toServer(toForm(vessel), vessel)).toEqual(vessel)
   })
 
   it('leaves out empty numbers, which the server would save as zero', () => {

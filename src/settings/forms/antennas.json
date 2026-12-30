@@ -1,0 +1,82 @@
+{
+  "address": "/settings/antennas",
+  "title": "GPS antennas",
+  "load": "/signalk/v2/api/vessels/self/sensors/gnss",
+  "save": {
+    "method": "PUT",
+    "to": "/signalk/v2/api/vessels/self/sensors/gnss"
+  },
+  "convert": "antennas",
+  "errors": {
+    "required": {
+      "source": "Choose a source"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "correction": {
+        "type": "string",
+        "title": "Reported position",
+        "description": "Chart plotters and AIS expect the middle of the boat. This needs the length and beam.",
+        "default": "off",
+        "oneOf": [
+          {
+            "const": "off",
+            "title": "Position of the antenna"
+          },
+          {
+            "const": "replace",
+            "title": "Position of the middle of the boat"
+          },
+          {
+            "const": "both",
+            "title": "Both, as separate sources"
+          }
+        ]
+      },
+      "antennas": {
+        "type": "array",
+        "title": "Antennas",
+        "items": {
+          "type": "object",
+          "title": "Antenna",
+          "required": ["source"],
+          "properties": {
+            "source": {
+              "type": "string",
+              "title": "Source",
+              "x-choices": "positionSources"
+            },
+            "fromBow": {
+              "type": "number",
+              "title": "From the bow (m)",
+              "minimum": 0
+            },
+            "side": {
+              "type": "string",
+              "title": "Side",
+              "default": "starboard",
+              "oneOf": [
+                {
+                  "const": "port",
+                  "title": "Port"
+                },
+                {
+                  "const": "starboard",
+                  "title": "Starboard"
+                }
+              ]
+            },
+            "fromCenter": {
+              "type": "number",
+              "title": "From the centerline (m)",
+              "minimum": 0,
+              "description": "How far to the side. Zero when it is on the centerline."
+            }
+          }
+        }
+      }
+    }
+  }
+}

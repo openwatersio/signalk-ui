@@ -1,5 +1,7 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Device, Permission, SecurityConfig, User } from '@/server/types'
+import { asFile, restartFor, schemaFor, toForm, toServer } from './binding'
+import securityFile from './forms/security.json'
 import { explain } from './schema'
 
 export const PERMISSIONS: { value: Permission; title: string; line: string }[] = [
@@ -24,16 +26,6 @@ export const EXPIRATIONS = [
   { const: '30d', title: 'After 30 days' },
   { const: '1y', title: 'After a year' }
 ]
-
-/**
- * Said in full, so the chosen one makes sense without its label. Any other value the server already has stays a choice,
- * so saving doesn't change it.
- */
-const expirations = (current?: string) =>
-  (current && !EXPIRATIONS.some((e) => e.const === current)
-    ? [...EXPIRATIONS, { const: current, title: `After ${current}` }]
-    : EXPIRATIONS
-  ).map((e) => ({ ...e, title: e.const === 'NEVER' ? 'Never expires' : `Expires ${e.title.toLowerCase()}` }))
 
 /* Users */
 
@@ -105,52 +97,15 @@ export function accessUntil(tokenExpiry?: number, now = Date.now()) {
 
 /* Security settings */
 
-export const securitySchema = (config: SecurityConfig): RJSFSchema => ({
-  type: 'object',
-  properties: {
-    allow_readonly: {
-      type: 'boolean',
-      title: 'Allow anyone to view data',
-      description: 'Without signing in. They can’t change anything.'
-    },
-    expiration: {
-      type: 'string',
-      title: 'Session expiration',
-      description: 'How long people stay signed in. A device’s own expiration is set when its request is approved.',
-      default: 'NEVER',
-      oneOf: expirations(config.expiration)
-    },
-    allowNewUserRegistration: {
-      type: 'boolean',
-      title: 'Allow people to request accounts',
-      description: 'Their requests show up in Notifications for an admin to answer.'
-    },
-    allowDeviceAccessRequests: {
-      type: 'boolean',
-      title: 'Allow devices to request access',
-      description: 'Such as a display or phone app. Requests show up in Notifications.'
-    },
-    allowedCorsOrigins: {
-      type: 'string',
-      title: 'Allowed websites',
-      description:
-        'Other sites that may use Signal K, separated by commas, such as https://example.com. Takes effect after a restart.'
-    }
-  }
-})
+const file = asFile(securityFile)
 
-const SHOWN = [
-  'allow_readonly',
-  'expiration',
-  'allowNewUserRegistration',
-  'allowDeviceAccessRequests',
-  'allowedCorsOrigins'
-]
-export const securityToForm = (config: SecurityConfig) =>
-  Object.fromEntries(SHOWN.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]))
+export const securitySchema = (config: SecurityConfig): RJSFSchema => schemaFor(file, config)
+
+export const securityToForm = (config: SecurityConfig) => toForm(file, config)
 
 /** The form only shows some of the settings. The server drops anything it isn't sent, so the rest go back as they were. */
-export const securityToServer = (config: SecurityConfig, form: Record<string, unknown>): SecurityConfig => {
-  const { immutableConfig: _, devices: _d, ...kept } = config
-  return { ...kept, ...form }
-}
+export const securityToServer = (config: SecurityConfig, form: Record<string, unknown>) =>
+  toServer(file, config, form) as SecurityConfig
+
+/** The name a restart is asked for under, when what was saved waits for one. */
+export const securityRestart = (config: SecurityConfig, form: Record<string, unknown>) => restartFor(file, config, form)

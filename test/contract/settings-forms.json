@@ -1,0 +1,912 @@
+{
+  "about": "A page of settings as a file, in src/settings/forms. Each case names the `form` and has the server’s answer, `loaded`. `shows` has the settings the form then has, in order, each by where its value is in the form, with a dot between a group and its setting. A setting that only shows after a choice isn’t among them. `values` has what the form starts with, before defaults. Each of `saves` has the form as someone left it, the `body` that is sent, and `restart`: the name a restart is then asked for under, or null. Where the file has a question to ask first, `asks` is its title, or null when nothing is asked, and `losses` names the settings it is about.",
+  "cases": [
+    {
+      "name": "network, unchanged and with a new port",
+      "form": "network",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24,
+        "runFromSystemd": false,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        }
+      },
+      "shows": ["port", "ssl", "sslport", "mdns", "advanced.wsCompression", "advanced.trustProxy"],
+      "values": {
+        "port": 3000,
+        "ssl": false,
+        "sslport": 3443,
+        "mdns": true,
+        "advanced": {
+          "wsCompression": false
+        }
+      },
+      "saves": [
+        {
+          "form": {
+            "port": 3000,
+            "ssl": false,
+            "sslport": 3443,
+            "mdns": true,
+            "advanced": {
+              "wsCompression": false
+            }
+          },
+          "body": {
+            "options": {
+              "ssl": false,
+              "mdns": true,
+              "wsCompression": false
+            },
+            "port": 3000,
+            "sslport": 3443
+          },
+          "restart": "Network settings"
+        },
+        {
+          "form": {
+            "port": 8080,
+            "ssl": true,
+            "sslport": 3443,
+            "mdns": true,
+            "advanced": {
+              "wsCompression": false,
+              "trustProxy": true
+            }
+          },
+          "body": {
+            "options": {
+              "ssl": true,
+              "mdns": true,
+              "wsCompression": false,
+              "trustProxy": true
+            },
+            "port": 8080,
+            "sslport": 3443
+          },
+          "restart": "Network settings"
+        },
+        {
+          "form": {
+            "port": 3000,
+            "ssl": false,
+            "mdns": true,
+            "advanced": {
+              "wsCompression": false
+            }
+          },
+          "body": {
+            "options": {
+              "ssl": false,
+              "mdns": true,
+              "wsCompression": false
+            },
+            "port": 3000
+          },
+          "restart": "Network settings"
+        }
+      ]
+    },
+    {
+      "name": "network under a service manager, which sets the ports",
+      "form": "network",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24,
+        "runFromSystemd": true,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        }
+      },
+      "shows": ["mdns", "advanced.wsCompression", "advanced.trustProxy"],
+      "values": {
+        "mdns": true,
+        "advanced": {
+          "wsCompression": false
+        }
+      },
+      "saves": [
+        {
+          "form": {
+            "mdns": true,
+            "advanced": {
+              "wsCompression": false
+            }
+          },
+          "body": {
+            "options": {
+              "mdns": true,
+              "wsCompression": false
+            }
+          },
+          "restart": "Network settings"
+        },
+        {
+          "form": {
+            "mdns": false,
+            "advanced": {
+              "wsCompression": false
+            }
+          },
+          "body": {
+            "options": {
+              "mdns": false,
+              "wsCompression": false
+            }
+          },
+          "restart": "Network settings"
+        }
+      ]
+    },
+    {
+      "name": "network with the proxies to trust listed, which a switch would overwrite",
+      "form": "network",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000,
+          "trustProxy": ["10.0.0.1"]
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24,
+        "runFromSystemd": false,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        }
+      },
+      "shows": ["port", "ssl", "sslport", "mdns", "advanced.wsCompression"],
+      "values": {
+        "port": 3000,
+        "ssl": false,
+        "sslport": 3443,
+        "mdns": true,
+        "advanced": {
+          "wsCompression": false
+        }
+      },
+      "saves": [
+        {
+          "form": {
+            "port": 3000,
+            "ssl": false,
+            "sslport": 3443,
+            "mdns": true,
+            "advanced": {
+              "wsCompression": false
+            }
+          },
+          "body": {
+            "options": {
+              "ssl": false,
+              "mdns": true,
+              "wsCompression": false
+            },
+            "port": 3000,
+            "sslport": 3443
+          },
+          "restart": "Network settings"
+        }
+      ]
+    },
+    {
+      "name": "timeouts, with a setting of the server’s that the form doesn’t have",
+      "form": "timeouts",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24,
+        "runFromSystemd": false,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        }
+      },
+      "shows": ["enforceDataTimeouts", "useDefaultTimeouts", "defaultTimeout", "otherBoats.pruneContextsMinutes"],
+      "values": {
+        "enforceDataTimeouts": true,
+        "defaultTimeout": 45,
+        "otherBoats": {
+          "pruneContextsMinutes": 60
+        }
+      },
+      "saves": [
+        {
+          "form": {
+            "enforceDataTimeouts": true,
+            "defaultTimeout": 45,
+            "otherBoats": {
+              "pruneContextsMinutes": 60
+            }
+          },
+          "body": {
+            "options": {},
+            "staleness": {
+              "enforceDataTimeouts": true,
+              "defaultTimeout": 45,
+              "later": "kept"
+            },
+            "pruneContextsMinutes": 60
+          },
+          "restart": "Data timeouts"
+        },
+        {
+          "form": {
+            "enforceDataTimeouts": true,
+            "otherBoats": {
+              "pruneContextsMinutes": 90
+            },
+            "useDefaultTimeouts": true
+          },
+          "body": {
+            "options": {},
+            "staleness": {
+              "enforceDataTimeouts": true,
+              "later": "kept",
+              "useDefaultTimeouts": true
+            },
+            "pruneContextsMinutes": 90
+          },
+          "restart": "Data timeouts"
+        }
+      ]
+    },
+    {
+      "name": "timeouts on a server with none set",
+      "form": "timeouts",
+      "loaded": {
+        "options": {}
+      },
+      "shows": ["enforceDataTimeouts", "useDefaultTimeouts", "defaultTimeout", "otherBoats.pruneContextsMinutes"],
+      "values": {},
+      "saves": [
+        {
+          "form": {},
+          "body": {
+            "options": {},
+            "staleness": {}
+          },
+          "restart": "Data timeouts"
+        },
+        {
+          "form": {
+            "enforceDataTimeouts": true
+          },
+          "body": {
+            "options": {},
+            "staleness": {
+              "enforceDataTimeouts": true
+            }
+          },
+          "restart": "Data timeouts"
+        }
+      ]
+    },
+    {
+      "name": "data logs that delete old files",
+      "form": "data-logs",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24,
+        "runFromSystemd": false,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        }
+      },
+      "shows": ["enablePluginLogging", "loggingDirectory", "keepMostRecentLogsOnly"],
+      "values": {
+        "enablePluginLogging": true,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24
+      },
+      "saves": [
+        {
+          "form": {
+            "enablePluginLogging": true,
+            "keepMostRecentLogsOnly": true,
+            "logCountToKeep": 24
+          },
+          "body": {
+            "options": {
+              "enablePluginLogging": true
+            },
+            "loggingDirectory": "",
+            "keepMostRecentLogsOnly": true,
+            "logCountToKeep": 24
+          },
+          "restart": "Data log settings"
+        },
+        {
+          "form": {
+            "enablePluginLogging": true,
+            "keepMostRecentLogsOnly": true,
+            "logCountToKeep": 48,
+            "loggingDirectory": "/var/log/signalk"
+          },
+          "body": {
+            "options": {
+              "enablePluginLogging": true
+            },
+            "loggingDirectory": "/var/log/signalk",
+            "keepMostRecentLogsOnly": true,
+            "logCountToKeep": 48
+          },
+          "restart": "Data log settings"
+        }
+      ]
+    },
+    {
+      "name": "data logs that keep every file, where the form has dropped how many to keep",
+      "form": "data-logs",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": false,
+        "logCountToKeep": 24,
+        "runFromSystemd": false,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        },
+        "loggingDirectory": "/logs"
+      },
+      "shows": ["enablePluginLogging", "loggingDirectory", "keepMostRecentLogsOnly"],
+      "values": {
+        "enablePluginLogging": true,
+        "loggingDirectory": "/logs",
+        "keepMostRecentLogsOnly": false,
+        "logCountToKeep": 24
+      },
+      "saves": [
+        {
+          "form": {
+            "enablePluginLogging": true,
+            "loggingDirectory": "/logs",
+            "keepMostRecentLogsOnly": false
+          },
+          "body": {
+            "options": {
+              "enablePluginLogging": true
+            },
+            "loggingDirectory": "/logs",
+            "keepMostRecentLogsOnly": false
+          },
+          "restart": "Data log settings"
+        },
+        {
+          "form": {
+            "enablePluginLogging": true,
+            "keepMostRecentLogsOnly": false
+          },
+          "body": {
+            "options": {
+              "enablePluginLogging": true
+            },
+            "loggingDirectory": "",
+            "keepMostRecentLogsOnly": false
+          },
+          "restart": "Data log settings"
+        }
+      ]
+    },
+    {
+      "name": "features, with one this UI doesn’t know",
+      "form": "features",
+      "loaded": {
+        "interfaces": {
+          "rest": true,
+          "plugins": true,
+          "webapps": true,
+          "playground": false,
+          "my-part": true
+        },
+        "options": {
+          "mdns": true,
+          "wsCompression": false,
+          "accessLogging": true,
+          "enablePluginLogging": true,
+          "ssl": false,
+          "wsPingInterval": 30000
+        },
+        "port": 3000,
+        "sslport": 3443,
+        "pruneContextsMinutes": 60,
+        "keepMostRecentLogsOnly": true,
+        "logCountToKeep": 24,
+        "runFromSystemd": false,
+        "courseApi": {
+          "apiOnly": false
+        },
+        "staleness": {
+          "enforceDataTimeouts": true,
+          "defaultTimeout": 45,
+          "later": "kept"
+        }
+      },
+      "shows": ["sharing.rest", "plugins.plugins", "plugins.webapps", "tools.playground", "tools.my-part"],
+      "values": {
+        "sharing": {
+          "rest": true
+        },
+        "plugins": {
+          "plugins": true,
+          "webapps": true
+        },
+        "tools": {
+          "playground": false,
+          "my-part": true
+        }
+      },
+      "saves": [
+        {
+          "form": {
+            "sharing": {
+              "rest": true
+            },
+            "plugins": {
+              "plugins": true,
+              "webapps": true
+            },
+            "tools": {
+              "playground": false,
+              "my-part": true
+            }
+          },
+          "body": {
+            "options": {},
+            "interfaces": {
+              "rest": true,
+              "plugins": true,
+              "webapps": true,
+              "playground": false,
+              "my-part": true
+            }
+          },
+          "restart": "Server features",
+          "asks": null,
+          "losses": []
+        },
+        {
+          "form": {
+            "sharing": {
+              "rest": false
+            },
+            "plugins": {
+              "plugins": true,
+              "webapps": true
+            },
+            "tools": {
+              "playground": false,
+              "my-part": true
+            }
+          },
+          "body": {
+            "options": {},
+            "interfaces": {
+              "rest": false,
+              "plugins": true,
+              "webapps": true,
+              "playground": false,
+              "my-part": true
+            }
+          },
+          "restart": "Server features",
+          "asks": "Disable Data over HTTP?",
+          "losses": ["Data over HTTP"]
+        },
+        {
+          "form": {
+            "sharing": {
+              "rest": true
+            },
+            "plugins": {
+              "plugins": false,
+              "webapps": false
+            },
+            "tools": {
+              "playground": true,
+              "my-part": false
+            }
+          },
+          "body": {
+            "options": {},
+            "interfaces": {
+              "rest": true,
+              "plugins": false,
+              "webapps": false,
+              "playground": true,
+              "my-part": false
+            }
+          },
+          "restart": "Server features",
+          "asks": "Disable 2 features?",
+          "losses": ["Plugins", "Web apps"]
+        }
+      ]
+    },
+    {
+      "name": "features on a server that reports none",
+      "form": "features",
+      "loaded": {
+        "options": {}
+      },
+      "shows": [],
+      "values": {},
+      "saves": [
+        {
+          "form": {},
+          "body": {
+            "options": {},
+            "interfaces": {}
+          },
+          "restart": "Server features",
+          "asks": null,
+          "losses": []
+        }
+      ]
+    },
+    {
+      "name": "security, with settings the form doesn’t show",
+      "form": "security",
+      "loaded": {
+        "allow_readonly": false,
+        "expiration": "NEVER",
+        "allowedCorsOrigins": "",
+        "acls": [
+          {
+            "context": "vessels.self",
+            "resources": []
+          }
+        ],
+        "oidc": {
+          "enabled": false
+        },
+        "devices": [
+          {
+            "clientId": "x"
+          }
+        ],
+        "immutableConfig": false
+      },
+      "shows": [
+        "allow_readonly",
+        "expiration",
+        "allowNewUserRegistration",
+        "allowDeviceAccessRequests",
+        "allowedCorsOrigins"
+      ],
+      "values": {
+        "allow_readonly": false,
+        "expiration": "NEVER"
+      },
+      "saves": [
+        {
+          "form": {
+            "allow_readonly": false,
+            "expiration": "NEVER"
+          },
+          "body": {
+            "allow_readonly": false,
+            "expiration": "NEVER",
+            "allowedCorsOrigins": "",
+            "acls": [
+              {
+                "context": "vessels.self",
+                "resources": []
+              }
+            ],
+            "oidc": {
+              "enabled": false
+            }
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "allow_readonly": true,
+            "expiration": "7d"
+          },
+          "body": {
+            "allow_readonly": true,
+            "expiration": "7d",
+            "allowedCorsOrigins": "",
+            "acls": [
+              {
+                "context": "vessels.self",
+                "resources": []
+              }
+            ],
+            "oidc": {
+              "enabled": false
+            }
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "allow_readonly": false,
+            "expiration": "NEVER",
+            "allowedCorsOrigins": "https://example.com"
+          },
+          "body": {
+            "allow_readonly": false,
+            "expiration": "NEVER",
+            "allowedCorsOrigins": "https://example.com",
+            "acls": [
+              {
+                "context": "vessels.self",
+                "resources": []
+              }
+            ],
+            "oidc": {
+              "enabled": false
+            }
+          },
+          "restart": "Security"
+        }
+      ]
+    },
+    {
+      "name": "security with an expiration that isn’t one of the choices",
+      "form": "security",
+      "loaded": {
+        "expiration": "12h",
+        "allowedCorsOrigins": "https://a.example"
+      },
+      "shows": [
+        "allow_readonly",
+        "expiration",
+        "allowNewUserRegistration",
+        "allowDeviceAccessRequests",
+        "allowedCorsOrigins"
+      ],
+      "values": {
+        "expiration": "12h",
+        "allowedCorsOrigins": "https://a.example"
+      },
+      "saves": [
+        {
+          "form": {
+            "expiration": "12h",
+            "allowedCorsOrigins": "https://a.example"
+          },
+          "body": {
+            "expiration": "12h",
+            "allowedCorsOrigins": "https://a.example"
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "expiration": "12h"
+          },
+          "body": {
+            "expiration": "12h"
+          },
+          "restart": "Security"
+        }
+      ]
+    },
+    {
+      "name": "a boat, with what the form doesn’t show",
+      "form": "boat",
+      "loaded": {
+        "name": "Wren",
+        "uuid": "urn:mrn:signalk:uuid:1",
+        "gpsFromBow": 2,
+        "gpsFromCenter": null,
+        "length": 12
+      },
+      "shows": ["name", "mmsi", "callsignVhf", "aisShipType", "hullType", "length", "beam", "draft", "height"],
+      "values": {
+        "name": "Wren",
+        "length": 12
+      },
+      "saves": [
+        {
+          "form": {
+            "name": "Wren",
+            "length": 12
+          },
+          "body": {
+            "name": "Wren",
+            "uuid": "urn:mrn:signalk:uuid:1",
+            "gpsFromBow": 2,
+            "gpsFromCenter": null,
+            "length": 12
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "length": 12,
+            "beam": 3.9,
+            "mmsi": "123456789"
+          },
+          "body": {
+            "uuid": "urn:mrn:signalk:uuid:1",
+            "gpsFromBow": 2,
+            "gpsFromCenter": null,
+            "length": 12,
+            "mmsi": "123456789",
+            "beam": 3.9
+          },
+          "restart": null
+        }
+      ]
+    },
+    {
+      "name": "a boat whose sizes the server keeps as text, some of it empty",
+      "form": "boat",
+      "loaded": {
+        "name": "Wren",
+        "mmsi": "",
+        "length": "12.5",
+        "beam": "",
+        "aisShipType": "36",
+        "draft": null
+      },
+      "shows": ["name", "mmsi", "callsignVhf", "aisShipType", "hullType", "length", "beam", "draft", "height"],
+      "values": {
+        "name": "Wren",
+        "aisShipType": 36,
+        "length": 12.5
+      },
+      "saves": [
+        {
+          "form": {
+            "name": "Wren",
+            "aisShipType": 36,
+            "length": 12.5
+          },
+          "body": {
+            "name": "Wren",
+            "length": 12.5,
+            "aisShipType": 36
+          },
+          "restart": null
+        },
+        {
+          "form": {
+            "name": "Wren",
+            "aisShipType": 36
+          },
+          "body": {
+            "name": "Wren",
+            "aisShipType": 36
+          },
+          "restart": null
+        }
+      ]
+    }
+  ]
+}

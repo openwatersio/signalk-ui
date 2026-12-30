@@ -18,21 +18,19 @@ interface Question {
 
 interface ServerSettingsFormProps {
   form: ServerForm
-  /** Names the settings in the restart bar, such as "Network settings". */
-  name: string
   /** Something to confirm before saving. */
   ask?: (settings: ServerSettings, form: Record<string, unknown>) => Question | undefined
 }
 
 /** A page's part of the server's settings. They take effect when Signal K restarts. */
-export function ServerSettingsForm({ form, name, ask }: ServerSettingsFormProps) {
+export function ServerSettingsForm({ form, ask }: ServerSettingsFormProps) {
   const settings = useQuery(queries.serverSettings)
   const save = useSaveServerSettings()
   const [asking, setAsking] = useState<Question & { form: Record<string, unknown> }>()
   // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
-  const send = (values: Record<string, unknown>) =>
-    void save.mutateAsync(form.toServer(values)).then(
-      () => needsRestartFor(name),
+  const send = (values: Record<string, unknown>, current: ServerSettings) =>
+    void save.mutateAsync(form.toServer(values, current)).then(
+      () => needsRestartFor(form.file.restart!),
       (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
     )
   return (
@@ -46,7 +44,7 @@ export function ServerSettingsForm({ form, name, ask }: ServerSettingsFormProps)
             isFirstTime={false}
             onSave={(values) => {
               const question = ask?.(current, values)
-              if (!question) return send(values)
+              if (!question) return send(values, current)
               setAsking({ ...question, form: values })
               return false
             }}
@@ -57,7 +55,7 @@ export function ServerSettingsForm({ form, name, ask }: ServerSettingsFormProps)
               title={asking.title}
               action={asking.action}
               destructive
-              onConfirm={() => send(asking.form)}
+              onConfirm={() => send(asking.form, current)}
               onClose={() => setAsking(undefined)}
             >
               {asking.body}

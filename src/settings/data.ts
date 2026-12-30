@@ -1,44 +1,22 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import { pathName } from '@/lib/names'
 import type { Priorities, ServerSettings, SourceGroup } from '@/server/types'
+import { asFile, schemaFor, toForm, toServer } from './binding'
+import timeoutsFile from './forms/timeouts.json'
 
 /* Data timeouts */
 
-export const timeoutsSchema: RJSFSchema = {
-  type: 'object',
-  properties: {
-    enforceDataTimeouts: {
-      type: 'boolean',
-      title: 'Clear values that stop arriving',
-      description: 'So a lost instrument shows as missing, rather than its last reading.'
-    },
-    useDefaultTimeouts: {
-      type: 'boolean',
-      title: 'Time out everything',
-      description: 'Including values that don’t have a timeout of their own.',
-      default: true
-    },
-    defaultTimeout: {
-      type: 'number',
-      title: 'Timeout (seconds)',
-      description: 'For values without one of their own. Leave it empty for Signal K’s default.',
-      minimum: 0,
-      maximum: 86400
-    },
-    otherBoats: {
-      type: 'object',
-      title: 'Other vessels',
-      properties: {
-        pruneContextsMinutes: {
-          type: 'integer',
-          title: 'Timeout (minutes)',
-          description: 'Clears vessels that haven’t been heard from for this long.',
-          minimum: 1
-        }
-      }
-    }
-  }
+const file = asFile(timeoutsFile)
+
+export const timeouts = {
+  file,
+  schema: () => timeoutsSchema,
+  toForm: (settings: ServerSettings) => toForm(file, settings),
+  toServer: (form: Record<string, unknown>, settings: ServerSettings): Partial<ServerSettings> =>
+    toServer(file, settings, form)
 }
+
+export const timeoutsSchema: RJSFSchema = schemaFor(file, {})
 
 /**
  * What happens to a value without a timeout of its own. Nothing times out until the server is told to clear values. With
@@ -51,18 +29,6 @@ export function describeDefaultTimeout(settings: ServerSettings | undefined) {
   if (never) return 'Default (never times out)'
   return defaultTimeout === undefined ? 'Default' : `Default (times out after ${defaultTimeout} s)`
 }
-
-export const timeoutsToForm = ({ staleness, pruneContextsMinutes }: ServerSettings) => ({
-  ...staleness,
-  otherBoats: { pruneContextsMinutes }
-})
-
-/** Saving server settings needs `options`; an empty one changes none of them. */
-export const timeoutsToServer = ({ otherBoats, ...staleness }: Record<string, unknown>): Partial<ServerSettings> => ({
-  options: {},
-  staleness,
-  ...(otherBoats as Pick<ServerSettings, 'pruneContextsMinutes'>)
-})
 
 /* Source priority */
 
