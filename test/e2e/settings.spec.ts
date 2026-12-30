@@ -521,7 +521,10 @@ test('finds a setting from the Settings page, and goes to it', async ({ page }) 
   await expect(page.getByRole('switch', { name: 'Playground' })).not.toBeInViewport()
   await page.getByRole('button', { name: 'Back' }).click()
   await search.fill('submarine pizza')
-  await expect(page.getByRole('link', { name: 'Search plugins' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Search all plugins' })).toHaveAttribute(
+    'href',
+    '#/plugins/add?q=submarine%20pizza'
+  )
   await search.fill('units')
   await page.getByRole('link', { name: /^Preferred units/ }).click()
   await expect(page.getByRole('combobox', { name: 'Preferred units' })).toBeInViewport()
@@ -534,6 +537,51 @@ test('finds a setting from the Settings page, and goes to it', async ({ page }) 
   await expect(page.getByRole('link', { name: /^MMSI\s*Boat/ })).toBeVisible()
   await search.press('Enter')
   await expect(page.getByLabel('MMSI')).toBeInViewport()
+})
+
+test('lists the plugins last on the boat’s page, over Restart, and each opens its own page', async ({ page }) => {
+  await page.goto('#/settings/server')
+  const group = page.locator('section', { has: page.getByRole('heading', { name: 'Plugins', exact: true }) })
+  const row = group.getByRole('link', { name: /^Course Provider/ })
+  await expect(row).toHaveAttribute('href', '#/plugins/%40signalk%2Fcourse-provider')
+  // One that isn't enabled says so, as it does in Plugins.
+  await expect(group.getByRole('link', { name: /^Set System Time/ })).toContainText('Disabled')
+  const main = page.locator('main')
+  const order = await main.evaluate((el) => (el as HTMLElement).innerText)
+  expect(order.indexOf('Server features')).toBeLessThan(order.indexOf('Course Provider'))
+  expect(order.lastIndexOf('Restart Signal K')).toBeGreaterThan(order.indexOf('Set System Time'))
+  await row.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(row).toBeVisible()
+})
+
+test('finds a plugin’s setting, and goes to it on the plugin’s page', async ({ page }) => {
+  await page.goto('#/settings/server')
+  const search = page.getByLabel('Search settings')
+  await search.fill('enable sound')
+  await page.getByRole('link', { name: /^Enable sound\s*Course Provider · Notifications/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Enable sound' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('Enable sound')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(search).toHaveValue('enable sound')
+  // By its name, and by what the server calls it.
+  await search.fill('course provider')
+  await expect(page.getByRole('link', { name: /^Course Provider/ })).toHaveCount(1)
+  await search.fill('course data provider built-in')
+  await search.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+})
+
+test('says when it couldn’t search the plugins’ settings', async ({ page }) => {
+  await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 500, body: 'No' }))
+  await page.goto('#/settings/server?q=enable%20sound')
+  await expect(page.getByText('Couldn’t search every setting')).toBeVisible()
+  await page.unroute('**/skServer/plugins')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('link', { name: /^Enable sound/ })).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
 })
 
 test('says when it couldn’t search every setting', async ({ page }) => {

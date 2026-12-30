@@ -119,7 +119,7 @@ export function buildPlugins({ plugins = [], webapps = [], store, statuses = [] 
       return {
         id,
         name: nameOf(id, given, plugin?.name),
-        line: starter?.line ?? shorten(about),
+        line: starter?.line ?? lineOf(about, nameOf(id, given, plugin?.name)),
         category:
           starter?.category ?? entry?.categories?.map((c) => CATALOG_CATEGORIES[c]).find((c) => c !== undefined),
         inStarterSet: !!starter,
@@ -255,3 +255,11 @@ export const shorten = (about: string) =>
       tidy(about).replace(/^(an? |the )?(signal ?k )?(node )?(server )?(plugin|webapp)( (that|to|which))[:\s-]+/i, '')
     )
   )
+
+const sameWords = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0
+
+/** What a plugin does, in a line under its name. One that only says the name again says nothing. */
+const lineOf = (about: string, name: string) => {
+  const line = shorten(about)
+  return sameWords(line, name) ? '' : line
+}

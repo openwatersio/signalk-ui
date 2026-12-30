@@ -21,6 +21,13 @@ describe('buildPlugins', () => {
     expect(e).toMatchObject({ id: 'signalk-tides', name: 'Tides', inStarterSet: true, installed: { version: '1.0.0' } })
   })
 
+  it('has no line for a plugin whose description is only its name', () => {
+    expect(only({ plugins: [plugin('udp-nmea', { name: 'UDP Sender', description: 'UDP sender' })] }).line).toBe('')
+    expect(only({ plugins: [plugin('udp-nmea', { name: 'UDP Sender', description: 'Sends over UDP' })] }).line).toBe(
+      'Sends over UDP'
+    )
+  })
+
   it('combines a plugin, its webapp and its catalog entry into one', () => {
     const all = buildPlugins({
       plugins: [plugin('some-app', { id: 'app' })],

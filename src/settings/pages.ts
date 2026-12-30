@@ -1,10 +1,13 @@
-import type { RJSFSchema } from '@rjsf/utils'
+import { getUiOptions, type RJSFSchema, type UiSchema } from '@rjsf/utils'
 import { createSearch } from '@/lib/search'
+import type { Plugin } from '@/plugins/model'
 import type { SecurityConfig, ServerSettings } from '@/server/types'
 import { antennaSchema } from './antennas'
 import { boatSchema } from './boat'
 import { timeoutsSchema } from './data'
 import { settingAddress } from './find'
+import { asObject } from './defaults'
+import { titleOf } from './schema'
 import { securitySchema } from './security'
 import { ACCESS_LOGGING, COURSE_API_ONLY, dataLogs, features, network, singleSchema } from './server'
 
@@ -16,11 +19,15 @@ export interface SettingsPage {
   keywords?: string
   /** The page's form, when it has one, so each of its settings can be found. */
   schema?: RJSFSchema
+  /** How the page's form is drawn, when a plugin says. */
+  uiSchema?: UiSchema
+  /** The plugin whose page it is. */
+  plugin?: Plugin
 }
 
 export interface SettingsGroup {
   title?: string
-  /** Starts with Signal K's version and its update, and ends with restarting it. */
+  /** Starts with Signal K's version and its update. */
   hasVersion?: boolean
   pages: SettingsPage[]
   /** What search finds in it that isn't a page. */
@@ -116,6 +123,23 @@ interface Situation {
   /** Not known until the server has answered. */
   security?: SecurityConfig
   server?: ServerSettings
+  /** The installed plugins, once the server has said which. */
+  plugins?: Plugin[]
+}
+
+/** A plugin's own page. A settings screen that the plugin brings can't be searched, so that plugin is found by name. */
+const pluginPage = (plugin: Plugin): SettingsPage => {
+  const { id, name, schema, uiSchema, keywords } = plugin.installed?.plugin ?? {}
+  const isCustom = keywords?.includes('signalk-plugin-configurator')
+  return {
+    to: `/plugins/${encodeURIComponent(plugin.id)}`,
+    title: plugin.name,
+    line: plugin.line,
+    // What the server and npm call it, for people who know it by those.
+    keywords: [name, id, plugin.id].filter(Boolean).join(' '),
+    plugin,
+    ...(schema && !isCustom && { schema: asObject(schema), uiSchema })
+  }
 }
 
 /** What Settings lists, which depends on how the server is set up. */
@@ -124,9 +148,10 @@ export function settingsGroups({
   canChooseHistory,
   hasPhotos,
   security,
-  server
+  server,
+  plugins = []
 }: Situation): SettingsGroup[] {
-  return [
+  const groups: SettingsGroup[] = [
     {
       pages: [
         { to: '/settings/boat', title: 'Boat', line: 'Name, MMSI, size and type', schema: boatSchema },
@@ -237,6 +262,10 @@ export function settingsGroups({
         : []
     }
   ]
+  const installed = plugins.filter((e) => e.installed?.plugin)
+  // Last, so that a long list of them keeps nothing else far down the page.
+  if (installed.length) groups.push({ title: 'Plugins', pages: installed.map(pluginPage) })
+  return groups
 }
 
 interface Found {
@@ -251,7 +280,10 @@ interface Found {
 /** Finds pages, and single settings on them. */
 export function createSettingsSearch(groups: SettingsGroup[]) {
   const pages = [...groups.flatMap((g) => [...g.pages, ...(g.found ?? [])]), ...FOUND_ONLY]
-  const all: Found[] = [...pages, ...pages.flatMap((page) => (page.schema ? settingsIn(page, page.schema) : []))]
+  const all: Found[] = [
+    ...pages,
+    ...pages.flatMap((page) => (page.schema ? settingsIn(page, page.schema, page.uiSchema) : []))
+  ]
   return createSearch(all, ({ title, line, keywords, page }) =>
     page ? { name: title, other: keywords, context: page } : { name: title, line, other: keywords }
   )
@@ -269,20 +301,37 @@ const propertiesOf = ({ properties, dependencies = {} }: RJSFSchema): NonNullabl
     properties
   )
 
-function settingsIn(page: SettingsPage, schema: RJSFSchema, path: string[] = [], section?: string): Found[] {
+const LINK = /https?:\/\/\S+/g
+
+function settingsIn(
+  page: SettingsPage,
+  schema: RJSFSchema,
+  uiSchema?: UiSchema,
+  path: string[] = [],
+  section?: string
+): Found[] {
   return Object.entries(propertiesOf(schema)).flatMap(([name, child]) => {
     if (typeof child !== 'object') return []
+    const ui = uiSchema?.[name] as UiSchema | undefined
+    // Plugins make headings from a setting that is always null, and hide some.
+    if (child.type === 'null' || getUiOptions(ui).widget === 'hidden') return []
     const at = [...path, name]
-    if (child.properties) return settingsIn(page, child, at, child.title)
+    if (child.properties) return settingsIn(page, child, ui, at, titleOf(name, child, ui))
     // A list is empty until something is added to it, so there's nothing in it to go to. Its page is found instead.
     if (child.type === 'array') return []
     const choices = (child.oneOf ?? []).map((c) => (typeof c === 'object' ? c.title : ''))
     return {
       to: settingAddress(page.to, at),
-      title: child.title ?? name,
+      title: titleOf(name, child, ui),
       line: [page.title, section].filter(Boolean).join(' · '),
       // The server's own name for it, as separate words, for people who know it from settings.json.
-      keywords: [name.replace(/([a-z])([A-Z])/g, '$1 $2'), child.description, section, ...choices]
+      // A link's address in a plugin's description isn't something people look for, and "https" would find it.
+      keywords: [
+        name.replace(/([a-z])([A-Z])/g, '$1 $2'),
+        page.plugin ? child.description?.replace(LINK, ' ') : child.description,
+        section,
+        ...choices
+      ]
         .filter(Boolean)
         .join(' '),
       page: page.title

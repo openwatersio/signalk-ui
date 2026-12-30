@@ -84,6 +84,19 @@ export const withProblem = (e: Plugin, mark: ReactNode) =>
     mark
   )
 
+/** What a plugin says about itself matters most when it's a problem. */
+export function statusLine(e: Plugin) {
+  const status = e.installed?.status
+  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is disabled</span>
+  if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
+  return e.line
+}
+
+export function onOff(e: Plugin) {
+  if (e.change) return <ChangeMark change={e.change} />
+  return e.installed?.state === 'off' && 'Disabled'
+}
+
 function installState(e: Plugin) {
   if (e.change) return <ChangeMark change={e.change} />
   return e.installed && 'Installed'
