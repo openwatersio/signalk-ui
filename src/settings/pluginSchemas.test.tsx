@@ -21,7 +21,8 @@ interface Fixture {
   schema: RJSFSchema
   uiSchema?: UiSchema
   /** `saves: false` marks settings the form won't save as they are, such as ones without a setting the plugin requires. */
-  stored: { name: string; configuration?: unknown; saves?: false; valid?: boolean }[]
+  /** `saved` is exactly what a save sends, where the case says. */
+  stored: { name: string; configuration?: unknown; saves?: false; valid?: boolean; saved?: unknown }[]
 }
 
 const DIR = process.env.PLUGIN_SCHEMAS_DIR ?? 'test/plugin-schemas'
@@ -177,6 +178,7 @@ it.each(cases)('%s', async (_, fixture, stored) => {
   expect(result.unnamed, 'names the chosen menu item').toBeUndefined()
   expect(result.unsavedOnOpen, 'has nothing to save when it opens').toBe(false)
   expect(!result.refused, 'saves, unless the fixture says these settings can’t be').toBe(stored.saves !== false)
+  if (stored.saved !== undefined) expect(result.saved, 'saves what the case says').toEqual(stored.saved)
   // Saving may add the defaults of settings that weren't stored. It never drops or alters one that was.
   expect(result.removed ?? [], 'keeps every stored setting').toEqual([])
   expect(result.changed ?? [], 'leaves every stored setting as it was').toEqual([])
