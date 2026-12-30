@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { conditionsFor, dimFor, fit, isDark, photoFor, pick, type Photo, type Scene } from './backgrounds'
 
