@@ -93,7 +93,9 @@ export default defineConfig(({ command, mode }) => {
     test: {
       include: ['{src,gallery}/**/*.test.{ts,tsx}', '{scripts,test,demo}/**/*.test.mjs'],
       environment: 'jsdom',
-      setupFiles: ['src/test/setup.ts']
+      setupFiles: ['src/test/setup.ts'],
+      // GitHub gives each step these files to write to. A test that runs what writes to them gives it files of its own.
+      env: { GITHUB_ENV: '', GITHUB_OUTPUT: '', GITHUB_PATH: '', GITHUB_STATE: '', GITHUB_STEP_SUMMARY: '' }
     }
   }
 })
