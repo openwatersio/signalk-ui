@@ -97,6 +97,30 @@ test('one photo is behind every page, blurred where there are words to read', as
   await expect(backdrop(page)).toHaveCount(0)
 })
 
+test('widgets keep their size when the photo arrives after them', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByText('Photo by')).toBeVisible()
+  // The room the credit needs counts, and with it so do the sizes of the widgets above.
+  const widgets = page.locator('main [data-widget]')
+  const boxes = () => widgets.evaluateAll((all) => all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect))
+  const settled = await boxes()
+  expect(settled.length).toBeGreaterThan(0)
+
+  let answer!: () => void
+  const asked = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/signalk-ui/backgrounds', async (route) => {
+    await asked
+    await route.continue()
+  })
+  await page.reload()
+  await expect(widgets).toHaveCount(settled.length)
+  await expect.poll(boxes).toEqual(settled)
+  await expect(page.getByText('Photo by')).toHaveCount(0)
+  answer()
+  await expect(page.getByText('Photo by')).toBeVisible()
+  expect(await boxes()).toEqual(settled)
+})
+
 test('nothing around the blurred photo is blurred again', async ({ page }) => {
   await page.goto('./#/settings')
   await expect(backdrop(page)).toHaveCSS('filter', 'blur(32px)')

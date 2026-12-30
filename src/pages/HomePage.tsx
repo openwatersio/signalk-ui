@@ -29,7 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { nextPhoto, useShownBackground } from '@/home/backgrounds'
+import { nextPhoto, useIsPhotoComing, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
 import { AppSettings, type AppSetting } from '@/home/AppSettings'
 import { arrangementOf, keepOrder, keepPlaces, setPlaces } from '@/home/arrange'
@@ -87,6 +87,7 @@ const TO_EDGE = {
 export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
+  const isPhotoComing = useIsPhotoComing()
   const boat = useBoatName()
   const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
@@ -680,10 +681,9 @@ export function HomePage() {
         </Loaded>
       </Page>
       {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
-      {!isFramed && background && (
-        <div className="mt-auto">
-          <Credit photo={background} />
-        </div>
+      {!isFramed && (background || isPhotoComing) && (
+        // As tall before there is a photo to credit, so the widgets above keep their size when it comes.
+        <div className="mt-auto h-8 flex-none">{background && <Credit photo={background} />}</div>
       )}
     </div>
   )
@@ -695,7 +695,7 @@ const cannotSave = (why: string) => void toast.error('Couldn’t save', { descri
 /** Who took the photo behind the page, which Pexels asks to be shown with it. */
 function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
+    <p data-credit className="flex h-8 items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
