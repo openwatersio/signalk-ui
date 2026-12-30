@@ -691,11 +691,13 @@ Steps 6, 7 and 8 don't depend on each other, and steps 7 to 10 don't need the co
 
 ## Open questions
 
-**Decided:** values, widgets and groups nest, in named layouts from a closed list, and a dashboard is the outermost one, with `grid`.
+**Decided:**
+
+- Values, widgets and groups nest, in named layouts from a closed list, and a dashboard is the outermost one, with `grid`.
+- In a tile, only `equal` holds widgets and groups at first. A layout where one part leads comes [later](#later).
 
 | Question | Recommended |
 | --- | --- |
-| Which layouts hold widgets and groups at first? | `equal`, and `grid` for a dashboard. One where a part leads comes later |
 | Does an author or a person say that `equal` is a row or a column? | No. The host picks from the shape of the tile. The cost is that nobody can insist on a row |
 | Is a group one tile, or a set of separate tiles that move together? | One tile with one frame |
 | Is a compass a ring that other fields go around, or one instrument with parts turned on? | A ring, with each arrow a field of its own. Then the compass is the first widget built this way, and the wind instrument is the same file with other fields |
