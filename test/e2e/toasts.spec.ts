@@ -768,6 +768,15 @@ test('an emergency gives back a dialog as it was', async ({ page }) => {
   await cancel.focus()
   await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
   await expect(takeover(page)).toBeFocused()
+  // In front of it too. A touch goes past what is inert, so only without that does a point say what is drawn there.
+  const inFront = await page.evaluate(() => {
+    const inert = [...document.querySelectorAll<HTMLElement>('[inert]')]
+    for (const one of inert) one.inert = false
+    const seen = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('[data-takeover]')
+    for (const one of inert) one.inert = true
+    return !!seen
+  })
+  expect(inFront).toBe(true)
   await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
   await expect(takeover(page)).toHaveCount(0)
   await expect(cancel).toBeFocused()
@@ -831,17 +840,20 @@ test('a touch meant for an alarm doesn’t answer it once it has got worse', asy
   await expect(takeover(page)).toHaveCount(0)
 })
 
-test('two emergencies that keep repeating don’t take turns', async ({ page }) => {
+test('an emergency isn’t replaced by another until it is answered', async ({ page }) => {
   await open(page)
-  const both = { [FAST]: { ...DRAGGING, state: 'emergency' }, [LOW]: { ...LOW_FUEL, state: 'emergency' } }
-  await says(both)
-  await expect(takeover(page)).toContainText('and 1 more')
-  const name = await takeover(page).getAttribute('aria-label')
-  for (const [path, value] of [...Object.entries(both), ...Object.entries(both)]) {
-    await says({ [path]: value })
+  const anchor = { [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } }
+  const fuel = { [LOW]: { ...LOW_FUEL, state: 'emergency', method: ['visual', 'sound'] } }
+  await says(anchor)
+  await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
+  // Each repeats itself, as instruments do.
+  for (const again of [fuel, anchor, fuel, anchor, fuel]) {
+    await says(again)
     await page.waitForTimeout(100)
-    await expect(takeover(page)).toHaveAccessibleName(name!)
+    await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
   }
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page)).toHaveAccessibleName('Fuel is under a quarter')
 })
 
 test('an emergency lets a page ask about unsaved changes before it opens the value', async ({ page }) => {
@@ -864,6 +876,14 @@ test('no shortcut opens anything behind an emergency', async ({ page }) => {
   await expect(takeover(page)).toBeFocused()
   await page.keyboard.press('ControlOrMeta+k')
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await page.keyboard.press('ControlOrMeta+k')
+  // Nor from the message that says why an answer failed, such as one from a proxy that wants a sign-in of its own.
+  await page.route('**/notifications/*/acknowledge', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' })
+  )
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page).getByRole('button', { name: 'Close' })).toBeVisible()
+  await page.getByRole('region', { name: 'Messages' }).getByRole('button', { name: 'Close' }).focus()
   await page.keyboard.press('ControlOrMeta+k')
   await page.waitForTimeout(300)
   await expect(page.getByRole('dialog')).toHaveCount(0)

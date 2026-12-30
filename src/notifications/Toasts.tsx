@@ -21,6 +21,7 @@ import { CoveredContext } from './covered'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, FILLS, LevelIcon, Standing, useCanAnswer, useIsUnheard, useSends } from './parts'
+import { attentionFor } from './ladder'
 import { useAlarming, useReaching } from './sounder'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -111,7 +112,8 @@ function fromBoat(
     title: titleOf(n),
     to: dataPath(subjectOf(n)),
     notification: n,
-    takesOver: reaching.includes(n.key)
+    // What sounds is a moment behind when a connection is back, and can still hold what this one was before.
+    takesOver: reaching.includes(n.key) && attentionFor(n, 0).makesSound
   }
 }
 
@@ -184,7 +186,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const inBar = [...staying, ...leaving].filter((item) => item.notification)
   // Two over the whole screen that each repeat every second would otherwise take turns, too fast to answer either.
   const [front, setFront] = useState<string>()
-  const kept = inBar.findIndex((item) => item.id === front && item.takesOver && byUrgency(item, inBar[0]!) === 0)
+  const kept = inBar.findIndex((item) => item.id === front && item.takesOver && item.urgency === inBar[0]!.urgency)
   if (kept > 0) inBar.unshift(...inBar.splice(kept, 1))
   if (inBar[0]?.id !== front) setFront(inBar[0]?.id)
   const barStays = !!inBar[0]?.stays
@@ -408,7 +410,8 @@ function useCoversScreen(box: RefObject<HTMLElement | null>) {
       if (!isHere) stop(event)
     }
     const here = box.current
-    here?.addEventListener('keydown', stop)
+    // After whatever here, or in a message, takes the key.
+    document.body.addEventListener('keydown', stop)
     addEventListener('keydown', stopOutside, true)
     // Nothing shows in front of what fills the screen.
     const leaveFullScreen = () => void (document.fullscreenElement && document.exitFullscreen().catch(() => {}))
@@ -417,7 +420,7 @@ function useCoversScreen(box: RefObject<HTMLElement | null>) {
     here?.focus()
     return () => {
       opening.disconnect()
-      here?.removeEventListener('keydown', stop)
+      document.body.removeEventListener('keydown', stop)
       removeEventListener('keydown', stopOutside, true)
       document.removeEventListener('fullscreenchange', leaveFullScreen)
       for (const one of covered) one.inert = false
@@ -444,7 +447,7 @@ function Takeover({ items: [first, ...others], onClose, answering }: AlarmProps)
       aria-label={title}
       tabIndex={-1}
       data-takeover
-      className="pointer-events-auto fixed inset-0 animate-in text-center duration-200 fade-in-0 outline-none motion-reduce:animate-none"
+      className="pointer-events-auto fixed inset-0 z-[60] animate-in text-center duration-200 fade-in-0 outline-none motion-reduce:animate-none"
     >
       <div
         className={cn(

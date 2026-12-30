@@ -41,7 +41,7 @@
 }
 /* A whole screen of color would dazzle at night, so only what is on it has the color. */
 [data-theme='night'] [data-takeover] {
-  --screen: var(--background);
+  --screen: var(--solid);
   --on-screen: var(--destructive);
 }
 [data-takeover] [data-slot='button'] {
