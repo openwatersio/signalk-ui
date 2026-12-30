@@ -7,7 +7,7 @@ import { Card } from '@/components/Card'
 import { LEVEL_NAMES } from '@/data/meta'
 import { ago } from '@/data/model'
 import { ServerError } from '@/server/http'
-import { useAnswer, useCanWrite, useClearAll } from '@/server/queries'
+import { useAnswer, useCanWrite, useClearAll, type Answered } from '@/server/queries'
 import { useSaysOnPage } from './inView'
 import { LEVEL_ICONS } from './levels'
 import { useAlarming, useSound } from './sounder'
@@ -71,7 +71,7 @@ interface AnswersProps {
 /** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
 export function Answers({ notification, className, hasSwipe }: AnswersProps) {
   const canWrite = useCanWrite()
-  const { id, level, canSilence, canAcknowledge, canClear } = notification
+  const { id, level, canSilence, canAcknowledge, canClear, acknowledgedAt } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
@@ -80,7 +80,8 @@ export function Answers({ notification, className, hasSwipe }: AnswersProps) {
       {canAcknowledge && <Answer id={id} answer="acknowledge" />}
       {canClear && (
         <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
-          <Clear id={id} />
+          {/* Another can take its place on the same row, and starts its wait over. */}
+          <Clear key={id} id={id} acknowledgedAt={acknowledgedAt} />
         </span>
       )}
     </span>
@@ -104,9 +105,9 @@ export function useSend(answer: Parameters<typeof useAnswer>[0]) {
     onError: (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }),
     onSettled: noteAnswer
   })
-  const send = (id: string, onError?: () => void) => {
+  const send = (it: Answered, onError?: () => void) => {
     noteAnswer()
-    mutate(id, { onError })
+    mutate(it, { onError })
   }
   return { send, isPending }
 }
@@ -114,15 +115,17 @@ export function useSend(answer: Parameters<typeof useAnswer>[0]) {
 /** Ends every one given that is still acknowledged, and leaves those that can't be. */
 export function useSendClearAll() {
   const { mutate, isPending } = useClearAll({
-    onFailed: (errors) =>
+    onFailed: (errors) => {
+      const [why, ...others] = new Set(errors.map(whyNot))
       toast.error(errors.length === 1 ? 'Couldn’t clear it' : `Couldn’t clear ${errors.length} notifications`, {
-        description: whyNot(errors[0]!)
-      }),
+        description: others.length > 0 ? undefined : why
+      })
+    },
     onSettled: noteAnswer
   })
-  const send = (ids: string[]) => {
+  const send = (all: Answered[]) => {
     noteAnswer()
-    mutate(ids)
+    mutate(all)
   }
   return { send, isPending }
 }
@@ -131,7 +134,14 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const { send, isPending } = useSend(answer)
   return (
-    <Button variant={variant} size="icon" aria-label={name} title={name} disabled={isPending} onClick={() => send(id)}>
+    <Button
+      variant={variant}
+      size="icon"
+      aria-label={name}
+      title={name}
+      disabled={isPending}
+      onClick={() => send({ id })}
+    >
       <Icon className="size-5" />
     </Button>
   )
@@ -145,7 +155,7 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
 const CLEAR_WAITS = 1000
 
 /** Ends a notification that was acknowledged. A swipe on its row does the same. */
-function Clear({ id }: { id: string }) {
+function Clear(it: Answered) {
   const { send, isPending } = useSend('clear')
   const [shownAt] = useState(() => performance.now())
   return (
@@ -156,7 +166,7 @@ function Clear({ id }: { id: string }) {
       title="Clear"
       className="text-foreground"
       disabled={isPending}
-      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(id)}
+      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(it)}
     >
       <X className="size-5" />
     </Button>

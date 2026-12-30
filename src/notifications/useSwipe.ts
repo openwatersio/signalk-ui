@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react'
+import { EDGE_PX } from '@/app/menuFold'
 
-/** How far from the screen's edge a swipe is the browser's or the device's own, which goes back. */
-const EDGE_PX = 24
 /** How far a finger goes before it is a swipe, and no longer a tap or a scroll. */
 const STARTS_PX = 10
 /** How wide the button is that a short swipe leaves in view. */
@@ -12,6 +11,8 @@ interface Finger {
   y: number
   /** How far aside the row was already. */
   from: number
+  /** How far it is now. A finger can lift before a move has been drawn. */
+  aside: number
   isSwiping: boolean
 }
 
@@ -31,7 +32,12 @@ export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => vo
   const isOpen = aside > 0
   useEffect(() => {
     if (!isOpen) return
-    const onTouch = (event: PointerEvent) => !row.current?.contains(event.target as Node) && setAside(0)
+    const onTouch = (event: PointerEvent) => {
+      if (row.current?.contains(event.target as Node)) return
+      finger.current = undefined
+      setIsHeld(false)
+      setAside(0)
+    }
     document.addEventListener('pointerdown', onTouch)
     return () => document.removeEventListener('pointerdown', onTouch)
   }, [isOpen])
@@ -40,7 +46,7 @@ export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => vo
     const held = finger.current
     finger.current = undefined
     setIsHeld(false)
-    if (held?.isSwiping) setAside(rest(aside, row.current!.offsetWidth))
+    if (held?.isSwiping) setAside(rest(held.aside, row.current!.offsetWidth))
   }
   return {
     aside,
@@ -52,11 +58,13 @@ export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => vo
         const { clientX: x, clientY: y } = touches[0]!
         if (touches.length > 1) return letGo(() => 0)
         const isOurs = !isOff && x >= EDGE_PX && x <= innerWidth - EDGE_PX
-        finger.current = isOurs ? { x, y, from: aside, isSwiping: false } : undefined
+        finger.current = isOurs ? { x, y, from: aside, aside, isSwiping: false } : undefined
       },
       onTouchMove: ({ touches }: TouchEvent) => {
         const held = finger.current
         if (!held || isOff) return
+        // Wherever it landed. This one may be on its way to something else by now.
+        if (touches.length > 1) return letGo(() => 0)
         const left = held.x - touches[0]!.clientX
         const down = Math.abs(touches[0]!.clientY - held.y)
         if (!held.isSwiping) {
@@ -66,7 +74,8 @@ export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => vo
           held.isSwiping = true
           setIsHeld(true)
         }
-        setAside(Math.min(Math.max(held.from + left, 0), row.current!.offsetWidth))
+        held.aside = Math.min(Math.max(held.from + left, 0), row.current!.offsetWidth)
+        setAside(held.aside)
       },
       onTouchEnd: () =>
         letGo((aside, width) => {

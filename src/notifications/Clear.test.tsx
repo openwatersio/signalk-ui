@@ -1,39 +1,49 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { connection } from '@/server/connection'
 import { queries } from '@/server/queries'
 import { readNotification } from './model'
 import { Answers } from './parts'
 
 const API = '/signalk/v2/api/notifications'
+const AT = '2026-12-30T10:00:00.000Z'
 const raised = (id: string, acknowledged: boolean) =>
   readNotification(`notifications.${id}`, {
     state: 'alarm',
     message: 'Collision danger',
     method: [],
     id,
-    status: { acknowledged, canSilence: true, canAcknowledge: true, canClear: true }
+    status: {
+      acknowledged,
+      acknowledgedAt: acknowledged ? AT : undefined,
+      canSilence: true,
+      canAcknowledge: true,
+      canClear: true
+    }
   })!
 
 const asked = vi.fn()
 /** What the server says of a notification when asked, which the page may not have heard yet. */
-let isStillAcknowledged: boolean
+let onServer: { state: string; status: object }
 let answersAfter: number
 // One clock for them all, since the wait after an answer is kept for the whole page.
 beforeAll(() => void vi.useFakeTimers())
 afterAll(() => void vi.useRealTimers())
 beforeEach(() => {
-  isStillAcknowledged = true
+  onServer = { state: 'alarm', status: { acknowledged: true, acknowledgedAt: AT } }
   answersAfter = 10
   vi.stubGlobal('fetch', async (url: string, { method = 'GET' }: RequestInit = {}) => {
     asked(`${method} ${url}`)
     await new Promise((done) => setTimeout(done, answersAfter))
-    return Response.json({ value: { status: { acknowledged: isStillAcknowledged } } })
+    return Response.json({ value: onServer })
   })
 })
 afterEach(async () => {
   await pass(5000)
   cleanup()
+  connection.notifications = []
   asked.mockClear()
   vi.unstubAllGlobals()
 })
@@ -52,8 +62,12 @@ function show(login: object, ...list: ReturnType<typeof raised>[]) {
       ))}
     </QueryClientProvider>
   )
+  connection.notifications = list
   const { rerender } = render(answers(list))
-  return (...next: typeof list) => rerender(answers(next))
+  return (...next: typeof list) => {
+    connection.notifications = next
+    rerender(answers(next))
+  }
 }
 const ANYONE = { authenticationRequired: false }
 
@@ -66,12 +80,43 @@ it('clears one that was acknowledged', async () => {
 })
 
 it('leaves one that has got worse and waits for someone again', async () => {
-  isStillAcknowledged = false
+  onServer.status = { acknowledged: false }
   show(ANYONE, raised('a', true))
   await pass(1000)
   press('Clear')
   await pass(50)
   expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
+})
+
+it('leaves one that got worse and was acknowledged again before this device heard', async () => {
+  onServer = { state: 'emergency', status: { acknowledged: true, acknowledgedAt: '2026-12-30T10:05:00.000Z' } }
+  show(ANYONE, raised('a', true))
+  await pass(1000)
+  press('Clear')
+  await pass(50)
+  expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
+})
+
+it('leaves one that this device heard got worse while the server’s answer was on its way', async () => {
+  answersAfter = 500
+  const change = show(ANYONE, raised('a', true))
+  await pass(1000)
+  press('Clear')
+  await pass(100)
+  change(raised('a', false))
+  await pass(1000)
+  expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
+})
+
+it('has nothing to say of one that ended first', async () => {
+  const said = vi.spyOn(toast, 'error')
+  onServer = { state: 'normal', status: { acknowledged: false } }
+  show(ANYONE, raised('a', true))
+  await pass(1000)
+  press('Clear')
+  await pass(50)
+  expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
+  expect(said).not.toHaveBeenCalled()
 })
 
 it('takes no second press of a double click, on the same row or on one that moves into its place', async () => {

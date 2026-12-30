@@ -56,7 +56,9 @@ function Notifications({
   const hasAccess = requests.length > 0 || !!failed
   const canWrite = useCanWrite()
   const clearAll = useSendClearAll()
-  const clearable = canWrite ? boat.flatMap(({ id, canClear }) => (id && canClear ? [id] : [])) : []
+  const clearable = canWrite
+    ? boat.flatMap(({ id, canClear, acknowledgedAt }) => (id && canClear ? [{ id, acknowledgedAt }] : []))
+    : []
   return (
     <Page
       title="Notifications"
@@ -90,7 +92,8 @@ function Notifications({
       {(boat.length > 0 || hasAccess || housekeeping.length > 0) && (
         <Card role="list" className="mt-6 divide-y">
           {boat.map((notification) => (
-            <BoatRow key={notification.key} notification={notification} now={now} />
+            // By its id too, so a finger on one never clears another that takes its place.
+            <BoatRow key={`${notification.key} ${notification.id}`} notification={notification} now={now} />
           ))}
           {failed && (
             <div role="listitem">
@@ -127,11 +130,11 @@ function Notifications({
  * chevron as on every other row. One that can be cleared can be swiped away too.
  */
 function BoatRow({ notification, now }: { notification: BoatNotification; now: number }) {
-  const { id, level, isAcknowledged, canClear } = notification
+  const { id, level, isAcknowledged, canClear, acknowledgedAt } = notification
   const canSwipe = useCanWrite() && canClear && id !== undefined
   const { send, isPending } = useSend('clear')
   // No wait here, unlike the x: a swipe can't be a press that was meant for something else.
-  const clear = () => !isPending && send(id!, () => swipe.close())
+  const clear = () => !isPending && send({ id: id!, acknowledgedAt }, () => swipe.close())
   const swipe = useSwipe({ isOff: !canSwipe, onWhole: clear })
   return (
     <div

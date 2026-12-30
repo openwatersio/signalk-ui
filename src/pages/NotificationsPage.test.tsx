@@ -175,13 +175,20 @@ describe('clearing', () => {
   const asked = vi.fn()
   /** What the server says of each when asked. One that isn't here is still acknowledged. */
   let isAcknowledged: Record<string, boolean>
-  const raised = (id: string, acknowledged = true) =>
-    readNotification(`notifications.${id}`, {
+  const AT = '2026-12-30T10:00:00.000Z'
+  const raised = (id: string, acknowledged = true, path = id) =>
+    readNotification(`notifications.${path}`, {
       state: 'alarm',
       message: id,
       method: [],
       id,
-      status: { acknowledged, canSilence: true, canAcknowledge: true, canClear: true }
+      status: {
+        acknowledged,
+        acknowledgedAt: acknowledged ? AT : undefined,
+        canSilence: true,
+        canAcknowledge: true,
+        canClear: true
+      }
     })!
   const openWithAll = async (...all: ReturnType<typeof raised>[]) => {
     isAcknowledged = {}
@@ -190,7 +197,12 @@ describe('clearing', () => {
     vi.stubGlobal('fetch', (url: string, { method = 'GET' }: RequestInit = {}) => {
       asked(`${method} ${url}`)
       return Promise.resolve(
-        Response.json({ value: { status: { acknowledged: isAcknowledged[url.split('/').at(-1)!] ?? true } } })
+        Response.json({
+          value: {
+            state: 'alarm',
+            status: { acknowledged: isAcknowledged[url.split('/').at(-1)!] ?? true, acknowledgedAt: AT }
+          }
+        })
       )
     })
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(360)
@@ -253,6 +265,34 @@ describe('clearing', () => {
     fireEvent.touchEnd(row('a'), { touches: [] })
     await pass(50)
     expect(behind('a')).toBeNull()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('puts it back when a second finger lands elsewhere', async () => {
+    await openWithAll(raised('a'), raised('b'))
+    const [one, further, other] = [200, 80, 300].map((clientX) => ({ clientX, clientY: 100 }))
+    fireEvent.touchStart(row('a'), { touches: [other] })
+    fireEvent.touchMove(row('a'), { touches: [one] })
+    fireEvent.touchStart(row('b'), { touches: [one, other] })
+    fireEvent.touchMove(row('a'), { touches: [further, other] })
+    fireEvent.touchEnd(row('b'), { touches: [further] })
+    fireEvent.touchEnd(row('a'), { touches: [] })
+    await pass(50)
+    expect(behind('a')).toBeNull()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('clears none that takes the place of the one under a finger', async () => {
+    await openWithAll(raised('first', true, 'collision'))
+    fireEvent.touchStart(row('first'), { touches: [{ clientX: 300, clientY: 100 }] })
+    fireEvent.touchMove(row('first'), { touches: [{ clientX: 80, clientY: 100 }] })
+    act(() => {
+      connection.notifications = [raised('second', true, 'collision')]
+      connection['notify']()
+    })
+    fireEvent.touchEnd(row('second'), { touches: [] })
+    await pass(50)
+    expect(behind('second')).toBeNull()
     expect(asked).not.toHaveBeenCalled()
   })
 
