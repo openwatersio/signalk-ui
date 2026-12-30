@@ -53,8 +53,6 @@ export interface SlotData {
   scale?: { lower: number; upper: number }
   /** Where zero is on its dial. Only an angle has it. */
   zero?: Zero
-  /** Empty when the widget ignores them. */
-  zones: Zone[]
   state: State
   /** What the zone the value is in says about it. */
   message?: string
@@ -155,7 +153,7 @@ export function displayOf(
 export const fraction = (value: number, { lower, upper }: { lower: number; upper: number }) =>
   Math.max(0, Math.min(1, (value - lower) / (upper - lower)))
 
-type Drawn = Pick<SlotData, 'value' | 'scale' | 'zero' | 'side' | 'zones'>
+type Drawn = Pick<SlotData, 'value' | 'scale' | 'zero' | 'side'>
 
 /** Where a slot's value is in its range, from 0 to 1. */
 export function shareOf({ value, scale, zero, side }: Drawn) {
@@ -163,21 +161,6 @@ export function shareOf({ value, scale, zero, side }: Drawn) {
   if (!zero) return fraction(value, scale)
   const range = withinTurn(scale)
   return fraction(placeIn(value, range, side !== undefined), range)
-}
-
-const TURNS = [-2, -1, 0, 1, 2].map((count) => count * 2 * Math.PI)
-
-/** The parts of a slot's zones that fall in its range, each as shares of it. An angle's can be a turn away. */
-export function zoneShares({ scale, zero, zones }: Drawn) {
-  if (!scale) return []
-  const range = zero ? withinTurn(scale) : scale
-  return zones.flatMap((zone) =>
-    (zero && zone.lower != null && zone.upper != null ? TURNS : [0]).flatMap((turn) => {
-      const from = fraction((zone.lower ?? range.lower) + turn, range)
-      const to = fraction((zone.upper ?? range.upper) + turn, range)
-      return to > from ? [{ from, to, state: levelOf(zone) }] : []
-    })
-  )
 }
 
 export interface Context {
@@ -213,7 +196,6 @@ export function slotData(
   }
   // A path can be chosen before the boat reports it, and it still has a name.
   const named = item ?? (choice?.path ? { path: choice.path } : undefined)
-  const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
   const written = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
     // Something that is on or off reads as the word for it, where a widget is about that.
@@ -250,8 +232,7 @@ export function slotData(
     short: label || !named ? undefined : shortName(named),
     scale,
     zero: isTurn ? (choice?.zero ?? meta?.displayScale?.zero ?? 'top') : undefined,
-    zones,
-    ...zoneOf(value, zones),
+    ...zoneOf(value, choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])),
     isStale: !!reading?.timedOut,
     shown: (n) => {
       const converted = display?.formula ? convert(n, display.formula) : undefined

@@ -6,7 +6,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(Session.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .caption) private var rowHeight = 96
+    @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
     @State private var path = NavigationPath()
     @State private var width: CGFloat = 0
     @State private var search = ""
@@ -113,11 +113,16 @@ struct HomeView: View {
                 .contentShape(.rect)
             }
         case .widget(let widget):
-            let reading = (session.data.value ?? BoatData()).read(widget, definitions: session.unitDefinitions)
-            if let path = reading.opens {
-                NavigationLink(value: DataStep.value(path)) { WidgetView(reading: reading, size: widget.size) }
+            let drawing = (session.data.value ?? BoatData()).draw(widget, definitions: session.unitDefinitions)
+            let view = WidgetView(drawing: drawing, size: widget.size)
+            if drawing.hasControl, let opens = drawing.opens {
+                // A link would take the touches meant for the switch in it.
+                view.onTapGesture { path.append(DataStep.value(opens)) }
+                    .accessibilityElement(children: .contain)
+                    .environment(\.openTile) { path.append(DataStep.value(opens)) }
             } else {
-                WidgetView(reading: reading, size: widget.size)
+                let said = view.accessibilityElement().accessibilityLabel(drawing.title).accessibilityValue(drawing.note ?? drawing.spoken)
+                if let opens = drawing.opens { NavigationLink(value: DataStep.value(opens)) { said } } else { said }
             }
         }
     }

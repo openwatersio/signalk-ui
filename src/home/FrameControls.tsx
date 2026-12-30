@@ -5,6 +5,7 @@ import { cn } from 'cn'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { AppSizes } from './AppSizes'
 import { isFocusTaken } from './menuFocus'
+import { AT_CORNER } from './spacing'
 
 /** What the controls of a frame that has a place get from the frame they are over. */
 export interface FrameSpot {
@@ -47,7 +48,7 @@ export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, ot
         onClick={() => setIsOpen(true)}
         {...spot?.listeners}
         className={cn(
-          'absolute inset-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+          'absolute inset-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset in-data-[spacing=none]:rounded-none',
           spot && 'cursor-grab touch-none',
           spot?.isDragging && 'cursor-grabbing'
         )}
@@ -60,7 +61,7 @@ export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, ot
         onClick={onRemove}
         className={cn(
           'absolute z-20 flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
-          isToEdge ? 'top-2 left-2' : '-top-1.5 -left-1.5'
+          isToEdge ? 'top-2 left-2' : AT_CORNER
         )}
       >
         <Minus className="size-4" strokeWidth={3} />

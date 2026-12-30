@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
+import { isInPhoneApp } from '@/app/phoneApp'
 import { useTitle } from '@/app/title'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,8 @@ interface PageProps {
   compact?: boolean
   /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
   wide?: boolean
+  /** Keeps a phone's margins on every screen, for content that goes nearer the edges than the margins are. */
+  narrow?: boolean
   children: ReactNode
 }
 
@@ -56,6 +59,7 @@ export function Page({
   tall,
   compact,
   wide,
+  narrow,
   children
 }: PageProps) {
   useTitle(name ?? title)
@@ -66,23 +70,28 @@ export function Page({
   usePublishedHeight(large, '--page-title', !compact)
   const isScrolledAway = useIsUnder(bar, large, compact)
   const fill = isFilled || compact
+  // The phone apps have a way back from here, and a title.
+  const isOpenedByApp = isInPhoneApp() && isFirstPage()
+  const hasBar = !isOpenedByApp || actions || menu || compact
   return (
     <div
       className={cn(
-        '@container px-4 md:px-8',
+        '@container px-(--page-x) [--page-x:1rem]',
+        !narrow && 'md:[--page-x:2rem]',
         fill ? 'flex h-full flex-col' : tall ? 'flex flex-1 flex-col pb-4' : 'pb-8'
       )}
     >
       <div
         ref={bar}
         className={cn(
-          'sticky top-0 z-20 -mx-4 flex min-h-16 items-center gap-3 px-4 pt-4 md:-mx-8 md:px-8',
+          'sticky top-0 z-20 -mx-(--page-x) min-h-16 items-center gap-3 px-(--page-x) pt-4',
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
-          compact ? 'pb-3' : 'page-bar pb-1'
+          compact ? 'pb-3' : 'page-bar pb-1',
+          hasBar ? 'flex' : 'hidden'
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          {back && <BackButton to={back} up={backGoesUp} />}
+          {back && !isOpenedByApp && <BackButton to={back} up={backGoesUp} />}
           {compact ? (
             <div className="min-w-0 flex-1">{heading}</div>
           ) : (
@@ -151,6 +160,9 @@ function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLEle
   return isUnder
 }
 
+/** The router numbers the pages of a visit from 0 in the browser's history. */
+const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
+
 export function BackButton({ to, up }: { to: string; up?: boolean }) {
   const navigate = useNavigate()
   // The router numbers the pages of a visit from 0 in the browser's history. The first page keeps its number when a search
@@ -163,7 +175,6 @@ export function BackButton({ to, up }: { to: string; up?: boolean }) {
     // Another move that takes its place isn't an error, and neither is staying to save what was changed.
     for (const step of [committed, finished]) step.catch(() => {})
   }
-  const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
   return (
     <Button
       variant="raised"

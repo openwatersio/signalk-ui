@@ -10,11 +10,11 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 | | What | Who sees it |
 | --- | --- | --- |
-| **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever a plugin or instrument reports | Everyone |
+| **The boat's** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever a plugin or instrument reports | Everyone |
 | **Access requests** | A person requesting an account, or a device requesting access | Admins |
-| **Signal K** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't keeping history | Admins |
+| **Signal K's own** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't keeping history | Admins |
 
-Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
+It is all one list, in that order. Each row says what it is with its icon and its words. Of the boat's, those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
 The message is what the limit, plugin or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
 
@@ -29,7 +29,7 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
   - Anything else shows only when it's new, and leaves after a few seconds.
   - Several at once share a toast. A page that already says the same shows none.
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
-- **Notifications in the main menu** leads to the list, from every page and from an open app. It counts what is waiting and takes the color of the most urgent.
+- **Notifications in the main menu** leads to the list from every page. On a phone, an open app has it in its More menu. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. Touching the mark on a level opens the notification. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
 

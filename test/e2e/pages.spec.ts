@@ -49,7 +49,7 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** A dashboard's place in the menu, which is the one way to it. */
 const place = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true })
 /** Every place in the menu that shows, in order. */
-const places = (page: Page) => menu(page).locator('a:visible, button:visible')
+const places = (page: Page) => menu(page).locator('a:visible, button:visible:not([aria-label="Main menu"])')
 const naming = (page: Page) => page.locator('main').getByRole('textbox', { name: 'Dashboard name' })
 /** The dashboards, in the menu's order. */
 const dashboards = (page: Page) =>
@@ -63,16 +63,13 @@ const choose = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name }).click()
   await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
-const addEmpty = async (page: Page) => {
+const addEmpty = async (page: Page, tap = (row: Locator) => row.click()) => {
   await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
   await page
     .getByRole('dialog', { name: 'Add', exact: true })
     .getByRole('button', { name: 'Dashboard', exact: true })
     .click()
-  await page
-    .getByRole('dialog', { name: 'Add a dashboard' })
-    .getByRole('button', { name: /^Empty dashboard/ })
-    .click()
+  await tap(page.getByRole('dialog', { name: 'Add a dashboard' }).getByRole('button', { name: /^Empty dashboard/ }))
   await expect(naming(page)).toBeFocused()
 }
 /** Drags one thing onto another, and leaves it held. */
@@ -561,9 +558,40 @@ test('adding one from an empty dashboard starts editing', async ({ page }) => {
   expect((await stored()).pages).toHaveLength(2)
 })
 
+test('on a slow device, a dashboard that was added is named and not the one before it', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
+  // React shows another dashboard when it has the time, for which it sends itself a message. This makes that wait, and
+  // answers taps and keys as fast as ever.
+  await page.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (...args: unknown[]) {
+      const send = () => Reflect.apply(post, this, args)
+      if (document.documentElement.dataset.slow) setTimeout(send, 1000)
+      else send()
+    }
+  })
+  await page.goto('./#/?page=e')
+  const focused = await page.evaluateHandle(() => {
+    const names: string[] = []
+    addEventListener('focusin', ({ target }) => {
+      if (target instanceof HTMLInputElement && target.ariaLabel === 'Dashboard name') names.push(target.value)
+    })
+    return names
+  })
+  // It can seem that nothing happened, so someone taps again or closes the sheet.
+  await addEmpty(page, async (row) => {
+    await page.evaluate(() => (document.documentElement.dataset.slow = 'yes'))
+    await row.click({ clickCount: 2 })
+    await page.keyboard.press('Escape')
+  })
+  expect(await focused.jsonValue()).toEqual(['Dashboard 3'])
+  await page.keyboard.type('Anchor')
+  await expect.poll(() => dashboards(page)).toEqual(['Home', 'Empty', 'Anchor'])
+})
+
 test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {
   await seed(TWO)
-  await page.setViewportSize({ width: 1180, height: 260 })
+  await page.setViewportSize({ width: 1180, height: 230 })
   await page.goto('./#/?page=sail')
   await expect(tile(page, 'KIP')).toBeVisible()
   const small = page.locator('[data-slot="bar-title"]')
@@ -591,6 +619,8 @@ test('the name has room at every size, and the page under it doesn’t move', as
       // What the boat is doing shows under its name once its data has come.
       if (address === './#/') await expect(page.locator('main h1 + p')).toContainText(' · ')
       else await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
+      // A window that was just resized can still be laid out for its old size.
+      await expect(page.locator('main [data-board]')).toHaveCount(width >= 820 ? 1 : 0)
       const before = (await icon.boundingBox())!
       await edit(page)
       expect((await naming(page).boundingBox())!.width).toBeGreaterThan(200)

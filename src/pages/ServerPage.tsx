@@ -1,5 +1,3 @@
-import { useSearchParams } from 'react-router'
-import { cn } from 'cn'
 import { useCanRestart, useIsInstalling, useRestart } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
@@ -9,7 +7,7 @@ import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SettingsSearch } from '@/settings/SettingsSearch'
 import { ServerVersion } from '@/settings/ServerVersion'
 import { BOAT_ADDRESS, RESTART } from '@/settings/pages'
-import { useSought } from '@/settings/useSought'
+import { SoughtRow } from '@/settings/SoughtRow'
 import { useServerName, useWho } from '@/settings/who'
 
 /** The boat's page: who is signed in, for everyone, and the boat's settings, for admins. */
@@ -29,15 +27,11 @@ export function ServerPage() {
               {groups.map(({ title, hasVersion, pages }) => (
                 <Section key={title ?? ''} title={title}>
                   <Card>
-                    {hasVersion && (
-                      <>
-                        <ServerVersion />
-                        <Restart />
-                      </>
-                    )}
+                    {hasVersion && <ServerVersion />}
                     {pages.map(({ to, title, line }) => (
                       <Row key={to} to={to} title={title} line={line} />
                     ))}
+                    {hasVersion && <Restart />}
                   </Card>
                 </Section>
               ))}
@@ -80,16 +74,9 @@ function Restart() {
   const { ask } = useRestart()
   const canRestart = useCanRestart()
   const isInstalling = useIsInstalling()
-  const { className, ...sought } = useSought(RESTART, useSearchParams()[0].get('setting') === RESTART)
   if (!canRestart) return null
   return (
-    <div
-      {...sought}
-      className={cn(
-        'relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border',
-        className
-      )}
-    >
+    <SoughtRow id={RESTART}>
       <Row
         title="Restart Signal K"
         end={
@@ -98,6 +85,6 @@ function Restart() {
           </Button>
         }
       />
-    </div>
+    </SoughtRow>
   )
 }

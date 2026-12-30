@@ -47,6 +47,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
+| A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
 | Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
 

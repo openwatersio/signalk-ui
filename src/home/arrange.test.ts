@@ -114,8 +114,19 @@ describe('adding, removing and changing', () => {
     const { pages: next } = keepPlaces(pages, replace(pages, number('x', { size: '2x1' })), apps)
     expect(placeOf(next, 'x')).toEqual([0, 0, 8, 4])
     expect(placeOf(next, 'y')).toEqual([8, 0, 4, 4])
-    // The other page is as it was saved, or one saved by the name of its preset would lose that.
+    // The other page is as it was saved, or one saved by the name of its template would lose that.
     expect(next[1]).toBe(pages[1])
+  })
+
+  it('tells the size a widget is drawn at from the one a phone gives it', () => {
+    const wide = [{ items: [number('x', { size: '1x1', place: [0, 0, 16, 8] })] }]
+    const drawn = { ...wide[0]!.items[0]!, size: '2x1' }
+    // Saved with only another name, it stays as it is on both.
+    const { pages: named } = keepPlaces(wide, replace(wide, { ...drawn, name: 'Speed' } as never), apps)
+    expect(named[0]!.items[0]).toMatchObject({ name: 'Speed', size: '1x1', place: [0, 0, 16, 8] })
+    // The one the phone has is another here.
+    const { pages: small } = keepPlaces(wide, replace(wide, { ...drawn, size: '1x1' } as never), apps)
+    expect(small[0]!.items[0]).toMatchObject({ size: '1x1', place: [0, 0, 4, 4] })
   })
 
   it('keeps the size a widget had when there is no room for the one chosen', () => {

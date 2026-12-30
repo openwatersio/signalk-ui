@@ -59,10 +59,11 @@ import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
 import { FrameControls } from '@/home/FrameControls'
-import { BESIDE, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
+import { besideFor, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
 import { GRID } from '@/home/grid'
-
-import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
+import { SpacingChoice } from '@/home/SpacingChoice'
+import { spacingOf } from '@/home/spacing'
+import { asOrdinary, pagesToSave, startPages } from '@/home/templates'
 import { Grid, PlacedTiles, toIcon } from '@/home/Tiles'
 import { AddDashboard } from '@/home/AddDashboard'
 import { useApps } from '@/home/useApps'
@@ -74,6 +75,13 @@ import { queries, useIsAdmin } from '@/server/queries'
 import { AddWidget } from '@/widgets/AddWidget'
 import { newWidget, type Context } from '@/widgets/slots'
 import { WidgetSettings } from '@/widgets/WidgetSettings'
+
+/** How far a dashboard without panes goes into the page's margins. */
+const TO_EDGE = {
+  none: '-mx-(--page-x) -mb-4',
+  tight: 'mx-[calc(0.25rem-var(--page-x))] -mb-3',
+  loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
+}
 
 export function HomePage() {
   const apps = useApps()
@@ -170,7 +178,7 @@ export function HomePage() {
   }, [isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
-  // So are the pages a new Home has, and one saved by the name of its preset. Without that data they would be saved
+  // So are the pages a new Home has, and one saved by the name of its template. Without that data they would be saved
   // with nothing on them, for good. With data from the last visit, they would lack what was switched on since.
   const isFound = layout.isDefault || layout.pages.some((page) => page.preset)
   const isKnown = isRead && !(isFound && (!isFresh || unread))
@@ -222,14 +230,17 @@ export function HomePage() {
     return () => setArrange(undefined)
   }, [isEditing, setArrange])
   const naming = useRef<HTMLInputElement>(null)
-  const addDashboard = (made?: Partial<Pages>) => {
-    setIsAddingPage(false)
+  const addDashboards = (made: Partial<Pages>[]) => {
     // From an empty dashboard it can be added without editing first.
     const now = draft ?? edit()
-    if (!now) return cannotSave('Home can’t be changed right now.')
-    const next = [...now, newPage(now, made)]
+    if (!now) {
+      setIsAddingPage(false)
+      return cannotSave('Home can’t be changed right now.')
+    }
+    // The sheet closes when the new one shows, so the focus goes to its name and not to the one it is added from.
+    const next = made.reduce((all, page) => [...all, newPage(all, page)], now)
     setDraft(next)
-    open(next.length - 1, next)
+    open(now.length, next)
   }
   const stop = () => {
     setDraft(undefined)
@@ -285,6 +296,7 @@ export function HomePage() {
     )
   const page = pages[current]
   const name = pageName(page, current)
+  const spacing = spacingOf(page)
   const here = useMemo(() => arrangementOf(page, apps.data ?? []), [page, apps.data])
   // A page with app frames gives its content all the height there is.
   const frames = framesOn(pages, current)
@@ -311,6 +323,7 @@ export function HomePage() {
     <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
+        narrow
         // A phone's bar has no room for the name beside what ends the editing.
         compact={isFramed && !(draft && arrangement === 'panel')}
         fill={isFramed}
@@ -405,6 +418,11 @@ export function HomePage() {
                 <ArrowDown /> Move later
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <SpacingChoice
+                value={spacing}
+                onChange={(chosen) => setDraft((now) => now && changePage(now, current, { spacing: chosen }))}
+              />
+              <DropdownMenuSeparator />
               {/* The last one left stays. */}
               <DropdownMenuItem
                 disabled={pages.length < 2}
@@ -488,7 +506,7 @@ export function HomePage() {
               ) : arrangement !== 'placed' && shown.length ? (
                 <Grid
                   {...tiles}
-                  className={frame ? BESIDE[arrangement] : GRID}
+                  className={frame ? besideFor(arrangement, spacing) : GRID[spacing]}
                   onEdit={isReady ? () => void edit() : undefined}
                 />
               ) : (
@@ -500,12 +518,6 @@ export function HomePage() {
                 </Message>
               )
             const ids = pageIds(pages)
-            const credit = background && (
-              <Credit
-                photo={background}
-                className={arrangement === 'panel' ? 'px-4 pb-1.5' : 'px-1 pt-2 pb-0 md:px-1'}
-              />
-            )
             return (
               <>
                 {framed.map((id) => {
@@ -544,25 +556,20 @@ export function HomePage() {
                         }
                       })}
                       arrangement={arrangement}
+                      spacing={spacingOf(pages[at])}
                       summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
-                      foot={credit}
                     >
-                      {isShown && hasMore && (
-                        <>
-                          {content}
-                          {arrangement === 'side' && credit}
-                        </>
-                      )}
+                      {isShown && hasMore && content}
                     </FramePage>
                   )
                 })}
                 {!isFramed && (
                   // Made anew for each dashboard.
-                  <div key={pageId} className={cn(isPlaced && 'flex flex-1 flex-col')}>
+                  <div key={pageId} data-spacing={spacing} className={cn(isPlaced && 'flex flex-1 flex-col')}>
                     {isPlaced && shown.length ? (
-                      <Board arranging={arranging} className="flex-1">
+                      <Board arranging={arranging} className={cn('flex-1', TO_EDGE[spacing])}>
                         {content}
                       </Board>
                     ) : (
@@ -639,8 +646,10 @@ export function HomePage() {
                   open={isAddingPage}
                   onOpenChange={setIsAddingPage}
                   items={items}
+                  context={context}
+                  arrangement={arrangement}
                   chart={chart}
-                  onAdd={addDashboard}
+                  onAdd={addDashboards}
                   onBack={() => {
                     setIsAddingPage(false)
                     setIsAdding(true)
@@ -666,7 +675,7 @@ export function HomePage() {
           }}
         </Loaded>
       </Page>
-      {/* At the bottom of a dashboard too short to scroll. One led by an app has it among its widgets. */}
+      {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
       {!isFramed && background && (
         <div className="mt-auto">
           <Credit photo={background} />
@@ -680,18 +689,9 @@ export function HomePage() {
 const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
 
 /** Who took the photo behind Home, which Pexels asks to be shown with it. */
-function Credit({
-  photo,
-  className
-}: {
-  photo: NonNullable<ReturnType<typeof useShownBackground>>
-  className?: string
-}) {
+function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p
-      data-credit
-      className={cn('flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9', className)}
-    >
+    <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">

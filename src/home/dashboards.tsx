@@ -4,7 +4,7 @@ import { useBoatData } from '@/data/useBoatData'
 import { chartFor } from './chart'
 import { pageIds, pageName } from './layout'
 import type { LayoutPage } from './model'
-import { startPages } from './presets'
+import { startPages } from './templates'
 import { useApps } from './useApps'
 import { useLayout } from './useLayout'
 

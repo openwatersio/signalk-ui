@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import { readNotification } from './model'
 import { standing } from './parts'

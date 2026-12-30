@@ -1,6 +1,68 @@
 import Network
 import XCTest
 
+/// A server the tests change, and put back in `addTeardownBlock`. Nothing here needs the main actor. A failed check never
+/// gives that back, so a test whose cleanup waits for it never ends.
+private struct Boat: Sendable {
+    let address: String
+
+    /// Asks it as its admin.
+    @discardableResult nonisolated(nonsending) func admin(_ method: String, _ path: String, _ body: Any? = nil) async throws -> Any {
+        let login = try await ask("POST", "/signalk/v1/auth/login", ["username": "admin", "password": "admin"]) as? [String: Any]
+        return try await ask(method, path, body, token: login?["token"] as? String)
+    }
+
+    private nonisolated(nonsending) func ask(_ method: String, _ path: String, _ body: Any?, token: String? = nil) async throws -> Any {
+        var request = URLRequest(url: URL(string: address + path)!)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (data, answer) = try await URLSession.shared.data(for: request)
+        let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+        if status != 200 { throw NSError(domain: "\(method) \(path)", code: status) }
+        // Some answers are only words.
+        return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
+    }
+
+    /// Requests for access that wait for an answer.
+    nonisolated(nonsending) func requests(from device: String) async throws -> [String] {
+        let answer = try await admin("GET", "/skServer/security/access/requests")
+        return try XCTUnwrap(answer as? [[String: Any]])
+            // Someone else can ask while the test runs, and only this device's own are the test's to answer.
+            .filter { ($0["accessDescription"] as? String)?.hasPrefix(device + " ") == true }
+            .compactMap { $0["accessIdentifier"] as? String }
+    }
+
+    nonisolated(nonsending) func denyRequests(from device: String, except others: Set<String>) async throws {
+        for id in try await requests(from: device) where !others.contains(id) {
+            try await admin("PUT", "/skServer/security/access/requests/\(id)/denied", ["expiration": "1y", "permissions": "readwrite"])
+        }
+    }
+
+    nonisolated(nonsending) func raise(_ path: String, _ state: String, _ message: String) async throws {
+        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]])
+    }
+
+    nonisolated(nonsending) func report(_ values: [String: Any], meta: [String: Any] = [:]) async throws {
+        var login = URLRequest(url: URL(string: address + "/signalk/v1/auth/login")!)
+        login.httpMethod = "POST"
+        login.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        login.httpBody = try JSONSerialization.data(withJSONObject: ["username": "admin", "password": "admin"])
+        let answer = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: login).0) as? [String: Any]
+        var stream = URLRequest(url: URL(string: address.replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
+        stream.setValue("Bearer \(answer?["token"] as? String ?? "")", forHTTPHeaderField: "Authorization")
+        let socket = URLSession.shared.webSocketTask(with: stream)
+        socket.resume()
+        _ = try await socket.receive()
+        func pairs(_ fields: [String: Any]) -> [[String: Any]] { fields.map { ["path": $0.key, "value": $0.value] } }
+        let delta: [String: Any] = ["updates": [["meta": pairs(meta)], ["values": pairs(values)]]]
+        try await socket.send(.string(String(decoding: JSONSerialization.data(withJSONObject: delta), as: UTF8.self)))
+        try await Task.sleep(for: .seconds(1))
+        socket.cancel()
+    }
+}
+
 /// Drives the app against two real servers, such as those `npm run server` starts. Pass where they are, and whose they
 /// are, in SIGNALK_TEST_SERVERS: `http://localhost:3710,http://localhost:3720`.
 final class AppTests: XCTestCase {
@@ -109,7 +171,18 @@ final class AppTests: XCTestCase {
 
     @MainActor private func goBack() { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Back', 'BackButton'} OR identifier == 'BackButton'")).firstMatch.tap() }
 
+    @MainActor private func reload() {
+        see(app.navigationBars.buttons["More"]).tap()
+        see(app.buttons["Reload"]).tap()
+    }
+
     @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
+
+    /// Goes there from an open web app, which has no tabs.
+    @MainActor private func leaveApp(to place: String) {
+        see(app.navigationBars.buttons["More"]).tap()
+        see(labeled(place)).tap()
+    }
 
     /// Opens the boat's page from Settings, whose first row it is.
     @MainActor private func openBoat() { see(app.collectionViews.buttons.firstMatch).tap() }
@@ -131,7 +204,7 @@ final class AppTests: XCTestCase {
     }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
-        launch()
+        launch(["noBackgroundTime": "YES"])
         see(app.buttons["Find my boat"])
         picture("1 Find your boat", after: 1)
         openAddress()
@@ -169,9 +242,20 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The tabs never came back")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
-        picture("4 Web app", after: 6)
         XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
-        app.navigationBars.buttons.firstMatch.tap()
+        picture("4 Web app", after: 6)
+        app.navigationBars.buttons["More"].tap()
+        see(app.buttons["Reload"])
+        for place in ["Data", "Notifications", "Settings"] { XCTAssertTrue(labeled(place).isHittable, "\(place) isn’t in its menu") }
+        XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
+        picture("4a Its menu", after: 1)
+        app.buttons["Reload"].tap()
+        // It is still open after looking at something else.
+        leaveApp(to: "Data")
+        see(app.navigationBars["Data"])
+        go(to: "Home")
+        see(app.navigationBars["Freeboard-SK"])
+        goBack()
 
         go(to: "Data")
         see(app.staticTexts["Navigation"])
@@ -186,7 +270,7 @@ final class AppTests: XCTestCase {
         picture("8 Notifications", after: 1)
         go(to: "Settings")
         see(app.navigationBars["Settings"])
-        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) has no tab") }
+        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[tab].firstMatch.exists, "\(tab) has no tab") }
         picture("9 Settings", after: 1)
         openBoat()
         see(app.staticTexts["Signed in as admin"])
@@ -203,7 +287,52 @@ final class AppTests: XCTestCase {
         see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
         see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
-        goBack()
+        if hasWebUI {
+            XCTAssertFalse(app.webViews.links["Notifications"].exists, "The web UI has its own menu under it")
+            XCTAssertFalse(app.webViews.buttons["Back"].exists, "There are two ways back")
+            app.navigationBars.buttons["More"].tap()
+            see(app.buttons["Help"])
+            picture("9d Its menu", after: 1)
+            app.buttons["Standard admin UI"].tap()
+            see(app.navigationBars["Standard admin UI"])
+            goBack()
+            goBack()
+            // What isn't saved yet isn't lost by going back.
+            see(app.buttons["Source priority"].firstMatch).tap()
+            let delay = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Delay (seconds)'")).firstMatch)
+            delay.tap()
+            delay.typeText("3")
+            picture("9e Unsaved", after: 1)
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Keep editing"]).tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && delay.exists, "It left all the same")
+            // An alarm takes the question away, and leaves the page as it is.
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Keep editing"])
+            try await raise("mob", "emergency", "")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && delay.exists, "The question covers the alarm")
+            see(labeled("Aurora: Man overboard"))
+            try await raise("mob", "normal", "")
+            // Neither another tab nor a boat that is looked for anew takes it away.
+            // The keyboard comes back with the page, over the tabs.
+            if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5 * patience), "The keyboard stays")
+            go(to: "Data")
+            XCUIDevice.shared.press(.home)
+            try await Task.sleep(for: .seconds(2))
+            app.activate()
+            see(app.navigationBars["Speed over ground"])
+            try await Task.sleep(for: .seconds(4))
+            go(to: "Settings")
+            XCTAssertTrue(appears(delay, within: 5) && delay.value as? String != "15", "What wasn’t saved is gone")
+            picture("9f Still there", after: 1)
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Leave"]).tap()
+            see(app.navigationBars["Aurora"])
+            app.swipeDown()
+        } else {
+            goBack()
+        }
         see(app.staticTexts["Signed in as admin"])
         goBack()
         see(app.links["Privacy policy"].firstMatch).tap()
@@ -328,12 +457,13 @@ final class AppTests: XCTestCase {
     @MainActor func testWhatSignalKNeeds() async throws {
         let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
         let names = ["app-test-sun", "app-test-weather"]
-        @MainActor func forget() async throws {
+        let boat = Boat(address: servers[1])
+        @Sendable func forget() async throws {
             let patch = names.flatMap { name in [["op": "add", "path": "/cantRun \(name)", "value": [String: String]()], ["op": "remove", "path": "/cantRun \(name)"]] as [[String: Any]] }
-            _ = try await self.admin("POST", dismissals, patch)
+            try await boat.admin("POST", dismissals, patch)
         }
         try await forget()
-        addTeardownBlock { @MainActor in try await forget() }
+        addTeardownBlock { try await forget() }
         let way = try await Way(to: servers[1])
         way.pages["/skServer/plugins"] = (
             "application/json",
@@ -369,10 +499,11 @@ final class AppTests: XCTestCase {
     @MainActor func testChoosingUnits() async throws {
         let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
         let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
-        let (ownBefore, boatBefore) = (try XCTUnwrap(answers.0), try XCTUnwrap(answers.1))
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("POST", own, ownBefore)
-            _ = try await self.admin("PUT", boat, boatBefore)
+        nonisolated(unsafe) let (ownBefore, boatBefore) = (try XCTUnwrap(answers.0), try XCTUnwrap(answers.1))
+        let server = Boat(address: servers[1])
+        addTeardownBlock {
+            try await server.admin("POST", own, ownBefore)
+            try await server.admin("PUT", boat, boatBefore)
         }
         try await admin("POST", own, [:])
         try await admin("PUT", boat, boatBefore.merging(["activePreset": "nautical-metric"]) { $1 })
@@ -411,59 +542,36 @@ final class AppTests: XCTestCase {
 
     /// Asks a server as its admin, and the second one unless told otherwise.
     @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: Any? = nil, on boat: Int = 1) async throws -> Any {
-        func ask(_ method: String, _ path: String, _ body: Any?, token: String? = nil) async throws -> Any {
-            var request = URLRequest(url: URL(string: servers[boat] + path)!)
-            request.httpMethod = method
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-            request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
-            let (data, answer) = try await URLSession.shared.data(for: request)
-            let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
-            if status != 200 { throw NSError(domain: "\(method) \(path)", code: status) }
-            // Some answers are only words.
-            return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
-        }
-        let login = try await ask("POST", "/signalk/v1/auth/login", ["username": "admin", "password": "admin"]) as? [String: Any]
-        return try await ask(method, path, body, token: login?["token"] as? String)
+        try await Boat(address: servers[boat]).admin(method, path, body)
     }
 
     @MainActor private func letAnyoneRead(_ canRead: Bool) async throws {
         let config = "/skServer/security/config"
         // It replaces all of them with what it is sent.
         let answer = try await admin("GET", config)
-        let settings = try XCTUnwrap(answer as? [String: Any])
+        nonisolated(unsafe) let settings = try XCTUnwrap(answer as? [String: Any])
+        let boat = Boat(address: servers[1])
         let before = try XCTUnwrap(settings["allow_readonly"] as? Bool)
         guard canRead != before else { return }
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("PUT", config, settings)
-        }
+        addTeardownBlock { try await boat.admin("PUT", config, settings) }
         _ = try await admin("PUT", config, settings.merging(["allow_readonly": canRead]) { $1 })
     }
 
     /// The requests the server had before the test, which are someone else's.
     @MainActor private var others: Set<String> = []
 
-    @MainActor private func requests() async throws -> [String] {
-        let answer = try await admin("GET", "/skServer/security/access/requests")
-        return try XCTUnwrap(answer as? [[String: Any]])
-            // Someone else can ask while the test runs, and only this device's own are the test's to answer.
-            .filter { ($0["accessDescription"] as? String)?.hasPrefix(UIDevice.current.name + " ") == true }
-            .compactMap { $0["accessIdentifier"] as? String }
-    }
+    @MainActor private func requests() async throws -> [String] { try await Boat(address: servers[1]).requests(from: UIDevice.current.name) }
 
     @MainActor private func noteRequests() async throws {
         others = Set(try await requests())
         // Stopping the wait leaves a request on the server.
-        addTeardownBlock { @MainActor in
-            try await self.denyRequests()
-        }
+        let (boat, device, others) = (Boat(address: servers[1]), UIDevice.current.name, others)
+        addTeardownBlock { try await boat.denyRequests(from: device, except: others) }
     }
 
     /// Taking a request back leaves it on the server, where a second one would stand beside it.
     @MainActor private func denyRequests() async throws {
-        for id in try await requests() where !others.contains(id) {
-            _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/denied", ["expiration": "1y", "permissions": "readwrite"])
-        }
+        try await Boat(address: servers[1]).denyRequests(from: UIDevice.current.name, except: others)
     }
 
     @MainActor private func answerRequest(_ answer: String) async throws {
@@ -472,9 +580,8 @@ final class AppTests: XCTestCase {
         let id = try XCTUnwrap(mine.first)
         _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/\(answer)", ["expiration": "1y", "permissions": "readwrite"])
         guard answer == "approved" else { return }
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("DELETE", "/skServer/security/devices/\(id)")
-        }
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("DELETE", "/skServer/security/devices/\(id)") }
     }
 
     /// Home has the boat's numbers among its apps, as someone arranged them on the web.
@@ -483,11 +590,12 @@ final class AppTests: XCTestCase {
         // What is there goes back afterwards, so it has to be readable first.
         let answer = try await admin("GET", kept)
         let saved = try XCTUnwrap(answer as? [String: Any])
-        let before = saved["home"] as? [String: Any] ?? [:]
-        addTeardownBlock { @MainActor in
-            _ = try await self.admin("POST", home, before)
+        nonisolated(unsafe) let before = saved["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            try await boat.admin("POST", home, before)
             // The low tank raised a notification.
-            try await self.report(["tanks.freshWater.0.currentLevel": 0.9], on: 1)
+            try await boat.report(["tanks.freshWater.0.currentLevel": 0.9])
         }
         _ = try await admin("POST", home, [:])
         let low: [String: Any] = ["upper": 0.2, "state": "warn", "message": "Water is low"]
@@ -533,6 +641,54 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["KIP"].exists)
         picture("2 Arranged", after: 1)
         water.tap()
+        see(app.staticTexts["Raw data"])
+    }
+
+    /// A switch on Home writes to the boat, and shows what the boat says came of it.
+    @MainActor func testSwitchOnHome() async throws {
+        let home = "/signalk/v1/applicationData/user/signalk-ui/1.0.0/home", light = "electrical.switches.anchorLight.state"
+        let kept = try await admin("GET", "/signalk/v1/applicationData/user/signalk-ui/1.0.0")
+        nonisolated(unsafe) let before = (kept as? [String: Any])?["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", home, before) }
+        let others = ["Cabin light": "1x1", "Deck light": "1x2", "Steaming light": "2x2"]
+        func path(_ name: String) -> String { name == "Anchor light" ? light : "electrical.switches.\(name.prefix { $0 != " " }.lowercased()).state" }
+        let sizes = others.merging(["Anchor light": "2x1"]) { $1 }.sorted { $0.key < $1.key }
+        try await report(
+            Dictionary(uniqueKeysWithValues: sizes.map { (path($0.key), false) }),
+            meta: Dictionary(uniqueKeysWithValues: sizes.map { (path($0.key), ["supportsPut": true, "displayName": $0.key]) }), on: 1)
+        let items = sizes.map { name, size -> [String: Any] in
+            ["type": "widget", "id": size, "widget": "switch", "size": size, "paths": ["value": ["path": path(name)]]]
+        }
+        _ = try await admin("POST", home, ["pages": [["items": items]]])
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("text/plain", "")
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Home")
+
+        let control = see(app.switches["Anchor light"].firstMatch)
+        for name in others.keys { XCTAssertTrue(see(app.switches[name].firstMatch).isHittable, name) }
+        XCTAssertEqual(control.value as? String, "Off")
+        // Nothing takes the write on this server, which says so.
+        control.tap()
+        let notice = app.alerts["Couldn’t change it"]
+        see(notice)
+        picture("1 A write that failed")
+        notice.buttons["Close"].tap()
+        XCTAssertEqual(control.value as? String, "Off")
+
+        way.pages["PUT /signalk/v1/api/vessels/self/electrical/switches/anchorLight/state"] =
+            ("application/json", #"{"state": "COMPLETED", "statusCode": 200}"#)
+        control.tap()
+        try await report([light: true], on: 1)
+        await fulfillment(of: [expectation(for: NSPredicate(format: "value == 'On'"), evaluatedWith: control)], timeout: 10 * patience)
+        picture("2 On, as the boat reports", after: 1)
+        // The rest of the tile opens the value.
+        app.staticTexts["Anchor light"].firstMatch.tap()
         see(app.staticTexts["Raw data"])
     }
 
@@ -600,20 +756,88 @@ final class AppTests: XCTestCase {
         app.staticTexts["Freeboard-SK"].tap()
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 40), "Still waiting")
         picture("1 No answer")
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
 
         // The page is there this time, and has to come back on its own.
         way.isOpen = false
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 60), "Still waiting")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
         // The old page shows until the new one loads or fails.
         XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2 * patience), "It didn’t come back")
         picture("2 Answered")
+    }
+
+    /// Someone who agrees to lose what isn't saved gets the page as the boat has it, even when the boat is away just then.
+    @MainActor func testReloadOfUnsavedSettingsWhileTheBoatIsAway() async throws {
+        let way = try await Way(to: servers[0])
+        let page = """
+            <p>As saved</p>
+            <input aria-label="Delay" oninput="document.documentElement.dataset.unsaved = ''; document.querySelector('p').textContent = 'Changed'">
+            """
+        way.pages = ["/ui/": ("text/html", page)]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(app.buttons["GPS antennas"].firstMatch).tap()
+        let delay = see(app.webViews.textFields["Delay"])
+        delay.tap()
+        delay.typeText("3")
+        see(app.webViews.staticTexts["Changed"])
+        let hasFocus = { delay.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        XCTAssertTrue(hasFocus(), "It takes no typing yet, so this shows nothing")
+        way.isOpen = false
+        // The app has to notice first.
+        try await Task.sleep(for: .seconds(8))
+        reload()
+        see(app.alerts.buttons["Leave"]).tap()
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertFalse(delay.exists && hasFocus(), "It still takes what someone types")
+        way.isOpen = true
+        see(app.webViews.staticTexts["As saved"])
+        delay.tap()
+        delay.typeText("4")
+        see(app.webViews.staticTexts["Changed"])
+        XCTAssertFalse(app.activityIndicators.firstMatch.exists, "Still loading")
+    }
+
+    /// A web app goes on asking the boat while another tab shows, and another boat could be at its address by then.
+    @MainActor func testWebAppBehindAnotherTabLosesItsSignIn() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<p>Asking<script>setInterval(() => fetch('/probe', { cache: 'no-store' }), 500)</script>"),
+            "/probe": ("text/plain", "")
+        ]
+        launch(["noBackgroundTime": "YES"])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.staticTexts["Asking"])
+        leaveApp(to: "Data")
+        see(app.navigationBars["Data"])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(way.signedIn("GET /probe") > 0, "The app never had its sign-in")
+
+        // The app lets go of the boat after someone leaves it. Then it looks anew, and nobody says who is there.
+        way.pages["/signalk"] = ("never", "")
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        app.activate()
+        see(app.navigationBars["Data"])
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
+        let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
+        try await Task.sleep(for: .seconds(5))
+        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
 
     /// A web app saves files it made and files on the boat, and takes one from the device.
@@ -657,6 +881,10 @@ final class AppTests: XCTestCase {
         for (name, text) in [("trip", "made"), ("track", "boat")] {
             page.descendants(matching: .any)["Choose"].firstMatch.tap()
             see(app.buttons["Choose File"]).tap()
+            // The list of recent files, which it opens with, can take minutes to have a new one.
+            let browse = see(app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"])
+            if !browse.isSelected { browse.tap() }
+            see(app.navigationBars.staticTexts["On My iPhone"])
             let file = see(app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "\(name)\(run)")).firstMatch)
             picture("2 Choosing \(name)", after: 1)
             file.tap()
@@ -732,7 +960,7 @@ final class AppTests: XCTestCase {
         try await touch(page.buttons["Send"])
         see(app.staticTexts["It was sent"])
         // Reloading would send it again, so that leads back to the form.
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["Told"])
 
         // A form that got no answer isn't sent again without what was in it.
@@ -744,7 +972,7 @@ final class AppTests: XCTestCase {
         try await touch(page.buttons["Help"])
         try await touch(app.buttons["Post"])
         see(app.staticTexts["It was sent"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["Told"])
         XCTAssertTrue(app.staticTexts["It was sent"].waitForNonExistence(timeout: 5 * patience))
         XCTAssertEqual(way.count("POST /sent"), 2)
@@ -790,15 +1018,16 @@ final class AppTests: XCTestCase {
                 <button onclick="document.body.requestFullscreen()">Fill</button>
                 <button onclick="document.exitFullscreen()">Leave</button>
                 <p id="got">Small</p><br><br>
-                <a href="/track.csv" download>Low</a>
+                <a href="/low.csv" download>Low</a>
                 <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Small'</script>
                 """),
             "/more": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Take</a>"),
             "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track.csv", "boat"),
+            "/low.csv": ("text/csv\r\nContent-Disposition: attachment; filename=low.csv", "boat"),
             "/gone.csv": ("", ""),
             "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", String(repeating: "boat\n", count: 1000))
         ]
-        way.slow = ["/slow.csv": 6]
+        way.held = ["/track.csv", "/slow.csv"]
         launch()
         connect(to: way.address)
         see(app.buttons["Sign in with a password"]).tap()
@@ -807,6 +1036,7 @@ final class AppTests: XCTestCase {
         let page = app.webViews.firstMatch
         let sheet = app.otherElements["ActivityListView"]
         let failure = app.alerts.staticTexts["Couldn’t save the file"]
+        let downloading = app.activityIndicators["Downloading"]
         let line = labeled("Aurora: Man overboard")
         // XCTest takes a page for covered once another has shared its process, though touches reach it. It can still be sliding.
         func touch(_ element: XCUIElement) async throws {
@@ -823,6 +1053,10 @@ final class AppTests: XCTestCase {
         try await raise("mob", "emergency", "")
         see(line)
         try await touch(page.links["Track"])
+        see(downloading)
+        way.finish("/track.csv")
+        // They are offered in the order they end in.
+        XCTAssertTrue(downloading.waitForNonExistence(timeout: 10 * patience), "Still downloading")
         try await touch(page.links["Gone"])
         let isEarly = sheet.waitForExistence(timeout: 4) || failure.exists
         try await raise("mob", "normal", "")
@@ -851,9 +1085,12 @@ final class AppTests: XCTestCase {
 
         // A file outlasts the tab it came from, also while it is on its way.
         try await touch(page.links["More"])
-        try await touch(app.webViews.links["Take"])
-        try await Task.sleep(for: .seconds(2))
+        let take = app.webViews.links["Take"]
+        try await touch(take)
+        see(downloading)
         goBack()
+        XCTAssertTrue(take.waitForNonExistence(timeout: 10 * patience), "The tab is still open")
+        way.finish("/slow.csv")
         XCTAssertTrue(sheet.waitForExistence(timeout: 20 * patience), "The file went with its tab")
         close()
 
@@ -870,19 +1107,25 @@ final class AppTests: XCTestCase {
 
         // Someone who left has it the next time.
         try await touch(page.links["Slow"])
-        try await Task.sleep(for: .seconds(2))
+        see(downloading)
         goBack()
-        see(app.staticTexts["Freeboard-SK"])
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        way.finish("/slow.csv")
         XCTAssertFalse(sheet.waitForExistence(timeout: 8), "A file is offered outside the web apps")
         app.staticTexts["Freeboard-SK"].tap()
         see(sheet)
         close()
 
-        // Nobody else has it.
+        // Nobody else has it. An alarm keeps it from being offered first.
+        try await raise("mob", "emergency", "")
+        see(line)
         try await touch(page.links["Slow"])
-        try await Task.sleep(for: .seconds(2))
+        see(downloading)
+        way.finish("/slow.csv")
+        XCTAssertTrue(downloading.waitForNonExistence(timeout: 10 * patience), "Still downloading")
         goBack()
-        try await Task.sleep(for: .seconds(6))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        try await raise("mob", "normal", "")
         go(to: "Settings")
         openBoat()
         see(app.buttons["Sign out"]).tap()
@@ -903,16 +1146,17 @@ final class AppTests: XCTestCase {
             "/@signalk/freeboard-sk/": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Slow</a>"),
             "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", "boat")
         ]
-        way.slow = ["/slow.csv": 4]
+        way.held = ["/slow.csv"]
         launch()
         connect(to: way.address)
         see(app.buttons["Continue without signing in"]).tap()
         see(app.staticTexts["Freeboard-SK"]).tap()
         let page = app.webViews.firstMatch
         see(page.links["Slow"]).tap()
-        try await Task.sleep(for: .seconds(2))
+        see(app.activityIndicators["Downloading"])
         goBack()
-        try await Task.sleep(for: .seconds(4))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        way.finish("/slow.csv")
         // It is there for whoever fetched it, and an alarm keeps it waiting.
         see(app.staticTexts["Freeboard-SK"]).tap()
         let sheet = app.otherElements["ActivityListView"]
@@ -931,6 +1175,8 @@ final class AppTests: XCTestCase {
         see(page.links["Slow"])
         XCTAssertFalse(sheet.waitForExistence(timeout: 5), "It has a file from before the sign-in")
         page.links["Slow"].tap()
+        see(app.activityIndicators["Downloading"])
+        way.finish("/slow.csv")
         see(sheet)
     }
 
@@ -971,21 +1217,21 @@ final class AppTests: XCTestCase {
 
         page.buttons["Wait"].tap()
         try await Task.sleep(for: .seconds(2))
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         try await Task.sleep(for: .seconds(3))
         see(page.staticTexts["At #units"])
         XCTAssertEqual(way.count("POST /late"), 1)
 
         page.buttons["Send"].tap()
         see(page.staticTexts["It was sent"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["At #units"])
         XCTAssertEqual(way.count("POST /sent"), 1)
 
         // An answer at the form's own address leads back to the form too, though not to the same part of it.
         page.buttons["Save"].tap()
         see(page.staticTexts["It was saved"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.buttons["Units"])
         XCTAssertEqual(way.count("POST /@signalk/freeboard-sk/settings.html"), 1)
     }
@@ -1016,7 +1262,7 @@ final class AppTests: XCTestCase {
         picture("1 Filled", after: 2)
         page.buttons["Leave"].tap()
         see(page.staticTexts["Small"])
-        see(app.buttons["Reload"])
+        see(app.navigationBars.buttons["More"])
 
         // An alarm shows in a line that a full screen would cover.
         page.buttons["Fill"].tap()
@@ -1086,10 +1332,10 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        // It ignores a touch while it is still arriving.
+        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
         for _ in 0..<5 where done.exists {
             done.tap()
-            _ = done.waitForNonExistence(timeout: 5)
+            _ = done.waitForNonExistence(timeout: 5 * patience)
         }
         XCTAssertFalse(done.exists, "Still saving")
     }
@@ -1208,28 +1454,21 @@ final class AppTests: XCTestCase {
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
     }
 
+    /// What a test raised, which ends with it even when a check fails first.
+    @MainActor private var raised: Set<String> = []
+
     /// Has the boat raise something, or end it, as an add-on would.
     @MainActor private func raise(_ path: String, _ state: String, _ message: String, on boat: Int = 0) async throws {
-        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]], on: boat)
+        let server = Boat(address: servers[boat])
+        if state != "normal", raised.insert("\(boat) \(path)").inserted {
+            addTeardownBlock { try await server.raise(path, "normal", "") }
+        }
+        try await server.raise(path, state, message)
     }
 
     /// Has the boat report values, and what it knows about them.
     @MainActor private func report(_ values: [String: Any], meta: [String: Any] = [:], on boat: Int = 0) async throws {
-        var login = URLRequest(url: URL(string: servers[boat] + "/signalk/v1/auth/login")!)
-        login.httpMethod = "POST"
-        login.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        login.httpBody = try JSONSerialization.data(withJSONObject: ["username": "admin", "password": "admin"])
-        let answer = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: login).0) as? [String: Any]
-        var stream = URLRequest(url: URL(string: servers[boat].replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
-        stream.setValue("Bearer \(answer?["token"] as? String ?? "")", forHTTPHeaderField: "Authorization")
-        let socket = URLSession.shared.webSocketTask(with: stream)
-        socket.resume()
-        _ = try await socket.receive()
-        func pairs(_ fields: [String: Any]) -> [[String: Any]] { fields.map { ["path": $0.key, "value": $0.value] } }
-        let delta: [String: Any] = ["updates": [["meta": pairs(meta)], ["values": pairs(values)]]]
-        try await socket.send(.string(String(decoding: JSONSerialization.data(withJSONObject: delta), as: UTF8.self)))
-        try await Task.sleep(for: .seconds(1))
-        socket.cancel()
+        try await Boat(address: servers[boat]).report(values, meta: meta)
     }
 
     @MainActor func testAlarmFromTheBoat() async throws {
@@ -1333,7 +1572,8 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
         picture("5 Request", after: 1)
         app.buttons["Approve"].tap()
-        addTeardownBlock { @MainActor in try await self.admin("DELETE", "/skServer/security/devices/\(id)", on: 0) }
+        let boat = Boat(address: servers[0])
+        addTeardownBlock { try await boat.admin("DELETE", "/skServer/security/devices/\(id)") }
         see(app.navigationBars["Notifications"])
         XCTAssertTrue(app.staticTexts["\(tablet) wants access"].waitForNonExistence(timeout: 5 * patience), "Still asks")
 
@@ -1374,10 +1614,14 @@ private final class Way: @unchecked Sendable {
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
     /// type it hangs up, and with "never" it says nothing.
     var pages: [String: (String, String)] = [:]
-    /// How many seconds the end of an answer takes, by address.
-    var slow: [String: Double] = [:]
+    /// The addresses whose answers stop just before their end, until `finish` sends it.
+    var held: Set<String> = []
+    private var ends: [String: [() -> Void]] = [:]
     /// What it answered by itself, as method and address.
     private var answered: [String] = []
+    /// The same, of those that came with a sign-in.
+    private var knew: [String] = []
+    func signedIn(_ request: String) -> Int { queue.sync { knew.filter { $0 == request }.count } }
     func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
 
@@ -1397,7 +1641,8 @@ private final class Way: @unchecked Sendable {
         self.server = .hostPort(host: .init(url.host()!), port: .init(rawValue: UInt16(url.port!))!)
         let listener = try NWListener(using: .tcp)
         self.listener = listener
-        listener.newConnectionHandler = { [unowned self] in accept($0) }
+        // One can come just after the test has ended.
+        listener.newConnectionHandler = { [weak self] in if let self { accept($0) } else { $0.cancel() } }
         let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
         listener.start(queue: queue)
         for await state in states {
@@ -1410,6 +1655,8 @@ private final class Way: @unchecked Sendable {
     }
 
     deinit { listener.cancel() }
+
+    func finish(_ address: String) { queue.sync { ends.removeValue(forKey: address)?.forEach { $0() } } }
 
     /// Lets through what has been waiting too.
     func answerLate() {
@@ -1444,14 +1691,14 @@ private final class Way: @unchecked Sendable {
                 return join(connection, after: Data(head.utf8))
             }
             answered.append("\(words[0]) \(words[1])")
+            if words[2].contains("JAUTHENTICATION=") { knew.append("\(words[0]) \(words[1])") }
             if type.isEmpty { return connection.cancel() }
             if type == "never" { return }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             let end = Data(answer.utf8.suffix(1))
             connection.send(content: Data(answer.utf8.dropLast()), completion: .idempotent)
-            queue.asyncAfter(deadline: .now() + (slow[String(words[1])] ?? 0)) {
-                connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
-            }
+            let finish = { connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent) }
+            if held.contains(String(words[1])) { ends[String(words[1]), default: []].append(finish) } else { finish() }
         }
     }
 

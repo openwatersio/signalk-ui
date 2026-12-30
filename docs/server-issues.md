@@ -279,6 +279,15 @@ These would help other clients the most:
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 
+## A write takes the path as it is spelled in the address
+
+- **Where:** `src/put.ts`, for `PUT /signalk/v1/api/vessels/self/<path>`. It makes the path from `req.path`, which Express doesn't decode.
+- **What happens:** a path with anything escaped in it isn't found, even where the escape stands for the same character. A client library that escapes more than it has to can't write to a path with a hyphen in it.
+- **Evidence:** reproduced on the server the tests run against: a `PUT` to `…/electrical/switches/bilge%2Dpump/state` answers 405, "PUT not supported for electrical.switches.bilge%2Dpump.state".
+- **In this UI:** the web escapes a path with `encodeURIComponent`, which leaves hyphens alone, and the iOS app escapes only what an address can't hold.
+- **What would need to change:** decode each part of the path before looking it up.
+- **Status:** not reported upstream.
+
 ## A path stays marked as writable after its plugin stops
 
 - **Where:** `src/interfaces/plugins.ts`, `registerPutHandler`, which sends `supportsPut: true` in the path's metadata. `deRegisterActionHandler` in `src/put.ts` sends nothing when the plugin stops. A WASM plugin's handler does send `supportsPut: false` (`src/wasm/bindings/env-imports.ts`).
@@ -641,6 +650,15 @@ These would help other clients the most:
 - **Evidence:** reproduced with canboatjs 3.20.0 by ending its stream and listening for the event. That both connections listen to it was read in `simple.js`. Not tried with gateways.
 - **In this UI:** nothing. The admin UI's connections do the same.
 - **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
+- **Status:** not reported upstream.
+
+## Notifications come in an order that says nothing
+
+- **Where:** `src/deltacache.ts`, `getCachedDeltasForContexts()`, for a new subscription, and `src/api/notifications/notificationManager.ts`, `list`.
+- **What happens:** a client that subscribes to `notifications.*` gets the ones that already exist in the order the server first saw their paths since it started, whether or not they were a problem then. One that is already subscribed gets them as they are raised. So two screens that keep the order they are given list the same notifications differently, and opening a page again can reorder it. Neither order has to do with how urgent or how recent they are. `GET /signalk/v2/api/notifications` lists them by when the server first saw them, too, except that one it has dropped, a minute or two after it ended, goes last when it comes back.
+- **Evidence:** tried on 2.38.2 with five notifications, one at a path that had been used and ended before. The open connection got that one fourth, and a new connection and the `GET` had it first. An emergency was third on one and fourth on the other. What happens to one the server has dropped is from reading the code.
+- **In this UI:** the list is sorted here: those nobody has acknowledged first, then the most urgent, then the newest.
+- **What would need to change:** nothing in the order itself, since each app can sort. A [created time on every notification](specs/notifications.md#what-needs-the-server) would let them all sort by when it was raised.
 - **Status:** not reported upstream.
 
 ## An emergency can't be silenced

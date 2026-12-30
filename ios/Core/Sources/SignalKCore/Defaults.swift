@@ -3,6 +3,8 @@ struct Defaults: Sendable {
     /// The range a gauge shows, in the units the value is stored in.
     var lower: Double?
     var upper: Double?
+    /// Where zero is on a dial, when it isn't at the top.
+    var zero: String?
     /// The unit that `displayFormat` is for.
     var targetUnit: String?
     var displayFormat: String?
