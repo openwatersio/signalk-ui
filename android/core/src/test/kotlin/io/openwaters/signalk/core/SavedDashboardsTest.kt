@@ -48,7 +48,7 @@ class SavedDashboardsTest(private val name: String, private val case: JsonElemen
     /** A new file or list fails here until something runs it. */
     class Whole {
         @Test fun `every file and list is run`() {
-            assertEquals(listOf("dashboards.json"), folder.list()!!.sorted())
+            assertEquals(listOf("dashboards.json"), folder.list()!!.filterNot { it.startsWith(".") }.sorted())
             val file = Json.parseToJsonElement(File(folder, "dashboards.json").readText())
             assertEquals(setOf("about") + lists, file.fields.keys)
             assertTrue(file["about"] is JsonPrimitive)

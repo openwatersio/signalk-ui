@@ -28,6 +28,6 @@ The files in [saved](saved) are about what the web UI saves on the server and th
 | ----------------------- | ------------------------------------------------------ | ------------------------------------------------ |
 | `saved/dashboards.json` | [src/home/saved.test.ts](../../src/home/saved.test.ts) | `SavedDashboardsTests` and `SavedDashboardsTest` |
 
-A `saves` case runs the web's own code for a change to a dashboard and holds what that leaves, so a change to what is written shows up as a change to this file. `WRITE_SAVED=1 npx vitest run src/home/saved.test.ts` writes what the code leaves into the file. The cases cover arranging a dashboard and putting an app on one. Each app still has its own copy of the widget kinds and their sizes, so the cases use numbers at 1x1 and 2x1 and a kind nobody has.
+A `saves` case runs the web's own code for a change to a dashboard and holds what that returns, so a change to what is written shows up as a change to this file. `WRITE_SAVED=1 npx vitest run src/home/saved.test.ts` writes what the code returns into the file; run `npm run format` after it. The cases cover `setPlaces`, which arranges a dashboard, and `putApp`, which puts an app on one. The page gives a new thing a place and a dashboard an id before it saves, which no case has. Each app still has its own copy of the widget kinds and their sizes, so the cases use numbers at 1x1 and 2x1 and a kind nobody has.
 
 Keep a test in TypeScript when it is about the web's code rather than a rule, such as whether the same object comes back.

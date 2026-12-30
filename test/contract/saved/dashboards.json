@@ -493,7 +493,7 @@
       ]
     },
     {
-      "name": "shows a widget that is on two dashboards once, at the size of the first",
+      "name": "shows a widget that is on two dashboards once, at the size of the first, whatever order its fields are in",
       "installed": ["a"],
       "own": {
         "pages": [
@@ -574,6 +574,21 @@
                 "size": "2x1",
                 "places": {
                   "9x6": [6, 4, 3, 2]
+                }
+              },
+              {
+                "type": "widget",
+                "id": "knots2",
+                "widget": "number",
+                "size": "1x1",
+                "paths": {
+                  "value": {
+                    "unit": "kn",
+                    "path": "navigation.speedOverGround"
+                  }
+                },
+                "places": {
+                  "9x6": [6, 5, 1, 1]
                 }
               }
             ]

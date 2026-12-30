@@ -15,13 +15,15 @@ const appsOf = (installed: string[]) => buildApps(installed.map((name) => ({ nam
 
 /** The same for two values that differ only in the order of their fields. */
 const sorted = (value: unknown): unknown =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(
-        Object.entries(value)
-          .sort(([a], [b]) => (a < b ? -1 : 1))
-          .map(([key, each]) => [key, sorted(each)])
-      )
-    : value
+  Array.isArray(value)
+    ? value.map(sorted)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([key, each]) => [key, sorted(each)])
+        )
+      : value
 
 /** As one list, the way the phone apps show it: an app frame as its app, each app once, and the same widget once. */
 function phoneList(pages: LayoutPage[], found: App[]): Thing[] {
@@ -51,8 +53,9 @@ function phoneList(pages: LayoutPage[], found: App[]): Thing[] {
 }
 
 it('runs every file and list about what the web saves', () => {
-  expect(readdirSync(FOLDER)).toEqual(['dashboards.json'])
+  expect(readdirSync(FOLDER).filter((name) => !name.startsWith('.'))).toEqual(['dashboards.json'])
   expect(Object.keys(contract)).toEqual(['about', 'phone', 'saves'])
+  expect(contract.phone.length && contract.saves.length).toBeTruthy()
 })
 
 describe('what a phone shows of saved dashboards', () => {
