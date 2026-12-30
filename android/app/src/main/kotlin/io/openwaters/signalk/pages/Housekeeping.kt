@@ -39,8 +39,7 @@ import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-/** What Signal K itself needs an admin for. Each leads to the web UI's page for it. */
-/** Signal K's own rows in Notifications. The restart comes first, since one finishes any number of changes, and has no notice. */
+/** What Signal K itself needs an admin for, as rows in Notifications. The restart comes first, since one finishes any number of changes, and has no notice. */
 val HousekeepingState.rows: List<Notice?> get() = listOfNotNull(waitingForRestart).map { null } + notices
 
 /** One of [rows], as the row at `index` of a group of `count`. */

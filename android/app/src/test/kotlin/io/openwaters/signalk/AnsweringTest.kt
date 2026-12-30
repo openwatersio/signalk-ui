@@ -202,9 +202,8 @@ class AnsweringTest {
     @Test fun aSmallScreenWithLargeTextPutsBothAnswersUnderTheTitle() {
         RuntimeEnvironment.setFontScale(1.5f)
         level = "alarm"
-        // A request that arrives puts a heading above the alarm, which moves it.
-        requests = "[]"
         arrive()
+        see("Galley tablet wants access")
         val before = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
         compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
         see("Silence")

@@ -32,10 +32,12 @@ struct NotificationsView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in
                         List {
                             // Each row says what it is, so the kinds have no headings.
-                            Section {
-                                ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) }
-                                requests
-                                HousekeepingRows()
+                            if !session.notifications.isEmpty || hasAccess || hasHousekeeping {
+                                Section {
+                                    ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) }
+                                    requests
+                                    HousekeepingRows()
+                                }
                             }
                             // This device's own, so it comes after what the boat says.
                             if let request { Section { requestRow(request) } }
