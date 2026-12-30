@@ -249,7 +249,7 @@ A device also lists the notifications that ended since it opened the page, so on
 
 - **Only those nobody had acknowledged.** Someone has seen the others.
 - **Last in the list,** dimmed, newest first, as "Alarm · ended 12 min ago". They need nothing, so they have no banner or sound and don't count in the menu.
-- **One row each.** One that is raised again leaves, and has its place among those that wait. So a value that hovers at its limit has one row. One raised through the server's API has a new id each time, so it is taken for the same when its value, its source and its message are the same. A second ship on a collision course is another notification.
+- **One row each.** One that is raised again leaves, and has its place among those that wait. So a value that hovers at its limit has one row. One raised through the server's API has a new id each time, so it is taken for the same when its value, its source and its message are the same. So a second ship there is another notification, even at the same path.
 - **Clear takes one off this device's list,** by the x, a swipe or Clear all. Nothing goes to Signal K, so anyone can. The rest leave after a day, not counting the time the device was asleep.
 - **After a lost connection** one that Signal K says is over is listed as ended, without a time, unless Signal K says that someone acknowledged it. So is one that hasn't come back in 5 minutes, which is how long an instrument has to repeat itself in the rest of this design. Someone may have acknowledged that one, or cleared the first, which this device can't know. One that is raised and ends while a device is away is never known there.
 
