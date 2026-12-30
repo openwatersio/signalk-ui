@@ -9,12 +9,24 @@ Runs the settings of published plugins through the settings form and says which 
 3. [The form's test](../../src/settings/pluginSchemas.test.tsx) opens each of those in the form and records what it did and what saving would send.
 4. [report.mjs](report.mjs) writes the table.
 
-It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, which can be started by hand. The table is the run's summary, and the schemas and results are its artifact.
+It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, when a pull request changes the form or the report, and when started by hand. The table is the run's summary, and the results are its artifact. The schemas are not kept: they belong to the plugins' authors.
 
 Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. Don't run it on your own machine.
 
-The server and each plugin are checked against their pinned hash before they are installed and again after, and the run stops if anything else is on the disk. What they depend on is not pinned: npm resolves it on each run.
+The server and each plugin are checked against their pinned hash before they are installed, after, and once more before the server starts, and the run stops if anything else is on the disk. What they depend on is not pinned: npm resolves it on each run.
 
-A plugin is "not installed" when npm can't install it or gives another hash than the pinned one, and "not loaded" when the server doesn't list it, which is what a plugin that needs its install scripts looks like.
+What a row can say:
+
+| Result          | What it means                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| fine            | Every set of settings opened, and the filled-in and older ones were saved with nothing dropped or altered                                                                 |
+| wrong           | The form did something it shouldn't, named in the row                                                                                                                     |
+| checked in part | Nothing was wrong, but the form refused the filled-in or the older settings, so what saving does to them wasn't seen. The made-up settings can be ones the schema rejects |
+| not checked     | The plugin failed to give its schema, or no settings could be made up for it                                                                                              |
+| no settings     | The plugin describes none                                                                                                                                                 |
+| not loaded      | The server didn't list the plugin, or loaded another version of it. A plugin that needs its install scripts looks like this                                               |
+| not installed   | npm couldn't install it, or offers another hash than the pinned one                                                                                                       |
+
+The report sees less than a person would. It looks for titles and a chosen item's name only at the top of a form, it opens no menu, and its made-up settings fill in no setting that only an `if`/`then` describes.
 
 To move a plugin or the server to a newer version, change its `version` and `integrity` (`npm view <name>@<version> dist.integrity`) and start the workflow.

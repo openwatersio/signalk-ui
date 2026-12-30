@@ -167,8 +167,10 @@ function fill(given, name = '', depth = 0) {
       const made = []
       for (let i = 0; i < count; i++) {
         let v = fill(items, name, depth + 1)
-        if (typeof v === 'string' && i) v = `${v.replace(/ 1$/, '')} ${i + 1}`
-        if (typeof v === 'number') v += i
+        // A second item differs from the first where nothing limits what it may be.
+        const isFree = !('pattern' in items || 'format' in items || 'maxLength' in items || 'enum' in items)
+        if (typeof v === 'string' && i && isFree) v = `${v.replace(/ 1$/, '')} ${i + 1}`
+        if (typeof v === 'number' && !(typeof items.maximum === 'number' && v + i > items.maximum)) v += i
         made.push(v)
       }
       return made

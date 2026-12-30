@@ -75,6 +75,17 @@ function differences(
   return found
 }
 
+/** Where saving put a null that wasn't stored, however deep. A heading saved as a setting looks like this. */
+function nullsAdded(stored: unknown, saved: unknown, at = ''): string[] {
+  if (saved === null) return stored === null ? [] : [at || '.']
+  if (Array.isArray(saved))
+    return saved.flatMap((item, i) => nullsAdded(Array.isArray(stored) ? stored[i] : undefined, item, `${at}[${i}]`))
+  if (!isMap(saved)) return []
+  return Object.entries(saved).flatMap(([key, value]) =>
+    nullsAdded(isMap(stored) ? stored[key] : undefined, value, `${at}.${key}`)
+  )
+}
+
 /** Settings at the top of the form whose title isn't on the page, and chosen menu items that show without their name. */
 function unseen(fixture: Fixture, configuration: unknown) {
   const page = document.body.textContent ?? ''
@@ -86,6 +97,8 @@ function unseen(fixture: Fixture, configuration: unknown) {
     const ui = (fixture.uiSchema?.[name] ?? {}) as UiSchema
     const options = (ui['ui:options'] ?? {}) as Record<string, unknown>
     if (ui['ui:widget'] === 'hidden' || property.type === 'null' || options.label === false) continue
+    // Names in the uiSchema win, and they aren't the ones looked for here.
+    if (ui['ui:enumNames'] || options.enumNames) continue
     const title = (ui['ui:title'] as string | undefined) ?? property.title ?? name
     if (typeof title === 'string' && title.trim() && !page.includes(title.trim())) missing.push(name)
     const at = Array.isArray(property.enum) ? property.enum.indexOf(value[name] as never) : -1
@@ -155,12 +168,17 @@ it.each(cases)('%s', async (_, fixture, stored) => {
     const { missing, unnamed } = unseen(fixture, stored.configuration)
     if (missing.length) result.missing = missing
     if (unnamed.length) result.unnamed = unnamed
-    await act(async () => {
-      fireEvent.submit(element)
-    })
+    try {
+      await act(async () => {
+        fireEvent.submit(element)
+      })
+    } catch (error) {
+      result.threw = `on save: ${error instanceof Error ? error.message : String(error)}`
+    }
     if (onSave.mock.calls.length) {
       const saved = plain(onSave.mock.calls[0]![0])
       Object.assign(result, differences(plain(stored.configuration ?? {}), saved), { saved })
+      result.nulls = nullsAdded(plain(stored.configuration ?? {}), saved)
     } else {
       result.refused = [...document.querySelectorAll('[role=alert]')].map(
         (alert) => `${alert.id}: ${alert.textContent}`

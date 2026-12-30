@@ -78,6 +78,15 @@ for (const { name, version, integrity } of lock.plugins) {
   console.log(`${name}@${version}: ${entry.status === 'not loaded' ? 'installed' : `not installed: ${entry.why}`}`)
 }
 
+// A later install can move an earlier package, so everything is checked once more before any of it runs.
+if (installed(serverDir, 'signalk-server') !== lock.server.integrity)
+  throw new Stop('signalk-server changed on the disk.')
+for (const entry of status) {
+  if (entry.status !== 'not loaded') continue
+  const pinned = lock.plugins.find((plugin) => plugin.name === entry.name).integrity
+  if (installed(configDir, entry.name) !== pinned) throw new Stop(`${entry.name} changed on the disk.`)
+}
+
 const bin = path.join(serverDir, 'node_modules/signalk-server/bin/signalk-server')
 const log = fs.createWriteStream(path.join(work, 'server.log'))
 const server = spawn(process.execPath, [bin, '-c', configDir], {
@@ -102,7 +111,7 @@ async function listed() {
     const plugins = await response.json()
     same = plugins.length === last ? same + 1 : 0
     last = plugins.length
-    if (same >= 5) return plugins
+    if (same >= 10) return plugins
   }
   throw new Error(exited === undefined ? 'The server never listed its plugins.' : `The server exited with ${exited}.`)
 }
@@ -115,9 +124,13 @@ try {
     if (entry.status !== 'not loaded') continue
     const plugin = byPackage.get(entry.name)
     if (!plugin) {
-      entry.why = serverLog
-        .find((line) => line.includes(entry.name) && /error|fail|cannot|not/i.test(line))
-        ?.slice(0, 300)
+      const about = serverLog.find((line) => line.includes(entry.name) && /error|failed|cannot find/i.test(line))
+      entry.why = about?.slice(0, 300) ?? 'the server did not list it'
+      continue
+    }
+    // The server can load a copy of its own in place of the pinned one.
+    if (plugin.version !== entry.version) {
+      entry.why = `the server loaded version ${plugin.version}`
       continue
     }
     entry.status = 'read'
