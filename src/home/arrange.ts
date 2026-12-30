@@ -20,6 +20,7 @@ import {
   type Places,
   type Thing
 } from './places'
+import { spacingOf } from './spacing'
 
 /* What is on a dashboard and where, on a screen that shows it as it was arranged. */
 
@@ -145,10 +146,13 @@ export function keepPlaces(
       const add = (at: Place) => (places = new Map(places).set(thing.id, at))
       if (place) {
         const earlier = was.get(thing.id)
-        // A size chosen by its name in the settings.
-        if (item.type !== 'widget' || earlier?.type !== 'widget') continue
+        if (item === earlier || item.type !== 'widget' || earlier?.type !== 'widget') continue
         const size = sizeOf(item, typeOf(item.widget))
-        if (size === sizeOf(earlier, typeOf(earlier.widget))) continue
+        // The settings hold the size it is drawn at here. Another one was chosen by its name.
+        if (size === drawnAt(place, sizesOf(item))) {
+          kept.set(thing.id, { ...item, size: earlier.size })
+          continue
+        }
         let isResized = false
         for (const unit of [4, 3]) {
           const [width, height] = cellsOf(size, unit)
@@ -200,7 +204,7 @@ export function keepPlaces(
     const items = page.items.flatMap((item) => (homeless.includes(item) ? [] : kept.get(item.id)!))
     made.push(put({ ...page, items }, before, places, isInOrder(old.items, before)))
     if (homeless.length) {
-      const added = newPage(next, { items: homeless })
+      const added = newPage(next, { items: homeless, spacing: spacingOf(page) })
       overflow = made.length
       made.push(added)
     }

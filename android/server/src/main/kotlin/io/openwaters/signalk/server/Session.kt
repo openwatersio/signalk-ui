@@ -21,6 +21,7 @@ import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.number
 import io.openwaters.signalk.core.string
 import io.openwaters.signalk.core.timeOf
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,6 +63,7 @@ import java.net.URLEncoder
 import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 enum class Connection {
     CONNECTING, OPEN,
@@ -628,6 +630,30 @@ class Session(
             _units.update { it.copy(choice = it.choice?.let(change)) }
             readUnits(http)
         }.await()
+    }
+
+    /**
+     * Writes one of the boat's own values, and comes back when whatever takes the write says it is done. Signal K answers at once where it
+     * can, and otherwise with an address to ask, less and less often. No source is named: Signal K knows whatever takes a write by a name
+     * of its own, which the source of a reading doesn't give. It gives up when the connection ends, though the write can still be done.
+     */
+    suspend fun put(path: String, value: JsonElement) {
+        // The server takes the address as it is written, so nothing is escaped but what would end it or be taken for an escape.
+        val address = path.replace(Regex("[%?#]")) { part(it.value) }.replace('.', '/')
+        var reply = reachable().ask("/signalk/v1/api/vessels/self/$address", JsonObject(mapOf("value" to value)), method = "PUT")
+        var wait = 1.seconds
+        while (reply["state"].string == "PENDING") {
+            val href = reply["href"].string?.takeIf { it.startsWith("/") } ?: break
+            delay(wait)
+            wait = minOf(wait * 2, 15.seconds)
+            // Another boat can have the address by now, and is found out before anything is asked of it.
+            reply = reachable().ask(href)
+        }
+        // Anything else came from something in between, and says nothing of the write.
+        val status = reply["statusCode"].number?.takeIf { reply["state"].string == "COMPLETED" && it in 100.0..599.0 && it % 1 == 0.0 }?.toInt()
+            ?: throw ServerError(200, "Signal K answered with something else.")
+        // Whatever took the write doesn't always say why it failed.
+        if (status >= 400) throw ServerError(status, reply["message"].string.orEmpty())
     }
 
     /** Takes one out of sight on this device. Nothing changes on the boat. */

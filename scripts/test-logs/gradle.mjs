@@ -52,7 +52,7 @@ async function run(tasks) {
       if (!(start.getTime() >= began)) continue
       log.test({ ...test, file: report.split(path.sep)[1] }, start)
     }
-  await log.end(result, 'Android tests and build')
+  await log.end(result, 'Android tests and build', process.env.GITHUB_STEP_SUMMARY)
   process.exitCode = code
 }
 

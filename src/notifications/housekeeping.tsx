@@ -11,6 +11,19 @@ import { Button } from '@/components/ui/button'
 import { queries } from '@/server/queries'
 import { UPDATES, failureNotice, historyNotice, serverUpdateNotice, updatesNotice, type Kind } from './notices'
 
+/** Tells each kind apart, in the list and on a toast. */
+const ICONS: Record<Kind, LucideIcon> = {
+  installs: Puzzle,
+  failing: Puzzle,
+  updates: CircleArrowUp,
+  history: History
+}
+
+function KindIcon({ kind }: { kind: Kind }) {
+  const Icon = ICONS[kind]
+  return <Icon aria-hidden className="size-6 flex-none text-primary" />
+}
+
 /** What a toast says about one thing, and where touching it leads. */
 export interface Announcement {
   key: string
@@ -60,6 +73,7 @@ export function useHousekeeping(): Housekeeping[] {
       content: (
         <Row
           to={to}
+          media={<KindIcon kind={kind} />}
           // Whole, since a long name would leave out what is wrong with it.
           title={<span className="whitespace-normal">{title}</span>}
           line={line}
@@ -79,7 +93,7 @@ export function useHousekeeping(): Housekeeping[] {
           }
         />
       ),
-      announcements: [{ key: id, icon: Puzzle, title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
+      announcements: [{ key: id, icon: ICONS[kind], title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
     })
   }
   const serverUpdate = useQuery(queries.store).data?.serverUpdate
@@ -88,8 +102,8 @@ export function useHousekeeping(): Housekeeping[] {
     items.push({
       id,
       kind,
-      content: <Row {...said} />,
-      announcements: [{ key: `server ${serverUpdate}`, icon: CircleArrowUp, ...said }]
+      content: <Row media={<KindIcon kind={kind} />} {...said} />,
+      announcements: [{ key: `server ${serverUpdate}`, icon: ICONS[kind], ...said }]
     })
   }
   const updates = updatesNotice(available)
@@ -98,10 +112,10 @@ export function useHousekeeping(): Housekeeping[] {
     items.push({
       id,
       kind,
-      content: <Row {...said} />,
+      content: <Row media={<KindIcon kind={kind} />} {...said} />,
       announcements: available.map((e) => ({
         key: `update ${e.id} ${e.installed!.update}`,
-        icon: CircleArrowUp,
+        icon: ICONS[kind],
         title: `${e.name} has an update`,
         line: `Version ${e.installed!.update}`,
         to: UPDATES
@@ -111,7 +125,14 @@ export function useHousekeeping(): Housekeeping[] {
   const lost = historyNotice(history)
   if (lost) {
     const { id, kind, ...said } = lost
-    items.push({ id, kind, content: <Row {...said} />, announcements: [{ key: id, icon: History, ...said }] })
+    // Whole, as a failing plugin's is.
+    const title = <span className="whitespace-normal">{said.title}</span>
+    items.push({
+      id,
+      kind,
+      content: <Row media={<KindIcon kind={kind} />} {...said} title={title} />,
+      announcements: [{ key: id, icon: ICONS[kind], ...said }]
+    })
   }
   return items
 }

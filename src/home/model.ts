@@ -1,3 +1,4 @@
+import { NEW_SPACING } from './spacing'
 import { iconOf, nameOf, openAddress, THIS_UI } from '@/plugins/model'
 import { STARTER_ENTRIES } from '@/plugins/starterSet'
 import type { Zero } from '@/data/angles'
@@ -93,11 +94,13 @@ export interface LayoutPage {
   name?: string
   /** One of the names in `PAGE_ICONS`. */
   icon?: string
+  /** One of `SPACINGS`. Read it through `spacingOf` in home/spacing. */
+  spacing?: string
   items: LayoutItem[]
   /**
-   * How 0.1 and 0.2 saved a page made from a preset: by the preset's name, with `items` holding only what was added to it. The
-   * three after it are what someone changed about what it found, each known by the path it was found at. Read such a
-   * page through `asOrdinary` in home/presets. It is saved as an ordinary page the next time it is changed itself.
+   * How 0.1 and 0.2 saved a page made from a template: by the template's `id`, with `items` holding only what was added
+   * to it. The three after it are what someone changed about what it found, each known by the path it was found at. Read such a
+   * page through `asOrdinary` in home/templates. It is saved as an ordinary page the next time it is changed itself.
    */
   preset?: string
   hidden?: unknown
@@ -150,6 +153,7 @@ export const starterPaths = (byPath: ReadonlyMap<string, Pick<Item, 'value'>>): 
  */
 export const defaultPages = (apps: App[], starters: string[] = []): LayoutPage[] => [
   {
+    spacing: NEW_SPACING,
     items: [
       // Known by its path, so it is the same widget each time this is worked out.
       ...starters.map((path): WidgetItem => ({

@@ -34,9 +34,9 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Dashboards
 
-Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To change them, choose Edit from the More menu. Touch the name or the icon at the top to change it, and drag a dashboard in the menu to move it. Add has a Dashboard among its widgets, and the More menu moves or removes the dashboard you are on. Home can be changed like the rest, as long as one dashboard is left. Each has an address of its own, so you can save a link to it or open a helm display on it.
+Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To change them, choose Edit from the More menu. Touch the name or the icon at the top to change it, and drag a dashboard in the menu to move it. Add has a Dashboard among its widgets, and the More menu moves or removes the dashboard you are on. Home can be changed like the rest, as long as one dashboard is left. On a wide screen, the button beside the logo folds the menu to icons, and so does a finger going left across it. The screen remembers it. Each dashboard has an address of its own, so you can save a link to it or open a helm display on it.
 
-A dashboard you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you added in version 0.1 or 0.2 follows the boat until you change what is on it.
+A dashboard you add can be empty, or start from a template: Underway, Electrical, Tanks, Engines or Sailing. Each template is drawn as it would look on your boat. A template fills the dashboard with what the boat reports, and what one dashboard can't hold goes on a second. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you started from a template in version 0.1 or 0.2 follows the boat until you change what is on it.
 
 <img src="../screenshots/home-dashboards.png" alt="Home being edited, with its icon and name to change at the top, and Add, Done and More beside them" width="800">
 
@@ -49,6 +49,8 @@ Underway starts with speed, depth, wind and course beside a chart. The chart is 
 Any app can be shown on any dashboard this way. While editing a dashboard, choose Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
 
 A pane is moved and resized like a widget, so two can be side by side with a third across the bottom, or one can fill the dashboard. Growing one takes space from what is beside it. Something you add goes in the largest empty space. When there is none, it goes on a new dashboard, and a message says so.
+
+Each dashboard can have more or less space around things. While editing, choose None, Tight or Loose under Spacing in the "…" menu. With none, a chart runs to the edges of the page.
 
 A phone, or any screen as short as a phone on its side, doesn't have room for the layout. It shows the first pane, with the widgets and the icons of the other panes beside it or in a panel. There, Move earlier and Move later in the menu change the order, which leaves larger screens as they were.
 
@@ -70,6 +72,6 @@ The chart and the widgets can all be moved, resized and removed, and more can be
 
 ## Background
 
-The background can be plain, a photo you choose, or a photo that suits the weather, the light and what the boat is doing. An admin can choose one for the boat, and each person can still pick their own. The Night colors show no photo, to protect night vision. There are pictures of it in the [README](../../README.md#dashboards-and-widgets).
+The background can be plain, a photo you choose, or a photo that suits the weather, the light and what the boat is doing. An admin can choose one for the boat, and each person can still pick their own. The Night colors show no photo, to protect night vision. The bottom of a dashboard says who took the photo, with a button for the next one unless you picked one yourself. A dashboard with an app in a pane, like Freeboard, leaves both out. There are pictures of it in the [README](../../README.md#dashboards-and-widgets).
 
 The photos come from Pexels. The boat fetches each one the first time it's needed and keeps it, so it shows without the internet after that.

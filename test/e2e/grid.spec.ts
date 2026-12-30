@@ -5,7 +5,7 @@ const HOME = '/signalk/v1/applicationData/user/signalk-ui/1.0.0/home'
 // One kind of widget that comes in each size.
 const KINDS: Record<string, string> = { '1x1': 'number', '2x1': 'number', '1x2': 'bar', '2x2': 'gauge' }
 
-// The narrowest phone that gets four columns is 408 points wide.
+// Wide enough for four columns at any spacing.
 test.use({ viewport: { width: 430, height: 1200 }, contextOptions: { reducedMotion: 'reduce' } })
 
 test('packs a page of Home as the native apps do', async ({ page, playwright, baseURL }) => {

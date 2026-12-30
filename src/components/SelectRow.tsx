@@ -5,6 +5,8 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 export interface SelectOption {
   value: string
   label: string
+  /** What the row shows once this is chosen, when the label is too long for a phone. */
+  short?: string
   /** A line under the label in the list, such as what the choice means. */
   line?: ReactNode
 }
@@ -34,7 +36,7 @@ export function SelectRow({ title, line, value, options, onChange, disabled, act
       htmlFor={id}
       end={
         <Select
-          items={Object.fromEntries(options.map((option) => [option.value, option.label]))}
+          items={Object.fromEntries(options.map((option) => [option.value, option.short ?? option.label]))}
           value={value}
           disabled={disabled}
           onValueChange={(next) => {
@@ -45,10 +47,10 @@ export function SelectRow({ title, line, value, options, onChange, disabled, act
           <SelectTrigger id={id} aria-label={title} className="min-w-40 text-base text-foreground">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent align="end" className="w-auto min-w-64">
+          <SelectContent align="end" className="w-auto max-w-(--available-width) min-w-64">
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                <span className="flex flex-col whitespace-nowrap">
+                <span className="flex min-w-0 flex-col whitespace-normal">
                   <span>{option.label}</span>
                   {option.line && <span className="text-sm text-muted-foreground">{option.line}</span>}
                 </span>

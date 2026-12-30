@@ -149,8 +149,13 @@ export class Log {
     this.#queue()
   }
 
-  /** Finishes the files, and shows the run on its page on GitHub. */
-  async end(result, title) {
+  /**
+   * Finishes the files.
+   * @param {string} result
+   * @param {string} title
+   * @param {string} [summary] A file to add a summary of the run to, such as the one GitHub shows on the run's page
+   */
+  async end(result, title, summary) {
     // Whatever comes before the tests can fail too.
     if (!this.#line) this.start()
     clearInterval(this.#timer)
@@ -167,7 +172,7 @@ export class Log {
       peakMemory: each({ ...peak, machine: used }, (bytes) => Math.round(bytes / MB))
     })
     this.#save()
-    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, this.#summary(title))
+    if (summary) appendFileSync(summary, this.#summary(title))
   }
 
   #summary(title) {

@@ -10,11 +10,11 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 | | What | Who sees it |
 | --- | --- | --- |
-| **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever a plugin or instrument reports | Everyone |
+| **The boat's** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever a plugin or instrument reports | Everyone |
 | **Access requests** | A person requesting an account, or a device requesting access | Admins |
-| **Signal K** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't keeping history | Admins |
+| **Signal K's own** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't keeping history | Admins |
 
-Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
+It is all one list, in that order. Each row says what it is with its icon and its words. Of the boat's, those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
 The message is what the limit, plugin or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
 

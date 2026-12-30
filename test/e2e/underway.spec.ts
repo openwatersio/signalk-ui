@@ -19,7 +19,7 @@ const READINGS = [
   'environment.wind.speedApparent',
   'navigation.courseOverGroundTrue'
 ].map((path) => reading(path))
-/** What the Underway preset makes, which is a page like any other. */
+/** What the Underway template makes, which is a page like any other. */
 const UNDERWAY = { id: 'underway', name: 'Underway', icon: 'sailboat', items: [FRAME, ...READINGS] }
 const TWO = [{ items: [FREEBOARD] }, UNDERWAY]
 const TABLET = { width: 1180, height: 820 }
@@ -140,11 +140,11 @@ const middle = async (of: Locator): Promise<Point> => {
 test.describe('on a tablet', () => {
   test.use({ viewport: TABLET, hasTouch: true })
 
-  test('is made from its preset as an ordinary page, which can be changed like any other', async ({ page }) => {
+  test('is made from its template as an ordinary page, which can be changed like any other', async ({ page }) => {
     await seed([{ items: [FREEBOARD] }])
     await standIn(page)
     await page.goto('./')
-    await add(page, /^Underway.*5 found$/)
+    await add(page, /^Underway/)
     await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
     await expect(chart(page)).toBeVisible()
     await editHome(page)
@@ -164,6 +164,7 @@ test.describe('on a tablet', () => {
       id: expect.any(String),
       name: 'Underway',
       icon: 'sailboat',
+      spacing: 'tight',
       items: [
         { ...FRAME, id: expect.any(String), place: [0, 0, 16, 16] },
         // Drawn as a small one now, on a phone too.
@@ -330,7 +331,7 @@ test.describe('on a tablet', () => {
     await expect(page.locator('[data-landing]')).toHaveCount(0)
     await expect(page.getByRole('menu')).toHaveCount(0)
     const moved = await box(chart(page))
-    expect(moved.x + moved.width).toBeCloseTo(board.x + board.width - 4, 0)
+    expect(moved.x + moved.width).toBeCloseTo(board.x + board.width - 8, 0)
     for (const widget of await widgets(page).all()) expect((await box(widget)).x).toBeLessThan(moved.x)
     expect(await isMarked(page)).toBe(true)
 
@@ -543,7 +544,7 @@ test.describe('on a tablet', () => {
     await seed([{ items: [FREEBOARD] }])
     await page.route('**/skServer/webapps', (route) => route.fulfill({ json: [{ name: '@mxtommy/kip' }] }))
     await page.goto('./')
-    await add(page, /^Underway.*4 found$/)
+    await add(page, /^Underway/)
     await expect(widgets(page)).toHaveCount(4)
     await expect(page.locator('iframe')).toHaveCount(0)
   })
@@ -827,14 +828,34 @@ test.describe('on a phone', () => {
     expect(await colorOf(first.locator('.truncate'))).not.toBe(await colorOf(second.locator('.truncate')))
   })
 
-  test('says who took the photo while the panel is closed', async ({ page }) => {
+  test('says who took the photo on a dashboard of widgets, and not on one with an app', async ({ page }) => {
     const home = { pages: TWO, background: { kind: 'auto' } }
     expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
     await standIn(page)
+    await page.goto('./')
+    const by = page.getByText('Photo by')
+    const next = page.getByRole('button', { name: 'Next photo' })
+    await expect(by).toBeInViewport({ ratio: 1 })
+    await expect(next).toBeVisible()
+
     await openPage(page)
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByText('Photo by')).toHaveCount(1)
-    await expect(page.getByText('Photo by')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('html')).toHaveAttribute('data-photo', '')
+    await expect(by).toHaveCount(0)
+    await expect(next).toHaveCount(0)
+    await handle(page).click()
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(by).toHaveCount(0)
+    // Beside the app, on a phone on its side and on a tablet, where there is no panel.
+    for (const [width, height] of [
+      [844, 390],
+      [1180, 820]
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(handle(page)).toHaveCount(0)
+      await expect(by).toHaveCount(0)
+      await expect(next).toHaveCount(0)
+    }
   })
 
   for (const width of [320, 390])

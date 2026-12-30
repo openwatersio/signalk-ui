@@ -20,7 +20,7 @@
 ## Specs
 
 - [Home](specs/home.md): apps, the header, the background, dashboards, ten kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
-- [The main menu](specs/navigation.md): dashboards in the menu, Notifications and its tab on a phone, the bar over an open app, and Settings for everyone. Built on the web, except folding the side menu
+- [The main menu](specs/navigation.md): dashboards in the menu, Notifications and its tab on a phone, the bar over an open app, and Settings for everyone. Built on the web
 - [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
@@ -46,3 +46,4 @@
 - [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need
 - [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
 - [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps
+- [Typefaces](research/16-typefaces.md): the fonts compared for widgets, the one chosen, and a page that shows them side by side
