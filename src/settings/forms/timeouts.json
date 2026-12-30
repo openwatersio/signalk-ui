@@ -1,0 +1,55 @@
+{
+  "address": "/settings/timeouts",
+  "title": "Data timeouts",
+  "lead": "Changes take effect when Signal K restarts.",
+  "load": "/skServer/settings",
+  "save": {
+    "method": "PUT",
+    "to": "/skServer/settings",
+    "with": {
+      "options": {},
+      "staleness": {}
+    },
+    "keep": ["/staleness"]
+  },
+  "restart": "Data timeouts",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "enforceDataTimeouts": {
+        "type": "boolean",
+        "title": "Clear values that stop arriving",
+        "description": "So a lost instrument shows as missing, rather than its last reading.",
+        "x-at": "/staleness/enforceDataTimeouts"
+      },
+      "useDefaultTimeouts": {
+        "type": "boolean",
+        "title": "Time out everything",
+        "description": "Including values that don’t have a timeout of their own.",
+        "default": true,
+        "x-at": "/staleness/useDefaultTimeouts"
+      },
+      "defaultTimeout": {
+        "type": "number",
+        "title": "Timeout (seconds)",
+        "description": "For values without one of their own. Leave it empty for Signal K’s default.",
+        "minimum": 0,
+        "maximum": 86400,
+        "x-at": "/staleness/defaultTimeout"
+      },
+      "otherBoats": {
+        "type": "object",
+        "title": "Other vessels",
+        "properties": {
+          "pruneContextsMinutes": {
+            "type": "integer",
+            "title": "Timeout (minutes)",
+            "description": "Clears vessels that haven’t been heard from for this long.",
+            "minimum": 1,
+            "x-at": "/pruneContextsMinutes"
+          }
+        }
+      }
+    }
+  }
+}

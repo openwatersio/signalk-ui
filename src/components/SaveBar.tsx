@@ -16,7 +16,10 @@ interface SaveBarProps {
 /** Floats at the bottom of the page while there is something to save. */
 export function SaveBar({ status, label = 'Save', isSaving, disabled, onCancel, form, onSave }: SaveBarProps) {
   return (
-    <div className="sticky bottom-4 z-10 mt-6 flex items-center gap-2 rounded-card bg-popover p-3 pl-5 shadow-lg ring-1 ring-foreground/10">
+    <div
+      data-save-bar
+      className="sticky bottom-4 z-10 mt-6 flex items-center gap-2 rounded-card bg-popover p-3 pl-5 shadow-lg ring-1 ring-foreground/10"
+    >
       <p className="mr-auto min-w-0 truncate text-muted-foreground">{status}</p>
       {onCancel && (
         <Button variant="ghost" disabled={isSaving} onClick={onCancel}>

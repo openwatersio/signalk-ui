@@ -51,14 +51,15 @@ function Frame() {
   const main = useScrollMemory()
   usePublishedLeft(main)
   const { pathname } = useLocation()
-  const photo = useBackground(pathname === '/')
+  // Inside a phone app the page sits among the app's own plain bars, where a photo would be a patch.
+  const photo = useBackground(!isInPhoneApp())
   const isPhoneSize = useIsPhoneSize()
   const isBesideApp = pathname.startsWith('/apps/')
   // On a phone the app's own bar has the way to the other places.
   const hasMenu = !isInPhoneApp() && !(isPhoneSize && isBesideApp)
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
-      {photo && <Backdrop photo={photo} />}
+      {photo && <Backdrop photo={photo} isSoft={pathname !== '/'} />}
       {hasMenu && <Menu />}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
@@ -231,19 +232,29 @@ const ArrangedMoreItem = (place: Place) => <MoreItem {...place} drag={useArrange
 const FADE_MS = 1000
 // How much black the backdrop lays over the very top of a photo. It matches the gradient's `from-black/45`.
 const TOP_SHADE = 0.45
+/** How much more black a blurred photo has over it, so that small words read on the brightest one. */
+const SOFT_SHADE = 0.55
+/** How much larger than the screen a blurred photo is, since a blur fades out along the edges. */
+const SOFT_ZOOM = 1.12
+
+interface BackdropProps {
+  photo: NonNullable<ReturnType<typeof useBackground>>
+  /** Blurred and darkened, for a page of words. */
+  isSoft: boolean
+}
 
 /**
- * Home's photo, behind the menu as well as the page, so both can be glass over it. While it shows, the whole document
+ * The photo, behind the menu as well as the page, so both can be glass over it. While it shows, the whole document
  * takes the glass colors in theme.css, which reaches menus and dialogs drawn outside this tree.
  */
-function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackground>> }) {
+function Backdrop({ photo, isSoft }: BackdropProps) {
   // The photo that has finished fading in. It stays underneath while the next one loads and fades in over it.
   const [settled, setSettled] = useState<typeof photo>()
   const [loaded, setLoaded] = useState<string>()
   useLayoutEffect(() => {
-    document.documentElement.dataset.photo = ''
+    document.documentElement.dataset.photo = isSoft ? 'soft' : ''
     return () => void delete document.documentElement.dataset.photo
-  }, [])
+  }, [isSoft])
   const isArriving = settled?.src !== photo.src
   // The photo is a new object on every draw, and the timer must not start over with each.
   const arriving = useRef(photo)
@@ -262,19 +273,23 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
     const { clientWidth, clientHeight } = box.current!
     const found: Record<string, Top> = {}
     for (const image of box.current!.querySelectorAll('img')) {
-      const top = topOf(image, clientWidth, clientHeight)
+      const top = topOf(image, clientWidth, clientHeight, isSoft ? SOFT_ZOOM : 1)
       if (top) found[image.getAttribute('src')!] = top
     }
     // A window being dragged to a new size measures many times over, mostly to find the same colors.
     setTops((tops) => (JSON.stringify(tops) === JSON.stringify(found) ? tops : found))
-  }, [])
+  }, [isSoft])
   useEffect(() => {
+    const frame = requestAnimationFrame(measure)
     addEventListener('resize', measure)
-    return () => removeEventListener('resize', measure)
+    return () => {
+      cancelAnimationFrame(frame)
+      removeEventListener('resize', measure)
+    }
   }, [measure])
   // The photo on top: the new one from the moment it starts to fade in.
   const front = hasLoaded || !settled ? photo : settled
-  const under = (color: Rgb) => shade(shade(color, TOP_SHADE), photo.dim)
+  const under = (color: Rgb) => shade(shade(shade(color, isSoft ? SOFT_SHADE : 0), TOP_SHADE), photo.dim)
   const top = under(tops[front.src]?.average ?? parse(front.color))
   useWindowColor(top)
   // A bright cloud behind the clock needs more darkening than the sky around it.
@@ -285,31 +300,43 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
-      {settled && (
-        <img
-          key={settled.src}
-          src={settled.src}
-          alt=""
-          onLoad={measure}
-          className="absolute inset-0 size-full object-cover"
-        />
-      )}
-      {isArriving && (
-        <img
-          key={photo.src}
-          src={photo.src}
-          alt=""
-          onLoad={() => {
-            setLoaded(photo.src)
-            measure()
-          }}
-          onError={() => void photoFailed(photo.id)}
-          className={cn(
-            'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
-            !hasLoaded && 'opacity-0'
-          )}
-        />
-      )}
+      <div
+        className={cn(
+          'absolute inset-0 transition-[filter,scale] duration-300 motion-reduce:transition-none',
+          isSoft && 'blur-[32px]'
+        )}
+        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
+      >
+        {settled && (
+          <img
+            key={settled.src}
+            src={settled.src}
+            alt=""
+            onLoad={measure}
+            className="absolute inset-0 size-full object-cover"
+          />
+        )}
+        {isArriving && (
+          <img
+            key={photo.src}
+            src={photo.src}
+            alt=""
+            onLoad={() => {
+              setLoaded(photo.src)
+              measure()
+            }}
+            onError={() => void photoFailed(photo.id)}
+            className={cn(
+              'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
+              !hasLoaded && 'opacity-0'
+            )}
+          />
+        )}
+      </div>
+      <div
+        className="absolute inset-0 bg-black transition-opacity duration-300 motion-reduce:transition-none"
+        style={{ opacity: isSoft ? SOFT_SHADE : 0 }}
+      />
       <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/5 to-black/40" />
       {/* After dark a photo of a bright day would light up the cabin, so it is brought down to a limit. */}
       <div className="absolute inset-0 bg-black transition-opacity duration-1000" style={{ opacity: photo.dim }} />

@@ -692,7 +692,7 @@ export function HomePage() {
 /** Says why a widget's settings weren't saved. They stay open, since closing them would lose what was just set up. */
 const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
 
-/** Who took the photo behind Home, which Pexels asks to be shown with it. */
+/** Who took the photo behind the page, which Pexels asks to be shown with it. */
 function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
     <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">

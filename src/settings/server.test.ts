@@ -22,31 +22,34 @@ const settings: ServerSettings = {
 }
 
 it('sends each page’s own settings back as they were, and nothing else', () => {
-  expect(network.toServer(network.toForm(settings))).toEqual({
+  expect(network.toServer(network.toForm(settings), settings)).toEqual({
     options: { ssl: false, mdns: true, wsCompression: false, trustProxy: undefined },
     port: 3000,
     sslport: 3443
   })
-  expect(dataLogs.toServer(dataLogs.toForm(settings))).toEqual({
+  expect(dataLogs.toServer(dataLogs.toForm(settings), settings)).toEqual({
     options: { enablePluginLogging: true },
     loggingDirectory: '',
     keepMostRecentLogsOnly: true,
     logCountToKeep: 24
   })
-  expect(features.toServer(features.toForm(settings))).toEqual({ options: {}, interfaces: settings.interfaces })
+  expect(features.toServer(features.toForm(settings), settings)).toEqual({
+    options: {},
+    interfaces: settings.interfaces
+  })
 })
 
 it('leaves the ports alone when a service manager sets them', () => {
   const managed = { ...settings, runFromSystemd: true }
   expect(network.schema(managed)).not.toHaveProperty('properties.port')
-  const sent: unknown = JSON.parse(JSON.stringify(network.toServer(network.toForm(managed))))
+  const sent: unknown = JSON.parse(JSON.stringify(network.toServer(network.toForm(managed), managed)))
   expect(sent).toEqual({ options: { mdns: true, wsCompression: false } })
 })
 
 it('leaves alone a list of proxies the server was started with', () => {
   const listed = { ...settings, options: { ...settings.options, trustProxy: 'loopback' as unknown as boolean } }
   expect(network.schema(listed)).not.toHaveProperty('properties.advanced.properties.trustProxy')
-  expect(network.toServer(network.toForm(listed)).options).not.toHaveProperty('trustProxy')
+  expect(network.toServer(network.toForm(listed), listed).options).not.toHaveProperty('trustProxy')
 })
 
 it('shows a feature it doesn’t know under the server’s name for it', () => {
@@ -55,7 +58,13 @@ it('shows a feature it doesn’t know under the server’s name for it', () => {
 
 describe('turning features off', () => {
   const off = (...names: string[]) =>
-    lossesFrom(settings, { all: { ...settings.interfaces, ...Object.fromEntries(names.map((n) => [n, false])) } })
+    lossesFrom(
+      settings,
+      features.toForm({
+        ...settings,
+        interfaces: { ...settings.interfaces, ...Object.fromEntries(names.map((n) => [n, false])) }
+      })
+    )
 
   it('warns only about ones this UI needs that were on', () => {
     expect(off().losses).toEqual([])
