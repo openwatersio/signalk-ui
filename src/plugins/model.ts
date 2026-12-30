@@ -256,10 +256,23 @@ export const shorten = (about: string) =>
     )
   )
 
-const sameWords = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0
+/** Without case, accents, spaces or punctuation, so that "Node-RED" and "Node red." are the same. */
+const bare = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .toLowerCase()
+const sameWords = (a: string, b: string) => bare(a) === bare(b)
 
 /** What a plugin does, in a line under its name. One that only says the name again says nothing. */
 const lineOf = (about: string, name: string) => {
   const line = shorten(about)
   return sameWords(line, name) ? '' : line
 }
+
+export const addressOf = (e: Pick<Plugin, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
+  `/plugins/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
+
+/** Whether a plugin brings a settings screen of its own, which is shown in place of a form made from its schema. */
+export const hasOwnScreen = (plugin?: Pick<ServerPlugin, 'keywords'>) =>
+  !!plugin?.keywords?.includes('signalk-plugin-configurator')

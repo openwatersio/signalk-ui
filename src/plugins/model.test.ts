@@ -23,6 +23,7 @@ describe('buildPlugins', () => {
 
   it('has no line for a plugin whose description is only its name', () => {
     expect(only({ plugins: [plugin('udp-nmea', { name: 'UDP Sender', description: 'UDP sender' })] }).line).toBe('')
+    expect(only({ plugins: [plugin('udp-nmea', { name: 'UDP-Sender', description: 'UDP sender.' })] }).line).toBe('')
     expect(only({ plugins: [plugin('udp-nmea', { name: 'UDP Sender', description: 'Sends over UDP' })] }).line).toBe(
       'Sends over UDP'
     )

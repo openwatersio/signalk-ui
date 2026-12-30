@@ -44,7 +44,7 @@ The page of a connection to another Signal K server over WebSocket shows its aut
 
 Search is at the top of both pages. It looks through every setting, including ones several pages down, and a result goes straight to it. Each result says which page it's on.
 
-It finds the installed plugins and their settings too. A plugin's setting opens the plugin's page at that setting, and says which plugin it belongs to. A plugin is also found by the name Signal K and npm have for it. Two things about a plugin are found only by the plugin's name: a list, such as the destinations of UDP NMEA0183 Sender, and anything on a settings screen that the plugin brings itself. When nothing matches, Search all plugins looks in the store.
+It finds the installed plugins and their settings too. A plugin's setting opens the plugin's page at that setting, and says which plugin it belongs to. A plugin is also found by the name Signal K and npm have for it. A setting that shows only when another is set a certain way is found while it shows. Two things about a plugin are found only by the plugin's name: a list that items are added to, such as the destinations of UDP NMEA0183 Sender, and anything on a settings screen that the plugin brings itself. When nothing matches, Search all plugins looks in the store.
 
 <img src="../screenshots/settings-search.png" alt="Searching Settings for "https"" width="800">
 

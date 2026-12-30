@@ -191,3 +191,87 @@ it.each([
   ['the address of a link in a description', 'great circle'],
   ['the settings of a plugin with a screen of its own', 'dock position']
 ])('leaves out %s', (_, query) => expect(find(query, { plugins })).toEqual([]))
+
+const withSchema = (schema: object, more: object = {}) =>
+  buildPlugins({ plugins: [plugin('signalk-nav', { schema, ...more } as object)] })
+const NAV = '/plugins/signalk-nav'
+
+const byMode = {
+  type: 'object',
+  properties: { mode: { type: 'string', enum: ['tcp', 'serial'] } },
+  dependencies: {
+    mode: {
+      oneOf: [
+        { properties: { mode: { const: 'tcp' }, host: { type: 'string', title: 'Host' } } },
+        { properties: { mode: { const: 'serial' }, device: { type: 'string', title: 'Device' } } }
+      ]
+    }
+  }
+}
+
+it.each([
+  ['tcp', ['host'], ['device']],
+  ['serial', ['device'], ['host']],
+  [undefined, [], ['host', 'device']]
+])('finds what a plugin’s form shows when its mode is %s', (mode, shown, hidden) => {
+  const plugins = withSchema(byMode, { data: { enabled: true, configuration: mode && { mode } } })
+  const inPlugin = (name: string) => find(name, { plugins }).filter((to) => to.startsWith(NAV))
+  for (const name of shown) expect(inPlugin(name)).toEqual([`${NAV}?setting=${name}`])
+  for (const name of hidden) expect(inPlugin(name)).toEqual([])
+})
+
+it('finds a setting inside what a plugin’s schema refers to, and nothing where that is missing', () => {
+  const plugins = withSchema({
+    type: 'object',
+    definitions: { receiver: { type: 'object', properties: { baud: { type: 'number', title: 'Baud rate' } } } },
+    properties: {
+      gps: { $ref: '#/definitions/receiver', title: 'GPS' },
+      lost: { $ref: '#/definitions/nowhere', title: 'Lost' },
+      loop: { $ref: '#/properties/loop', title: 'Loop' },
+      anything: { type: 'object', title: 'Anything', additionalProperties: true }
+    }
+  })
+  expect(find('baud', { plugins })).toEqual([`${NAV}?setting=gps_baud`])
+  expect(createSettingsSearch(settingsGroups({ ...situation, plugins }))('baud')[0]!.line).toBe('signalk-nav · GPS')
+  for (const query of ['lost', 'loop', 'anything'])
+    expect(find(query, { plugins }).filter((to) => to.startsWith(`${NAV}?`))).toEqual([])
+})
+
+it('finds choices to tick, which the form shows as one setting', () => {
+  const plugins = withSchema({
+    type: 'object',
+    properties: {
+      alarms: { type: 'array', title: 'Alarm types', uniqueItems: true, items: { type: 'string', enum: ['Anchor'] } }
+    }
+  })
+  expect(find('alarm types', { plugins })).toEqual([`${NAV}?setting=alarms`])
+})
+
+it.each([
+  ['a setting that is nothing', { properties: { port: null } }],
+  ['a description that isn’t text', { properties: { port: { type: 'string', description: 42 } } }],
+  ['choices that aren’t a list', { properties: { port: { type: 'string', oneOf: {} } } }],
+  ['settings that aren’t named', { properties: [1, 2] }],
+  [
+    'a schema that refers to itself',
+    { definitions: { a: { $ref: '#/definitions/a' } }, properties: { a: { $ref: '#/definitions/a' } } }
+  ]
+])('still finds a plugin, and everything else, when its schema has %s', (_, schema) => {
+  const plugins = [...withSchema(schema), ...buildPlugins({ plugins: [course] })]
+  expect(find('signalk-nav', { plugins })).toContain(NAV)
+  expect(find('enable sound', { plugins })).toContain(`${COURSE}?setting=notifications_sound`)
+  expect(find('mmsi', { plugins })).toContain('/settings/boat?setting=mmsi')
+})
+
+it('says only the page for a setting in a group that has no title', () => {
+  const all = createSettingsSearch(settingsGroups(situation))('')
+  // The server's own pages name every group they show a heading for.
+  expect(all.filter((f) => /·\s*[a-z]/.test(f.line))).toEqual([])
+})
+
+it('goes by a setting’s default while nothing is saved for it', () => {
+  const schema = { ...byMode, properties: { mode: { ...byMode.properties.mode, default: 'serial' } } }
+  const plugins = withSchema(schema, { data: null })
+  expect(find('device', { plugins })).toContain(`${NAV}?setting=device`)
+  expect(find('host', { plugins })).not.toContain(`${NAV}?setting=host`)
+})

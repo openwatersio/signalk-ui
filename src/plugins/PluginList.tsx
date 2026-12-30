@@ -3,7 +3,7 @@ import { cn } from 'cn'
 import { TriangleAlert } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
-import { hasProblem, needsAttention, type Change, type Plugin } from './model'
+import { addressOf, hasProblem, needsAttention, type Change, type Plugin } from './model'
 import { PluginIcon } from './PluginIcon'
 
 // One card of rows on a phone, then as many columns of cards as fit.
@@ -51,8 +51,7 @@ export function PluginList({ plugins, short, line = (e) => e.line, end = install
   )
 }
 
-export const addressOf = (e: Pick<Plugin, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
-  `/plugins/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
+export { addressOf }
 
 /** Where an update goes from and to. Until a restart, what is installed says the version it had before. */
 export function versionsOf({ installed, change }: Plugin) {

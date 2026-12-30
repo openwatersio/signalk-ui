@@ -584,6 +584,21 @@ test('says when it couldn’t search the plugins’ settings', async ({ page }) 
   await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
 })
 
+test('searches without the plugins while they are disabled as a server feature', async ({ page }) => {
+  await page.route('**/skServer/settings', async (route) => {
+    const response = await route.fetch()
+    const settings = await response.json()
+    await route.fulfill({ response, json: { ...settings, interfaces: { ...settings.interfaces, plugins: false } } })
+  })
+  await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 404, body: 'Not found' }))
+  await page.goto('#/settings/server?q=submarine%20pizza')
+  await expect(page.getByText('No settings match “submarine pizza”')).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
+  await page.getByLabel('Search settings').fill('')
+  await expect(page.getByRole('link', { name: /^Server features/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toHaveCount(0)
+})
+
 test('says when it couldn’t search every setting', async ({ page }) => {
   await page.route('**/skServer/settings', (route) => route.fulfill({ status: 500, body: 'No' }))
   await page.goto('#/settings?q=compress')
