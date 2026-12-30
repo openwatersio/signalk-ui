@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
-import { DndContext, useDraggable } from '@dnd-kit/core'
+import { DndContext, useDraggable, type Modifier } from '@dnd-kit/core'
 import { cn } from 'cn'
 import {
   ArrowDown,
@@ -25,13 +25,14 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { AROUND_EACH } from './spacing'
 import { useHold } from './drag'
 import {
-  COLUMNS,
   moveNear,
   resize,
   rowsOf,
   step,
   stretch,
   stretched,
+  UPRIGHT,
+  type Grid,
   type Edges,
   type Place,
   type Places,
@@ -42,6 +43,7 @@ import {
 /** Where everything on a dashboard is, and how it is changed. */
 export interface Arranging {
   places: Places
+  grid: Grid
   mins: ReadonlyMap<string, readonly [number, number]>
   isEditing: boolean
   /** Starts editing, when something held is picked up. Missing while Home can't be changed. */
@@ -68,11 +70,11 @@ const BoardContext = createContext<
 >(undefined)
 
 /** Where a place is on a board with this many rows. */
-export const percent = ([column, row, width, height]: Place, rows: number): CSSProperties => ({
+export const percent = ([column, row, width, height]: Place, rows: number, columns: number): CSSProperties => ({
   position: 'absolute',
-  left: `${(column / COLUMNS) * 100}%`,
+  left: `${(column / columns) * 100}%`,
   top: `${(row / rows) * 100}%`,
-  width: `${(width / COLUMNS) * 100}%`,
+  width: `${(width / columns) * 100}%`,
   height: `${(height / rows) * 100}%`
 })
 
@@ -86,11 +88,14 @@ interface BoardProps {
   children: ReactNode
 }
 
+/** What a row needs to be read, in rem, with a screenful of them still fitting a small tablet. */
+const leastOn = (grid: Grid) => (grid.id === UPRIGHT.id ? 5.25 : 6)
+
 /**
  * The grid of a dashboard, where each thing has a place. It is the same element with and without `arranging`, since an
  * app inside would start over in another.
  */
-export function Board({ arranging, box: given, least = 2.25, className, children }: BoardProps) {
+export function Board({ arranging, box: given, least, className, children }: BoardProps) {
   const own = useRef<HTMLDivElement>(null)
   const box = given ?? own
   const [doing, setDoing] = useState<Doing>()
@@ -99,7 +104,16 @@ export function Board({ arranging, box: given, least = 2.25, className, children
   const { sensors, pickUp, letGo } = useHold(!!arranging?.isEditing, arranging?.onEdit)
   const places = doing?.places ?? arranging?.places
   // It doesn't get shorter under something that is being dragged.
-  const rows = arranging ? Math.max(rowsOf(arranging.places), rowsOf(places!)) : 0
+  const grid = arranging?.grid
+  const rows = arranging && grid ? Math.max(rowsOf(arranging.places, grid), rowsOf(places!, grid)) : 0
+  // Past an edge it would widen the page, which then scrolls sideways under the finger.
+  const keepInside: Modifier = ({ active, transform }) => {
+    const was = arranging?.places.get(String(active?.id))
+    if (!arranging || !was || !box.current) return transform
+    const cell = box.current.offsetWidth / arranging.grid.columns
+    const right = arranging.grid.columns - was[0] - was[2]
+    return { ...transform, x: Math.max(-was[0] * cell, Math.min(transform.x, right * cell)) }
+  }
   const landing = doing?.isDrag && doing.places.get(doing.id)
   return (
     <BoardContext
@@ -107,6 +121,9 @@ export function Board({ arranging, box: given, least = 2.25, className, children
     >
       <DndContext
         sensors={sensors}
+        modifiers={[keepInside]}
+        // Only up and down: what wiggles at the side is a little over it, and that would be scrolled to.
+        autoScroll={{ threshold: { x: 0, y: 0.2 } }}
         onDragStart={({ active }) => {
           pickUp()
           if (arranging) setDoing({ id: String(active.id), isDrag: true, places: arranging.places })
@@ -114,9 +131,9 @@ export function Board({ arranging, box: given, least = 2.25, className, children
         onDragMove={({ active, delta }) => {
           const was = arranging?.places.get(String(active.id))
           if (!arranging || !was || !box.current) return
-          const column = Math.round(was[0] + (delta.x / box.current.offsetWidth) * COLUMNS)
+          const column = Math.round(was[0] + (delta.x / box.current.offsetWidth) * arranging.grid.columns)
           const row = Math.round(was[1] + (delta.y / box.current.offsetHeight) * rows)
-          const next = moveNear(arranging.places, String(active.id), column, row, arranging.mins)
+          const next = moveNear(arranging.places, String(active.id), column, row, arranging.mins, arranging.grid)
           // Where there is no room, it lands where it last could.
           if (next) setDoing({ id: String(active.id), isDrag: true, places: next })
         }}
@@ -133,7 +150,7 @@ export function Board({ arranging, box: given, least = 2.25, className, children
         <div
           ref={box}
           data-board={arranging && ''}
-          style={arranging && { minHeight: `${rows * least}rem` }}
+          style={grid && { minHeight: `${rows * (least ?? leastOn(grid))}rem` }}
           className={cn('relative', className)}
         >
           {doing && (
@@ -143,7 +160,7 @@ export function Board({ arranging, box: given, least = 2.25, className, children
               style={{
                 backgroundImage:
                   'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
-                backgroundSize: `calc(100% / ${COLUMNS}) calc(100% / ${rows})`
+                backgroundSize: `calc(100% / ${grid?.columns}) calc(100% / ${rows})`
               }}
             />
           )}
@@ -152,7 +169,7 @@ export function Board({ arranging, box: given, least = 2.25, className, children
             <div
               aria-hidden
               data-landing
-              style={percent(landing, rows)}
+              style={percent(landing, rows, grid!.columns)}
               className={cn(
                 'pointer-events-none z-10 transition-[left,top] duration-150 motion-reduce:transition-none',
                 AROUND_EACH
@@ -185,10 +202,11 @@ export function useSpot(id: string) {
     listeners,
     isDragging,
     place,
+    grid: board?.grid,
     style:
       board && at
         ? {
-            ...percent(at, board.rows),
+            ...percent(at, board.rows, board.grid.columns),
             transform: isDragging && transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined
           }
         : undefined,
@@ -215,7 +233,7 @@ export function ResizeHandles({ id }: { id: string }) {
   const board = useContext(BoardContext)
   const start = useRef<{ x: number; y: number; pointer: number; places: Places; edges: Edges }>(undefined)
   if (!board?.isEditing || (board.doing && board.doing.id !== id) || board.doing?.isDrag) return null
-  const { box, rows, mins, onChange, doing, setDoing } = board
+  const { box, rows, grid, mins, onChange, doing, setDoing } = board
   const on = (edges: Edges) => ({
     onPointerDown: (event: PointerEvent) => {
       if (!event.isPrimary || event.button !== 0) return
@@ -229,10 +247,10 @@ export function ResizeHandles({ id }: { id: string }) {
       const began = start.current
       const was = began?.places.get(id)
       if (!began || !was || began.pointer !== event.pointerId || !box.current) return
-      const across = Math.round(((event.clientX - began.x) / box.current.offsetWidth) * COLUMNS)
+      const across = Math.round(((event.clientX - began.x) / box.current.offsetWidth) * grid.columns)
       const down = Math.round(((event.clientY - began.y) / box.current.offsetHeight) * rows)
-      const target = stretched(was, began.edges, [across, down], mins.get(id) ?? [1, 1], rows)
-      const next = resize(began.places, id, target, mins)
+      const target = stretched(was, began.edges, [across, down], mins.get(id) ?? [1, 1], rows, grid)
+      const next = resize(began.places, id, target, mins, grid)
       if (next) setDoing({ id, isDrag: false, places: next })
     },
     onPointerUp: () => {
@@ -279,7 +297,7 @@ const STRETCHES: { how: Stretch; label: string; Icon: LucideIcon }[] = [
 export function Steps({ id, hasSizes = true }: { id: string; hasSizes?: boolean }) {
   const board = useContext(BoardContext)
   if (!board) return null
-  const { places, mins, onChange } = board
+  const { places, grid, mins, onChange } = board
   const item = (label: string, Icon: LucideIcon, next?: Places) => (
     <DropdownMenuItem
       key={label}
@@ -297,11 +315,11 @@ export function Steps({ id, hasSizes = true }: { id: string; hasSizes?: boolean 
     <>
       <DropdownMenuSeparator />
       <div role="presentation" className="flex">
-        {MOVES.map(({ way, label, Icon }) => item(label, Icon, step(places, id, way)))}
+        {MOVES.map(({ way, label, Icon }) => item(label, Icon, step(places, id, way, grid)))}
       </div>
       {hasSizes && (
         <div role="presentation" className="flex">
-          {STRETCHES.map(({ how, label, Icon }) => item(label, Icon, stretch(places, id, how, mins)))}
+          {STRETCHES.map(({ how, label, Icon }) => item(label, Icon, stretch(places, id, how, mins, grid)))}
         </div>
       )}
       <DropdownMenuSeparator />

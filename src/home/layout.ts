@@ -200,8 +200,8 @@ export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPa
 export function moveTo(pages: LayoutPage[], id: string, to: number, from: number): LayoutPage[] {
   const found = pages[from]?.items.find((each) => each.id === id)
   if (!found || !pages[to] || to === from) return pages
-  // Its place was on the page it leaves.
-  const { place: _, ...item } = found
+  // Its places were on the page it leaves.
+  const { place: _, places: __, ...item } = found
   if (item.type === 'frame' && (!canShow(pages, to, { isPane: true }) || isOn(pages, id, to))) return pages
   const rest = remove(pages, id, from)
   if (isOn(rest, id, to)) return rest

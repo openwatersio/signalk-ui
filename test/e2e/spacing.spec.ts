@@ -6,12 +6,12 @@ const widget = (id: string, place: number[]) => ({
   id,
   widget: 'number',
   size: '1x1',
-  place,
+  places: { '9x6': place },
   paths: { value: { path: 'navigation.speedOverGround' } }
 })
-const BOTH = [widget('one', [16, 0, 4, 4]), widget('two', [20, 0, 4, 4])]
-const PANE = { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', place: [0, 0, 16, 16] }
-const KIP = { type: 'app', id: '@mxtommy/kip', place: [16, 4, 4, 4] }
+const BOTH = [widget('one', [6, 0, 1, 1]), widget('two', [7, 0, 2, 1])]
+const PANE = { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '9x6': [0, 0, 6, 6] } }
+const KIP = { type: 'app', id: '@mxtommy/kip', places: { '9x6': [6, 1, 1, 1] } }
 
 let admin: APIRequestContext
 const seed = async (page: object) => {
@@ -102,7 +102,7 @@ test('a dashboard keeps the space someone chooses', async ({ page }) => {
 })
 
 test('a dashboard without panes has the same space', async ({ page }) => {
-  await seed({ spacing: 'tight', items: [widget('one', [0, 0, 12, 16]), widget('two', [12, 0, 12, 16])] })
+  await seed({ spacing: 'tight', items: [widget('one', [0, 0, 5, 6]), widget('two', [5, 0, 4, 6])] })
   await page.goto('./')
   await expect.poll(() => gaps(page)).toEqual({ left: 8, between: [8], right: 8, bottom: 8 })
   await edit(page)
@@ -132,7 +132,7 @@ test('a dashboard saved before there was a choice is loose, and a new one is tig
 test('each dashboard has its own', async ({ page }) => {
   const saved = [
     { id: 'a', name: 'Wide', spacing: 'loose', items: [PANE, ...BOTH] },
-    { id: 'b', name: 'Close', spacing: 'none', items: [{ ...PANE, id: 'other' }, widget('three', [16, 0, 8, 4])] }
+    { id: 'b', name: 'Close', spacing: 'none', items: [{ ...PANE, id: 'other' }, widget('three', [6, 0, 3, 1])] }
   ]
   expect((await admin.post(`${HOME}/pages`, { data: saved })).ok()).toBe(true)
   await page.goto('./')
@@ -174,7 +174,7 @@ for (const [spacing, space, shown] of [
   test(`on a phone, ${spacing} is even too, across and down`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 760 })
     const names = ['one', 'two', 'three', 'four', 'five', 'six']
-    await seed({ spacing, items: names.map((name) => widget(name, [0, 0, 4, 4])) })
+    await seed({ spacing, items: names.map((name) => widget(name, [0, 0, 1, 1])) })
     await page.goto('./')
     await expect(page.locator('main [data-widget]')).toHaveCount(names.length)
     const all = await Promise.all((await page.locator('main [data-widget]').all()).map(box))
@@ -193,7 +193,7 @@ for (const [spacing, space] of [
 ] as const)
   test(`on a phone, ${spacing} has the same space under the last one`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 760 })
-    await seed({ spacing, items: Array.from({ length: 32 }, (_, at) => widget(`w${at}`, [0, 0, 4, 4])) })
+    await seed({ spacing, items: Array.from({ length: 32 }, (_, at) => widget(`w${at}`, [0, 0, 1, 1])) })
     await page.goto('./')
     const last = page.locator('main [data-widget]').last()
     const under = async () => {

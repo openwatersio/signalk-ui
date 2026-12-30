@@ -157,7 +157,7 @@ The format, the types and the order they are built in are in [widgets.md](widget
 - **Adding one.** Add opens a list with a picture of each type, drawn with sample values at one shared size. The one that is chosen is then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
 - **An app is a widget too,** to the people who use it: the first in the list, and also found there by its own name. Its settings choose the app, and Icon or Pane in place of a size. A pane is an [app frame](#app-frames). To whoever writes widgets it is not one, since it runs code. It is saved as an item of its own kind, and no plugin can define one.
 - **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether it takes the color and mark of an alarm zone it is in, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut only when there is neither. It is cut at the end, except that a device's name keeps its last word where that fits and isn't the kind of device, so two tanks can be told apart as "Fresh wa… 1" and "Fresh wa… 2". The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, the usual one for a common value such as an engine's revolutions, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
-- **Sizes.** On a phone an app's icon is one cell of the grid, and a widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow. Larger screens have [a finer grid](#the-grid), where a widget is any size.
+- **Sizes.** On a phone an app's icon is one cell of the grid, and a widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow. Larger screens have [a grid of their own](#the-grid), where a widget is any number of cells.
 - **Touching one** opens its value in Data, except on a Switch's own switch, which turns the thing on or off. While editing it opens a menu with Settings, the sizes on a phone, and the same moves an app has.
 - **States.** A value in an alarm zone is drawn in the zone's color, as are the bar or dial that show it, and its widget has the zone's mark in the top right corner: the shape Notifications has for that level. A widget with several values has one mark, for the most serious. The closed panel on a phone has the mark before the value's name. Where the zones begin is not drawn on a bar or a dial. A mark takes its room from the name, so no number shrinks or moves to make way for it. A screen reader says the level and what the zone says. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it, and a Switch says "Not heard lately" and stays where it last was. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
 
@@ -190,12 +190,13 @@ Having several is built, as places in the main menu, [arranged there](navigation
 
 ### The grid
 
-- **A dashboard is 24 columns by 16 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A screen too short for readable rows scrolls, and so does a dashboard with more on it than fits, such as a full one that something was added to on a phone.
+- **A dashboard is 9 columns by 6 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. On a screen held upright it is [6 by 9](#on-other-screens). The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A cell is about square on a tablet and a little wider than tall on a laptop, so a widget keeps nearly the same shape on each.
+- **One cell is the smallest widget.** Nothing can be a fraction of a widget out of line with what is beside it, and any two things that touch share an edge. A screen too short for readable rows scrolls, and so does a dashboard with more on it than fits, such as a full one that something was added to on a phone.
 - **Things go anywhere,** and empty cells stay empty. While something is dragged the grid shows, with an outline where it will land.
 - **Dropping one thing on another** moves the other to the nearest space it fits, which is usually where the first came from, so two trade places. When there is no space, a widget or a frame gets smaller to make way. Something that can't fit anywhere lands where it last could.
-- **Sizes are whole cells.** An app's icon is four by four, or as little as three by three where everything wouldn't fit otherwise. It can't be resized, and nothing that grows makes it smaller. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least six by five. Any edge or corner of those is dragged to change a size.
+- **Sizes are whole cells.** An app's icon is one cell, and can't be resized. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least two by two. Any edge or corner of those is dragged to change a size.
 - **Growing something** pushes what is ahead of it while there is space, and otherwise takes from it, so the edge between two things moves for both.
-- **What is added** goes in the largest space, as large as it is by default, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it. Only an icon that becomes a frame on a full dashboard makes the others smaller, and when icons leave no room even so, the frame goes on a new one too.
+- **What is added** goes in the largest space, at the size its type starts with, where a small one is one cell, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it. Only an icon that becomes a frame on a full dashboard makes the others smaller, and when icons leave no room even so, the frame goes on a new one too.
 - **A size chosen in a widget's settings** is a change of size like any other. When there is no room for it, the widget keeps the size it had and a message says so.
 - **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, and, for all but icons, wider, narrower, taller and shorter. The menu stays open for the next step. A step into something trades places with it.
 
@@ -220,7 +221,7 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 | **Tablet,** held either way, laptop, helm | As arranged | As arranged |
 | **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three on a narrow one, as its [spacing](#spacing) says, in reading order, scrolling |
 
-- **An upright tablet** shows the same arrangement with taller, narrower cells. Someone who wants another there gives it a [layout of its own](#a-layout-for-each-screen).
+- **An upright tablet** has the same cells turned, 6 columns by 9 rows, so nothing is stretched tall and narrow. Everything keeps its size and goes in reading order, each in the first space it fits, which puts a chart at the top and what was beside it underneath. Once something is moved there, it has an arrangement of its own, and the two are changed separately. What is added in one is placed in both.
 - **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
 - **Reading order** is by row, then from left to right. A phone draws a widget at the size nearest to its place: one or two units each way.
@@ -297,8 +298,8 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
   "name": "Underway",
   "icon": "sailboat",
   "items": [
-    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "place": [0, 0, 16, 16] },
-    { "type": "widget", "id": "9ff7ae6b", "widget": "number", "place": [16, 0, 8, 4], "size": "2x1",
+    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "places": { "9x6": [0, 0, 6, 6] } },
+    { "type": "widget", "id": "9ff7ae6b", "widget": "number", "places": { "9x6": [6, 0, 3, 2] }, "size": "2x1",
       "paths": { "value": { "path": "navigation.speedOverGround" } } }
   ]
 }
@@ -311,7 +312,8 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
-| `place` | An item's top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, which is how a dashboard saved without places is laid out. One in the place of another does too |
+| `places` | Where an item is on each grid, `9x6` and, once someone arranges the dashboard on an upright screen, `6x9`: its top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, and so does one in the place of another. A dashboard with no places at all is laid out in the order of its list, with widgets at twice their size while they fit the screen |
+| `place` | Where version 0.3 saved it, on a grid of 24 by 16. It is read until the item has a place on `9x6`, with each edge at the nearest line, so a full screen stays full. Version 0.3 finds no `place` on a dashboard arranged since, and lays it out by its list |
 | `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions and the iOS and Android apps read only this |
 
 The list is the order a phone shows. It follows the reading order when things are moved on a larger screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
@@ -352,7 +354,7 @@ A template makes a dashboard. It is code that looks at what the boat reports, pi
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a dashboard holds** goes on a second, which is called by its number as any other without a name is.
 - **It shares the dashboard among what it found,** in the words of [how widgets are drawn](widgets.md#a-tree-of-primitives). A template is rows and columns, each a `stack` whose children share its room by `grow`. Underway is a row of the chart, which has 2 of 3 parts, and its values. Sailing is a column of wind, then speed and heading, then depth.
-- **Several of a kind share their part evenly,** in whole cells and as large as they go, up to twice the size each is by itself. One tank doesn't fill a screen.
+- **Several of a kind share their part evenly,** in whole cells and as large as they go, up to three times the size each is by itself. One tank doesn't fill a screen. Where the rows don't come out even, the first are a cell taller.
 - **What the boat doesn't report isn't drawn, and the others share its room,** as in a widget. Without a depth sounder, Underway's other values are taller. A value the boat has reported without a number yet has its widget, which shows a dash.
 - **On a phone** there are no places. The widgets come in the template's order, each at the size it names, as on [any dashboard](#on-other-screens).
 
@@ -376,7 +378,7 @@ In the order they'd likely be built:
 
 | Decision | Proposal |
 | --- | --- |
-| Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
+| Whether 9 by 6 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 120 px wide. Not tried on a real tablet or helm display |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
 | Whether a plugin can ship a template | Not yet. A template is code, and plugins ship data |
 | A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |

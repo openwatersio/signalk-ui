@@ -60,7 +60,7 @@ Each reading starts as the first of a few values the boat reports for it. Depth 
 
 <img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
-A tablet held upright shows the same layout, taller and narrower. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
+A tablet held upright shows the chart at the top and the readings under it. Move something there, and that arrangement is kept for upright screens alone. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
 
 <img src="../screenshots/home-underway-phone.png" alt="The Underway dashboard on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
 

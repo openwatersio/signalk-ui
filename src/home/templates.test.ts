@@ -17,7 +17,8 @@ import {
 } from './templates'
 import { arrangementOf } from './arrange'
 import { removePage } from './layout'
-import { readingOrder } from './places'
+import { placeIn } from './grids'
+import { readingOrder, WIDE } from './places'
 import { PAGE_ICONS } from './PageIcon'
 
 const item = (path: string, value: unknown = 1): Item => ({ path, value, values: {} })
@@ -102,45 +103,45 @@ describe('templates', () => {
   it('put each thing in its place, in the order a phone shows them', () => {
     const [made, ...more] = dashboardsFor(underway, BOAT, CHART)
     expect(more).toEqual([])
-    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', place: [0, 0, 16, 16] })
-    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', place: [16, 0, 8, 8] })
+    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', places: { '9x6': [0, 0, 6, 6] } })
+    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', places: { '9x6': [6, 0, 3, 3] } })
     for (const template of TEMPLATES)
       for (const items of dashboardsFor(template, [...BOAT, item('propulsion.port.revolutions')], CHART)) {
         // Every place is one a dashboard takes as it is.
-        const { places } = arrangementOf({ items }, [])
-        expect(items.map(({ place }) => place)).toEqual(items.map(({ id }) => places.get(id)))
+        const { places } = arrangementOf({ items }, [], WIDE)
+        expect(items.map((item) => placeIn(item, WIDE))).toEqual(items.map(({ id }) => places.get(id)))
         expect(readingOrder(places)).toEqual(items.map(({ id }) => id))
       }
   })
 
   it('give the room of what the boat doesn’t report to the others', () => {
     const placesOf = (items: Item[], chart?: typeof CHART) =>
-      dashboardsFor(underway, items, chart).map((made) => made.map(({ place }) => place))
+      dashboardsFor(underway, items, chart).map((made) => made.map((item) => placeIn(item, WIDE)))
     const all = [...BOAT, item('navigation.courseOverGroundTrue'), item('environment.depth.belowKeel')]
     const heights = (items: Item[]) =>
       placesOf(items, CHART)[0]!
         .slice(1)
-        .map((place) => (place as number[])[3])
-    expect(heights(all)).toEqual([4, 4, 4, 4])
-    expect(heights(BOAT)).toEqual([8, 8])
+        .map((place) => place![3])
+    expect(heights(all)).toEqual([2, 2, 1, 1])
+    expect(heights(BOAT)).toEqual([3, 3])
     // Without a chart app the values have the whole dashboard, and a boat that reports nothing has a chart alone.
     expect(placesOf(all)[0]).toEqual([
-      [0, 0, 12, 8],
-      [12, 0, 12, 8],
-      [0, 8, 12, 8],
-      [12, 8, 12, 8]
+      [0, 0, 4, 3],
+      [4, 0, 4, 3],
+      [0, 3, 4, 3],
+      [4, 3, 4, 3]
     ])
-    expect(placesOf([], CHART)).toEqual([[[0, 0, 24, 16]]])
+    expect(placesOf([], CHART)).toEqual([[[0, 0, 9, 6]]])
     expect(dashboardsFor(electrical, [], CHART)).toEqual([])
   })
 
   it('go on to another dashboard with what one doesn’t hold', () => {
-    const many = Array.from({ length: 45 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
+    const many = Array.from({ length: 59 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
     const made = dashboardsFor(electrical, many, CHART)
-    expect(made.map(({ length }) => length)).toEqual([40, 5])
-    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(45)
+    expect(made.map(({ length }) => length)).toEqual([54, 5])
+    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(59)
     // The same ones, whichever was heard first.
-    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.41')
+    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.55')
     expect(dashboardsFor(electrical, many.toReversed(), CHART)).toEqual(made)
     // What a template names first comes first.
     const waste = ['tanks.blackWater.0', 'tanks.wasteWater.10', 'tanks.wasteWater.2'].map((root) =>
@@ -209,7 +210,7 @@ describe('a page saved by the name of its template', () => {
     const order = ['tanks.freshWater.1', 'tanks.freshWater.0']
     const page = { items: [], preset: 'tanks', order, sizes: { 'tanks.fuel.0': '2x1', 'tanks.freshWater.0': '9x9' } }
     // It is packed, as it was, since its order is someone's own.
-    expect(widgets(page).every(({ place }) => !place)).toBe(true)
+    expect(widgets(page).every(({ places }) => !places)).toBe(true)
     expect(widgets(page).map(({ root, size }) => [root, size])).toEqual([
       ['tanks.fuel.0', '2x1'],
       ['tanks.freshWater.1', '1x2'],

@@ -25,6 +25,8 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 - **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page.
 - **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
+- **Things people arrange line up by themselves.** The steps they move and resize by are as large as the smallest thing, so nothing can sit slightly off from what is beside it.
+- **A screen of things people arrange is filled, and shapes stay close.** What they arranged fills the screen with no empty margin beside it, on every screen. A widget's shape may change a little from one to another, never from square to tall and narrow: a screen held upright turns the grid and keeps the shapes.
 - **Where people arrange things themselves, they decide the layout.** The app suggests a starting point and never a fixed arrangement. Nothing they didn't touch moves, except to make way, and no space is held for something that isn't there.
 
 ## Repeated things match
