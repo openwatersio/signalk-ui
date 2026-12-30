@@ -27,6 +27,11 @@ export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => vo
   const [isHeld, setIsHeld] = useState(false)
   // Such as when it gets worse and waits for someone again, under the finger or not.
   if (isOff && aside) setAside(0)
+  if (isOff && isHeld) setIsHeld(false)
+  // It may be acknowledged again before the finger lifts, and the swipe was for what it was before.
+  useEffect(() => {
+    if (isOff) finger.current = undefined
+  }, [isOff])
 
   const close = () => setAside(0)
   const isOpen = aside > 0

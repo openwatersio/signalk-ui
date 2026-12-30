@@ -296,6 +296,30 @@ describe('clearing', () => {
     expect(asked).not.toHaveBeenCalled()
   })
 
+  it('forgets a finger once another taps elsewhere, or once it got worse', async () => {
+    await openWithAll(raised('a'))
+    const at = (clientX: number) => ({ touches: [{ clientX, clientY: 100 }] })
+    fireEvent.touchStart(row('a'), at(300))
+    fireEvent.touchMove(row('a'), at(200))
+    fireEvent.pointerDown(document.body)
+    fireEvent.touchMove(row('a'), at(80))
+    fireEvent.touchEnd(row('a'), { touches: [] })
+    expect(behind('a')).toBeNull()
+
+    fireEvent.touchStart(row('a'), at(300))
+    fireEvent.touchMove(row('a'), at(200))
+    for (const acknowledged of [false, true])
+      act(() => {
+        connection.notifications = [raised('a', acknowledged)]
+        connection['notify']()
+      })
+    fireEvent.touchMove(row('a'), at(80))
+    fireEvent.touchEnd(row('a'), { touches: [] })
+    await pass(50)
+    expect(behind('a')).toBeNull()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
   it('swipes none that waits for someone', async () => {
     await openWithAll(raised('a', false))
     swipe('a', [300, 100], [40, 100])
