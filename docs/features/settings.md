@@ -19,7 +19,7 @@ The boat's row opens its page, where people sign in and out. For admins it also 
 | **The boat** | Its name, MMSI, size and type, where each GPS antenna is, and the default Home background |
 | **People and devices** | Users, the displays and apps that have access, and security |
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
-| **Server** | Updates, network, the server log, data logs, backups and server features |
+| **Server** | Updates, network, the server log, data logs, backups, server features and restarting |
 
 ## Connections
 
@@ -66,7 +66,7 @@ Some changes take effect only when Signal K restarts, such as network settings, 
 - With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. Settings doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
-For any other time, admins have Restart Signal K in the "…" menu on every page of Settings, and searching Settings finds it with its button. It is disabled while anything is being installed, updated or uninstalled, once the server has said what is. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
+For any other time, admins have Restart Signal K in the "…" menu on every page of Settings, and at the end of the boat's page, where searching Settings leads. It is disabled while anything is being installed, updated or uninstalled, once the server has said what is. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
 
 ## What isn't in Settings
 

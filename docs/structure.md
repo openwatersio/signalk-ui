@@ -21,7 +21,7 @@ This document covers the second: what the sections are, what they're called, and
   - Search and a source filter, which both narrow the same tree
 - **Plugins** (admins): what's installed, and a place to add more
 - **Settings**
-  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also the boat's settings:
+  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also the boat's settings, and restart at the end:
     - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
     - **Home background**: the default
     - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
@@ -158,7 +158,7 @@ A check on the outline. Each should have one obvious answer.
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the "…" menu on every page of Settings |
+| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the "…" menu on every page of Settings, or the end of the boat's page |
 
 ## Open questions
 

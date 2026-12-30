@@ -19,7 +19,6 @@ it.each([
   ['/preferences?from=settings', '/settings'],
   ['/settings?setting=version', '/settings/server?setting=version'],
   ['/settings/?setting=version', '/settings/server?setting=version'],
-  ['/settings/server?setting=restart', '/settings?q=restart'],
   ['/settings/features?setting=addons_wasm', '/settings/features?setting=plugins_wasm'],
   ['/settings/features?a=1&setting=addons_plugins', '/settings/features?a=1&setting=plugins_plugins']
 ])('finds what was at %s', (old, now) => expect(from(old)).toBe(now))

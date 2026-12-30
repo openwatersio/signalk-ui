@@ -69,12 +69,6 @@ test('goes to the version from the address it had in the last release', async ({
   await expect(page.locator('main div:focus')).toContainText(/Signal K \d/)
 })
 
-test('goes to Restart from the address it had in the last release', async ({ page }) => {
-  await page.goto('./#/settings/server?setting=restart')
-  await expect(page).toHaveURL(/#\/settings\?q=restart$/)
-  await expect(page.getByRole('main').getByRole('button', { name: 'Restart', exact: true })).toBeVisible()
-})
-
 test('opens what each person chooses from the address it had in the last release', async ({ page }) => {
   for (const address of ['/preferences', '/preferences?from=settings']) {
     await page.goto(`./#${address}`)

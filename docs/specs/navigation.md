@@ -121,7 +121,7 @@ It is titled with the boat's name, and holds:
 
 1. **Who is signed in,** with Sign out. Someone who isn't signed in has Sign in there on the web. In the phone apps they have Request access and Sign in with a password, or See the request while one is waiting.
 2. **Preferred units,** in the phone apps, since the boat keeps the choice.
-3. **The boat's settings,** for admins, in the groups that [Settings](../features/settings.md#the-boat) lists. In the phone apps Restart Signal K is with them, under Server.
+3. **The boat's settings,** for admins, in the groups that [Settings](../features/settings.md#the-boat) lists. Restart Signal K is with them, under Server, and on the web it is the last thing on the page.
 
 Someone who isn't an admin sees the same Settings, and a boat's page without the boat's settings.
 

@@ -83,12 +83,9 @@ test('offers no restart that Signal K would refuse, with security off', async ({
   await page.goto('#/settings/server')
   await expect(page.getByText('Security is disabled, so nobody signs in')).toBeVisible()
   await expect(page.getByText(/^Signal K \d/)).toBeVisible()
+  await expect(page.getByText('Restart Signal K')).toHaveCount(0)
   await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Help', 'Standard admin UI'])
-  await page.keyboard.press('Escape')
-  await page.goto('#/settings?q=restart')
-  await expect(page.getByText(/^No settings match/)).toBeVisible()
-  await expect(page.getByText('Restart Signal K')).toHaveCount(0)
 })
 
 test('holds Restart back while something is being installed', async ({ page }) => {
@@ -99,13 +96,11 @@ test('holds Restart back while something is being installed', async ({ page }) =
     const tides = store.available.find((e: { name: string }) => e.name === 'signalk-tides')
     await route.fulfill({ response, json: { ...store, installing: isInstalling ? [{ ...tides, isInstalling }] : [] } })
   })
-  await page.goto('#/settings?q=restart')
+  await page.goto('#/settings/server')
   const button = page.getByRole('main').getByRole('button', { name: 'Restart', exact: true })
   const item = page.getByRole('menuitem', { name: 'Restart Signal K' })
   const more = page.getByRole('main').getByRole('button', { name: 'More', exact: true })
   await expect(button).toBeDisabled()
-  await page.getByRole('textbox', { name: 'Search settings' }).press('Enter')
-  await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await more.click()
   await expect(item).toBeDisabled()
   isInstalling = false
@@ -115,15 +110,15 @@ test('holds Restart back while something is being installed', async ({ page }) =
   await expect(item).toBeEnabled()
 })
 
-test('asks to restart from what search finds', async ({ page }) => {
+test('ends the boat’s page with Restart, where search leads', async ({ page }) => {
   await page.goto('#/settings?q=restart')
-  const dialog = page.getByRole('alertdialog', { name: 'Restart Signal K?' })
-  await page.getByRole('main').getByRole('button', { name: 'Restart', exact: true }).click()
-  await expect(dialog).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
-  await page.getByRole('textbox', { name: 'Search settings' }).press('Enter')
-  await expect(dialog).toBeVisible()
+  await page.getByRole('link', { name: /^Restart Signal K/ }).click()
+  const row = page.locator('main div:focus')
+  await expect(row).toContainText('Restart Signal K')
+  await expect(row).toBeInViewport({ ratio: 1 })
+  expect(await row.evaluate((e) => !e.nextElementSibling && !e.closest('section')!.nextElementSibling)).toBe(true)
+  await row.getByRole('button', { name: 'Restart', exact: true }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Restart Signal K?' })).toBeVisible()
 })
 
 test('asks for a restart when the server says that a moved antenna needs one', async ({ page }) => {
