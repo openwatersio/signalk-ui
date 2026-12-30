@@ -87,6 +87,7 @@ it('describes a merge by its pull request, and another commit by itself', () => 
 group('look', () => {
   const short = (name) => commits[name].slice(0, 7)
   const push = { isMain: true, isPush: true, attempt: '1' }
+  const pullRequest = { isMain: false, isPullRequest: true, attempt: '1' }
   /** GitHub, with a record of a pass for each of these commits. */
   const records =
     (...passed) =>
@@ -97,11 +98,26 @@ group('look', () => {
         .map(() => ({ expired: false, workflow_run: { id: 9, repository_id: 1, head_repository_id: 1 } }))
     })
 
-  it('finds the run in which the same files passed, for a push only', async () => {
+  it('finds the run in which the same files passed, for a push and a pull request', async () => {
     expect(await look(push, records('plugin'))).toMatchObject({ passed: 9 })
     for (const other of [{ isPush: false }, { attempt: '2' }])
       expect(await look({ ...push, ...other }, records('plugin'))).toEqual({ files: filesOf('HEAD') })
-    expect(await look({ ...push, isMain: false }, records('plugin'))).toEqual({ files: filesOf('HEAD') })
+    expect(await look(pullRequest, records('plugin'))).toEqual({ files: filesOf('HEAD'), passed: 9 })
+    for (const other of [{ isPullRequest: false }, { attempt: '2' }])
+      expect(await look({ ...pullRequest, ...other }, records('plugin'))).toEqual({ files: filesOf('HEAD') })
+  })
+
+  it('tests a pull request whose files have not passed, or when GitHub does not answer', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const files = filesOf('HEAD')
+    expect(await look(pullRequest, records('manifest'))).toEqual({ files })
+    expect(log).not.toHaveBeenCalled()
+    const fail = async () => {
+      throw new Error('GitHub answered 502')
+    }
+    expect(await look(pullRequest, fail)).toEqual({ files })
+    expect(log).toHaveBeenCalledTimes(1)
+    log.mockRestore()
   })
 
   it('names the merges since the last pass, and prints no titles', async () => {
