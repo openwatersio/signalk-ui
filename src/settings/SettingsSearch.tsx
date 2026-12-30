@@ -40,9 +40,10 @@ export function SettingsSearch({ children }: { children: (groups: SettingsGroup[
         hasPhotos,
         security: security.data,
         server: server.data,
-        plugins: installed
+        // What was listed before plugins were disabled is still kept.
+        plugins: hasPlugins ? installed : []
       }),
-    [isSecure, canChooseHistory, hasPhotos, security.data, server.data, installed]
+    [isSecure, canChooseHistory, hasPhotos, security.data, server.data, hasPlugins, installed]
   )
   // Kept in the address so that Back from a result returns to the same list.
   const [params, setParams] = useSearchParams()

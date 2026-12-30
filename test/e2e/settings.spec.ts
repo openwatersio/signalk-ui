@@ -590,8 +590,12 @@ test('searches without the plugins while they are disabled as a server feature',
     const settings = await response.json()
     await route.fulfill({ response, json: { ...settings, interfaces: { ...settings.interfaces, plugins: false } } })
   })
+  // The plugins it listed before they were disabled are still kept, and aren't shown.
+  await page.goto('#/plugins')
+  await expect(page.getByRole('link', { name: /^Course Provider/ })).toBeVisible()
   await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 404, body: 'Not found' }))
-  await page.goto('#/settings/server?q=submarine%20pizza')
+  // Without loading the page again, which would forget them.
+  await page.evaluate(() => (location.hash = '#/settings/server?q=submarine%20pizza'))
   await expect(page.getByText('No settings match “submarine pizza”')).toBeVisible()
   await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
   await page.getByLabel('Search settings').fill('')
