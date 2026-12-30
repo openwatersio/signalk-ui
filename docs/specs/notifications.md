@@ -227,9 +227,11 @@ An emergency at once, and an alarm that nobody has answered for a minute, cover 
 - **It is filled with its color,** except at night, when the screen stays dark and only what is on it has the color. A whole screen of color would dazzle.
 - **Acknowledge is the main button,** and Silence is beside it, both with their names. Silencing an alarm brings its banner back, since it still waits for someone to acknowledge it.
 - **Touching the message opens the value it's about,** and "and 2 more" opens Notifications. It isn't shown on those pages, and is back on leaving them until it is answered.
-- **Someone who can't answer has an x,** and so has someone whose answer failed. The reason shows in front of it.
+- **Someone who can't answer has an x,** and so has someone whose answer failed. The reason shows in front of it. Someone who closed the banner within the minute isn't covered later.
 - **It takes no touch for its first 0.7 seconds,** and none goes through to what it covers.
-- **It keeps what it covers.** The keyboard and a screen reader can't reach what is behind it. When it goes, an open dialog is as it was, and so is what someone was typing and where.
+- **It stays until it is answered or something more urgent comes.** Two emergencies that each repeat every second would otherwise take turns, too fast to answer either.
+- **A page with unsaved changes can still ask about them.** Opening the value from there does, and the banner is back until that is answered.
+- **It keeps what it covers.** The keyboard, its shortcuts and a screen reader can't reach what is behind it. When it goes, an open dialog is as it was, and so is what someone was typing and where.
 - **Only the words scroll,** so the answers are in view however long the message is.
 - **It doesn't depend on this device's sound,** which may be disabled. A notification that makes no sound for anyone never gets this far.
 - **Toasts wait behind it,** and have their 8 seconds after it.

@@ -74,6 +74,9 @@ function whyNot(error: Error) {
 export const useCanAnswer = (notification?: BoatNotification) =>
   useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
 
+/** Sends either answer. What holds this knows how its answer went even when the buttons have been replaced since. */
+export const useSends = () => ({ silence: useSend('silence'), acknowledge: useSend('acknowledge') })
+
 interface AnswersProps {
   notification: BoatNotification
   className?: string
@@ -82,18 +85,23 @@ interface AnswersProps {
   hasSwipe?: boolean
   /** With their names, where one fills the screen. */
   isLarge?: boolean
+  sends?: ReturnType<typeof useSends>
 }
 
 /** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
-export function Answers({ notification, className, hasSwipe, isLarge, onFailed }: AnswersProps) {
+export function Answers({ notification, className, hasSwipe, isLarge, onFailed, sends }: AnswersProps) {
   const canWrite = useCanWrite()
+  const own = useSends()
+  const { silence, acknowledge } = sends ?? own
   const { id, level, canSilence, canAcknowledge, canClear, acknowledgedAt } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" isLarge={isLarge} onFailed={onFailed} />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" isLarge={isLarge} onFailed={onFailed} />}
+      {canSilence && level !== 'alert' && (
+        <Answer id={id} answer="silence" by={silence} isLarge={isLarge} onFailed={onFailed} />
+      )}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" by={acknowledge} isLarge={isLarge} onFailed={onFailed} />}
       {canClear && (
         <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
           {/* Another can take its place on the same row, and starts its wait over. */}
@@ -149,16 +157,17 @@ export function useSendClearAll() {
 function Answer({
   id,
   answer,
+  by: { send, isPending },
   onFailed,
   isLarge
 }: {
   id: string
   answer: keyof typeof ANSWERS
+  by: ReturnType<typeof useSend>
   onFailed?: (error: Error) => void
   isLarge?: boolean
 }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
-  const { send, isPending } = useSend(answer)
   return (
     <Button
       variant={variant}
