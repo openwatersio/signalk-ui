@@ -89,14 +89,13 @@ test('one that Signal K says can be cleared goes from every screen, once it was 
     await expect(clear).toBeVisible()
     await expect(card.getByRole('button')).toHaveAccessibleName('Clear')
 
-    // A press right after it appears does nothing.
+    // It takes no press in the second after an answer.
     await expect(async () => {
       await clear.click({ timeout: 500 })
       await expect(collision).toHaveCount(0, { timeout: 500 })
     }).toPass()
     await expect(card).toHaveCount(0)
 
-    // One that belongs to its source has no Clear, as the first test here shows.
     await expect(items.filter({ hasText: 'Going too fast' })).toBeVisible()
   } finally {
     await admin.delete(`${api}/${id}`)

@@ -911,13 +911,22 @@ export const useRememberDebug = () =>
   })
 
 /** Silences, acknowledges or clears a notification for every device. The change comes back through the connection. */
-export const useAnswer = (answer: 'silence' | 'acknowledge' | 'clear', onError: (error: Error) => void) =>
+export const useAnswer = (
+  answer: 'silence' | 'acknowledge' | 'clear',
+  // Not given with each answer, since someone can leave the page before the server has answered.
+  { onError, onSettled }: { onError: (error: Error) => void; onSettled: () => void }
+) =>
   useMutation({
-    // Not given with each answer, since someone can leave the page before the server refuses it.
     onError,
-    mutationFn: (id: string) => {
+    onSettled,
+    mutationFn: async (id: string) => {
       const path = `/signalk/v2/api/notifications/${encodeURIComponent(id)}`
-      return answer === 'clear' ? request(path, { method: 'DELETE' }) : request(`${path}/${answer}`, { method: 'POST' })
+      if (answer !== 'clear') return request(`${path}/${answer}`, { method: 'POST' })
+      // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
+      // worse and waits for someone again.
+      const now = await request<{ value?: { status?: { acknowledged?: boolean } } }>(path)
+      if (now.value?.status?.acknowledged !== true) throw new ServerError(400, 'It is no longer acknowledged')
+      return request(path, { method: 'DELETE' })
     }
   })
 

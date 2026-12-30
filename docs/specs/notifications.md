@@ -139,7 +139,7 @@ Three answers, all for everyone.
 - **All are Signal K's own.** It sends them to every client, so one device answers for all, whichever app is on it. Nothing about an answer is kept on a device.
 - **One at a time.** Each is for one notification, since an answer that covers everything hides the one that arrived a moment before the tap.
 - **Clear is for what nothing else will end.** Signal K allows it for a notification raised through its API, and says so in `canClear`. An app that raised one and was then closed [never ends it](../server-issues.md#a-notification-raised-through-the-api-outlives-the-app-that-raised-it). One from a limit, a plugin's data or an instrument belongs to its source, so it can't be cleared and has no Clear.
-- **Clear follows Acknowledge.** It ends a notification for the whole boat and can't be undone, a man overboard included, so it isn't offered beside the answers to one that still waits. It takes the place of Acknowledge, and takes no press for the first second, so a double press doesn't clear.
+- **Clear follows Acknowledge.** It ends a notification for the whole boat and can't be undone, a man overboard included, so it isn't offered beside the answers to one that still waits. It takes the place of Acknowledge, and an answer can move another row under a finger, so no Clear takes a press in the second after any answer.
 - **An emergency starts with only Acknowledge,** because Signal K refuses to silence one.
 - **An alert starts with only Acknowledge,** because it chimes once. So does a notification that makes no sound, or is already silenced.
 - **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can disable all sound for their own device in Settings.
@@ -350,6 +350,8 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
 - **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can disable all sound in Settings, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
+- **Clear can meet a notification that has just got worse.** Signal K clears one that nobody has acknowledged, so the UI asks for its state right before. A change in the moment between the two is still cleared.
+- **Two notifications raised through the API at one path show as one,** the later, because Signal K keeps one value for a path and source. Clearing it takes the row away while the other is still active in the server.
 - **The phone apps have no Clear yet.** One that was acknowledged stays listed there until it ends or someone clears it in the web UI.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.

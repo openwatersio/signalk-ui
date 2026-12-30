@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { cn } from 'cn'
 import { BellOff, Check } from 'lucide-react'
 import { toast } from 'sonner'
@@ -81,41 +81,50 @@ const ANSWERS = {
   acknowledge: { name: 'Acknowledge', icon: Check, variant: 'secondary' }
 } as const
 
+/** When someone last answered any notification here, or heard back about it. */
+let answeredAt = -Infinity
+const noteAnswer = () => {
+  answeredAt = performance.now()
+}
+
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-const useSend = (answer: Parameters<typeof useAnswer>[0]) =>
-  useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
+function useSend(answer: Parameters<typeof useAnswer>[0]) {
+  const { mutate, isPending } = useAnswer(answer, {
+    onError: (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }),
+    onSettled: noteAnswer
+  })
+  const send = (id: string) => {
+    noteAnswer()
+    mutate(id)
+  }
+  return { send, isPending }
+}
 
 function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
-  const send = useSend(answer)
+  const { send, isPending } = useSend(answer)
   return (
-    <Button
-      variant={variant}
-      size="icon"
-      aria-label={name}
-      title={name}
-      disabled={send.isPending}
-      onClick={() => send.mutate(id)}
-    >
+    <Button variant={variant} size="icon" aria-label={name} title={name} disabled={isPending} onClick={() => send(id)}>
       <Icon className="size-5" />
     </Button>
   )
 }
 
-/** How long Clear takes no press, in milliseconds. */
+/**
+ * How long after an answer Clear takes no press, in milliseconds. An answer puts Clear where Acknowledge was, or moves
+ * another row under the pointer, so the second press of a double click would clear something nobody meant to.
+ */
 const CLEAR_WAITS = 1000
 
 /** Ends a notification that was acknowledged. */
 function Clear({ id }: { id: string }) {
-  const send = useSend('clear')
-  // It appears where Acknowledge was, so the second press of a double click would land on it.
-  const [shownAt] = useState(() => performance.now())
+  const { send, isPending } = useSend('clear')
   return (
     <Button
       variant="outline"
       className="text-foreground"
-      disabled={send.isPending}
-      onClick={() => performance.now() - shownAt >= CLEAR_WAITS && send.mutate(id)}
+      disabled={isPending}
+      onClick={() => performance.now() - answeredAt >= CLEAR_WAITS && send(id)}
     >
       Clear
     </Button>
