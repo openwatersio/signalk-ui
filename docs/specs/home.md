@@ -112,7 +112,7 @@ What the boat reports is shown by widgets under the header, which someone can ch
 
 ## Background
 
-A photo shows behind every page and the menu, which turn to glass over it. It is sharp behind a dashboard. Behind every other page it is blurred and darkened, so small text can be read over the brightest one. The Night colors show no photo, to keep night vision, and neither do pages of this UI that a phone app opens, since the app's own bars are plain.
+A photo shows behind every page and the menu, which turn to glass over it. It is sharp behind a dashboard. Behind every other page it is blurred and darkened, so small text can be read over the brightest one. A photo isn't shown while the saved choice can't be read, since the choice may be to have none. The page for signing in has none. The Night colors show no photo, to keep night vision, and neither do pages that a phone app opens, since the app's own bars are plain.
 
 ### Which photo
 

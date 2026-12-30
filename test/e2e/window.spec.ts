@@ -9,7 +9,7 @@ const PHOTO =
 // That color under the black the backdrop lays over the top of a photo.
 const UNDER_PHOTO = '#23466a'
 // And with the black a page that isn't a dashboard adds.
-const UNDER_SOFT_PHOTO = '#152a3f'
+const UNDER_SOFT_PHOTO = '#102030'
 // And under the black that brings a photo this bright down to what a cabin can take after dark.
 const UNDER_DIMMED_PHOTO = '#09121a'
 // The one photo the boat has to choose from, so its brightness is known too.
@@ -56,7 +56,7 @@ test('the status bar takes the color of the photo, which is darker behind a page
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data' }).click()
     await expect(html).toHaveAttribute('data-photo', 'soft')
     await expect(bar).toHaveAttribute('content', UNDER_SOFT_PHOTO)
-    await expect(html).toHaveCSS('background-color', 'rgb(21, 42, 63)')
+    await expect(html).toHaveCSS('background-color', 'rgb(16, 32, 48)')
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
     await expect(bar).toHaveAttribute('content', UNDER_PHOTO)
 

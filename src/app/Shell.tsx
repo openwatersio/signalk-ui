@@ -45,7 +45,7 @@ function Frame() {
   const main = useScrollMemory()
   const { pathname } = useLocation()
   // Inside a phone app the page sits among the app's own plain bars, where a photo would be a patch.
-  const photo = useBackground(!isInPhoneApp() || pathname === '/')
+  const photo = useBackground(!isInPhoneApp())
   const isPhoneSize = useIsPhoneSize()
   const isBesideApp = pathname.startsWith('/apps/')
   // On a phone the app's own bar has the way to the other places.
@@ -250,7 +250,9 @@ const FADE_MS = 1000
 // How much black the backdrop lays over the very top of a photo. It matches the gradient's `from-black/45`.
 const TOP_SHADE = 0.45
 /** How much more black a blurred photo has over it, so that small words read on the brightest one. */
-const SOFT_SHADE = 0.4
+const SOFT_SHADE = 0.55
+/** How much larger than the screen a blurred photo is, since a blur fades out along the edges. */
+const SOFT_ZOOM = 1.12
 
 interface BackdropProps {
   photo: NonNullable<ReturnType<typeof useBackground>>
@@ -288,15 +290,19 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
     const { clientWidth, clientHeight } = box.current!
     const found: Record<string, Top> = {}
     for (const image of box.current!.querySelectorAll('img')) {
-      const top = topOf(image, clientWidth, clientHeight)
+      const top = topOf(image, clientWidth, clientHeight, isSoft ? SOFT_ZOOM : 1)
       if (top) found[image.getAttribute('src')!] = top
     }
     // A window being dragged to a new size measures many times over, mostly to find the same colors.
     setTops((tops) => (JSON.stringify(tops) === JSON.stringify(found) ? tops : found))
-  }, [])
+  }, [isSoft])
   useEffect(() => {
+    const frame = requestAnimationFrame(measure)
     addEventListener('resize', measure)
-    return () => removeEventListener('resize', measure)
+    return () => {
+      cancelAnimationFrame(frame)
+      removeEventListener('resize', measure)
+    }
   }, [measure])
   // The photo on top: the new one from the moment it starts to fade in.
   const front = hasLoaded || !settled ? photo : settled
@@ -311,12 +317,12 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
-      {/* Larger than the screen while it is blurred, since a blur fades out along the edges. */}
       <div
         className={cn(
           'absolute inset-0 transition-[filter,scale] duration-300 motion-reduce:transition-none',
-          isSoft && 'scale-112 blur-[32px]'
+          isSoft && 'blur-[32px]'
         )}
+        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
       >
         {settled && (
           <img

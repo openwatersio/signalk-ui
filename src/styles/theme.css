@@ -160,6 +160,10 @@ html[data-photo] {
   --destructive: #ffb3a4;
   --warning: #ffd27a;
 }
+html[data-photo='soft'] {
+  --muted-foreground: rgb(255 255 255 / 0.9);
+  --destructive: #ffc4b8;
+}
 html[data-photo]
   :is(
     nav[aria-label='Main'],
@@ -172,8 +176,9 @@ html[data-photo]
   ) {
   backdrop-filter: blur(24px) saturate(1.6);
 }
-/* These open over other words: a list of choices over a sheet that is already glass, and a toast over anything. */
-html[data-photo] :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message]) {
+/* These are over other words: a list of choices over a sheet that is already glass, a toast over anything, and the bar that saves a form over the form. */
+html[data-photo]
+  :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message], [data-save-bar]) {
   background: rgb(16 24 34 / 0.96);
 }
 /* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
