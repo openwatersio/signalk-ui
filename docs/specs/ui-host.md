@@ -7,7 +7,7 @@ A **UI host** is an app that shows what a boat's plugins have to offer: this UI,
 | Mark | Means |
 | --- | --- |
 | **Signal K** | Released servers have it |
-| **Plotter Extensions** | In version 1 of the [Plotter Extensions API](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md), itself a draft. This page takes it as it is |
+| **Plotter Extensions** | In version 1 of the [Plotter Extensions API](https://github.com/SignalK/freeboard-sk/blob/7105f5e5a3f28e7ee08af8cc407a9e47ccb2073a/docs/api/plotter-extensions-api.md), itself a draft that changes quickly. This page takes it as it was on 2026-12-30, which its links lead to |
 | **Proposed** | New here. Its names and shapes can change |
 
 ## The idea
@@ -101,7 +101,8 @@ The name says plotter because chart plotters came first. Nothing in the manifest
         "id": "flush",
         "title": "Flush the membrane",
         "targets": [{ "kind": "notification", "path": "watermaker.main.*" }],
-        "action": { "type": "call", "address": "/signalk/v1/api/watermaker/flush", "method": "POST", "confirm": "Flush the membrane now?" }
+        "confirm": "Flush the membrane now?",
+        "action": { "type": "call", "call": "/plugins/signalk-watermaker/flush", "method": "POST" }
       }
     ]
   }
@@ -150,12 +151,13 @@ A widget is a list of fields that the host lays out. [Widgets](widgets.md) has t
 | The entry has | A host that draws definitions | A host that has only frames |
 | --- | --- | --- |
 | `"type": "iframe"`, `url` and `definition` | Draws the definition, and never loads the frame | Shows the frame |
-| `"type": "fields"` and `definition` | Draws the definition | Leaves it out |
+| `"type": "fields"` and `definition` | Draws the definition | Leaves it out, by the [rule proposed above](#the-manifest). See [which hosts do](#open-decisions) |
 | `"type": "iframe"` and `url` | Leaves it out, unless it has frames too | Shows the frame |
 
 - **The first row is how a plugin moves over.** It adds one property, and hosts that don't know it carry on as they are, since they ignore fields they don't know.
 - **The definition stands on its own.** It has its own `id`, the same as the entry's, and its own version in `widgets`, apart from `apiVersion`. It can be checked, copied and drawn without the manifest around it.
 - **`size` is for the frame.** A definition has none, because the host works out its sizes.
+- **A definition for a newer version of the format** is drawn as far as the host knows it. A host that has frames too can show the entry's frame instead.
 - **It holds no code,** on any host. That is what lets a phone app and a phone's home screen draw it.
 
 ## Notifications
@@ -164,7 +166,7 @@ A widget is a list of fields that the host lays out. [Widgets](widgets.md) has t
 
 A plugin raises a notification in Signal K and is done. It has no list, banner, badge or sound of its own, because every host has them, and an answer given on one reaches the rest. [Notifications](notifications.md) says how loud each priority is and how it grows.
 
-A plugin can offer something to do about a notification, as an [action](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md#actions) in its manifest. Its target is a kind of its own:
+A plugin can offer something to do about a notification, as an [action](https://github.com/SignalK/freeboard-sk/blob/7105f5e5a3f28e7ee08af8cc407a9e47ccb2073a/docs/api/plotter-extensions-api.md#actions) in its manifest. Its target is a kind of its own:
 
 ```json
 { "kind": "notification", "path": "navigation.anchor.*", "states": ["alarm", "emergency"] }
@@ -174,11 +176,12 @@ A plugin can offer something to do about a notification, as an [action](https://
 
 | `action` | Does | From |
 | --- | --- | --- |
-| `{ "type": "call", "address": …, "method": …, "body": …, "confirm": … }` | Calls the server as the person signed in. Needs no code in the host, so a phone's notification can offer it | Proposed |
+| `{ "type": "call", "call": …, "method": …, "body": … }` | Calls the server as the person signed in. Needs no code in the host, so a phone's notification can offer it | Proposed |
 | `{ "type": "openPanel", "panel": … }` | Opens one of the plugin's pages | Plotter Extensions |
 
 - **Silence and acknowledge are the host's,** always come first, and can't be replaced.
-- **A call goes only to an address under `/signalk/`** on the boat's own server.
+- **A call has the keys of a [widget button's](widgets.md#what-a-button-does),** with the `type` that every action in a manifest has. `method` is `POST`, `PUT` or `DELETE`. `confirm` sits beside the action, as it does on a widget's control, and a host can ask first without one.
+- **A call goes only to the boat's own server:** to one of Signal K's APIs under `/signalk/`, or to the plugin's own `/plugins/<id>/`. The server opens the second only to admins until the plugin says who else may use it, with [`router.access('readwrite')`](https://github.com/SignalK/signalk-server/blob/master/docs/develop/plugins/README.md). A plugin's own address belongs there, so that the server checks who is calling.
 
 ## Settings
 
@@ -186,27 +189,27 @@ A plugin can offer something to do about a notification, as an [action](https://
 
 A plugin's settings are for the boat, and only admins see them. They stay in the plugin's `schema` and `uiSchema`, where every plugin has them today, and not in the manifest, which everyone aboard can read.
 
-44 packages replace the generated form with a screen of their own. A [survey of all of them](../research/10-plugin-settings-screens.md) found that 37 wouldn't need to if a form could say a little more. The three additions that cover the most go in `uiSchema`:
+44 packages replace the generated form with a screen of their own. A [survey of all of them](../research/10-plugin-settings-screens.md) found that 37 wouldn't need to if a form could say more. Three additions would be used the most, and go in `uiSchema`:
 
 ```json
 {
-  "x-status": { "get": "/plugins/signalk-whisper/status" },
+  "x-status": { "get": "/plugins/signalk-watermaker/status" },
   "x-actions": [
-    { "id": "test", "title": "Test the microphone", "address": "/plugins/signalk-whisper/test", "method": "POST" }
+    { "id": "test", "title": "Test the connection", "action": { "type": "call", "call": "/plugins/signalk-watermaker/test", "method": "POST" } }
   ],
-  "model": { "x-choices": { "get": "/plugins/signalk-whisper/models" } }
+  "port": { "x-choices": { "get": "/plugins/signalk-watermaker/ports" } }
 }
 ```
 
 | Addition | The host | The plugin answers |
 | --- | --- | --- |
-| **Status** | Shows it above the form, and asks again while the page is open | `{ "state": "ok", "message": "Listening", "values": [{ "title": "Model", "value": "small" }] }`. `state` is `ok`, `warning` or `error` |
+| **Status** | Shows it above the form, and asks again while the page is open | `{ "state": "ok", "message": "Connected", "values": [{ "title": "Firmware", "value": "2.1" }] }`. `state` is `ok`, `warning` or `error` |
 | **Actions** | Draws a button, asks first when there is a `confirm`, shows that it is working, and says how it went | A success or an error, with a `message` |
-| **Choices** | Offers them, and keeps a saved one that is no longer offered | `[{ "const": "small", "title": "Small" }]` |
+| **Choices** | Offers them, and keeps a saved one that is no longer offered | `[{ "const": "/dev/ttyUSB0", "title": "USB 1" }]` |
 
-- **An address here can also be under the plugin's own `/plugins/<id>/`,** which the server opens only to admins unless the plugin says otherwise.
+- **An action is the same `call`** as on a notification, with the same rules for its address.
 - **An action uses what is saved.** Testing what is typed and not yet saved is [open](#open-decisions).
-- **The rest from the survey** follow once these have proved themselves: picking a path or source, lists of found items, tables, and files.
+- **The rest from the survey** follow once these have proved themselves: picking a path or source, lists of found items, a program in a container, tables, and files. The 37 need some of these too.
 - **A tool is not a setting.** A migration console or a container manager deserves a page of its own.
 
 A host that is only for the crew needn't show settings at all.
@@ -236,7 +239,7 @@ A frame works only where there is a browser. It can't go on a phone's home scree
 
 ### What a host tells a frame
 
-A frame and its host talk by the Plotter Extensions [message bus](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md#communication): the page says it is ready, and the host answers with its name, its capabilities and what the frame is for. The page then asks for what it needs.
+A frame and its host talk by the Plotter Extensions [message bus](https://github.com/SignalK/freeboard-sk/blob/7105f5e5a3f28e7ee08af8cc407a9e47ccb2073a/docs/api/plotter-extensions-api.md#communication): the page says it is ready, and the host answers with its name, its capabilities and what the frame is for. The page then asks for what it needs.
 
 | The page wants to know | It uses | From |
 | --- | --- | --- |
@@ -252,7 +255,7 @@ That leaves a page to work out for itself several things the host already knows.
 | Gap | Why it matters |
 | --- | --- |
 | **Which colors to use** | `display` says light or dark and gives no colors, so a page still brings its own, and red night colors come out as plain dark. The host could send its color roles, the ones a [drawing](widgets.md#rules-for-a-drawing) uses |
-| **That the host has notifications in hand** | A page with an alarm sound of its own would sound twice |
+| **That the host has notifications in hand** | A page with an alarm sound of its own would sound twice. The [notifications design](notifications.md#showing-notifications) has a library that would tell it |
 | **Whether the person may write** | A page can turn its controls off before a write is refused |
 | **Whether the boat can be reached** | A page can show its values as old |
 | **That something isn't saved,** from the page to the host | Leaving can then ask first, as it does for the host's own forms |
@@ -268,9 +271,9 @@ A plugin's webapp has the same needs when a host opens it in a frame. It can use
 
 ## Charts
 
-Routes, chart layers, overlays, picking a place on the map, and buttons on a plotter's toolbar are for hosts that show a chart. The [Plotter Extensions API](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) defines them, and this page adds nothing. A host without a chart doesn't list those capabilities, and a plugin that requires one isn't offered there.
+Routes, chart layers, overlays, picking a place on the map, and buttons on a plotter's toolbar are for hosts that show a chart. The [Plotter Extensions API](https://github.com/SignalK/freeboard-sk/blob/7105f5e5a3f28e7ee08af8cc407a9e47ccb2073a/docs/api/plotter-extensions-api.md) defines them, and this page adds nothing. A host without a chart doesn't list those capabilities, and a plugin that requires one isn't offered there.
 
-One of them follows the same idea as this page: a [data overlay](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md#data-overlays) is a style the plugin declares and the chart draws.
+One of them follows the same idea as this page: a [data overlay](https://github.com/SignalK/freeboard-sk/blob/7105f5e5a3f28e7ee08af8cc407a9e47ccb2073a/docs/api/plotter-extensions-api.md#data-overlays) is a style the plugin declares and the chart draws.
 
 ## Being a host
 
@@ -301,10 +304,10 @@ Every host, whatever it has:
 | **Notifications** | The list, banner, sound and answers are built. Actions are not |
 | **Settings** | Forms from a plugin's schema are built. The additions are not. A plugin's own settings screen is still loaded where it ships one |
 | **Preferences** | Not built |
-| **Frames** | A webapp opens in a frame, with Back and its name above it. It is told nothing |
+| **Frames** | A webapp opens in a frame, with Back and its name above it, or in place on a dashboard. It is told nothing |
 | **Chart** | Not planned. A chart plotter is an app this UI opens |
 
-**This UI would list** `widgets.fields` and `actions.notification` first. `panels.iframe` and `display` can follow, so that a plugin's page takes the right colors. It wouldn't list `widgets`, because [a widget here is never a frame](widgets.md#what-is-decided).
+**This UI would list** `widgets.fields` and `actions.notification` first. `panels.iframe` and `display` can follow, so that a plugin's page takes the right colors. It wouldn't list `widgets`, because [a plugin's widget here is never a frame](widgets.md#what-is-decided).
 
 An order that proves each step before the next:
 
@@ -326,11 +329,12 @@ Each of these is the host's job, with plugins doing it for themselves today. The
 
 | Decision | Proposal |
 | --- | --- |
-| Whether widgets are declared in `plotterExtensions` | Yes, as above. The [other ways](widgets.md#from-a-plugin) are a file in `package.json`, or a resource type of its own. The case for this one is that plugins already use it, its author [has offered to add the format](https://github.com/openwatersio/signalk-ui/issues/91), and one more place to declare things would split a small group of authors |
+| Whether widgets are declared in `plotterExtensions` | Proposed: yes, as above. It isn't decided, and the widget spec doubts that a resource made for frames on a chart suits widgets a host draws. A `definition` needs neither a frame nor a chart, and only the resource's name mentions one. The [other ways](widgets.md#from-a-plugin) are a file in `package.json`, or a resource type of its own. The case for this one is that plugins already use it, its author [has offered to add the format](https://github.com/openwatersio/signalk-ui/issues/91), and one more place to declare things would split a small group of authors |
 | Whether the resource type gets a name without "plotter" | Not now. Every plugin and host would have to move. The document can have a neutral name while the address stays |
 | Where this is written down once hosts agree | With Signal K's own documentation, with the chart's part as a document of its own. Until then this page is a proposal, and the Plotter Extensions API is the contract |
 | What a plugin's widget is called in a saved dashboard | The widget format has `ext:<package>/<id>`. A manifest is listed under the plugin's ID, which can differ from its package's name, so one of the two has to change |
 | Whether anything can be offered before the plugin runs | No. A manifest exists only while the plugin runs, so the store can't show its widgets. A copy in `package.json` could come later |
+| Which addresses a widget's button and content may use | The same as a notification's action. The widget spec allows only `/signalk/`, which leaves out the plugin's own `/plugins/<id>/` |
 | How an action in settings tests what isn't saved yet | Not settled. Sending the form's values with the call is one way |
 | How a long job reports progress | Not settled |
 | How a host hears that a manifest changed | Not settled. Reading them again is enough to begin with |

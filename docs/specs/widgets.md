@@ -595,7 +595,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 | Whether fields alone look good enough for the built-in widgets | Part of the layout decision | [Layouts for composing a widget](../research/14-widget-layouts.md) |
 | Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host | [Layouts for composing a widget](../research/14-widget-layouts.md), [dashboard templates](../research/15-dashboard-templates.md) |
 | Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/15-dashboard-templates.md) |
-| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are | [Widgets](../research/06-widgets.md), [widget platforms](../research/12-widget-platforms.md) |
+| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are, and the [UI host draft](ui-host.md) proposes one | [Widgets](../research/06-widgets.md), [widget platforms](../research/12-widget-platforms.md) |
 | Whether a plugin may answer with a drawing, or only with a series | Proposed: both, as in [Ways to draw a curve](#ways-to-draw-a-curve) | [Widgets](../research/06-widgets.md) |
 | Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled | [Widget platforms](../research/12-widget-platforms.md), [issue 91](https://github.com/openwatersio/signalk-ui/issues/91) |
 | How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does | |
