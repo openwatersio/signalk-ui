@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Item } from '@/data/model'
@@ -38,8 +38,8 @@ beforeEach(() => {
     asked.push(decodeURIComponent(url))
     return answer(url)
   })
-  // jsdom lays nothing out, and a graph draws into the room it measures.
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 200, height: 100 } as DOMRect)
+  // jsdom lays nothing out, and a graph draws into the room it measures. This is wide enough for a point at every stretch.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 100 } as DOMRect)
   forget()
 })
 afterEach(() => {
@@ -64,14 +64,22 @@ function draw(widget: WidgetItem, context: Context, providers: string[] | 'not s
   )
   const { container, rerender } = render(tile(context))
   return {
-    lines: () => [...container.querySelectorAll<SVGPathElement>('[data-line]')],
+    // The first line is drawn last, over the others.
+    lines: () => [...container.querySelectorAll<SVGPathElement>('[data-line]')].reverse(),
+    range: () => container.querySelector('[data-range]')?.getAttribute('d'),
+    graph: () => container.querySelector('[data-graph]')?.getAttribute('data-graph'),
     report: (now: Context) => rerender(tile(now))
   }
 }
 /** The stretches a line is drawn over: every point of its path. */
-const points = (line?: SVGPathElement) => line?.getAttribute('d')?.match(/[ML]/g)?.length ?? 0
-/** How far down a line starts. */
-const height = (line: SVGPathElement) => Number(line.getAttribute('d')!.match(/M[\d.]+ ([\d.]+)/)![1])
+const points = (line?: SVGPathElement) => line?.getAttribute('d')?.match(/[MC]/g)?.length ?? 0
+/** How far down each point of a line is. A curve's last two numbers are where it ends. */
+const heights = (line: SVGPathElement) =>
+  line
+    .getAttribute('d')!
+    .split(/(?=[MC])/)
+    .map((piece) => Number(piece.replace('h0.01', '').split(' ').at(-1)))
+const height = (line: SVGPathElement) => heights(line)[0]!
 const row = (minutesAgo: number, ...values: (number | null)[]) => [
   new Date(NOW - minutesAgo * 60_000).toISOString(),
   ...values
@@ -83,18 +91,20 @@ describe('where the past comes from', () => {
       json({
         values: [
           { path: WIND, method: 'average' },
-          { path: WIND, method: 'max' }
+          { path: WIND, method: 'min' },
+          { path: WIND, method: 'max' },
+          { path: APPARENT, method: 'average' }
         ],
-        data: [row(30, 8, 11), row(20, 9, 12), row(10, null, 13)]
+        data: [row(30, 8, 7, 11, 5), row(20, 9, 8, 12, 5), row(10, null, null, null, 6)]
       })
     const { lines } = draw(
-      graph({ value: { path: WIND }, value2: { path: WIND, method: 'max' } }),
-      contextOf(item(WIND, 9.5)),
+      graph({ value: { path: WIND }, value2: { path: APPARENT } }),
+      contextOf(item(WIND, 9.5), item(APPARENT, 7)),
       ['influx']
     )
     await waitFor(() => expect(points(lines()[1])).toBeGreaterThan(2))
     expect(asked).toEqual([
-      `/signalk/v2/api/history/values?paths=${WIND}:average,${WIND}:max&duration=3600&resolution=30`
+      `/signalk/v2/api/history/values?paths=${WIND}:average,${WIND}:min,${WIND}:max,${APPARENT}:average&duration=3600&resolution=30`
     ])
     // Each line has what the answer has for it, and what is reported now.
     expect(points(lines()[0])).toBe(3)
@@ -103,7 +113,9 @@ describe('where the past comes from', () => {
 
   it('asks for one source’s reading when one is chosen', async () => {
     draw(graph({ value: { path: WIND, source: 'n2k.115' } }), contextOf(item(WIND, 9.5)), ['influx'])
-    await waitFor(() => expect(asked[0]).toContain(`paths=${WIND}:average|n2k.115&`))
+    await waitFor(() =>
+      expect(asked[0]).toContain(`paths=${WIND}:average|n2k.115,${WIND}:min|n2k.115,${WIND}:max|n2k.115&`)
+    )
   })
 
   it('asks nothing of a server with no provider, and draws what this session has seen', () => {
@@ -173,9 +185,11 @@ describe('where the past comes from', () => {
       json({
         values: [
           { path: WIND, method: 'average' },
+          { path: WIND, method: 'min' },
+          { path: WIND, method: 'max' },
           { path: WIND, method: 'average' }
         ],
-        data: [row(30, 2, 8), row(20, 2, 8)]
+        data: [row(30, 2, 2, 2, 8), row(20, 2, 2, 2, 8)]
       })
     const { lines } = draw(
       graph({ value: { path: WIND, source: 'n2k.110' }, value2: { path: WIND, source: 'n2k.115' } }),
@@ -200,21 +214,20 @@ describe('where the past comes from', () => {
   })
 
   it('keeps the most that was seen in a stretch when the provider’s answer for it is older', async () => {
-    answer = () => json({ values: [{ path: WIND, method: 'max' }], data: [row(0.1, 4), row(20, 30), row(40, 10)] })
+    answer = () =>
+      json({
+        values: [
+          { path: WIND, method: 'average' },
+          { path: WIND, method: 'min' },
+          { path: WIND, method: 'max' }
+        ],
+        data: [row(0.1, 4, 4, 4), row(1, 5, 5, 5)]
+      })
     remember(WIND, undefined, 15, NOW - 5000)
-    const { lines } = draw(graph({ value: { path: WIND, method: 'max' } }), contextOf(item(WIND, 6)), ['influx'])
-    await waitFor(() => expect(points(lines()[0])).toBe(3))
-    // The newest stretch is the 15, and not the 4 or the 6: over the 10 that is the least on the axis.
-    const end = Number(
-      [
-        ...lines()[0]!
-          .getAttribute('d')!
-          .matchAll(/[ML][\d.]+ ([\d.]+)/g)
-      ].at(-1)![1]
-    )
-    const start = height(lines()[0]!)
-    expect(end).toBeLessThan(start - 10)
-    expect(screen.queryByText(/^4(\.0+)?$/)).toBeNull()
+    draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 6)), ['influx'])
+    // The ends of the axis: the least the provider has, and the most the page has seen.
+    await screen.findByText('4')
+    screen.getByText('15')
   })
 
   it('averages an angle as a direction, so 359° and 1° come to 0° and not 180°', () => {
@@ -227,11 +240,7 @@ describe('where the past comes from', () => {
       graph({ value: { path: HEADING } }),
       contextOf(item(HEADING, null, { meta: { units: 'rad' } }))
     )
-    const [first, second] = [
-      ...lines()[0]!
-        .getAttribute('d')!
-        .matchAll(/[ML][\d.]+ ([\d.]+)/g)
-    ].map((each) => Number(each[1]))
+    const [first, second] = heights(lines()[0]!)
     // The stretch around north is at an end of the axis, far from the one at 180°, and not level with it.
     expect(Math.abs(first! - second!)).toBeGreaterThan(20)
   })
@@ -241,6 +250,8 @@ describe('where the past comes from', () => {
     const { lines, report } = draw(graph({ value: { path: WIND } }), { ...boat, isCurrent: false })
     act(() => vi.advanceTimersByTime(90_000))
     expect(points(lines()[0])).toBe(0)
+    // With nothing known, the axis has no numbers.
+    expect(screen.queryByText('0')).toBeNull()
     report({ ...boat, isCurrent: true })
     expect(points(lines()[0])).toBe(1)
   })
@@ -248,29 +259,29 @@ describe('where the past comes from', () => {
   it('counts a reading once however often the tile is drawn', () => {
     remember(WIND, undefined, 2, NOW - 2000)
     const boat = contextOf(item(WIND, 10))
-    const { lines, report } = draw(graph({ value: { path: WIND }, value2: { path: WIND, method: 'max' } }), boat)
+    const { lines, report } = draw(graph({ value: { path: WIND } }), boat)
     for (let count = 0; count < 20; count++) report({ ...boat })
     act(() => vi.advanceTimersByTime(40_000))
-    // The stretch that held 2 and 10 averages 6, half way up to its max of 10, and isn't pulled up by the redraws.
-    const [average, most] = lines().map(height)
-    expect(most! + 30).toBeLessThan(average!)
+    // The stretch that held 2, and 10 at two looks at the clock, averages about 7 on an axis from 2 to 10. Counting
+    // every redraw would put it at nearly 10.
+    expect(heights(lines()[0]!)[0]).toBeGreaterThan(30)
+    expect(heights(lines()[0]!).at(-1)).toBeLessThan(15)
   })
 
-  it('keeps the most and the least of a stretch for a line that draws them', () => {
+  it('shades from the least to the most of a stretch around the first line alone', () => {
     for (const [value, secondsAgo] of [
       [4, 50],
       [9, 45],
-      [6, 40]
-    ] as const)
+      [6, 40],
+      [6, 20]
+    ] as const) {
       remember(WIND, undefined, value, NOW - secondsAgo * 1000)
-    const { lines } = draw(
-      graph({ value: { path: WIND }, value2: { path: WIND, method: 'max' }, value3: { path: WIND, method: 'min' } }),
-      contextOf(item(WIND, null))
-    )
-    // One stretch each, at different heights: the most is drawn highest and the least lowest.
-    const [average, most, least] = lines().map(height)
-    expect(most!).toBeLessThan(average!)
-    expect(least!).toBeGreaterThan(average!)
+      remember(APPARENT, undefined, value + 20, NOW - secondsAgo * 1000)
+    }
+    const { range } = draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 6)))
+    expect(range()).toMatch(/^M.*Z$/)
+    screen.getByText('4')
+    screen.getByText('9')
   })
 
   it('notes a value that isn’t changing, so a steady stretch is a line', () => {
@@ -300,27 +311,28 @@ describe('where the past comes from', () => {
 })
 
 describe('telling lines apart', () => {
-  const four = graph({
+  const three = graph({
     value: { path: WIND },
-    value2: { path: WIND, method: 'max' },
-    value3: { path: APPARENT },
-    value4: { path: WIND, method: 'min' }
+    value2: { path: APPARENT },
+    value3: { path: 'navigation.speedOverGround' }
   })
-  const boat = contextOf(item(WIND, 9.5), item(APPARENT, 7, { meta: { units: 'm/s', displayName: 'Apparent' } }))
+  const boat = contextOf(item(WIND, 9.5), item(APPARENT, 7), item('navigation.speedOverGround', 5))
 
   it('draws every line with dashes or a weight of its own, so none is told by its color', () => {
-    const { lines } = draw(four, boat)
+    const { lines } = draw(three, boat)
     const looks = lines().map((line) => `${line.getAttribute('stroke-width')} ${line.getAttribute('stroke-dasharray')}`)
-    expect(new Set(looks).size).toBe(4)
+    expect(new Set(looks).size).toBe(3)
     // The first is the only one with no breaks in it.
-    expect(lines().map((line) => line.getAttribute('stroke-dasharray') === null)).toEqual([true, false, false, false])
+    expect(lines().map((line) => line.getAttribute('stroke-dasharray') === null)).toEqual([true, false, false])
   })
 
-  it('names a line of the graph’s own value for its aggregate, and any other for its value', () => {
-    draw(four, boat)
-    screen.getByText('Max')
-    screen.getByText('Min')
-    screen.getByText('AWS')
+  it('names every line where it ends when there is room, and in a key when there isn’t', () => {
+    draw(three, boat)
+    for (const name of ['TWS', 'AWS', 'SOG']) screen.getByText(name)
+    cleanup()
+    draw({ ...three, size: '2x1' }, boat)
+    expect(screen.queryByText('TWS')).toBeNull()
+    for (const name of ['AWS', 'SOG']) screen.getByText(name)
   })
 
   it('leaves out a line the boat doesn’t report', () => {
@@ -347,17 +359,17 @@ describe('telling lines apart', () => {
     const meta = { units: 'm/s', displayUnits: { formula: 'value * 1.94384', symbol: 'kn', displayFormat: '0.0' } }
     remember(WIND, undefined, 5, NOW - 600_000)
     remember(WIND, undefined, 6, NOW - 300_000)
-    draw(graph({ value: { path: WIND }, value2: { path: WIND, method: 'max' } }), contextOf(item(WIND, 5.5, { meta })))
-    // In knots to one decimal place: the newest max beside its line, and the most and the least at the axis's ends.
-    expect(screen.getAllByText('10.7')).toHaveLength(2)
+    draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 5.5, { meta })))
+    // In knots to one decimal place: the newest, and the most and the least at the axis's ends.
+    screen.getByText('10.7')
     screen.getByText('11.7')
     screen.getByText('9.7')
   })
 
   it('has no alarm from a further line once the graph’s zones are turned off', () => {
     const meta = { units: 'm/s', zones: [{ lower: 8, state: 'alarm' }] }
-    const boat = contextOf(item(WIND, 9.5, { meta }))
-    const paths = { value: { path: WIND, ignoreZones: true }, value2: { path: WIND, method: 'max' as const } }
+    const boat = contextOf(item(WIND, 9.5, { meta }), item(APPARENT, 9.5, { meta }))
+    const paths = { value: { path: WIND, ignoreZones: true }, value2: { path: APPARENT } }
     const { container } = render(<Widget item={graph(paths)} context={boat} />)
     expect(container.querySelector('[data-widget]')!.getAttribute('data-state')).toBe('normal')
   })
@@ -369,10 +381,40 @@ describe('telling lines apart', () => {
   })
 })
 
+describe('which way time runs', () => {
+  const angle = (path: string, degrees: number) => item(path, (degrees * Math.PI) / 180, { meta: { units: 'rad' } })
+  const AWA = 'environment.wind.angleApparent'
+  const drawn = (path: string, boat: Context, size: Size, options?: Record<string, unknown>) =>
+    draw(graph({ value: { path } }, size, options), boat).graph()
+
+  it('is up for an angle with sides and in a tall tile, and across for anything else', () => {
+    const [wind, port, heading] = [item(WIND, 9), angle(AWA, -40), angle('navigation.headingTrue', 40)]
+    expect(drawn(WIND, contextOf(wind), '2x2')).toBe('horizontal')
+    expect(drawn(WIND, contextOf(wind), '1x2')).toBe('vertical')
+    expect(drawn(AWA, contextOf(port), '2x2')).toBe('vertical')
+    expect(drawn(AWA, contextOf(port), '2x1')).toBe('vertical')
+    expect(drawn(heading.path, contextOf(heading), '2x2')).toBe('horizontal')
+  })
+
+  it('stays as it is when the server stops hearing an angle', () => {
+    const quiet = item(AWA, null, { meta: { units: 'rad' }, timedOut: true })
+    expect(drawn(AWA, contextOf(quiet), '2x2')).toBe('vertical')
+  })
+
+  it('is the way someone chose, at every size', () => {
+    const [wind, port] = [item(WIND, 9), angle(AWA, -40)]
+    for (const size of ['1x1', '2x1', '1x2', '2x2'] as const) {
+      expect(drawn(WIND, contextOf(wind), size, { direction: 'vertical' })).toBe('vertical')
+      expect(drawn(AWA, contextOf(port), size, { direction: 'horizontal' })).toBe('horizontal')
+    }
+    expect(drawn(WIND, contextOf(wind), '2x2', { direction: 'sideways' })).toBe('horizontal')
+  })
+})
+
 describe('in words', () => {
   it('says the value, and another line’s when it is another value', () => {
     const boat = contextOf(item(WIND, 9.5), item(APPARENT, 7, { meta: { units: 'm/s', displayName: 'Apparent' } }))
-    const widget = graph({ value: { path: WIND }, value2: { path: WIND, method: 'max' }, value3: { path: APPARENT } })
+    const widget = graph({ value: { path: WIND }, value2: { path: APPARENT } })
     expect(say(widget, boat).text).toBe('9.5 m/s, Apparent 7 m/s')
   })
 

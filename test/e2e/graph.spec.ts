@@ -3,6 +3,7 @@ import { expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../f
 const APP_DATA = '/signalk/v1/applicationData'
 const HOME = 'signalk-ui/1.0.0/home'
 const SPEED = 'navigation.speedOverGround'
+const THROUGH_WATER = 'navigation.speedThroughWater'
 
 let admin: APIRequestContext
 const forget = async () => {
@@ -21,10 +22,12 @@ const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settin
 // Tiles wiggle while editing, and a click waits for its target to hold still.
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-const lines = (page: Page) => page.locator('[data-widget="graph"] [data-line]')
+// The first line is drawn last, over the others.
+const line = (page: Page, index: number) => page.locator(`main [data-widget="graph"] [data-line="${index}"]`)
+const lines = (page: Page) => page.locator('main [data-widget="graph"] [data-line]')
 /** How many stretches of time a line is drawn over. */
-const points = async (page: Page, line: number) =>
-  ((await lines(page).nth(line).getAttribute('d')) ?? '').match(/[ML]/g)?.length ?? 0
+const points = async (page: Page, index: number) =>
+  ((await line(page, index).getAttribute('d')) ?? '').match(/[MC]/g)?.length ?? 0
 
 /** A server that keeps history, or one that keeps none, whatever the test's own server has installed. */
 const withProviders = (page: Page, ids: string[]) =>
@@ -63,7 +66,7 @@ async function answerHistory(page: Page) {
   return asked
 }
 
-test('adds a graph with a second line of the same value’s max, over a day', async ({ page }) => {
+test('adds a graph with a second line that goes back a day, with time running up', async ({ page }) => {
   await withProviders(page, ['influx'])
   const asked = await answerHistory(page)
   await page.goto('./')
@@ -75,31 +78,39 @@ test('adds a graph with a second line of the same value’s max, over a day', as
     .getByRole('list', { name: 'Widgets' })
     .getByRole('button', { name: /^Graph/ })
     .click()
-  const choose = async (row: string | RegExp) => {
+  const choose = async (row: string | RegExp, words: string, path: string) => {
     await settings(page).getByRole('button', { name: row }).click()
-    await settings(page).getByRole('textbox', { name: 'Search for a value' }).fill('speed over ground')
-    await settings(page).getByRole('list', { name: 'Values' }).getByRole('button').filter({ hasText: SPEED }).click()
+    await settings(page).getByRole('textbox', { name: 'Search for a value' }).fill(words)
+    await settings(page).getByRole('list', { name: 'Values' }).getByRole('button').filter({ hasText: path }).click()
   }
   // A graph has one line until another is added.
   await expect(settings(page).getByRole('button', { name: 'Add a value' })).toHaveCount(0)
-  await choose(/^Value/)
-  await choose('Add a value')
-  await settings(page).getByRole('combobox').nth(1).click()
-  await page.getByRole('option', { name: 'Max' }).click()
-  await settings(page).getByRole('combobox').nth(2).click()
+  await choose(/^Value/, 'speed over ground', SPEED)
+  // A value has one line, so the one it has isn't offered again.
+  await settings(page).getByRole('button', { name: 'Add a value' }).click()
+  await settings(page).getByRole('textbox', { name: 'Search for a value' }).fill('speed over ground')
+  await expect(settings(page).getByText('Nothing matches')).toBeVisible()
+  await settings(page).getByRole('button', { name: 'Back' }).click()
+  await choose('Add a value', 'speed through water', THROUGH_WATER)
+  await settings(page).getByRole('combobox').first().click()
   await page.getByRole('option', { name: '24 h' }).click()
+  const direction = settings(page).getByRole('group', { name: 'Direction' })
+  await expect(direction.getByRole('button', { name: 'Horizontal' })).toHaveAttribute('aria-pressed', 'true')
+  await direction.getByRole('button', { name: 'Vertical' }).click()
+  await expect(direction.getByRole('button', { name: 'Vertical' })).toHaveAttribute('aria-pressed', 'true')
   await settings(page).getByRole('button', { name: 'Add', exact: true }).click()
 
   await expect(lines(page)).toHaveCount(2)
-  await expect.poll(() => points(page, 1)).toBeGreaterThan(30)
+  await expect.poll(() => points(page, 1)).toBeGreaterThan(5)
   // One question for both lines.
   const last = asked.at(-1)!
-  expect(last.searchParams.get('paths')).toBe(`${SPEED}:average,${SPEED}:max`)
+  expect(last.searchParams.get('paths')).toBe(`${SPEED}:average,${SPEED}:min,${SPEED}:max,${THROUGH_WATER}:average`)
   expect(last.searchParams.get('duration')).toBe('86400')
   expect(last.searchParams.get('resolution')).toBe('720')
   // The second line is told from the first without its color.
-  await expect(lines(page).nth(0)).not.toHaveAttribute('stroke-dasharray')
-  await expect(lines(page).nth(1)).toHaveAttribute('stroke-dasharray')
+  await expect(page.locator('main [data-graph]')).toHaveAttribute('data-graph', 'vertical')
+  await expect(line(page, 0)).not.toHaveAttribute('stroke-dasharray')
+  await expect(line(page, 1)).toHaveAttribute('stroke-dasharray')
   const posted = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes(`${HOME}/pages`)
   )
@@ -110,8 +121,8 @@ test('adds a graph with a second line of the same value’s max, over a day', as
     items: { widget?: string; paths?: object; options?: object }[]
   }[]
   const graph = saved.flatMap(({ items }) => items).find(({ widget }) => widget === 'graph')!
-  expect(graph.paths).toEqual({ value: { path: SPEED }, value2: { path: SPEED, method: 'max' } })
-  expect(graph.options).toEqual({ span: 86_400 })
+  expect(graph.paths).toEqual({ value: { path: SPEED }, value2: { path: THROUGH_WATER } })
+  expect(graph.options).toEqual({ span: 86_400, direction: 'vertical' })
 })
 
 test('takes a line away again', async ({ page }) => {
@@ -121,7 +132,7 @@ test('takes a line away again', async ({ page }) => {
       id: 'g1',
       widget: 'graph',
       size: '2x2',
-      paths: { value: { path: SPEED }, value2: { path: SPEED, method: 'max' } }
+      paths: { value: { path: SPEED }, value2: { path: THROUGH_WATER } }
     }
   ]
   await admin.post(`${APP_DATA}/user/${HOME}/pages`, { data: [{ items }] })
@@ -131,7 +142,40 @@ test('takes a line away again', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: /^Arrange / }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
-  await settings(page).getByRole('button', { name: 'Remove' }).click()
+  await settings(page)
+    .getByRole('button', { name: /^Remove / })
+    .click()
+  await settings(page).getByRole('button', { name: 'Save' }).click()
+  await expect(lines(page)).toHaveCount(1)
+})
+
+test('keeps one line when the graph is given the value its second line has', async ({ page }) => {
+  const items = [
+    {
+      type: 'widget',
+      id: 'g1',
+      widget: 'graph',
+      size: '2x2',
+      paths: { value: { path: SPEED }, value2: { path: THROUGH_WATER } }
+    }
+  ]
+  await admin.post(`${APP_DATA}/user/${HOME}/pages`, { data: [{ items }] })
+  await page.goto('./')
+  await expect(lines(page)).toHaveCount(2)
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: /^Arrange / }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await settings(page)
+    .getByRole('button', { name: /^Value/ })
+    .first()
+    .click()
+  await settings(page).getByRole('textbox', { name: 'Search for a value' }).fill('speed through water')
+  await settings(page)
+    .getByRole('list', { name: 'Values' })
+    .getByRole('button')
+    .filter({ hasText: THROUGH_WATER })
+    .click()
   await settings(page).getByRole('button', { name: 'Save' }).click()
   await expect(lines(page)).toHaveCount(1)
 })

@@ -521,19 +521,19 @@
       "main": "value"
     },
     {
-      "name": "Graph at 2x2 with four lines shows them all",
+      "name": "Graph at 2x2 with three lines shows them all",
       "widget": "graph",
       "size": "2x2",
-      "reported": ["value", "value2", "value3", "value4"],
-      "shows": ["value", "value2", "value3", "value4"],
+      "reported": ["value", "value2", "value3"],
+      "shows": ["value", "value2", "value3"],
       "main": "value"
     },
     {
-      "name": "Graph at 1x1 with four lines shows them all",
+      "name": "Graph at 1x1 with three lines shows them all",
       "widget": "graph",
       "size": "1x1",
-      "reported": ["value", "value2", "value3", "value4"],
-      "shows": ["value", "value2", "value3", "value4"],
+      "reported": ["value", "value2", "value3"],
+      "shows": ["value", "value2", "value3"],
       "main": "value"
     },
     {

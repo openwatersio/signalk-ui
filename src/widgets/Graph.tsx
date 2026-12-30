@@ -1,23 +1,43 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
+import { cn } from 'cn'
+import { Sided } from '@/components/Sided'
+import type { Side } from '@/data/angles'
 import type { Size } from '@/home/model'
-import { useGraph, type Graphed } from './history'
-import { optionsOf, type SlotData } from './slots'
-import { SPANS, type Method } from './types'
-
-/** What Signal K calls each aggregate. */
-export const METHOD_NAMES: Record<Method, string> = { average: 'Average', min: 'Min', max: 'Max' }
+import { bandOf, pathOf, shapeOf, type Axis, type Drawn, type Place } from './curve'
+import { POINTS, useGraph } from './history'
+import { optionsOf, type SlotData, type State } from './slots'
+import { SPANS } from './types'
 
 /**
- * How each line is drawn, the first one first. They differ in their dashes and their weight, so they are told apart
- * without color: in the Night colors, which have one, and by someone who sees no difference between two.
+ * How each line is drawn, the first one first. The first is the one that matters, and the others are quiet beside it.
+ * They are solid, dashed and dotted, so they are told apart without color: in the Night colors, which have one, and by
+ * someone who sees no difference between two.
  */
 const STROKES: { width: number; dash?: string }[] = [
-  { width: 2 },
-  { width: 1.5, dash: '5 3' },
-  { width: 1.75, dash: '0.1 3.5' },
-  { width: 1.5, dash: '8 3 0.1 3' }
+  { width: 2.75 },
+  { width: 1.5, dash: '2 4' },
+  { width: 1.75, dash: '0.1 4' }
 ]
 const strokeOf = (index: number) => STROKES[Math.min(index, STROKES.length - 1)]!
+const QUIET = 'var(--muted-foreground)'
+
+/** The color of a value that is in an alarm zone now, as on a bar and a dial. */
+const ALARMS: Partial<Record<State, string>> = {
+  alert: 'var(--warning)',
+  warn: 'var(--warning)',
+  alarm: 'var(--destructive)',
+  emergency: 'var(--destructive)'
+}
+const colorOf = (slot: SlotData | undefined, index: number) =>
+  index ? QUIET : (ALARMS[slot?.state ?? 'normal'] ?? 'var(--primary)')
+
+/** How far apart a line's points are drawn, in pixels. Closer together, every small change is a jag. */
+const APART = 5
+/** Room at the edges for half of the widest stroke, and for the dot at now. */
+const EDGE = 4
+/** The height of a line's name and number, and the width they have beside the lines. */
+const LABEL = { height: 27, width: 58 }
+const SMALL = 'text-[11px] leading-none text-muted-foreground tabular-nums'
 
 /** The size of a box, read again whenever it changes. */
 function useBox() {
@@ -38,54 +58,12 @@ function useBox() {
   return { box: setBox, ...size }
 }
 
-/** A line as an SVG path, broken wherever nothing is known. A stretch alone between two gaps is a dot. */
-function pathOf(values: readonly (number | undefined)[], x: (index: number) => number, y: (value: number) => number) {
-  let path = ''
-  let isOpen = false
-  values.forEach((value, index) => {
-    if (value === undefined) return void (isOpen = false)
-    const isAlone = !isOpen && values[index + 1] === undefined
-    path += `${isOpen ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}${isAlone ? 'h0.01' : ''}`
-    isOpen = true
-  })
-  return path
-}
-
-/** The room under a line, wherever it has a value, for the shade under the first one. */
-function areaOf(
-  values: readonly (number | undefined)[],
-  x: (index: number) => number,
-  y: (value: number) => number,
-  bottom: number
-) {
-  let path = ''
-  let start: number | undefined
-  values.forEach((value, index) => {
-    if (value !== undefined) {
-      path += `${start === undefined ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`
-      start ??= index
-    }
-    if (start !== undefined && (value === undefined || index === values.length - 1)) {
-      path += `V${bottom}H${x(start).toFixed(1)}Z`
-      start = undefined
-    }
-  })
-  return path
-}
-
 /** A short piece of a line as it is drawn, to say which line a number beside it is. */
 function Key({ index }: { index: number }) {
   const { width, dash } = strokeOf(index)
   return (
-    <svg aria-hidden width="18" height="8" className="flex-none">
-      <path
-        d="M1 4H17"
-        fill="none"
-        stroke={index ? 'var(--foreground)' : 'var(--primary)'}
-        strokeWidth={width}
-        strokeDasharray={dash}
-        strokeLinecap="round"
-      />
+    <svg aria-hidden width="14" height="8" className="flex-none">
+      <path d="M1 4H13" fill="none" stroke={QUIET} strokeWidth={width} strokeDasharray={dash} strokeLinecap="round" />
     </svg>
   )
 }
@@ -95,134 +73,248 @@ const clock = (at: number, span: number) =>
     ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })
     : new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
+const nameOf = (slot: SlotData) => slot.short ?? slot.name
+
+/** A slot's newest number, with the color of an alarm zone it is in. */
+function Newest({ slot }: { slot: SlotData }) {
+  return (
+    <span className="font-semibold tabular-nums" style={{ color: ALARMS[slot.state] }}>
+      {slot.text}
+      {slot.side && <span className="sr-only"> {slot.side}</span>}
+    </span>
+  )
+}
+
+/** The lines of a graph besides its first, each as a piece of the line as it is drawn, its name and its newest number. */
+export function Keys({ slots, size }: { slots: SlotData[]; size: Size }) {
+  return (
+    <span className="flex min-w-0 flex-none flex-col justify-center gap-0.5 text-xs leading-tight">
+      {slots.slice(1).map((slot, index) => (
+        // A graph's lines never change places, so where one is says which it is.
+        <span key={index} className="flex min-w-0 items-center gap-1">
+          <Key index={index + 1} />
+          {/* A narrow tile has room for the line and its number. */}
+          {size !== '1x2' && <span className="truncate text-muted-foreground">{nameOf(slot)}</span>}
+          <Newest slot={slot} />
+        </span>
+      ))}
+    </span>
+  )
+}
+
 interface GraphProps {
   /** The first line's slot, then the others'. */
   slots: SlotData[]
   /** How far back the definition goes, in seconds. */
   span: number
+  /** Time runs up, with now at the top, and values run across. */
+  isVertical: boolean
   options: Record<string, unknown>
   size: Size
   style?: CSSProperties
 }
 
-/** What a graph is asked to draw, as the lines to find the past of and how far back. */
-function useLines({ slots, span: own, options }: GraphProps) {
+/**
+ * Lines over time on one axis, with now at the right or at the top. The first has the least and the most it went to
+ * shaded around it. A small tile has the lines alone, and a large one the times they run between, and the names of the
+ * lines or the ends of the axis. See "Graphs" in docs/specs/widgets.md.
+ */
+export function Graph({ slots, span: own, isVertical, options, size, style }: GraphProps) {
   const span =
     optionsOf({ options } as Parameters<typeof optionsOf>[0]).span ?? (Number.isFinite(own) && own > 0 ? own : SPANS[0])
-  const lines = slots.flatMap((slot) =>
-    slot.path
-      ? [
-          {
-            path: slot.path,
-            source: slot.source,
-            method: slot.method ?? 'average',
-            isAngle: slot.zero !== undefined,
-            // What was last heard isn't a reading of now.
-            value: slot.isNow ? slot.value : undefined,
-            past: slot.past
-          }
-        ]
-      : []
+  const drawn = slots.filter(({ path }) => path)
+  const [first] = drawn
+  const isAngle = first?.zero !== undefined
+  const { from, step, now, lines } = useGraph(
+    drawn.map(({ path, source, isNow, value, past }) => ({
+      path: path!,
+      source,
+      isAngle,
+      // What was last heard isn't a reading of now.
+      value: isNow ? value : undefined,
+      past
+    })),
+    span
   )
-  return { span, graphed: useGraph(lines, span) }
-}
-
-/**
- * Lines over time on one axis, with the newest at the right. A small tile has the lines alone, and a large one the
- * ends of the axis and the times it runs between. See "Graphs" in docs/specs/widgets.md.
- */
-export function Graph(props: GraphProps) {
-  const { span, graphed } = useLines(props)
-  const hasAxis = props.size === '2x2'
-  return (
-    <span style={props.style} className="flex min-h-0 min-w-0 flex-col gap-1 self-stretch">
-      <Plot graphed={graphed} first={props.slots[0]} hasAxis={hasAxis} />
-      {hasAxis && (
-        <span className="flex flex-none justify-between text-[11px] leading-tight text-muted-foreground tabular-nums">
-          <span>{clock(graphed.from, span)}</span>
-          {/* The newest stretch is still going, and it ends at now. */}
-          <span>{clock(Math.min(graphed.from + span * 1000, graphed.now), span)}</span>
-        </span>
-      )}
-    </span>
-  )
-}
-
-/**
- * The lines of a graph besides its first, each as a piece of the line as it is drawn, what it is and its newest
- * value. A line of the first one's own value is named for its aggregate, and any other for its value.
- */
-export function Keys(props: GraphProps) {
-  const { graphed } = useLines(props)
-  const [first, ...others] = props.slots
-  return (
-    <span className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 gap-y-0.5 text-xs leading-tight">
-      {others.map((slot, index) => {
-        const newest = graphed.lines[index + 1]?.findLast((value) => value !== undefined)
-        return (
-          // A graph's lines never change places, so where one is says which it is.
-          <span key={index} className="flex min-w-0 items-center gap-1">
-            <Key index={index + 1} />
-            {/* A narrow tile has room for the line and its number. */}
-            {props.size !== '1x2' && (
-              <span className="truncate text-muted-foreground">
-                {slot.path === first?.path ? METHOD_NAMES[slot.method ?? 'average'] : (slot.short ?? slot.name)}
-              </span>
-            )}
-            <span className="font-semibold tabular-nums">
-              {newest === undefined ? slot.text : slot.textFor(newest)}
-            </span>
-          </span>
-        )
-      })}
-    </span>
-  )
-}
-
-function Plot({ graphed, first, hasAxis }: { graphed: Graphed; first?: SlotData; hasAxis: boolean }) {
   const { box, width, height } = useBox()
-  const known = graphed.lines.flat().filter((value) => value !== undefined)
-  const [least, most] = known.length ? [Math.min(...known), Math.max(...known)] : [0, 1]
-  // A line that never moves sits in the middle, with as much room around it as its own size.
-  const spread = most - least || Math.abs(most) * 0.1 || 1
-  const [lower, upper] = [least - spread * 0.1, most + spread * 0.1]
-  const count = graphed.lines[0]?.length ?? 0
-  // The widest stroke stays inside the box.
-  const x = (index: number) => 1 + (index / Math.max(1, count - 1)) * (width - 2)
-  const y = (value: number) => 1 + (1 - (value - lower) / (upper - lower)) * (height - 2)
+  const [long, across] = isVertical ? [height, width] : [width, height]
+  const per = Math.max(1, Math.round((POINTS * APART) / Math.max(1, long)))
+  const shape = shapeOf(lines, { from, step, per, isAngle, isSided: first?.isSided })
+  const { axis } = shape
+  const place: Place = (at, value) => {
+    const time = EDGE + (at / (POINTS - 1)) * (long - 2 * EDGE)
+    const share = (value - axis.lower) / (axis.upper - axis.lower)
+    const level = EDGE + share * (across - 2 * EDGE)
+    if (!isVertical) return [time, height - level]
+    return [axis.isTurned ? width - level : level, height - time]
+  }
+  const start = clock(from, span)
+  // The newest stretch is still going, and it ends at now.
+  const end = clock(Math.min(from + span * 1000, now), span)
+  const hasAxis = size === '2x2'
+  const hasNames = hasAxis && !isVertical && drawn.length > 1
+  const plot = (
+    <span ref={box} data-graph={isVertical ? 'vertical' : 'horizontal'} className="relative min-h-0 min-w-0 flex-1">
+      {width > 0 && height > 0 && <Lines {...{ slots: drawn, width, height, place, isVertical }} {...shape} />}
+    </span>
+  )
+  if (!hasAxis)
+    return (
+      <span style={style} className="flex min-h-0 min-w-0 flex-col self-stretch">
+        {plot}
+      </span>
+    )
+  if (isVertical)
+    return (
+      <span style={style} className="flex min-h-0 min-w-0 gap-1.5 self-stretch">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          {first && <Ends slot={first} axis={axis} isAcross />}
+          {plot}
+        </span>
+        {/* Level with the lines, under the ends of the axis. */}
+        <span className={cn(SMALL, 'flex flex-none flex-col justify-between pt-[15px] text-right')}>
+          <span>{end}</span>
+          <span>{start}</span>
+        </span>
+      </span>
+    )
   return (
-    <span className="flex min-h-0 flex-1 gap-1">
-      <span ref={box} data-graph className="relative min-h-0 min-w-0 flex-1 border-b border-border">
-        {width > 0 && height > 0 && (
-          <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-hidden">
-            {graphed.lines[0] && (
-              <path d={areaOf(graphed.lines[0], x, y, height)} fill="var(--primary)" opacity="0.1" />
-            )}
-            {graphed.lines.map((values, index) => {
-              const { width: weight, dash } = strokeOf(index)
-              return (
-                <path
-                  key={index}
-                  data-line={index}
-                  d={pathOf(values, x, y)}
-                  fill="none"
-                  stroke={index ? 'var(--foreground)' : 'var(--primary)'}
-                  strokeWidth={weight}
-                  strokeDasharray={dash}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-              )
-            })}
-          </svg>
+    <span style={style} className="flex min-h-0 min-w-0 flex-col gap-1 self-stretch">
+      <span className="flex min-h-0 flex-1 gap-1">
+        {plot}
+        {hasNames ? (
+          <Names slots={drawn} lines={shape.lines} place={place} height={height} />
+        ) : (
+          first && <Ends slot={first} axis={axis} />
         )}
       </span>
-      {hasAxis && first && first.textFor(most) !== first.textFor(least) && (
-        <span className="flex flex-none flex-col justify-between text-right text-[11px] leading-none text-muted-foreground tabular-nums">
-          <span>{first.textFor(most)}</span>
-          <span>{first.textFor(least)}</span>
-        </span>
+      <span className={cn(SMALL, 'flex flex-none justify-between')} style={{ marginRight: hasNames ? LABEL.width : 0 }}>
+        <span>{start}</span>
+        <span>{end}</span>
+      </span>
+    </span>
+  )
+}
+
+interface LinesProps {
+  slots: SlotData[]
+  lines: Drawn[]
+  axis: Axis
+  place: Place
+  width: number
+  height: number
+  isVertical: boolean
+}
+
+function Lines({ slots, lines, axis, place, width, height, isVertical }: LinesProps) {
+  const [first] = lines
+  const middle = axis.middle === undefined ? undefined : place(0, axis.middle)
+  return (
+    <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
+      {middle && (
+        <path
+          data-middle
+          d={isVertical ? `M${middle[0]} 0V${height}` : `M0 ${middle[1]}H${width}`}
+          stroke={QUIET}
+          opacity="0.4"
+        />
       )}
+      {first && <path data-range d={bandOf(first, place)} fill={colorOf(slots[0], 0)} opacity="0.16" />}
+      {/* The first one last, so it is over the others. */}
+      {lines
+        .map((line, index) => {
+          const { width: weight, dash } = strokeOf(index)
+          const color = colorOf(slots[index], index)
+          const newest = line.at(-1)?.at(-1)
+          const [x, y] = newest ? place(newest.at, newest.value) : []
+          return (
+            <g key={index}>
+              <path
+                data-line={index}
+                d={pathOf(line, place)}
+                fill="none"
+                stroke={color}
+                strokeWidth={weight}
+                strokeDasharray={dash}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              {newest?.at === POINTS - 1 && <circle cx={x} cy={y} r={index ? 3 : 3.75} fill={color} />}
+            </g>
+          )
+        })
+        .reverse()}
+    </svg>
+  )
+}
+
+/** The numbers at the ends of the axis, and at its middle when that is dead ahead or astern. */
+function Ends({ slot, axis, isAcross }: { slot: SlotData; axis: Axis; isAcross?: boolean }) {
+  const [least, most] = axis.ends
+  const say = (value: number) => {
+    // An angle that has gone on past a full turn reads as what it is.
+    const turned = slot.zero && !slot.isSided ? value - 2 * Math.PI * Math.floor(value / (2 * Math.PI)) : value
+    const text = slot.textFor(turned)
+    if (!slot.isSided) return text
+    const across = Math.sin(value)
+    const side: Side | undefined = Math.abs(across) < 0.01 ? undefined : across > 0 ? 'starboard' : 'port'
+    return <Sided side={side}>{text}</Sided>
+  }
+  if (slot.textFor(most) === slot.textFor(least) && axis.middle === undefined) return null
+  const ends = [say(least), ...(axis.middle === undefined ? [] : [say(axis.middle)]), say(most)]
+  // Across it starts at the left, and up it starts at the bottom.
+  const isBackward = isAcross ? axis.isTurned : true
+  return (
+    <span
+      className={cn(
+        SMALL,
+        'flex flex-none justify-between',
+        isAcross ? 'flex-row' : 'flex-col items-end',
+        // The chevrons' room would take the numbers off the ends.
+        slot.isSided && (isAcross ? '-mx-1' : '-mr-1')
+      )}
+    >
+      {(isBackward ? ends.reverse() : ends).map((each, index) => (
+        <span key={index}>{each}</span>
+      ))}
+    </span>
+  )
+}
+
+interface NamesProps {
+  slots: SlotData[]
+  lines: Drawn[]
+  place: Place
+  height: number
+}
+
+/** Each line's name and number beside where it ends, moved apart where two lines end together. */
+function Names({ slots, lines, place, height }: NamesProps) {
+  const tall = Math.min(LABEL.height, height / slots.length)
+  const wanted = slots.map((slot, index) => {
+    const newest = lines[index]?.at(-1)?.at(-1)
+    return { slot, index, top: (newest ? place(newest.at, newest.value)[1] : height / 2) - LABEL.height / 2 }
+  })
+  const placed = wanted.sort((a, b) => a.top - b.top)
+  let free = 0
+  for (const each of placed) {
+    each.top = Math.max(free, each.top)
+    free = each.top + tall
+  }
+  // What was moved past the bottom moves back up, and so does what it then touches.
+  let floor = height
+  for (const each of placed.toReversed()) {
+    each.top = Math.min(each.top, floor - tall)
+    floor = each.top
+  }
+  return (
+    <span className="relative flex-none" style={{ width: LABEL.width - 4 }}>
+      {placed.map(({ slot, index, top }) => (
+        <span key={index} className="absolute inset-x-0 flex flex-col text-xs leading-none" style={{ top }}>
+          <span className="truncate pb-0.5 text-[11px] text-muted-foreground">{nameOf(slot)}</span>
+          <Newest slot={slot} />
+        </span>
+      ))}
     </span>
   )
 }

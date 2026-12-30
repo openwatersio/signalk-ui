@@ -132,24 +132,26 @@ An angle to one side of the boat shows no sign, and points to the side with a ch
 {
   "id": "wind",
   "show": "graph",
-  "path": "environment.wind.speedTrue",
+  "kind": "speed",
   "span": 3600,
-  "lines": [{ "id": "gusts", "path": "environment.wind.speedTrue", "method": "max" }]
+  "lines": [{ "id": "apparent", "suggest": ["environment.wind.speedApparent"] }]
 }
 ```
 
 A graph of a path shows its past. `span` is how far back, in seconds, and an hour when left out. The person can choose an hour, six hours, a day or a week.
 
-- **It can have several lines** on one axis. The field is its own first line, and `lines` lists the others, each with an `id` and, like a field, a `path` or one the person picks. A line the boat doesn't report is left out. The lines share the first one's unit, so the settings offer a further line only values stored in that unit.
-- **A line's style is the aggregate it draws:** `method` is `average`, `min` or `max` of each stretch of time, in the History API's words, and `average` when left out. The same path as its `average` and its `max` is the wind and its gusts. The person can choose it for each line.
-- **How a line looks is the host's.** Every line has dashes or a weight of its own, so none is told by its color: the first is solid and heaviest. A key beside the number shows a piece of each further line with its newest value, named for its aggregate when it is a line of the graph's own path and for its value when it isn't. A definition can't ask for a look, and a [color](#a-widgets-color) is the person's to choose.
-- **The past comes from the server's History API** where a provider is installed: one question for all the lines, as `GET /signalk/v2/api/history/values?paths=<path>:<method>,…&duration=<span>&resolution=<span / 120>`, asked when the widget comes on screen and again no more than once a minute. A line of one `source` asks for `<path>:<method>|<source>`.
+- **Its own line is the one that matters.** It is solid and heaviest, with the least and the most of each stretch of time shaded around it, so the wind and its gusts are one line and not three.
+- **It can have two more lines** on the same axis, which are other values and are quiet beside it: `lines` lists them, each with an `id` and, like a field, a `path` or one the person picks. The first is dashed and the second dotted, so none is told by its color. A third could not be told from them in a small tile. A line the boat doesn't report is left out. The lines share the first one's unit, so the settings offer a further line only values stored in that unit.
+- **How a line looks is the host's.** A definition can't ask for a look, and a [color](#a-widgets-color) is the person's to choose. While its value is in an alarm zone, the first line has the zone's color, as a bar has. Where the zones begin isn't drawn.
+- **A line is smooth, and never goes past the readings it joins.** It has a point about every 5 pixels, each the average of the stretches it covers, and which stretches go together depends on the time alone, so the line keeps its shape as it moves along. It crosses up to five minutes in which nothing is known, since some sensors report that seldom, and any gap no wider than one of its points. It stops at a longer one. It ends at the number the widget shows.
+- **Time runs to the right, or up with now at the top.** The person can choose, and the choice holds at every size. Until they do, it runs up for an angle with sides, so that port is on the left, and in a `1x2`, which is too narrow for time to run across it. Anything else runs to the right.
+- **An angle has no edge.** A line through north, or through astern, goes on without a jump. When an angle with sides has been on both sides of the bow or of astern, that is in the middle of the axis with a line through it, and port is on the left where time runs up. One that has been around by more than a turn has the whole circle as its axis, and there the line breaks where the numbers start again.
+- **The past comes from the server's History API** where a provider is installed: one question for all the lines, as `GET /signalk/v2/api/history/values?paths=<path>:<method>,…&duration=<span>&resolution=<span / 120>`, asked when the widget comes on screen and again no more than once a minute. It asks for the `average`, `min` and `max` of the first line and the `average` of the others. A line of one `source` asks for `<path>:<method>|<source>`.
 - **Without a provider it is what this page has seen** while the graph was on screen, and so it is for a stretch of time the provider has nothing for, and when the provider fails. It is kept for a week at most, and forgotten when the page is closed or someone else signs in. Nothing is noted while the connection is down or for a value the server stopped hearing. Nothing says so on the tile: the line starts where it starts.
 - **The server tells only an admin which providers it has.** Anyone else's page asks the History API, and doesn't ask every minute of a server that answers that it has none.
-- **What this page has seen of an angle is averaged as a direction,** so 359° and 1° come to 0°. The History API defines the average of a path in radians the same way, and a provider's answer is drawn as it comes.
-- **The newest stretch counts what the boat reports now** as soon as it is drawn. Where a provider has answered for that stretch, its average stands, and its most and least are put together with what the boat reports now.
+- **What this page has seen of an angle is averaged as a direction,** so 359° and 1° come to 0°. The History API defines the average of a path in radians the same way. The least and the most of an angle say nothing where its numbers start again, so a stretch that crosses there has no range.
 
-A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the lines, the axis and the units. In a small tile it is the lines with no axis. At `2x2` it has the most and the least it holds and the times it runs between.
+A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the lines, the axis and the units. A small tile has the lines with no axis, and a key beside the number: a piece of each further line with its name and its number. At `1x1` there is no room for the key. A `2x2` also has the times it runs between. Where time runs to the right and there are several lines, each has its name and number where it ends. Otherwise the axis has the least and the most it holds.
 
 ## Layout belongs to the host
 
@@ -463,8 +465,8 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `bar` | A level, in the color of the zone it is in | `value`, `direction` |
 | `gauge` | An arc that fills to the value, in the color of the zone it is in | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
-| `graph` | A slot's past as a line, with other slots' on the same axis | `value`, `lines`, `span` |
-| `keys` | A piece of each further line of a graph, with what it is and its newest value | `value`, `lines`, `span` |
+| `graph` | A slot's past as a line, with other slots' on the same axis | `value`, `lines`, `span`, `direction` |
+| `keys` | A piece of each further line of a graph, with its name and its number | `value`, `lines` |
 
 In a stack, a `stack`, `value`, `readings`, `equals`, `bar`, `gauge`, `switch` or `graph` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
@@ -494,7 +496,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and eleven built-in types: `number`, `bar`, `gauge`, `switch`, `graph`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge`, `switch` and `graph` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A `graph` draws up to four lines of paths from the History API or from what the session has seen. It leads its widget alone, draws nothing from a plugin's content, has no mark for the time now and doesn't take a color. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and eleven built-in types: `number`, `bar`, `gauge`, `switch`, `graph`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge`, `switch` and `graph` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A `graph` draws up to three lines of paths from the History API or from what the session has seen. It leads its widget alone, draws nothing from a plugin's content and doesn't take a color. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
 
 Next is [making a widget by hand](#making-one-by-hand), from the same fields.
 

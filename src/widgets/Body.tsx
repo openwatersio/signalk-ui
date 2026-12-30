@@ -654,6 +654,7 @@ function graphOf(part: Part, { slots, absent, options, size }: Drawing) {
       return slot ? [slot] : []
     }),
     span: typeof part.span === 'number' ? part.span : 0,
+    isVertical: part.direction === 'vertical',
     options,
     size
   }

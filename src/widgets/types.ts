@@ -22,18 +22,15 @@ export interface SlotDef {
   under?: string
   /** Set for a line of a graph: how far back the graph goes, in seconds, unless someone chooses. */
   span?: number
-  /** For a line of a graph, the aggregate it draws unless someone chooses. */
-  method?: Method
   /** For a further line of a graph, the slot of its first line, whose axis and unit it shares. */
   with?: string
 }
 
-/** The History API's aggregates a line of a graph can draw: what each stretch of time comes to. */
-export const METHODS = ['average', 'min', 'max'] as const
-export type Method = (typeof METHODS)[number]
-
 /** How far back a graph can go, in seconds: an hour, six, a day and a week. */
 export const SPANS = [3600, 21_600, 86_400, 604_800] as const
+
+/** Which way a graph's time runs: to the right, or up. */
+export type Direction = 'horizontal' | 'vertical'
 
 /** What a widget about one device is about: where such devices are found, and what one is called. */
 export interface DeviceDef {
@@ -88,6 +85,6 @@ export interface Sample {
   name: string
   value: number | boolean
   meta?: Meta
-  /** A made-up past for a graph, oldest first and ending at the value. */
+  /** Made-up readings for a graph, oldest first and ending at the value. */
   history?: number[]
 }

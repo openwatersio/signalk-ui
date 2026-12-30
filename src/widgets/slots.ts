@@ -17,16 +17,7 @@ import { withDefaultFormat, withDefaults } from '@/data/metadata'
 import { convert, numberParts, unitOf, withUnit, type DisplayUnits } from '@/data/units'
 import { newId, type Size, type SlotChoice, type WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
-import {
-  MAX_DECIMALS,
-  METHODS,
-  SPANS,
-  type DeviceDef,
-  type Kind,
-  type Method,
-  type SlotDef,
-  type WidgetType
-} from './types'
+import { MAX_DECIMALS, SPANS, type DeviceDef, type Direction, type Kind, type SlotDef, type WidgetType } from './types'
 
 /** Where a value stands against its zones. Outside every zone it is normal. */
 export type State = 'normal' | Level
@@ -46,13 +37,13 @@ export interface SlotData {
   source?: string
   /** Signal K says that something takes a write to it. */
   isWritable: boolean
-  /** For a line of a graph, the aggregate it draws. */
-  method?: Method
-  /** A made-up past, oldest first, for a picture of a graph. */
+  /** Made-up readings, oldest first, for a picture of a graph. */
   past?: readonly number[]
   /** The value as people read it, without its unit. */
   text: string
   unit?: string
+  /** It is an angle to one side of the boat or the other. */
+  isSided?: boolean
   /** The side an angle from the bow is on, or null dead ahead and astern. */
   side?: Side | null
   /** The longest an angle from the bow reads, so it turns without changing size. */
@@ -187,7 +178,7 @@ export interface Context {
   byPath: ReadonlyMap<string, Item>
   /** False while what the boat reports isn't arriving, or hasn't all arrived yet. Left out, it is. */
   isCurrent?: boolean
-  /** A made-up past for a value, oldest first, by path or by `path:method`. A picture of a graph is drawn with it. */
+  /** Made-up readings of a value, oldest first, by path. A picture of a graph is drawn with them. */
   past?: ReadonlyMap<string, readonly number[]>
   definitions?: Record<string, UnitDefinition>
 }
@@ -195,13 +186,7 @@ export interface Context {
 export function slotData(
   choice: SlotChoice | undefined,
   { byPath, definitions, past, isCurrent }: Context,
-  {
-    label,
-    decimals,
-    isDial,
-    isFlag,
-    method
-  }: { label?: string; decimals?: number; isDial?: boolean; isFlag?: boolean; method?: Method } = {}
+  { label, decimals, isDial, isFlag }: { label?: string; decimals?: number; isDial?: boolean; isFlag?: boolean } = {}
 ): SlotData {
   const item = choice ? byPath.get(choice.path) : undefined
   // One source's reading has its own value and its own silence.
@@ -255,8 +240,8 @@ export function slotData(
     path: choice?.path,
     source: choice?.source,
     isWritable: item?.meta?.supportsPut === true,
-    ...(method && { method: choice?.method ?? method }),
-    ...(method && choice && { past: past?.get(`${choice.path}:${choice.method ?? method}`) ?? past?.get(choice.path) }),
+    isSided,
+    past: choice && past?.get(choice.path),
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),
@@ -288,7 +273,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined {
   const value: unknown = isRecord(item.paths) ? item.paths[slot] : undefined
   if (!isRecord(value) || typeof value.path !== 'string' || !value.path) return undefined
-  const { path, source, unit, scale, zero, sides, ignoreZones, method } = value
+  const { path, source, unit, scale, zero, sides, ignoreZones } = value
   const { lower, upper } = isRecord(scale) ? scale : {}
   return {
     path,
@@ -297,8 +282,7 @@ export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined
     ...(typeof lower === 'number' && typeof upper === 'number' && upper > lower && { scale: { lower, upper } }),
     ...((zero === 'top' || zero === 'bottom') && { zero }),
     ...(typeof sides === 'boolean' && { sides }),
-    ...(ignoreZones === true && { ignoreZones }),
-    ...(METHODS.includes(method as Method) && { method: method as Method })
+    ...(ignoreZones === true && { ignoreZones })
   }
 }
 
@@ -403,11 +387,13 @@ export function optionsOf(item: WidgetItem): {
   name?: 'short' | 'full'
   decimals?: number
   span?: number
+  direction?: Direction
 } {
-  const { label, name, decimals, span } = isRecord(item.options) ? item.options : {}
+  const { label, name, decimals, span, direction } = isRecord(item.options) ? item.options : {}
   return {
     // How far back a graph goes, when it is one of the choices.
     span: SPANS.includes(span as (typeof SPANS)[number]) ? (span as number) : undefined,
+    direction: direction === 'horizontal' || direction === 'vertical' ? direction : undefined,
     name: name === 'short' || name === 'full' ? name : undefined,
     label: typeof label === 'string' && label ? label : undefined,
     // No more than the settings offer. More than a number can be given would stop the tile from drawing at all.
@@ -417,6 +403,13 @@ export function optionsOf(item: WidgetItem): {
         : undefined
   }
 }
+
+/**
+ * Which way a graph's time runs: the way someone chose, or up where that shows more. Port is then on the left for an
+ * angle with sides, and a tall tile is too narrow for time to run across it.
+ */
+export const directionOf = (item: WidgetItem, size: Size, isSided = false): Direction =>
+  optionsOf(item).direction ?? (isSided || size === '1x2' ? 'vertical' : 'horizontal')
 
 /** The units a path's value can be shown in, by the server's name for each. */
 export const unitsFor = (item: Item | undefined, definitions?: Record<string, UnitDefinition>) =>
@@ -505,7 +498,6 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
       decimals: options.decimals,
       isDial: slot.dial,
       isFlag: slot.kind === 'boolean',
-      method: slot.method,
       // A graph's further lines are other values, each with its own name.
       label: type?.device || slot.with ? undefined : options.label
     })

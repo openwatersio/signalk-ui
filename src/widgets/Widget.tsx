@@ -8,6 +8,7 @@ import { layOut } from './fields'
 import { useFitting } from './fit'
 import {
   choiceFor,
+  directionOf,
   optionsOf,
   readWidget,
   saidOf,
@@ -24,7 +25,9 @@ import type { WidgetType } from './types'
 function bodyOf(item: WidgetItem, type: WidgetType | undefined, { absent, slots }: Reading) {
   const size = sizeOf(item, type)
   if (!type?.fields) return partFor(type?.body, size)
-  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state))
+  const graph = type.fields.find(({ show }) => show === 'graph')
+  const direction = directionOf(item, size, graph && slots[graph.id]?.isSided)
+  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state), direction)
 }
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */

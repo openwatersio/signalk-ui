@@ -180,11 +180,8 @@
         "span": {
           "description": "For a graph, how far back it goes, in seconds. An hour when left out."
         },
-        "method": {
-          "description": "For a graph, which of the History API's aggregates of each stretch of time its own line draws. `average` when left out."
-        },
         "lines": {
-          "description": "For a graph, the lines it draws besides its own, on the same axis and in the same unit. Three at most, so a graph has four lines."
+          "description": "For a graph, the lines it draws besides its own, on the same axis and in the same unit. Two at most, so a graph has three lines."
         }
       }
     },
@@ -224,7 +221,7 @@
           "type": "object"
         },
         "history": {
-          "description": "A made-up past for a graph, oldest first and ending at the value, in the unit it is stored in. Built-in types only."
+          "description": "Made-up readings for a graph, oldest first and ending at the value, in the unit it is stored in. Built-in types only."
         }
       }
     },
@@ -238,7 +235,7 @@
           "minLength": 1
         },
         "path": {
-          "description": "Where its value is. Left out, the person picks it.",
+          "description": "Where its value is, under the device. Left out, the person picks it.",
           "type": "string",
           "minLength": 1
         },
@@ -246,9 +243,6 @@
           "description": "Its name in the settings. The graph's own when left out.",
           "type": "string",
           "minLength": 1
-        },
-        "method": {
-          "$ref": "#/$defs/method"
         },
         "suggest": {
           "description": "Paths offered first.",
@@ -266,10 +260,6 @@
           ]
         }
       }
-    },
-    "method": {
-      "description": "An aggregate of the History API that this version draws.",
-      "enum": ["average", "min", "max"]
     }
   },
   "if": {
@@ -291,12 +281,9 @@
               "type": "integer",
               "minimum": 1
             },
-            "method": {
-              "$ref": "#/$defs/method"
-            },
             "lines": {
               "type": "array",
-              "maxItems": 3,
+              "maxItems": 2,
               "items": {
                 "$ref": "#/$defs/line"
               }

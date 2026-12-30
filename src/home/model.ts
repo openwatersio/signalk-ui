@@ -44,8 +44,6 @@ export interface SlotChoice {
   /** Whether an angle is shown as port and starboard. */
   sides?: boolean
   ignoreZones?: boolean
-  /** For a line of a graph, which of the History API's aggregates of each stretch of time it draws. */
-  method?: 'average' | 'min' | 'max'
 }
 
 export type Size = '1x1' | '2x1' | '1x2' | '2x2'
