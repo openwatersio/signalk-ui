@@ -351,6 +351,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can disable all sound in Settings, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **Clear can meet a notification that has just got worse.** Signal K clears one that nobody has acknowledged, so the UI asks for its state right before. A change in the moment between the two is still cleared.
+- **A row can still move under a finger** when another device answers or a notification arrives or ends, and a press meant for something else can then clear it. Clear waits only after it appears and after an answer on its own device.
 - **Two notifications raised through the API at one path show as one,** the later, because Signal K keeps one value for a path and source. Clearing it takes the row away while the other is still active in the server.
 - **The phone apps have no Clear yet.** One that was acknowledged stays listed there until it ends or someone clears it in the web UI.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.

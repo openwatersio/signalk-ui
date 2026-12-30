@@ -101,13 +101,15 @@ it('takes no press meant for Acknowledge when another device has just acknowledg
 
 it('waits from when the server answered, when it was slow to', async () => {
   answersAfter = 3000
-  const change = show(ANYONE, raised('a', false))
+  const change = show(ANYONE, raised('b', false), raised('a', true))
+  await pass(5000)
   press('Acknowledge')
   await pass(3000)
-  change(raised('a', true))
-  press('Clear')
-  await pass(100)
-  expect(asked.mock.calls.flat()).toEqual([`POST ${API}/a/acknowledge`])
+  change(raised('a', true), raised('b', true))
+  // The one that moved up has had its Clear all along.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear' })[0]!)
+  await pass(50)
+  expect(asked.mock.calls.flat()).toEqual([`POST ${API}/b/acknowledge`])
 })
 
 it('offers no Clear before it is acknowledged, or to someone who can only look', () => {
