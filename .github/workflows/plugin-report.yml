@@ -1,0 +1,66 @@
+# Runs the settings of published plugins through the settings form. See scripts/plugin-report/README.md.
+name: Plugin report
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/plugin-report/**
+      - .github/workflows/plugin-report.yml
+
+permissions: {}
+
+concurrency:
+  group: plugin-report-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The plugins' code runs here, so the job can read the repository and nothing more.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - run: npm ci
+
+      - name: Read each plugin's schema from a server
+        run: node scripts/plugin-report/schemas.mjs "$RUNNER_TEMP/plugins"
+
+      - name: Make stored settings
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugins/cases"
+          for schema in "$RUNNER_TEMP"/plugins/schemas/*.json; do
+            node scripts/plugin-report/stored.mjs "$schema" "$RUNNER_TEMP/plugins/cases/$(basename "$schema")"
+          done
+
+      - name: Open them in the form
+        run: npx vitest run src/settings/pluginSchemas.test.tsx
+        env:
+          PLUGIN_SCHEMAS_DIR: ${{ runner.temp }}/plugins/cases
+          PLUGIN_SCHEMAS_OUT: ${{ runner.temp }}/plugins/results.json
+
+      - name: Report
+        run: node scripts/plugin-report/report.mjs "$RUNNER_TEMP/plugins" | tee "$RUNNER_TEMP/plugins/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: plugin-report
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/plugins/report.md
+            ${{ runner.temp }}/plugins/report.json
+            ${{ runner.temp }}/plugins/status.json
+            ${{ runner.temp }}/plugins/results.json
+            ${{ runner.temp }}/plugins/server.log
+            ${{ runner.temp }}/plugins/schemas
