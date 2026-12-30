@@ -4,6 +4,7 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 import { changes } from './compare.mjs'
 import { testsIn } from './gradle.mjs'
+import { together } from './join.mjs'
 import { Log } from './log.mjs'
 import Reporter from './playwright.mjs'
 import { processes, seconds, Usage } from './usage.mjs'
@@ -189,6 +190,45 @@ it('reads the tests in a report from Gradle', () => {
     },
     { test: { title: 'SidesTest › waits', result: 'skipped', seconds: 0 }, start: new Date('2026-12-26T22:03:05.500Z') }
   ])
+})
+
+it('joins what the machines that shared a run did', () => {
+  const part = (began, result, seconds, processor, cpu, machine) => ({
+    began,
+    result,
+    seconds,
+    tests: 5,
+    machine: { processor },
+    cpu,
+    peakMemory: { machine }
+  })
+  const first = part('10:02', 'passed', 60, 'Intel', { browser: 5 }, 300)
+  const second = part('10:00', 'failed', 90, 'AMD', { browser: 7, tests: 1 }, 200)
+  expect(together([first, second])).toEqual({
+    began: '10:00',
+    parts: 2,
+    result: 'failed',
+    seconds: 90,
+    tests: 10,
+    machine: { processor: 'Intel, AMD' },
+    cpu: { browser: 12, tests: 1 },
+    peakMemory: { machine: 300 }
+  })
+})
+
+it('calls a run unfinished when a part of it left no log, or was stopped', () => {
+  const machine = { processor: 'AMD' }
+  const passed = { began: '10:00', result: 'passed', seconds: 60, tests: 5, machine }
+  expect(together([passed, passed])).toMatchObject({ result: 'passed', seconds: 60 })
+  expect(together([passed, undefined])).toMatchObject({ result: 'unfinished', seconds: undefined, tests: 5 })
+  expect(together([{ began: '10:01', result: 'unfinished', machine }, passed])).toMatchObject({
+    result: 'unfinished',
+    seconds: undefined,
+    cpu: undefined
+  })
+  const failed = { ...passed, result: 'failed' }
+  expect(together([passed, failed, { ...passed, result: 'timedout' }]).result).toBe('timedout')
+  expect(together([undefined, undefined])).toBeUndefined()
 })
 
 it('finds the tests that became slower by more than a slow machine explains', () => {
