@@ -10,7 +10,9 @@ const refused = new Set(
 )
 fs.mkdirSync(outDir, { recursive: true })
 // The whole folder is written, LICENSES.md included, so every plugin that has a fixture must be among the schemas.
-const gone = fs.readdirSync(outDir).filter((name) => name.endsWith('.json') && !fs.existsSync(`${finalDir}/${name}`))
+const has = (dir, name) => fs.existsSync(`${dir}/${name}`)
+const json = (dir) => fs.readdirSync(dir).filter((name) => name.endsWith('.json'))
+const gone = [...new Set([...json(outDir), ...json(fixturesDir)])].filter((name) => !has(finalDir, name))
 if (gone.length) {
   console.error(`Nothing written. These fixtures have no schema in ${finalDir}: ${gone.join(', ')}`)
   process.exit(1)

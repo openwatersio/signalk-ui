@@ -27,9 +27,9 @@ interface RowProps {
   current?: boolean
   /** A page outside this UI, such as the standard admin UI's. */
   href?: string
-  /** A button of its own beside the link. */
+  /** A button of its own beside the link. The chevron comes after it. */
   action?: ReactNode
-  /** Keeps the chevron after `action`, for a button that is only sometimes there. */
+  /** Keeps the same elements while `action` comes and goes, for a button that is only sometimes there. */
   chevron?: boolean
   className?: string
   /** Names the control in `end`, so pressing anywhere on the row works it. */
@@ -91,7 +91,7 @@ export function Row({
           {content}
         </Link>
         {action && <div className="relative z-10 flex-none">{action}</div>}
-        {chevron && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
+        <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
       </div>
     )
   if (to)

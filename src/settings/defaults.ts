@@ -28,7 +28,7 @@ function repaired<T>(node: T): T {
   if (isObject(node.properties) && Array.isArray(node.required))
     result.required = node.required.filter((name) => describes(node, String(name)))
   if (isObject(result.properties)) {
-    const required = Array.isArray(result.required) ? result.required : []
+    const required = requiredBy(result)
     result.properties = Object.fromEntries(
       Object.entries(result.properties).map(([name, setting]) => {
         if (!isObject(setting) || setting.default !== null) return [name, setting]
@@ -54,8 +54,19 @@ const named = (schemas: unknown) =>
     ? Object.fromEntries(Object.entries(schemas).map(([name, schema]) => [name, repaired(schema)]))
     : repaired(schemas)
 
+/** The settings a schema requires, in itself or in one of the alternatives and conditions it holds. */
+function requiredBy(schema: Record<string, unknown>): unknown[] {
+  const own = Array.isArray(schema.required) ? (schema.required as unknown[]) : []
+  const held = BRANCHES.flatMap((key) => schema[key]).filter(isObject)
+  return [...own, ...held.flatMap(requiredBy)]
+}
+
+const BRANCHES = ['allOf', 'anyOf', 'oneOf', 'if', 'then', 'else']
+
 /** Whether null is a value the setting can have. One that says nothing about its type can have any. */
-function allowsNull({ type, nullable, enum: values, anyOf, oneOf }: Record<string, unknown>): boolean {
+function allowsNull(schema: Record<string, unknown>): boolean {
+  const { type, nullable, enum: values, anyOf, oneOf } = schema
+  if ('const' in schema) return schema.const === null
   if (Array.isArray(values)) return values.includes(null)
   if (type !== undefined) return type === 'null' || nullable === true || (Array.isArray(type) && type.includes('null'))
   const choices = anyOf ?? oneOf

@@ -117,7 +117,7 @@ Settings is in the menu for everyone. Its first row is the boat, and the rest be
 | **Appearance** and **Alerts,** under "This iPhone" or "This phone" | Each its own page | The phone apps |
 | **Privacy policy** | The policy, in the browser | The phone apps |
 
-On the web, colors, the Home background, units and sound are on the first page itself, under the boat's row. Its headings are Server, Appearance, Preferences and Sound. Every page of Settings there has Help, which is Signal K's documentation, in its "…" menu. Admins also have Restart Signal K and the standard admin UI in it.
+On the web, colors, the background, units and sound are on the first page itself, under the boat's row. Its headings are Server, Appearance, Preferences and Sound. Every page of Settings there has Help, which is Signal K's documentation, in its "…" menu. Admins also have Restart Signal K and the standard admin UI in it.
 
 On an iPad or an Android tablet the heading names that device in the same way.
 
@@ -127,7 +127,7 @@ It is titled with the boat's name, and holds:
 
 1. **Who is signed in,** with Sign out. Someone who isn't signed in has Sign in there on the web. In the phone apps they have Request access and Sign in with a password, or See the request while one is waiting.
 2. **Preferred units,** in the phone apps, since the boat keeps the choice.
-3. **The boat's settings,** for admins, in the groups that [Settings](../features/settings.md#the-boat) lists. Restart Signal K is with them, under Server, and on the web it is the last thing on the page.
+3. **The boat's settings,** for admins, in the groups that [Settings](../features/settings.md#the-boat) lists. Restart Signal K is with them. In the phone apps it is under Server. On the web it is the last thing on the page, after the installed plugins.
 
 Someone who isn't an admin sees the same Settings, and a boat's page without the boat's settings.
 
@@ -144,7 +144,7 @@ No address stops working.
 | `/settings` | The first page of Settings, for everyone |
 | `/settings/server` | The boat's page, for everyone. It takes a search as `?q=` and a setting as `?setting=` |
 | `/settings?setting=version` | The version on the boat's page, since that address was in a release and the version moves there |
-| `/settings/photos` | The photos for the Home background, for everyone |
+| `/settings/photos` | The photos for the background, for everyone |
 | Any other page under `/settings/` | The page of that setting, for admins. Its Back leads to the boat's page |
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/` | The first dashboard |

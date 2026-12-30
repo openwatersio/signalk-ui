@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
-import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
+import { timeouts, timeoutsSchema } from './data'
 import { startingConfiguration } from './defaults'
 import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
@@ -367,10 +367,10 @@ it('doesn’t name an item after a password', async () => {
 })
 
 it('leaves the default timeout to Signal K when it has none set', async () => {
-  const { onSave, user } = show(timeoutsSchema, timeoutsToForm({ options: {} }))
+  const { onSave, user } = show(timeoutsSchema, timeouts.toForm({ options: {} }))
   await user.click(screen.getByRole('switch', { name: /Clear values/ }))
   await user.click(save())
-  const { staleness } = timeoutsToServer(onSave.mock.lastCall![0])
+  const { staleness } = timeouts.toServer(onSave.mock.lastCall![0], { options: {} })
   expect(staleness).toMatchObject({ enforceDataTimeouts: true })
   expect(staleness?.defaultTimeout).toBeUndefined()
 })
@@ -806,7 +806,12 @@ it('uses the names in the uiSchema over those in the schema', async () => {
 it('keeps a default of null where the setting is required and can be null', () => {
   const schema: RJSFSchema = {
     required: ['limit', 'depth', 'status'],
+    // A setting can be required by a condition and not by the list above.
+    allOf: [{ if: { properties: { limit: { const: null } } }, then: { required: ['draft'] } }],
     properties: {
+      draft: { type: ['number', 'null'], title: 'Draft', default: null },
+      // None of its constants is null, so it can't start as null. It starts as the first of them.
+      channel: { anyOf: [{ const: 'stable' }, { const: 'beta' }], title: 'Channel', default: null },
       limit: { type: ['number', 'null'], title: 'Limit', default: null },
       // How TypeBox writes a number that can be null.
       depth: { anyOf: [{ type: 'number' }, { type: 'null' }], title: 'Depth', default: null },
@@ -819,7 +824,7 @@ it('keeps a default of null where the setting is required and can be null', () =
     }
   }
   expect(startingConfiguration(schema)).toEqual({
-    configuration: { limit: null, depth: null, status: null, speeds: [] },
+    configuration: { draft: null, channel: 'stable', limit: null, depth: null, status: null, speeds: [] },
     isComplete: true
   })
   show(schema, undefined)

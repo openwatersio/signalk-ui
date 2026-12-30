@@ -26,7 +26,7 @@ async function clearNotification({ id, acknowledgedAt }: Answered) {
   const shown = connection.notifications.find((n) => n.id === id)
   if (status?.acknowledged !== true || [status, shown].some((it) => it?.acknowledgedAt !== acknowledgedAt))
     throw new ServerError(400, 'It has changed since it was acknowledged')
-  await request(path, { method: 'DELETE' })
+  await request(path, { method: 'DELETE', answersJson: true })
 }
 
 /** Silences, acknowledges or clears a notification for every device. The change comes back through the connection. */
@@ -40,7 +40,9 @@ export const useAnswer = (
     onSettled,
     mutationFn: async (it: Answered) => {
       const path = `/signalk/v2/api/notifications/${encodeURIComponent(it.id)}`
-      return answer === 'clear' ? clearNotification(it) : request(`${path}/${answer}`, { method: 'POST' })
+      return answer === 'clear'
+        ? clearNotification(it)
+        : request(`${path}/${answer}`, { method: 'POST', answersJson: true })
     }
   })
 

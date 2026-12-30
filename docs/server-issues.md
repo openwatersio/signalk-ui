@@ -199,7 +199,7 @@ These would help other clients the most:
 - **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
 - **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
 - **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
-- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
+- **In this UI:** the background is saved as an object, `{ "kind": "auto" }`, where a string would do.
 
 ## Standard paths have no short name
 
@@ -727,4 +727,13 @@ These would help other clients the most:
 - **Evidence:** the schemas of five published plugins, drawn with RJSF 5.24.13 set up as `PluginConfigurationForm.tsx` sets it up, in the [survey of plugin settings](research/19-plugin-settings-survey.md). Not yet seen on a running server.
 - **What would need to change:** a field for type `null` that draws the title and stores nothing unless the schema requires the setting.
 - **In this UI:** a heading is added only where the schema requires it. One that is already stored is kept.
+- **Status:** not reported upstream.
+
+## A setting that was saved can't be cleared
+
+- **Where:** `src/serverroutes.ts`, the handler for `PUT /skServer/settings`. It takes each setting only when the request has a value for it, and writes the rest of `settings.json` back as it was.
+- **What happens:** a save that leaves out `port`, `sslport`, `pruneContextsMinutes`, `logCountToKeep`, `staleness.defaultTimeout` or a path's own timeout keeps the value the server had. Once one is saved, the only way back to the server's default is to edit `settings.json`.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
+- **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.
