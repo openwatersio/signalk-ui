@@ -82,7 +82,7 @@ function Heading({ plugin: e }: { plugin: Plugin }) {
         <PluginIcon plugin={e} size={72} />
         <div className="min-w-0">
           <h1 className="text-2xl leading-tight font-bold tracking-tight break-words">{e.name}</h1>
-          <p className="mt-1 leading-snug text-muted-foreground">{e.line}</p>
+          {e.line && <p className="mt-1 leading-snug text-muted-foreground">{e.line}</p>}
         </div>
       </div>
       <MainAction plugin={e} />

@@ -18,7 +18,7 @@ const nameOf = (choice: Background, photos: Photo[]) => {
   return by ? `Photo by ${by}` : 'Photo'
 }
 
-/** What can be behind Home. One photo is among them once it has been chosen from all of them. */
+/** What can be behind every page. One photo is among them once it has been chosen from all of them. */
 export const backgroundOptions = (chosen: Background | undefined, photos: Photo[]): SelectOption[] => [
   { value: 'auto', label: 'Automatic', line: 'A photo to suit the weather and the light.' },
   { value: 'none', label: 'None', line: 'The plain page.' },
@@ -26,8 +26,8 @@ export const backgroundOptions = (chosen: Background | undefined, photos: Photo[
 ]
 
 /**
- * Chooses what is behind Home, on the first page of Settings. A choice takes effect at once and is this person's own, over
- * the boat's default. See docs/specs/home.md for where it is kept.
+ * Chooses what is behind every page, on the first page of Settings. A choice takes effect at once and is this person's
+ * own, over the boat's default. See docs/specs/home.md for where it is kept.
  */
 export function BackgroundRow() {
   const photos = usePhotos()
@@ -41,7 +41,7 @@ export function BackgroundRow() {
   return (
     <SoughtRow id={OWN.background}>
       <SelectRow
-        title="Home background"
+        title="Background"
         line={
           look === 'night' && (
             <span className="whitespace-normal">The Night colors show no photo, to keep your night vision.</span>

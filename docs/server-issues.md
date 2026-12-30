@@ -199,7 +199,7 @@ These would help other clients the most:
 - **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
 - **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
 - **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
-- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
+- **In this UI:** the background is saved as an object, `{ "kind": "auto" }`, where a string would do.
 
 ## Standard paths have no short name
 

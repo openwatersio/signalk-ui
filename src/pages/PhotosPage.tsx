@@ -2,7 +2,7 @@ import { Page } from '@/components/Page'
 import { Photos } from '@/home/Photos'
 import { useLayout } from '@/home/useLayout'
 
-/** Chooses one photo to have behind Home, for whoever is looking. */
+/** Chooses one photo to have behind every page, for whoever is looking. */
 export function PhotosPage() {
   const { background, setBackground, isPending, error } = useLayout()
   return (
