@@ -39,6 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   connection.state = 'connecting'
   connection.isUpToDate = false
+  connection.ended = []
 })
 
 const HISTORY = { ids: [], configuredAvailable: true }
@@ -149,7 +150,6 @@ it('lists what ended, and still says what it is checking', async () => {
   await pass(100)
   expect(screen.queryByText('Alarm a')).toBeNull()
   expect(screen.getByText('Alarm b')).toBeTruthy()
-  connection.ended = []
 })
 
 it('says all is well when an error passes', async () => {
