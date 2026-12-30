@@ -55,6 +55,7 @@ jobs:
         working-directory: /tmp/source
 
       - name: Check that the demo can be deployed
+        working-directory: /tmp/source
         run: |
           npm ci --ignore-scripts --prefix demo
           npm run deploy --prefix demo -- --dry-run

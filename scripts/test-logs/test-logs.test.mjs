@@ -128,12 +128,12 @@ it('leaves out what a browser test typed or opened', async () => {
   expect(test.steps.map(({ title }) => title)).toEqual(['Fill', 'Navigate to', 'Expect "toBe"'])
 })
 
-it('leaves a log when the run failed before its first test', async () => {
+it('leaves a log and a summary when the run failed before its first test', async () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'test-logs-'))
   const before = process.cwd()
   process.chdir(folder)
   try {
-    await new Reporter().onEnd({ status: 'timedout' })
+    await new Reporter({ summary: 'summary.md' }).onEnd({ status: 'timedout' })
   } finally {
     process.chdir(before)
   }
@@ -141,6 +141,7 @@ it('leaves a log when the run failed before its first test', async () => {
     result: 'timedout',
     tests: 0
   })
+  expect(readFileSync(path.join(folder, 'summary.md'), 'utf8')).toContain('### Browser tests: timedout')
 })
 
 it('writes a line for each test and each second, with nothing about what ran', async () => {
