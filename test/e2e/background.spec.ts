@@ -74,11 +74,7 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
 test('one photo is behind every page, blurred where there are words to read', async ({ page }) => {
   await page.goto('./')
   const html = page.locator('html')
-  // The blurred copy lies over the photo, which isn't drawn under it.
-  const isBlurred = async (blurred: boolean) => {
-    await expect(backdrop(page).locator('+ canvas')).toHaveCSS('opacity', blurred ? '1' : '0')
-    await expect(backdrop(page)).toHaveCSS('visibility', blurred ? 'hidden' : 'visible')
-  }
+  const isBlurred = (blurred: boolean) => expect(backdrop(page)).toHaveCSS('filter', blurred ? 'blur(32px)' : 'none')
   await expect(html).toHaveAttribute('data-photo', '')
   await isBlurred(false)
   // The photo may change once, when the boat has said what it is like outside.
@@ -101,34 +97,17 @@ test('one photo is behind every page, blurred where there are words to read', as
   await expect(backdrop(page)).toHaveCount(0)
 })
 
-test('the copy of a photo is blurred, and a photo that can’t be copied is blurred in CSS', async ({ page }) => {
-  await page.route(LIST, (route) => route.fulfill({ json: { photos: [{ id: 1, sky: 'clear', ...scene, ...credit }] } }))
-  // Black on the left and white on the right.
-  const body =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"><rect width="96" height="64"/><rect x="48" width="48" height="64" fill="#fff"/></svg>'
-  await page.route('**/signalk-ui/backgrounds/*.jpg', (route) => route.fulfill({ contentType: 'image/svg+xml', body }))
+test('nothing around the blurred photo is blurred again', async ({ page }) => {
   await page.goto('./#/settings')
-  const copy = backdrop(page).locator('+ canvas')
-  await expect(copy).toHaveCSS('opacity', '1')
-  const across = await copy.evaluate((canvas: HTMLCanvasElement) =>
-    [0, 44, 47, 48, 51, 95].map((x) => canvas.getContext('2d')!.getImageData(x, 32, 1, 1).data[0]!)
-  )
-  expect(across[0]).toBe(0)
-  expect(across[5]).toBe(255)
-  for (const [index, light] of across.slice(1, 5).entries()) expect(light).toBeGreaterThan(across[index]! + 10)
-  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
-
-  // The demo's photos come from another site, where a browser refuses this.
-  await page.addInitScript(() => {
-    CanvasRenderingContext2D.prototype.getImageData = () => {
-      throw new DOMException('The canvas has been tainted by cross-origin data.', 'SecurityError')
-    }
-  })
-  await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-photo', 'soft')
   await expect(backdrop(page)).toHaveCSS('filter', 'blur(32px)')
-  await expect(backdrop(page)).toHaveCSS('visibility', 'visible')
-  await expect(copy).toHaveCSS('opacity', '0')
+  // A blur around the box that fades would be worked out for every frame of the fade.
+  const around = await backdrop(page).evaluate((photo) => {
+    const filters: string[] = []
+    for (let box = photo.parentElement; box; box = box.parentElement) filters.push(getComputedStyle(box).filter)
+    return filters
+  })
+  expect(new Set(around)).toEqual(new Set(['none']))
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
 })
 
 test('a page that a phone app opens has no photo behind it', async ({ page }) => {

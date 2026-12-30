@@ -35,7 +35,6 @@ import { isInPhoneApp } from './phoneApp'
 import { useIsPhoneSize } from './phoneSize'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
-import { drawSoft } from './softPhoto'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
@@ -278,6 +277,8 @@ const FADE_MS = 1000
 const TOP_SHADE = 0.45
 /** How much more black a blurred photo has over it, so that small words read on the brightest one. */
 const SOFT_SHADE = 0.55
+/** How much larger than the screen a blurred photo is, since a blur fades out along the edges. */
+const SOFT_ZOOM = 1.12
 
 interface BackdropProps {
   photo: NonNullable<ReturnType<typeof useBackground>>
@@ -315,15 +316,19 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
     const { clientWidth, clientHeight } = box.current!
     const found: Record<string, Top> = {}
     for (const image of box.current!.querySelectorAll('img')) {
-      const top = topOf(image, clientWidth, clientHeight)
+      const top = topOf(image, clientWidth, clientHeight, isSoft ? SOFT_ZOOM : 1)
       if (top) found[image.getAttribute('src')!] = top
     }
     // A window being dragged to a new size measures many times over, mostly to find the same colors.
     setTops((tops) => (JSON.stringify(tops) === JSON.stringify(found) ? tops : found))
-  }, [])
+  }, [isSoft])
   useEffect(() => {
+    const frame = requestAnimationFrame(measure)
     addEventListener('resize', measure)
-    return () => removeEventListener('resize', measure)
+    return () => {
+      cancelAnimationFrame(frame)
+      removeEventListener('resize', measure)
+    }
   }, [measure])
   // The photo on top: the new one from the moment it starts to fade in.
   const front = hasLoaded || !settled ? photo : settled
@@ -376,40 +381,27 @@ interface PictureProps {
   isSoft: boolean
   onLoad: () => void
   onError?: () => void
+  /** For the box around the photo, which is what fades. */
   className?: string
 }
 
 /**
- * A photo, with a small blurred copy over it for a page of words. The copy is made once: a blur in CSS is worked out
- * again for every frame of a fade, which a device without a graphics chip is slow at. A photo
- * that can't be copied is blurred in CSS instead.
+ * One photo. The blur is on the photo and the fade on the box around it, so the photo is blurred once. A blur around
+ * what fades is worked out again for every frame, which a device without a graphics chip is slow at.
  */
 function Picture({ src, isSoft, onLoad, onError, className }: PictureProps) {
-  const soft = useRef<HTMLCanvasElement>(null)
-  const [hasCopy, setHasCopy] = useState(false)
   return (
     <div className={cn('absolute inset-0', className)}>
       <img
         src={src}
         alt=""
-        onLoad={({ currentTarget }) => {
-          setHasCopy(drawSoft(currentTarget, soft.current!))
-          onLoad()
-        }}
+        onLoad={onLoad}
         onError={onError}
         className={cn(
-          'absolute inset-0 size-full object-cover transition-[visibility,filter,scale] duration-300 motion-reduce:transition-none',
-          // Hidden once the copy covers it, so it isn't drawn for nothing.
-          isSoft && (hasCopy ? 'invisible' : 'scale-112 blur-[32px]')
+          'absolute inset-0 size-full object-cover transition-[filter,scale] duration-300 motion-reduce:transition-none',
+          isSoft && 'blur-[32px]'
         )}
-      />
-      <canvas
-        ref={soft}
-        aria-hidden
-        className={cn(
-          'absolute inset-0 size-full object-cover transition-opacity duration-300 motion-reduce:transition-none',
-          !(isSoft && hasCopy) && 'opacity-0'
-        )}
+        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
       />
     </div>
   )
