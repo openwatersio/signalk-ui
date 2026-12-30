@@ -1,5 +1,5 @@
 import { createContext, use, useRef, type ReactNode } from 'react'
-import { CircleHelp, Ellipsis, MonitorCog } from 'lucide-react'
+import { CircleHelp, Ellipsis, MonitorCog, RotateCw } from 'lucide-react'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,14 +11,16 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin } from '@/server/queries'
 import { isInPhoneApp } from './phoneApp'
+import { useCanRestart, useIsInstalling, useRestart } from './Restart'
 
 /** What every page of a section has in its More menu, after the page's own. */
 export const SectionMenu = createContext<ReactNode>(undefined)
 
-/** Ways out of this UI, on every page of Settings. */
+/** Restarting Signal K, and ways out of this UI, on every page of Settings. */
 export function SettingsMenu() {
   return (
     <>
+      {useCanRestart() && <Restart />}
       <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
         <CircleHelp /> Help
       </DropdownMenuItem>
@@ -27,6 +29,19 @@ export function SettingsMenu() {
           <MonitorCog /> Standard admin UI
         </DropdownMenuItem>
       )}
+    </>
+  )
+}
+
+/** On its own because it asks what is being installed, which Signal K only tells admins. */
+function Restart() {
+  const { ask } = useRestart()
+  return (
+    <>
+      <DropdownMenuItem disabled={useIsInstalling()} onClick={ask}>
+        <RotateCw /> Restart Signal K
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
     </>
   )
 }
