@@ -702,7 +702,7 @@ it('waits for the mouse to come up before the page gets longer', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
 
-// The schemas below are parts of real plugins' schemas, from the fixtures in test/plugin-schemas.
+// The schemas below are parts of real plugins' schemas, named in docs/research/19-plugin-settings-survey.md.
 
 it('names a menu’s choices as the plugin does in enumNames', async () => {
   // signalk-cloud
