@@ -353,6 +353,13 @@ test('Settings: the boat’s page', async ({ page }) => {
   await shoot(page, 'settings-boat')
 })
 
+test('Settings: the plugins on the boat’s page', async ({ page }) => {
+  await open(page, 'light', './#/settings/server')
+  const heading = page.getByRole('heading', { name: 'Plugins', exact: true })
+  await heading.evaluate((h) => h.scrollIntoView({ block: 'center' }))
+  await shoot(page, 'settings-plugins')
+})
+
 test('Settings: finding one', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 560 })
   await open(page, 'light', './#/settings?q=https')
@@ -434,6 +441,26 @@ test.describe('Signing in', () => {
       await admin.dispose()
     }
   })
+})
+
+test('Notifications: an alarm nobody answered', async ({ page }) => {
+  const anchor = (state: string) =>
+    report(page, {
+      'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }
+    })
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await page.clock.install()
+  await open(page, 'dark', './')
+  await expect(fuel(page)).toBeVisible()
+  try {
+    await anchor('alarm')
+    await expect(page.getByRole('region', { name: 'New notifications' })).toContainText('The anchor is dragging')
+    await page.clock.fastForward('01:05')
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await shoot(page, 'notifications-takeover')
+  } finally {
+    await anchor('normal')
+  }
 })
 
 test('Notifications: the list', async ({ page }) => {

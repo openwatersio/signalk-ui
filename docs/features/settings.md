@@ -19,7 +19,12 @@ The boat's row opens its page, where people sign in and out. For admins it also 
 | **The boat** | Its name, MMSI, size and type, where each GPS antenna is, and the default background |
 | **People and devices** | Users, the displays and apps that have access, and security |
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
-| **Server** | Updates, network, the server log, data logs, backups, server features and restarting |
+| **Server** | Updates, network, the server log, data logs, backups and server features |
+| **Plugins** | Each installed plugin, which opens [its own page](plugins.md#one-page-for-each-plugin) in Plugins |
+
+The plugins are in name order, each with its icon and the same line and marks as on the Plugins page, such as Disabled. An app from the store that has no plugin of its own has nothing to set, and isn't listed. Restart Signal K is the last row of the page.
+
+<img src="../screenshots/settings-plugins.png" alt="The end of the boat’s page, with the installed plugins listed under Server" width="800">
 
 ## Connections
 
@@ -38,6 +43,8 @@ The page of a connection to another Signal K server over WebSocket shows its aut
 ## Finding a setting
 
 Search is at the top of both pages. It looks through every setting, including ones several pages down, and a result goes straight to it. Each result says which page it's on.
+
+It finds the installed plugins and their settings too. A plugin's setting opens the plugin's page at that setting, and says which plugin it belongs to. A plugin is also found by the name Signal K and npm have for it. A setting that shows only when another is set a certain way is found while it shows. Two things about a plugin are found only by the plugin's name: a list that items are added to, such as the destinations of UDP NMEA0183 Sender, and anything on a settings screen that the plugin brings itself. When nothing matches, Search all plugins looks in the store.
 
 <img src="../screenshots/settings-search.png" alt="Searching Settings for "https"" width="800">
 
@@ -71,7 +78,7 @@ For any other time, admins have Restart Signal K in the "…" menu on every page
 ## What isn't in Settings
 
 - **What belongs to one value**, such as its name and alarm limits, is on that value's page in [Data](data.md).
-- **What belongs to a plugin** is on the plugin's page in [Plugins](plugins.md).
+- **What belongs to a plugin** is on the plugin's page in [Plugins](plugins.md). Settings lists the plugins and finds their settings, and both lead there.
 - **Requests for access** are answered in [Notifications](notifications.md).
 
 ## What still needs the stock admin UI
