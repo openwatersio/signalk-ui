@@ -1,13 +1,14 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { cn } from 'cn'
-import { BellOff, Check } from 'lucide-react'
+import { BellOff, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/Card'
 import { LEVEL_NAMES } from '@/data/meta'
 import { ago } from '@/data/model'
 import { ServerError } from '@/server/http'
-import { useAnswer, useCanWrite } from '@/server/queries'
+import { useCanWrite } from '@/server/queries'
+import { useAnswer, useClearAll, type Answered } from './answers'
 import { useSaysOnPage } from './inView'
 import { LEVEL_ICONS } from './levels'
 import { useAlarming, useSound } from './sounder'
@@ -18,6 +19,14 @@ const COLORS: Record<UrgentLevel, string> = {
   warn: 'text-warning',
   alarm: 'text-destructive',
   emergency: 'text-destructive'
+}
+
+/** What fills the bar of one, and the words on it. */
+export const FILLS: Record<UrgentLevel, string> = {
+  alert: 'bg-fill-alert text-fill-alert-foreground',
+  warn: 'bg-fill-warning text-fill-warning-foreground',
+  alarm: 'bg-fill-alarm text-fill-alarm-foreground',
+  emergency: 'bg-fill-alarm text-fill-alarm-foreground'
 }
 
 export const levelColor = (level: UrgentLevel) => COLORS[level]
@@ -61,16 +70,34 @@ function whyNot(error: Error) {
   return error.message
 }
 
-/** Both are for everyone, from whoever may write to the server, so nobody else is offered them. */
-export function Answers({ notification, className }: { notification: BoatNotification; className?: string }) {
+/** Whether whoever is here can answer it. */
+export const useCanAnswer = (notification?: BoatNotification) =>
+  useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
+
+interface AnswersProps {
+  notification: BoatNotification
+  className?: string
+  onFailed?: (error: Error) => void
+  /** Where a finger can swipe it away. Clear is then out of sight on a touch screen, until a keyboard reaches it. */
+  hasSwipe?: boolean
+}
+
+/** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
+export function Answers({ notification, className, hasSwipe, onFailed }: AnswersProps) {
   const canWrite = useCanWrite()
-  const { id, level, canSilence, canAcknowledge } = notification
+  const { id, level, canSilence, canAcknowledge, canClear, acknowledgedAt } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" />}
+      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onFailed={onFailed} />}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" onFailed={onFailed} />}
+      {canClear && (
+        <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
+          {/* Another can take its place on the same row, and starts its wait over. */}
+          <Clear key={id} id={id} acknowledgedAt={acknowledgedAt} />
+        </span>
+      )}
     </span>
   )
 }
@@ -80,20 +107,90 @@ const ANSWERS = {
   acknowledge: { name: 'Acknowledge', icon: Check, variant: 'secondary' }
 } as const
 
+/** When someone last answered any notification here, or heard back about it. */
+let answeredAt = -Infinity
+const noteAnswer = () => {
+  answeredAt = performance.now()
+}
+
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
+export function useSend(answer: Parameters<typeof useAnswer>[0]) {
+  const { mutate, isPending } = useAnswer(answer, {
+    onError: (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }),
+    onSettled: noteAnswer
+  })
+  const send = (it: Answered, onError?: (error: Error) => void) => {
+    noteAnswer()
+    mutate(it, { onError })
+  }
+  return { send, isPending }
+}
+
+/** Ends every one given that is still acknowledged, and leaves those that can't be. */
+export function useSendClearAll() {
+  const { mutate, isPending } = useClearAll({
+    onFailed: (errors) => {
+      const [why, ...others] = new Set(errors.map(whyNot))
+      toast.error(errors.length === 1 ? 'Couldn’t clear it' : `Couldn’t clear ${errors.length} notifications`, {
+        description: others.length > 0 ? undefined : why
+      })
+    },
+    onSettled: noteAnswer
+  })
+  const send = (all: Answered[]) => {
+    noteAnswer()
+    mutate(all)
+  }
+  return { send, isPending }
+}
+
+function Answer({
+  id,
+  answer,
+  onFailed
+}: {
+  id: string
+  answer: keyof typeof ANSWERS
+  onFailed?: (error: Error) => void
+}) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
-  const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
+  const { send, isPending } = useSend(answer)
   return (
     <Button
       variant={variant}
       size="icon"
       aria-label={name}
       title={name}
-      disabled={send.isPending}
-      onClick={() => send.mutate(id)}
+      disabled={isPending}
+      onClick={() => send({ id }, onFailed)}
     >
       <Icon className="size-5" />
+    </Button>
+  )
+}
+
+/**
+ * How long the x takes no press, in milliseconds, after it appears and after any answer here. It appears where
+ * Acknowledge was, even when another device acknowledged, and an answer can move another row under the pointer. A press
+ * meant for something else would then clear for everyone.
+ */
+const CLEAR_WAITS = 1000
+
+/** Ends a notification that was acknowledged. A swipe on its row does the same. */
+function Clear(it: Answered) {
+  const { send, isPending } = useSend('clear')
+  const [shownAt] = useState(() => performance.now())
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label="Clear"
+      title="Clear"
+      className="text-foreground"
+      disabled={isPending}
+      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(it)}
+    >
+      <X className="size-5" />
     </Button>
   )
 }

@@ -8,7 +8,7 @@ import { Switch } from './Control'
 import { Graph, Keys } from './Graph'
 import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
-import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
+import { saidOf, severityOf, shareOf, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -119,9 +119,9 @@ function stack(part: Part, drawing: Drawing) {
   )
 }
 
-/** How wide Barlow's characters are, as a share of their size. Anything else is about as wide as a digit. */
-const WIDTHS: Record<string, number> = { '.': 0.25, ',': 0.25, '-': 0.38, '%': 0.81, '°': 0.35 }
-const DIGIT = 0.52
+/** How wide Roboto Flex's characters are, less the letter spacing, as a share of their size. Anything else is about as wide as a digit. */
+const WIDTHS: Record<string, number> = { '.': 0.28, ',': 0.28, '-': 0.32, '%': 0.9, '°': 0.35 }
+const DIGIT = 0.54
 const widthOf = (text: string) => [...text].reduce((sum, character) => sum + (WIDTHS[character] ?? DIGIT), 0)
 /** The room of the chevrons beside a number. */
 const CHEVRONS = 1.2
@@ -268,8 +268,8 @@ function useWidest(shown: { slot: SlotData }[], { slots, size }: Drawing) {
   return { widest: useHeld(widestOf(shown), of), of }
 }
 
-/** Between numbers centered in columns of their own, in rem. */
-const CENTERED_GAP = 1
+/** Between numbers centered in columns of their own. It grows with them, so two large ones never read as one. */
+const CENTERED_GAP = 'max(1rem, 12%)'
 
 /** Several values that matter alike, side by side in numbers of one size, each over its word and unit. */
 function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
@@ -279,7 +279,7 @@ function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
     <span
       style={{
         ...room(part),
-        columnGap: `${CENTERED_GAP}rem`,
+        columnGap: CENTERED_GAP,
         rowGap: `${ROW_GAP}rem`,
         gridTemplateColumns: `repeat(${part.columns === 2 ? 2 : 1}, minmax(0, 1fr))`,
         gridAutoRows: 'minmax(0, 1fr)'
@@ -492,10 +492,6 @@ function icon(part: Part, drawing: Drawing) {
   return <Icon aria-hidden style={{ ...room(part), color: ROLE_COLORS[role] }} className="size-4" />
 }
 
-/** The parts of a range that are bad, and the color of each. */
-const bands = (slot: SlotData) =>
-  zoneShares(slot).flatMap(({ from, to, state }) => (isOff(state) ? [{ from, to, color: COLORS[state] }] : []))
-
 function bar(part: Part, drawing: Drawing) {
   const slot = slotOf(part, drawing)
   if (!slot) return null
@@ -503,7 +499,6 @@ function bar(part: Part, drawing: Drawing) {
   const share = shareOf(slot)
   // With no range to draw against, an empty track would read as an empty tank.
   if (!slot.scale) return null
-  const marks = bands(slot)
   const track = (
     <span
       role="presentation"
@@ -534,23 +529,7 @@ function bar(part: Part, drawing: Drawing) {
         {track}
       </span>
     )
-  return (
-    <span style={{ flex: 'none' }} className="flex flex-col gap-1">
-      {track}
-      {/* Where the alarm zones are, beside the level they are about. */}
-      {marks.length > 0 && (
-        <span role="presentation" className="relative h-1 w-full flex-none">
-          {marks.map((mark) => (
-            <span
-              key={`${mark.from}-${mark.to}`}
-              className="absolute h-full rounded-full"
-              style={{ left: `${mark.from * 100}%`, width: `${(mark.to - mark.from) * 100}%`, background: mark.color }}
-            />
-          ))}
-        </span>
-      )}
-    </span>
-  )
+  return track
 }
 
 /** How much of a circle a dial covers, in degrees clockwise from the top. An angle can run the other way. */
@@ -593,7 +572,6 @@ function gauge(part: Part, drawing: Drawing) {
   if (!slot) return null
   const isSmall = drawing.size === '1x1'
   const share = shareOf(slot)
-  const marks = bands(slot)
   const isAngle = !!slot.zero
   const dial = dialOf(slot)
   const [x, y] = pointAt(RADIUS, dial, share ?? 0)
@@ -602,15 +580,6 @@ function gauge(part: Part, drawing: Drawing) {
     <span style={{ ...room(part), containerType: 'size' }} className={cn(MEASURED, 'relative')}>
       <svg viewBox={isAngle ? '0 0 100 100' : '0 0 100 92'} className="absolute inset-0 size-full" aria-hidden>
         <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
-        {marks.map((mark) => (
-          <path
-            key={`${mark.from}-${mark.to}`}
-            d={arc(47, dial, mark.from, mark.to)}
-            fill="none"
-            stroke={mark.color}
-            strokeWidth="2"
-          />
-        ))}
         {/* An angle is a direction to point in, where anything else is an amount to fill up to. */}
         {share !== undefined && isAngle && (
           <circle cx={x} cy={y} r="6" fill={COLORS[slot.state]} stroke="var(--card)" strokeWidth="2.5" />

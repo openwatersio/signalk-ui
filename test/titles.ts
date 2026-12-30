@@ -34,6 +34,8 @@ export const TITLES: Record<string, { address: string; name?: string; title?: st
     'settings/server': { address: '#/settings/server', title: /Signal K$/ },
     'settings/boat': { address: '#/settings/boat', name: 'Boat' },
     'settings/antennas': { address: '#/settings/antennas', name: 'GPS antennas' },
+    'settings/background': { address: '#/settings/background', name: 'Background' },
+    'settings/photos': { address: '#/settings/photos', name: 'Photos' },
     'settings/users': { address: '#/settings/users', name: 'Users' },
     'settings/users/new': { address: '#/settings/users/new', name: 'Add user' },
     'settings/users/:id': { address: '#/settings/users/admin', name: 'admin' },

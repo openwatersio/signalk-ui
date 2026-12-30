@@ -97,6 +97,7 @@ Night protects night vision, so the test is whether anything on the screen is wh
 
 - **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too. Menus are as well, and can't have it, so at night a sheet takes the place of one.
 - **The filter leaves second lines dimmer than the token,** at about 2.3:1 where the web has 3.3:1. Judge both in the dark, on a device.
+- **What is in an alarm zone keeps its own color through the filter.** Amber has more green than the filter lets through, so it is set brighter than white, which the screen draws. Pictures of the simulator match the web's; check it on a device.
 - **Neither app can color the clock and battery.** They stay white, and an app can only hide them.
 - **Confirmations at night use our own sheet on iOS,** because a system alert has white text.
 - **For the rest, point to the device's own setting.** iOS can tint the whole screen red with Color Filters, and [nightwatch-ios](https://github.com/openwatersio/nightwatch-ios) shows how to set it up. Appearance links to it.
@@ -118,7 +119,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Roboto Flex in all three, so a widget looks the same everywhere. Each phone app names the typeface in `WidgetFont`, with the widths of its characters and the font files beside it. On the web it is `--font-widget` in [theme.css](../../src/styles/theme.css), with the first `--figure-room` there and the widths in [Body.tsx](../../src/widgets/Body.tsx).
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -130,8 +131,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and unit | 12 px Barlow medium, muted | 13 pt Barlow medium, which follows `caption` | 13 sp Barlow medium |
-| A widget's number | Barlow semibold, as large as the tile allows | The same | The same |
+| A widget's name and unit | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
@@ -157,7 +158,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 
 On iOS, glass belongs to what floats over content: bars, the menu, buttons in bars, and sheets. The system adds it. Rows, cards and values are content and never get glass, because translucent text is hard to read in sun and at night.
 
-Home is the one place with a photo behind it:
+In the apps Home is the one place with a photo behind it. On the web a photo is behind every page, and blurred where it isn't a dashboard. For Home:
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -202,7 +203,9 @@ Its title is the boat's name. It holds what belongs to the boat, in the order of
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
-An open web app hides the menu, on a tablet too. There is always a visible way back, and an alarm shows in a line, at the bottom on iOS and at the top on Android.
+An open web app has the screen under a bar with Back, its name and a "…" menu, on a phone and a tablet. The main menu makes room, and its other places are in that menu. A page of the web UI keeps the main menu. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. Such a page ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line, at the bottom on iOS and at the top on Android. An app that fills the screen covers the bar until it leaves.
+
+**Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
 
 When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
 
@@ -225,14 +228,14 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A boat that can't be shown says why, in place of its pages.** Signing in, a certificate to decide about, or another boat at the address take the place of Home, Data and Notifications. The menu stays, so another boat is never out of reach.
 
-**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, so the sign-in never goes to another boat at the same address.
+**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, on both, so the sign-in never goes to another boat at the same address. After a form was sent, Reload leads back to the form, so nothing is sent twice. While a page of the web UI has unsaved settings, Reload asks first. When the boat is away just then, iOS takes no more changes until the page is there again, and Android asks again once the boat is back.
 
 **A web app's files go through the system's own screens.** The apps have no list of downloads and no file browser of their own, and ask for no permission to read files.
 
 | | iOS | Android |
 | --- | --- | --- |
 | Saving one | The share sheet, once the file has arrived. It saves to Files or Photos, or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
-| While it's on its way | A spinner beside Reload | The line under the title, as for a page |
+| While it's on its way | A spinner beside the "…" menu | The line under the title, as for a page |
 | Once it's there | The sheet shows it | "Saved" and the name someone gave it |
 | When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half of a new file is deleted where the place allows it, and one it was to replace is left alone until all of the new one is here |
 | Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser. For pictures or videos, the system's sheet offers the camera beside its photo picker, and a web app that asks for the camera itself opens it, unless it takes either |
@@ -249,7 +252,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A file waits for an alarm on iOS.** The share sheet opens once the alarm is answered or its line is closed. An alarm closes a sheet that is open, with whatever someone chose on it, and the sheet comes back afterwards. A file also outlasts its page: one that arrives after someone left is offered in the next web app they open on that boat, until the app is closed. It belongs to the sign-in that fetched it, and goes when that changes. On an iPad it opens in the window that asked, or in another one with a web app of that boat when that window isn't in front.
 
-**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, or while a tab covers it. Either counts as Cancel.
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, the app's own about unsaved settings included, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, while a tab covers it, or while another page of the app is open. Each counts as Cancel.
 
 **A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
 
@@ -277,6 +280,7 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
 | A single switch or choice | Saves at once. If it fails, a toast says why | Saves at once. If it fails, the old choice is marked again and the one touched says why, under its name | The same as iOS |
+| A switch on Home | Moves at once, fainter until the boat reports the change. If it fails, it goes back and a toast says why | The same with the system's switch. If it fails, a message says so, with the server's reason where it gives one | The same, with Material's switch |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
 | Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
@@ -347,8 +351,9 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
-| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
+| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
 | A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
+| A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | The same, with Material's `Switch` |
 | The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.

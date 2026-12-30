@@ -1,11 +1,21 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject
+} from 'react'
 import { cn } from 'cn'
-import { Ellipsis } from 'lucide-react'
+import { Ellipsis, PanelLeft } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,16 +28,19 @@ import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashbo
 import { ArrangeMenu, Handle, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
+import { setMenuFolded, useFoldSwipe, useMenuFolded } from './menuFold'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
+import { isInPhoneApp } from './phoneApp'
+import { useIsPhoneSize } from './phoneSize'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons. The dashboards are first, and Notifications
- * and Settings sit at its foot, so they are there whatever the page is.
+ * anything wider, which can be folded to icons. An open app gets the room, so the list is icons beside it, and gone on a
+ * phone. The dashboards are first, and Notifications and Settings sit at its foot, so they are there whatever the page is.
  */
 export function Shell() {
   return (
@@ -39,13 +52,18 @@ export function Shell() {
 
 function Frame() {
   const main = useScrollMemory()
+  usePublishedLeft(main)
   const { pathname } = useLocation()
-  const isWide = !pathname.startsWith('/apps/')
-  const photo = useBackground(pathname === '/')
+  // Inside a phone app the page sits among the app's own plain bars, where a photo would be a patch.
+  const photo = useBackground(!isInPhoneApp())
+  const isPhoneSize = useIsPhoneSize()
+  const isBesideApp = pathname.startsWith('/apps/')
+  // On a phone the app's own bar has the way to the other places.
+  const hasMenu = !isInPhoneApp() && !(isPhoneSize && isBesideApp)
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
-      {photo && <Backdrop photo={photo} />}
-      <Menu isWide={isWide} />
+      {photo && <Backdrop photo={photo} isSoft={pathname !== '/'} />}
+      {hasMenu && <Menu isBesideApp={isBesideApp} />}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />
@@ -59,7 +77,29 @@ function Frame() {
   )
 }
 
-function Menu({ isWide }: { isWide: boolean }) {
+/** Keeps where the page begins beside the menu in a CSS variable, for the bar of an alarm, which covers no menu. */
+function usePublishedLeft(main: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const { style } = document.documentElement
+    const publish = () => style.setProperty('--main-left', `${main.current!.getBoundingClientRect().left}px`)
+    publish()
+    // The menu takes its room from the page, so the page's size changes with it.
+    const sizes = new ResizeObserver(publish)
+    sizes.observe(main.current!)
+    return () => {
+      sizes.disconnect()
+      style.removeProperty('--main-left')
+    }
+  }, [main])
+}
+
+/** What the browser keeps of a finger on the menu, which folds it by going sideways: scrolling and zooming. */
+const SWIPED = 'lg:touch-pan-y lg:touch-pinch-zoom'
+
+function Menu({ isBesideApp }: { isBesideApp: boolean }) {
+  const isFolded = useMenuFolded()
+  const swipe = useFoldSwipe(isBesideApp)
+  const isWide = !isBesideApp && !isFolded
   const isAdmin = useIsAdmin()
   const { pathname } = useLocation()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
@@ -114,26 +154,54 @@ function Menu({ isWide }: { isWide: boolean }) {
     <ArrangeMenu ids={dashboards.map(({ id }) => id)} onMore={() => setIsMoreOpen(true)} draw={draw}>
       <nav
         aria-label="Main"
+        {...swipe}
         className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))] md:[@media(max-height:28rem)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]',
+          !isBesideApp && SWIPED,
           isWide && 'lg:w-60'
         )}
       >
         {isMissing && <FindDashboards />}
-        <p
+        <div
           className={cn(
-            'hidden flex-none justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            isWide && 'lg:justify-start'
+            'hidden flex-none items-center justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+            !isBesideApp &&
+              'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex lg:[@media(max-height:28rem)]:py-0'
           )}
         >
-          <Logo className={cn('h-8', isWide && 'lg:hidden')} />
-          {isWide && <Logo name className="hidden h-8 lg:block" />}
-        </p>
-        {dashboards.map(item)}
-        <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
-        {rest.map(item)}
-        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
-        <div className="contents md:mt-auto md:flex md:flex-none md:flex-col md:gap-1">
+          <Logo className={cn('h-8', !isBesideApp && 'lg:hidden')} />
+          {isWide && <Logo name className="ml-3 hidden h-6 lg:block" />}
+          {/* Beside an app and on a narrower screen there is no room for the names, whatever was chosen. */}
+          {!isBesideApp && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Main menu"
+              title="Main menu"
+              aria-expanded={!isFolded}
+              onClick={() => setMenuFolded(!isFolded)}
+              className={cn(
+                'hidden text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground lg:inline-flex lg:[@media(max-height:28rem)]:h-9',
+                isFolded && 'mx-auto'
+              )}
+            >
+              <PanelLeft />
+            </Button>
+          )}
+        </div>
+        {/* Scrolls by itself, so Notifications is always in sight below it. */}
+        <div
+          className={cn(
+            'contents md:-mx-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1 md:overflow-y-auto md:px-3',
+            !isBesideApp && SWIPED
+          )}
+        >
+          {dashboards.map(item)}
+          <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
+          {rest.map(item)}
+        </div>
+        {/* One row with the rest on a phone, and at the foot of the side menu. */}
+        <div className="contents md:flex md:flex-none md:flex-col md:gap-1">
           <Notifications isWide={isWide} />
           {item(settings)}
         </div>
@@ -207,19 +275,29 @@ const ArrangedMoreItem = (place: Place) => <MoreItem {...place} drag={useArrange
 const FADE_MS = 1000
 // How much black the backdrop lays over the very top of a photo. It matches the gradient's `from-black/45`.
 const TOP_SHADE = 0.45
+/** How much more black a blurred photo has over it, so that small words read on the brightest one. */
+const SOFT_SHADE = 0.55
+/** How much larger than the screen a blurred photo is, since a blur fades out along the edges. */
+const SOFT_ZOOM = 1.12
+
+interface BackdropProps {
+  photo: NonNullable<ReturnType<typeof useBackground>>
+  /** Blurred and darkened, for a page of words. */
+  isSoft: boolean
+}
 
 /**
- * Home's photo, behind the menu as well as the page, so both can be glass over it. While it shows, the whole document
+ * The photo, behind the menu as well as the page, so both can be glass over it. While it shows, the whole document
  * takes the glass colors in theme.css, which reaches menus and dialogs drawn outside this tree.
  */
-function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackground>> }) {
+function Backdrop({ photo, isSoft }: BackdropProps) {
   // The photo that has finished fading in. It stays underneath while the next one loads and fades in over it.
   const [settled, setSettled] = useState<typeof photo>()
   const [loaded, setLoaded] = useState<string>()
   useLayoutEffect(() => {
-    document.documentElement.dataset.photo = ''
+    document.documentElement.dataset.photo = isSoft ? 'soft' : ''
     return () => void delete document.documentElement.dataset.photo
-  }, [])
+  }, [isSoft])
   const isArriving = settled?.src !== photo.src
   // The photo is a new object on every draw, and the timer must not start over with each.
   const arriving = useRef(photo)
@@ -238,19 +316,23 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
     const { clientWidth, clientHeight } = box.current!
     const found: Record<string, Top> = {}
     for (const image of box.current!.querySelectorAll('img')) {
-      const top = topOf(image, clientWidth, clientHeight)
+      const top = topOf(image, clientWidth, clientHeight, isSoft ? SOFT_ZOOM : 1)
       if (top) found[image.getAttribute('src')!] = top
     }
     // A window being dragged to a new size measures many times over, mostly to find the same colors.
     setTops((tops) => (JSON.stringify(tops) === JSON.stringify(found) ? tops : found))
-  }, [])
+  }, [isSoft])
   useEffect(() => {
+    const frame = requestAnimationFrame(measure)
     addEventListener('resize', measure)
-    return () => removeEventListener('resize', measure)
+    return () => {
+      cancelAnimationFrame(frame)
+      removeEventListener('resize', measure)
+    }
   }, [measure])
   // The photo on top: the new one from the moment it starts to fade in.
   const front = hasLoaded || !settled ? photo : settled
-  const under = (color: Rgb) => shade(shade(color, TOP_SHADE), photo.dim)
+  const under = (color: Rgb) => shade(shade(shade(color, isSoft ? SOFT_SHADE : 0), TOP_SHADE), photo.dim)
   const top = under(tops[front.src]?.average ?? parse(front.color))
   useWindowColor(top)
   // A bright cloud behind the clock needs more darkening than the sky around it.
@@ -261,31 +343,43 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
-      {settled && (
-        <img
-          key={settled.src}
-          src={settled.src}
-          alt=""
-          onLoad={measure}
-          className="absolute inset-0 size-full object-cover"
-        />
-      )}
-      {isArriving && (
-        <img
-          key={photo.src}
-          src={photo.src}
-          alt=""
-          onLoad={() => {
-            setLoaded(photo.src)
-            measure()
-          }}
-          onError={() => void photoFailed(photo.id)}
-          className={cn(
-            'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
-            !hasLoaded && 'opacity-0'
-          )}
-        />
-      )}
+      <div
+        className={cn(
+          'absolute inset-0 transition-[filter,scale] duration-300 motion-reduce:transition-none',
+          isSoft && 'blur-[32px]'
+        )}
+        style={{ scale: isSoft ? SOFT_ZOOM : 1 }}
+      >
+        {settled && (
+          <img
+            key={settled.src}
+            src={settled.src}
+            alt=""
+            onLoad={measure}
+            className="absolute inset-0 size-full object-cover"
+          />
+        )}
+        {isArriving && (
+          <img
+            key={photo.src}
+            src={photo.src}
+            alt=""
+            onLoad={() => {
+              setLoaded(photo.src)
+              measure()
+            }}
+            onError={() => void photoFailed(photo.id)}
+            className={cn(
+              'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
+              !hasLoaded && 'opacity-0'
+            )}
+          />
+        )}
+      </div>
+      <div
+        className="absolute inset-0 bg-black transition-opacity duration-300 motion-reduce:transition-none"
+        style={{ opacity: isSoft ? SOFT_SHADE : 0 }}
+      />
       <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/5 to-black/40" />
       {/* After dark a photo of a bright day would light up the cabin, so it is brought down to a limit. */}
       <div className="absolute inset-0 bg-black transition-opacity duration-1000" style={{ opacity: photo.dim }} />

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import type { Size } from '@/home/model'
 import { useGraph, type Graphed } from './history'
-import { levelOf, optionsOf, type SlotData } from './slots'
+import { optionsOf, type SlotData } from './slots'
 import { SPANS, type Method } from './types'
 
 /** What Signal K calls each aggregate. */
@@ -18,14 +18,6 @@ const STROKES: { width: number; dash?: string }[] = [
   { width: 1.5, dash: '8 3 0.1 3' }
 ]
 const strokeOf = (index: number) => STROKES[Math.min(index, STROKES.length - 1)]!
-
-const ZONE_COLORS: Record<string, string> = {
-  nominal: 'var(--primary)',
-  alert: 'var(--warning)',
-  warn: 'var(--warning)',
-  alarm: 'var(--destructive)',
-  emergency: 'var(--destructive)'
-}
 
 /** The size of a box, read again whenever it changes. */
 function useBox() {
@@ -137,7 +129,7 @@ function useLines({ slots, span: own, options }: GraphProps) {
 
 /**
  * Lines over time on one axis, with the newest at the right. A small tile has the lines alone, and a large one the
- * ends of the axis, the times it runs between and the first line's alarm zones. See "Graphs" in docs/specs/widgets.md.
+ * ends of the axis and the times it runs between. See "Graphs" in docs/specs/widgets.md.
  */
 export function Graph(props: GraphProps) {
   const { span, graphed } = useLines(props)
@@ -198,19 +190,11 @@ function Plot({ graphed, first, hasAxis }: { graphed: Graphed; first?: SlotData;
   // The widest stroke stays inside the box.
   const x = (index: number) => 1 + (index / Math.max(1, count - 1)) * (width - 2)
   const y = (value: number) => 1 + (1 - (value - lower) / (upper - lower)) * (height - 2)
-  const zones = (hasAxis ? (first?.zones ?? []) : []).flatMap((zone) => {
-    const color = ZONE_COLORS[levelOf(zone)]
-    const [from, to] = [Math.max(lower, zone.lower ?? lower), Math.min(upper, zone.upper ?? upper)]
-    return color && to > from ? [{ color, top: y(to), bottom: y(from) }] : []
-  })
   return (
     <span className="flex min-h-0 flex-1 gap-1">
       <span ref={box} data-graph className="relative min-h-0 min-w-0 flex-1 border-b border-border">
         {width > 0 && height > 0 && (
           <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-hidden">
-            {zones.map(({ color, top, bottom }, index) => (
-              <rect key={index} x="0" y={top} width={width} height={bottom - top} fill={color} opacity="0.14" />
-            ))}
             {graphed.lines[0] && (
               <path d={areaOf(graphed.lines[0], x, y, height)} fill="var(--primary)" opacity="0.1" />
             )}

@@ -31,6 +31,12 @@ export default class {
 
   // Naming the tests isn't a run.
   #isRun = !process.argv.includes('--list')
+  #summary
+
+  /** @param {{ summary?: string }} [options] See {@link Log.end}. */
+  constructor({ summary } = {}) {
+    this.#summary = summary
+  }
 
   printsToStdio = () => false
 
@@ -61,5 +67,5 @@ export default class {
     )
   }
 
-  onEnd = ({ status }) => (this.#isRun ? this.#log.end(status, 'Browser tests') : undefined)
+  onEnd = ({ status }) => (this.#isRun ? this.#log.end(status, 'Browser tests', this.#summary) : undefined)
 }

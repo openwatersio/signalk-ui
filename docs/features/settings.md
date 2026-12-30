@@ -1,10 +1,12 @@
 # Settings
 
-Settings is in the menu for everyone. Its first page has the boat, with who is signed in, then what belongs to this person and this device: colors, units, sound and the Home background. Admins also have a search there.
+Settings is in the menu for everyone. Its first page has the boat, with who is signed in, then what belongs to this person and this device: colors, the background, units and sound. Admins also have a search there.
 
-<img src="../screenshots/settings.png" alt="Settings, with a boat called Cerulean, then colors, units and sound" width="800">
+With security enabled, units and the background each offer Default to whoever can choose, which is what an admin chose for the boat, and says what that is.
 
-The "…" menu on every page of Settings has Help and, for admins, the standard admin UI.
+<img src="../screenshots/settings.png" alt="Settings, with a boat called Cerulean, then colors, the background, units and sound" width="800">
+
+The "…" menu on every page of Settings has Help. For admins it also has [Restart Signal K](#restarting) and the standard admin UI.
 
 ## The boat
 
@@ -14,10 +16,15 @@ The boat's row opens its page, where people sign in and out. For admins it also 
 
 | Group | What's in it |
 | --- | --- |
-| **The boat** | Its name, MMSI, size and type, and where each GPS antenna is |
+| **The boat** | Its name, MMSI, size and type, where each GPS antenna is, and the default background |
 | **People and devices** | Users, the displays and apps that have access, and security |
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
-| **Server** | Updates, restarting, network, the server log, data logs, backups and server features |
+| **Server** | Updates, network, the server log, data logs, backups and server features |
+| **Plugins** | Each installed plugin, which opens [its own page](plugins.md#one-page-for-each-plugin) in Plugins |
+
+The plugins are in name order, each with its icon and the same line and marks as on the Plugins page, such as Disabled. An app from the store that has no plugin of its own has nothing to set, and isn't listed. Restart Signal K is the last row of the page.
+
+<img src="../screenshots/settings-plugins.png" alt="The end of the boat’s page, with the installed plugins listed under Server" width="800">
 
 ## Connections
 
@@ -36,6 +43,8 @@ The page of a connection to another Signal K server over WebSocket shows its aut
 ## Finding a setting
 
 Search is at the top of both pages. It looks through every setting, including ones several pages down, and a result goes straight to it. Each result says which page it's on.
+
+It finds the installed plugins and their settings too. A plugin's setting opens the plugin's page at that setting, and says which plugin it belongs to. A plugin is also found by the name Signal K and npm have for it. A setting that shows only when another is set a certain way is found while it shows. Two things about a plugin are found only by the plugin's name: a list that items are added to, such as the destinations of UDP NMEA0183 Sender, and anything on a settings screen that the plugin brings itself. When nothing matches, Search all plugins looks in the store.
 
 <img src="../screenshots/settings-search.png" alt="Searching Settings for "https"" width="800">
 
@@ -61,15 +70,15 @@ Some changes take effect only when Signal K restarts, such as network settings, 
 
 - While a plugin is still being installed, updated or uninstalled, or waits its turn, there is no bar, since a restart would cut it off. The bar comes once all of them are over. Each plugin's own page shows how far it is.
 - When more than four things wait, the bar names three and says how many more there are. The names take two lines at most, and long ones are cut short.
-- With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The boat's page doesn't offer one either.
+- With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. Settings doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
-Restart Signal K is also on the boat's page for admins, under Server, for any other time. The button is disabled while anything is being installed, updated or uninstalled, once the server has said what is. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
+For any other time, admins have Restart Signal K in the "…" menu on every page of Settings, and at the end of the boat's page, where searching Settings leads. It is disabled while anything is being installed, updated or uninstalled, once the server has said what is. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
 
 ## What isn't in Settings
 
 - **What belongs to one value**, such as its name and alarm limits, is on that value's page in [Data](data.md).
-- **What belongs to a plugin** is on the plugin's page in [Plugins](plugins.md).
+- **What belongs to a plugin** is on the plugin's page in [Plugins](plugins.md). Settings lists the plugins and finds their settings, and both lead there.
 - **Requests for access** are answered in [Notifications](notifications.md).
 
 ## What still needs the stock admin UI

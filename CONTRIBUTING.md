@@ -26,25 +26,25 @@ If the server accepts what the specification forbids, add it to [docs/server-iss
 
 ## Layout
 
-| Folder                                       | What's in it                                                                                                    |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [src/styles/theme.css](src/styles/theme.css) | Colors, corners, shadows and type, for light, dark and night                                                    |
-| [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones |
-| [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
-| [src/pages](src/pages)                       | One file for each page                                                                                          |
-| [src/home](src/home)                         | The apps on Home                                                                                                |
-| [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                               |
-| [src/plugins](src/plugins)                   | What a plugin or app is, plus search and categories                                                             |
-| [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
-| [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
-| [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
-| [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
-| [gallery](gallery)                           | A page for working on widgets, with each one drawn in every state. It isn't in the build                        |
-| [plugin](plugin)                             | The Signal K plugin                                                                                             |
-| [demo](demo)                                 | The Cloudflare Worker behind the [demo](#demo)                                                                  |
-| [design](design)                             | The colors and corners the web and native apps share                                                            |
-| [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
-| [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                    |
+| Folder                                       | What's in it                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [src/styles/theme.css](src/styles/theme.css) | Colors, corners, shadows and type, for light, dark and night                                                     |
+| [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones  |
+| [src/app](src/app)                           | The menu, signing in and restarting                                                                              |
+| [src/pages](src/pages)                       | One file for each page                                                                                           |
+| [src/home](src/home)                         | The apps on Home                                                                                                 |
+| [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                                |
+| [src/plugins](src/plugins)                   | What a plugin or app is, plus search and categories                                                              |
+| [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                   |
+| [src/settings](src/settings)                 | The form made from a plugin's settings, and the pages of settings that are [files](docs/specs/settings-forms.md) |
+| [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                       |
+| [src/server](src/server)                     | The only code that talks to Signal K                                                                             |
+| [gallery](gallery)                           | A page for working on widgets, with each one drawn in every state. It isn't in the build                         |
+| [plugin](plugin)                             | The Signal K plugin                                                                                              |
+| [demo](demo)                                 | The Cloudflare Worker behind the [demo](#demo)                                                                   |
+| [design](design)                             | The colors and corners the web and native apps share                                                             |
+| [test/contract](test/contract)               | Test cases the web and native apps share                                                                         |
+| [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                     |
 
 Names, descriptions and categories for well-known plugins come from [src/plugins/starter-set.md](src/plugins/starter-set.md).
 
@@ -125,7 +125,7 @@ The address holds what is shown: `?widget=battery&look=night` is one widget in t
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. On `main`, the iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs-on-main). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
+CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in another. The first builds and tests as the [Signal K plugin registry](https://github.com/SignalK/signalk-plugin-registry) does for a release's score: with no network, nothing under `/home` to write to, and 60 seconds for all the unit tests. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. On `main`, the iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs-on-main). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 

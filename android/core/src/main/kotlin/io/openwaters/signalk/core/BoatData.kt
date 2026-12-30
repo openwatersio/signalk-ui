@@ -40,6 +40,8 @@ data class Reading(
     val isTimedOut: Boolean = false,
     /** For one that timed out, the time of its last reading. Its [timestamp] is when the server gave up on it. */
     val lastTimestamp: String? = null,
+    /** For one that timed out, what it last was, where the server says. */
+    val lastValue: JsonElement? = null,
 )
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -124,7 +126,7 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
                     val isSame = last != null && update.timestamp != null && last.timestamp == update.timestamp && last.value == value.value
                     // A timeout isn't a reading either, so neither counts as hearing from the source.
                     return Reading(
-                        value.value, update.timestamp, if (value.isTimedOut || isSame) last?.heardAt else now, value.isTimedOut, value.lastTimestamp,
+                        value.value, update.timestamp, if (value.isTimedOut || isSame) last?.heardAt else now, value.isTimedOut, value.lastTimestamp, value.lastValue,
                     )
                 }
                 val isInUse = item.source == null || item.source == source || newestWins && !value.isTimedOut
@@ -208,9 +210,15 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
 
         private fun itemFrom(path: String, node: JsonObject): Item {
             val source = node["\$source"].string
-            val reading = Reading(node["value"] ?: JsonNull, node["timestamp"].string, isTimedOut = isTimedOut(node), lastTimestamp = lastTimestamp(node))
+            val reading = Reading(
+                node["value"] ?: JsonNull, node["timestamp"].string, isTimedOut = isTimedOut(node),
+                lastTimestamp = lastTimestamp(node), lastValue = lastValue(node),
+            )
             val values = node["values"].fields.mapValues {
-                Reading(it.value["value"] ?: JsonNull, it.value["timestamp"].string, isTimedOut = isTimedOut(it.value), lastTimestamp = lastTimestamp(it.value))
+                Reading(
+                    it.value["value"] ?: JsonNull, it.value["timestamp"].string, isTimedOut = isTimedOut(it.value),
+                    lastTimestamp = lastTimestamp(it.value), lastValue = lastValue(it.value),
+                )
             }
             return Item(
                 path, reading, source, (node["meta"] as? JsonObject)?.let(::Meta),

@@ -15,6 +15,7 @@ export async function openSettings(page: Page) {
 
 /** Asks to restart Signal K, which a dialog then confirms. */
 export async function askToRestart(page: Page) {
-  await page.goto('./#/settings/server')
-  await page.getByRole('main').getByRole('button', { name: 'Restart', exact: true }).click()
+  await page.goto('./#/settings')
+  await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
 }

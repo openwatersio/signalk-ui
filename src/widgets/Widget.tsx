@@ -74,6 +74,10 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
   const part = bodyOf(item, type, reading)
+  // The end of a device's name says which one it is, as in "Fresh water 2", unless it says what kind it is. A value's
+  // often says what is measured, which "Engine1 RPM" and "Engine2 RPM" share.
+  const noun = type?.device?.noun.toLowerCase()
+  const keepsEnd = !!noun && !(reading.short ?? reading.name).trim().toLowerCase().endsWith(noun)
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div
@@ -83,6 +87,8 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
       style={{ containerType: 'size' }}
       className={cn(
         'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left font-widget font-medium text-card-foreground shadow-card',
+        // With no space around it, it is a part of the page. Over a photo its glass stays, so it can be read.
+        'in-data-[spacing=none]:rounded-none in-data-[spacing=none]:shadow-none in-[html:not([data-photo])_[data-spacing=none]]:bg-transparent',
         // What the server stopped hearing no longer reads as now.
         reading.isStale && 'opacity-55'
       )}
@@ -100,7 +106,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
           <span className="flex flex-none items-start gap-1">
             {/* A name on two lines keeps the mark's room at all times, so a mark never wraps it anew and moves the number. */}
             <span className={cn('min-w-0 flex-1', options.name === 'full' && !isOff(reading.state) && 'mr-5')}>
-              <Name short={reading.short} show={options.name}>
+              <Name short={reading.short} show={options.name} keepsEnd={keepsEnd}>
                 {reading.name}
               </Name>
             </span>
@@ -191,19 +197,24 @@ interface NameProps {
   short?: string
   /** Which to show whatever fits. Left out, it is the longest that fits on one line. */
   show?: 'short' | 'full'
+  /** Whether its last word tells it from others, and stays when it is cut. */
+  keepsEnd?: boolean
 }
 
 /**
  * A widget's name, on one line: the whole name where the tile has room for it, its short name where it doesn't, and
- * cut off only when there is neither. The same widget so reads "Apparent wind speed" two columns wide and "AWS" at
- * one, and no name breaks in the middle.
+ * cut only when there is neither: at the end, or before the last word where that tells it from others and fits. The same
+ * widget so reads "Apparent wind speed" two columns wide and "AWS" at one.
  */
-function Name({ children, short, show }: NameProps) {
-  const { box, wording } = useFitting([children, short ?? children])
+function Name({ children, short, show, keepsEnd }: NameProps) {
+  const { box, wording, cut } = useFitting(
+    show === 'short' ? [short ?? children] : [children, short ?? children],
+    keepsEnd
+  )
   if (show === 'full') return <span className={cn(NAME, 'line-clamp-2')}>{children}</span>
   return (
     <span ref={box} className={cn(NAME, 'block truncate')}>
-      {show === 'short' ? (short ?? children) : wording}
+      {cut ?? wording}
     </span>
   )
 }

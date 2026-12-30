@@ -15,6 +15,8 @@ public struct Delta: Sendable {
         public var isTimedOut: Bool
         /// The time of the last reading before it stopped.
         public var lastTimestamp: String?
+        /// What it was before it stopped, where the server says.
+        public var lastValue: JSON?
     }
 
     public var context: String?
@@ -28,7 +30,9 @@ public struct Delta: Sendable {
                 timestamp: update["timestamp"]?.string,
                 values: (update["values"]?.array ?? []).compactMap { entry in
                     guard let path = entry["path"]?.string else { return nil }
-                    return Value(path: path, value: entry["value"] ?? .null, isTimedOut: isTimedOut(entry), lastTimestamp: lastTimestamp(entry))
+                    return Value(
+                        path: path, value: entry["value"] ?? .null, isTimedOut: isTimedOut(entry), lastTimestamp: lastTimestamp(entry),
+                        lastValue: lastValue(entry))
                 },
                 meta: (update["meta"]?.array ?? []).compactMap { entry in
                     guard let path = entry["path"]?.string, let value = entry["value"]?.object else { return nil }
@@ -49,3 +53,5 @@ public struct Delta: Sendable {
 func isTimedOut(_ node: JSON) -> Bool { node["state"]?["timedOut"]?.bool == true }
 
 func lastTimestamp(_ node: JSON) -> String? { isTimedOut(node) ? node["state"]?["lastValue"]?["timestamp"]?.string : nil }
+
+func lastValue(_ node: JSON) -> JSON? { isTimedOut(node) ? node["state"]?["lastValue"]?["value"] : nil }

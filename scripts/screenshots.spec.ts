@@ -77,10 +77,10 @@ const PAGES = [
     name: 'Electrical',
     icon: 'battery',
     items: [
-      device('battery', 'electrical.batteries.house', '2x1'),
-      device('battery', 'electrical.batteries.starter', '2x1'),
-      device('solar-charger', 'electrical.solar.1', '2x1'),
-      device('charger', 'electrical.chargers.shore', '2x1')
+      { ...device('battery', 'electrical.batteries.house', '2x1'), place: [0, 0, 12, 8] },
+      { ...device('battery', 'electrical.batteries.starter', '2x1'), place: [12, 0, 12, 8] },
+      { ...device('solar-charger', 'electrical.solar.1', '2x1'), place: [0, 8, 12, 8] },
+      { ...device('charger', 'electrical.chargers.shore', '2x1'), place: [12, 8, 12, 8] }
     ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
   },
   {
@@ -112,7 +112,11 @@ const OVER_A_PHOTO = [
 ]
 
 let admin: APIRequestContext
-const save = async (home: object) => expect((await admin.post(HOME, { data: home })).ok()).toBe(true)
+/** With the space a new dashboard has. */
+const save = async ({ pages, ...home }: { pages?: (object | undefined)[]; background?: object }) => {
+  const data = { ...home, ...(pages && { pages: pages.map((page) => ({ spacing: 'tight', ...page })) }) }
+  expect((await admin.post(HOME, { data })).ok()).toBe(true)
+}
 
 test.use({ viewport: TABLET, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: zone() })
 
@@ -216,7 +220,7 @@ test('Home: apps and widgets', async ({ page }) => {
 })
 
 test('Home: a page for the electrics', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 700 })
+  await page.setViewportSize({ width: 1100, height: 740 })
   await open(page, 'dark', './#/?page=electrical')
   await expect(page.getByText('House bank')).toBeVisible()
   await shoot(page, 'home-electrical')
@@ -349,6 +353,13 @@ test('Settings: the boat’s page', async ({ page }) => {
   await shoot(page, 'settings-boat')
 })
 
+test('Settings: the plugins on the boat’s page', async ({ page }) => {
+  await open(page, 'light', './#/settings/server')
+  const heading = page.getByRole('heading', { name: 'Plugins', exact: true })
+  await heading.evaluate((h) => h.scrollIntoView({ block: 'center' }))
+  await shoot(page, 'settings-plugins')
+})
+
 test('Settings: finding one', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 560 })
   await open(page, 'light', './#/settings?q=https')
@@ -460,7 +471,29 @@ test('Notifications: the list', async ({ page }) => {
   }
 })
 
-test('Notifications: a toast', async ({ page }) => {
+test('Notifications: clearing one', async ({ page }) => {
+  const api = '/signalk/v2/api/notifications'
+  await page.setViewportSize({ width: 1100, height: 400 })
+  await page.goto('./')
+  const raised = await page.request.post(api, {
+    data: {
+      state: 'alarm',
+      message: 'Collision danger: Nordic Star, closest in 9 minutes',
+      path: 'navigation.collision'
+    }
+  })
+  const { id } = (await raised.json()) as { id: string }
+  try {
+    expect((await page.request.post(`${api}/${id}/acknowledge`)).ok()).toBe(true)
+    await open(page, 'dark', './#/notifications')
+    await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible()
+    await shoot(page, 'notifications-clear')
+  } finally {
+    await page.request.delete(`${api}/${id}`)
+  }
+})
+
+test('Notifications: an alarm over the page', async ({ page }) => {
   const anchor = (state: string) =>
     report(page, {
       'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }

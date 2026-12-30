@@ -1,0 +1,71 @@
+{
+  "address": "/settings/security",
+  "title": "Security",
+  "load": "/skServer/security/config",
+  "save": {
+    "method": "PUT",
+    "to": "/skServer/security/config",
+    "keep": [""],
+    "drop": ["/immutableConfig", "/devices"]
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "allow_readonly": {
+        "type": "boolean",
+        "title": "Allow anyone to view data",
+        "description": "Without signing in. They can’t change anything.",
+        "x-at": "/allow_readonly"
+      },
+      "expiration": {
+        "type": "string",
+        "title": "Session expiration",
+        "description": "How long people stay signed in. A device’s own expiration is set when its request is approved.",
+        "default": "NEVER",
+        "oneOf": [
+          {
+            "const": "NEVER",
+            "title": "Never expires"
+          },
+          {
+            "const": "1d",
+            "title": "Expires after a day"
+          },
+          {
+            "const": "7d",
+            "title": "Expires after a week"
+          },
+          {
+            "const": "30d",
+            "title": "Expires after 30 days"
+          },
+          {
+            "const": "1y",
+            "title": "Expires after a year"
+          }
+        ],
+        "x-at": "/expiration",
+        "x-other": "Expires after {value}"
+      },
+      "allowNewUserRegistration": {
+        "type": "boolean",
+        "title": "Allow people to request accounts",
+        "description": "Their requests show up in Notifications for an admin to answer.",
+        "x-at": "/allowNewUserRegistration"
+      },
+      "allowDeviceAccessRequests": {
+        "type": "boolean",
+        "title": "Allow devices to request access",
+        "description": "Such as a display or phone app. Requests show up in Notifications.",
+        "x-at": "/allowDeviceAccessRequests"
+      },
+      "allowedCorsOrigins": {
+        "type": "string",
+        "title": "Allowed websites",
+        "description": "Other sites that may use Signal K, separated by commas, such as https://example.com. Takes effect after a restart.",
+        "x-at": "/allowedCorsOrigins",
+        "x-restart": "Security"
+      }
+    }
+  }
+}

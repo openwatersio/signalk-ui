@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,38 +19,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.openwaters.signalk.R
-import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.CellSize
-import io.openwaters.signalk.core.Side
-import io.openwaters.signalk.core.UrgentLevel
-import io.openwaters.signalk.core.WidgetReading
+import io.openwaters.signalk.core.WidgetDrawing
 import io.openwaters.signalk.core.placesOf
 import io.openwaters.signalk.icon
 import io.openwaters.signalk.label
-import io.openwaters.signalk.steady
-import io.openwaters.signalk.warning
 
 /** Places what is on Home in columns, in order. A later thing moves up into a gap it fits, as on the web. */
 @Composable
@@ -73,104 +57,51 @@ fun HomeGrid(sizes: List<CellSize>, columns: Int, rowHeight: Dp, spacing: Dp, mo
     }
 }
 
-/** The typeface of the widgets, which is narrow, so that a number is large in a small tile. It is the web's. */
-private val BARLOW = FontFamily(Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold))
-private val SMALL = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 16.sp)
-
-/** A widget on Home: its name, one number, and a mark when that number is in an alarm zone. */
+/**
+ * A widget on Home: its name with a mark when something in it is in an alarm zone, and its values. A touch opens the first of them.
+ *
+ * @param onSwitch writes on or off to a path, and comes back when that is done. Missing for someone who may only look.
+ */
 @Composable
-fun WidgetTile(reading: WidgetReading, size: CellSize, onValue: (String) -> Unit, modifier: Modifier = Modifier) {
+fun WidgetTile(
+    drawing: WidgetDrawing, size: CellSize, onValue: (String) -> Unit, modifier: Modifier = Modifier, onSwitch: (suspend (String, Boolean) -> Unit)? = null,
+) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val spoken = spokenOf(reading)
     Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        val opens = reading.opens
+        val opens = drawing.opens
+        // A control in it has words of its own, which a screen reader finds inside the tile.
+        val said = listOfNotNull(drawing.title, drawing.note ?: drawing.spoken, drawing.level?.label, drawing.message).filter { it.isNotEmpty() }.joinToString()
+        val words = if (drawing.hasControl) Modifier.semantics { contentDescription = drawing.title } else Modifier.clearAndSetSemantics { contentDescription = said }
         Box(if (opens == null) Modifier else Modifier.clickable(role = Role.Button) { onValue(opens) }) {
             Column(
                 // What the boat stopped hearing no longer reads as now.
-                Modifier.fillMaxSize().padding(10.dp).alpha(if (reading.isStale) 0.55f else 1f).clearAndSetSemantics { contentDescription = spoken },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                words.fillMaxSize().padding(10.dp).alpha(if (drawing.isStale) 0.55f else 1f), verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Name(reading, size.rows, quiet, Modifier.weight(1f))
-                    reading.level?.let { Icon(painterResource(it.icon), contentDescription = null, Modifier.size(16.dp), tint = it.zoneColor) }
+                    Name(drawing, quiet, Modifier.weight(1f))
+                    drawing.level?.let { Icon(painterResource(it.icon), contentDescription = null, Modifier.size(15.dp).requiredSize(18.dp), tint = it.zoneColor) }
                 }
-                val note = reading.note
-                if (note == null) Figure(reading, quiet, Modifier.weight(1f))
-                else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    Text(note, style = SMALL.copy(fontSize = 12.sp, lineHeight = 14.sp), color = quiet, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                    val note = drawing.note
+                    if (note == null) WidgetBody(drawing, size, onSwitch)
+                    else Text(note, style = WidgetFont.words, color = quiet, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
 }
 
-/** The color of a number in an alarm zone, as on the web. The mark says which level it is. */
-private val UrgentLevel.zoneColor: Color
-    @Composable get() = if (this < UrgentLevel.ALARM) MaterialTheme.warning else MaterialTheme.colorScheme.error
-
-private fun spokenOf(reading: WidgetReading): String {
-    val value = reading.note ?: listOfNotNull(
-        reading.word, if (reading.hasValue) BoatData.text(listOf(reading.number)) else "No value", reading.unit.takeIf { reading.hasValue },
-    ).joinToString(" ")
-    val level = reading.level?.label
-    return listOfNotNull(reading.title, value, level, reading.message.takeIf { level != null }, "Not heard lately".takeIf { reading.isStale }).joinToString()
-}
-
-/** The smallest a name gets before it is cut short, as a share of its size. */
-private const val SMALLEST = 0.75f
-
-/** The whole name where it fits on a line, and its short one where it doesn't. A tall tile has room for a second line. */
+/** The whole name where it fits on a line, and its short one where it doesn't. */
 @Composable
-private fun Name(reading: WidgetReading, rows: Int, color: Color, modifier: Modifier) = BoxWithConstraints(modifier) {
+private fun Name(drawing: WidgetDrawing, color: Color, modifier: Modifier) = BoxWithConstraints(modifier.clearAndSetSemantics {}) {
     val measurer = rememberTextMeasurer()
-    fun widthOf(text: String) = measurer.measure(text, SMALL, maxLines = 1, softWrap = false).size.width
-    val short = reading.short ?: reading.title
-    val isWhole = when (reading.called) {
-        WidgetReading.Called.FULL -> true
-        WidgetReading.Called.SHORT -> false
-        null -> widthOf(reading.title) <= constraints.maxWidth
+    val isWhole = when (drawing.called) {
+        WidgetDrawing.Called.FULL -> true
+        WidgetDrawing.Called.SHORT -> false
+        null -> measurer.measure(drawing.title, WidgetFont.words, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
     }
-    val text = if (isWhole) reading.title else short
-    val lines = if (reading.called == WidgetReading.Called.FULL) 2 else rows
-    val scale = if (lines > 1) 1f else (constraints.maxWidth / widthOf(text).coerceAtLeast(1).toFloat()).coerceIn(SMALLEST, 1f)
-    Text(text, style = SMALL.copy(fontSize = SMALL.fontSize * scale), color = color, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    Text(
+        if (isWhole) drawing.title else drawing.short ?: drawing.title, style = WidgetFont.words, color = color,
+        maxLines = if (drawing.called == WidgetDrawing.Called.FULL) 2 else 1, overflow = TextOverflow.Ellipsis,
+    )
 }
-
-private const val DIGIT = 0.57f
-private const val CHEVRON = 0.6f
-/** The icon has empty room around it. */
-private const val CHEVRON_SCALE = 1.5f
-private val WIDTHS = mapOf('.' to 0.25f, ',' to 0.25f, ':' to 0.25f, '-' to 0.38f, '%' to 0.81f, '°' to 0.35f)
-
-/** The number, as large as its tile allows, with its unit under it. */
-@Composable
-private fun Figure(reading: WidgetReading, quiet: Color, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxWidth(), Alignment.Center) {
-    val number = reading.number
-    // As a share of its size. Up to four digits it is sized alike, so a speed passing 10 stays as it was.
-    val across = number.text.map { WIDTHS[it] ?: DIGIT }.sum() + if (number.isSided) 2 * CHEVRON else 0f
-    // The line under the number keeps its room when it is empty, so that numbers sit at one height in a row of tiles.
-    val line = with(LocalDensity.current) { SMALL.lineHeight.toDp() }
-    val size = minOf(maxWidth / maxOf(across, 4 * DIGIT), (maxHeight - line) * 0.9f).coerceAtMost(72.dp).coerceAtLeast(8.dp)
-    val color = reading.level?.zoneColor ?: LocalContentColor.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.height(size), verticalAlignment = Alignment.CenterVertically) {
-            // Both sides keep their room, so the number stays put when it changes sides.
-            if (number.isSided) Chevron(R.drawable.ic_port, number.side == Side.PORT, size, color)
-            // Its size comes from the tile, which has grown with the text already.
-            val text = with(LocalDensity.current) { size.toSp() }
-            Text(
-                // Its digits have no tails, and the room left for those would bring them down onto the unit.
-                number.text, Modifier.offset(y = -size * 0.08f), color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = BARLOW, fontWeight = FontWeight.SemiBold, fontSize = text, lineHeight = text).steady,
-            )
-            if (number.isSided) Chevron(R.drawable.ic_starboard, number.side == Side.STARBOARD, size, color)
-        }
-        Box(Modifier.height(line)) {
-            Text(listOfNotNull(reading.word, reading.unit).joinToString(" "), style = SMALL, color = quiet, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun Chevron(icon: Int, isShown: Boolean, size: Dp, color: Color) =
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(size * CHEVRON).offset(y = -size * 0.08f).scale(CHEVRON_SCALE).alpha(if (isShown) 1f else 0f), tint = color)

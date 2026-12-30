@@ -9,6 +9,7 @@ import {
   type WidgetItem
 } from './model'
 import { nameOf } from '@/plugins/model'
+import { NEW_SPACING, type Spacing } from './spacing'
 
 /** What one person, or the whole boat, has saved about Home. Every part is optional, and unknown parts are kept. */
 export interface Saved {
@@ -22,7 +23,7 @@ export interface Saved {
 }
 
 /**
- * What is behind Home: a photo to suit the conditions, nothing, or one photo by its id. An object, because the server
+ * What is behind every page: a photo to suit the conditions, nothing, or one photo by its id. An object, because the server
  * stores nothing simpler.
  */
 export type Background = { kind: 'auto' | 'none' } | { kind: 'photo'; id: number }
@@ -244,6 +245,7 @@ export function newPage(pages: LayoutPage[], more: Partial<LayoutPage> = {}): La
     // A boat is mostly reached over plain HTTP, where the browser has no randomUUID.
     id: Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
     name: `Dashboard ${number}`,
+    spacing: NEW_SPACING,
     items: [],
     ...more
   }
@@ -279,13 +281,17 @@ export function movePage(pages: LayoutPage[], from: number, to: number): LayoutP
 }
 
 /**
- * A page with its name or icon changed. One changed to nothing goes back to what it had by default, and one that
+ * A page with its name, icon or spacing changed. One changed to nothing goes back to what it had by default, and one that
  * isn't named in the change stays as it was saved, whatever it holds.
  */
-export const changePage = (pages: LayoutPage[], at: number, change: { name?: string; icon?: string }): LayoutPage[] =>
+export const changePage = (
+  pages: LayoutPage[],
+  at: number,
+  change: { name?: string; icon?: string; spacing?: Spacing }
+): LayoutPage[] =>
   onPage(pages, at, (page) => {
     const next = { ...page }
-    for (const key of ['name', 'icon'] as const) {
+    for (const key of ['name', 'icon', 'spacing'] as const) {
       if (!(key in change)) continue
       const value = text(change[key])
       if (value) next[key] = value

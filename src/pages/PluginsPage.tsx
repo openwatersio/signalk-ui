@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CheckForUpdates } from '@/plugins/CheckForUpdates'
-import { ChangeMark, PluginList } from '@/plugins/PluginList'
+import { onOff, PluginList, statusLine } from '@/plugins/PluginList'
 import { hasProblem, type Plugin } from '@/plugins/model'
 import { createSearch } from '@/plugins/search'
 import { usePlugins } from '@/plugins/usePlugins'
@@ -119,19 +119,6 @@ export function PluginsPage() {
       )}
     </Page>
   )
-}
-
-/** What a plugin says about itself matters most when it's a problem. */
-function statusLine(e: Plugin) {
-  const status = e.installed?.status
-  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is disabled</span>
-  if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
-  return e.line
-}
-
-function onOff(e: Plugin) {
-  if (e.change) return <ChangeMark change={e.change} />
-  return e.installed?.state === 'off' && 'Disabled'
 }
 
 function MenuItems() {

@@ -283,14 +283,19 @@ import Testing
 
     @Test(arguments: Case.all("home", "widgets")) func widgets(_ c: Case) {
         let widget = Widget(id: "w", c["item"]!)
-        let reading = BoatData(tree: c["tree"]!).read(widget, definitions: c["definitions"])
-        let hasNumber = reading.note == nil
+        let drawing = BoatData(tree: c["tree"]!).draw(widget, definitions: c["definitions"])
+        // The cases have the number that matters most: the one in the worst zone, or else the first that is reported.
+        let file = WidgetFile.all[widget.kind]
+        let reported = file?.slots.filter { drawing.slots[$0.id] != nil } ?? []
+        let id = (reported.first { drawing.level != nil && drawing.slots[$0.id]?.level == drawing.level } ?? reported.first)?.id
+        let main = id.flatMap { drawing.slots[$0] }
+        let word = id.flatMap { id in file!.fields.first { $0.id == id }?.label ?? (file!.fields.contains { $0.of == id } ? pathName(id) : nil) }
         let actual = object([
-            "size": .string("\(widget.size.columns)x\(widget.size.rows)"), "title": .string(reading.title), "short": JSON(reading.short),
-            "called": JSON(reading.called?.rawValue), "note": JSON(reading.note), "word": JSON(reading.word),
-            "text": hasNumber ? .string(reading.number.text) : nil, "unit": JSON(reading.unit),
-            "side": reading.number.isSided ? JSON(reading.number.side?.rawValue) ?? .null : nil, "state": JSON(reading.level?.rawValue),
-            "message": JSON(reading.message), "isStale": reading.isStale ? true : nil, "opens": JSON(reading.opens)
+            "size": .string("\(widget.size.columns)x\(widget.size.rows)"), "title": .string(drawing.title), "short": JSON(drawing.short),
+            "called": JSON(drawing.called?.rawValue), "note": JSON(drawing.note), "word": JSON(word),
+            "text": JSON(main?.number.text), "unit": JSON(main?.unit),
+            "side": main?.number.isSided == true ? JSON(main?.number.side?.rawValue) ?? .null : nil, "state": JSON(main?.level?.rawValue),
+            "message": JSON(main?.message), "isStale": main?.isStale == true ? true : nil, "opens": JSON(main?.path)
         ])
         #expect(Dictionary(uniqueKeysWithValues: actual.object!.entries.map { ($0.key, $0.value.text) })
             == Dictionary(uniqueKeysWithValues: c.expected.object!.entries.map { ($0.key, $0.value.text) }))

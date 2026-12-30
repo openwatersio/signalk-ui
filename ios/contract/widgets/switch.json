@@ -1,0 +1,26 @@
+{
+  "widgets": 1,
+  "id": "switch",
+  "name": "Switch",
+  "description": "On or off.",
+  "category": "Basics",
+  "sizes": ["1x1", "2x1", "1x2", "2x2"],
+  "defaultSize": "1x1",
+  "fields": [
+    {
+      "id": "value",
+      "show": "switch",
+      "required": true,
+      "suggest": "electrical.switches.*.state"
+    }
+  ],
+  "preview": {
+    "value": {
+      "name": "Anchor light",
+      "value": true,
+      "meta": {
+        "supportsPut": true
+      }
+    }
+  }
+}

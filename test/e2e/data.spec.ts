@@ -62,8 +62,12 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   // Jump sideways to another level first, as you might by scrolling back and picking something else.
   await page.getByRole('link', { name: /^Depth/ }).click()
   await page.getByRole('link', { name: /^Below transducer/ }).click()
+  // Back goes up from the page that shows, and on a busy computer the address changes before the page does.
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\/environment\/depth$/)
+  await expect(value).toHaveCount(0)
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
@@ -312,6 +316,39 @@ test.describe('on a phone', () => {
   })
 })
 
+test('opens at the value when an alarm on another page leads to it', async ({ page }) => {
+  const alarm = 'notifications.electrical.openTest.bank.voltage'
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  const level = page.getByRole('region', { name: 'Bank', exact: true })
+  await page.goto('#/data/electrical/openTest/bank')
+  await report(page, {
+    [alarm]: { state: 'warn', method: ['visual'], message: 'Test bank is low' },
+    'electrical.openTest.bank.voltage': 11
+  })
+  try {
+    // The page has to know the value already. One that arrives later scrolls the columns again.
+    await expect(level.getByRole('link', { name: /^Voltage/ })).toBeVisible()
+    for (const width of [1100, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('#/notifications')
+      await page.locator('main').getByRole('link', { name: 'Test bank is low' }).click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/openTest\/bank\/voltage$/)
+      await expect(level).toBeVisible()
+      // A column's edge can fall within a pixel.
+      await expect(value).toBeInViewport({ ratio: 0.99 })
+    }
+    // A phone shows only the value. Turned on its side, a big one has room for the levels before it too.
+    await page.setViewportSize({ width: 393, height: 851 })
+    await expect(level).toHaveCount(0)
+    await expect(value).toBeInViewport()
+    await page.setViewportSize({ width: 1100, height: 800 })
+    await expect(level).toBeVisible()
+    await expect(value).toBeInViewport({ ratio: 0.99 })
+  } finally {
+    await report(page, { [alarm]: null })
+  }
+})
+
 test('says when nothing reports a path', async ({ page }) => {
   await page.goto('#/data/navigation/nothingHere')
   await expect(page.getByText('Nothing is reporting this')).toBeVisible()
@@ -353,6 +390,8 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(row).toContainText('11')
 
+  // Its bar would cover the page's own once the value is out of sight.
+  await report(page, { 'notifications.environment.inside.pauseTest': { state: 'normal', method: [], message: '' } })
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
   await expect(page.getByRole('link', { name: /^Pause later/ })).toBeVisible()
@@ -361,6 +400,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   // Leaving Data resumes, so nobody comes back to old values.
   await pause(page)
   await page.getByRole('link', { name: 'Settings' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
   await page.goBack()
   await expect(row).toContainText('44')

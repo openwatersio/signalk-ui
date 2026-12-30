@@ -13,8 +13,8 @@ import { BOAT_ADDRESS } from '@/settings/pages'
 export function DataLogsPage() {
   const files = useQuery(queries.dataLogs)
   return (
-    <Page title="Data logs" back={BOAT_ADDRESS}>
-      <ServerSettingsForm form={dataLogs} name="Data log settings" />
+    <Page title={dataLogs.file.title} back={BOAT_ADDRESS}>
+      <ServerSettingsForm form={dataLogs} />
       <Section
         title="Files"
         action={

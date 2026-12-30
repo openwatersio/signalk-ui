@@ -278,6 +278,54 @@ test('changes one that the standard admin UI saved', async ({ page }) => {
   expect(here!.options).toEqual({ ...options, host: 'ipg.local', port: 6500, password: '' })
 })
 
+test('keeps what Save found wrong when the serial ports and canboat answer late', async ({ page }) => {
+  const options = { type: 'maretron-ipg-canboatjs', host: 'ipg', port: '6500', password: 'secret' }
+  await add(page, { id: 'here', enabled: false, logging: false, type: 'NMEA2000', options })
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  const late = {
+    '**/skServer/serialports': { serialports: [{ path: '/dev/ttyUSB7' }] },
+    '**/skServer/hasAnalyzer': true
+  }
+  for (const [address, json] of Object.entries(late))
+    await page.route(address, async (route) => {
+      await held
+      await route.fulfill({ json })
+    })
+  await page.goto('#/settings/connections/here')
+  await page.getByLabel(/^Password/).fill('a"b')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const problem = page.getByText('Signal K can’t use a password with quotation marks or tabs')
+  await expect(problem).toBeVisible()
+
+  const answers = Object.keys(late).map((address) => page.waitForResponse(address))
+  answer()
+  await Promise.all(answers)
+  // Both change what the form offers: the ports it suggests, and the ways of connecting that need canboat.
+  await page.getByRole('combobox', { name: 'Connection method' }).click()
+  await expect(page.getByRole('option', { name: /read by canboat/ }).first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(problem).toBeVisible()
+})
+
+test('shows that a connection opens, after its switch', async ({ page }) => {
+  await add(page, {
+    id: 'here',
+    enabled: false,
+    logging: false,
+    type: 'NMEA0183',
+    options: { type: 'udp', port: '10110' }
+  })
+  await page.goto('#/settings/connections')
+  const row = page.locator('main div:has(> a)').filter({ has: page.getByRole('switch', { name: 'here enabled' }) })
+  const toggle = await row.getByRole('switch', { name: 'here enabled' }).boundingBox()
+  const chevron = await row.locator('.lucide-chevron-right').boundingBox()
+  expect(chevron!.x).toBeGreaterThan(toggle!.x + toggle!.width)
+  // The chevron is part of what opens the page.
+  await page.mouse.click(chevron!.x + chevron!.width / 2, chevron!.y + chevron!.height / 2)
+  await expect(page).toHaveURL(/#\/settings\/connections\/here$/)
+})
+
 /* The bus as each kind of gateway sends it: the rate of turn, from a device at address 14. */
 const GATEWAYS: Record<string, { kind: string; send: (socket: Socket) => void }> = {
   maretron: {

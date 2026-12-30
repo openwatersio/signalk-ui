@@ -36,7 +36,7 @@ The server turns a value's limits (`meta.zones`) into notifications itself, for 
 - **Acknowledge** empties the method, or leaves `visual` for an emergency. The state stays.
 - A rise in severity resets both.
 - **There is no reliable "raised at".** An alert carries the time of its source's last update. A limit reports once, when the value changes level, so its time is when it got there. A source that repeats its alert refreshes the time on every repeat. Silence and acknowledge set the time to now. A `createdAt` is added only to alerts raised through the API that ask for one, and to emergencies raised through it (`src/api/notifications/alarm.ts`, `notificationManager.ts` and `src/zones.ts` at 2.38.0).
-- Only notifications raised through the API can be cleared.
+- Only notifications raised through the API can be cleared, and `status.canClear` says which. Clearing one sets its state to normal. Both are in every server since 2.21.0.
 - Ids are made at startup and held in memory. A restart changes them and forgets every silence and acknowledge.
 - An alert is identified by context, path and source, so two sources reporting the same thing give two alerts.
 - Writes need a user who can write. Someone signed out, or read-only, can't silence anything ([#2528](https://github.com/SignalK/signalk-server/issues/2528)). On a display that isn't signed in, a man-overboard siren can't be stopped ([freeboard-sk#1291](https://github.com/SignalK/freeboard-sk/issues/1291)).

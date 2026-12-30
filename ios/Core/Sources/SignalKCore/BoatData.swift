@@ -40,6 +40,8 @@ public struct Reading: Sendable, Equatable {
     public var isTimedOut = false
     /// For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it.
     public var lastTimestamp: String?
+    /// For one that timed out, what it last was, where the server says.
+    public var lastValue: JSON?
 
     /// When it was last heard from, in milliseconds: when it arrived here, or else the time of its last reading.
     public var lastHeard: Double? {
@@ -146,10 +148,11 @@ public struct BoatData: Sendable {
                 for (source, reading) in fields["values"]?.object?.entries ?? [] {
                     item.values[source] = Reading(
                         value: reading["value"] ?? .null, timestamp: reading["timestamp"]?.string, isTimedOut: isTimedOut(reading),
-                        lastTimestamp: lastTimestamp(reading))
+                        lastTimestamp: lastTimestamp(reading), lastValue: lastValue(reading))
                 }
                 item.reading.isTimedOut = isTimedOut(node)
                 item.reading.lastTimestamp = lastTimestamp(node)
+                item.reading.lastValue = lastValue(node)
                 if let source = item.source, item.values[source] == nil { item.values[source] = item.reading }
                 items.append(item)
             } else if key != "meta" {
@@ -190,7 +193,7 @@ public struct BoatData: Sendable {
                     let isSame = update.timestamp != nil && last?.timestamp == update.timestamp && last?.value == value.value
                     return Reading(
                         value: value.value, timestamp: update.timestamp, heardAt: value.isTimedOut || isSame ? last?.heardAt : now,
-                        isTimedOut: value.isTimedOut, lastTimestamp: value.lastTimestamp)
+                        isTimedOut: value.isTimedOut, lastTimestamp: value.lastTimestamp, lastValue: value.lastValue)
                 }
                 let isInUse = item.source == nil || item.source == update.source || newestWins && !value.isTimedOut
                 if isInUse {

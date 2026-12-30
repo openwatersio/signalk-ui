@@ -1,11 +1,12 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
-import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
+import { timeouts, timeoutsSchema } from './data'
 import { startingConfiguration } from './defaults'
 import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
@@ -134,6 +135,90 @@ it('says what is wrong next to the setting, and does not save', async () => {
   await user.click(save())
   expect(onSave).not.toHaveBeenCalled()
   expect(screen.getByRole('alert').textContent).toBe('Required')
+})
+
+it('still says what is wrong when choices arrive after saving, and leaves the cursor alone', async () => {
+  const short: RJSFSchema = {
+    ...schema,
+    properties: { ...schema.properties, name: { type: 'string', title: 'Name', maxLength: 3 } }
+  }
+  const late: RJSFSchema = {
+    ...short,
+    properties: { ...short.properties, port: { type: 'string', title: 'Port', examples: ['/dev/ttyUSB7'] } }
+  }
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(short)
+    arrive = () => setCurrent(late)
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ name: 'Bow' }}
+        isSaving={false}
+        isFirstTime={false}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/^Name/), 'sprit')
+  await user.click(save())
+  const problem = screen.getByRole('alert').textContent
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Name/))
+  await user.click(screen.getByLabelText('Radius'))
+  act(() => arrive())
+  expect(screen.getByLabelText('Port')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe(problem)
+  expect(document.activeElement).toBe(screen.getByLabelText('Radius'))
+
+  // The next Save goes to what is wrong again.
+  await user.click(save())
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Name/))
+})
+
+it('marks nothing more when choices arrive, and nothing that was put right', async () => {
+  const strict: RJSFSchema = {
+    properties: {
+      name: { type: 'string', title: 'Name', maxLength: 3 },
+      note: { type: 'string', title: 'Note', maxLength: 3 },
+      port: { type: 'string', title: 'Port', enum: ['a'] }
+    }
+  }
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(strict)
+    arrive = () =>
+      setCurrent(({ properties }) => {
+        const choices = [...(properties!.port as RJSFSchema).enum!, 'b']
+        return { properties: { ...properties, port: { type: 'string', title: 'Port', enum: choices } } }
+      })
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ name: 'Bowsprit', note: 'Wet', port: 'b' }}
+        isSaving={false}
+        isFirstTime={true}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
+  // The name is too long, and the port is not a choice yet.
+  expect(screen.getAllByRole('alert')).toHaveLength(2)
+  await user.type(screen.getByLabelText('Note'), 'ter')
+  act(() => arrive())
+  // The port is a choice now, and nobody has saved the note.
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getByLabelText(/^Name/).getAttribute('aria-invalid')).toBe('true')
+
+  // A name that is being changed isn't marked until it is saved again.
+  await user.type(screen.getByLabelText(/^Name/), 's')
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => arrive())
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it('adds, names and removes items of a list', async () => {
@@ -282,10 +367,10 @@ it('doesn’t name an item after a password', async () => {
 })
 
 it('leaves the default timeout to Signal K when it has none set', async () => {
-  const { onSave, user } = show(timeoutsSchema, timeoutsToForm({ options: {} }))
+  const { onSave, user } = show(timeoutsSchema, timeouts.toForm({ options: {} }))
   await user.click(screen.getByRole('switch', { name: /Clear values/ }))
   await user.click(save())
-  const { staleness } = timeoutsToServer(onSave.mock.lastCall![0])
+  const { staleness } = timeouts.toServer(onSave.mock.lastCall![0], { options: {} })
   expect(staleness).toMatchObject({ enforceDataTimeouts: true })
   expect(staleness?.defaultTimeout).toBeUndefined()
 })
@@ -381,6 +466,38 @@ it('opens nothing else when an item is removed after a mistake', async () => {
   await user.click(screen.getByRole('button', { name: 'Remove Bow' }))
   expect(screen.getByRole('button', { name: 'Inner', expanded: false })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Mast', expanded: false })).toBeTruthy()
+})
+
+it('leaves a group closed that someone closed, when choices arrive after a mistake', async () => {
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(nestedSchema)
+    arrive = () =>
+      setCurrent({
+        ...nestedSchema,
+        properties: { ...nestedSchema.properties, port: { type: 'string', title: 'Port' } }
+      })
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ hosts: [nested('Bow')] }}
+        isSaving={false}
+        isFirstTime={true}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
+  expect(screen.getByRole('button', { name: 'Bow', expanded: true })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  act(() => arrive())
+  expect(screen.getByLabelText('Port')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Bow', expanded: false })).toBeTruthy()
+  // It is still wrong, so opening it shows where.
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  expect(screen.getByRole('button', { name: 'Inner', expanded: true })).toBeTruthy()
 })
 
 it('keeps showing where a mistake is while something else is edited', async () => {
@@ -583,4 +700,63 @@ it('waits for the mouse to come up before the page gets longer', async () => {
   expect(screen.queryByRole('alert')).toBeNull()
   await user.pointer({ keys: '[/MouseLeft]' })
   expect((await screen.findByRole('alert')).textContent).toBe('Required')
+})
+
+// The schemas below are parts of real plugins' schemas, from the fixtures in test/plugin-schemas.
+
+it('names a menu’s choices as the plugin does in enumNames', async () => {
+  // signalk-cloud
+  const dataToSend = {
+    type: 'string',
+    title: 'Data To Send',
+    enum: ['nav', 'nav+environment', 'all'],
+    enumNames: ['Navigation related data only', 'Navigation data and Environmental data', 'All Data'],
+    default: 'nav+environment'
+  }
+  const { onSave, user } = show({ properties: { dataToSend } } as RJSFSchema, { dataToSend: 'nav' })
+  const menu = screen.getByRole('combobox', { name: 'Data To Send' })
+  expect(menu.textContent).toContain('Navigation related data only')
+  await user.click(menu)
+  await user.click(await screen.findByRole('option', { name: 'All Data' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ dataToSend: 'all' })
+})
+
+it('names the choices to tick as the plugin does in enumNames', async () => {
+  // signalk-stowage-mgmt
+  const detailPageSections = {
+    type: 'array',
+    title: 'Item detail page sections',
+    uniqueItems: true,
+    items: { type: 'string', enum: ['placements', 'floorplan'], enumNames: ['Placements', 'Floorplan'] }
+  }
+  const { onSave, user } = show({ properties: { detailPageSections } } as RJSFSchema, { detailPageSections: [] })
+  await user.click(screen.getByRole('checkbox', { name: 'Floorplan' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ detailPageSections: ['floorplan'] })
+})
+
+it('keeps each name with its value when the uiSchema puts the choices in another order', async () => {
+  const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
+  const { onSave, user } = show(
+    { properties: { dataToSend } } as RJSFSchema,
+    { dataToSend: 'all' },
+    { uiSchema: { dataToSend: { 'ui:enumOrder': ['all', 'nav'] } } }
+  )
+  await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
+  await user.click(await screen.findByRole('option', { name: 'Navigation only' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ dataToSend: 'nav' })
+})
+
+it('uses the names in the uiSchema over those in the schema', async () => {
+  const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
+  const { user } = show(
+    { properties: { dataToSend } } as RJSFSchema,
+    { dataToSend: 'all' },
+    { uiSchema: { dataToSend: { 'ui:enumNames': ['nav', 'Everything'] } } }
+  )
+  await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
+  expect(await screen.findByRole('option', { name: 'nav' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Everything' })).toBeTruthy()
 })

@@ -521,7 +521,10 @@ test('finds a setting from the Settings page, and goes to it', async ({ page }) 
   await expect(page.getByRole('switch', { name: 'Playground' })).not.toBeInViewport()
   await page.getByRole('button', { name: 'Back' }).click()
   await search.fill('submarine pizza')
-  await expect(page.getByRole('link', { name: 'Search plugins' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Search all plugins' })).toHaveAttribute(
+    'href',
+    '#/plugins/add?q=submarine%20pizza'
+  )
   await search.fill('units')
   await page.getByRole('link', { name: /^Preferred units/ }).click()
   await expect(page.getByRole('combobox', { name: 'Preferred units' })).toBeInViewport()
@@ -534,6 +537,70 @@ test('finds a setting from the Settings page, and goes to it', async ({ page }) 
   await expect(page.getByRole('link', { name: /^MMSI\s*Boat/ })).toBeVisible()
   await search.press('Enter')
   await expect(page.getByLabel('MMSI')).toBeInViewport()
+})
+
+test('lists the plugins last on the boat’s page, over Restart, and each opens its own page', async ({ page }) => {
+  await page.goto('#/settings/server')
+  const group = page.locator('section', { has: page.getByRole('heading', { name: 'Plugins', exact: true }) })
+  const row = group.getByRole('link', { name: /^Course Provider/ })
+  await expect(row).toHaveAttribute('href', '#/plugins/%40signalk%2Fcourse-provider')
+  // One that isn't enabled says so, as it does in Plugins.
+  await expect(group.getByRole('link', { name: /^Set System Time/ })).toContainText('Disabled')
+  const main = page.locator('main')
+  const order = await main.evaluate((el) => (el as HTMLElement).innerText)
+  expect(order.indexOf('Server features')).toBeLessThan(order.indexOf('Course Provider'))
+  expect(order.lastIndexOf('Restart Signal K')).toBeGreaterThan(order.indexOf('Set System Time'))
+  await row.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(row).toBeVisible()
+})
+
+test('finds a plugin’s setting, and goes to it on the plugin’s page', async ({ page }) => {
+  await page.goto('#/settings/server')
+  const search = page.getByLabel('Search settings')
+  await search.fill('enable sound')
+  await page.getByRole('link', { name: /^Enable sound\s*Course Provider · Notifications/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Enable sound' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('Enable sound')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(search).toHaveValue('enable sound')
+  // By its name, and by what the server calls it.
+  await search.fill('course provider')
+  await expect(page.getByRole('link', { name: /^Course Provider/ })).toHaveCount(1)
+  await search.fill('course data provider built-in')
+  await search.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+})
+
+test('says when it couldn’t search the plugins’ settings', async ({ page }) => {
+  await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 500, body: 'No' }))
+  await page.goto('#/settings/server?q=enable%20sound')
+  await expect(page.getByText('Couldn’t search every setting')).toBeVisible()
+  await page.unroute('**/skServer/plugins')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('link', { name: /^Enable sound/ })).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
+})
+
+test('searches without the plugins while they are disabled as a server feature', async ({ page }) => {
+  await page.route('**/skServer/settings', async (route) => {
+    const response = await route.fetch()
+    const settings = await response.json()
+    await route.fulfill({ response, json: { ...settings, interfaces: { ...settings.interfaces, plugins: false } } })
+  })
+  // The plugins it listed before they were disabled are still kept, and aren't shown.
+  await page.goto('#/plugins')
+  await expect(page.getByRole('link', { name: /^Course Provider/ })).toBeVisible()
+  await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 404, body: 'Not found' }))
+  // Without loading the page again, which would forget them.
+  await page.evaluate(() => (location.hash = '#/settings/server?q=submarine%20pizza'))
+  await expect(page.getByText('No settings match “submarine pizza”')).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
+  await page.getByLabel('Search settings').fill('')
+  await expect(page.getByRole('link', { name: /^Server features/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toHaveCount(0)
 })
 
 test('says when it couldn’t search every setting', async ({ page }) => {
@@ -628,7 +695,14 @@ test('puts sources in order', async ({ page }) => {
 
 test('asks before leaving an unsaved source priority', async ({ page }) => {
   await page.goto('#/settings/priority')
+  // The phone apps ask by themselves. This tells the iPhone app when, and Android's asks as a browser does.
+  const marked = page.locator('html[data-unsaved]')
+  await expect(page.getByLabel('Delay (seconds)')).toBeVisible()
+  await expect(marked).toHaveCount(0)
   await page.getByLabel('Delay (seconds)').fill('30')
+  await expect(marked).toHaveCount(1)
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  expect(await asks()).toBe(true)
   await page.getByRole('button', { name: 'Back' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
@@ -636,6 +710,24 @@ test('asks before leaving an unsaved source priority', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click()
   await dialog.getByRole('button', { name: 'Leave' }).click()
   await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(marked).toHaveCount(0)
+  expect(await asks()).toBe(false)
+})
+
+test('asks once before a browser’s Back leaves an unsaved source priority', async ({ page }) => {
+  await page.goto('#/settings/server')
+  await page.getByRole('link', { name: /^Source priority/ }).click()
+  const delay = page.getByLabel('Delay (seconds)')
+  await delay.fill('30')
+  await page.goBack()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(delay).toHaveValue('30')
+  await page.goBack()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(dialog).toHaveCount(0)
 })
 
 test('saves data timeouts', async ({ page }) => {
@@ -786,7 +878,9 @@ test('leaves History out on a Signal K too old to say what keeps it', async ({ p
   await expect(page.getByText('Needs a newer Signal K')).toBeVisible()
 })
 
-test('has Help and the standard admin UI in the menu of every page, after the page’s own', async ({ page }) => {
+test('has Restart, Help and the standard admin UI in the menu of every page, after the page’s own', async ({
+  page
+}) => {
   for (const [address, own] of [
     ['', []],
     ['/server', []],
@@ -798,8 +892,35 @@ test('has Help and the standard admin UI in the menu of every page, after the pa
     await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
     await page.goto(`#/settings${address}`)
     await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
-    await expect(page.getByRole('menuitem')).toHaveText([...own, 'Help', 'Standard admin UI'])
-    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length)
+    await expect(page.getByRole('menuitem')).toHaveText([...own, 'Restart Signal K', 'Help', 'Standard admin UI'])
+    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length ? 2 : 1)
     await page.keyboard.press('Escape')
   }
+})
+
+test('leaves the menu, the way back and Help to a phone app that shows a page of it', async ({ page }) => {
+  // The apps mark the page once there is one to mark, and this can run before that.
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.goto('#/settings/users')
+  await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+
+  // Further in, the app's own way back would leave all of it.
+  await page.getByRole('link', { name: 'Add user' }).click()
+  await expect(page.getByRole('heading', { name: 'Add user', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+
+  // What only this page can do stays with it.
+  await page.goto('#/settings/server-log')
+  await page.reload()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clear the log'])
 })
