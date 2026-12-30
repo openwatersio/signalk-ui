@@ -17,15 +17,15 @@ The server and each plugin are checked against their pinned hash before they are
 
 What a row can say:
 
-| Result          | What it means                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| fine            | Every set of settings opened, and the filled-in and older ones were saved with nothing dropped or altered. A new plugin's settings may be refused where the schema requires something that has no default, and the row says so |
-| wrong           | The form did something it shouldn't, named in the row                                                                                                                                                                          |
-| checked in part | Nothing was wrong, but the form refused the filled-in or the older settings, so what saving does to them wasn't seen. The made-up settings can be ones the schema rejects                                                      |
-| not checked     | The plugin failed to give its schema, no settings could be made up for it, or a set didn't run to its end                                                                                                                      |
-| no settings     | The plugin describes none                                                                                                                                                                                                      |
-| not loaded      | The server didn't list the plugin, or loaded another version of it. A plugin that needs its install scripts looks like this                                                                                                    |
-| not installed   | npm couldn't install it, or offers another hash than the pinned one                                                                                                                                                            |
+| Result          | What it means                                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| fine            | Every set of settings opened, and the filled-in and older ones were saved with nothing dropped or altered. A new plugin's settings may be refused where its defaults aren't enough to save, and the row says so |
+| wrong           | The form did something it shouldn't, named in the row                                                                                                                                                           |
+| checked in part | Nothing was wrong, but the form refused the filled-in or the older settings, so what saving does to them wasn't seen. The made-up settings can be ones the schema rejects                                       |
+| not checked     | The plugin failed to give its schema, no settings could be made up for it, or a set didn't run to its end                                                                                                       |
+| no settings     | The plugin describes none                                                                                                                                                                                       |
+| not loaded      | The server didn't list the plugin, or loaded another version of it. A plugin that needs its install scripts looks like this                                                                                     |
+| not installed   | npm couldn't install it, or offers another hash than the pinned one                                                                                                                                             |
 
 The report sees less than a person would. It looks for titles and a chosen item's name only at the top of a form, it opens no menu, and its made-up settings fill in no setting that only an `if`/`then` describes.
 

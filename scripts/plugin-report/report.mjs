@@ -23,8 +23,8 @@ function faults(result) {
   if (result.unsavedOnOpen) found.push('opens with something to save')
   if (result.removed?.length) found.push(`saving drops ${result.removed.join(', ')}`)
   if (result.changed?.length) found.push(`saving alters ${result.changed.join(', ')}`)
-  // Nothing stored is what a new plugin has, and it is a fault to refuse it where the schema asks for nothing.
-  if (result.refused && result.valid && NEW.includes(result.stored))
+  // Nothing stored is what a new plugin has. The app says whether its defaults are ready to save, and the form has to agree.
+  if (result.refused && result.isReady && NEW.includes(result.stored))
     found.push(`refuses a new plugin's settings: ${result.refused.join('; ')}`)
   // Saving did nothing and said nothing.
   if (result.refused && !result.refused.length) found.push('not saved, with no reason shown')

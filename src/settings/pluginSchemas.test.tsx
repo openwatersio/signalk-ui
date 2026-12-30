@@ -5,6 +5,7 @@ import type { RJSFSchema, UiSchema } from '@rjsf/utils'
 import { Component, type ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, expect, it, vi } from 'vitest'
+import { startingConfiguration } from './defaults'
 import SettingsForm from './SettingsForm'
 
 /*
@@ -153,7 +154,10 @@ it.each(cases)('%s', async (_, fixture, stored) => {
   )
   render(<RouterProvider router={createMemoryRouter([{ path: '/', element: form }])} />)
   await act(async () => {})
-  const result: Record<string, unknown> = { package: fixture.package, stored: stored.name, valid: stored.valid }
+  const result: Record<string, unknown> = { package: fixture.package, stored: stored.name }
+  // Whether the app itself takes a new plugin's settings as ready to save, which is what turning it on asks.
+  if (stored.configuration === undefined || JSON.stringify(stored.configuration) === '{}')
+    result.isReady = startingConfiguration(fixture.schema).isComplete
   results.push(result)
   const element = document.getElementById('settings')
   if (thrown || !element) {

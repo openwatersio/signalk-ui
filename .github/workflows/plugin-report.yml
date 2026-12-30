@@ -8,11 +8,13 @@ on:
       - scripts/plugin-report/**
       - src/settings/**
       - src/components/**
+      - src/lib/**
       - src/test/**
       - test/plugin-schemas/**
       - package.json
       - package-lock.json
       - vite.config.ts
+      - tsconfig*.json
       - mise.toml
       - .github/workflows/plugin-report.yml
 
