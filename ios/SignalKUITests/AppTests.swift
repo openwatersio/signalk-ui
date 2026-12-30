@@ -598,6 +598,31 @@ final class AppTests: XCTestCase {
         app.navigationBars["Data timeouts"].buttons["Save"].tap()
         see(says("Must be <= 86400"))
         picture("5 Too long")
+        app.navigationBars["Data timeouts"].buttons["Cancel"].tap()
+        see(app.buttons["Leave"]).tap()
+
+        see(says("Network")).tap()
+        see(app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Network discovery")).firstMatch)
+        picture("6 Network", after: 1)
+        goBack()
+        see(says("Server features")).tap()
+        see(app.switches["Data over HTTP"].firstMatch)
+        // The app reaches the boat over it.
+        XCTAssertFalse(app.switches["Live data over WebSocket"].exists)
+        picture("7 Server features", after: 1)
+        // Nothing is saved.
+        for name in ["Download data logs", "Unit preferences"] {
+            app.swipeUp()
+            // The knob, since the middle of a wide row doesn't flip it.
+            see(app.switches[name].firstMatch).coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        app.navigationBars["Server features"].buttons["Save"].tap()
+        see(says("Disable 2 features?"))
+        see(says("Download data logs: Data logs can’t be listed or downloaded."))
+        picture("8 Disabling")
+        app.buttons["Cancel"].firstMatch.tap()
+        let kept = try await admin("GET", "/skServer/settings") as? [String: Any]
+        XCTAssertEqual((kept?["interfaces"] as? [String: Any])?["logfiles"] as? Bool, true)
 
         guard isForPictures else { return }
         for look in ["dark", "night"] {
@@ -610,6 +635,14 @@ final class AppTests: XCTestCase {
             see(says("Data timeouts")).tap()
             see(app.textFields["Timeout (seconds)"])
             picture("7 Data timeouts, \(look)", after: 1)
+            goBack()
+            see(says("Network")).tap()
+            see(app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Network discovery")).firstMatch)
+            picture("9 Network, \(look)", after: 1)
+            goBack()
+            see(says("Server features")).tap()
+            see(app.switches["Data over HTTP"].firstMatch)
+            picture("9 Server features, \(look)", after: 1)
         }
     }
 

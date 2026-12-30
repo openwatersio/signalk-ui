@@ -47,7 +47,9 @@ These rules look different on each platform and mean the same, so nothing has to
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
 | Leaving a form with changes asks first | Cancel takes the place of Back while there are changes, and asks | Close and Back both ask |
-| A sentence above a form says when its changes take effect | Left out. Notifications has the restart that the save waits for | The same |
+| A sentence above a form says when its changes take effect, or what disabling a feature can stop | Left out. Notifications has the restart that the save waits for, and the question before a save says what is lost | The same |
+| Disabling Plugins or Web apps says how to get the web's interface back | Left out. The app still opens without them, and can enable them again | The same |
+| Live data over WebSocket can be disabled, and the web UI finds its way back | Not listed in Server features. The app can't reach a boat without it | The same |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |

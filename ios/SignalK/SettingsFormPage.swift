@@ -8,7 +8,7 @@ struct SettingsFormPage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     /// The pages the app draws itself. The rest of the boat's settings open in the web UI.
-    static let names = ["boat", "timeouts"]
+    static let names = ["boat", "timeouts", "network", "features"]
 
     /// The name of the file for a page of the web UI, where the app draws it.
     static func name(at address: String) -> String? { names.first { SettingsFile.all[$0]?.address == address } }
@@ -63,7 +63,7 @@ struct SettingsFormPage: View {
         .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
         .confirm(
             question?.title ?? "", isPresented: Binding { question != nil } set: { if !$0 { question = nil } },
-            action: question?.action ?? ""
+            message: question?.message ?? "", action: question?.action ?? ""
         ) { send() }
         .notice("Couldn’t save", isPresented: Binding { saveProblem != nil } set: { if !$0 { saveProblem = nil } }, message: saveProblem ?? "")
         // Coming back from another tab shows the page again, with what someone had entered.
@@ -75,7 +75,7 @@ struct SettingsFormPage: View {
     private func load() async {
         loadProblem = nil
         do {
-            let answer = try await session.load(file)
+            let answer = file.forApp(try await session.load(file))
             let form = SchemaForm(file, for: answer)
             let start = form.filled(file.values(from: answer))
             loaded = (answer, form, start)

@@ -453,7 +453,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     /// Saving a page nobody changed sends back what the server had, so a second save changes nothing.
-    @Test(arguments: ["boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
+    @Test(arguments: ["boat", "timeouts", "network", "features"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
         let file = try #require(SettingsFile.all[name])
         let session = try await adminSession()
         defer { session.stop() }

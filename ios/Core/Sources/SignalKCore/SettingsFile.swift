@@ -13,6 +13,14 @@ public struct SettingsFile: Sendable, Equatable {
         (try? JSON.parse(text)).map(SettingsFile.init)
     }
 
+    /// What an app can't change without losing the boat, by page. It reaches a boat over the WebSocket.
+    static let kept = ["/settings/features": [["interfaces", "ws"]]]
+
+    /// The server's answer without what an app leaves alone, so the page neither shows nor sends it.
+    public func forApp(_ answer: JSON) -> JSON {
+        (Self.kept[address] ?? []).reduce(answer) { $0.writing(nil, at: $1) }
+    }
+
     public var address: String { json["address"]?.string ?? "" }
     public var title: String { json["title"]?.string ?? "" }
     /// Where the server's answer comes from.
@@ -32,6 +40,8 @@ public struct SettingsFile: Sendable, Equatable {
     /// The question before saving, in the file's words.
     public struct Question: Sendable, Equatable {
         public let title: String
+        /// What saving would lose. Each is named when there are several.
+        public let message: String
         public let action: String
     }
 }
@@ -307,7 +317,8 @@ extension SettingsFile {
             losses.count == 1
             ? confirm["one"]?.string?.replacingOccurrences(of: "{title}", with: first.title)
             : confirm["many"]?.string?.replacingOccurrences(of: "{count}", with: String(losses.count))
-        return title.map { Question(title: $0, action: action) }
+        let message = losses.map { losses.count > 1 ? "\($0.title): \($0.loss)" : $0.loss }.joined(separator: "\n\n")
+        return title.map { Question(title: $0, message: message, action: action) }
     }
 }
 

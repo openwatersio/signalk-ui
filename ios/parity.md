@@ -21,7 +21,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | Address | Page | State |
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The other pages open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. The app draws Boat, Data timeouts, Network and Server features itself, also on a boat without the web UI. The other pages open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first |
 | `settings/antennas` | Antennas | Behind |
 | `settings/background` | Home background | Behind |
@@ -32,8 +32,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/devices` | Devices | Behind |
 | `settings/devices/:id` | One device | Behind |
 | `settings/security` | Security | Behind |
-| `settings/network` | Network | Behind |
-| `settings/features` | Features | Behind |
+| `settings/network` | Network | Done. Drawn from the same file as the web's page |
+| `settings/features` | Features | Done. Drawn from the same file as the web's page. Live data over WebSocket isn't listed, because the app can't reach a boat without it. The question before disabling leaves out the web's sentence about getting its own interface back, and the sentence above the form is left out |
 | `settings/server-log` | Server log | Behind |
 | `settings/server-log/detail` | Debugging | Behind |
 | `settings/data-logs` | Data logs | Behind |

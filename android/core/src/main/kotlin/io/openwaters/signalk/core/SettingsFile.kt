@@ -28,8 +28,12 @@ class SettingsFile(val json: JsonElement) {
     /** What is lost when a setting is turned off. */
     data class Loss(val title: String, val loss: String)
 
-    /** The question before saving, in the file's words. */
-    data class Question(val title: String, val action: String)
+    /**
+     * The question before saving, in the file's words.
+     *
+     * @param message what saving would lose, each with its setting's title when there are several.
+     */
+    data class Question(val title: String, val message: String, val action: String)
 
     /**
      * The form for one server's answer: without the settings that don't show for it, and with the ones the answer brings.
@@ -149,10 +153,17 @@ class SettingsFile(val json: JsonElement) {
         val title =
             if (losses.size == 1) confirm["one"].string?.replace("{title}", first.title)
             else confirm["many"].string?.replace("{count}", losses.size.toString())
-        return Question(title ?: return null, confirm["action"].string ?: return null)
+        val message = if (losses.size == 1) first.loss else losses.joinToString("\n\n") { "${it.title}: ${it.loss}" }
+        return Question(title ?: return null, message, confirm["action"].string ?: return null)
     }
 
+    /** The server's answer without what an app leaves alone, so the page neither shows nor sends it. */
+    fun forApp(answer: JsonObject): JsonObject = KEPT[address].orEmpty().fold(answer) { left, path -> left.writing(null, path) }
+
     companion object {
+        /** What an app can't change without losing the boat, by page. It reaches a boat over the WebSocket. */
+        private val KEPT = mapOf("/settings/features" to listOf(listOf("interfaces", "ws")))
+
         /** The pages of settings that are files, by name, such as "boat". */
         val all: Map<String, SettingsFile> = settingsFiles.mapValues { SettingsFile(Json.parseToJsonElement(it.value)) }
     }
