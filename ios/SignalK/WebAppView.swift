@@ -302,6 +302,8 @@ final class WebAppPage: NSObject {
             // A form that failed says so until someone has read it.
             // What isn't saved stays, and saving it has the sign-in again.
             if isDue || failure != nil, hasArrived || !isForForm, !isUnsaved { reload() }
+            // A save that failed meanwhile leaves changes behind, and nothing is on its way then.
+            else if isUnsaved { isLoading = false }
             return
         }
         if view == nil {

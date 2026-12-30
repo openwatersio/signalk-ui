@@ -791,13 +791,15 @@ final class AppTests: XCTestCase {
         delay.tap()
         delay.typeText("3")
         see(app.webViews.staticTexts["Changed"])
+        let hasFocus = { delay.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        XCTAssertTrue(hasFocus(), "It takes no typing yet, so this shows nothing")
         way.isOpen = false
         // The app has to notice first.
         try await Task.sleep(for: .seconds(8))
         reload()
         see(app.alerts.buttons["Leave"]).tap()
         try await Task.sleep(for: .seconds(2))
-        XCTAssertFalse(app.keyboards.firstMatch.exists, "It still takes what someone types")
+        XCTAssertFalse(delay.exists && hasFocus(), "It still takes what someone types")
         way.isOpen = true
         see(app.webViews.staticTexts["As saved"])
         delay.tap()
