@@ -78,6 +78,10 @@ class AnsweringTest {
     @Volatile private var dismissed = "{}"
     @Volatile private var dismissing = 200
     @Volatile private var hasAlarm = true
+    @Volatile private var canClear = false
+    @Volatile private var clearing = 200
+    /** Whether the boat still has it as acknowledged when asked, whatever it sent before. */
+    @Volatile private var isStillAcknowledged = true
     @Volatile private var hasWebUI = true
     @Volatile private var webapps = 200
     @Volatile private var canRestart = true
@@ -97,7 +101,10 @@ class AnsweringTest {
     private fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
 
     private fun mob() = """{"context":"vessels.urn:wren","updates":[{"${'$'}source":"gps","timestamp":"2026-06-01T10:00:00Z","values":[{"path":"notifications.mob",
-        "value":{"state":"$level","id":"7","method":["sound"],"message":"","status":{"canAcknowledge":true,"canSilence":true,"silenced":$isSilenced,"acknowledged":$isAcknowledged}}}]}]}"""
+        "value":{"state":"$level","id":"7","method":["sound"],"message":"","status":${status()}}}]}]}"""
+
+    private fun status(isAcknowledged: Boolean = this.isAcknowledged) =
+        """{"canAcknowledge":true,"canSilence":true,"canClear":$canClear,"silenced":$isSilenced,"acknowledged":$isAcknowledged${if (isAcknowledged) ""","acknowledgedAt":"2026-06-01T10:01:00Z"""" else ""}}"""
 
     private fun answer(request: RecordedRequest, login: String): MockResponse {
         val path = request.url.encodedPath
@@ -138,6 +145,15 @@ class AnsweringTest {
                 isSilenced = true
                 sockets.forEach { it.send(mob()) }
                 json("{}")
+            }
+            path == "/signalk/v2/api/notifications/7" && request.method == "GET" ->
+                if (hasAlarm) json("""{"value":{"state":"$level","id":"7","status":${status(isAcknowledged && isStillAcknowledged)}}}""") else json("{}", 404)
+            path == "/signalk/v2/api/notifications/7" -> {
+                if (clearing == 200) {
+                    hasAlarm = false
+                    sockets.forEach { it.send(mob().replace(""""state":"$level"""", """"state":"normal"""")) }
+                }
+                json("{}", clearing)
             }
             path == "/skServer/security/access/requests" -> json(requests)
             path.startsWith("/skServer/security/access/requests/") -> json("\"Request updated\"").also { requests = "[]" }
@@ -180,6 +196,94 @@ class AnsweringTest {
         see("acknowledged")
         assertEquals(listOf("/signalk/v2/api/notifications/7/acknowledge"), answers.toList())
         compose.waitUntil(5_000) { !isThere("Acknowledge") }
+    }
+
+    private val clears = listOf("/signalk/v2/api/notifications/7")
+    private fun arriveAcknowledged() {
+        level = "alarm"
+        canClear = true
+        isAcknowledged = true
+        requests = "[]"
+        arrive()
+    }
+    /** Not far enough to do anything but show what is behind the row. */
+    private fun swipeALittle() = compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft(centerX + 80.dp.toPx(), centerX - 60.dp.toPx()) }
+
+    @Test fun aShortSwipeShowsClearAndATouchClears() {
+        arriveAcknowledged()
+        swipeALittle()
+        see("Clear")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Clear") and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears, answers.toList())
+    }
+
+    @Test fun aLongSwipeClears() {
+        arriveAcknowledged()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears, answers.toList())
+    }
+
+    @Test fun aLongSwipeOnlyShowsTheAnswersToOneThatWaits() {
+        level = "alarm"
+        canClear = true
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Acknowledge")
+        compose.waitForIdle()
+        assertEquals(false, isThere("Clear"))
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun oneTheBoatDoesNotLetAnyoneClearHasNoClear() {
+        level = "alarm"
+        isAcknowledged = true
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals(false, isThere("Clear"))
+        compose.onAllNodes(hasContentDescription("More")).assertCountEquals(0)
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun oneThatGotWorseIsNotCleared() {
+        arriveAcknowledged()
+        isStillAcknowledged = false
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Couldn’t clear it. It may have ended, or been answered somewhere else.")
+        assertEquals(emptyList<String>(), answers.toList())
+        see("Man overboard")
+    }
+
+    @Test fun clearAllIsInTheMenuAndSaysWhatItCouldNot() {
+        arriveAcknowledged()
+        clearing = 500
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Clear all").performClick()
+        see("Couldn’t clear it")
+        clearing = 200
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Clear all").performClick()
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears + clears, answers.toList())
+        compose.onAllNodes(hasContentDescription("More")).assertCountEquals(0)
+    }
+
+    @Test fun anAcknowledgedAlarmsPageHasClearInWords() {
+        arriveAcknowledged()
+        compose.onNodeWithText("Man overboard").performClick()
+        see("Clear")
+        // It takes no press at first, where Acknowledge was a moment ago.
+        button("Clear").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.mainClock.advanceTimeBy(1_100)
+        button("Clear").performClick()
+        see("This has ended")
+        assertEquals(clears, answers.toList())
     }
 
     @Test fun anAlarmHasBothAnswersAndSilenceLeavesTheOther() {
