@@ -134,6 +134,24 @@ it('says which plugin it is checking until its error has lasted long enough to l
   expect(screen.queryByText('Checking Tides')).toBeNull()
 })
 
+it('lists what ended, and still says what it is checking', async () => {
+  const missed = (id: string) =>
+    readNotification(`notifications.${id}`, { state: 'alarm', message: `Alarm ${id}`, id })!
+  connection.ended = [missed('a'), missed('b')]
+  await openWith(ERROR)
+  expect(screen.getByText('Checking Tides')).toBeTruthy()
+  expect(screen.getAllByText('Alarm · ended')).toHaveLength(2)
+  await pass(5000)
+  // The second press of a double click lands on the one that moved up.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear' })[0]!)
+  await pass(100)
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  await pass(100)
+  expect(screen.queryByText('Alarm a')).toBeNull()
+  expect(screen.getByText('Alarm b')).toBeTruthy()
+  connection.ended = []
+})
+
 it('says all is well when an error passes', async () => {
   const has = await openWith(ERROR)
   await has(queries.statuses, FINE)

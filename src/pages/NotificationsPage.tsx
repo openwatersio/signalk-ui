@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
 import { AccessRequestRow, useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping, useHousekeepingChecks } from '@/notifications/housekeeping'
-import { stillKept, type EndedNotification } from '@/notifications/ended'
+import { rowOf, type EndedNotification } from '@/notifications/ended'
 import { subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
 import {
   Answers,
@@ -66,11 +66,10 @@ function Notifications({
   checks = NO_CHECKS
 }: NotificationsProps) {
   const boat = useBoatNotifications()
-  const allEnded = useEndedNotifications()
+  const ended = useEndedNotifications()
   const isUpToDate = useIsBoatUpToDate()
   const isConnected = useConnectionState() === 'open'
   const now = useNow()
-  const ended = stillKept(allEnded, now)
   const hasAccess = requests.length > 0 || !!failed
   const canWrite = useCanWrite()
   const clearAll = useSendClearAll()
@@ -85,7 +84,7 @@ function Notifications({
           <DropdownMenuItem
             disabled={clearAll.isPending}
             onClick={() => {
-              connection.forgetEnded(allEnded.map(({ key }) => key))
+              connection.forgetEnded(ended)
               if (clearable.length > 0) clearAll.send(clearable)
             }}
           >
@@ -95,7 +94,6 @@ function Notifications({
       }
     >
       {!boat.length &&
-        !ended.length &&
         !hasAccess &&
         !housekeeping.length &&
         // It only says that all is well once it can tell.
@@ -106,13 +104,15 @@ function Notifications({
             {checks.failed.why}
           </Message>
         ) : !isUpToDate || isLoading || checks.isPending ? (
-          <Loading />
+          !ended.length && <Loading />
         ) : checks.waiting.length > 0 ? (
           <Message title={`Checking ${listNames(checks.waiting)}`}>
             An error shows up here if it lasts a minute.
           </Message>
         ) : (
-          <Message title="Nothing needs your attention">Notifications show up here when something does.</Message>
+          !ended.length && (
+            <Message title="Nothing needs your attention">Notifications show up here when something does.</Message>
+          )
         ))}
       {(boat.length > 0 || ended.length > 0 || hasAccess || housekeeping.length > 0) && (
         <Card role="list" className="mt-6 divide-y">
@@ -145,7 +145,7 @@ function Notifications({
             </div>
           ))}
           {ended.map((notification) => (
-            <EndedRow key={`ended ${notification.key}`} notification={notification} now={now} />
+            <EndedRow key={`ended ${rowOf(notification)}`} notification={notification} now={now} />
           ))}
         </Card>
       )}
@@ -173,7 +173,7 @@ function BoatRow({ notification, now }: { notification: BoatNotification; now: n
 
 /** One that ended before anyone acknowledged it. Only this device lists it, so anyone can clear it. */
 function EndedRow({ notification, now }: { notification: EndedNotification; now: number }) {
-  const clear = () => connection.forgetEnded([notification.key])
+  const clear = () => connection.forgetEnded([notification])
   return (
     <SwipeRow notification={notification} isDim line={endedStanding(notification, now)} onClear={clear}>
       <span className="relative flex-none">

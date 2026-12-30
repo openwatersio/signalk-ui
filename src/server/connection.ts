@@ -5,10 +5,11 @@ import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart }
 import { applyDelta, asMeta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
 import { RETURN_MS } from '@/notifications/arrivals'
-import { addEnded, without, type EndedNotification } from '@/notifications/ended'
+import { addEnded, KEPT_MS, rowOf, without, type EndedNotification } from '@/notifications/ended'
 import { timeOf } from '@/notifications/ladder'
 import {
   applyNotifications,
+  endedIn,
   inOrder,
   limitSentence,
   needsMeta,
@@ -496,10 +497,16 @@ class Connection {
         this.refreshMeta(queries.valueMeta(path).queryKey)
       // Only your own boat's. Others' arrive too while their data is being read.
       const next = applyNotifications(this.notified, delta)
-      const gone = [...this.notified.values()].filter(({ key }) => !next.has(key))
-      this.ended = without(addEnded(this.ended, gone, Date.now(), Date.now()), next.values())
-      this.awaited = without(this.awaited, next.values())
-      this.setNotified(next)
+      if (next !== this.notified) {
+        this.addEnded(
+          [...this.notified.values()].filter(({ key }) => !next.has(key)),
+          Date.now()
+        )
+        this.ended = without(this.ended, next.values())
+        this.awaited = without(this.awaited, next.values())
+        this.setNotified(next)
+      }
+      if (this.awaited.length > 0) this.settleAwaited(endedIn(delta))
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
     const feed = this.feeds.get(context)
     feed?.keepMeta(delta)
@@ -586,14 +593,36 @@ class Connection {
 
   /** An instrument can take a while to repeat itself after a restart. What is still missing by now has ended. */
   private stopAwaiting() {
-    this.ended = addEnded(this.ended, this.awaited, Date.now())
+    this.addEnded(this.awaited)
     this.awaited = []
     this.notify()
   }
 
+  /** The server repeats the last it heard of each, which for one that is over can say that someone acknowledged it. */
+  private settleAwaited(over: ReturnType<typeof endedIn>) {
+    const settled = this.awaited.filter(({ key }) => over.has(key))
+    if (settled.length === 0) return
+    this.awaited = this.awaited.filter(({ key }) => !over.has(key))
+    this.addEnded(settled.filter(({ key }) => !over.get(key)!.isAcknowledged))
+    this.notify()
+  }
+
+  private addEnded(gone: readonly BoatNotification[], endedAt?: number) {
+    const before = this.ended
+    this.ended = addEnded(before, gone, endedAt)
+    const added = this.ended.filter((n) => !before.includes(n))
+    // Not by the time each has, since a boat's computer can be days out until it has GPS.
+    if (added.length > 0)
+      setTimeout(() => {
+        this.ended = this.ended.filter((n) => !added.includes(n))
+        this.notify()
+      }, KEPT_MS)
+  }
+
   /** Takes these off this device's list of what ended. */
-  forgetEnded(keys: readonly string[]) {
-    this.ended = this.ended.filter(({ key }) => !keys.includes(key))
+  forgetEnded(these: readonly EndedNotification[]) {
+    const rows = these.map(rowOf)
+    this.ended = this.ended.filter((n) => !rows.includes(rowOf(n)))
     this.notify()
   }
 

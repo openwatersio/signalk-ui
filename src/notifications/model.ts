@@ -131,6 +131,20 @@ export function applyNotifications(current: ReadonlyMap<string, BoatNotification
   return next ?? current
 }
 
+/** What a delta says is over, by key, and whether someone had acknowledged it. */
+export function endedIn(delta: Delta) {
+  const over = new Map<string, { isAcknowledged: boolean }>()
+  for (const update of delta.updates ?? []) {
+    const source = sourceOf(update) || undefined
+    for (const { path, value } of update.values ?? []) {
+      if (!path?.startsWith(PREFIX) || readNotification(path, value, update.timestamp, source)) continue
+      const status = isObject(value) && isObject(value.status) ? value.status : {}
+      over.set(keyOf(path, source), { isAcknowledged: status.acknowledged === true })
+    }
+  }
+  return over
+}
+
 const urgency = (n: BoatNotification) => URGENT_LEVELS.indexOf(n.level)
 const raised = (n: BoatNotification) => Date.parse(n.createdAt ?? n.timestamp ?? '') || 0
 

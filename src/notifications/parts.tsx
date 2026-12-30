@@ -204,7 +204,11 @@ export function ClearButton({ isPending, hasSwipe, onClear }: ClearButtonProps) 
         title="Clear"
         className="text-foreground"
         disabled={isPending}
-        onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && onClear()}
+        onClick={() => {
+          if (performance.now() - Math.max(shownAt, answeredAt) < CLEAR_WAITS) return
+          noteAnswer()
+          onClear()
+        }}
       >
         <X className="size-5" />
       </Button>

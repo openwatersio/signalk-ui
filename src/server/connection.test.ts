@@ -256,7 +256,7 @@ describe('what ended', () => {
     ])
     tell('notifications.a', 'alarm')
     expect(ended()).toEqual([['b', true]])
-    connection.forgetEnded(connection.ended.map(({ key }) => key))
+    connection.forgetEnded(connection.ended)
     expect(ended()).toEqual([])
   })
 
@@ -271,6 +271,28 @@ describe('what ended', () => {
     expect(ended()).toEqual([])
     vi.advanceTimersByTime(60_000)
     expect(ended()).toEqual([['c', false]])
+  })
+
+  it('goes by what Signal K repeats of one that is over', () => {
+    caughtUp()
+    for (const name of ['a', 'b']) tell(`notifications.${name}`, 'alarm')
+    dropAndOpen()
+    tell('notifications.a', 'normal')
+    tell('notifications.b', 'normal', { acknowledged: true })
+    caughtUp()
+    expect(ended()).toEqual([['a', false]])
+    vi.advanceTimersByTime(6 * 60_000)
+    expect(ended()).toEqual([['a', false]])
+  })
+
+  it('is forgotten after a day, whatever the clock says', () => {
+    tell('notifications.a', 'alarm')
+    tell('notifications.a', 'normal')
+    vi.setSystemTime(Date.now() + 3 * 86_400_000)
+    vi.advanceTimersByTime(86_399_000)
+    expect(ended()).toEqual([['a', true]])
+    vi.advanceTimersByTime(1000)
+    expect(ended()).toEqual([])
   })
 
   it('waits as long again when the connection is lost twice', () => {

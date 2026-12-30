@@ -16,9 +16,9 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 It is all one list, in that order. Each row says what it is with its icon and its words. Of the boat's, those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
-One that ends before anyone acknowledges it stays at the bottom of the list as "Alarm · ended 12 min ago", so an alarm that came and went isn't missed. It leaves when someone [clears](#answering) it, when it is raised again, or after a day. Nothing counts it in the menu, since it needs no answer. Each device keeps its own list of these, for as long as the page is open. One that ended while the connection was down is there too, without a time, once Signal K has been back for 5 minutes.
+One that ends before anyone acknowledges it stays at the bottom of the list as "Alarm · ended 12 min ago", so an alarm that came and went isn't missed. It leaves when someone [clears](#answering) it, when it is raised again, or after a day. Nothing counts it in the menu, since it needs no answer. Each device keeps its own list of these, for as long as the page is open. One that ended while the connection was down is there too, without a time, within 5 minutes of the connection coming back.
 
-<img src="../screenshots/notifications-ended.png" alt="Notifications with a low battery that waits for an answer, and below it, dimmed, an anchor alarm that ended 12 minutes ago" width="800">
+<img src="../screenshots/notifications-ended.png" alt="Notifications with a low battery that waits for an answer, and below it, dimmed, an anchor alarm that has ended" width="800">
 
 The message is what the limit, plugin or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
 
@@ -95,7 +95,7 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - Sound settings are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
-- It keeps no history. One that ended is listed only on a device that had the page open when it was raised, until that page is reloaded.
+- It keeps no history. One that ended is listed only on a device that was connected while it was raised, until the page is reloaded or someone signs in or out.
 - One that ended after someone changed its limit can show Signal K's own message for the limit, with the value's path and in its stored unit.
 - The phone apps have no Clear yet, and don't list what ended.
 - With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.

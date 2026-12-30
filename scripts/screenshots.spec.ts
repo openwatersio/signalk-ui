@@ -507,9 +507,10 @@ test('Notifications: one that ended', async ({ page }) => {
     await expect(page.getByText('The anchor is dragging')).toBeVisible()
     await anchor('normal')
     await expect(page.getByText(/ended/)).toBeVisible()
-    await page.clock.fastForward('12:00')
     await battery('warn')
     await expect(page.getByText('House battery is at 20%')).toBeVisible()
+    await page.clock.fastForward('12:00')
+    await expect(page.getByText('Alarm · ended 12 min ago')).toBeVisible()
     await shoot(page, 'notifications-ended')
   } finally {
     await anchor('normal')
