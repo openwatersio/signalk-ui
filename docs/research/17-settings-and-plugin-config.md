@@ -20,6 +20,8 @@ Researched 2026-12-28. "This UI" is what was on `main` on 2026-12-29. The server
 1. **Each preference says whether it belongs to the device or to the person.** Colors and Sound stay on the device, and Units and the Home background stay with the person.
 2. **Settings lists the plugins, and each opens its own page.** This is option A in [where plugin configuration goes](#where-plugin-configuration-goes). Moving all of Plugins into Settings, option B, might make sense later.
 3. **Plugins have to be able to define preferences while they run.** A file named in `package.json` works only for preferences that never change. It is a possible first step.
+4. **As much of the server's settings as possible becomes schemas that all three interfaces draw.** What doesn't fit is dealt with later. [Settings pages as schemas](18-settings-as-schemas.md) goes through every page.
+5. **A list can be put in order by dragging,** where the `uiSchema` says that it can be reordered.
 
 ## Where settings live today
 
@@ -143,14 +145,12 @@ The server is already moving in this direction for another reason. [#2551](https
 
 ### What stays bespoke, and why
 
-| Settings | Fits a schema | What doesn't |
-| --- | --- | --- |
-| Boat, data timeouts, data logs, features | Yes | The consequences of disabling a feature, which this UI explains before saving |
-| Network | Mostly | Ports are hidden when a service manager sets them |
-| Security options | Mostly | Enabling and disabling security are actions with a password, not settings |
-| Users and devices | Each one's form | They are lists of accounts with rules, such as keeping one admin |
-| Connections | Each type's form | Discovery, status, serial ports found on the computer, and access to another server |
-| Source priority, antennas, unit presets | The stored data | Ordering against live sources, a drawing of the boat, and a table of units |
+[Settings pages as schemas](18-settings-as-schemas.md#page-by-page) says for every page what doesn't fit a schema and what would have to change. In short:
+
+- **Forms already:** Boat, data timeouts, network, security options, server features, GPS antennas, and each connection, user and device. They need a description of how they load and save, conditions, and choices from the server.
+- **Lists of things:** users, devices, connections, data logs and unit presets. They need a format for a list, and for what is live in it.
+- **Not forms:** enabling and disabling security, finding connections on the network, access to another server, the live log, restoring a backup, editing a unit preset and choosing a photo. Each platform draws its own.
+- **Waiting for the server:** source priority, and the rules for saving a connection.
 
 A settings schema would also need one thing plugins don't: whether a change waits for a restart. The server doesn't say so today, and this UI [keeps its own list](../server-issues.md#nothing-says-that-saved-settings-wait-for-a-restart). A keyword on the property would fix that for every client.
 
@@ -180,8 +180,8 @@ What would justify proposing it upstream: the files have drawn the same pages on
 
 ### Next: the server's settings as data
 
-- **What people see:** on the web, nothing new. On iOS and Android, the simple pages, such as Boat and Data timeouts, become native instead of opening in a web view.
-- **In this UI:** the schemas in `src/settings` become JSON files for the pages that are plain fields: Boat, Data timeouts, Data logs, Security and Network. The apps get them by the route the built-in widgets take, as files in `contract`. Rules that depend on the server's answer, such as hiding the ports, stay in code with a shared contract case for each. Connections, users, source priority and presets stay as they are.
+- **What people see:** on the web, lists that can be put in order are dragged. On iOS and Android, pages such as Boat and Data timeouts become native instead of opening in a web view.
+- **In this UI:** the schemas in `src/settings` become JSON files, each with a description of how the page loads and saves. The apps get them by the route the built-in widgets take, as files in `contract`. Conditions on the server's answer and choices from the server come next, which covers the pages that are forms already. [What to add to the format](18-settings-as-schemas.md#what-to-add-to-the-format) has the order. What doesn't fit keeps its own page, and opens in a web view in the apps until it has one there.
 - **Server change:** none.
 - **Migration:** none. The stored settings and the addresses are the same.
 - **Risk:** medium. A bug here can save a wrong server setting, so each file is checked by loading and saving real settings unchanged. The native form is the larger job, and plugins' forms need it anyway.
