@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { queries, useSaveCourseSource, useSavePriorities } from '@/server/queries'
 import type { Priorities, SourceGroup } from '@/server/types'
-import { groupTitle, move, prioritiesToServer, timeoutsSchema, timeoutsToForm, timeoutsToServer } from '@/settings/data'
+import { groupTitle, move, prioritiesToServer, timeouts } from '@/settings/data'
 import { COURSE_API_ONLY } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 import { SwitchSetting } from '@/settings/SwitchSetting'
@@ -22,12 +22,10 @@ import { BOAT_ADDRESS } from '@/settings/pages'
 
 const DEFAULT_FALLBACK_MS = 15_000
 
-const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServer: timeoutsToServer }
-
 export const TimeoutsPage = () => (
-  <Page title="Data timeouts" back={BOAT_ADDRESS}>
-    <Lead>Changes take effect when Signal K restarts.</Lead>
-    <ServerSettingsForm form={timeouts} name="Data timeouts" />
+  <Page title={timeouts.file.title} back={BOAT_ADDRESS}>
+    <Lead>{timeouts.file.lead}</Lead>
+    <ServerSettingsForm form={timeouts} />
   </Page>
 )
 
