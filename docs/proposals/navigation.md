@@ -88,9 +88,9 @@ On top with seven dashboards. The bar is full at six, so one dashboard, Data, Pl
 | --- | --- |
 | <img src="navigation/web-desktop-three.png" alt="A laptop with three dashboards, then Data and Plugins, down the left" width="440"> | <img src="navigation/web-desktop-many.png" alt="A laptop with seven dashboards, then Data and Plugins, down the left" width="440"> |
 
-A button at the head of the menu folds it to icons, as it already is on an upright tablet and beside an open app. The screen remembers the choice.
+The option chosen is icons with small names at every width, as in the last two of these.
 
-| Open | Folded, three dashboards | Folded, seven dashboards |
+| Open | Narrow, three dashboards | Narrow, seven dashboards |
 | --- | --- | --- |
 | <img src="navigation/web-desktop-unfolded.png" alt="A laptop with a button beside the logo that folds the menu" width="290"> | <img src="navigation/web-desktop-folded-three.png" alt="A laptop with the menu folded to icons with small names, for three dashboards" width="290"> | <img src="navigation/web-desktop-folded-many.png" alt="A laptop with the menu folded to icons with small names, for seven dashboards" width="290"> |
 
@@ -247,7 +247,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **A phone's bar shows the first three in that order,** then Notifications and "…", when more than five compete.
 - **"…" lists what is left in the same order.** It is called More, as both systems call it.
 - **A dashboard's place has the dashboard's own icon and name.**
-- **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
+- **The web's side menu is always icons with small names,** on laptops as on tablets. It doesn't fold or open.
 - **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
 - **A phone has no tabs under an open app.** A chart needs the height, and the other places are in the bar's menu.

@@ -426,6 +426,8 @@ for (const isAnswering of [false, true])
   })
 
 test('adds a widget about one device, chosen from the ones the boat has', async ({ page }) => {
+  // Any wider and the whole name fits.
+  await page.setViewportSize({ width: 1036, height: 820 })
   await seed([{ items: [FREEBOARD] }])
   await report(page)
   await page.goto('./')

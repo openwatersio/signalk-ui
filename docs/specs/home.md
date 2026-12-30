@@ -43,7 +43,7 @@ The list comes from the server's app list alone, so it loads for people who aren
 
 ### Opening an app
 
-An app opens inside this UI, under a slim bar of ours with Back, the app's name and a menu that holds "Reload" and "Open in new tab". The main menu stays beside the app, folded to its icons. On a phone it makes room, and its places are in the app's menu. [The menu's spec](navigation.md#an-open-app) has the details.
+An app opens inside this UI, under a slim bar of ours with Back, the app's name and a menu that holds "Reload" and "Open in new tab". The main menu stays beside the app. On a phone it makes room, and its places are in the app's menu. [The menu's spec](navigation.md#an-open-app) has the details.
 
 Apps made to live inside the stock admin UI open the same way, showing their page there.
 

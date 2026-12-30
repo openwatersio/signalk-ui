@@ -120,7 +120,7 @@ test('a Home nobody has arranged starts with a few widgets for what the boat rep
 
 test('adds a widget and keeps it', async ({ page }) => {
   // Any wider and the whole name fits.
-  await page.setViewportSize({ width: 1080, height: 820 })
+  await page.setViewportSize({ width: 936, height: 820 })
   await seed('user', APPS)
   await page.goto('./')
   await edit(page)
