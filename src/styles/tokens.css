@@ -13,6 +13,13 @@
   --destructive-foreground: #ffffff;
   /* Night keeps to reds and ambers, so a warning is told from an alarm mostly by its shape. */
   --warning: #9a5a00;
+  /* What fills the bar of an alarm, a warning and an alert, with its words on it. A dark page needs a lighter red for words, and here it would be pink. */
+  --fill-alarm: #c2331f;
+  --fill-alarm-foreground: #ffffff;
+  --fill-warning: #f2b544;
+  --fill-warning-foreground: #2b1a00;
+  --fill-alert: #003399;
+  --fill-alert-foreground: #ffffff;
   /* The logo's own blue and yellow, as signalk.org shows them on a dark page: lighter blue so it shows, softer yellow so it doesn't glare. */
   --logo-ink: #003399;
   --logo-sail: #ffcc00;
@@ -32,6 +39,12 @@
   --destructive: #ff8a75;
   --destructive-foreground: #3a0800;
   --warning: #f2b544;
+  --fill-alarm: #c2331f;
+  --fill-alarm-foreground: #ffffff;
+  --fill-warning: #f2b544;
+  --fill-warning-foreground: #2b1a00;
+  --fill-alert: #2a4bcc;
+  --fill-alert-foreground: #ffffff;
   --logo-ink: #2a4bcc;
   --logo-sail: #d1ad45;
 }
@@ -48,6 +61,12 @@
   --destructive: #f0705a;
   --destructive-foreground: #140000;
   --warning: #d98a4a;
+  --fill-alarm: #f0705a;
+  --fill-alarm-foreground: #140000;
+  --fill-warning: #d98a4a;
+  --fill-warning-foreground: #140000;
+  --fill-alert: #d14c38;
+  --fill-alert-foreground: #140000;
   --logo-ink: #de5a45;
   --logo-sail: #a23f30;
 }

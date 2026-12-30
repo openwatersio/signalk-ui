@@ -21,6 +21,14 @@ const COLORS: Record<UrgentLevel, string> = {
   emergency: 'text-destructive'
 }
 
+/** What fills the bar of one, and the words on it. */
+export const FILLS: Record<UrgentLevel, string> = {
+  alert: 'bg-fill-alert text-fill-alert-foreground',
+  warn: 'bg-fill-warning text-fill-warning-foreground',
+  alarm: 'bg-fill-alarm text-fill-alarm-foreground',
+  emergency: 'bg-fill-alarm text-fill-alarm-foreground'
+}
+
 export const levelColor = (level: UrgentLevel) => COLORS[level]
 
 export function LevelIcon({ level, className }: { level: UrgentLevel; className?: string }) {
@@ -62,23 +70,28 @@ function whyNot(error: Error) {
   return error.message
 }
 
+/** Whether whoever is here can answer it. */
+export const useCanAnswer = (notification?: BoatNotification) =>
+  useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
+
 interface AnswersProps {
   notification: BoatNotification
   className?: string
+  onFailed?: (error: Error) => void
   /** Where a finger can swipe it away. Clear is then out of sight on a touch screen, until a keyboard reaches it. */
   hasSwipe?: boolean
 }
 
 /** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
-export function Answers({ notification, className, hasSwipe }: AnswersProps) {
+export function Answers({ notification, className, hasSwipe, onFailed }: AnswersProps) {
   const canWrite = useCanWrite()
   const { id, level, canSilence, canAcknowledge, canClear, acknowledgedAt } = notification
   if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
       {/* An alert chimes once, so there is nothing left to silence. */}
-      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" />}
-      {canAcknowledge && <Answer id={id} answer="acknowledge" />}
+      {canSilence && level !== 'alert' && <Answer id={id} answer="silence" onFailed={onFailed} />}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" onFailed={onFailed} />}
       {canClear && (
         <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
           {/* Another can take its place on the same row, and starts its wait over. */}
@@ -106,7 +119,7 @@ export function useSend(answer: Parameters<typeof useAnswer>[0]) {
     onError: (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }),
     onSettled: noteAnswer
   })
-  const send = (it: Answered, onError?: () => void) => {
+  const send = (it: Answered, onError?: (error: Error) => void) => {
     noteAnswer()
     mutate(it, { onError })
   }
@@ -131,7 +144,15 @@ export function useSendClearAll() {
   return { send, isPending }
 }
 
-function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
+function Answer({
+  id,
+  answer,
+  onFailed
+}: {
+  id: string
+  answer: keyof typeof ANSWERS
+  onFailed?: (error: Error) => void
+}) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
   const { send, isPending } = useSend(answer)
   return (
@@ -141,7 +162,7 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
       aria-label={name}
       title={name}
       disabled={isPending}
-      onClick={() => send({ id })}
+      onClick={() => send({ id }, onFailed)}
     >
       <Icon className="size-5" />
     </Button>

@@ -24,16 +24,17 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
 
 ## Where it shows
 
-- **A toast** over the page says what needs an answer or has just arrived.
-  - An alarm, an emergency or an access request stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. An alarm is silenced or acknowledged on its toast, even with a dialog open. Touching an access request opens it in Notifications.
-  - Anything else shows only when it's new, and leaves after a few seconds.
-  - Several at once share a toast. A page that already says the same shows none.
+- **A bar** over the page's own says what is wrong on the boat, in red for an emergency or alarm, amber for a warning and blue for an alert. At night they are all red or orange. Nothing else on the page moves.
+  - An alarm or emergency stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. It is silenced or acknowledged on the bar, even with a dialog open.
+  - A warning or alert shows only when it's new, and leaves after a few seconds.
+  - The bar shows the most urgent, and how many more there are. A page that already says the same shows none.
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
+- **A toast** tells admins that someone wants access, or that an update or a plugin needs them. An access request stays until it is answered, and touching it opens it in Notifications. The others leave after a few seconds.
 - **Notifications in the main menu** leads to the list from every page. On a phone, an open app has it in its More menu. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. Touching the mark on a level opens the notification. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
 
-<img src="../screenshots/notifications-toast.png" alt="A toast over Home saying the anchor is dragging" width="800">
+<img src="../screenshots/notifications-toast.png" alt="A red bar at the top of Home saying the anchor is dragging, with Silence and Acknowledge at its end" width="800">
 
 ## Sound
 
@@ -74,7 +75,7 @@ An emergency that waits has only Acknowledge, because Signal K doesn't let one b
 
 **Dismiss** hides a failing plugin from Notifications for every admin on every device, while it stays marked in Plugins. It comes back if the plugin fails again after working for 10 minutes, or if another try at installing it fails. A plugin that reports an error is listed once the error has lasted a minute.
 
-The toast of an alarm or emergency has no way to close it but these two. Any other can be closed, which answers nothing: it stays in the list, and the toast is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
+The bar of an alarm or emergency has no way to close it but these two. Anything else can be closed, and so can an alarm by someone who can't answer it or whose answer failed. Closing answers nothing: it stays in the list, and is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
 Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can disable all sound for their own device in Settings, emergencies included.
 
@@ -93,5 +94,5 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - The phone apps have no Clear yet.
 - With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
-- With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.
+- With a dialog open, the bar can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.
 - Two sources reporting the same thing show as two notifications.
