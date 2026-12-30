@@ -343,11 +343,14 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
-      {settled && <Picture key={settled.src} src={settled.src} isSoft={isSoft} onLoad={measure} />}
+      {settled && (
+        <Picture key={settled.src} src={settled.src} color={settled.color} isSoft={isSoft} onLoad={measure} />
+      )}
       {isArriving && (
         <Picture
           key={photo.src}
           src={photo.src}
+          color={photo.color}
           isSoft={isSoft}
           onLoad={() => {
             setLoaded(photo.src)
@@ -378,6 +381,8 @@ function Backdrop({ photo, isSoft }: BackdropProps) {
 
 interface PictureProps {
   src: string
+  /** Behind the photo, so the one before it doesn't show through where a blur thins out along the edges. */
+  color: string
   isSoft: boolean
   onLoad: () => void
   onError?: () => void
@@ -389,9 +394,9 @@ interface PictureProps {
  * One photo. The blur is on the photo and the fade on the box around it, so the photo is blurred once. A blur around
  * what fades is worked out again for every frame, which a device without a graphics chip is slow at.
  */
-function Picture({ src, isSoft, onLoad, onError, className }: PictureProps) {
+function Picture({ src, color, isSoft, onLoad, onError, className }: PictureProps) {
   return (
-    <div className={cn('absolute inset-0', className)}>
+    <div className={cn('absolute inset-0', className)} style={{ backgroundColor: color }}>
       <img
         src={src}
         alt=""

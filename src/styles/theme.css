@@ -187,6 +187,7 @@ html[data-photo]
  * The buttons in a page's bar keep their glass, since the page scrolls under them.
  */
 html[data-photo='soft'] nav[aria-label='Main'],
+html[data-photo='soft'] nav[aria-label='Main'] [data-slot='button'],
 html[data-photo='soft'] main :is([data-slot='button'], [data-glass]):not([data-page-bar] *) {
   backdrop-filter: none;
 }

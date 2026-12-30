@@ -107,7 +107,14 @@ test('nothing around the blurred photo is blurred again', async ({ page }) => {
     return filters
   })
   expect(new Set(around)).toEqual(new Set(['none']))
-  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
+  // The one before it would show through where the blur thins out along the edges.
+  await expect(backdrop(page).locator('..')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  for (const still of [menu, menu.getByRole('button', { name: 'Main menu' })])
+    await expect(still).toHaveCSS('backdrop-filter', 'none')
+  // The page scrolls under the buttons in its bar.
+  await page.goto('./#/settings/server')
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS('backdrop-filter', /blur/)
 })
 
 test('a page that a phone app opens has no photo behind it', async ({ page }) => {
