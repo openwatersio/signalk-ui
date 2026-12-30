@@ -775,7 +775,10 @@ final class AppTests: XCTestCase {
     /// Someone who agrees to lose what isn't saved gets the page as the boat has it, even when the boat is away just then.
     @MainActor func testReloadOfUnsavedSettingsWhileTheBoatIsAway() async throws {
         let way = try await Way(to: servers[0])
-        let page = "<button onclick=\"document.documentElement.dataset.unsaved = 1; this.textContent = 'Changed'\">Change</button>"
+        let page = """
+            <p>As saved</p>
+            <input aria-label="Delay" oninput="document.documentElement.dataset.unsaved = ''; document.querySelector('p').textContent = 'Changed'">
+            """
         way.pages = ["/ui/": ("text/html", page)]
         launch()
         connect(to: way.address)
@@ -784,17 +787,22 @@ final class AppTests: XCTestCase {
         go(to: "Settings")
         openBoat()
         see(app.buttons["GPS antennas"].firstMatch).tap()
-        see(app.webViews.buttons["Change"]).tap()
-        see(app.webViews.buttons["Changed"])
+        let delay = see(app.webViews.textFields["Delay"])
+        delay.tap()
+        delay.typeText("3")
+        see(app.webViews.staticTexts["Changed"])
         way.isOpen = false
         // The app has to notice first.
         try await Task.sleep(for: .seconds(8))
         reload()
         see(app.alerts.buttons["Leave"]).tap()
         try await Task.sleep(for: .seconds(2))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "It still takes what someone types")
         way.isOpen = true
-        see(app.webViews.buttons["Change"]).tap()
-        see(app.webViews.buttons["Changed"])
+        see(app.webViews.staticTexts["As saved"])
+        delay.tap()
+        delay.typeText("4")
+        see(app.webViews.staticTexts["Changed"])
         XCTAssertFalse(app.activityIndicators.firstMatch.exists, "Still loading")
     }
 

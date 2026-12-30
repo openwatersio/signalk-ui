@@ -228,7 +228,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A boat that can't be shown says why, in place of its pages.** Signing in, a certificate to decide about, or another boat at the address take the place of Home, Data and Notifications. The menu stays, so another boat is never out of reach.
 
-**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, on both, so the sign-in never goes to another boat at the same address. After a form was sent, Reload leads back to the form, so nothing is sent twice. While a page of the web UI has unsaved settings, Reload asks first. When the boat is away just then, iOS takes no more changes until the page is there again, and Android asks again if there are any.
+**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, on both, so the sign-in never goes to another boat at the same address. After a form was sent, Reload leads back to the form, so nothing is sent twice. While a page of the web UI has unsaved settings, Reload asks first. When the boat is away just then, iOS takes no more changes until the page is there again, and Android asks again once the boat is back.
 
 **A web app's files go through the system's own screens.** The apps have no list of downloads and no file browser of their own, and ask for no permission to read files.
 

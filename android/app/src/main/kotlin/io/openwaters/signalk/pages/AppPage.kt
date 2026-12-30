@@ -145,7 +145,8 @@ fun AppPage(
     val home by session.home.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val app = find(home)
-    val isGone = app == null && !home.isLoading && home.error == null
+    // The boat's settings are always somewhere, even while nobody knows where.
+    val isGone = places != null && app == null && !home.isLoading && home.error == null
     // The app stays open while the boat is away, since loading it again would lose what someone was doing.
     var url by remember { mutableStateOf<String?>(null) }
     if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
@@ -160,8 +161,7 @@ fun AppPage(
                 modifier = if (full.view == null) Modifier else Modifier.clearAndSetSemantics {},
                 navigationIcon = { BackButton({ leaving.leave(onBack) }) },
                 actions = {
-                    // Without the app its places are still there, or they would only be behind Back.
-                    if (app != null || places != null) More(
+                    More(
                         places,
                         // Without an address or the boat's list of apps there is no page yet, only a boat to look for.
                         onReload = if (isGone) null else ({ if (app == null || url == null) session.reconnect() else leaving.leave { reloads++ } }),

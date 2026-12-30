@@ -423,7 +423,7 @@ final class WebAppPage: NSObject {
         // Whoever asked for the page again agreed to lose what wasn't saved, and can't add to it until then.
         if isUnsaved {
             isUnsaved = false
-            view?.isUserInteractionEnabled = false
+            view?.evaluateJavaScript("document.documentElement.inert = true")
         }
         startWaiting()
     }
@@ -436,7 +436,6 @@ final class WebAppPage: NSObject {
 
     func reload() {
         if isForForm, isTab { return leave() }
-        view?.isUserInteractionEnabled = true
         startWaiting()
         if hasArrived, !isForForm {
             view?.reload()
