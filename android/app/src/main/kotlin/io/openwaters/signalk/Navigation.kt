@@ -39,15 +39,20 @@ sealed class Screen(val address: String) {
     data object Units : Screen("units")
     /** Where the boat's settings are without the web UI. */
     data object StandardAdmin : Screen("admin")
+    /** Signal K's documentation. */
+    data object Help : Screen("help")
 
     /** A page of the web UI, by its address there, for what the app has no page of its own for. */
     data class Web(val page: String) : Screen("web $page")
 
     /** Whether it is a page from the boat. */
-    val isWeb get() = this is App || this is Web || this == StandardAdmin
+    val isWeb get() = this is App || this is Web || this == StandardAdmin || this == Help
+
+    /** Whether it is an app with a bar of ours, whose menu has what the main menu does. The web UI's pages keep the main menu. */
+    val isApp get() = isWeb && this !is Web
 
     /** Whether the main menu makes room for it. */
-    val isFullScreen get() = isWeb || this == AddServer || this == Join(Joining.ADDED)
+    val isFullScreen get() = isApp || this == AddServer || this == Join(Joining.ADDED)
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -58,7 +63,7 @@ sealed class Screen(val address: String) {
             "notice" -> Notice(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, StandardAdmin).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, StandardAdmin, Help).first { it.address == address }
         }
     }
 }

@@ -3,14 +3,22 @@ import SignalKServer
 import SwiftUI
 import WebKit
 
-/// An app from the boat, with the whole screen but for the way back.
+/// An app from the boat, with the whole screen but for a bar of ours. The web UI's own pages keep the main menu.
 struct WebAppView: View {
     let app: WebApp
     @Environment(Session.self) private var session
     @Environment(Servers.self) private var servers
     @Environment(\.isNight) private var isNight
     @Environment(\.openURL) private var openURL
+    @Environment(\.openApps) @Binding private var openApps: Set<UUID>
+    @Environment(\.place) @Binding private var place: Place
     @State private var page: WebAppPage
+    @Environment(\.dismiss) private var dismiss
+    /// What to do once someone agrees to lose what isn't saved.
+    @State private var leaving: (() -> Void)?
+    @State private var id = UUID()
+    /// What its menu leads to.
+    @State private var other: WebApp?
 
     /// - Parameter tab: a page that another one of the app's opened.
     init(app: WebApp, tab: WebAppPage? = nil) {
@@ -30,55 +38,95 @@ struct WebAppView: View {
                     Button("Try again", action: reload).mainButton()
                 }
             } else {
-                WebPageView(page: page, onArrival: files.look).ignoresSafeArea(edges: [.horizontal, .bottom]).reddenedAtNight(isNight)
+                WebPageView(page: page, onArrival: files.look).ignoresSafeArea(edges: app.isWebUI ? .horizontal : [.horizontal, .bottom]).reddenedAtNight(isNight)
                 if page.isLoading { ProgressView() }
             }
         }
-        // The menu is hidden here, and with it every other sign of an alarm.
+        // It stays above the keyboard, which covers the line that other pages have there.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let alarm = servers.alarm(isMenuCovered: true) {
+            if let alarm = servers.alarm(isAppOpen: true) {
                 AlarmLine(alarm: alarm.first, more: alarm.more).padding(.vertical, 4).background(.bar)
             }
         }
         .navigationTitle(app.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(app.isWebUI ? .automatic : .hidden, for: .tabBar)
+        // The system's own way back can't ask first.
+        .navigationBarBackButtonHidden(page.isUnsaved)
         .toolbar {
+            if page.isUnsaved {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.backward") { leaving = { dismiss() } }
+                }
+            }
             if files.isDownloading {
                 ToolbarItem(placement: .primaryAction) { ProgressView().accessibilityLabel("Downloading") }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Reload", systemImage: "arrow.clockwise", action: reload)
+                Menu("More", systemImage: "ellipsis") {
+                    if !app.isWebUI {
+                        // Back leads to the place it was opened from.
+                        ForEach(Place.allCases.filter { $0 != place }) { other in
+                            Button { place = other } label: {
+                                Label(other.title, systemImage: other.systemImage)
+                                // A menu shows no badge.
+                                if other == .notifications, session.waitingCount > 0 {
+                                    Text(session.waitingCount == 1 ? "1 needs attention" : "\(session.waitingCount) need attention")
+                                }
+                            }
+                        }
+                        Divider()
+                    }
+                    Button("Reload", systemImage: "arrow.clockwise", action: page.isUnsaved ? { leaving = reload } : reload)
+                    if app.isWebUI {
+                        Divider()
+                        Button("Help", systemImage: "questionmark.circle") { other = .help }
+                        if session.access?.isAdmin == true { Button("Standard admin UI", systemImage: "wrench.adjustable") { other = .standardAdmin } }
+                    }
+                }
             }
         }
         .onChange(of: session.link.map { [$0.address, session.token] }, initial: true) {
             if session.link != nil { files.belong(to: session.token) }
         }
+        .alert("Leave without saving?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, presenting: leaving) { leave in
+            Button("Leave", role: .destructive, action: leave)
+            Button("Keep editing", role: .cancel) {}
+        } message: { _ in Text("Your changes to these settings will be lost.") }
+        .navigationDestination(item: $other) { WebAppView(app: $0) }
         .navigationDestination(item: $page.tab) { WebAppView(app: app, tab: $0).id($0) }
-        // The sign-in goes to the page only while the right boat is known to be at its address.
-        .task(id: "\(session.isConfirmed) \(session.link?.address ?? "") \(session.token ?? "")") {
+        .onAppear {
             page.openElsewhere = { openURL($0) }
-            await page.follow(session, app: app)
+            page.keepFollowing(session, app: app)
         }
         // Filling the screen covers the line above, and isn't seen through the Night colors.
         .onChange(of: servers.alarmsNow, initial: true) { before, now in
             page.hasAlarm = !now.isEmpty
             // The same one with less to say, or less urgent, is no news.
             let hasNews = now.contains { key, alarm in before[key].map { alarm.level > $0.level || alarm.isAnother(than: $0) } ?? true }
-            if hasNews { page.makeWay() }
+            if hasNews { makeWay() }
             files.look()
         }
         .onChange(of: isNight, initial: true) { page.canFill = !isNight }
         // Someone touched a notification, which opens another page under it.
-        .onChange(of: servers.timesTouched) { page.makeWay() }
-        .onChange(of: servers.destination) { page.makeWay() }
-        .onDisappear { page.end() }
+        .onChange(of: servers.timesTouched) { makeWay() }
+        .onChange(of: servers.destination) { makeWay() }
+        .onAppear { openApps.insert(id) }
+        .onDisappear {
+            openApps.remove(id)
+            page.end()
+        }
         .task(id: page.attempt) {
             try? await Task.sleep(for: .seconds(20))
             // A boat that is there may only be slow, and WebKit has its own limit for that.
             guard !Task.isCancelled, session.link == nil else { return }
             page.giveUp("Can’t reach \(session.server.name). Check that this device is on the boat’s network.")
         }
+    }
+
+    private func makeWay() {
+        leaving = nil
+        page.makeWay()
     }
 
     private func reload() {
@@ -167,14 +215,59 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var isDue = false
 
     @ObservationIgnored private var server: UUID?
+    @ObservationIgnored private var following: Task<Void, Never>?
     private static let all = NSHashTable<WebAppPage>.weakObjects()
 
     /// The name the server's own sign-in uses for its cookie.
     private static let cookie = "JAUTHENTICATION"
 
-    func follow(_ session: Session, app: WebApp) async {
+    /// Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions up to 0.3.0
+    /// don't know about that, so their menu is hidden for them.
+    private static let webUIScript = """
+        if (location.pathname.startsWith('\(WebApp.webUI)')) {
+          document.documentElement.dataset.inApp = ''
+          const style = document.createElement('style')
+          style.textContent = 'nav[aria-label="Main"] { display: none !important }'
+          document.documentElement.append(style)
+          // It marks its page while something there isn't saved.
+          new MutationObserver(() => webkit.messageHandlers.unsaved.postMessage('unsaved' in document.documentElement.dataset))
+            .observe(document.documentElement, { attributeFilter: ['data-unsaved'] })
+        }
+        """
+
+    /// Whether a page of the web UI has changes that leaving it would lose.
+    private(set) var isUnsaved = false
+
+    /// WebKit keeps what it tells, which would keep the page and its view for good.
+    private final class Unsaved: NSObject, WKScriptMessageHandler {
+        weak var page: WebAppPage?
+        init(_ page: WebAppPage) { self.page = page }
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            // A tab it opened tells this too.
+            guard let page, message.webView === page.view else { return }
+            page.isUnsaved = message.body as? Bool == true
+        }
+    }
+
+    /// Gives the page its sign-in only while the right boat is known to be at its address. The page goes on asking the boat on
+    /// its own while another tab shows, so this lasts as long as the page and not only while it is on the screen.
+    func keepFollowing(_ session: Session, app: WebApp) {
+        guard following == nil else { return }
+        following = Task { [weak self] in
+            var last: [String?]?
+            for await now in Observations({ [session.isConfirmed ? "here" : nil, session.link?.address, session.token] }) where now != last {
+                last = now
+                await self?.follow(session, app: app)
+            }
+        }
+    }
+
+    deinit { following?.cancel() }
+
+    private func follow(_ session: Session, app: WebApp) async {
         // While the same network only drops the connection, the page keeps its sign-in and connects again by itself.
         if session.isConfirmed, session.link == nil { return }
+        let asked = session.token
         let store = WKWebsiteDataStore(forIdentifier: session.id)
         let signIns = await store.httpCookieStore.allCookies().filter { $0.name == Self.cookie }
         // Another page of the app can be using the right one, and would be nobody in between.
@@ -195,7 +288,8 @@ final class WebAppPage: NSObject {
             if url.scheme == "https" { properties[.secure] = true }
             if let cookie = HTTPCookie(properties: properties) { await store.httpCookieStore.setCookie(cookie) }
         }
-        if Task.isCancelled { return }
+        // The boat went away or someone signed out meanwhile, which comes next.
+        if Task.isCancelled || !session.isConfirmed || session.link?.address != link.address || session.token != asked { return }
         let hasMoved = self.link?.address != link.address
         // The page that opened it starts again for someone else or at another address, and a tab of its goes.
         if isTab, view == nil || hasMoved || token != session.token { return close() }
@@ -206,7 +300,10 @@ final class WebAppPage: NSObject {
         defer { isDue = false }
         if view != nil, !hasMoved {
             // A form that failed says so until someone has read it.
-            if isDue || failure != nil, hasArrived || !isForForm { reload() }
+            // What isn't saved stays, and saving it has the sign-in again.
+            if isDue || failure != nil, hasArrived || !isForForm, !isUnsaved { reload() }
+            // A save that failed meanwhile leaves changes behind, and nothing is on its way then.
+            else if isUnsaved { isLoading = false }
             return
         }
         if view == nil {
@@ -214,6 +311,11 @@ final class WebAppPage: NSObject {
             configuration.websiteDataStore = store
             configuration.allowsInlineMediaPlayback = true
             configuration.preferences.isElementFullscreenEnabled = canFill
+            if app.isWebUI {
+                configuration.userContentController.addUserScript(
+                    WKUserScript(source: Self.webUIScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                configuration.userContentController.add(Unsaved(self), name: "unsaved")
+            }
             show(WKWebView(frame: .zero, configuration: configuration))
         }
         server = session.id
@@ -310,6 +412,7 @@ final class WebAppPage: NSObject {
         clear()
         for _ in 0..<2 { view?.removeFromSuperview() }
         view = nil
+        isUnsaved = false
         wait()
         leave()
     }
@@ -319,6 +422,11 @@ final class WebAppPage: NSObject {
         // The form is still there on the page that sent it.
         if isForForm, isTab { return leave() }
         isDue = true
+        // Whoever asked for the page again agreed to lose what wasn't saved, and can't add to it until then.
+        if isUnsaved {
+            isUnsaved = false
+            view?.evaluateJavaScript("document.documentElement.inert = true")
+        }
         startWaiting()
     }
 
@@ -438,6 +546,7 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         isForForm = isNextForForm
         hasArrived = true
         isLoading = false
+        isUnsaved = false
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { fail(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { fail(error) }
