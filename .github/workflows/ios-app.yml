@@ -95,8 +95,11 @@ jobs:
 
       # What the tests took pictures of, whether or not they passed, for pull requests to show. A folder for each test.
       - name: Export the pictures
+        id: pictures
         if: ${{ !cancelled() }}
         continue-on-error: true
+        # Named, it fails when any part of the pipe does.
+        shell: bash
         run: |
           cd "$RUNNER_TEMP"
           xcrun xcresulttool export attachments --path SignalK.xcresult --output-path attachments > /dev/null
@@ -105,16 +108,18 @@ jobs:
             | [.exportedFileName, $test, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]{36}"; ""))] | @tsv' \
             attachments/manifest.json | while IFS=$'\t' read -r file test name; do
             mkdir -p "pictures/$test"
-            cp "attachments/$file" "pictures/$test/$name"
+            to="pictures/$test/${name//\//-}"
+            if [ -e "$to" ]; then to="${to%.png} $file"; fi
+            cp "attachments/$file" "$to"
           done
 
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.pictures.outcome == 'success' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ios-pictures
           path: ${{ runner.temp }}/pictures/
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 7
           overwrite: true
 
