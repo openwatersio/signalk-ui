@@ -4,8 +4,8 @@
 app=$1
 case $app in
   # The iOS app is tested against the servers that server.mjs starts.
-  ios) tested='ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/(affects-native\.sh|server\.mjs|ci-mac/find\.sh)$|mise\.toml$' ;;
-  android) tested='android/|\.github/workflows/native\.yml$|scripts/(affects-native\.sh|test-logs/(gradle|log|usage)\.mjs)$|mise\.toml$' ;;
+  ios) tested='ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/(affects-native\.sh|start-simulator\.sh|server\.mjs|ci-mac/find\.sh|test-logs/(xcode|follow|log|usage)\.mjs)$|mise\.toml$' ;;
+  android) tested='android/|\.github/workflows/native\.yml$|scripts/(affects-native\.sh|test-logs/(gradle|follow|log|usage)\.mjs)$|mise\.toml$' ;;
   *) echo "Usage: scripts/affects-native.sh ios|android [list]" >&2; exit 2 ;;
 esac
 # Only the ones beside the app's code. Its tests read the contract folder's, and Xcode copies any in ios/SignalK into the app.

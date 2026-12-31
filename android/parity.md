@@ -13,7 +13,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind. The boat's page has the choice of units, with the boat's default, and Settings has the colors. A choice that isn't saved says why under it. No sounds to choose, and no photo |
-| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access. Shows what Signal K itself needs, and opens the web UI's page for it. A plugin's problem can be dismissed on a page of its own. Can't filter |
+| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access. Shows what Signal K itself needs, and opens the web UI's page for it. A plugin's problem can be dismissed on a page of its own. Everything is one list without headings: the boat's, then access requests, then Signal K's own, with a restart that is waiting first of those. This device's own request for access comes after it, in a group of its own |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
 ## Settings

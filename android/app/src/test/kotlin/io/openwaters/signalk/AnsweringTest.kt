@@ -202,9 +202,8 @@ class AnsweringTest {
     @Test fun aSmallScreenWithLargeTextPutsBothAnswersUnderTheTitle() {
         RuntimeEnvironment.setFontScale(1.5f)
         level = "alarm"
-        // A request that arrives puts a heading above the alarm, which moves it.
-        requests = "[]"
         arrive()
+        see("Galley tablet wants access")
         val before = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
         compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
         see("Silence")
@@ -244,7 +243,6 @@ class AnsweringTest {
     @Test fun aRequestStartsWithWhatWasAskedFor() {
         arrive()
         see("Galley tablet wants access")
-        see("Access requests")
         compose.onNodeWithText("Galley tablet wants access").performClick()
         see("Approve")
         see("Never expires")
@@ -268,16 +266,16 @@ class AnsweringTest {
         arrive()
         // Each of the four comes from an answer of its own.
         compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
-        listOf("Boat", "Access requests", "Signal K", "Restart Signal K to finish").forEach { compose.onNodeWithText(it).assertExists() }
+        val tops = listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "$longName can’t run")
+            .map { compose.onNodeWithText(it).getBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
     }
 
-    @Test fun oneKindNeedsNoHeading() {
+    @Test fun theKindsHaveNoHeadings() {
         needMuch()
-        hasAlarm = false
-        requests = "[]"
-        arrive(first = "Restart Signal K to finish")
-        see("$longName can’t run")
-        compose.onAllNodes(hasText("Signal K")).assertCountEquals(0)
+        arrive()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        listOf("Boat", "Access requests", "Signal K").forEach { compose.onAllNodes(hasText(it)).assertCountEquals(0) }
     }
 
     // Only this mode knows how wide words are.
