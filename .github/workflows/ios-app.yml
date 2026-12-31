@@ -46,8 +46,9 @@ jobs:
       && github.event.pull_request.user.type == 'User'
       && github.event.sender.type == 'User'))
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
-    # When one of ours goes away, GitHub's take over. The caller fails on a result of failure.
+    # GitHub's Macs differ in speed by two times.
+    timeout-minutes: ${{ inputs.ours && 60 || 90 }}
+    # When one of ours goes away, the caller tries ours once more. It fails on a result of failure.
     continue-on-error: ${{ inputs.ours }}
     outputs:
       result: ${{ steps.result.outputs.result }}
@@ -61,6 +62,18 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: mise.toml
+
+      - name: Say when the tests have to be done
+        run: |
+          # Our Macs take this file from main, whatever the commit they test.
+          if [ ! -e scripts/start-simulator.sh ]; then
+            echo "::error::This commit is older than the job that tests it. Merge main into the branch, and into the one it is for."
+            exit 1
+          fi
+          # Leaves the job a few minutes to upload the logs of tests that hang.
+          echo "TEST_LOGS_UNTIL=$(($(date +%s) + (MINUTES - 8) * 60))" >> "$GITHUB_ENV"
+        env:
+          MINUTES: ${{ inputs.ours && 60 || 90 }}
 
       - name: Start two Signal K servers
         run: |
@@ -80,14 +93,34 @@ jobs:
       - shell: bash
         run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log"
 
+      # After the servers and the core tests, which take several times longer beside a simulator that is starting, and before
+      # the app's build, which slows down the simulator.
+      - name: Start the simulator
+        run: |
+          id=$(scripts/start-simulator.sh 'iPhone 18 Pro')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+
       - run: >-
-          xcodebuild test -project ios/SignalK.xcodeproj -scheme SignalK
-          -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+          node scripts/test-logs/xcode.mjs test -project ios/SignalK.xcodeproj -scheme SignalK
+          -destination "id=$SIMULATOR"
           -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult"
         env:
           TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
           # GitHub's Macs are several times slower than one on a desk.
           TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
+          # Anyone can read the logs, so they don't say what kind of Mac ours is.
+          TEST_LOGS_MACHINE: ${{ inputs.ours && 'our Mac' || '' }}
+
+      # However the tests end, so a run that was stopped at its time limit can be looked into. Read them with
+      # npm run test:compare -- ios.
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-logs-ios
+          path: test-logs/ios/
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
 
       - run: >-
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SignalK.xcresult"
