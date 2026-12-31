@@ -40,7 +40,7 @@ jobs:
           xcrun simctl spawn "$id" log stream --level info --style compact --predicate 'subsystem == "trial" OR (process BEGINSWITH "com.apple.WebKit" AND subsystem == "com.apple.WebKit") OR (process == "Signal K" AND subsystem == "com.apple.WebKit")' > out/stream.txt 2>&1 &
       - run: >-
           xcodebuild test -project ios/SignalK.xcodeproj -scheme SignalK -destination "id=$SIMULATOR"
-          -only-testing:SignalKUITests/AppTests/${{ matrix.test }} -test-iterations 1
+          -only-testing:SignalKUITests/AppTests/${{ matrix.test }} -test-iterations 2
           -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult" 2>&1 | tee out/test.txt | grep -E "error:|Test Case"
         shell: bash
         env:
