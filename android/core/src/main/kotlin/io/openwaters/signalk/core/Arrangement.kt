@@ -56,7 +56,7 @@ object Arrangement {
      * @param installed decides which icons show: one whose app is gone has no place.
      */
     fun of(pages: JsonElement?, on: Int, installed: List<BoatApp>, grid: DashboardGrid): Map<String, DashboardPlace> {
-        val items = dashboards(pages).getOrNull(on).orEmpty()
+        val items = dashboards(pages).getOrNull(on)?.second.orEmpty()
         val things = items.mapNotNull { thingOf(it, installed, grid) }
         return followed(things, items, installed, grid) ?: placesOf(things, grid)
     }
@@ -66,11 +66,11 @@ object Arrangement {
      * the app's and can be on each dashboard once. So an id counts once on a dashboard, and any other than an icon's counts
      * once on all of them.
      */
-    internal fun dashboards(pages: JsonElement?): List<List<JsonElement>> {
+    internal fun dashboards(pages: JsonElement?): List<Pair<JsonElement, List<JsonElement>>> {
         val seen = mutableSetOf<String>()
         return pages.array.filter { it["items"] is JsonArray }.map { page ->
             val here = mutableSetOf<String>()
-            page["items"].array.filter { item ->
+            page to page["items"].array.filter { item ->
                 val id = item["id"].string ?: return@filter false
                 val kind = item["type"].string ?: return@filter false
                 if (id in here || (kind != "app" && id in seen)) return@filter false
