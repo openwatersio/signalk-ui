@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { hashKey, useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
 import { applyDelta, asMeta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
@@ -341,6 +341,8 @@ class Connection {
    * Missing until the boat has been asked.
    */
   conditions?: Conditions
+  /** What has come of them since they were asked for: changes, or what each source said last. */
+  private saidMeanwhile?: Conditions
   /** The connection that is sending changes to them. */
   private followsConditions?: WebSocket
   private notified: ReadonlyMap<string, BoatNotification> = new Map()
@@ -549,6 +551,7 @@ class Connection {
     const isSelf = !delta.context || delta.context === SELF || delta.context === this.self
     const context = isSelf ? SELF : delta.context!
     if (isSelf) {
+      this.saidMeanwhile &&= readConditions(this.saidMeanwhile, delta)
       const conditions = this.conditions && readConditions(this.conditions, delta)
       if (conditions !== this.conditions) {
         this.conditions = conditions
@@ -605,6 +608,7 @@ class Connection {
   private async askForConditions(socket: WebSocket) {
     const isCurrent = () => this.socket === socket && this.state === 'open'
     if (!isCurrent()) return
+    this.saidMeanwhile = {}
     const read = await Promise.all(
       Object.entries(CONDITION_PATHS).map(async ([key, path]) => {
         try {
@@ -624,10 +628,17 @@ class Connection {
       setTimeout(() => void this.askForConditions(socket), RETRY_MS)
       return
     }
-    this.conditions = Object.assign({}, this.conditions, ...read) as Conditions
+    const conditions = Object.assign({}, this.conditions, ...read) as Conditions
+    const said = { ...conditions, ...this.saidMeanwhile }
+    this.saidMeanwhile = undefined
+    this.conditions = conditions
     this.notify()
-    this.followsConditions = socket
-    this.subscribeToConditions()
+    if (this.followsConditions !== socket) {
+      this.followsConditions = socket
+      this.subscribeToConditions()
+    }
+    // Only the server knows whether it was newer than the answers, and nothing sends it again.
+    if (hashKey([said]) !== hashKey([conditions])) setTimeout(() => void this.askForConditions(socket), RETRY_MS)
   }
 
   private subscribeToConditions() {

@@ -792,5 +792,77 @@ describe('for a page that shows only some paths', () => {
       expect(conditions(next)[0]!.subscribe!.map(({ path }) => path)).not.toContain(STATE)
       expect(next.sent.filter((m) => m.subscribe?.some(({ path }) => path === STATE))).toHaveLength(1)
     })
+
+    describe('when something else is said while they are asked for', () => {
+      /** What the server says the display's mode is, once it answers. */
+      let current: string
+      let answers: (() => void)[]
+      const answer = async () => {
+        for (const send of answers.splice(0)) send()
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      const says = (value: string) =>
+        FakeSocket.last.receive({
+          context: OWN,
+          updates: [{ values: [{ path: 'environment.displayMode', value }] }]
+        })
+      const reconnect = () => {
+        FakeSocket.last.onclose!()
+        vi.advanceTimersByTime(2000)
+        FakeSocket.last.onopen!()
+        FakeSocket.last.receive({ self: OWN })
+      }
+
+      beforeEach(() => {
+        answers = []
+        current = 'night'
+        vi.stubGlobal('fetch', (url: string) => {
+          if (!url.includes('/displayMode/')) return Promise.resolve(new Response('null', { status: 404 }))
+          const value = current
+          return new Promise((resolve) => answers.push(() => resolve(Response.json(value))))
+        })
+        read(connection.feed(SELF).live)
+      })
+
+      it.each([
+        ['before anything is known', false],
+        ['when the server is back', true]
+      ])('finds a change that came before the older answer, %s', async (_, isKnown) => {
+        if (isKnown) await vi.advanceTimersByTimeAsync(0)
+        reconnect()
+        current = 'day'
+        says('day')
+        await answer()
+        await vi.advanceTimersByTimeAsync(2000)
+        await answer()
+        expect(connection.conditions?.displayMode).toBe('day')
+        // It is settled.
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(answers).toHaveLength(0)
+        expect(conditions(FakeSocket.last).length).toBeLessThanOrEqual(1)
+      })
+
+      it('keeps the answer over what another source said last, which the server sends to a new reader', async () => {
+        reconnect()
+        says('night')
+        says('day')
+        await answer()
+        expect(connection.conditions?.displayMode).toBe('night')
+        await vi.advanceTimersByTimeAsync(2000)
+        await answer()
+        expect(connection.conditions?.displayMode).toBe('night')
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(answers).toHaveLength(0)
+      })
+
+      it('asks once when nothing else was said', async () => {
+        reconnect()
+        says('night')
+        await answer()
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(answers).toHaveLength(0)
+        expect(connection.conditions?.displayMode).toBe('night')
+      })
+    })
   })
 })
