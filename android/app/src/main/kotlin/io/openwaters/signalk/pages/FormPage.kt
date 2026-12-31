@@ -87,8 +87,11 @@ internal fun ClosablePage(title: String, onClose: () -> Unit, actions: @Composab
  *
  * @param title what the dialog asks, with [text] under it.
  * @param failure what comes before the reason when it didn't work.
+ * @param confirm the words on the button that goes ahead.
  */
-internal class Removal(val label: String, val title: String, val text: String, val failure: String, val canRemove: Boolean = true, val remove: suspend () -> Unit)
+internal class Removal(
+    val label: String, val title: String, val text: String, val failure: String, val canRemove: Boolean = true, val remove: suspend () -> Unit, val confirm: String = "Remove",
+)
 
 /**
  * Several fields that are sent together. It closes once they are, and asks before changes are lost.
@@ -148,7 +151,7 @@ internal fun FormPage(
         }
     }
     if (isLeaving) Ask("Leave without saving?", "Your changes to these settings will be lost.", "Leave", "Keep editing", onClose = { isLeaving = false }, onBack)
-    if (isRemoving && removal != null) Ask(removal.title, removal.text, "Remove", "Cancel", onClose = { isRemoving = false }) { run(removal.failure, removal.remove) }
+    if (isRemoving && removal != null) Ask(removal.title, removal.text, removal.confirm, "Cancel", onClose = { isRemoving = false }) { run(removal.failure, removal.remove) }
 }
 
 @Composable

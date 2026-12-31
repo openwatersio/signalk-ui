@@ -1,0 +1,112 @@
+package io.openwaters.signalk.pages
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.openwaters.signalk.Heading
+import io.openwaters.signalk.Loading
+import io.openwaters.signalk.Message
+import io.openwaters.signalk.core.UnitPresets
+import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.string
+import io.openwaters.signalk.server.Session
+import io.openwaters.signalk.server.UnitPresetRead
+import io.openwaters.signalk.server.deleteUnitPreset
+import io.openwaters.signalk.server.saveUnitPreset
+import io.openwaters.signalk.server.unitPreset
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import java.io.IOException
+
+/** One preset's name and the unit each kind of value shows in, for an admin. One of the server's own is saved as a new preset. */
+@Composable
+fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
+    val state by session.state.collectAsStateWithLifecycle()
+    val isAdmin = state.access?.isAdmin
+    var wasAdmin by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(isAdmin) {
+        // The app can also open here, before the boat has answered.
+        if (isAdmin == false || isAdmin == null && wasAdmin) onBack()
+        wasAdmin = isAdmin == true
+    }
+    var page by remember(session, id) { mutableStateOf<UnitPresetRead?>(null) }
+    var failure by remember(session, id) { mutableStateOf<String?>(null) }
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(session, id, state.url, tries) {
+        // What someone is changing stays when the connection drops and comes back.
+        if (page != null || state.url == null) return@LaunchedEffect
+        try {
+            page = session.unitPreset(id)
+        } catch (error: IOException) {
+            failure = error.words
+        }
+    }
+    val read = page
+    when {
+        read != null -> UnitPresetForm(id, read, onBack, { saveAs, preset -> session.saveUnitPreset(saveAs, preset) }, { session.deleteUnitPreset(id) })
+        failure != null -> ClosablePage(id, onBack) { Message("Couldn’t load the preset", failure, it) { TextButton({ failure = null; tries++ }) { Text("Try again") } } }
+        else -> ClosablePage(id, onBack) { Loading(it) }
+    }
+}
+
+private val KeptJson = Saver<JsonObject, String>({ it.toString() }, { Json.parseToJsonElement(it) as JsonObject })
+
+/** @param onSave takes the ID to save under, which is a new one for a preset made from one of the server's own. */
+@Composable
+internal fun UnitPresetForm(id: String, page: UnitPresetRead, onBack: () -> Unit, onSave: suspend (id: String, preset: JsonObject) -> Unit, onDelete: suspend () -> Unit) {
+    val preset = page.preset ?: return ClosablePage(id, onBack) { Message("There’s no such preset", "It may have been deleted.", it) }
+    val isCustom = page.isCustom(id)
+    val title = preset["name"].string ?: id
+    // As they were when the form opened, and kept with the fields: against a later read, an untouched field would pass for a change.
+    val nameBefore = rememberSaveable { if (isCustom) title.trim() else "" }
+    val before = rememberSaveable(saver = KeptJson) { preset["categories"] as? JsonObject ?: JsonObject(emptyMap()) }
+    var name by rememberSaveable { mutableStateOf(nameBefore) }
+    var categories by rememberSaveable(stateSaver = KeptJson) { mutableStateOf(before) }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+
+    FormPage(
+        title, "Save", if (isCustom) "Couldn’t save." else "Couldn’t save it.", isChanged = name.trim() != nameBefore || categories != before, onBack,
+        onSend = {
+            val named = name.trim()
+            if (isCustom) onSave(id, UnitPresets.changed(preset, named, categories))
+            else onSave(UnitPresets.id(named, UnitPresets.ids(page.list)), UnitPresets.copied(preset, title, named, categories))
+        },
+        isValid = {
+            problem = if (name.isBlank()) "Give it a name" else if (UnitPresets.isTaken(name, id.takeIf { isCustom }, page.list)) "Another preset has this name" else null
+            problem == null
+        },
+        removal = if (!isCustom) null else Removal(
+            "Delete preset", "Delete $title?", UnitPresets.whatDeletingDoes(id, page.boat, page.list), "Couldn’t delete it.", confirm = "Delete", remove = onDelete,
+        ),
+    ) {
+        if (!isCustom) preset["description"].string?.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        WordsField("Name", name, { name = it; problem = null }, problem, KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
+        Heading("Units")
+        for (kind in UnitPresets.kinds(categories, page.definitions)) {
+            ChoiceField("${kind.title} unit", kind.unit.orEmpty(), kind.units.map { it.first }, { unit -> kind.units.find { it.first == unit }?.second ?: unit }) {
+                categories = UnitPresets.with(categories, kind.category, "targetUnit", it)
+            }
+            if (kind.hasDecimals) ChoiceField(
+                "${kind.title} decimal places", kind.format.orEmpty(), listOf("") + UnitPresets.DECIMALS,
+                { format -> UnitPresets.DECIMALS.indexOf(format).let { if (it < 0) "Automatic" else UnitPresets.EXAMPLES[it] } },
+            ) { categories = UnitPresets.with(categories, kind.category, "displayFormat", it.ifEmpty { null }) }
+        }
+        Text(
+            if (isCustom) "Changes apply to everyone who uses this preset." else "Built-in presets can’t be changed, so your changes are saved as a new preset.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
