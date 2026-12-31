@@ -34,7 +34,7 @@ describe('what Home shows', () => {
     const found = buildApps(installed.map((name) => ({ name })))
     const pages = pagesFor(found, readSaved(own), readSaved(boat))
     const shown = pages.flatMap((_, on) => shownOn(pages, found, on))
-    // As one list, the way the phone apps show it, which has each app once.
+    // As one list, which has each app once.
     expect([...new Set(shown.flatMap(({ app }) => app?.id ?? []))]).toEqual(expected)
   })
 })

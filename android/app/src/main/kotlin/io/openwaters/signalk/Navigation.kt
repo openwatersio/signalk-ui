@@ -13,7 +13,10 @@ import io.openwaters.signalk.pages.Joining
 
 /** A page. Its [address] is what is kept while the app is away. */
 sealed class Screen(val address: String) {
+    /** The first dashboard. */
     data object Home : Screen("home")
+    /** Any other dashboard, by its id. */
+    data class Dashboard(val id: String) : Screen("dashboard $id")
     /** A web app on the boat, by its package name. */
     data class App(val id: String) : Screen("app $id")
     /** A level of the boat's data, or a value. An empty path is the top. */
@@ -71,6 +74,7 @@ sealed class Screen(val address: String) {
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
             "app" -> App(address.substringAfter(' '))
+            "dashboard" -> Dashboard(address.substringAfter(' '))
             "data" -> Data(address.substringAfter(' ', ""))
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
@@ -107,11 +111,28 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     val behind: List<Screen>
         get() = if (place == Place.HOME) stacks.getValue(place).toList() else listOf(Screen.Home) + stacks.getValue(place)
 
-    /** Touching the place that is already open goes back to its start. */
+    /** The dashboard that is open or was last, or none for the first. It is on top of the first, so Back leads there. */
+    val dashboard: String? get() = (stacks.getValue(Place.HOME).getOrNull(1) as? Screen.Dashboard)?.id
+
+    /** Touching the place that is already open goes back to its start. [Place.HOME] is the first dashboard. */
     fun go(to: Place) {
+        if (to == Place.HOME) return goToDashboard(null)
         if (to == place) return startOver(to)
         closeJoin()
         place = to
+    }
+
+    /** Goes to a dashboard, by its id, or to the first with none. Touching the open one again goes back to its start. */
+    fun goToDashboard(id: String?) {
+        val stack = stacks.getValue(Place.HOME)
+        if (place != Place.HOME) closeJoin()
+        // What was open on another dashboard closes with it.
+        val kept = if (id == dashboard && place != Place.HOME) stack.toList() else listOfNotNull(Screen.Home, id?.let(Screen::Dashboard))
+        if (stack.toList() != kept) {
+            stack.clear()
+            stack.addAll(kept)
+        }
+        place = Place.HOME
     }
 
     fun open(screen: Screen) {
@@ -121,8 +142,14 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
 
     fun back() {
         val stack = stacks.getValue(place)
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else place = Place.HOME
+        if (stack.size > 1) return stack.removeAt(stack.lastIndex).let { }
+        // Back from another place leads to the first dashboard, whichever was open before.
+        if (dashboard != null) startOver(Place.HOME)
+        place = Place.HOME
     }
+
+    /** Forgets a dashboard that is gone, or is the first now, so Back doesn't lead from the first to the first. */
+    fun leaveDashboard() = stacks.getValue(Place.HOME).removeAll { it is Screen.Dashboard }.let { }
 
     /** Leaves any web app, wherever someone is now. */
     fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it.isWeb } }
@@ -184,8 +211,11 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
             restore = { kept ->
                 // What a release with other places kept can be handed to this one, which then starts at Home.
                 if (kept.drop(2).mapTo(mutableSetOf()) { it.substringBefore(' ') } != Place.entries.mapTo(mutableSetOf()) { it.name }) return@listSaver null
-                val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
-                Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
+                // So can a page this release doesn't have.
+                val screens = runCatching {
+                    kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
+                }.getOrNull() ?: return@listSaver null
+                Navigator(Place.entries.find { it.name == kept.first() } ?: return@listSaver null, screens, kept[1].substringBefore(' ').ifEmpty { null })
                     .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },
         )

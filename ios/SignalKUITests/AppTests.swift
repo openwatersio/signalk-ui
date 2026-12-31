@@ -188,7 +188,12 @@ final class AppTests: XCTestCase {
         see(app.buttons["Reload"]).tap()
     }
 
-    @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
+    /// A place is a button in the bar, and a row in an iPad's sidebar.
+    @MainActor private func go(to place: String) {
+        let tab = app.buttons[place].firstMatch, row = app.cells[place].firstMatch
+        XCTAssertTrue(wait(within: 15) { tab.exists || row.exists }, "Never saw \(place)")
+        (row.exists ? row : tab).tap()
+    }
 
     /// Goes there from an open web app, which has no tabs.
     @MainActor private func leaveApp(to place: String) {
@@ -821,6 +826,89 @@ final class AppTests: XCTestCase {
         picture("2 Arranged", after: 1)
         water.tap()
         see(app.staticTexts["Raw data"])
+    }
+
+    /// Each dashboard someone made on the web is a place in the menu. A phone's bar holds five, with Notifications always
+    /// among them, and More has the rest.
+    @MainActor func testDashboardsInTheMenu() async throws {
+        let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"
+        let answer = try await admin("GET", kept)
+        let saved = try XCTUnwrap(answer as? [String: Any])
+        nonisolated(unsafe) let before = saved["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", home, before) }
+        func number(_ path: String) -> [String: Any] {
+            ["type": "widget", "id": UUID().uuidString, "widget": "number", "size": "1x1", "paths": ["value": ["path": path]]]
+        }
+        let first: [String: Any] = ["items": [number("navigation.speedOverGround"), ["type": "app", "id": "@signalk/freeboard-sk"]]]
+        let others: [[String: Any]] = [
+            ["name": "Sailing", "icon": "sailboat", "items": [number("navigation.courseOverGroundTrue")]],
+            ["name": "Electrical", "icon": "battery", "items": [number("electrical.batteries.house.voltage")]],
+            ["name": "Tanks", "icon": "droplet", "items": [number("tanks.fuel.0.currentLevel")]],
+            ["name": "Engines", "icon": "engine", "items": [number("propulsion.port.revolutions")]],
+            ["name": "Anchor", "icon": "anchor", "items": []], ["name": "Passage", "icon": "map", "items": []]
+        ]
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+        let looks = isForPictures ? ["light", "dark", "night"] : ["night"]
+        var isSignedIn = false
+        func open(_ count: Int, look: String) async throws {
+            _ = try await admin("POST", home, ["pages": [first] + others.prefix(count - 1)])
+            if isSignedIn { app.terminate() }
+            launch(["appearance": look], isFresh: !isSignedIn)
+            if !isSignedIn {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+                isSignedIn = true
+            }
+            go(to: "Home")
+            see(app.buttons["Speed over ground"])
+        }
+
+        for look in looks {
+            try await open(7, look: look)
+            picture("7 dashboards \(look)", after: 1)
+            go(to: "Sailing")
+            see(app.navigationBars["Sailing"])
+            see(app.buttons["True course over ground"])
+            XCTAssertFalse(app.buttons["Speed over ground"].exists, "A dashboard shows another's numbers")
+            picture("7 dashboards, the second \(look)", after: 1)
+            if isPhone {
+                for tab in ["Home", "Sailing", "Electrical", "Notifications", "More"] {
+                    XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar")
+                }
+                app.tabBars.buttons["More"].tap()
+                for place in ["Tanks", "Engines", "Anchor", "Passage", "Data", "Settings"] { see(app.staticTexts[place]) }
+                picture("7 dashboards, More \(look)", after: 1)
+                app.staticTexts["Engines"].tap()
+            } else {
+                // The bar across the top pages through the places, and the sidebar has them all.
+                see(app.buttons["ToggleSideBar"]).tap()
+                see(app.cells["Engines"])
+                picture("7 dashboards, More \(look)", after: 1)
+                app.cells["Engines"].tap()
+            }
+            see(app.navigationBars["Engines"])
+            XCTAssertFalse(app.buttons["True course over ground"].exists, "A dashboard shows another's numbers")
+            picture("7 dashboards, from More \(look)", after: 1)
+        }
+        for look in looks {
+            try await open(3, look: look)
+            if isPhone {
+                for tab in ["Home", "Sailing", "Electrical", "Notifications", "More"] {
+                    XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar")
+                }
+            }
+            picture("3 dashboards \(look)", after: 1)
+        }
+        for look in looks {
+            try await open(1, look: look)
+            if isPhone {
+                for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar") }
+                XCTAssertFalse(app.tabBars.buttons["More"].exists)
+            }
+            picture("1 dashboard \(look)", after: 1)
+        }
     }
 
     /// A switch on Home writes to the boat, and shows what the boat says came of it.
