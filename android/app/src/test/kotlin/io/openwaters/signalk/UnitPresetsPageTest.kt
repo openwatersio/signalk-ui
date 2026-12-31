@@ -3,6 +3,12 @@ package io.openwaters.signalk
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -22,6 +28,7 @@ import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
 import io.openwaters.signalk.pages.UnitPresetForm
 import io.openwaters.signalk.pages.PresetFile
+import io.openwaters.signalk.pages.PresetImport
 import io.openwaters.signalk.pages.presetText
 import io.openwaters.signalk.pages.UnitPresetsList
 import io.openwaters.signalk.server.ServerError
@@ -102,11 +109,12 @@ class UnitPresetsPageTest {
     private val feet = """{"name":"Feet","categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}}}"""
     private var chosen = 0
 
-    private fun showImporting(file: PresetFile?, boat: Result<JsonElement> = Result.success(list)) = show {
-        UnitPresetsList(
-            choice, emptyMap(), null, {}, {}, file = file, onChoose = { chosen++ }, onList = { boat.getOrThrow() },
-            onImport = { id, preset -> sent += "$id $preset"; answer.await() },
-        ) {}
+    /** Shows the list as it is when a file has been chosen. [boat] is asked for its presets each time they are read. */
+    private fun showImporting(file: PresetFile?, boat: () -> JsonElement = { list }) = show {
+        val scope = rememberCoroutineScope()
+        val import = remember { PresetImport(scope, { boat() }) { id, preset -> sent += "$id $preset"; answer.await() } }
+        LaunchedEffect(Unit) { if (file != null) import.take(file) }
+        UnitPresetsList(choice, emptyMap(), null, {}, {}, import, onChoose = { chosen++ }) {}
     }
 
     @Test fun importingAsksForAFile() {
@@ -159,9 +167,7 @@ class UnitPresetsPageTest {
     @Test fun replacingGoesByThePresetsAsTheyAreWhenItIsAgreed() {
         answer.complete(Unit)
         var now = list
-        show {
-            UnitPresetsList(choice, emptyMap(), null, {}, {}, file = PresetFile("ours.json", feet), onList = { now }, onImport = { id, preset -> sent += "$id $preset" }) {}
-        }
+        showImporting(PresetFile("ours.json", feet)) { now }
         compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
         // Another admin names a preset as the file's is named.
         now = json("""{"builtIn":[],"custom":[{"name":"ours","displayName":"Our own"},{"name":"theirs","displayName":"Feet"}]}""")
@@ -173,9 +179,7 @@ class UnitPresetsPageTest {
     @Test fun aYesToOnePresetIsNotAYesToAnother() {
         answer.complete(Unit)
         var now = json("""{"builtIn":[],"custom":[{"name":"Ours","displayName":"Our own"}]}""")
-        show {
-            UnitPresetsList(choice, emptyMap(), null, {}, {}, file = PresetFile("ours.json", feet), onList = { now }, onImport = { id, preset -> sent += "$id $preset" }) {}
-        }
+        showImporting(PresetFile("ours.json", feet)) { now }
         compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
         // Another admin makes the preset the file is named after exactly.
         now = json("""{"builtIn":[],"custom":[{"name":"Ours","displayName":"Our own"},{"name":"ours","displayName":"Theirs"}]}""")
@@ -185,6 +189,24 @@ class UnitPresetsPageTest {
         touch("Replace")
         compose.waitForIdle()
         assert(sent.single().startsWith("ours ")) { sent }
+    }
+
+    @Test fun anImportGoesOnWhileTheListIsAway() {
+        // Coming back from the system's screen for a file, the boat is read again and the list is gone meanwhile.
+        var isListed by mutableStateOf(false)
+        lateinit var import: PresetImport
+        show {
+            val scope = rememberCoroutineScope()
+            import = remember { PresetImport(scope, { list }) { id, preset -> sent += "$id $preset"; answer.await() } }
+            if (isListed) UnitPresetsList(choice, emptyMap(), null, {}, {}, import) {}
+        }
+        compose.runOnIdle { import.take(PresetFile("ours.json", feet)) }
+        compose.waitForIdle()
+        isListed = true
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        touch("Replace")
+        answer.completeExceptionally(ServerError(500, "Disk full"))
+        compose.onNodeWithText("Couldn’t import it. Disk full").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun theDefaultWaitsWhileAFileIsSaved() {
@@ -210,7 +232,7 @@ class UnitPresetsPageTest {
     }
 
     @Test fun nothingIsImportedWithoutTheBoatsList() {
-        showImporting(PresetFile("ours.json", feet), Result.failure(ServerError(500, "Disk full")))
+        showImporting(PresetFile("ours.json", feet)) { throw ServerError(500, "Disk full") }
         compose.onNodeWithText("Couldn’t import it. Disk full").performScrollTo().assertIsDisplayed()
         assertEquals(emptyList<String>(), sent)
     }
