@@ -835,11 +835,8 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(3))
         XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
         let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
-        // WebKit gives a page behind another tab little time on a busy Mac, so it can be a while before it asks again.
-        let end = Date(timeIntervalSinceNow: 10 * patience)
-        while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
-        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
         try await Task.sleep(for: .seconds(5))
+        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
         XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
 
@@ -1335,12 +1332,15 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
+        // Only this screen has it, and it stays until the screen goes. The button is gone for a moment while it saves, and
+        // comes back as a spinner.
+        let tags = see(app.buttons["Tags"].firstMatch)
         // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
-        for _ in 0..<5 where done.exists {
+        for _ in 0..<5 where tags.exists {
             done.tap()
-            _ = done.waitForNonExistence(timeout: 5 * patience)
+            _ = tags.waitForNonExistence(timeout: 5 * patience)
         }
-        XCTAssertFalse(done.exists, "Still saving")
+        XCTAssertFalse(tags.exists, "Still saving")
     }
 
     @MainActor func testTwoBoats() {
