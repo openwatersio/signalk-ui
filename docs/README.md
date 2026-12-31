@@ -5,6 +5,7 @@
 - [Design guidelines](design/README.md): the rules a screen is checked against
 - [Contributing](../CONTRIBUTING.md): the process for building and contributing to this project
 - [Roadmap](ROADMAP.md): the stages, what is done and what comes next
+- [Performance](performance.md): what the project holds to, how a page's cost is measured, what the pages cost and what costs more than it should
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, with the evidence for each
 
 ## Features
@@ -54,4 +55,3 @@
 - [One Settings](research/17-settings-and-plugin-config.md): reaching plugins from Settings, where a preference belongs, and server settings described by a schema
 - [Settings pages as schemas](research/18-settings-as-schemas.md): which pages the web and native apps can draw from one file, why the others can't, and what would have to change
 - [Plugin settings survey](research/19-plugin-settings-survey.md): the settings of the 100 most used plugins through the form, and what it got wrong
-- [What the pages cost the browser](research/21-rendering-cost.md): CPU use of each page while a busy boat streams to it, where it goes, and what would bring it down

@@ -191,6 +191,10 @@ Paths already in the code are not an example to follow.
 
 A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
 
+### Performance
+
+[docs/performance.md](docs/performance.md) says what the project holds a page's cost to, and how to measure it. A change meant to make a page cheaper, or one that adds motion, a subscription or work for each message from the boat, runs `npm run perf` on the pages it touches before and after and says in the description what it measured. Keep that document's figures and its list of what costs too much in step with the change.
+
 ### Screenshots
 
 A pull request that notably changes what people see or touch includes screenshots of it in the description. A reviewer should be able to judge the change without checking out the branch.

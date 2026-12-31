@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Measures what each page costs the browser while a busy boat streams to it: CPU time of the whole browser as a share
 // of one core, and counts that don't depend on the machine. It builds this checkout, and starts a Signal K server of
-// its own with the boat in scripts/perf/busy-boat. See docs/research/21-rendering-cost.md.
+// its own with the boat in scripts/perf/busy-boat. See docs/performance.md.
 //
 //   npm run perf
 //   npm run perf -- home-24-widgets data --browser webkit --seconds 60
