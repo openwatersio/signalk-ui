@@ -121,6 +121,34 @@ test('ends the boat’s page with Restart, where search leads', async ({ page })
   await expect(page.getByRole('alertdialog', { name: 'Restart Signal K?' })).toBeVisible()
 })
 
+test('keeps the setting an address asks for in view while the page loads, until someone scrolls', async ({ page }) => {
+  let answer = () => {}
+  const isAnswered = new Promise<void>((done) => (answer = done))
+  await page.route('**/skServer/plugins', async (route) => {
+    await isAnswered
+    await route.continue()
+  })
+  await page.goto('#/settings/server?setting=restart')
+  const row = page.locator('main div:focus')
+  await expect(row).toContainText('Restart Signal K')
+  await expect(row).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toHaveCount(0)
+  answer()
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeAttached()
+  await expect(row).toBeInViewport({ ratio: 1 })
+
+  const main = page.locator('main')
+  await main.hover()
+  await page.mouse.wheel(0, -5000)
+  await expect.poll(() => main.evaluate((e) => e.scrollTop)).toBe(0)
+  await main.evaluate((e) => {
+    const page = e.firstElementChild as HTMLElement
+    page.style.minHeight = `${page.offsetHeight + 200}px`
+  })
+  await page.waitForTimeout(300)
+  expect(await main.evaluate((e) => e.scrollTop)).toBe(0)
+})
+
 test('asks for a restart when the server says that a moved antenna needs one', async ({ page }) => {
   await page.route('**/sensors/gnss', (route) =>
     route.request().method() === 'PUT'
