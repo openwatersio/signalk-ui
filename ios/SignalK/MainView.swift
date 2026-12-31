@@ -190,7 +190,8 @@ struct MainView: View {
                 Tab(value: each.place) {
                     switch each.place {
                     case .home, .dashboard:
-                        HomeView(dashboard: each.dashboard, isFirst: each.place == .home).id("\(session.id) \(each.dashboard ?? "")")
+                        // The first keeps its page while the boat's dashboards are read again, as after a sign-in, with what is open on it.
+                        HomeView(dashboard: each.dashboard, isFirst: each.place == .home).id("\(session.id) \(each.place.id)")
                     case .data: DataView().id(session.id)
                     case .notifications: NotificationsView().id(session.id)
                     case .settings: SettingsView()
