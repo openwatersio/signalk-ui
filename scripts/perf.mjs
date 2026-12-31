@@ -88,7 +88,9 @@ const SCENARIOS = {
   'data-one-value': { home: {}, address: '#/data/navigation/speedOverGround' },
   notifications: { home: {}, address: '#/notifications' },
   settings: { home: {}, address: '#/settings' },
-  'stock-data-browser': { url: `${SERVER}/admin/#/databrowser` }
+  plugins: { home: {}, address: '#/plugins' },
+  'stock-data-browser': { url: `${SERVER}/admin/#/databrowser` },
+  'stock-dashboard': { url: `${SERVER}/admin/#/dashboard` }
 }
 
 const usage = `Usage: npm run perf -- [page]... [--browser chromium|webkit] [--seconds 30] [--renders] [--css rules] [--ui url]
@@ -117,7 +119,7 @@ const unknown = asked.filter((name) => !(name in SCENARIOS))
 if (unknown.length) fail(`No page is called ${unknown.join(' or ')}.`)
 if (!['chromium', 'webkit'].includes(options.browser)) fail(`There is no browser called ${options.browser}.`)
 const seconds = Number(options.seconds)
-if (!(seconds > 0)) fail('--seconds takes a number above 0.')
+if (!Number.isFinite(seconds) || seconds <= 0) fail('--seconds takes a number above 0.')
 const isChromium = options.browser === 'chromium'
 
 /**
@@ -210,21 +212,32 @@ async function startServer() {
       (response) => response.ok,
       () => false
     )
-  // Long enough to install Signal K the first time.
-  const deadline = Date.now() + 300_000
-  while (!(await signIn())) {
-    if (server.exitCode !== null) throw new Error('The Signal K server stopped.')
-    if (Date.now() > deadline) throw new Error('The Signal K server did not get ready.')
-    await sleep(500)
-  }
-  // The first start turns security on and restarts, and the boat's values take a moment to all arrive.
-  await sleep(5000)
-  while (!(await signIn())) await sleep(500)
-  return async () => {
+  const stop = async () => {
+    if (server.exitCode !== null || server.signalCode !== null) return
     const exited = once(server, 'exit')
     server.kill('SIGTERM')
     await exited
   }
+  // Long enough to install Signal K the first time.
+  const deadline = Date.now() + 300_000
+  const ready = async () => {
+    while (!(await signIn())) {
+      if (server.exitCode !== null || server.signalCode !== null) throw new Error('The Signal K server stopped.')
+      if (Date.now() > deadline) throw new Error('The Signal K server did not get ready.')
+      await sleep(500)
+    }
+  }
+  try {
+    await ready()
+    // The first start turns security on and restarts, and the boat's values take a moment to all arrive.
+    await sleep(5000)
+    await ready()
+  } catch (error) {
+    // Left running, it would keep its ports and the boat's timers.
+    await stop()
+    throw error
+  }
+  return stop
 }
 
 async function measure(browser, rootPid, name, ui) {
