@@ -1332,10 +1332,14 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        print("TRIAL before", app.debugDescription)
-        done.tap()
-        for n in 0..<6 { print("TRIAL after", n, Date(), app.debugDescription); Thread.sleep(forTimeInterval: 0.3) }
-        _ = done.waitForNonExistence(timeout: 5 * patience)
+        // It stays until the screen goes. A spinner takes the place of "Save" while the file is being saved.
+        let cancel = see(app.buttons["DOCPicker.dismissButton"])
+        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
+        for _ in 0..<5 where cancel.exists {
+            if done.exists { done.tap() }
+            _ = cancel.waitForNonExistence(timeout: 5 * patience)
+        }
+        XCTAssertFalse(cancel.exists, "Still saving")
     }
 
     @MainActor func testTwoBoats() {
