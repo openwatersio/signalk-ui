@@ -70,7 +70,11 @@ public final class UnitPresetChanges {
     }
 
     /// The default as the boat has it now, for a question about what deleting a preset does.
-    public static func defaultNow(ask: Ask) async throws -> String? { try await ask("\(api)/config", "GET", nil)["activePreset"]?.string }
+    public static func defaultNow(ask: Ask) async throws -> String? {
+        // A page from a proxy is no answer, and would read as a boat with no default.
+        guard let config = try await ask("\(api)/config", "GET", nil).object else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        return config["activePreset"]?.string
+    }
 
     /// Saves a preset as a new one, under an ID nothing has now. The list is read right before, since another admin may have
     /// made a preset since the form opened, and saving under its ID would replace it. The server has no way to save only what

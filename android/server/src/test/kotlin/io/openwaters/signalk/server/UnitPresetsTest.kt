@@ -69,6 +69,13 @@ class UnitPresetsTest {
         assertEquals(emptyList<String>(), boat.asked.filter { it.startsWith("PUT") })
     }
 
+    @Test fun theDefaultIsOnlyWhatTheBoatSays() = runBlocking {
+        assertEquals("nautical-metric", defaultNow(Boat().ask))
+        val page: Ask = { _, _, _ -> json(""""<html>Sign in</html>"""") }
+        assertThrows(ServerError::class.java) { runBlocking { defaultNow(page) } }
+        Unit
+    }
+
     @Test fun aSaveThatFailsIsAFailure() {
         val boat = Boat().apply { failing["PUT /presets/custom/ours"] = 500 }
         assertThrows(ServerError::class.java) { runBlocking { savePreset(boat.ask, UnitPresetNotes(), "ours", preset) } }

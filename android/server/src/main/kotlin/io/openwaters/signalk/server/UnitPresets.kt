@@ -75,7 +75,13 @@ private suspend fun presets(ask: Ask) =
     ask("$API/presets", null, "GET").takeIf { it["builtIn"] is JsonArray } ?: throw ServerError(200, "Signal K answered with something else.")
 
 /** The default as the boat has it now, for a question about what deleting a preset does. */
-suspend fun Session.defaultUnits(): String? = ask { it("$API/config", null, "GET")["activePreset"].string }
+suspend fun Session.defaultUnits(): String? = ask { defaultNow(it) }
+
+/** A page from a proxy is no answer, and would read as a boat with no default. */
+internal suspend fun defaultNow(ask: Ask): String? {
+    val config = ask("$API/config", null, "GET") as? JsonObject ?: throw ServerError(200, "Signal K answered with something else.")
+    return config["activePreset"].string
+}
 
 /** Saves a custom preset, new or changed. Even a failed save may have been stored, so the list is read again either way. */
 suspend fun Session.saveUnitPreset(id: String, preset: JsonObject) = changePresets { savePreset(it, presetNotes, id, preset) }

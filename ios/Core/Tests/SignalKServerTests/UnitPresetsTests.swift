@@ -86,6 +86,7 @@ import Testing
         #expect(try await UnitPresetChanges.defaultNow(ask: boat.ask) == "ours")
         boat.failing["GET /config"] = 500
         await #expect(throws: ServerError.self) { try await UnitPresetChanges.defaultNow(ask: boat.ask) }
+        await #expect(throws: ServerError.self) { try await UnitPresetChanges.defaultNow { _, _, _ in "<html>Sign in</html>" } }
     }
 
     @Test func aSaveThatFailsIsAFailure() async {
