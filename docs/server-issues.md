@@ -736,6 +736,15 @@ These would help other clients the most:
 - **What would need to change:** the list would leave out what can't be read, or say that it can't.
 - **Status:** not reported upstream.
 
+## The standard admin UI saves headings as settings
+
+- **Where:** the plugin configuration form in `packages/server-admin-ui`, which draws a setting of type `null` with RJSF's own field for it. Plugins use such a setting as a heading or a status row.
+- **What happens:** the field sets itself to `null` when the form opens. Each one does so from the settings as they were, so only one of them lasts. Saving then stores that heading in the plugin's settings, and one more of them each time the form is saved again. A plugin with six headings has six settings it never declared a value for, after six saves.
+- **Evidence:** the schemas of five published plugins, drawn with RJSF 5.24.13 set up as `PluginConfigurationForm.tsx` sets it up, in the [survey of plugin settings](research/19-plugin-settings-survey.md). Not yet seen on a running server.
+- **What would need to change:** a field for type `null` that draws the title and stores nothing unless the schema requires the setting.
+- **In this UI:** a heading is added only where the schema requires it. One that is already stored is kept.
+- **Status:** not reported upstream.
+
 ## A setting that was saved can't be cleared
 
 - **Where:** `src/serverroutes.ts`, the handler for `PUT /skServer/settings`. It takes each setting only when the request has a value for it, and writes the rest of `settings.json` back as it was.

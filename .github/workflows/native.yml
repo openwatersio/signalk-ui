@@ -101,7 +101,7 @@ jobs:
         working-directory: ios/Core
 
   # Waits for one of our Macs, for as long as one says that this is in line. GitHub's Macs do only what this is skipped
-  # for: the alarm tests fail there, so anything else would wait for a result that says nothing.
+  # for, because they are several times slower and often none is free.
   # A pull request that changes ios-app.yml has to test its own copy, which only GitHub's Macs take.
   find-mac:
     name: Find a Mac

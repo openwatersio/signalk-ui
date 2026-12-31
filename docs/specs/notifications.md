@@ -258,7 +258,7 @@ Notifications is a page of its own. It has a place in the main menu, which a pho
 | **Access requests** | People and devices requesting access, answered in place | Admins |
 | **Signal K's own** | Updates, failing plugins, and a history plugin that isn't keeping history | Admins |
 
-The kinds have no headings, because each row says what it is. One about the boat has the icon and name of its priority. An access request has a person or a device, what it wants, and Approve and Deny. Signal K's own have the icon their toast has: an arrow for an update, a puzzle piece for a plugin with a problem, and a clock for history. The phone apps still group them under headings.
+The kinds have no headings, because each row says what it is. One about the boat has the icon and name of its priority. An access request has a person or a device, what it wants, and Approve and Deny. Signal K's own have the icon their toast has: an arrow for an update, a puzzle piece for a plugin with a problem, and a clock for history. The phone apps have the same kinds in the same order, without headings. In the phone apps, a request opens a page with its answers, a restart that is waiting is the first of Signal K's own, and the device's own request for access comes after the list.
 
 An access request is Shown until someone answers it, and Signal K's own are Shown once when they arrive. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
