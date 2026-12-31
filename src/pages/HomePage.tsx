@@ -80,10 +80,11 @@ import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
 import { PluginIcon } from '@/plugins/PluginIcon'
 import { nameOf } from '@/plugins/model'
-import { useBoatData } from '@/data/useBoatData'
+import { useBoatData, useFollowing } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
 import { AddWidget } from '@/widgets/AddWidget'
-import { newWidget, type Context } from '@/widgets/slots'
+import { typeOf } from '@/widgets/catalog'
+import { newWidget, pathsOf, type Context } from '@/widgets/slots'
 import { WidgetSettings } from '@/widgets/WidgetSettings'
 
 /** How far a dashboard without panes goes into the page's margins. */
@@ -93,12 +94,15 @@ const TO_EDGE = {
   loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
 }
 
+const NOTHING: string[] = []
+
 export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const isPhotoComing = useIsPhotoComing()
   const boat = useBoatName()
-  const { items, isRead, isFresh, isCurrent, error: unread, refetch } = useBoatData()
+  // What is kept current is named below, once the dashboards are known.
+  const { items, isRead, isFresh, error: unread, refetch } = useBoatData(undefined, NOTHING)
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
   useEffect(() => void refetch({ cancelRefetch: false }), [refetch])
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
@@ -117,10 +121,6 @@ export function HomePage() {
   // The same for a widget that shows an app.
   const [appSetting, setAppSetting] = useState<AppSetting>()
   const definitions = useQuery(queries.unitDefinitions).data
-  const context = useMemo<Context>(
-    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions, isCurrent }),
-    [items, definitions, isCurrent]
-  )
   const { saveForBoat } = layout
   const chart = useMemo(() => chartFor(apps.data ?? [], layout.lastUsed), [apps.data, layout.lastUsed])
   const saved = useMemo(
@@ -138,6 +138,19 @@ export function HomePage() {
   const at = dashboardAt(places, asked)
   const current = Math.max(0, at)
   const pageId = places[current]?.id
+  // What the dashboard in view shows is kept current. Which widgets a dashboard has follows the boat's whole tree,
+  // which is read again every half minute.
+  const widgets = pages[current]?.items
+  const shown = useMemo(
+    () => (widgets ?? []).flatMap((item) => (item.type === 'widget' ? pathsOf(item, typeOf(item.widget)) : [])),
+    [widgets]
+  )
+  // Choosing a value or a dashboard to add draws every one the boat has, with what it reads now.
+  const isCurrent = useFollowing(isAdding || isAddingPage || setting ? undefined : shown)
+  const context = useMemo<Context>(
+    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions, isCurrent }),
+    [items, definitions, isCurrent]
+  )
   const navigate = useNavigate()
   const go = useCallback(
     ({ to, state }: DashboardLink, replace = false) => void navigate(to, { state, replace }),
