@@ -29,14 +29,14 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(menu.getByRole('link')).toHaveText(MENU)
   // This UI is an app to the server too, and isn't one of its own.
   await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
-  const wide = (await menu.boundingBox())!.width
+  const { width } = (await menu.boundingBox())!
 
   await page.getByRole('link', { name: 'Freeboard-SK' }).click()
   const app = page.locator('iframe[title="Freeboard-SK"]')
   await expect(app).toHaveAttribute('src', '/@signalk/freeboard-sk/')
   await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('body')).not.toBeEmpty()
-  // The menu gives the app its room, and only a slim bar of ours sits above the app.
-  expect((await menu.boundingBox())!.width).toBeLessThan(wide)
+  // The menu is as wide as anywhere, and only a slim bar of ours sits above the app.
+  expect((await menu.boundingBox())!.width).toBe(width)
   expect((await app.boundingBox())!.y).toBeLessThan(60)
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 
@@ -127,7 +127,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByText('Nothing needs your attention')).toBeVisible()
   await menu.getByRole('link', { name: 'Home' }).click()
 
-  // They stay while an app has the room.
+  // They stay beside an app where there is room.
   await page.getByRole('link', { name: 'KIP' }).click()
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
   await expect(notifications).toBeInViewport({ ratio: 1 })
@@ -135,6 +135,8 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
 
   await page.setViewportSize({ width: 390, height: 760 })
+  await expect(menu).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back' }).click()
   await expect(menu.getByRole('link')).toHaveText(MENU)
   await expect(notifications).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
@@ -142,7 +144,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
-test('restarting is on the boat’s page, not in each page’s menu', async ({ page }) => {
+test('restarting is in the menu of Settings, not in the menu of other pages', async ({ page }) => {
   await page.goto('./')
   await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()
@@ -208,7 +210,12 @@ test.describe('for people who aren’t admins', () => {
     // Settings is theirs too, without what belongs to admins.
     await crew.getByRole('link', { name: 'Settings', exact: true }).click()
     const main = crew.getByRole('main')
-    await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('Appearance')
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Server', 'Appearance', 'Preferences', 'Sound'])
+    const forAdmins: string[] = []
+    crew.on(
+      'request',
+      (request) => /\/skServer\/(plugins|appstore)/.test(request.url()) && forAdmins.push(request.url())
+    )
     await main.getByRole('button', { name: 'More', exact: true }).click()
     await expect(crew.getByRole('menuitem')).toHaveText(['Help'])
     // Reading it leaves the boat's alarms running here.
@@ -219,6 +226,7 @@ test.describe('for people who aren’t admins', () => {
     await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()
     await expect(main.getByRole('link')).toHaveCount(0)
     await expect(main.getByText('Restart Signal K')).toHaveCount(0)
+    expect(forAdmins).toEqual([])
 
     await crew.goto('#/settings/users')
     await expect(crew.getByText('This part is for admins')).toBeVisible()
@@ -293,6 +301,39 @@ test.describe('the bar over an app', () => {
     await expect(inside(page).getByText(/^Load/)).not.toHaveText(before!)
     // It stays where it was.
     expect(page.frames().at(-1)!.url()).toMatch(/#charts$/)
+  })
+
+  test('has the other places in its menu on a phone, where the main menu makes room', async ({ page }) => {
+    const main = page.getByRole('navigation', { name: 'Main' })
+    const more = page.locator('main').getByRole('button', { name: 'More' })
+    for (const size of [
+      { width: 390, height: 760 },
+      { width: 844, height: 390 }
+    ]) {
+      await page.setViewportSize(size)
+      await page.goto('./#/')
+      await page.getByRole('link', { name: 'KIP' }).click()
+      await expect(inside(page).getByText(/^Load/)).toBeVisible()
+      await expect(main).toHaveCount(0)
+      const app = (await page.locator('iframe[title="KIP"]').boundingBox())!
+      expect([app.x, app.width, app.y + app.height]).toEqual([0, size.width, size.height])
+      await more.click()
+      await expect(page.getByRole('menuitem')).toHaveText([
+        'Data',
+        'Plugins',
+        /^\s*Notifications/,
+        'Settings',
+        'Reload',
+        'Open in new tab'
+      ])
+      await page.getByRole('menuitem', { name: 'Data' }).click()
+      await expect(page).toHaveURL(/#\/data$/)
+      await expect(main).toBeVisible()
+    }
+    // One that is gone still leads elsewhere.
+    await page.goto('./#/apps/not-installed')
+    await more.click()
+    await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', /^\s*Notifications/, 'Settings'])
   })
 
   test('leads back to the page before, whatever was done in the app', async ({ page }) => {

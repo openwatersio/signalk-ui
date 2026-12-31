@@ -36,7 +36,7 @@ async function run(args) {
   const { code, result } = await follow('xcodebuild', args, { minutes, onLine })
   const isUnread = code === 0 && args[0] === 'test' && !count
   if (isUnread) console.error("xcodebuild's output names no test that ended. Has it changed? See testIn in xcode.mjs.")
-  await log.end(isUnread ? 'failed' : result, 'iPhone tests')
+  await log.end(isUnread ? 'failed' : result, 'iPhone tests', process.env.GITHUB_STEP_SUMMARY)
   process.exitCode = isUnread ? 1 : code
 }
 

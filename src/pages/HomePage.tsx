@@ -29,7 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { nextPhoto, useShownBackground } from '@/home/backgrounds'
+import { nextPhoto, useIsPhotoComing, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
 import { AppSettings, type AppSetting } from '@/home/AppSettings'
 import { arrangementOf, keepOrder, keepPlaces, setPlaces } from '@/home/arrange'
@@ -59,10 +59,12 @@ import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
 import { FrameControls } from '@/home/FrameControls'
-import { BESIDE, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
+import { besideFor, FramePage, useArrangement, useIsUpright, type FrameShown } from '@/home/FramePage'
 import { GRID } from '@/home/grid'
-
-import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
+import { UPRIGHT, WIDE } from '@/home/places'
+import { SpacingChoice } from '@/home/SpacingChoice'
+import { spacingOf } from '@/home/spacing'
+import { asOrdinary, pagesToSave, startPages } from '@/home/templates'
 import { Grid, PlacedTiles, toIcon } from '@/home/Tiles'
 import { AddDashboard } from '@/home/AddDashboard'
 import { useApps } from '@/home/useApps'
@@ -75,9 +77,17 @@ import { AddWidget } from '@/widgets/AddWidget'
 import { newWidget, type Context } from '@/widgets/slots'
 import { WidgetSettings } from '@/widgets/WidgetSettings'
 
+/** How far a dashboard without panes goes into the page's margins. */
+const TO_EDGE = {
+  none: '-mx-(--page-x) -mb-4',
+  tight: 'mx-[calc(0.25rem-var(--page-x))] -mb-3',
+  loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
+}
+
 export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
+  const isPhotoComing = useIsPhotoComing()
   const boat = useBoatName()
   const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
@@ -149,6 +159,8 @@ export function HomePage() {
   const box = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(box)
   const isPlaced = arrangement === 'placed'
+  const isUpright = useIsUpright(box)
+  const grid = isUpright ? UPRIGHT : WIDE
   // Compared with what editing started from. What's saved can change underneath, from another device.
   const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string }>()
   const isChanged = !!draft && draft !== from?.pages
@@ -170,7 +182,7 @@ export function HomePage() {
   }, [isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
-  // So are the pages a new Home has, and one saved by the name of its preset. Without that data they would be saved
+  // So are the pages a new Home has, and one saved by the name of its template. Without that data they would be saved
   // with nothing on them, for good. With data from the last visit, they would lack what was switched on since.
   const isFound = layout.isDefault || layout.pages.some((page) => page.preset)
   const isKnown = isRead && !(isFound && (!isFresh || unread))
@@ -222,7 +234,7 @@ export function HomePage() {
     return () => setArrange(undefined)
   }, [isEditing, setArrange])
   const naming = useRef<HTMLInputElement>(null)
-  const addDashboard = (made?: Partial<Pages>) => {
+  const addDashboards = (made: Partial<Pages>[]) => {
     // From an empty dashboard it can be added without editing first.
     const now = draft ?? edit()
     if (!now) {
@@ -230,9 +242,9 @@ export function HomePage() {
       return cannotSave('Home can’t be changed right now.')
     }
     // The sheet closes when the new one shows, so the focus goes to its name and not to the one it is added from.
-    const next = [...now, newPage(now, made)]
+    const next = made.reduce((all, page) => [...all, newPage(all, page)], now)
     setDraft(next)
-    open(next.length - 1, next)
+    open(now.length, next)
   }
   const stop = () => {
     setDraft(undefined)
@@ -288,7 +300,8 @@ export function HomePage() {
     )
   const page = pages[current]
   const name = pageName(page, current)
-  const here = useMemo(() => arrangementOf(page, apps.data ?? []), [page, apps.data])
+  const spacing = spacingOf(page)
+  const here = useMemo(() => arrangementOf(page, apps.data ?? [], grid), [page, apps.data, grid])
   // A page with app frames gives its content all the height there is.
   const frames = framesOn(pages, current)
   const [frame] = frames
@@ -311,9 +324,10 @@ export function HomePage() {
     />
   )
   return (
-    <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
+    <div ref={box} className={cn('relative flex flex-col overflow-x-clip', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
+        narrow
         // A phone's bar has no room for the name beside what ends the editing.
         compact={isFramed && !(draft && arrangement === 'panel')}
         fill={isFramed}
@@ -408,6 +422,11 @@ export function HomePage() {
                 <ArrowDown /> Move later
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <SpacingChoice
+                value={spacing}
+                onChange={(chosen) => setDraft((now) => now && changePage(now, current, { spacing: chosen }))}
+              />
+              <DropdownMenuSeparator />
               {/* The last one left stays. */}
               <DropdownMenuItem
                 disabled={pages.length < 2}
@@ -456,7 +475,7 @@ export function HomePage() {
               set &&
               ((next: Pages[]) => {
                 if (!isPlaced) return set(keepOrder(pages, next, found))
-                const { pages: placed, overflow, cramped } = keepPlaces(pages, next, found)
+                const { pages: placed, overflow, cramped } = keepPlaces(pages, next, found, grid)
                 set(placed)
                 if (cramped !== undefined)
                   toast(`${pageName(placed[cramped], cramped)} is full`, { description: 'The widget keeps its size.' })
@@ -469,9 +488,10 @@ export function HomePage() {
             const arranging: Arranging | undefined = isPlaced
               ? {
                   ...here,
+                  grid,
                   isEditing: !!draft,
                   onEdit: isReady ? () => void edit() : undefined,
-                  onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found))
+                  onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found, grid))
                 }
               : undefined
             const nothing = pages.length > 1 || name !== 'Home' ? 'Nothing on this dashboard' : 'Nothing on Home'
@@ -491,7 +511,7 @@ export function HomePage() {
               ) : arrangement !== 'placed' && shown.length ? (
                 <Grid
                   {...tiles}
-                  className={frame ? BESIDE[arrangement] : GRID}
+                  className={frame ? besideFor(arrangement, spacing) : GRID[spacing]}
                   onEdit={isReady ? () => void edit() : undefined}
                 />
               ) : (
@@ -503,12 +523,6 @@ export function HomePage() {
                 </Message>
               )
             const ids = pageIds(pages)
-            const credit = background && (
-              <Credit
-                photo={background}
-                className={arrangement === 'panel' ? 'px-4 pb-1.5' : 'px-1 pt-2 pb-0 md:px-1'}
-              />
-            )
             return (
               <>
                 {framed.map((id) => {
@@ -547,25 +561,20 @@ export function HomePage() {
                         }
                       })}
                       arrangement={arrangement}
+                      spacing={spacingOf(pages[at])}
                       summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
-                      foot={credit}
                     >
-                      {isShown && hasMore && (
-                        <>
-                          {content}
-                          {arrangement === 'side' && credit}
-                        </>
-                      )}
+                      {isShown && hasMore && content}
                     </FramePage>
                   )
                 })}
                 {!isFramed && (
                   // Made anew for each dashboard.
-                  <div key={pageId} className={cn(isPlaced && 'flex flex-1 flex-col')}>
+                  <div key={pageId} data-spacing={spacing} className={cn(isPlaced && 'flex flex-1 flex-col')}>
                     {isPlaced && shown.length ? (
-                      <Board arranging={arranging} className="flex-1">
+                      <Board arranging={arranging} className={cn('flex-1', TO_EDGE[spacing])}>
                         {content}
                       </Board>
                     ) : (
@@ -642,8 +651,10 @@ export function HomePage() {
                   open={isAddingPage}
                   onOpenChange={setIsAddingPage}
                   items={items}
+                  context={context}
+                  arrangement={arrangement}
                   chart={chart}
-                  onAdd={addDashboard}
+                  onAdd={addDashboards}
                   onBack={() => {
                     setIsAddingPage(false)
                     setIsAdding(true)
@@ -669,11 +680,10 @@ export function HomePage() {
           }}
         </Loaded>
       </Page>
-      {/* At the bottom of a dashboard too short to scroll. One led by an app has it among its widgets. */}
-      {!isFramed && background && (
-        <div className="mt-auto">
-          <Credit photo={background} />
-        </div>
+      {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
+      {!isFramed && (background || isPhotoComing) && (
+        // As tall before there is a photo to credit, so the widgets above keep their size when it comes.
+        <div className="mt-auto min-h-8 flex-none">{background && <Credit photo={background} />}</div>
       )}
     </div>
   )
@@ -682,19 +692,10 @@ export function HomePage() {
 /** Says why a widget's settings weren't saved. They stay open, since closing them would lose what was just set up. */
 const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
 
-/** Who took the photo behind Home, which Pexels asks to be shown with it. */
-function Credit({
-  photo,
-  className
-}: {
-  photo: NonNullable<ReturnType<typeof useShownBackground>>
-  className?: string
-}) {
+/** Who took the photo behind the page, which Pexels asks to be shown with it. */
+function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p
-      data-credit
-      className={cn('flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9', className)}
-    >
+    <p data-credit className="flex min-h-8 items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">

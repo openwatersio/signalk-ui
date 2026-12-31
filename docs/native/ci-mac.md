@@ -25,12 +25,12 @@ There is one gap. If our Mac goes away between answering and getting the job, wh
 
 One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop. Its log then says which programs used the most, how much each used when the virtual Mac started, and the folder each runs in.
 
-## What runs on main
+## What runs
 
-A push to `main` tests the iOS app if it changes something those tests read, which [affects-native.sh](../../scripts/affects-native.sh) decides. There are two exceptions, and [ios-runs.mjs](../../scripts/ios-runs.mjs) finds both:
+A push to `main` or to a pull request tests the iOS app if the change touches something those tests read, which [affects-native.sh](../../scripts/affects-native.sh) decides. There are two exceptions, and [ios-runs.mjs](../../scripts/ios-runs.mjs) finds both:
 
-- **The same files have passed.** A run whose iOS tests pass leaves a record named after those files and our plugin's, which the test servers load. It is an artifact that lasts a week. A push with exactly the same files doesn't test them again. That is most often a pull request that was up to date when it was merged. The run says so, and links to the one that passed. Records from forks don't count. A run started again leaves none, and neither does a pull request into a branch other than `main`.
-- **A newer push tests the app.** The [Older iOS runs workflow](../../.github/workflows/older-ios-runs.yml) stops the runs of older commits that are still in line for a Mac, once the newer run is in line too and their other jobs have passed. They show as cancelled. One that has been given to a Mac, ours or GitHub's, goes on, and so does one in which something failed.
+- **The same files have passed.** A run whose iOS tests pass leaves a record named after those files and our plugin's, which the test servers load. It is an artifact that lasts a week. A push with exactly the same files doesn't test them again. That is most often a pull request that was up to date when it was merged, or one that got a push that changes nothing for the app after its tests had passed. The run says so, and links to the one that passed. Records from forks don't count. A run started again leaves none. A pull request into a branch other than `main` leaves none either, and is always tested.
+- **A newer push tests the app.** A push to a pull request stops the run of the one before, even on a Mac. On `main`, the [Older iOS runs workflow](../../.github/workflows/older-ios-runs.yml) stops the runs of older commits that are still in line for a Mac, once the newer run is in line too and their other jobs have passed. They show as cancelled. One that has been given to a Mac, ours or GitHub's, goes on, and so does one in which something failed.
 
 A run on `main` lists the merges that changed those files since the last pass on record. If the iOS tests don't pass, the error names them, because any of them can be the cause.
 

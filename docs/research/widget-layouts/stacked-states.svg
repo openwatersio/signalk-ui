@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 500" width="1152.0" height="750.0" role="img" aria-labelledby="t d" font-family="Barlow, 'Barlow Semi Condensed', 'Helvetica Neue', Arial, sans-serif">
+<title id="t">What a stacked widget does when a value is missing, quiet or in alarm</title>
+<desc id="d">A tank the boat does not report has no ring. One it has stopped hearing keeps an empty ring and a dash. One in an alarm zone has the color of the zone and the widget has the mark. Without a heading the compass has no letters and only the wind arrow is left.</desc>
+<rect x="0" y="0" width="768" height="250" fill="#EEF1F4"/>
+<text x="16" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">fuel not reported</text>
+<rect x="16" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="26" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 102 65.32 A 70.68 70.68 0 1 1 31.32 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 65.32 A 70.68 70.68 0 0 1 172.65 138.22" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 82.04 A 53.96 53.96 0 1 1 48.04 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 82.04 A 53.96 53.96 0 1 1 66.32 176.48" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<text x="92.15" y="85.36" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">House 82%</text>
+<text x="92.15" y="68.64" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">Water 34%</text>
+<text x="87.1" y="148.03" font-size="28.65" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="102" y="165.79" font-size="10" fill="#5F6B78" text-anchor="middle" font-weight="400">%</text>
+<text x="204" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">fuel no longer heard</text>
+<rect x="204" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="214" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 290 65.32 A 70.68 70.68 0 1 1 219.32 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 65.32 A 70.68 70.68 0 0 1 360.65 138.22" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 82.04 A 53.96 53.96 0 1 1 236.04 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 98.76 A 37.24 37.24 0 1 1 252.76 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 98.76 A 37.24 37.24 0 1 1 265.37 163.93" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<text x="280.15" y="102.08" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">House 82%</text>
+<text x="280.15" y="85.36" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">Fuel –</text>
+<text x="280.15" y="68.64" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">Water 34%</text>
+<text x="280.31" y="145.52" font-size="18.63" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="290" y="156.67" font-size="9" fill="#5F6B78" text-anchor="middle" font-weight="400">%</text>
+<text x="392" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">water in an alarm zone</text>
+<rect x="392" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="402" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 548 35 L 554 45 L 542 45 Z" fill="#C62828"/><path d="M 548 38.5 V 41.5" stroke="#FFFFFF" stroke-width="1.6"/>
+<path d="M 478 65.32 A 70.68 70.68 0 1 1 407.32 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 65.32 A 70.68 70.68 0 0 1 504.02 70.28" fill="none" stroke="#C62828" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 57.57 A 78.43 78.43 0 0 1 528.94 76.36" fill="none" stroke="#C62828" stroke-width="2.43" stroke-linecap="butt"/>
+<path d="M 478 82.04 A 53.96 53.96 0 1 1 424.04 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 82.04 A 53.96 53.96 0 0 1 489.77 188.66" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 98.76 A 37.24 37.24 0 1 1 440.76 136" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 98.76 A 37.24 37.24 0 1 1 453.37 163.93" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<text x="468.15" y="102.08" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">House 82%</text>
+<text x="468.15" y="85.36" font-size="9.5" fill="#16202A" text-anchor="end" font-weight="500">Fuel 62%</text>
+<text x="468" y="68.62" font-size="9.5" fill="#C62828" text-anchor="end" font-weight="700">Water 8%</text>
+<text x="468.31" y="145.52" font-size="18.63" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="478" y="156.67" font-size="9" fill="#5F6B78" text-anchor="middle" font-weight="400">%</text>
+<text x="580" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">no heading</text>
+<rect x="580" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="590" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">AWS</text>
+<circle cx="666" cy="136" r="60.04" fill="none" stroke="#5F6B78" stroke-width="1"/>
+<path d="M 666 75.96 L 666 83.62" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 676.43 76.87 L 675.73 80.82" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 686.53 79.58 L 685.16 83.35" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 696.02 84 L 692.19 90.64" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 704.59 90.01 L 702.01 93.08" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 711.99 97.41 L 708.92 99.99" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 718 105.98 L 711.36 109.81" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 722.42 115.47 L 718.65 116.84" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 725.13 125.57 L 721.18 126.27" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 726.04 136 L 718.38 136" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 725.13 146.43 L 721.18 145.73" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 722.42 156.53 L 718.65 155.16" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 718 166.02 L 711.36 162.19" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 711.99 174.59 L 708.92 172.01" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 704.59 181.99 L 702.01 178.92" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 696.02 188 L 692.19 181.36" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 686.53 192.42 L 685.16 188.65" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 676.43 195.13 L 675.73 191.18" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 666 196.04 L 666 188.38" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 655.57 195.13 L 656.27 191.18" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 645.47 192.42 L 646.84 188.65" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 635.98 188 L 639.81 181.36" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 627.41 181.99 L 629.99 178.92" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 620.01 174.59 L 623.08 172.01" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 614 166.02 L 620.64 162.19" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 609.58 156.53 L 613.35 155.16" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 606.87 146.43 L 610.82 145.73" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 605.96 136 L 613.62 136" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 606.87 125.57 L 610.82 126.27" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 609.58 115.47 L 613.35 116.84" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 614 105.98 L 620.64 109.81" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 620.01 97.41 L 623.08 99.99" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 627.41 90.01 L 629.99 93.08" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 635.98 84 L 639.81 90.64" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 645.47 79.58 L 646.84 83.35" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 655.57 76.87 L 656.27 80.82" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 703.53 87.97 L 706.99 72 L 718.18 80.75 Z" fill="#1F6FD1" stroke="#1F6FD1" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="639.31" y="141.76" font-size="29.49" fill="#16202A" text-anchor="start" font-weight="600">14.2</text>
+<text x="666" y="161.35" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="400">kn</text>
+<rect x="0" y="250" width="768" height="250" fill="#140404"/>
+<text x="16" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">fuel not reported</text>
+<rect x="16" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="26" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 102 315.32 A 70.68 70.68 0 1 1 31.32 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 315.32 A 70.68 70.68 0 0 1 172.65 388.22" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 332.04 A 53.96 53.96 0 1 1 48.04 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 332.04 A 53.96 53.96 0 1 1 66.32 426.48" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<text x="92.15" y="335.36" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">House 82%</text>
+<text x="92.15" y="318.64" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">Water 34%</text>
+<text x="87.1" y="398.03" font-size="28.65" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="102" y="415.79" font-size="10" fill="#A8402F" text-anchor="middle" font-weight="400">%</text>
+<text x="204" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">fuel no longer heard</text>
+<rect x="204" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="214" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 290 315.32 A 70.68 70.68 0 1 1 219.32 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 315.32 A 70.68 70.68 0 0 1 360.65 388.22" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 332.04 A 53.96 53.96 0 1 1 236.04 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 348.76 A 37.24 37.24 0 1 1 252.76 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 348.76 A 37.24 37.24 0 1 1 265.37 413.93" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<text x="280.15" y="352.08" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">House 82%</text>
+<text x="280.15" y="335.36" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">Fuel –</text>
+<text x="280.15" y="318.64" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">Water 34%</text>
+<text x="280.31" y="395.52" font-size="18.63" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="290" y="406.67" font-size="9" fill="#A8402F" text-anchor="middle" font-weight="400">%</text>
+<text x="392" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">water in an alarm zone</text>
+<rect x="392" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="402" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 548 285 L 554 295 L 542 295 Z" fill="#FF6A50"/><path d="M 548 288.5 V 291.5" stroke="#1F0807" stroke-width="1.6"/>
+<path d="M 478 315.32 A 70.68 70.68 0 1 1 407.32 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 315.32 A 70.68 70.68 0 0 1 504.02 320.28" fill="none" stroke="#FF6A50" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 307.57 A 78.43 78.43 0 0 1 528.94 326.36" fill="none" stroke="#FF6A50" stroke-width="2.43" stroke-linecap="butt"/>
+<path d="M 478 332.04 A 53.96 53.96 0 1 1 424.04 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 332.04 A 53.96 53.96 0 0 1 489.77 438.66" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 348.76 A 37.24 37.24 0 1 1 440.76 386" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 478 348.76 A 37.24 37.24 0 1 1 453.37 413.93" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<text x="468.15" y="352.08" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">House 82%</text>
+<text x="468.15" y="335.36" font-size="9.5" fill="#E0533D" text-anchor="end" font-weight="500">Fuel 62%</text>
+<text x="468" y="318.62" font-size="9.5" fill="#FF6A50" text-anchor="end" font-weight="700">Water 8%</text>
+<text x="468.31" y="395.52" font-size="18.63" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="478" y="406.67" font-size="9" fill="#A8402F" text-anchor="middle" font-weight="400">%</text>
+<text x="580" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">no heading</text>
+<rect x="580" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="590" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">AWS</text>
+<circle cx="666" cy="386" r="60.04" fill="none" stroke="#A8402F" stroke-width="1"/>
+<path d="M 666 325.96 L 666 333.62" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 676.43 326.87 L 675.73 330.82" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 686.53 329.58 L 685.16 333.35" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 696.02 334 L 692.19 340.64" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 704.59 340.01 L 702.01 343.08" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 711.99 347.41 L 708.92 349.99" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 718 355.98 L 711.36 359.81" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 722.42 365.47 L 718.65 366.84" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 725.13 375.57 L 721.18 376.27" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 726.04 386 L 718.38 386" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 725.13 396.43 L 721.18 395.73" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 722.42 406.53 L 718.65 405.16" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 718 416.02 L 711.36 412.19" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 711.99 424.59 L 708.92 422.01" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 704.59 431.99 L 702.01 428.92" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 696.02 438 L 692.19 431.36" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 686.53 442.42 L 685.16 438.65" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 676.43 445.13 L 675.73 441.18" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 666 446.04 L 666 438.38" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 655.57 445.13 L 656.27 441.18" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 645.47 442.42 L 646.84 438.65" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 635.98 438 L 639.81 431.36" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 627.41 431.99 L 629.99 428.92" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 620.01 424.59 L 623.08 422.01" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 614 416.02 L 620.64 412.19" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 609.58 406.53 L 613.35 405.16" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 606.87 396.43 L 610.82 395.73" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 605.96 386 L 613.62 386" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 606.87 375.57 L 610.82 376.27" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 609.58 365.47 L 613.35 366.84" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 614 355.98 L 620.64 359.81" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 620.01 347.41 L 623.08 349.99" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 627.41 340.01 L 629.99 343.08" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 635.98 334 L 639.81 340.64" stroke="#A8402F" stroke-width="1.6"/>
+<path d="M 645.47 329.58 L 646.84 333.35" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 655.57 326.87 L 656.27 330.82" stroke="#A8402F" stroke-width="0.8"/>
+<path d="M 703.53 337.97 L 706.99 322 L 718.18 330.75 Z" fill="#E0533D" stroke="#E0533D" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="639.31" y="391.76" font-size="29.49" fill="#E0533D" text-anchor="start" font-weight="600">14.2</text>
+<text x="666" y="411.35" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="400">kn</text>
+</svg>

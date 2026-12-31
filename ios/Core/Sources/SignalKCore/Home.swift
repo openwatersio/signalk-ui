@@ -27,6 +27,12 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     /// Where the boat's settings are without the web UI.
     public static let standardAdmin = WebApp(id: "admin", name: "Standard admin UI", icon: nil, open: "/admin/")
 
+    /// Signal K's documentation.
+    public static let help = WebApp(id: "help", name: "Help", icon: nil, open: "/documentation/")
+
+    /// Whether it is a page of the web UI.
+    public var isWebUI: Bool { open.hasPrefix(Self.webUI) }
+
     private init(id: String, name: String, icon: String?, open: String) {
         self.id = id
         self.name = name

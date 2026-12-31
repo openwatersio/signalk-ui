@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /* Which plugins have failed for long enough is in test/contract/housekeeping.json. */
 
 import { describe, expect, it } from 'vitest'

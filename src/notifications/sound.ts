@@ -21,6 +21,8 @@ export interface Hearing {
   chime?: { key: string; level: UrgentLevel; chime: Chime }
   /** Every one that has climbed as far as an alarm sound. */
   alarming: readonly string[]
+  /** What nobody has answered for so long that it takes over the screen. */
+  reaching: readonly string[]
 }
 
 /**
@@ -41,6 +43,7 @@ export function hear(
   let loudest: { level: UrgentLevel; alarm: Alarm; rank: number } | undefined
   let chiming: Listed | undefined
   const alarming: string[] = []
+  const reaching: string[] = []
   for (const n of listed) {
     const since = climbs.get(n.key)?.since ?? now
     const seconds = (asOf - since) / 1000
@@ -49,6 +52,7 @@ export function hear(
       // So that it says nothing new if it gets less urgent.
       heard.set(n.key, { since, level: n.level, at: now })
       alarming.push(n.key)
+      if (attention === 'reachingOut') reaching.push(n.key)
       const rank = ATTENTION.indexOf(attention) * URGENT_LEVELS.length + urgency(n.level)
       if (loudest && loudest.rank >= rank) continue
       const alarm = n.level === 'emergency' ? 'emergency' : attention === 'reachingOut' ? 'urgent' : 'alarm'
@@ -71,6 +75,7 @@ export function hear(
       loudest || !chiming
         ? undefined
         : { key: chiming.key, level: chiming.level, chime: chiming.level === 'alert' ? 'alert' : 'warning' },
-    alarming
+    alarming,
+    reaching
   }
 }

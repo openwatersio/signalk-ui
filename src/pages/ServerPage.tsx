@@ -1,15 +1,15 @@
-import { useSearchParams } from 'react-router'
-import { cn } from 'cn'
 import { useCanRestart, useIsInstalling, useRestart } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
+import { PluginIcon } from '@/plugins/PluginIcon'
+import { onOff, statusLine, withProblem } from '@/plugins/PluginList'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SettingsSearch } from '@/settings/SettingsSearch'
 import { ServerVersion } from '@/settings/ServerVersion'
 import { BOAT_ADDRESS, RESTART } from '@/settings/pages'
-import { useSought } from '@/settings/useSought'
+import { SoughtRow } from '@/settings/SoughtRow'
 import { useServerName, useWho } from '@/settings/who'
 
 /** The boat's page: who is signed in, for everyone, and the boat's settings, for admins. */
@@ -29,18 +29,25 @@ export function ServerPage() {
               {groups.map(({ title, hasVersion, pages }) => (
                 <Section key={title ?? ''} title={title}>
                   <Card>
-                    {hasVersion && (
-                      <>
-                        <ServerVersion />
-                        <Restart />
-                      </>
+                    {hasVersion && <ServerVersion />}
+                    {pages.map(({ to, title, line, plugin }) =>
+                      plugin ? (
+                        <Row
+                          key={to}
+                          to={to}
+                          media={<PluginIcon plugin={plugin} />}
+                          title={title}
+                          line={statusLine(plugin)}
+                          end={withProblem(plugin, onOff(plugin))}
+                        />
+                      ) : (
+                        <Row key={to} to={to} title={title} line={line} />
+                      )
                     )}
-                    {pages.map(({ to, title, line }) => (
-                      <Row key={to} to={to} title={title} line={line} />
-                    ))}
                   </Card>
                 </Section>
               ))}
+              <Restart />
             </>
           )}
         </SettingsSearch>
@@ -76,28 +83,24 @@ function Who() {
   )
 }
 
+/** The last thing on the page, under however many plugins there are. */
 function Restart() {
   const { ask } = useRestart()
   const canRestart = useCanRestart()
   const isInstalling = useIsInstalling()
-  const { className, ...sought } = useSought(RESTART, useSearchParams()[0].get('setting') === RESTART)
   if (!canRestart) return null
   return (
-    <div
-      {...sought}
-      className={cn(
-        'relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border',
-        className
-      )}
-    >
-      <Row
-        title="Restart Signal K"
-        end={
-          <Button size="sm" variant="secondary" disabled={isInstalling} onClick={ask}>
-            Restart
-          </Button>
-        }
-      />
-    </div>
+    <Card className="mt-6">
+      <SoughtRow id={RESTART}>
+        <Row
+          title="Restart Signal K"
+          end={
+            <Button size="sm" variant="secondary" disabled={isInstalling} onClick={ask}>
+              Restart
+            </Button>
+          }
+        />
+      </SoughtRow>
+    </Card>
   )
 }

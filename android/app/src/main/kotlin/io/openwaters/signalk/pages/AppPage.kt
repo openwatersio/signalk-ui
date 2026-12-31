@@ -10,10 +10,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
 import android.view.View
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
@@ -27,17 +29,25 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,6 +65,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import io.openwaters.signalk.R
+import io.openwaters.signalk.Screen
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
@@ -84,50 +97,112 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-/** A web app from the boat, already signed in. */
+/** The way out of a page of the web UI, which asks first while something there isn't saved. */
+class Leaving {
+    internal var page: WebView? = null
+    /** What to do once someone agrees to lose the changes. */
+    internal var asked by mutableStateOf<(() -> Unit)?>(null)
+
+    /** Which page of the app shows. An alarm can open another before anything is drawn again. */
+    internal var whereNow: () -> Any? = { null }
+
+    private var times = 0
+
+    /** Someone went somewhere else, so an answer has nothing left to do. */
+    fun forget() {
+        times++
+        asked = null
+    }
+
+    fun leave(then: () -> Unit) {
+        val web = page ?: return then()
+        val time = ++times
+        val where = whereNow()
+        // A busy page answers late, when someone may have touched something else or be somewhere else.
+        fun answer(isUnsaved: Boolean) {
+            if (time != times || page !== web || whereNow() != where) return
+            times++
+            if (isUnsaved) asked = then else then()
+        }
+        // Every version of the web UI answers what a browser asks before it leaves.
+        web.evaluateJavascript("!dispatchEvent(new Event('beforeunload', { cancelable: true }))") { answer(it == "true") }
+        // One that hangs never answers, and leaving it has to work all the same.
+        web.postDelayed({ answer(true) }, 1_000)
+    }
+}
+
+/**
+ * A web app from the boat, already signed in.
+ *
+ * @param places the rest of the main menu, for its own menu while that one makes room. It is handed what closes the menu.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppPage(session: Session, onBack: () -> Unit, find: (HomeState) -> BoatApp?) {
+fun AppPage(
+    session: Session, full: FullScreen, leaving: Leaving, onBack: () -> Unit, onOther: ((Screen) -> Unit)? = null,
+    places: (@Composable (() -> Unit) -> Unit)? = null, find: (HomeState) -> BoatApp?,
+) {
     val home by session.home.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val app = find(home)
+    // The boat's settings are always somewhere, even while nobody knows where.
+    val isGone = places != null && app == null && !home.isLoading && home.error == null
     // The app stays open while the boat is away, since loading it again would lose what someone was doing.
     var url by remember { mutableStateOf<String?>(null) }
     if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val full = remember { FullScreen() }
+    var reloads by remember { mutableIntStateOf(0) }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(app?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 // It stays, so the page under a video keeps its size. TalkBack would still find it there.
                 modifier = if (full.view == null) Modifier else Modifier.clearAndSetSemantics {},
-                navigationIcon = { BackButton(onBack) },
+                navigationIcon = { BackButton({ leaving.leave(onBack) }) },
+                actions = {
+                    More(
+                        places,
+                        // Without an address or the boat's list of apps there is no page yet, only a boat to look for.
+                        onReload = if (isGone) null else ({ if (app == null || url == null) session.reconnect() else leaving.leave { reloads++ } }),
+                        onOther?.takeIf { app?.isWebUI == true }?.let { open -> { screen -> leaving.leave { open(screen) } } },
+                        isAdmin = state.access?.isAdmin == true,
+                    )
+                },
             )
         },
         snackbarHost = { SnackbarHost(messages) },
     ) { inside ->
         val origin = url
         when {
-            app == null && !home.isLoading && home.error == null ->
+            isGone ->
                 Message("This app isn’t here", "It may have been disabled or uninstalled.", Modifier.padding(inside))
             app == null || origin == null -> Loading(Modifier.padding(inside))
             else -> {
                 var stops by remember { mutableIntStateOf(0) }
                 key(origin, stops) {
                     val files = rememberWebAppFiles(origin) { scope.launch { messages.showSnackbar(it) } }
-                    WebApp(session, origin, app.open, files, full, Modifier.padding(inside).imePadding(), onStop = { stops++ })
+                    WebApp(session, origin, app, files, full, leaving, reloads, Modifier.padding(inside).consumeWindowInsets(inside).imePadding(), onBack, onStop = { stops++ })
                 }
             }
         }
     }
     full.view?.let { key(it) { FilledScreen(it, MaterialTheme.pictureFilter, full::leave) } }
+    leaving.asked?.let { leave ->
+        AlertDialog(
+            onDismissRequest = { leaving.asked = null },
+            title = { Text("Leave without saving?") },
+            text = { Text("Your changes to these settings will be lost.") },
+            confirmButton = { TextButton({ leaving.asked = null; leave() }) { Text("Leave", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ leaving.asked = null }) { Text("Keep editing") } },
+        )
+    }
 }
 
 @Composable
 private fun WebApp(
-    session: Session, origin: String, path: String, files: WebAppFiles, full: FullScreen, modifier: Modifier, onStop: () -> Unit,
+    session: Session, origin: String, app: BoatApp, files: WebAppFiles, full: FullScreen, leaving: Leaving, reloads: Int, modifier: Modifier,
+    onBack: () -> Unit, onStop: () -> Unit,
 ) {
     DisposableEffect(full) { onDispose(full::hide) }
     var progress by remember { mutableIntStateOf(0) }
@@ -188,7 +263,17 @@ private fun WebApp(
         isReady = true
     }
     if (!isReady) return
-    BackHandler(canGoBack) { view?.goBack() }
+    BackHandler(canGoBack || app.isWebUI) { if (canGoBack) view?.goBack() else leaving.leave(onBack) }
+    val client = remember { BoatClient(session, origin, onDrawn = { isDrawn = true }, onLeft = files::left, onElsewhere = { files.showElsewhere(it) }, onMoved = { canGoBack = it }, onStop) }
+    val first = remember { reloads }
+    LaunchedEffect(reloads) {
+        if (reloads == first) return@LaunchedEffect
+        // Another boat can be at this address by now, so nothing is asked of it before the search has found the right one.
+        client.isReloading = true
+        if (session.state.value.url != origin) return@LaunchedEffect session.reconnect()
+        client.mayLoseChanges = true
+        view?.reload()
+    }
     Box(modifier) {
         AndroidView(
             factory = {
@@ -199,7 +284,11 @@ private fun WebApp(
                     signIn(session, origin)
                     prepare(this)
                     files.attach(this)
-                    webViewClient = BoatClient(session, origin, onDrawn = { isDrawn = true }, onLeft = files::left, onElsewhere = { files.showElsewhere(it) }, onMoved = { canGoBack = it }, onStop)
+                    if (app.isWebUI) {
+                        markWebUI(this, origin)
+                        leaving.page = this
+                    }
+                    webViewClient = client
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
                             progress = newProgress
@@ -212,13 +301,26 @@ private fun WebApp(
 
                         override fun onShowCustomView(view: View, page: CustomViewCallback) = full.show(view, page)
                         override fun onHideCustomView() = full.hide()
+
+                        /** Someone who asked for the page again has been asked about the changes, but not about any made while the boat was away. */
+                        override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                            if (!app.isWebUI || !client.mayLoseChanges) return false
+                            result.confirm()
+                            return true
+                        }
                     }
-                    loadUrl(origin + path)
+                    loadUrl(origin + app.open)
                     view = this
                 }
             },
             modifier = Modifier.fillMaxSize(),
-            onRelease = WebView::destroy,
+            onRelease = {
+                if (leaving.page === it) {
+                    leaving.page = null
+                    leaving.asked = null
+                }
+                it.destroy()
+            },
         ) { web ->
             // Until the app has drawn, the page's own color stands in for the browser's white.
             web.setBackgroundColor(page)
@@ -235,6 +337,37 @@ private fun WebApp(
         if (progress < 100) LinearProgressIndicator({ progress / 100f }, bar) else if (files.isSaving) LinearProgressIndicator(bar)
     }
 }
+
+@Composable
+private fun More(places: (@Composable (() -> Unit) -> Unit)?, onReload: (() -> Unit)?, onOther: ((Screen) -> Unit)?, isAdmin: Boolean) = Box {
+    var isOpen by remember { mutableStateOf(false) }
+    IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
+    DropdownMenu(isOpen, { isOpen = false }) {
+        places?.invoke { isOpen = false }
+        if (places != null && onReload != null) HorizontalDivider()
+        if (onReload != null) DropdownMenuItem({ Text("Reload") }, { isOpen = false; onReload() })
+        if (onOther != null) {
+            HorizontalDivider()
+            DropdownMenuItem({ Text("Help") }, { isOpen = false; onOther(Screen.Help) })
+            if (isAdmin) DropdownMenuItem({ Text("Standard admin UI") }, { isOpen = false; onOther(Screen.StandardAdmin) })
+        }
+    }
+}
+
+/**
+ * Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions up to 0.3.0 don't
+ * know about that, so their menu is hidden for them.
+ */
+private fun markWebUI(web: WebView, origin: String) {
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(web, WEB_UI, setOf(origin))
+}
+
+private const val WEB_UI = """if (top === self && location.pathname.startsWith('${BoatApp.WEB_UI}')) {
+  document.documentElement.dataset.inApp = ''
+  const style = document.createElement('style')
+  style.textContent = 'nav[aria-label="Main"] { display: none !important }'
+  document.documentElement.append(style)
+}"""
 
 @SuppressLint("SetJavaScriptEnabled") // These are apps, and nearly all of them are made of it.
 private fun prepare(web: WebView) = with(web.settings) {
@@ -445,9 +578,25 @@ private class BoatClient(
         return true
     }
 
+    /** Whether someone asked for the page again. */
+    var isReloading = false
+
+    /** Whether they agreed to lose what isn't saved, and nothing has changed since. */
+    var mayLoseChanges = false
+
+    /** Loading a form's answer again would send the form again, so that leads back to the form. */
+    override fun onFormResubmission(view: WebView, dontResend: Message, resend: Message) {
+        dontResend.sendToTarget()
+        if (isReloading && view.canGoBack()) view.goBack()
+        isReloading = false
+        mayLoseChanges = false
+    }
+
     override fun onPageCommitVisible(view: WebView, url: String) = onDrawn()
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        isReloading = false
+        mayLoseChanges = false
         onLeft()
         onMoved(view.canGoBack())
     }

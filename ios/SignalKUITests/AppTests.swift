@@ -171,7 +171,18 @@ final class AppTests: XCTestCase {
 
     @MainActor private func goBack() { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Back', 'BackButton'} OR identifier == 'BackButton'")).firstMatch.tap() }
 
+    @MainActor private func reload() {
+        see(app.navigationBars.buttons["More"]).tap()
+        see(app.buttons["Reload"]).tap()
+    }
+
     @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
+
+    /// Goes there from an open web app, which has no tabs.
+    @MainActor private func leaveApp(to place: String) {
+        see(app.navigationBars.buttons["More"]).tap()
+        see(labeled(place)).tap()
+    }
 
     /// Opens the boat's page from Settings, whose first row it is.
     @MainActor private func openBoat() { see(app.collectionViews.buttons.firstMatch).tap() }
@@ -193,7 +204,7 @@ final class AppTests: XCTestCase {
     }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
-        launch()
+        launch(["noBackgroundTime": "YES"])
         see(app.buttons["Find my boat"])
         picture("1 Find your boat", after: 1)
         openAddress()
@@ -231,9 +242,20 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The tabs never came back")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
-        picture("4 Web app", after: 6)
         XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
-        app.navigationBars.buttons.firstMatch.tap()
+        picture("4 Web app", after: 6)
+        app.navigationBars.buttons["More"].tap()
+        see(app.buttons["Reload"])
+        for place in ["Data", "Notifications", "Settings"] { XCTAssertTrue(labeled(place).isHittable, "\(place) isn’t in its menu") }
+        XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
+        picture("4a Its menu", after: 1)
+        app.buttons["Reload"].tap()
+        // It is still open after looking at something else.
+        leaveApp(to: "Data")
+        see(app.navigationBars["Data"])
+        go(to: "Home")
+        see(app.navigationBars["Freeboard-SK"])
+        goBack()
 
         go(to: "Data")
         see(app.staticTexts["Navigation"])
@@ -248,7 +270,7 @@ final class AppTests: XCTestCase {
         picture("8 Notifications", after: 1)
         go(to: "Settings")
         see(app.navigationBars["Settings"])
-        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) has no tab") }
+        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[tab].firstMatch.exists, "\(tab) has no tab") }
         picture("9 Settings", after: 1)
         openBoat()
         see(app.staticTexts["Signed in as admin"])
@@ -265,7 +287,52 @@ final class AppTests: XCTestCase {
         see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
         see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
-        goBack()
+        if hasWebUI {
+            XCTAssertFalse(app.webViews.links["Notifications"].exists, "The web UI has its own menu under it")
+            XCTAssertFalse(app.webViews.buttons["Back"].exists, "There are two ways back")
+            app.navigationBars.buttons["More"].tap()
+            see(app.buttons["Help"])
+            picture("9d Its menu", after: 1)
+            app.buttons["Standard admin UI"].tap()
+            see(app.navigationBars["Standard admin UI"])
+            goBack()
+            goBack()
+            // What isn't saved yet isn't lost by going back.
+            see(app.buttons["Source priority"].firstMatch).tap()
+            let delay = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Delay (seconds)'")).firstMatch)
+            delay.tap()
+            delay.typeText("3")
+            picture("9e Unsaved", after: 1)
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Keep editing"]).tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && delay.exists, "It left all the same")
+            // An alarm takes the question away, and leaves the page as it is.
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Keep editing"])
+            try await raise("mob", "emergency", "")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && delay.exists, "The question covers the alarm")
+            see(labeled("Aurora: Man overboard"))
+            try await raise("mob", "normal", "")
+            // Neither another tab nor a boat that is looked for anew takes it away.
+            // The keyboard comes back with the page, over the tabs.
+            if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5 * patience), "The keyboard stays")
+            go(to: "Data")
+            XCUIDevice.shared.press(.home)
+            try await Task.sleep(for: .seconds(2))
+            app.activate()
+            see(app.navigationBars["Speed over ground"])
+            try await Task.sleep(for: .seconds(4))
+            go(to: "Settings")
+            XCTAssertTrue(appears(delay, within: 5) && delay.value as? String != "15", "What wasn’t saved is gone")
+            picture("9f Still there", after: 1)
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Leave"]).tap()
+            see(app.navigationBars["Aurora"])
+            app.swipeDown()
+        } else {
+            goBack()
+        }
         see(app.staticTexts["Signed in as admin"])
         goBack()
         see(app.links["Privacy policy"].firstMatch).tap()
@@ -577,6 +644,54 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
     }
 
+    /// A switch on Home writes to the boat, and shows what the boat says came of it.
+    @MainActor func testSwitchOnHome() async throws {
+        let home = "/signalk/v1/applicationData/user/signalk-ui/1.0.0/home", light = "electrical.switches.anchorLight.state"
+        let kept = try await admin("GET", "/signalk/v1/applicationData/user/signalk-ui/1.0.0")
+        nonisolated(unsafe) let before = (kept as? [String: Any])?["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", home, before) }
+        let others = ["Cabin light": "1x1", "Deck light": "1x2", "Steaming light": "2x2"]
+        func path(_ name: String) -> String { name == "Anchor light" ? light : "electrical.switches.\(name.prefix { $0 != " " }.lowercased()).state" }
+        let sizes = others.merging(["Anchor light": "2x1"]) { $1 }.sorted { $0.key < $1.key }
+        try await report(
+            Dictionary(uniqueKeysWithValues: sizes.map { (path($0.key), false) }),
+            meta: Dictionary(uniqueKeysWithValues: sizes.map { (path($0.key), ["supportsPut": true, "displayName": $0.key]) }), on: 1)
+        let items = sizes.map { name, size -> [String: Any] in
+            ["type": "widget", "id": size, "widget": "switch", "size": size, "paths": ["value": ["path": path(name)]]]
+        }
+        _ = try await admin("POST", home, ["pages": [["items": items]]])
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("text/plain", "")
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Home")
+
+        let control = see(app.switches["Anchor light"].firstMatch)
+        for name in others.keys { XCTAssertTrue(see(app.switches[name].firstMatch).isHittable, name) }
+        XCTAssertEqual(control.value as? String, "Off")
+        // Nothing takes the write on this server, which says so.
+        control.tap()
+        let notice = app.alerts["Couldn’t change it"]
+        see(notice)
+        picture("1 A write that failed")
+        notice.buttons["Close"].tap()
+        XCTAssertEqual(control.value as? String, "Off")
+
+        way.pages["PUT /signalk/v1/api/vessels/self/electrical/switches/anchorLight/state"] =
+            ("application/json", #"{"state": "COMPLETED", "statusCode": 200}"#)
+        control.tap()
+        try await report([light: true], on: 1)
+        await fulfillment(of: [expectation(for: NSPredicate(format: "value == 'On'"), evaluatedWith: control)], timeout: 10 * patience)
+        picture("2 On, as the boat reports", after: 1)
+        // The rest of the tile opens the value.
+        app.staticTexts["Anchor light"].firstMatch.tap()
+        see(app.staticTexts["Raw data"])
+    }
+
     /// A new install has the demo to look at. Removing it takes it out of the list, and the way back to it stays.
     @MainActor func testDemoBoat() {
         launch()
@@ -641,20 +756,88 @@ final class AppTests: XCTestCase {
         app.staticTexts["Freeboard-SK"].tap()
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 40), "Still waiting")
         picture("1 No answer")
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
 
         // The page is there this time, and has to come back on its own.
         way.isOpen = false
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 60), "Still waiting")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
         // The old page shows until the new one loads or fails.
         XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2 * patience), "It didn’t come back")
         picture("2 Answered")
+    }
+
+    /// Someone who agrees to lose what isn't saved gets the page as the boat has it, even when the boat is away just then.
+    @MainActor func testReloadOfUnsavedSettingsWhileTheBoatIsAway() async throws {
+        let way = try await Way(to: servers[0])
+        let page = """
+            <p>As saved</p>
+            <input aria-label="Delay" oninput="document.documentElement.dataset.unsaved = ''; document.querySelector('p').textContent = 'Changed'">
+            """
+        way.pages = ["/ui/": ("text/html", page)]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(app.buttons["GPS antennas"].firstMatch).tap()
+        let delay = see(app.webViews.textFields["Delay"])
+        delay.tap()
+        delay.typeText("3")
+        see(app.webViews.staticTexts["Changed"])
+        let hasFocus = { delay.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        XCTAssertTrue(hasFocus(), "It takes no typing yet, so this shows nothing")
+        way.isOpen = false
+        // The app has to notice first.
+        try await Task.sleep(for: .seconds(8))
+        reload()
+        see(app.alerts.buttons["Leave"]).tap()
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertFalse(delay.exists && hasFocus(), "It still takes what someone types")
+        way.isOpen = true
+        see(app.webViews.staticTexts["As saved"])
+        delay.tap()
+        delay.typeText("4")
+        see(app.webViews.staticTexts["Changed"])
+        XCTAssertFalse(app.activityIndicators.firstMatch.exists, "Still loading")
+    }
+
+    /// A web app goes on asking the boat while another tab shows, and another boat could be at its address by then.
+    @MainActor func testWebAppBehindAnotherTabLosesItsSignIn() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<p>Asking<script>setInterval(() => fetch('/probe', { cache: 'no-store' }), 500)</script>"),
+            "/probe": ("text/plain", "")
+        ]
+        launch(["noBackgroundTime": "YES"])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.staticTexts["Asking"])
+        leaveApp(to: "Data")
+        see(app.navigationBars["Data"])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(way.signedIn("GET /probe") > 0, "The app never had its sign-in")
+
+        // The app lets go of the boat after someone leaves it. Then it looks anew, and nobody says who is there.
+        way.pages["/signalk"] = ("never", "")
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        app.activate()
+        see(app.navigationBars["Data"])
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
+        let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
+        try await Task.sleep(for: .seconds(5))
+        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
 
     /// A web app saves files it made and files on the boat, and takes one from the device.
@@ -777,7 +960,7 @@ final class AppTests: XCTestCase {
         try await touch(page.buttons["Send"])
         see(app.staticTexts["It was sent"])
         // Reloading would send it again, so that leads back to the form.
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["Told"])
 
         // A form that got no answer isn't sent again without what was in it.
@@ -789,7 +972,7 @@ final class AppTests: XCTestCase {
         try await touch(page.buttons["Help"])
         try await touch(app.buttons["Post"])
         see(app.staticTexts["It was sent"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["Told"])
         XCTAssertTrue(app.staticTexts["It was sent"].waitForNonExistence(timeout: 5 * patience))
         XCTAssertEqual(way.count("POST /sent"), 2)
@@ -1034,21 +1217,21 @@ final class AppTests: XCTestCase {
 
         page.buttons["Wait"].tap()
         try await Task.sleep(for: .seconds(2))
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         try await Task.sleep(for: .seconds(3))
         see(page.staticTexts["At #units"])
         XCTAssertEqual(way.count("POST /late"), 1)
 
         page.buttons["Send"].tap()
         see(page.staticTexts["It was sent"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["At #units"])
         XCTAssertEqual(way.count("POST /sent"), 1)
 
         // An answer at the form's own address leads back to the form too, though not to the same part of it.
         page.buttons["Save"].tap()
         see(page.staticTexts["It was saved"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.buttons["Units"])
         XCTAssertEqual(way.count("POST /@signalk/freeboard-sk/settings.html"), 1)
     }
@@ -1079,7 +1262,7 @@ final class AppTests: XCTestCase {
         picture("1 Filled", after: 2)
         page.buttons["Leave"].tap()
         see(page.staticTexts["Small"])
-        see(app.buttons["Reload"])
+        see(app.navigationBars.buttons["More"])
 
         // An alarm shows in a line that a full screen would cover.
         page.buttons["Fill"].tap()
@@ -1149,10 +1332,10 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        // It ignores a touch while it is still arriving.
+        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
         for _ in 0..<5 where done.exists {
             done.tap()
-            _ = done.waitForNonExistence(timeout: 5)
+            _ = done.waitForNonExistence(timeout: 5 * patience)
         }
         XCTAssertFalse(done.exists, "Still saving")
     }
@@ -1384,7 +1567,10 @@ final class AppTests: XCTestCase {
         asking.httpBody = try JSONSerialization.data(withJSONObject: ["clientId": id, "description": tablet, "permissions": "readwrite"])
         _ = try await URLSession.shared.data(for: asking)
         picture("4 Someone asks", after: 3)
-        see(app.staticTexts["\(tablet) wants access"]).tap()
+        let asks = see(app.staticTexts["\(tablet) wants access"])
+        // One list, where each row says what it is.
+        for heading in ["Boat", "Access requests", "Signal K"] { XCTAssertFalse(app.staticTexts[heading].exists, "\(heading) is a heading") }
+        asks.tap()
         see(app.buttons["Approve"])
         see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
         picture("5 Request", after: 1)
@@ -1436,6 +1622,9 @@ private final class Way: @unchecked Sendable {
     private var ends: [String: [() -> Void]] = [:]
     /// What it answered by itself, as method and address.
     private var answered: [String] = []
+    /// The same, of those that came with a sign-in.
+    private var knew: [String] = []
+    func signedIn(_ request: String) -> Int { queue.sync { knew.filter { $0 == request }.count } }
     func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
 
@@ -1455,7 +1644,8 @@ private final class Way: @unchecked Sendable {
         self.server = .hostPort(host: .init(url.host()!), port: .init(rawValue: UInt16(url.port!))!)
         let listener = try NWListener(using: .tcp)
         self.listener = listener
-        listener.newConnectionHandler = { [unowned self] in accept($0) }
+        // One can come just after the test has ended.
+        listener.newConnectionHandler = { [weak self] in if let self { accept($0) } else { $0.cancel() } }
         let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
         listener.start(queue: queue)
         for await state in states {
@@ -1504,6 +1694,7 @@ private final class Way: @unchecked Sendable {
                 return join(connection, after: Data(head.utf8))
             }
             answered.append("\(words[0]) \(words[1])")
+            if words[2].contains("JAUTHENTICATION=") { knew.append("\(words[0]) \(words[1])") }
             if type.isEmpty { return connection.cancel() }
             if type == "never" { return }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"

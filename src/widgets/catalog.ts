@@ -10,7 +10,7 @@ const files = import.meta.glob<Definition>('./builtin/*.json', { eager: true, im
 
 /**
  * The widget types built into this UI, in the order they are offered. Each is a file in the format a plugin's would be,
- * which the iOS and Android apps read too. See "Versions" in docs/specs/widgets.md.
+ * which the iOS and Android apps read too. See "On the web, iOS and Android" in docs/specs/widgets.md.
  */
 export const TYPES: WidgetType[] = order.map((id) => {
   const type = files[`./builtin/${id}.json`]

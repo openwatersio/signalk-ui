@@ -8,8 +8,8 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
+@import '@fontsource/roboto-flex/500.css';
+@import '@fontsource/roboto-flex/600.css';
 @import './tokens.css';
 @import './toasts.css';
 
@@ -19,7 +19,7 @@
 @property --figure-room {
   syntax: '<number>';
   inherits: false;
-  initial-value: 2.08;
+  initial-value: 2.16;
 }
 
 @theme inline {
@@ -43,8 +43,8 @@
   }
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', system-ui, sans-serif;
-  /* Only for widgets. Its narrow digits can be larger in the same tile. */
-  --font-widget: 'Barlow', var(--font-sans);
+  /* Only for widgets. */
+  --font-widget: 'Roboto Flex', var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -63,6 +63,12 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
+  --color-fill-alarm: var(--fill-alarm);
+  --color-fill-alarm-foreground: var(--fill-alarm-foreground);
+  --color-fill-warning: var(--fill-warning);
+  --color-fill-warning-foreground: var(--fill-warning-foreground);
+  --color-fill-alert: var(--fill-alert);
+  --color-fill-alert-foreground: var(--fill-alert-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -139,7 +145,7 @@
   mix-blend-mode: screen;
 }
 /*
- * Over Home's photo everything is dark glass with white words: the menu, buttons, and what they open. Dark reads on a
+ * Over the photo everything is dark glass with white words: the menu, buttons, and what they open. Dark reads on a
  * bright beach and on a storm alike, so it is the same in the light and dark looks.
  */
 html[data-photo] {
@@ -160,6 +166,10 @@ html[data-photo] {
   --destructive: #ffb3a4;
   --warning: #ffd27a;
 }
+html[data-photo='soft'] {
+  --muted-foreground: rgb(255 255 255 / 0.9);
+  --destructive: #ffc4b8;
+}
 html[data-photo]
   :is(
     nav[aria-label='Main'],
@@ -172,16 +182,34 @@ html[data-photo]
   ) {
   backdrop-filter: blur(24px) saturate(1.6);
 }
-/* These open over other words: a list of choices over a sheet that is already glass, and a toast over anything. */
-html[data-photo] :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message]) {
+/*
+ * Nothing but the blurred photo is behind these, so blurring again shows nothing, and is slow without a graphics chip.
+ * The buttons in a page's bar keep their glass, since the page scrolls under them.
+ */
+html[data-photo='soft'] nav[aria-label='Main'],
+html[data-photo='soft'] nav[aria-label='Main'] [data-slot='button'],
+html[data-photo='soft'] main :is([data-slot='button'], [data-glass]):not([data-page-bar] *) {
+  backdrop-filter: none;
+}
+/* These are over other words: a list of choices over a sheet that is already glass, a toast over anything, and the bar that saves a form over the form. */
+html[data-photo]
+  :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message], [data-save-bar]) {
   background: rgb(16 24 34 / 0.96);
+}
+/* An alarm has its own color behind its buttons, which the glass would change. */
+html[data-photo] :is([data-alert-bar], [data-takeover]) [data-slot='button'] {
+  backdrop-filter: none;
 }
 /* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
 html[data-photo] nav[aria-label='Main'] {
   border-color: transparent;
 }
-/* Words that sit straight on the photo need an edge. */
-html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
+/* What scrolls under a page's title and buttons is blurred there, since no color covers it. */
+html[data-photo='soft'] .page-bar::before {
+  backdrop-filter: blur(24px);
+}
+/* Words that sit straight on a sharp photo need an edge. */
+html[data-photo=''] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 /*

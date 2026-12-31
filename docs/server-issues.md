@@ -77,11 +77,14 @@ These would help other clients the most:
 - **In this UI:** a vessel's updates go on until no page is reading any data.
 - **Status:** fixed by [#3288](https://github.com/SignalK/signalk-server/pull/3288), which isn't released yet.
 
-## The symbol for feet is "foot"
+## Many unit symbols are the unit's name
 
-- **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
-- **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
+- **Where:** `unitpreferences/standard-units-definitions.json`. Many conversions have their own key as the symbol: `foot`, `gallon`, `liter`, `hour`, `pound`, `kilogram`, `horsepower`, `hertz` and about fifty more. The server has no unit with the symbol "ft" or "gal", so no choice in a preset reads better.
+- **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual, a tank reads "of 75.0 gallon", and a time reads "0.5 hour". Preset samples read "kn · foot · °F · inHg".
+- **Evidence:** read in the definitions on the master branch of signalk-server, and seen on a boat running 2.37.0 with the Nautical Imperial (US) preset.
 - **In this UI:** shows the server's symbol as it is.
+- **What would need to change:** the symbols in the definitions file. Presets and stored metadata name a unit by its key, so they would be unaffected.
+- **For now on a boat:** a custom unit with the same formula and the symbol wanted, chosen in a custom preset.
 
 ## Saving or deleting a preset doesn't update open pages
 
@@ -196,7 +199,7 @@ These would help other clients the most:
 - **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
 - **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
 - **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
-- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
+- **In this UI:** the background is saved as an object, `{ "kind": "auto" }`, where a string would do.
 
 ## Standard paths have no short name
 
@@ -277,6 +280,15 @@ These would help other clients the most:
 - **Evidence:** the handlers were read in 2.38.2. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
 - **In this UI:** a read that isn't labeled JSON is a failed read. A save isn't checked, and the read that follows it is.
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
+- **Status:** not reported upstream.
+
+## A write takes the path as it is spelled in the address
+
+- **Where:** `src/put.ts`, for `PUT /signalk/v1/api/vessels/self/<path>`. It makes the path from `req.path`, which Express doesn't decode.
+- **What happens:** a path with anything escaped in it isn't found, even where the escape stands for the same character. A client library that escapes more than it has to can't write to a path with a hyphen in it.
+- **Evidence:** reproduced on the server the tests run against: a `PUT` to `…/electrical/switches/bilge%2Dpump/state` answers 405, "PUT not supported for electrical.switches.bilge%2Dpump.state".
+- **In this UI:** the web escapes a path with `encodeURIComponent`, which leaves hyphens alone, and the iOS app escapes only what an address can't hold.
+- **What would need to change:** decode each part of the path before looking it up.
 - **Status:** not reported upstream.
 
 ## A path stays marked as writable after its plugin stops
@@ -643,6 +655,15 @@ These would help other clients the most:
 - **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
 - **Status:** not reported upstream.
 
+## Notifications come in an order that says nothing
+
+- **Where:** `src/deltacache.ts`, `getCachedDeltasForContexts()`, for a new subscription, and `src/api/notifications/notificationManager.ts`, `list`.
+- **What happens:** a client that subscribes to `notifications.*` gets the ones that already exist in the order the server first saw their paths since it started, whether or not they were a problem then. One that is already subscribed gets them as they are raised. So two screens that keep the order they are given list the same notifications differently, and opening a page again can reorder it. Neither order has to do with how urgent or how recent they are. `GET /signalk/v2/api/notifications` lists them by when the server first saw them, too, except that one it has dropped, a minute or two after it ended, goes last when it comes back.
+- **Evidence:** tried on 2.38.2 with five notifications, one at a path that had been used and ended before. The open connection got that one fourth, and a new connection and the `GET` had it first. An emergency was third on one and fourth on the other. What happens to one the server has dropped is from reading the code.
+- **In this UI:** the list is sorted here: those nobody has acknowledged first, then the most urgent, then the newest.
+- **What would need to change:** nothing in the order itself, since each app can sort. A [created time on every notification](specs/notifications.md#what-needs-the-server) would let them all sort by when it was raised.
+- **Status:** not reported upstream.
+
 ## An emergency can't be silenced
 
 - **Where:** `src/api/notifications/alarm.ts`, `silence()`. Also `notificationManager.ts`, which sets `canSilence` to false for an emergency raised through the API.
@@ -673,6 +694,31 @@ These would help other clients the most:
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
+## A notification that ended unanswered can't be found afterwards
+
+- **Where:** in 2.38.2, `src/api/notifications/alarm.ts:112-134`, `syncFromNotificationUpdate()`, and `:266-275`, `clear()`; `src/api/notifications/notificationManager.ts:297-315`, `clean()`; `src/zones.ts:150-185`, `getNotificationDelta()`; and `src/deltacache.ts:281`, which keeps the last value of each path and source.
+- **What happens:** an alarm that ends before anyone acknowledges it leaves nothing that says so. A device that was asleep while the anchor dragged for ten minutes can't learn of it from Signal K.
+  - **Kept in memory:** the path at `state: normal`, with the time it ended, its ID and its `status`. A new subscriber gets it. `status.acknowledged` stays true for one that was acknowledged.
+  - **Lost:** its level and when it was raised. Its words go too unless whatever ends it sends them again: a limit's become "Value is within normal range". One raised through the API keeps its words.
+  - **In the API:** `GET /signalk/v2/api/notifications` lists it until `clean()` removes it, one to two minutes after it ended.
+  - **On disk:** nothing by default, and a restart forgets all of it.
+- **It looks like one that never was.** A value with limits sends the same `state: normal`, not acknowledged, the first time it is read, though it was never past them. So a client that lists every `normal` nobody acknowledged would list values that were fine all along, without a level or a message.
+- **Evidence:** tried on 2.38.2 with an alarm sent in a delta, one from a limit and one raised through the API. After they ended, a new subscriber got each as `normal`, two minutes later the `GET` was empty, and after a restart both were. A speed first read within its limit after that restart gave the same value, but for its ID and time, as the one whose alarm had ended. In 2.28.0 `clean()` is the same, and ending an alarm there keeps `acknowledged` too, from reading the code.
+- **In this UI:** a notification leaves Notifications when it ends, so one that came and went while nobody was looking isn't seen. A client that was connected the whole time could remember what it saw end, for itself alone. A server plugin could keep a record for every device, since it sees each notification as it is raised.
+- **On a boat today:** the [Alert Center](research/02-signalk-ui-ecosystem.md#alert-center) plugin keeps a history of its own.
+- **What would need to change:** the least is to keep the last level, message and raised time in the value when a notification goes to `normal` without having been acknowledged, and for `clean()` to leave such a one for a day or until someone acknowledges it. Every client could then show the same list, and one acknowledgment would clear it for all. That is in memory, so a restart would still lose it. It hasn't been tried.
+- **Upstream:** the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439), open) has a state for this, `rtn-unacknowledged`, kept until someone acknowledges it and across restarts, and a history. It is for `alerts.*`, and nothing found in it carries `notifications.*` over, which is where limits, NMEA 2000 and today's plugins raise theirs. Its [data model](https://github.com/SignalK/signalk-server/issues/1857) and [plan](https://github.com/SignalK/signalk-server/issues/2993) are open too. [#2856](https://github.com/SignalK/signalk-server/issues/2856) asked for the same of notifications themselves, "retained until acknowledged", and was closed in favor of [#2868](https://github.com/SignalK/signalk-server/issues/2868), under which a notification needs no answer.
+- **Status:** the smaller change isn't reported upstream.
+
+## A notification raised through the API outlives the app that raised it
+
+- **Where:** `src/api/notifications/notificationManager.ts`, `raise()` and `clean()`.
+- **What happens:** the server keeps a notification raised with `POST /signalk/v2/api/notifications` until someone sets it back to normal or clears it, or the server restarts. It has no expiry and doesn't record who raised it. An app that is closed, or a phone that sleeps, while its alarm is up leaves the alarm active on every device.
+- **Evidence:** a collision alarm from signalk-binnacle 0.24.3 was still active on a 2.37.0 server a day later, long after the other vessel had passed ([signalk-binnacle#107](https://github.com/NearlCrews/signalk-binnacle/issues/107)). That nothing else ends one is from reading 2.38.2.
+- **In this UI:** one that was acknowledged has Clear when `status.canClear` is true. On 2.38.2 the server sets it for one raised through the API, and answers 400 to a clear of one that came in a delta.
+- **What would need to change:** let whoever raises a notification say how long it lasts without being renewed, and end it after that.
+- **Status:** not reported upstream.
+
 ## A screen that isn't signed in can't silence an alarm
 
 - **Where:** `src/api/notifications/index.ts`, which lets only those who may write to the boat silence or acknowledge.
@@ -688,4 +734,22 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2. The refusal was reproduced on a running 2.38.2 server, and the list was not.
 - **In this UI:** the preset is in the list under Units, and its page says what the server said. Nothing more is built for it, since only a file put there by hand gets such a name.
 - **What would need to change:** the list would leave out what can't be read, or say that it can't.
+- **Status:** not reported upstream.
+
+## The standard admin UI saves headings as settings
+
+- **Where:** the plugin configuration form in `packages/server-admin-ui`, which draws a setting of type `null` with RJSF's own field for it. Plugins use such a setting as a heading or a status row.
+- **What happens:** the field sets itself to `null` when the form opens. Each one does so from the settings as they were, so only one of them lasts. Saving then stores that heading in the plugin's settings, and one more of them each time the form is saved again. A plugin with six headings has six settings it never declared a value for, after six saves.
+- **Evidence:** the schemas of five published plugins, drawn with RJSF 5.24.13 set up as `PluginConfigurationForm.tsx` sets it up, in the [survey of plugin settings](research/19-plugin-settings-survey.md). Not yet seen on a running server.
+- **What would need to change:** a field for type `null` that draws the title and stores nothing unless the schema requires the setting.
+- **In this UI:** a heading is added only where the schema requires it. One that is already stored is kept.
+- **Status:** not reported upstream.
+
+## A setting that was saved can't be cleared
+
+- **Where:** `src/serverroutes.ts`, the handler for `PUT /skServer/settings`. It takes each setting only when the request has a value for it, and writes the rest of `settings.json` back as it was.
+- **What happens:** a save that leaves out `port`, `sslport`, `pruneContextsMinutes`, `logCountToKeep`, `staleness.defaultTimeout` or a path's own timeout keeps the value the server had. Once one is saved, the only way back to the server's default is to edit `settings.json`.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
+- **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.

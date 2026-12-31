@@ -2,8 +2,28 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-enum Place: String {
+enum Place: String, CaseIterable, Identifiable {
     case home, data, notifications, settings
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .data: "Data"
+        case .notifications: "Notifications"
+        case .settings: "Settings"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .home: "house"
+        case .data: "cylinder.split.1x2"
+        case .notifications: "bell"
+        case .settings: "gearshape"
+        }
+    }
 }
 
 /// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
@@ -15,6 +35,8 @@ struct MainView: View {
     @State private var joining: Joining?
     /// The boat someone is getting into. An alert can open another, which nobody asked to get into.
     @State private var joiningBoat: UUID?
+    /// The web apps on the screen. Each has a line for alarms of its own.
+    @State private var openApps: Set<UUID> = []
 
     var body: some View {
         if let session = servers.open {
@@ -38,6 +60,8 @@ struct MainView: View {
                     .themed()
                 }
                 .environment(\.joining, joining)
+                .environment(\.openApps, $openApps)
+                .environment(\.place, $place)
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) { self.joining = nil }
                 .onChange(of: servers.timesTouched) { self.joining = nil }
@@ -48,18 +72,18 @@ struct MainView: View {
 
     private func menu(_ session: Session) -> some View {
         TabView(selection: $place) {
-            Tab("Home", systemImage: "house", value: Place.home) { HomeView().id(session.id) }
-            Tab("Data", systemImage: "cylinder.split.1x2", value: Place.data) { DataView().id(session.id) }
-            Tab("Notifications", systemImage: "bell", value: Place.notifications) { NotificationsView().id(session.id) }
+            Tab(Place.home.title, systemImage: Place.home.systemImage, value: Place.home) { HomeView().id(session.id) }
+            Tab(Place.data.title, systemImage: Place.data.systemImage, value: Place.data) { DataView().id(session.id) }
+            Tab(Place.notifications.title, systemImage: Place.notifications.systemImage, value: Place.notifications) { NotificationsView().id(session.id) }
                 .badge(session.waitingCount)
-            Tab("Settings", systemImage: "gearshape", value: Place.settings) { SettingsView() }
+            Tab(Place.settings.title, systemImage: Place.settings.systemImage, value: Place.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
         // The badge counts it on every page. The boat's own connection says when to begin again.
         .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
             if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
         }
-        .modifier(StatusAccessory(session: session))
+        .modifier(StatusAccessory(session: session, isAppOpen: !openApps.isEmpty))
         .restartDialogs(session)
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }
@@ -72,19 +96,22 @@ struct MainView: View {
 extension EnvironmentValues {
     /// The way into the boat that is open, while someone is taking it.
     @Entry var joining: Binding<Joining?> = .constant(nil)
+    @Entry var openApps: Binding<Set<UUID>> = .constant([])
+    @Entry var place: Binding<Place> = .constant(.home)
 }
 
 /// The one line that matters wherever you are, in the system's own place for it: an alarm on another boat, or that this
 /// one can't be reached.
 private struct StatusAccessory: ViewModifier {
     let session: Session
+    let isAppOpen: Bool
     @Environment(Servers.self) private var servers
 
     func body(content: Content) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let isLost = session.isLost(at: timeline.date)
-            let elsewhere = servers.alarm(isMenuCovered: false)
-            content.tabViewBottomAccessory(isEnabled: elsewhere != nil || isLost) {
+            let elsewhere = servers.alarm(isAppOpen: false)
+            content.tabViewBottomAccessory(isEnabled: !isAppOpen && (elsewhere != nil || isLost)) {
                 Group {
                     if let elsewhere {
                         AlarmLine(alarm: elsewhere.first, more: elsewhere.more)

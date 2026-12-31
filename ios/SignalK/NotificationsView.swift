@@ -31,15 +31,15 @@ struct NotificationsView: View {
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in
                         List {
-                            if !session.notifications.isEmpty {
+                            // Each row says what it is, so the kinds have no headings.
+                            if !session.notifications.isEmpty || hasAccess || hasHousekeeping {
                                 Section {
                                     ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) }
-                                } header: { if hasSeveral { Text("Boat") } }
+                                    requests
+                                    HousekeepingRows()
+                                }
                             }
-                            if hasAccess { requests }
-                            if hasHousekeeping {
-                                Section { HousekeepingRows() } header: { if hasSeveral { Text("Signal K") } }
-                            }
+                            // This device's own, so it comes after what the boat says.
                             if let request { Section { requestRow(request) } }
                         }
                     }
@@ -86,30 +86,25 @@ struct NotificationsView: View {
 
     private var hasAccess: Bool { !waiting.isEmpty || failure != nil }
     private var hasHousekeeping: Bool { session.housekeeping.waitingForRestart != nil || !session.housekeeping.notices.isEmpty }
-    /// One kind needs no heading.
-    private var hasSeveral: Bool { [!session.notifications.isEmpty, hasAccess, hasHousekeeping].count { $0 } > 1 }
-
-    private var requests: some View {
-        Section {
-            if let failure {
-                LabeledContent {
-                    Button("Try again") { Task { await session.loadRequests() } }
-                } label: {
-                    Text("Couldn’t load access requests")
-                    Text(failure)
-                }
+    @ViewBuilder private var requests: some View {
+        if let failure {
+            LabeledContent {
+                Button("Try again") { Task { await session.loadRequests() } }
+            } label: {
+                Text("Couldn’t load access requests")
+                Text(failure)
             }
-            ForEach(waiting) { request in
-                NavigationLink(value: NotificationStep.request(request)) {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(request.title)
-                            Text(request.line).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    } icon: { Image(systemName: request.systemImage).foregroundStyle(.tint) }
-                }
+        }
+        ForEach(waiting) { request in
+            NavigationLink(value: NotificationStep.request(request)) {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(request.title)
+                        Text(request.line).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                } icon: { Image(systemName: request.systemImage).foregroundStyle(.tint) }
             }
-        } header: { if hasSeveral { Text("Access requests") } }
+        }
     }
 
     /// This device's own request for access, and what it needs.

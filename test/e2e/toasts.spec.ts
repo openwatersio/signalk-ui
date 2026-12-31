@@ -17,6 +17,9 @@ const OVER = { state: 'normal', message: '', method: [] }
 /** What stands over the page. The list and the menu say the same things. */
 const toasts = (page: Page) => page.getByRole('region', { name: 'New notifications' })
 
+/** An emergency, or an alarm nobody has answered for a minute. */
+const takeover = (page: Page) => page.locator('[data-takeover]')
+
 const inMenu = (page: Page) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
 
@@ -155,10 +158,13 @@ test('a silenced alarm still waits on every screen, until it gets worse or someo
   await expect(toast).toContainText('Alarm · silenced')
   // Signal K refuses to silence an emergency.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
-  await expect(toast).toContainText('Emergency · just now')
-  await expect(toast.getByRole('button')).toHaveCount(1)
-  await there.getByRole('button', { name: 'Acknowledge' }).click()
-  for (const one of [toast, there]) await expect(one).toHaveCount(0)
+  await expect(takeover(page)).toContainText('Emergency · just now')
+  await expect(takeover(page).getByRole('button')).toHaveCount(1)
+  await takeover(other).getByRole('button', { name: 'Acknowledge' }).click()
+  for (const screen of [page, other]) {
+    await expect(takeover(screen)).toHaveCount(0)
+    await expect(toasts(screen).getByRole('group')).toHaveCount(0)
+  }
 })
 
 test('the alarm that sounds comes before a newer one that was silenced', async ({ page }) => {
@@ -192,6 +198,7 @@ test('says that an answer was refused, though its toast has gone', async ({ page
 
 test('an app leaves full screen for an alarm, and not for a warning', async ({ page }) => {
   const isFull = () => page.evaluate(() => !!document.fullscreenElement)
+  await page.clock.install()
   await page.goto('./#/')
   await page
     .getByRole('main')
@@ -201,17 +208,25 @@ test('an app leaves full screen for an alarm, and not for a warning', async ({ p
   const app = page.locator('iframe')
   await expect(app).toBeVisible()
   await page.waitForTimeout(1500)
-  await app
-    .contentFrame()
-    .locator('body')
-    .evaluate((body) => body.requestFullscreen())
-  await expect.poll(isFull).toBe(true)
+  const fill = async () => {
+    await app
+      .contentFrame()
+      .locator('body')
+      .evaluate((body) => body.requestFullscreen())
+    await expect.poll(isFull).toBe(true)
+  }
+  await fill()
   await says({ [LOW]: LOW_FUEL })
   await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeAttached()
   expect(await isFull()).toBe(true)
   await says({ [FAST]: DRAGGING })
   await expect.poll(isFull).toBe(false)
   await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  // Someone who goes back to the app has to see it once it covers the screen.
+  await fill()
+  await page.clock.fastForward(65_000)
+  await expect(takeover(page)).toBeVisible()
+  await expect.poll(isFull).toBe(false)
 })
 
 test('someone who can see the boat sees its alarms while signing in', async ({ browser }) => {
@@ -308,11 +323,9 @@ test('a sign-in page over unsaved changes hides what is new from whoever is look
   await says({ [LOW]: LOW_FUEL })
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
-  await expect(toast).toBeVisible()
-  // Raised meanwhile, so it is news.
-  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
-  // Answered before, and still is.
-  await expect(toasts(page).getByRole('group')).toHaveCount(2)
+  // The fuel was raised meanwhile, so it is news. The anchor was answered before, and still is.
+  await expect(toast).toContainText('and 1 more')
+  await expect(toasts(page).getByRole('group')).toHaveCount(1)
 })
 
 test('an alarm that makes no sound shows over a sign-in page that covers unsaved changes', async ({
@@ -333,6 +346,8 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await expect(async () => {
     const [over, title] = [(await toast.boundingBox())!, (await signIn.getByRole('heading').boundingBox())!]
     expect(over.y + over.height).toBeLessThanOrEqual(title.y)
+    // It leaves no room for the menu, which that page covers.
+    expect(over.x).toBe(0)
   }).toPass({ timeout: 5000 })
   await expect(toasts(page).getByRole('button')).toHaveCount(0)
   await expect(toasts(page).getByText('The anchor is dragging')).toHaveCount(0)
@@ -348,7 +363,7 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
-  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
 })
 
 test('that page doesn’t name an alarm that the boat hides from visitors', async ({ page, context, browser }) => {
@@ -625,51 +640,489 @@ for (const [device, size] of Object.entries({
   tablet: { width: 820, height: 1180 },
   laptop: { width: 1280, height: 800 }
 })) {
-  test(`an alarm covers no title and no button of the page’s bar, on a ${device}`, async ({ page }) => {
+  test(`an alarm covers the page’s bar and moves nothing, on a ${device}`, async ({ page }) => {
     await page.setViewportSize(size)
-    await says({ [FAST]: DRAGGING })
-    const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
-    for (const address of [
-      './#/',
-      './#/data',
-      './#/plugins/signalk-to-nmea2000',
-      './#/settings',
-      './#/apps/%40mxtommy%2Fkip'
-    ]) {
-      await page.goto(address)
-      await expect(toast).toBeVisible()
-      // It moves as it arrives, and the page's title comes once it is known.
-      await expect(async () => {
-        const { y } = (await toast.boundingBox())!
-        const above = [
-          page.getByRole('heading', { level: 1 }),
-          page.locator('main').getByRole('button', { name: 'More', exact: true })
-        ]
-        for (const each of above) {
-          const box = (await each.boundingBox())!
-          expect(box.y + box.height).toBeLessThanOrEqual(y)
-        }
-      }).toPass({ timeout: 5000 })
+    const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+    const box = async (it: Locator) => (await it.boundingBox())!
+    const title = page.getByRole('heading', { level: 1 })
+    for (const address of ['./#/', './#/data', './#/plugins/signalk-to-nmea2000', './#/settings']) {
+      await open(page, address)
+      const before = await box(title)
+      await says({ [FAST]: DRAGGING })
+      await expect(alarm).toBeVisible()
+      const [bar, main, more] = [
+        await box(alarm),
+        await box(page.locator('main')),
+        await box(page.locator('main').getByRole('button', { name: 'More', exact: true }))
+      ]
+      expect(await box(title)).toEqual(before)
+      // As wide as the page, beside the menu.
+      expect([bar.x, bar.width, bar.y]).toEqual([main.x, main.width, main.y])
+      expect(bar.y + bar.height).toBeGreaterThanOrEqual(more.y + more.height)
+      expect(bar.y + bar.height).toBeLessThanOrEqual(before.y)
+      await says({ [FAST]: OVER })
+      await expect(alarm).toHaveCount(0)
     }
+    await says({ [FAST]: DRAGGING })
+    await page.goto('./#/apps/%40mxtommy%2Fkip')
+    const app = page.locator('main iframe')
+    await expect(app).toBeVisible()
+    await expect(alarm).toBeVisible()
+    // It takes no room from the app, once it has the height of that page's bar.
+    await expect(async () => {
+      const bar = await box(alarm)
+      expect(bar.y).toBe((await box(page.locator('main'))).y)
+      expect(bar.y + bar.height).toBeLessThanOrEqual((await box(app)).y)
+    }).toPass({ timeout: 5000 })
   })
 }
 
-test('an alarm keeps clear of an open menu, and stays on the screen under a very long title', async ({ page }) => {
+test('an alarm lets a finger on its way to the page’s bar through, and then takes the next', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
+  await open(page)
+  const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
+  const { x, y, width, height } = (await more.boundingBox())!
+  // Under the finger as soon as it is there, and again once it has been read.
+  const under = () =>
+    page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label'),
+      [x + width / 2, y + height / 2]
+    )
+  await page.evaluate(() => {
+    const spot = document.querySelector('main [aria-label=More]')!.getBoundingClientRect()
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')) return
+      seeing.disconnect()
+      const under = document.elementFromPoint(spot.x + spot.width / 2, spot.y + spot.height / 2)
+      document.body.dataset.first = under?.closest('button')?.getAttribute('aria-label') ?? ''
+    }).observe(document.body, { childList: true, subtree: true })
+  })
   await says({ [FAST]: DRAGGING })
-  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
-  await page.goto('./#/apps/%40mxtommy%2Fkip')
-  await expect(toast).toBeVisible()
-  await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
-  await expect(async () => {
-    const [menu, over] = [(await page.getByRole('menu').boundingBox())!, (await toast.boundingBox())!]
-    expect(menu.y + menu.height).toBeLessThanOrEqual(over.y)
-  }).toPass({ timeout: 5000 })
-  await page.getByRole('menuitem', { name: 'Reload' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'More')
+  await expect.poll(under).toBe('Acknowledge')
+})
 
-  await page.goto(`./#/settings/users/${'W'.repeat(500)}`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
-  await expect(toast).toBeInViewport({ ratio: 1 })
+test('a touch meant for a warning doesn’t answer the alarm that took its place', async ({ page }) => {
+  await open(page)
+  await says({ [LOW]: LOW_FUEL })
+  const close = toasts(page).getByRole('button', { name: 'Close' })
+  // Once it takes touches.
+  await close.hover()
+  const { x, y, width, height } = (await close.boundingBox())!
+  await page.evaluate(
+    ([x, y]) => {
+      new MutationObserver((_, seeing) => {
+        const button = document.querySelector('[data-alert-bar] [aria-label=Acknowledge]')
+        if (!button) return
+        seeing.disconnect()
+        const under = document.elementFromPoint(x!, y!)
+        document.body.dataset.first = under?.closest('button, a') ? 'answers' : 'nothing'
+      }).observe(document.body, { childList: true, subtree: true })
+    },
+    [x + width / 2, y + height / 2]
+  )
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'nothing')
+  await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toHaveCount(0)
+})
+
+test('an alarm nobody answers takes over the screen after a minute, and gives back what it covered', async ({
+  page
+}) => {
+  await page.clock.install()
+  await open(page)
+  await page.getByRole('button', { name: 'Filter by source' }).click()
+  const choices = page.getByRole('dialog')
+  await expect(choices).toBeVisible()
+  await says({ [FAST]: DRAGGING, [LOW]: LOW_FUEL })
+  const bar = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(bar).toBeVisible()
+  await page.clock.fastForward(50_000)
+  await expect(takeover(page)).toHaveCount(0)
+  await page.clock.fastForward(12_000)
+  await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
+  await expect(takeover(page)).toContainText('Alarm · 1 min ago')
+  await expect(bar).toHaveCount(0)
+  // The keyboard reaches nothing behind it.
+  await expect(takeover(page)).toBeFocused()
+  await page.clock.runFor(1000)
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !document.activeElement!.closest('#root, [role=dialog]'))).toBe(true)
+  }
+  // Nor does a key close what is there.
+  await page.keyboard.press('Escape')
+  // Silencing stops the sound, and it still waits.
+  await takeover(page).getByRole('button', { name: 'Silence' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+  await expect(bar).toContainText('Alarm · silenced')
+  await expect(choices).toBeVisible()
+  await expect(page.locator('#root')).not.toHaveJSProperty('inert', true)
+})
+
+test('an emergency gives back a dialog as it was', async ({ page }) => {
+  await open(page, './#/settings')
+  await askToRestart(page)
+  const cancel = page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' })
+  await cancel.focus()
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(takeover(page)).toBeFocused()
+  // In front of it too. A touch goes past what is inert, so only without that does a point say what is drawn there.
+  const inFront = await page.evaluate(() => {
+    const inert = [...document.querySelectorAll<HTMLElement>('[inert]')]
+    for (const one of inert) one.inert = false
+    const seen = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('[data-takeover]')
+    for (const one of inert) one.inert = true
+    return !!seen
+  })
+  expect(inFront).toBe(true)
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+  await expect(cancel).toBeFocused()
+  await cancel.click()
+})
+
+test('an emergency opens the value it’s about, and is back on leaving that page', async ({ page }) => {
+  await open(page, './#/plugins')
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await takeover(page).getByRole('link', { name: 'The anchor is dragging' }).click()
+  await expect(page).toHaveURL(/#\/data\/navigation\/anchor$/)
+  await expect(page.getByRole('main').getByRole('group', { name: 'Notification' })).toBeVisible()
+  await expect(takeover(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(takeover(page)).toBeVisible()
+})
+
+test('an emergency says why it couldn’t be answered, and can then be closed', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await page.route('**/notifications/*/acknowledge', (route) => route.abort())
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  const message = page.getByRole('region', { name: 'Messages' })
+  await expect(message).toContainText('Couldn’t acknowledge it')
+  // In front, where it can be read and closed.
+  await message.getByRole('button', { name: 'Close' }).click()
+  await expect(takeover(page).getByRole('button', { name: 'Acknowledge' })).toBeEnabled()
+  await takeover(page).getByRole('button', { name: 'Close' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+})
+
+test('however long its message, the answers to an alarm that takes over are in view', async ({ page }) => {
+  await page.setViewportSize({ width: 660, height: 320 })
+  await open(page)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency', message: 'Water in the bilge. '.repeat(30) } })
+  await expect(takeover(page).getByRole('button', { name: 'Acknowledge' })).toBeInViewport({ ratio: 1 })
+  // The start of it can be reached, which it can't when what is too tall is centered.
+  const top = await takeover(page).getByRole('img', { name: 'Emergency' }).boundingBox()
+  expect(top!.y).toBeGreaterThanOrEqual(0)
+})
+
+test('a touch meant for an alarm doesn’t answer it once it has got worse', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  const acknowledge = toasts(page).getByRole('button', { name: 'Acknowledge' })
+  await acknowledge.hover()
+  await page.evaluate(() => {
+    const { x, y, width, height } = document
+      .querySelector('[data-alert-bar] [aria-label=Acknowledge]')!
+      .getBoundingClientRect()
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-takeover]')) return
+      seeing.disconnect()
+      const under = document.elementFromPoint(x + width / 2, y + height / 2)
+      document.body.dataset.first = under?.closest('button, a') ? 'answers' : 'nothing'
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'nothing')
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page)).toHaveCount(0)
+})
+
+test('an emergency isn’t replaced by another until it is answered', async ({ page }) => {
+  await open(page)
+  const anchor = { [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } }
+  const fuel = { [LOW]: { ...LOW_FUEL, state: 'emergency', method: ['visual', 'sound'] } }
+  await says(anchor)
+  await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
+  // Each repeats itself, as instruments do.
+  for (const again of [fuel, anchor, fuel, anchor, fuel]) {
+    await says(again)
+    await page.waitForTimeout(100)
+    await expect(takeover(page)).toHaveAccessibleName('The anchor is dragging')
+  }
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page)).toHaveAccessibleName('Fuel is under a quarter')
+})
+
+test('an emergency lets a page ask about unsaved changes before it opens the value', async ({ page }) => {
+  await open(page, './#/data/environment/depth/belowTransducer?edit')
+  await page.getByLabel('Short name').fill('DBT')
+  await says({ [LOW]: { ...LOW_FUEL, state: 'emergency' } })
+  await takeover(page).getByRole('link', { name: 'Fuel is under a quarter' }).click()
+  const question = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await expect(takeover(page)).toHaveCount(0)
+  await question.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(takeover(page)).toBeVisible()
+  await takeover(page).getByRole('link', { name: 'Fuel is under a quarter' }).click()
+  await question.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/data\/tanks/)
+})
+
+test('what took over the screen before the connection dropped doesn’t speak for what is there after', async ({
+  page
+}) => {
+  let drop = () => {}
+  let holds = false
+  let answer = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    const server = socket.connectToServer()
+    server.onMessage((message) => {
+      // What says that everything has been sent.
+      if (holds && String(message).includes('requestId')) answer = () => socket.send(message)
+      else socket.send(message)
+    })
+    drop = () => {
+      void socket.close()
+      void server.close()
+    }
+  })
+  await open(page)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(takeover(page)).toBeVisible()
+  holds = true
+  drop()
+  await says({ [FAST]: { ...DRAGGING, state: 'alarm' } })
+  const bar = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(bar).toContainText('Alarm')
+  await expect(takeover(page)).toHaveCount(0)
+  answer()
+  await expect(bar).toBeVisible()
+  await expect(takeover(page)).toHaveCount(0)
+})
+
+test('no shortcut opens anything behind an emergency', async ({ page }) => {
+  await open(page, './#/')
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(takeover(page)).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await page.keyboard.press('ControlOrMeta+k')
+  // Nor from the message that says why an answer failed, such as one from a proxy that wants a sign-in of its own.
+  await page.route('**/notifications/*/acknowledge', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' })
+  )
+  await takeover(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(takeover(page).getByRole('button', { name: 'Close' })).toBeVisible()
+  await page.getByRole('region', { name: 'Messages' }).getByRole('button', { name: 'Close' }).focus()
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('an answer refused after an alarm has taken over the screen still lets it be closed', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  let refuse = () => {}
+  const refused = new Promise<void>((resolve) => (refuse = resolve))
+  await page.route('**/notifications/*/acknowledge', async (route) => {
+    await refused
+    await route.fulfill({ status: 403, json: {} })
+  })
+  await page.clock.runFor(1000)
+  await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await page.clock.fastForward(65_000)
+  await expect(takeover(page).getByRole('button', { name: 'Acknowledge' })).toBeDisabled()
+  refuse()
+  await expect(takeover(page).getByRole('button')).toHaveCount(1)
+  await expect(takeover(page).getByRole('button')).toHaveAccessibleName('Close')
+})
+
+test('an alarm keeps the keyboard from what it covers, and gives it back', async ({ page }) => {
+  await open(page)
+  const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
+  await more.focus()
+  await says({ [FAST]: DRAGGING })
+  await expect(more).toBeHidden()
+  await expect(page.locator(':focus')).toHaveCount(0)
+  await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(more).toBeVisible()
+})
+
+test('someone whose answer Signal K refuses can close the alarm', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  await page.route('**/notifications/*/acknowledge', (route) => route.fulfill({ status: 403, json: {} }))
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(page.getByText('Couldn’t acknowledge it')).toBeVisible()
+  await expect(alarm.getByRole('button')).toHaveCount(1)
+  await alarm.getByRole('button', { name: 'Close' }).click()
+  await expect(alarm).toHaveCount(0)
+})
+
+test('an alarm can be closed while Signal K can’t be reached', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  await page.route('**/notifications/*/acknowledge', (route) => route.abort())
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(alarm.getByRole('button', { name: 'Close' })).toBeVisible()
+  // To try again once it can be.
+  await expect(alarm.getByRole('button', { name: 'Acknowledge' })).toBeEnabled()
+  await alarm.getByRole('button', { name: 'Close' }).click()
+  await expect(alarm).toHaveCount(0)
+})
+
+test('an alarm keeps an open sheet where it was for a touch on its way', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Add', exact: true })
+  await expect(sheet).toBeVisible()
+  // As soon as the bar is there, and again once it takes touches: what is at each point down the top of the sheet.
+  await page.evaluate(() => {
+    const isOutside = () => {
+      const { x, y, width } = document.querySelector('[role=dialog]')!.getBoundingClientRect()
+      return [10, 20, 30, 40, 50].some((down) => {
+        const under = document.elementFromPoint(x + width / 2, y + down)
+        return !under?.closest('[role=dialog], [data-alert-bar]')
+      })
+    }
+    const top = document.querySelector('[role=dialog]')!.getBoundingClientRect().y
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')) return
+      seeing.disconnect()
+      const moved = document.querySelector('[role=dialog]')!.getBoundingClientRect().y - top
+      document.body.dataset.first = `${moved} ${isOutside()}`
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', '0 false')
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+  // No gap to touch between them.
+  const [bar, box] = [(await toasts(page).getByRole('group').boundingBox())!, (await sheet.boundingBox())!]
+  expect(Math.abs(box.y - bar.y - bar.height)).toBeLessThan(1)
+})
+
+test('one that is replaced at once takes the touch meant for it', async ({ page }) => {
+  await open(page)
+  await page.clock.install()
+  await says({ [LOW]: LOW_FUEL })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
+  await expect(page.locator('[data-takes-touches]')).toHaveCount(0)
+  await page.clock.pauseAt(Date.now() + 100)
+  await says({ [FAST]: DRAGGING })
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+  // Nor does it let them through again when the first comes back.
+  await says({ [FAST]: OVER })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+})
+
+test('of two warnings, the one that chimed comes first', async ({ page }) => {
+  await open(page)
+  await says({ [LOW]: { ...LOW_FUEL, method: ['visual', 'sound'] } })
+  await says({ [OTHER]: { ...FLAT, state: 'warn', method: ['visual'] } })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toContainText('and 1 more')
+})
+
+test('someone who can only look can close an alarm to get the page’s bar back', async ({ page, browser }) => {
+  const userId = `looks-${Date.now()}`
+  await page.request.post(`/skServer/security/users/${userId}`, { data: { type: 'readonly', password: 'a-password' } })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  try {
+    await context.request.post('/signalk/v1/auth/login', { data: { username: userId, password: 'a-password' } })
+    const other = await context.newPage()
+    await open(other)
+    await says({ [FAST]: DRAGGING })
+    const alarm = toasts(other).getByRole('group', { name: 'The anchor is dragging' })
+    await expect(alarm.getByRole('button')).toHaveAccessibleName('Close')
+    await alarm.getByRole('button').click()
+    await expect(alarm).toHaveCount(0)
+    await other.locator('main').getByRole('button', { name: 'More', exact: true }).click()
+    await expect(other.getByRole('menu')).toBeVisible()
+    // Until it gets worse.
+    await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+    await expect(takeover(other).getByRole('button')).toHaveAccessibleName('Close')
+    await takeover(other).getByRole('button').click()
+    await expect(takeover(other)).toHaveCount(0)
+    await expect(alarm).toHaveCount(0)
+  } finally {
+    await page.request.delete(`/skServer/security/users/${userId}`)
+    await context.close()
+  }
+})
+
+test('a warning behind an alarm waits its turn', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await says({ [FAST]: DRAGGING, [LOW]: LOW_FUEL })
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(alarm).toContainText('and 1 more')
+  await page.clock.runFor(10_000)
+  await expect(alarm).toContainText('and 1 more')
+  await alarm.getByRole('button', { name: 'Acknowledge' }).click()
+  const warning = toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })
+  await expect(warning).toBeVisible()
+  await page.clock.runFor(10_000)
+  await expect(warning).toHaveCount(0)
+})
+
+test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an admin is asked', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  await says({ [FAST]: DRAGGING })
+  await expect(alarm).toBeVisible()
+  const bottom = async () => {
+    const { y, height } = (await alarm.boundingBox())!
+    return y + height
+  }
+  const top = async (it: Locator) => (await it.boundingBox())!.y
+  // The menu slides out of the way.
+  await expect
+    .poll(async () => (await top(page.getByRole('menuitem').first())) - (await bottom()))
+    .toBeGreaterThanOrEqual(0)
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await says({ [FAST]: OVER })
+  await expect(alarm).toHaveCount(0)
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Add', exact: true })
+  await expect(sheet).toBeVisible()
+  await says({ [FAST]: DRAGGING })
+  await expect(alarm).toBeVisible()
+  await expect.poll(async () => (await top(sheet)) - (await bottom())).toBeGreaterThanOrEqual(0)
+  // A phone on its side.
+  await page.setViewportSize({ width: 740, height: 320 })
+  await expect
+    .poll(async () => {
+      const { y, height } = (await sheet.boundingBox())!
+      return y >= (await bottom()) && y + height <= 320
+    })
+    .toBe(true)
+})
+
+test('a toast stays on the screen under a very long title', async ({ page, playwright }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, `./#/settings/users/${'W'.repeat(500)}`)
+  const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+  const clientId = `title-${Date.now()}`
+  await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Mast display' } })
+  try {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
+    await expect(toasts(page).getByRole('group', { name: 'Mast display wants access' })).toBeInViewport({ ratio: 1 })
+  } finally {
+    await page.request.put(`/skServer/security/access/requests/${clientId}/denied`, { data: {} })
+    await device.dispose()
+  }
 })
 
 test('an alarm covers no title of a page that has only a message', async ({ page }) => {
@@ -685,10 +1138,11 @@ test('an alarm covers no title of a page that has only a message', async ({ page
       ['./#/apps/not-an-app', 'This app isn’t here']
     ] as const) {
       await page.goto(address)
+      await expect(page.getByText(title)).toBeVisible()
       await expect(toast).toBeVisible()
       await expect(async () => {
         const [words, over] = [(await page.getByText(title).boundingBox())!, (await toast.boundingBox())!]
-        expect(words.y + words.height).toBeLessThanOrEqual(over.y)
+        expect(over.y + over.height).toBeLessThanOrEqual(words.y)
       }).toPass({ timeout: 5000 })
     }
   }

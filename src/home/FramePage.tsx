@@ -5,6 +5,7 @@ import type { WidgetItem } from './model'
 import { Board, ResizeHandles, Steps, useSpot, type Arranging } from './Board'
 import { FrameSpotContext } from './FrameControls'
 import { Panel } from './Panel'
+import { AROUND_EACH, LINES, type Spacing } from './spacing'
 
 /**
  * How a dashboard is fitted to the screen. `placed` shows it as it was arranged. A phone has no room for that: it shows
@@ -22,30 +23,53 @@ export function arrangementFor(width: number, height: number): Arrangement {
 }
 
 /** The arrangement for the room beside the menu, which `box` is in. */
-export function useArrangement(box: RefObject<HTMLElement | null>) {
+export const useArrangement = (box: RefObject<HTMLElement | null>) => useRoom(box, arrangementFor)
+
+const isTaller = (width: number, height: number) => height > width
+/** Whether the room beside the menu is taller than it is wide. */
+export const useIsUpright = (box: RefObject<HTMLElement | null>) => useRoom(box, isTaller)
+
+/** What `of` says of the room beside the menu. It has to be the same function each time. */
+function useRoom<T>(box: RefObject<HTMLElement | null>, of: (width: number, height: number) => T) {
   // The first one counts, since every app it has room for starts. The menu can take enough of the window to change it.
-  const [arrangement, setArrangement] = useState(() => {
+  const [found, setFound] = useState(() => {
     const main = document.querySelector('main')
-    return main ? arrangementFor(main.clientWidth, main.clientHeight) : arrangementFor(innerWidth, innerHeight)
+    return main ? of(main.clientWidth, main.clientHeight) : of(innerWidth, innerHeight)
   })
   useLayoutEffect(() => {
     const main = box.current?.closest('main')
     if (!main) return
-    const measure = () => setArrangement(arrangementFor(main.clientWidth, main.clientHeight))
+    const measure = () => setFound(of(main.clientWidth, main.clientHeight))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(main)
     return () => observer.disconnect()
-  }, [box])
-  return arrangement
+  }, [box, of])
+  return found
 }
 
-/** The grid of what is beside the frame on a phone. */
-export const BESIDE: Record<Exclude<Arrangement, 'placed'>, string> = {
-  // In quarters even while there are fewer, so another that is added changes the size of none until there are more.
-  side: 'grid min-h-full grid-flow-dense auto-rows-[minmax(7rem,calc((100cqh-0.75rem)/4))] grid-cols-2 gap-1',
-  panel: 'grid grid-flow-dense auto-rows-[7.75rem] grid-cols-4 gap-1'
+/** The grid of what is beside the frame on a phone. In quarters even while there are fewer, so adding one resizes none. */
+const SIDE = 'grid min-h-full grid-flow-dense grid-cols-2'
+const PANEL = 'grid grid-flow-dense grid-cols-4'
+export const besideFor = (arrangement: Exclude<Arrangement, 'placed'>, spacing: Spacing) =>
+  arrangement === 'panel'
+    ? cn(PANEL, spacing === 'loose' ? 'auto-rows-[8.25rem]' : 'auto-rows-[7.75rem]')
+    : cn(SIDE, spacing === 'loose' ? 'auto-rows-[minmax(7.5rem,25cqh)]' : 'auto-rows-[minmax(7rem,25cqh)]')
+
+// What scrolls has room around everything for what hangs over its corners while editing.
+const AROUND: Record<Arrangement, Record<Spacing, string>> = {
+  placed: {
+    none: '-mx-(--page-x) -mt-2 pt-2',
+    tight: '-mx-(--page-x) -mt-2 px-1 pt-2 pb-1',
+    loose: '-mx-(--page-x) -mt-2 p-2'
+  },
+  side: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: '-mx-(--page-x)' },
+  panel: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: '-mx-(--page-x)' }
 }
+/** The frame on a phone on its side, with half the space before what is beside it, which has the other half. */
+const FRAME: Record<Spacing, string> = { none: '', tight: 'mt-1 mr-1 mb-2 ml-2', loose: 'mt-2 mr-2 mb-4 ml-4' }
+const ALONE: Record<Spacing, string> = { none: '', tight: 'mr-2', loose: 'mr-4' }
+const BESIDE: Record<Spacing, string> = { none: '', tight: '-mt-2 -ml-1 px-1 pt-2 pb-1', loose: '-mt-2 -ml-2 p-2' }
 
 export interface FrameShown {
   id: string
@@ -62,14 +86,13 @@ interface FramePageProps {
   /** In the order they are arranged in. */
   frames: FrameShown[]
   arrangement: Arrangement
+  spacing: Spacing
   /** Where everything is, on a screen that shows it as it was arranged. */
   arranging?: Arranging
   /** The widgets whose main values show while the panel is closed. */
   summary: WidgetItem[]
   context: Context
   isEditing: boolean
-  /** What stays under the panel, open or closed, and under frames with nothing beside it. */
-  foot?: ReactNode
   /** Everything but the frames. */
   children?: ReactNode
 }
@@ -110,9 +133,21 @@ function Frame({
         setNodeRef(element)
       }}
       style={isShown ? style : size}
-      className={cn(isPlaced && 'p-1', isShown ? (isPlaced ? className : 'absolute inset-0') : 'invisible absolute')}
+      className={cn(
+        isPlaced && AROUND_EACH,
+        isSetIn && LINES,
+        isShown ? (isPlaced ? className : 'absolute inset-0') : 'invisible absolute'
+      )}
     >
-      <div className={cn('size-full', isSetIn && 'overflow-hidden rounded-xl shadow-card')}>{children}</div>
+      <div
+        className={cn(
+          'size-full',
+          isSetIn &&
+            'overflow-hidden rounded-xl shadow-card in-data-[spacing=none]:rounded-none in-data-[spacing=none]:shadow-none'
+        )}
+      >
+        {children}
+      </div>
       <FrameSpotContext
         value={
           isPlaced ? { listeners, isDragging, moves: <Steps id={id} />, handles: <ResizeHandles id={id} /> } : undefined
@@ -134,11 +169,11 @@ export function FramePage({
   isShown,
   frames,
   arrangement,
+  spacing,
   arranging,
   summary,
   context,
   isEditing,
-  foot,
   children
 }: FramePageProps) {
   const isPanel = arrangement === 'panel'
@@ -152,25 +187,25 @@ export function FramePage({
   // In the order they started, which stays the same in the document whatever order they are shown in later.
   const running = started.flatMap((key) => frames.find((each) => keyOf(each) === key) ?? [])
   return (
-    <div className={cn('flex flex-col', isShown ? 'h-full' : 'invisible h-0 overflow-hidden')}>
+    <div data-spacing={spacing} className={cn('flex flex-col', isShown ? 'h-full' : 'invisible h-0 overflow-hidden')}>
       <div
         className={cn(
           'flex min-h-0 flex-1',
-          // Room around everything for what hangs over its corners while editing. It scrolls only on a screen too short for it.
-          isPlaced && '-mx-2 -mt-2 flex-col overflow-x-hidden overflow-y-auto p-2',
-          arrangement === 'side' && 'gap-2 pb-4 md:pb-6',
-          isPanel && '-mx-4 flex-col md:-mx-8'
+          AROUND[arrangement][spacing],
+          // It scrolls only on a screen too short for it.
+          isPlaced && 'flex-col overflow-x-hidden overflow-y-auto',
+          isPanel && 'flex-col'
         )}
       >
         <Board
           box={box}
           arranging={isShown ? arranging : undefined}
-          least={1.75}
+          least={4.7}
           className={cn(
             'min-w-0',
             isPlaced && 'flex-1 shrink-0',
             // Two thirds, with the rest beside it.
-            arrangement === 'side' && 'm-1 min-h-0 flex-[2]',
+            arrangement === 'side' && cn('min-h-0 flex-[2]', FRAME[spacing], !children && ALONE[spacing]),
             isPanel && 'min-h-0 flex-1'
           )}
         >
@@ -196,21 +231,15 @@ export function FramePage({
           !isPlaced &&
           !!children &&
           (isPanel ? (
-            <Panel over={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
+            <Panel over={box} summary={summary} context={context} isEditing={isEditing}>
               {children}
             </Panel>
           ) : (
-            <div
-              className={cn(
-                // Room around the widgets for what hangs over their corners while editing.
-                '[container-type:size] -m-2 flex min-w-0 flex-1 flex-col overflow-y-auto p-2'
-              )}
-            >
+            <div className={cn('[container-type:size] flex min-w-0 flex-1 flex-col overflow-y-auto', BESIDE[spacing])}>
               {children}
             </div>
           ))}
       </div>
-      {isShown && (isPlaced || !children) && <div className="flex flex-none flex-col items-center">{foot}</div>}
     </div>
   )
 }

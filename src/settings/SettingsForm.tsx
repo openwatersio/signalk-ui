@@ -15,7 +15,7 @@ import { customizeValidator } from '@rjsf/validator-ajv8'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
-import { asObject, withDefaults } from './defaults'
+import { asObject, defaultsFor, withDefaults } from './defaults'
 import { EmptyContext, useEmpty } from './empty'
 import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
@@ -51,8 +51,10 @@ interface SettingsFormProps {
   saveStatus?: string
   /** What goes above the form and changes a setting it doesn't show, which is saved along with the rest. */
   above?: (data: Record<string, unknown>, change: (more: Record<string, unknown>) => void) => ReactNode
-  /** Gives a long form its own search box, for settings that Settings doesn't search. */
+  /** Gives a long form its own search box, which narrows the form where it is. */
   canSearch?: boolean
+  /** For a plugin's settings, which fill in as they do in the standard admin UI: a menu of titled choices starts at its first. */
+  isPlugin?: boolean
 }
 
 /**
@@ -74,10 +76,11 @@ function PageForm({
   saveLabel,
   saveStatus = 'Not added yet',
   above,
-  canSearch
+  canSearch,
+  isPlugin = false
 }: SettingsFormProps) {
   const schema = useMemo(() => asObject(given), [given])
-  const saved = useMemo(() => withDefaults(schema, configuration), [schema, configuration])
+  const saved = useMemo(() => withDefaults(schema, configuration, isPlugin), [schema, configuration, isPlugin])
   const [basis, setBasis] = useState(saved)
   const [data, setData] = useState(saved)
   const [find, setFind] = useState('')
@@ -144,6 +147,7 @@ function PageForm({
                 uiSchema={uiSchema}
                 formData={data}
                 validator={validator}
+                experimental_defaultFormStateBehavior={defaultsFor(isPlugin)}
                 templates={templates}
                 widgets={widgets}
                 fields={fields}

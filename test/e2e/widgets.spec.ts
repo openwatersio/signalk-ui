@@ -16,7 +16,7 @@ const forget = async () => {
 }
 /** Saves a layout as though someone had arranged it. */
 const seed = async (scope: 'user' | 'global', items: object[]) => {
-  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ items }] })
+  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ spacing: 'tight', items }] })
   expect(saved.ok()).toBe(true)
 }
 const stored = async (scope: 'user' | 'global') => (await admin.get(`${APP_DATA}/${scope}/${HOME}`)).json()
@@ -119,6 +119,8 @@ test('a Home nobody has arranged starts with a few widgets for what the boat rep
 })
 
 test('adds a widget and keeps it', async ({ page }) => {
+  // Any wider and the whole name fits.
+  await page.setViewportSize({ width: 936, height: 820 })
   await seed('user', APPS)
   await page.goto('./')
   await edit(page)
@@ -346,7 +348,7 @@ test('shows a widget of a kind it doesn’t know, and keeps it', async ({ page }
   await page.getByRole('button', { name: 'Remove KIP' }).click()
   await doneAndReload(page)
   await expect(tile.getByText('“ext:somewhere/thing” isn’t available here.')).toBeVisible()
-  expect((await stored('user')).pages[0].items).toContainEqual({ ...unknown, place: expect.any(Array) })
+  expect((await stored('user')).pages[0].items).toContainEqual({ ...unknown, places: expect.any(Object) })
   expect(errors).toEqual([])
 })
 
@@ -438,7 +440,11 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
 
   // Dead astern is the longest it reads, and has no side.
   const size = () =>
-    keel.getByText(/^\d+°$/).evaluate((number) => [getComputedStyle(number).fontSize, number.getBoundingClientRect().y])
+    keel.getByText(/^\d+°$/).evaluate(async (number) => {
+      // Its box is as tall as its font's letters, and it is drawn in another font until its own has loaded.
+      await document.fonts.ready
+      return [getComputedStyle(number).fontSize, number.getBoundingClientRect().y]
+    })
   const before = await size()
   await report(page, boat(Math.PI))
   await page.reload()
@@ -801,7 +807,7 @@ for (const width of [320, 390, 412, 430])
     }
   })
 
-for (const width of [320, 390, 412, 430])
+for (const width of [320, 360, 390, 412, 430])
   test(`says how much a tank holds in the longest way that fits a phone ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     const tank = (volume: number, capacity: number) => ({
@@ -813,13 +819,13 @@ for (const width of [320, 390, 412, 430])
     Object.assign(overfull.capacity.meta, { zones: [{ lower: 19000, state: 'alarm' }] })
     const { currentLevel: _, ...unleveled } = tank(124, 200)
     await report(page, {
-      tanks: { fuel: { 7: tank(24, 200), 8: tank(12400, 20000), 9: overfull }, freshWater: { 9: unleveled } }
+      tanks: { fuel: { 7: tank(4, 200), 8: tank(12400, 20000), 6: overfull }, freshWater: { 9: unleveled } }
     })
     await seed('user', [
       ...(['1x2', '1x1', '2x1'] as const).flatMap((size) =>
         [7, 8].map((id) => ({ type: 'widget', widget: 'tank', root: `tanks.fuel.${id}`, id: `${id}-${size}`, size }))
       ),
-      { type: 'widget', widget: 'tank', root: 'tanks.fuel.9', id: 'overfull', size: '1x2' },
+      { type: 'widget', widget: 'tank', root: 'tanks.fuel.6', id: 'overfull', size: '1x2' },
       {
         type: 'widget',
         widget: 'tank',
@@ -839,13 +845,13 @@ for (const width of [320, 390, 412, 430])
     ])
     await page.goto('/')
     const tanks = page.locator('[data-widget="tank"]')
-    await expect(tanks.getByText('24 L of 200 L', { exact: true })).not.toHaveCount(0)
+    await expect(tanks.getByText('4 L of 200 L', { exact: true })).not.toHaveCount(0)
     await expect(tanks.getByText('12400 L of 20000 L', { exact: true })).toBeVisible()
     await expect(tanks).toHaveCount(8)
     await expect(tanks.getByText('of 200 L', { exact: true })).toBeVisible()
-    if (width === 412) {
+    if (width === 360) {
       // Four columns are the narrowest a tile gets. In three, which form fits depends on how a system draws the font.
-      await expect(tanks.getByText('24 of 200 L', { exact: true })).toBeVisible()
+      await expect(tanks.getByText('4 of 200 L', { exact: true })).toBeVisible()
       await expect(tanks.getByText('12400 L', { exact: true })).toBeVisible()
       // The shortest form keeps the one that is in an alarm zone.
       await expect(tanks.getByText('of 20000 L', { exact: true })).toBeVisible()
@@ -954,4 +960,123 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   await expect.poll(size).toBe(short)
   // It got there by easing, not at once.
   await expect.poll(eased).toEqual([0.3])
+})
+
+for (const width of [360, 390, 430])
+  test(`tells two tanks apart by the end of their names, on one line, on a phone ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const alarm = [{ lower: 0, upper: 1, state: 'alarm' }]
+    const tank = (level: number, zones?: object[]) => ({
+      currentLevel: { ...plain(level, ''), meta: { units: 'ratio', zones } }
+    })
+    await report(page, { tanks: { fuel: { 0: tank(0.68) }, freshWater: { 0: tank(0.07), 1: tank(0.82, alarm) } } })
+    const roots = ['tanks.fuel.0', 'tanks.freshWater.0', 'tanks.freshWater.1']
+    await seed(
+      'user',
+      roots.map((root) => ({ type: 'widget', widget: 'tank', root, id: root, size: '1x2' }))
+    )
+    await page.goto('/')
+    const tanks = page.locator('[data-widget="tank"]')
+    await expect(tanks.locator('[data-mark="alarm"]')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    // The narrower the phone, the less of the start. The one with a mark has the least.
+    for (const name of [tanks.nth(1).getByText(/^Fresh.*1$/), tanks.nth(2).getByText(/^Fre.*… 2$/)]) {
+      await expect(name).toBeVisible()
+      // All of what it says is drawn, on one line.
+      expect(await name.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true)
+      expect((await name.boundingBox())!.height).toBeLessThan(20)
+    }
+    // A mark takes no room from the number.
+    const numbers = await Promise.all(
+      ['0.68', '0.82'].map((text) => tanks.getByText(text, { exact: true }).boundingBox())
+    )
+    expect(Math.abs(numbers[0]!.y - numbers[1]!.y)).toBeLessThan(1)
+  })
+
+test('cuts a name at its end where the last word is one that others share', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 })
+  await report(page, {
+    propulsion: { engine1: { revolutions: plain(20, '') } },
+    tanks: { fuel: { 0: { name: { value: 'Fuel Starboard Tank' }, currentLevel: plain(0.6, '') } } }
+  })
+  await seed('user', [
+    {
+      type: 'widget',
+      widget: 'number',
+      id: 'n',
+      size: '1x1',
+      paths: { value: { path: 'propulsion.engine1.revolutions' } }
+    },
+    { type: 'widget', widget: 'tank', root: 'tanks.fuel.0', id: 't', size: '1x2' }
+  ])
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  for (const text of ['Engine1 RPM', 'Fuel Starboard Tank']) {
+    const name = page.locator('[data-widget]').getByText(text, { exact: true })
+    await expect(name).toBeVisible()
+    expect(await name.evaluate((box) => box.scrollWidth > box.clientWidth)).toBe(true)
+  }
+})
+
+test('keeps a name of two lines inside a short tile', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 500 })
+  await page.route('**/skServer/webapps', async (route) => {
+    const response = await route.fetch()
+    const more = { name: 'app-0', signalk: { displayName: 'Canboat Visual Analyzer' } }
+    await route.fulfill({ response, json: [...(await response.json()), more] })
+  })
+  await seed('user', [{ type: 'app', id: 'app-0', places: { '9x6': [0, 0, 1, 1] } }])
+  await page.goto('/')
+  const link = page.locator('main').getByRole('link', { name: 'Canboat Visual Analyzer' })
+  await expect(link).toBeVisible()
+  const [tile, name] = [(await link.boundingBox())!, (await link.getByText('Canboat').boundingBox())!]
+  expect(tile.height).toBeLessThan(110)
+  expect(name.height).toBeGreaterThan(25)
+  expect(name.y + name.height).toBeLessThanOrEqual(tile.y + tile.height + 3)
+})
+
+test('lines up the icons of apps whose names take one line and two', async ({ page }) => {
+  await page.route('**/skServer/webapps', async (route) => {
+    const response = await route.fetch()
+    const more = ['Charts', 'Canboat Visual Analyzer With More'].map((displayName, at) => ({
+      name: `app-${at}`,
+      signalk: { displayName }
+    }))
+    await route.fulfill({ response, json: [...(await response.json()), ...more] })
+  })
+  await seed('user', [
+    { type: 'app', id: 'app-0' },
+    { type: 'app', id: 'app-1' }
+  ])
+  await page.goto('/')
+  const link = (name: string) => page.locator('main').getByRole('link', { name })
+  const icon = async (name: string) => (await link(name).locator('img, svg').first().boundingBox())!
+  await expect(link('Canboat Visual Analyzer With More')).toBeVisible()
+  expect((await icon('Charts')).y).toBeCloseTo((await icon('Canboat Visual Analyzer With More')).y, 0)
+  const lines = await link('Canboat Visual Analyzer With More')
+    .getByText('Canboat')
+    .evaluate((name) => name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight))
+  expect(Math.round(lines)).toBe(2)
+})
+
+test('keeps a charger’s two large numbers apart', async ({ page }) => {
+  await report(page, {
+    electrical: { chargers: { 9: { voltage: plain(13.09, 'V', '0.00'), current: plain(-7.8, 'A', '0.00') } } }
+  })
+  await seed('user', [
+    {
+      type: 'widget',
+      widget: 'charger',
+      root: 'electrical.chargers.9',
+      id: 'c',
+      size: '2x1',
+      places: { '9x6': [0, 0, 4, 2] }
+    }
+  ])
+  await page.goto('/')
+  const box = async (text: string) => (await page.getByText(text, { exact: true }).boundingBox())!
+  await expect(page.getByText('-7.80', { exact: true })).toBeVisible()
+  const [voltage, current] = [await box('13.09'), await box('-7.80')]
+  // More than half a digit, whatever the size they are drawn at.
+  expect(current.x - (voltage.x + voltage.width)).toBeGreaterThan(voltage.height * 0.35)
 })

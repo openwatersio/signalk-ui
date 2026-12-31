@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import contract from '../../test/contract/housekeeping.json'
 import { nameOf } from '@/plugins/dismissals'

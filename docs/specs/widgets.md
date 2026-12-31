@@ -1,15 +1,25 @@
 # Widgets
 
-A widget is a tile on [Home](home.md) that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a tide curve. This is the format for widgets: what a widget is made of, what is saved when someone adds one, and how people and plugins make their own.
+A widget is a tile on [Home](home.md) that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a tide curve. This page is the one place that says how widgets work: what a widget is made of, how values, units and alarm colors reach it, how it is laid out, what is saved when someone adds one, how the web UI and the iOS and Android apps draw the same one, and how people and plugins make their own.
 
-**Status: draft.** [Build order](#build-order) says what exists and what comes next. The research behind the format is in [research/06-widgets.md](../research/06-widgets.md).
+**Status: draft, built in part.** [What is built](#what-is-built) says which parts of this page exist. The rest is the design they are built toward. [Open decisions](#open-decisions) lists what isn't settled, with the research that frames each.
+
+## What is decided
+
+- **A widget is data that the host draws.** A definition holds no code, so it is no iframe, web component or script, on the web included. That is what lets the iOS and Android apps and a phone's home screen draw it. A plugin that has to draw for itself has its own app, which a dashboard can hold in a frame.
+- **An alarm zone shows only on a value that is in it.** The value takes the zone's color, with the bar or dial that shows it, and its widget gets one mark. Where a zone begins is never drawn. The web UI and both apps do the same. See [Alarm colors](#alarm-colors).
+- **The boat's units are the widget's.** A widget shows a value in the unit and with the decimals Signal K has for it, and this UI never replaces what is stored. See [Values and units](#values-and-units).
+- **A template makes a ready-made dashboard,** and "template" is the only word for it. Templates are described in [home.md](home.md#templates), and work on more of them is parked.
+- **Widgets are set in Roboto Flex,** in the web UI and in both apps.
+- **How a plugin declares its widgets is open.** Signal K's `plotterExtensions` resource type is one of the options and isn't the chosen one. See [From a plugin](#from-a-plugin).
+- **Layout is open.** [Layout belongs to the host](#layout-belongs-to-the-host) describes it as it stands.
 
 ## Goals
 
 1. **A widget says what to show, not how it looks.** It is a list of fields. The host lays them out, so a widget by someone with no eye for design still looks like the rest.
 2. **One definition, drawn everywhere.** It holds no code that runs in the app, so the web UI, the iOS and Android apps and a phone's own home screen all draw the same one. Another Signal K app can draw it too, in its own way.
 3. **One format, whoever makes it.** Our own widgets, a plugin's and one put together by hand are the same data.
-4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm bands from the path's metadata, unless the person overrides them.
+4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm zones from the path's metadata, unless the person overrides them.
 5. **The host does the work.** Subscriptions, sources, units, stale data, colors, text size and the tile's frame belong to the host.
 6. **A drawing is the way out,** for something the fields can't show. It follows rules that keep it readable.
 
@@ -19,10 +29,10 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 | --- | --- | --- |
 | **Field** | One thing to show, and how: a number, a level, a graph | |
 | **Widget** | A list of fields | This UI, a plugin, or a person |
-| **Dashboard** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#dashboards) | A person, or a preset |
-| **Preset** | Code that makes a dashboard from what the boat has. See [home.md](home.md#presets) | This UI |
+| **Dashboard** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#dashboards) | A person, or a template |
+| **Template** | Code that makes a dashboard from what the boat has. See [home.md](home.md#templates) | This UI |
 
-A widget and a dashboard are saved as plain data. A preset is code of this UI's own and is never saved: the dashboard it makes is.
+A widget and a dashboard are saved as plain data. A template is code of this UI's own and is never saved: the dashboard it makes is.
 
 ## A widget
 
@@ -98,8 +108,8 @@ A widget and a dashboard are saved as plain data. A preset is code of this UI's 
 | `show` | Is | Needs |
 | --- | --- | --- |
 | `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
-| `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
-| `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
+| `level` | A bar that fills, in the color of the alarm zone its value is in | A range. Without one it is only the number, since an empty bar would read as an empty tank |
+| `gauge` | A dial, in the color of the alarm zone its value is in, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
@@ -136,7 +146,33 @@ A graph of a path shows its past, from the server's History API where a provider
 
 A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the line, the axis, the time now, the units and the alarm zones. In a small tile it is a line with no axis.
 
+## Values and units
+
+A field names a path, and the host does the rest. Nothing below is in a definition.
+
+- **Values come over the live connection,** for the boat itself. A field shows the value the server's source priorities choose, unless the person picks one source for it.
+- **The unit is the one Signal K gives for the value:** what is stored for the path, else the boat's unit preset, or the person's own. The host converts with the formula the server sends and shows the server's symbol, with two exceptions: `deg` is drawn as °, and a length of time in one of the server's duration formats has no symbol. A person can pick another unit for one widget, from those the server has for that kind of value.
+- **Decimals follow the same order.** Those set on the widget come first, then those stored for the value, then the unit preset's. Where nobody chose, [metadata.json](../../src/data/metadata.json) has a default for some values. The one decimal that Signal K's own presets give every angle doesn't count as a choice, so a course is in whole degrees. See [Angles](#angles).
+- **Name, range and zones come from the path's metadata,** and a change made to a value in Data shows in every widget of it. The person's choice for one widget wins over the metadata, for that widget only. Our own defaults fill only what nobody has set: a usual range for a common value, such as an engine's revolutions, is in [metadata.json](../../src/data/metadata.json), from [what instruments show](../research/11-gauge-ranges.md).
+- **A value the server has stopped hearing shows a dash,** since the server sends no value for it. The tile is dimmed once every value it shows has gone quiet. A switch says "Not heard lately" and stays where it last was, as [every control](#every-control) does.
+- **A path the boat doesn't report** shows a dash in a widget for one value, and keeps its place for when it comes back. In a widget for a device it is [left out](#layout-belongs-to-the-host).
+- **A value worked out from others comes from the server.** A plugin publishes a path with the answer, such as time to empty for a tank, and a field shows it. Every app and every device then sees the same number. A definition has no expressions.
+
+### Alarm colors
+
+- **A value in an alarm zone is drawn in the zone's color,** and so is the bar or dial that shows it. Outside every zone it has the usual color.
+- **Its widget has the zone's mark in the top right corner:** the shape Notifications has for that level, so the level isn't told by color alone. A widget with several values has one mark, for the most serious. The mark takes its room from the name, so no number shrinks or moves to make way for it.
+- **Where a zone begins is not drawn** on a bar or a dial. A limit is set where someone wants to be told, so a mark that is always there is noise.
+- **A part of a whole is colored for whichever is in a zone,** the part or the whole.
+- **A screen reader says the level and what the zone says.**
+- **The person can turn it off for one value** of one widget, with `ignoreZones`. The value then keeps its usual color and the widget has no mark for it.
+- **The closed panel on a phone** has the mark before the value's name.
+
+The same rules are in the [design guidelines](../design/README.md), and the apps' colors for them are in the [native design system](../native/design-system.md).
+
 ## Layout belongs to the host
+
+This is layout as it stands. Whether a definition gets more say, and how widgets are built from parts, is an [open decision](#open-decisions).
 
 A widget has no rows, columns, alignment, colors or text sizes. It lists its fields in order of importance, and each host decides how they look at each size. That is what lets a phone's home screen and another app draw the same definition. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets at least as much room as any other. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
@@ -156,7 +192,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
-- **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
+- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/16-typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
@@ -339,7 +375,22 @@ A path that is only read needs no control: `light` shows whether something is on
 
 - **A `call` goes only to an address under `/signalk/`** on the boat's own server, as the person signed in, so it can do nothing they couldn't.
 - **Letting go always counts.** A finger that slides off, a call that covers the screen or going to another dashboard is the same as letting go.
-- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#open-decisions).
+- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#when-the-writes-stop).
+
+### When the writes stop
+
+This is a proposal for Signal K. A path's metadata says how many seconds the equipment runs without another write. The plugin that carries out the writes sets it, and turns the equipment off when that time is up.
+
+Signal K is discussing a related idea in [RFC 3456](https://github.com/SignalK/signalk-server/issues/3456): whoever sends a reading can say how long it stays valid, as a `ttl`. That is about readings, and nothing in it is decided. Three of the rules suggested there fit a held write too:
+
+- **The time is a length, counted from when the write arrives.** Clocks that disagree then don't matter.
+- **The end that acts sets the limit.** An app can't ask for longer.
+- **A late write must not bring back what is over.** The app has to see to that. The plugin gets only a value, so it can't tell a late repeat from a new press, and can't turn one away. The app sends the writes of one press over one connection, in order, and nothing after the release. Once a write fails or the connection drops, that press is over, and the app sends no more until someone presses again.
+
+A `ttl` can't do the job by itself:
+
+- **On the reading, it stops nothing.** When a reading expires, the server clears the value and marks it stale. The equipment runs on. `timeout` in the metadata is also about the reading.
+- **On the write, it doesn't reach the plugin.** The server hands a plugin [only the vessel, the path and the value](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/put.ts). If it passed on a `ttl`, a plugin that doesn't know about it would ignore it and leave the equipment on. An app has to know before the first write that the equipment stops, and the metadata is where it can look.
 
 ### Every control
 
@@ -348,6 +399,18 @@ A path that is only read needs no control: `light` shows whether something is on
 - **It is off when the person can't write.** One whose value is stale still works, and says that it doesn't know what is on, because a pump may have to be stopped when its sensor has gone quiet. Signal K says what a value last was when it stops hearing it, and the switch stays there. Where it doesn't say, the switch is drawn at neither side and a touch turns it off.
 - **It keeps its own touches.** Dragging a slider doesn't scroll the dashboard. A slider writes when it is let go, or as it moves with `"live": true`, five times a second at most.
 - **A widget from a file or a plugin says what it changes** before it is added: each path and address its controls write to.
+
+## Widgets on Home
+
+Widgets sit in the same grid as the apps, and are added, moved and removed the same way. [home.md](home.md) has the grid, dashboards and what editing does.
+
+- **Adding one.** Add opens a list with a picture of each widget, drawn with sample values at one shared size. The one that is chosen is then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
+- **An app is a widget too,** to the people who use it: the first in the list, and also found there by its own name. Its settings choose the app, and Icon or Pane in place of a size. A pane is an [app frame](home.md#app-frames). To whoever writes widgets it is not one, since it runs code. It is saved as an item of its own kind, and no plugin can define one.
+- **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether it takes the color and mark of an alarm zone it is in, and decimal places. Anything left alone follows the value's own settings in Data.
+- **A level or gauge needs a range to draw against:** the value's own, 0 to 100% for a ratio, the usual one for a common value, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so.
+- **Names.** Left alone, a widget's name stays on one line. [A widget on a dashboard](#a-widget-on-a-dashboard) has the rule, under `label`.
+- **Sizes.** On a phone a widget is one cell, two wide, two tall or two by two, from the sizes its definition has. Larger screens have [a grid of their own](home.md#the-grid), where a widget is any number of cells.
+- **Touching one** opens its value in Data, except on a switch's own switch, which turns the thing on or off. While editing it opens a menu with Settings, the sizes on a phone, and the same moves an app has.
 
 ## Making one by hand
 
@@ -365,7 +428,7 @@ What is made is a definition in the format above. A battery built by hand is the
 {
   "type": "widget",
   "id": "9ff7ae6b",
-  "place": [16, 0, 8, 8],
+  "places": { "9x6": [6, 0, 3, 3] },
   "size": "2x2",
   "widget": "battery",
   "root": "electrical.batteries.house",
@@ -377,7 +440,7 @@ What is made is a definition in the format above. A battery built by hand is the
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique on the boat |
-| `place`, `size` | Where it is on the dashboard, and how large it is on a phone. See [what is saved](home.md#what-is-saved) |
+| `places`, `size` | Where it is on the dashboard, and how large it is on a phone. See [what is saved](home.md#what-is-saved) |
 | `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |
@@ -387,15 +450,48 @@ What is made is a definition in the format above. A battery built by hand is the
 - **Only choices are saved.** Defaults stay with the definition, so a better default reaches every widget that never changed it.
 - **Paths are relative to the boat itself,** with no `self.` in front.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
-- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves out the alarm bands.
-- **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
+- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are left out to follow the path's metadata. `scale` is `{ lower, upper }` in SI. `sides` shows an angle as port and starboard or with its sign. `ignoreZones` leaves the value in its usual color with no mark, whatever zone it is in.
+- **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. A name set to `full` may take a second line. When none does, the short one is cut at the end. A device's name is cut before its last word instead, where that word fits and isn't the kind of device. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
 - **One whose definition is missing** keeps everything it has and shows a placeholder naming it. Nothing is dropped on save.
 
 ## From a plugin
 
-A plugin ships its definitions as data, with any drawings they use, and the host reads them from the boat's server. Each is offered in the list people add from, under the plugin's name. Where the plugin declares them is [open](#open-decisions).
+A plugin ships its definitions as data, with any drawings they use, and the host reads them from the boat's server. Each is offered in the list people add from, under the plugin's name. None of this is built.
 
-A definition that breaks the format isn't offered, and its plugin's page says why.
+- **The format is the same as ours.** A plugin's widget is a list of fields like any built-in one, with `ext:<package>/<id>` as its [id](#widget-ids).
+- **What isn't in a path comes from [content](#content-from-a-plugin):** an address of the plugin's that answers with values, a series or a drawing.
+- **It runs no code in the app.** See [what is decided](#what-is-decided).
+- **It says what it changes** before it is added: each path and address its controls write to.
+- **A definition that breaks the format isn't offered,** and its plugin's page says why.
+- **Another Signal K app can draw the same definitions.** Nothing a plugin provides should need this UI.
+
+Where a plugin declares its widgets is not settled. These are the ways there are:
+
+| Way | For | Against |
+| --- | --- | --- |
+| A file named in the plugin's `package.json` | Read without running the plugin | The server lists and serves only packages that are webapps |
+| A resource type of its own, which the plugin registers | Works for any plugin that is turned on, with no change to the server | The plugin has to register it, so it must be running |
+| Signal K's `plotterExtensions` resource type, with a kind of widget beside its `iframe` one | A place plugins already declare things for a chart | Made for web pages in frames on a chart plotter. Whether it suits widgets that a host draws is in doubt |
+
+[Widgets](../research/06-widgets.md) has how KIP, Skip and Freeboard-SK define theirs, and [widget platforms](../research/12-widget-platforms.md) has how other dashboards let third parties add one and what it cost them.
+
+## On the web, iOS and Android
+
+One definition is drawn by three hosts: the web UI, the iOS app and the Android app. Each draws it with its own code and its platform's own controls, and all three show the same values in the same order.
+
+| What is shared | Where it is | How an app gets it |
+| --- | --- | --- |
+| The built-in definitions | [src/widgets/builtin](../../src/widgets/builtin), one file each, with [index.json](../../src/widgets/builtin/index.json) for their order | Copied to `contract/widgets` in each app when its pin moves, by `node scripts/native.mjs pin ios` or `pin android`. `npm run tokens` then makes the app's own list from the copy |
+| The format | [widget.schema.json](../../src/widgets/widget.schema.json) | Beside them, as `schema.json` |
+| Which values a widget draws at a size | [widgets.json](../../test/contract/widgets.json) | Beside them, as `cases.json`. All three run the same cases |
+| Colors, the alarm colors among them | [design/tokens.json](../../design/tokens.json) | Copied with the pin as `contract/tokens.json`, from which each app generates its own |
+| The typeface | Roboto Flex | Bundled in each app |
+
+- **The cases say which values are drawn, and not how.** Each has a widget, a size, what the boat reports and which alarm zones values are in, and then every value that must be drawn, in order, with the one that leads. How a value looks is each host's.
+- **A switch is the platform's own:** the web UI's switch, the system's `Toggle` on iOS, and Material's `Switch` on Android. Everything else in a tile is the app's own drawing.
+- **An app pins the web commit it matches** in `upstream.lock.json`, and its copy of the definitions and cases is from that commit. The [native plan](../native/PLAN.md#one-contract) has the rest of what the apps share with the web.
+- **The apps show widgets among the apps on Home,** in four columns on a phone at the usual text sizes, fewer at the largest and more on a wider screen. Dashboards, and arranging them, come next in the [native plan](../native/PLAN.md#stages).
+- **Any other Signal K app can pass the same cases,** and then it draws the format too.
 
 ## On a phone's home screen
 
@@ -430,8 +526,8 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
-| `bar` | A level, with zones marked | `value`, `direction` |
-| `gauge` | An arc that fills to the value, with zones | `value` |
+| `bar` | A level, in the color of the zone it is in | `value`, `direction` |
+| `gauge` | An arc that fills to the value, in the color of the zone it is in | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
 In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
@@ -456,20 +552,32 @@ A field of a node can hold one of these in place of a value. There is no express
 
 - The format has a version of its own, apart from any app's or any other format's. `widgets` in a definition is the one it needs. A host that is older says so on the tile and draws what it can.
 - A new `show` or a new property that can be bound raises the version.
-- The format has a JSON Schema, [widget.schema.json](../../src/widgets/widget.schema.json). It describes version 1 as it is built, which is less than this page sets out: the examples here use `graph`, `text`, `icon` and `tap`, which no host draws yet. It lets a definition say more than a version knows, and holds one written for a later version only to what every version has, so an older host doesn't refuse the whole widget.
-- The built-in widgets are files in that format, one each in [src/widgets/builtin](../../src/widgets/builtin), with [index.json](../../src/widgets/builtin/index.json) for the order they are offered in. The web UI reads them, and the iOS and Android apps get the same files in `contract/widgets`, with the schema as `schema.json`. A built-in widget also lists its `sizes` and `defaultSize`, which a widget from a plugin or a person doesn't.
-- The fixtures are in [widgets.json](../../test/contract/widgets.json), which an app has as `contract/widgets/cases.json`: a widget, a size, what the boat reports, and which values must be drawn, in order, with the one that leads. Every host that draws the format passes the same fixtures, the web UI, both apps and any other Signal K app alike. They check which fields are shown, and not how.
+- The format has a JSON Schema, [widget.schema.json](../../src/widgets/widget.schema.json). It describes version 1 as it is built, which is less than this page sets out: the examples here use `graph`, `text`, `icon` and `tap`, which no host draws. It lets a definition say more than a version knows, and holds one written for a later version only to what every version has, so an older host doesn't refuse the whole widget.
+- A built-in widget also lists its `sizes` and `defaultSize`, which a widget from a plugin or a person doesn't.
+- The built-in definitions and the cases every host passes are in [On the web, iOS and Android](#on-the-web-ios-and-android).
+
+## What is built
+
+- **Ten built-in widgets,** each a file in [src/widgets/builtin](../../src/widgets/builtin): `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. Each is a list of `number`, `level`, `gauge` and `switch` fields.
+- **The layouts for them,** which [fields.ts](../../src/widgets/fields.ts) writes as a [tree](#a-tree-of-primitives), at the sizes `1x1` to `2x2`.
+- **Values, units and alarm colors** as [above](#values-and-units).
+- **Adding one, its settings and its sizes** on Home. See [Widgets on Home](#widgets-on-home).
+- **A tap** opens the first value the widget draws in Data.
+- **One control, the `switch`.** It writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails. It is off for someone who can't write, or when nothing takes the write. It has no `values` and doesn't ask first.
+- **The iOS and Android apps draw all ten** from the same files. See [On the web, iOS and Android](#on-the-web-ios-and-android).
+- **An app beside the widgets** of a dashboard, with the [panel](home.md#on-other-screens) on a phone.
+
+The web's code is in [src/widgets](../../src/widgets).
+
+Not built: `graph`, `state`, `text`, `light`, `slider`, `choice`, `button` and `drawing` fields, `tap`, `equal`, `content`, `requires`, a widget's color, widgets made by hand, widgets from a plugin, and widgets on a phone's home screen.
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and ten built-in types: `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge` and `switch` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
+Next is [making a widget by hand](#making-one-by-hand), from the same fields.
 
-Each step is small, works on its own, and shapes the one after it.
+What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
-1. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
-2. **New widget,** from the same fields.
-
-What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
+KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
 ## Later
 
@@ -481,17 +589,18 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 
 ## Open decisions
 
-| Decision | Proposal |
-| --- | --- |
-| Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for all ten, at the sizes they have |
-| Where a plugin declares its widgets | Not settled. A file named in `package.json` can be read without running the plugin, but the server lists and serves only packages that are webapps. A resource type works for any plugin that is turned on, with no change to the server, but the plugin has to register it. The type could be one of its own, or `plotterExtensions` with a second kind of widget beside `iframe` |
-| Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled |
-| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host |
-| How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does |
-| Whether a graph can have several lines, such as wind speed with its average | Not settled. A `graph` has one path |
-| Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host |
-| What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
-| Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
-| Whether widgets in the iOS and Android apps use Barlow too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
-| How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |
+| Decision | Where it stands | Framed by |
+| --- | --- | --- |
+| How a widget is laid out: whether a definition gets more say than a list of fields, and how widgets are built from parts and nest in one another | Open, and being worked out. [Layout belongs to the host](#layout-belongs-to-the-host) is how it stands | [Layouts for composing a widget](../research/14-widget-layouts.md) |
+| Whether fields alone look good enough for the built-in widgets | Part of the layout decision | [Layouts for composing a widget](../research/14-widget-layouts.md) |
+| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host | [Layouts for composing a widget](../research/14-widget-layouts.md), [dashboard templates](../research/15-dashboard-templates.md) |
+| Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/15-dashboard-templates.md) |
+| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are | [Widgets](../research/06-widgets.md), [widget platforms](../research/12-widget-platforms.md) |
+| Whether a plugin may answer with a drawing, or only with a series | Proposed: both, as in [Ways to draw a curve](#ways-to-draw-a-curve) | [Widgets](../research/06-widgets.md) |
+| Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled | [Widget platforms](../research/12-widget-platforms.md), [issue 91](https://github.com/openwatersio/signalk-ui/issues/91) |
+| How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does | |
+| Whether a graph can have several lines, such as wind speed with its average | Not settled. A `graph` has one path | |
+| Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host | |
+| What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way | |
+| Sharing a widget made by hand with everyone aboard | Proposed: by file at first. An admin saving it to the boat, for everyone's list, can come later | |
+| How equipment says that it stops when a held button's writes stop | Proposed to Signal K: a field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write. [When the writes stop](#when-the-writes-stop) has the rules. Its name isn't settled, and held buttons aren't built before it exists | [Disconnected clients](../research/13-disconnected-clients.md) |
