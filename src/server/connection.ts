@@ -343,6 +343,11 @@ class Connection {
   conditions?: Conditions
   /** The connection that is sending changes to them. */
   private followsConditions?: WebSocket
+  /**
+   * The changes to them that came while they were being read. A page may follow one of them already, and its change can
+   * come after the server answered the read and before the answer is here, which is older.
+   */
+  private conditionsSince?: Delta[]
   private notified: ReadonlyMap<string, BoatNotification> = new Map()
   /** What on the boat needs someone, kept current whenever connected, whatever page is showing. */
   notifications: readonly BoatNotification[] = []
@@ -549,6 +554,12 @@ class Connection {
     const isSelf = !delta.context || delta.context === SELF || delta.context === this.self
     const context = isSelf ? SELF : delta.context!
     if (isSelf) {
+      // Only theirs: a page that follows everything gets hundreds of others in the time a read takes.
+      if (
+        this.conditionsSince &&
+        delta.updates?.some((update) => update.values?.some(({ path }) => CONDITIONS.has(path)))
+      )
+        this.conditionsSince.push(delta)
       const conditions = this.conditions && readConditions(this.conditions, delta)
       if (conditions !== this.conditions) {
         this.conditions = conditions
@@ -602,9 +613,11 @@ class Connection {
    * Reads each one, then asks for changes. The server sends nothing for a value it doesn't have, so only reading them
    * tells a boat that doesn't say from one that hasn't answered yet.
    */
-  private async askForConditions(socket: WebSocket) {
+  private async askForConditions(socket: WebSocket, isSecond = false) {
     const isCurrent = () => this.socket === socket && this.state === 'open'
     if (!isCurrent()) return
+    const since: Delta[] = []
+    this.conditionsSince = since
     const read = await Promise.all(
       Object.entries(CONDITION_PATHS).map(async ([key, path]) => {
         try {
@@ -618,16 +631,26 @@ class Connection {
         }
       })
     )
+    if (this.conditionsSince === since) this.conditionsSince = undefined
     if (!isCurrent()) return
     // An answer that didn't come says nothing about the boat, so the colors stay as they are until one does.
     if (read.includes(undefined)) {
-      setTimeout(() => void this.askForConditions(socket), RETRY_MS)
+      setTimeout(() => void this.askForConditions(socket, isSecond), RETRY_MS)
       return
     }
-    this.conditions = Object.assign({}, this.conditions, ...read) as Conditions
+    const answered = Object.assign({}, this.conditions, ...read) as Conditions
+    this.conditions = since.reduce(readConditions, answered)
     this.notify()
-    this.followsConditions = socket
-    this.subscribeToConditions()
+    if (this.followsConditions !== socket) {
+      this.followsConditions = socket
+      this.subscribeToConditions()
+    }
+    // What came meanwhile is most likely newer than the answer, but needn't be: what a subscription starts with is
+    // each source's last value, in an order of the server's own. Only another read says which it is.
+    // By what they say: a display's mode can be an object, which is a new one each time it comes.
+    // Once, which settles the order. Sources that keep saying different things would have it asked without end.
+    if (!isSecond && JSON.stringify(this.conditions) !== JSON.stringify(answered))
+      void this.askForConditions(socket, true)
   }
 
   private subscribeToConditions() {

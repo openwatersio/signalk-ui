@@ -778,6 +778,80 @@ describe('for a page that shows only some paths', () => {
       expect(connection.follows(SELF, [STATE])).toBe(true)
     })
 
+    describe('while they are being read', () => {
+      // A page follows the path, so nothing is asked for after the read that would bring the value again.
+      let next: FakeSocket
+      let answers: ((response: Response) => void)[]
+      const state = (value: string) => ({ context: OWN, updates: [{ values: [{ path: STATE, value }] }] })
+      const answer = async (value: () => unknown) => {
+        // Every read has been asked for by now, however the requests are spread over turns.
+        await vi.advanceTimersByTimeAsync(0)
+        for (const each of answers.splice(0)) each(Response.json(value()))
+        await vi.advanceTimersByTimeAsync(0)
+      }
+
+      beforeEach(() => {
+        some(SELF, [STATE])
+        socket.onclose!()
+        answers = []
+        vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => answers.push(resolve)))
+        vi.advanceTimersByTime(60_000)
+        next = FakeSocket.last
+        next.onopen!()
+        next.receive({ self: OWN })
+      })
+
+      it('keeps a change that comes meanwhile', async () => {
+        // The server has answered that the boat is moored, and the answer is on its way when the boat sets sail.
+        next.receive(state('sailing'))
+        await answer(() => 'moored')
+        expect(connection.conditions?.state).toBe('sailing')
+        // The boat is asked again, since what came could also have been older.
+        await answer(() => 'sailing')
+        expect(connection.conditions?.state).toBe('sailing')
+        expect(answers).toHaveLength(0)
+      })
+
+      it('goes by the boat’s answer when what came meanwhile was older', async () => {
+        // What a subscription starts with: each source's last value, of which the boat goes by another.
+        next.receive(state('sailing'))
+        next.receive(state('moored'))
+        await answer(() => 'sailing')
+        await answer(() => 'sailing')
+        expect(connection.conditions?.state).toBe('sailing')
+        expect(answers).toHaveLength(0)
+      })
+
+      it('asks once more at most, when sources keep saying different things', async () => {
+        next.receive(state('sailing'))
+        await answer(() => 'moored')
+        next.receive(state('anchored'))
+        await answer(() => 'sailing')
+        expect(connection.conditions?.state).toBe('anchored')
+        expect(answers).toHaveLength(0)
+      })
+
+      it('doesn’t ask again when a display’s mode came as the same object', async () => {
+        const mode = () => ({ mode: 'night', backlight: 3 })
+        next.receive({ context: OWN, updates: [{ values: [{ path: 'environment.displayMode', value: mode() }] }] })
+        await answer(mode)
+        expect(connection.conditions?.displayMode).toEqual(mode())
+        expect(answers).toHaveLength(0)
+      })
+
+      it('doesn’t ask again when what came says the same', async () => {
+        next.receive(speed(OWN, 4))
+        next.receive(state('moored'))
+        await answer(() => 'moored')
+        expect(connection.conditions?.state).toBe('moored')
+        expect(answers).toHaveLength(0)
+        // What comes afterwards changes them as it comes.
+        next.receive(state('sailing'))
+        expect(connection.conditions?.state).toBe('sailing')
+        expect(answers).toHaveLength(0)
+      })
+    })
+
     it('leaves a path a page follows out of what the colors ask for', async () => {
       // As when a page opens: what it shows is asked for as the connection opens, and the colors after the server
       // has said what they are now.
