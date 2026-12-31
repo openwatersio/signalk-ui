@@ -43,6 +43,8 @@ A group can have `x-others`, a pointer. Each value kept there that no setting is
 
 A number shows as a number even when the server keeps it as text. Text that is empty shows as nothing, except for a setting with a `default`, where it shows as it is so that the default doesn't take its place.
 
+A setting with no value starts as its `default`, and as nothing when it has none. A list starts empty, and a setting whose schema allows one value with `const` starts as that value. A menu is no exception: its first choice is no default, so it shows "Not set" until someone chooses, and nothing is sent for it. A required menu has to be chosen before the form saves. This is the rule for these files. A plugin's settings fill in as the stock admin UI fills them, where a menu written as `oneOf` starts at its first choice.
+
 What is sent starts as the page's `save.with`. Each part of the server's answer named in `save.keep` goes into it, where an empty pointer is the whole answer, and each part named in `save.drop` comes out. Then each setting's value goes in at its `x-at`:
 
 - A setting with a value is sent.

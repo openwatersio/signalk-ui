@@ -101,19 +101,19 @@ Each checkout runs the browser tests on its own ports, so test runs in different
 
 ### How long the tests take
 
-CI writes what each run of the browser tests and the Android tests took. So does `npm run test:e2e` on your computer, and Gradle when you start it with `node scripts/test-logs/gradle.mjs` and the tasks to run. On GitHub, the run's page shows the total, the most memory and the slowest tests. The full logs are attached to the run as `test-logs-browser` and `test-logs-android`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
+CI writes what each run of the browser, Android and iPhone tests took. So does `npm run test:e2e` on your computer, Gradle when you start it with `node scripts/test-logs/gradle.mjs` and the tasks to run, and `xcodebuild` when you put `node scripts/test-logs/xcode.mjs` in its place. On GitHub, the run's page shows the total, the most memory and the slowest tests. The full logs are attached to the run as `test-logs-browser`, `test-logs-android` and `test-logs-ios`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
 
 - `run.json` has the result, the time, the machine, and the processor time and memory of each kind of process.
-- `tests.jsonl` has a line for each test. A browser test's line also has each of its steps, and what its worker's server, browser and test process used while it ran.
+- `tests.jsonl` has a line for each test. A browser test's line also has each of its steps, and what its worker's server, browser and test process used while it ran. An iPhone test's has what every kind of process used, and the most memory in use on the whole machine.
 - `resources.jsonl` has a line for each second, with what each kind of process used.
 
-`npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` for the Android tests, or `-- --runs 30` to look further back.
+`npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` or `-- ios` for the apps' tests, or `-- --runs 30` to look further back.
 
-The Android log only has the tests that ran. Gradle skips those whose code hasn't changed since they last passed, so a run can have none.
+The iPhone log has the tests in the simulator, not those of the app's Swift package. The Android log only has the tests that ran. Gradle skips those whose code hasn't changed since they last passed, so a run can have none.
 
-The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is. The whole machine's doesn't have that problem, but on a Mac it includes what macOS only keeps to be quicker. Also on a Mac, the time of a process that starts and ends within a second can be missed.
+The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is, and the simulator's much larger. The whole machine's doesn't have that problem, but on a Mac it includes what macOS only keeps to be quicker. Also on a Mac, the time of a process that starts and ends within a second can be missed.
 
-Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them.
+Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them. Set `TEST_LOGS_MACHINE` to have them say that in place of what the machine is, as they do on [our Mac](docs/native/ci-mac.md).
 
 ### Widget gallery
 
@@ -125,7 +125,7 @@ The address holds what is shown: `?widget=battery&look=night` is one widget in t
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in another. The first builds and tests as the [Signal K plugin registry](https://github.com/SignalK/signalk-plugin-registry) does for a release's score: with no network, nothing under `/home` to write to, and 60 seconds for all the unit tests. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. On `main`, the iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs-on-main). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
+CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in another. The first builds and tests as the [Signal K plugin registry](https://github.com/SignalK/signalk-plugin-registry) does for a release's score: with no network, nothing under `/home` to write to, and 60 seconds for all the unit tests. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. The iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 
@@ -220,6 +220,7 @@ What to look for in this project, besides what any review covers:
 
 - **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, nothing may be sent.
 - **The way back from a web app's page.** Where a phone app loads a web app's page again, follow it from a page someone reached later, and from an address with a part after #, as well as from the first page. Try it after a form that failed, one still on its way and one that was answered.
+- **Where else a schema says it.** Where code reads one keyword of a plugin's schema, such as `required`, `type` or `default`, check the other places JSON Schema lets the same thing be said: inside `allOf`, `anyOf`, `oneOf` and `if`/`then`/`else`, and by `const` or `enum` in place of `type`.
 - **A case that can't occur.** Before reporting an unusual path, ID or name, check that the specification and the server allow it, as [Fixes](#fixes) says. Report code written for one that they don't.
 
 ## Releases

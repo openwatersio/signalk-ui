@@ -28,6 +28,8 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 - **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page.
 - **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
+- **Things people arrange line up by themselves.** The steps they move and resize by are as large as the smallest thing, so nothing can sit slightly off from what is beside it.
+- **A screen of things people arrange is filled, and shapes stay close.** What they arranged fills the screen with no empty margin beside it, on every screen. A widget's shape may change a little from one to another, never from square to tall and narrow: a screen held upright turns the grid and keeps the shapes.
 - **A list that grows goes after what stays the same.** On a page of groups, one whose length depends on the boat comes after the groups that are always the same few rows, so those stay where people learned to find them. The installed plugins are the last group on the boat's page in Settings, where a new boat already has a dozen. A single action that ends the page, such as Restart Signal K, stays last.
 - **Where people arrange things themselves, they decide the layout.** The app suggests a starting point and never a fixed arrangement. Nothing they didn't touch moves, except to make way, and no space is held for something that isn't there.
 
@@ -93,6 +95,7 @@ Check every button, menu item, field and page name against these.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
 - **Never ignore what Signal K has stored for a value.** Its unit, decimals, range, name and limits are someone's choice, so every screen follows them. Our own defaults fill only what nobody has set. The one thing that wins over stored metadata is a setting someone made on one widget, for that widget. The one exception is an emergency, which sounds even where its sound is disabled, as the [notifications spec](../specs/notifications.md#where-each-priority-starts) says.
 - **A part of a value has the unit people prefer for its kind.** The drift of a current is a speed, so it is in knots for someone who sees speeds in knots. Signal K gives a part only the unit it is stored in, and that is shown where nothing says another.
+- **A form saves only what someone chose.** A menu with nothing stored and no default shows "Not set", and saving sends nothing for it. Its first choice is not an answer. A plugin's settings are the exception: they fill in as the stock admin UI fills them, so a plugin gets the same settings from either.
 - **A choice someone can also answer in their own words is one field.** It opens the same list, and typing in it writes over the choice. A "Custom" option that adds a second field is one answer in two places.
 - **Say only what someone can act on.** A field isn't marked as required. One that is left empty says what to enter, under the field, when someone leaves it or saves the form, and a screen reader is told that it's required from the start.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
@@ -171,6 +174,7 @@ Check every button, menu item, field and page name against these.
 
 - **Text is readable over whatever is behind it.** A surface that opens over other content, such as a menu over a form or a form over a photo, is opaque enough that nothing behind shows through its words.
 - **A photo behind words to read is blurred and darkened.** It is sharp only behind a dashboard, where it is part of what is shown. Small text can be read over the brightest photo there is.
+- **Glass only where something passes behind it.** A blur is worked out again for every frame in which something under it changes, and is slow on a device without a graphics chip. What has only a blurred photo behind it has no glass of its own, and a photo fades in with its blur inside the fade.
 - **Every part can be seen in every look.** A thing is checked in the light, dark and night looks, and over the background photo in each, before it ships. Over the photo the page's own color is clear, so nothing is drawn in that color alone, such as the thumb of a switch.
 - **A control answers a touch at once.** It moves when it is touched and shows that it is still waiting by being fainter, with no outline or mark of its own for that. If the change doesn't happen it goes back and says why.
 - **What is on is Signal K's blue, with a light thumb,** in every look that has a light color, as a phone's own switch is.

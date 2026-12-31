@@ -9,7 +9,7 @@ import { besideFor, type Arrangement } from './FramePage'
 import { GRID, SPANS } from './grid'
 import type { App, LayoutItem, WidgetItem } from './model'
 import { Summary } from './Panel'
-import { drawnAt, rowsOf } from './places'
+import { drawnAt, rowsOf, WIDE } from './places'
 import { AROUND_EACH, LINES, type Spacing } from './spacing'
 
 /** How large each is before it is drawn smaller, about what a dashboard gets on such a screen, and how much smaller. */
@@ -46,7 +46,7 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
       {app && <PluginIcon plugin={app} size={96} />}
     </span>
   )
-  const { places } = arrangementOf({ items }, app ? [app] : [])
+  const { places } = arrangementOf({ items }, app ? [app] : [], WIDE)
   const listed = (className: string) => (
     <ul className={className}>
       {widgets.map((item) => (
@@ -74,7 +74,11 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
               {[...places].map(([id, place]) => {
                 const item = widgets.find((widget) => widget.id === id)
                 return (
-                  <span key={id} style={percent(place, rowsOf(places))} className={cn(AROUND_EACH, LINES)}>
+                  <span
+                    key={id}
+                    style={percent(place, rowsOf(places, WIDE), WIDE.columns)}
+                    className={cn(AROUND_EACH, LINES)}
+                  >
                     {item ? <Widget item={{ ...item, size: drawnAt(place, sizesOf(item)) }} context={context} /> : pane}
                   </span>
                 )

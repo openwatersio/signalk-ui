@@ -28,8 +28,7 @@ A side menu or a rail with more places than the screen has height for scrolls, a
 | --- | --- |
 | **Phone, web and Android** | A bar along the bottom |
 | **iPhone** | The system's tab bar |
-| **Tablet, web** | Down the left, as icons with small names on an upright tablet |
-| **Laptop, web** | Down the left, with icons and names |
+| **Tablet and laptop, web** | Down the left, as [icons with small names](#the-side-menu) |
 | **iPad** | The system's bar, as a sidebar or across the top. Its own button changes between them |
 | **Android tablet** | A rail at the side |
 
@@ -48,15 +47,9 @@ From three dashboards up, Data is in More. The dashboards a [template](home.md#t
 
 On the web, More opens a menu above the bar. On an iPhone it is the system's own page. On Android it is a sheet, which is ours to build.
 
-### Folding the side menu
+### The side menu
 
-On the web, the side menu folds to icons with small names, the form it has beside an open app. A screen under 1024 px wide, such as most upright tablets, always has that form.
-
-- **A button at the head of the menu** folds and opens it. It is beside the logo, and in its place while the menu is folded. It is there on a touch screen too, since nothing shows that a swipe is possible, and one can fail on a wet screen. A screen reader hears "Main menu", and whether it is expanded.
-- **A finger on the menu** folds it by going left and opens it by going right. It counts once it has gone 40 px, mostly sideways. Going up or down scrolls a long menu.
-- **At the screen's edge** a swipe is the browser's or the device's own, which goes back. One that starts within 24 px of it does nothing here.
-- **While dashboards are arranged,** a finger on one drags it. The rest of the menu still folds.
-- **The screen remembers one choice,** whatever page is open and whoever uses it, so it is kept on the device. Opening an app doesn't change it. Beside an open app and on those narrower screens there is no button, and a swipe does nothing.
+On the web, the side menu is icons with small names on every screen wider than a phone, and beside an open app. It has one width, so a dashboard has the same room whatever is open. A long name is cut short, and hovering shows all of it.
 
 ## Editing the dashboards
 
@@ -80,7 +73,7 @@ On the web, the side menu folds to icons with small names, the form it has besid
 
 ## Notifications
 
-Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon where the menu is a phone's bar or icons, and at the end of its row in the full side menu.
+Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
 
 That is its one place on every page. A message over the page can lead there too. On a phone its tab [always shows](#five-places-on-a-phone), except under [an open app](#an-open-app), whose "…" menu has Notifications with its number. An alarm shows over the app by itself.
 
@@ -96,7 +89,7 @@ Back leads to the page before the app, whatever was done inside it, or to Home w
 
 The rest of the screen is the app's:
 
-- **On a wide screen of the web,** the menu stays beside it, folded to icons.
+- **On a wide screen of the web,** the menu stays beside it.
 - **On a phone, upright or on its side,** nothing is under it or beside it, on the web and in both phone apps. A chart needs the height more than someone looking at it needs the tabs, which would take 11% of it on an iPhone. The phone apps do the same on a tablet.
 - **The other places are in "…",** two touches away: Data, Plugins for admins on the web, Notifications and Settings. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
 - **Coming back** to the place the app was opened from finds the app still open on iOS and Android. On Android it loads again.

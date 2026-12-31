@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COLUMNS,
+  WIDE,
+  UPRIGHT,
   drawnAt,
   minsOf,
   moveNear,
@@ -9,7 +10,6 @@ import {
   readingOrder,
   readPlace,
   resize,
-  ROWS,
   rowsOf,
   spaceFor,
   step,
@@ -21,11 +21,11 @@ import {
 
 const board = (places: Record<string, Place>): Places => new Map(Object.entries(places))
 const flat = (places?: Places) => places && Object.fromEntries(places)
-const mins = (places: Places, min: [number, number] = [3, 3]) => new Map([...places.keys()].map((id) => [id, min]))
+const mins = (places: Places, min: [number, number] = [1, 1]) => new Map([...places.keys()].map((id) => [id, min]))
 const thing = (id: string, units: [number, number] = [1, 1], more: Partial<Thing> = {}): Thing => ({
   id,
   units,
-  min: [3, 3],
+  min: [1, 1],
   ...more
 })
 const isSound = (places: Places) => {
@@ -34,149 +34,163 @@ const isSound = (places: Places) => {
     (one, index) =>
       one[0] >= 0 &&
       one[1] >= 0 &&
-      one[0] + one[2] <= COLUMNS &&
+      one[0] + one[2] <= WIDE.columns &&
       !all.slice(index + 1).some((two) => overlaps(one, two))
   )
 }
 
 it('reads only a place that is on a dashboard', () => {
-  expect(readPlace([0, 0, 24, 16])).toEqual([0, 0, 24, 16])
+  expect(readPlace([0, 0, 9, 6], WIDE)).toEqual([0, 0, 9, 6])
+  expect(readPlace([0, 0, 9, 6], UPRIGHT)).toBeUndefined()
   for (const junk of [
     undefined,
     '0,0',
     [0, 0, 1],
     [0, 0, 0, 1],
-    [20, 0, 6, 1],
+    [8, 0, 2, 1],
     [-1, 0, 2, 2],
     [0.5, 0, 2, 2],
     [0, 1e9, 2, 2]
   ])
-    expect(readPlace(junk)).toBeUndefined()
+    expect(readPlace(junk, WIDE)).toBeUndefined()
 })
 
 describe('a dashboard with no places yet', () => {
-  it('fills from the top left, larger while everything fits the screen', () => {
-    expect(flat(placesOf([thing('a', [2, 1]), thing('b'), thing('c', [1, 2])]))).toEqual({
-      a: [0, 0, 8, 4],
-      b: [8, 0, 4, 4],
-      c: [12, 0, 4, 8]
+  const app = (id: string) => thing(id, [2, 2], { isFrame: true })
+
+  it('fills from the top left, at twice the size while everything fits the screen', () => {
+    const icon = thing('icon', [1, 1], { isFixed: true })
+    expect(flat(placesOf([thing('a', [2, 1]), thing('b'), icon], WIDE))).toEqual({
+      a: [0, 0, 4, 2],
+      b: [4, 0, 2, 2],
+      icon: [6, 0, 1, 1]
     })
-    const many = placesOf(Array.from({ length: 30 }, (_, index) => thing(String(index))))
-    expect(many.get('0')).toEqual([0, 0, 3, 3])
-    expect(rowsOf(many)).toBe(ROWS)
+    const many = placesOf(
+      Array.from({ length: 13 }, (_, index) => thing(String(index))),
+      WIDE
+    )
+    expect(many.get('0')).toEqual([0, 0, 1, 1])
     // With more than the screen has room for, it goes on below.
-    const most = placesOf(Array.from({ length: 60 }, (_, index) => thing(String(index))))
-    expect(rowsOf(most)).toBeGreaterThan(ROWS)
+    const most = placesOf(
+      Array.from({ length: 60 }, (_, index) => thing(String(index))),
+      WIDE
+    )
+    expect(rowsOf(most, WIDE)).toBe(7)
     expect(isSound(most)).toBe(true)
   })
 
   it('gives the apps two thirds, or all of it with nothing else', () => {
-    const app = (id: string) => thing(id, [2, 2], { isFrame: true })
-    expect(flat(placesOf([app('chart')]))).toEqual({ chart: [0, 0, 24, 16] })
-    expect(flat(placesOf([app('chart'), thing('speed', [2, 1]), thing('depth', [2, 1])]))).toEqual({
-      chart: [0, 0, 16, 16],
-      speed: [16, 0, 8, 4],
-      depth: [16, 4, 8, 4]
+    expect(flat(placesOf([app('chart')], WIDE))).toEqual({ chart: [0, 0, 9, 6] })
+    expect(flat(placesOf([app('chart'), thing('speed', [2, 1]), thing('depth', [2, 1])], WIDE))).toEqual({
+      chart: [0, 0, 6, 6],
+      speed: [6, 0, 3, 2],
+      depth: [6, 2, 3, 2]
     })
     // One more than fits makes them shorter, and as wide as they were.
-    const readings = ['1', '2', '3', '4', '5'].map((id) => thing(id, [2, 1]))
-    expect(placesOf([app('chart'), ...readings]).get('5')).toEqual([16, 12, 8, 3])
-    expect(flat(placesOf([app('a'), app('b'), app('c')]))).toEqual({
-      a: [0, 0, 12, 8],
-      b: [12, 0, 12, 8],
-      c: [0, 8, 24, 8]
+    const readings = ['1', '2', '3', '4'].map((id) => thing(id, [2, 1]))
+    expect(placesOf([app('chart'), ...readings], WIDE).get('4')).toEqual([6, 3, 3, 1])
+    // Nine columns don't halve, and none is left empty.
+    expect(flat(placesOf([app('a'), app('b'), app('c')], WIDE))).toEqual({
+      a: [0, 0, 5, 3],
+      b: [5, 0, 4, 3],
+      c: [0, 3, 9, 3]
+    })
+  })
+
+  it('puts what is beside an app under it on an upright screen', () => {
+    expect(flat(placesOf([app('chart'), thing('speed', [2, 1])], UPRIGHT))).toEqual({
+      chart: [0, 0, 6, 6],
+      speed: [0, 6, 4, 2]
     })
   })
 
   it('puts what has no place among what has, and one of two in the same place elsewhere', () => {
-    const places = placesOf([
-      thing('a', [1, 1], { place: [0, 0, 6, 6] }),
-      thing('b', [1, 1], { place: [2, 2, 6, 6] }),
-      thing('c')
-    ])
-    expect(places.get('a')).toEqual([0, 0, 6, 6])
+    const places = placesOf(
+      [thing('a', [1, 1], { place: [0, 0, 3, 3] }), thing('b', [1, 1], { place: [1, 1, 3, 3] }), thing('c')],
+      WIDE
+    )
+    expect(places.get('a')).toEqual([0, 0, 3, 3])
     expect(isSound(places)).toBe(true)
   })
 })
 
 describe('dragging', () => {
   it('leaves the rest alone when it lands in empty space, which stays empty behind it', () => {
-    const places = board({ a: [0, 0, 4, 4], b: [4, 0, 4, 4] })
-    expect(flat(moveNear(places, 'a', 15, 9, mins(places)))).toEqual({ a: [15, 9, 4, 4], b: [4, 0, 4, 4] })
+    const places = board({ a: [0, 0, 2, 2], b: [2, 0, 2, 2] })
+    expect(flat(moveNear(places, 'a', 5, 3, mins(places), WIDE))).toEqual({ a: [5, 3, 2, 2], b: [2, 0, 2, 2] })
     // It stops at the edges.
-    expect(moveNear(places, 'a', 99, -5, mins(places))!.get('a')).toEqual([20, 0, 4, 4])
+    expect(moveNear(places, 'a', 99, -5, mins(places), WIDE)!.get('a')).toEqual([7, 0, 2, 2])
   })
 
-  it('trades places on a full dashboard, without being lined up exactly', () => {
-    const places = placesOf(Array.from({ length: 24 }, (_, index) => thing(String(index))))
-    expect(rowsOf(places)).toBe(ROWS)
-    const next = moveNear(places, '0', 7, 1, mins(places))!
+  it('trades places on a full dashboard', () => {
+    const places = placesOf(
+      Array.from({ length: 54 }, (_, index) => thing(String(index))),
+      WIDE
+    )
+    expect(rowsOf(places, WIDE)).toBe(WIDE.rows)
+    const next = moveNear(places, '0', 2, 0, mins(places), WIDE)!
     expect(next.get('0')).toEqual(places.get('2'))
     expect(next.get('2')).toEqual(places.get('0'))
     expect(isSound(next)).toBe(true)
   })
 
   it('moves a chart to the other side of its widgets', () => {
-    const places = board({ chart: [0, 0, 16, 16], a: [16, 0, 8, 8], b: [16, 8, 8, 8] })
-    expect(flat(moveNear(places, 'chart', 7, 0, mins(places)))).toEqual({
-      chart: [8, 0, 16, 16],
-      a: [0, 0, 8, 8],
-      b: [0, 8, 8, 8]
+    const places = board({ chart: [0, 0, 6, 6], a: [6, 0, 3, 3], b: [6, 3, 3, 3] })
+    expect(flat(moveNear(places, 'chart', 3, 0, mins(places), WIDE))).toEqual({
+      chart: [3, 0, 6, 6],
+      a: [0, 0, 3, 3],
+      b: [0, 3, 3, 3]
     })
   })
 
   it('makes a chart that fills the dashboard smaller for what is dropped on it, and no smaller than it can be', () => {
-    const places = board({ chart: [0, 0, 24, 12], a: [0, 12, 24, 4] })
-    const next = moveNear(places, 'a', 0, 0, mins(places))!
-    expect(isSound(next)).toBe(true)
-    const tight = board({ chart: [0, 0, 24, 14], a: [0, 14, 24, 2] })
+    const places = board({ chart: [0, 0, 9, 5], a: [0, 5, 9, 1] })
+    expect(isSound(moveNear(places, 'a', 0, 0, mins(places), WIDE)!)).toBe(true)
     const least = new Map([
-      ['chart', [24, 14]],
-      ['a', [2, 2]]
+      ['chart', [9, 5]],
+      ['a', [1, 1]]
     ] as const)
-    expect(moveNear(tight, 'a', 0, 6, least)).toBeUndefined()
+    expect(moveNear(places, 'a', 0, 2, least, WIDE)).toBeUndefined()
   })
 })
 
 describe('resizing', () => {
   it('moves the edge between two things for both', () => {
-    const places = board({ chart: [0, 0, 16, 16], a: [16, 0, 8, 8], b: [16, 8, 8, 8] })
-    expect(flat(resize(places, 'chart', [0, 0, 19, 16], mins(places)))).toEqual({
-      chart: [0, 0, 19, 16],
-      a: [19, 0, 5, 8],
-      b: [19, 8, 5, 8]
+    const places = board({ chart: [0, 0, 6, 6], a: [6, 0, 3, 3], b: [6, 3, 3, 3] })
+    expect(flat(resize(places, 'chart', [0, 0, 7, 6], mins(places), WIDE))).toEqual({
+      chart: [0, 0, 7, 6],
+      a: [7, 0, 2, 3],
+      b: [7, 3, 2, 3]
     })
     // They can get no smaller, and there is nowhere else for them.
-    expect(resize(places, 'chart', [0, 0, 22, 16], mins(places))).toBeUndefined()
+    expect(resize(places, 'chart', [0, 0, 9, 6], mins(places), WIDE)).toBeUndefined()
   })
 
   it('pushes what is ahead while there is space', () => {
-    const places = board({ a: [0, 0, 4, 4], b: [4, 0, 4, 4] })
-    expect(resize(places, 'a', [0, 0, 7, 4], mins(places))!.get('b')).toEqual([7, 0, 4, 4])
+    const places = board({ a: [0, 0, 2, 2], b: [2, 0, 2, 2] })
+    expect(resize(places, 'a', [0, 0, 4, 2], mins(places), WIDE)!.get('b')).toEqual([4, 0, 2, 2])
   })
 })
 
 describe('the menu', () => {
   it('steps by a cell, or past what is in the way, and stops at the edge', () => {
-    const places = board({
-      a: [1, 0, 4, 4],
-      b: [5, 0, 4, 4],
-      ...{ c: [9, 0, 15, 16] as Place, d: [0, 4, 9, 12] as Place }
-    })
-    expect(step(places, 'a', 'left')!.get('a')).toEqual([0, 0, 4, 4])
-    expect(step(board({ a: [0, 0, 4, 4] }), 'a', 'left')).toBeUndefined()
-    const next = step(places, 'a', 'right')!
-    expect(next.get('a')).toEqual([5, 0, 4, 4])
-    expect(next.get('b')![0]).toBeLessThan(5)
+    const places = board({ a: [1, 0, 2, 2], b: [3, 0, 2, 2], c: [5, 0, 4, 6], d: [0, 2, 5, 4] })
+    expect(step(places, 'a', 'left', WIDE)!.get('a')).toEqual([0, 0, 2, 2])
+    expect(step(board({ a: [0, 0, 2, 2] }), 'a', 'left', WIDE)).toBeUndefined()
+    const next = step(places, 'a', 'right', WIDE)!
+    expect(next.get('a')).toEqual([3, 0, 2, 2])
+    expect(next.get('b')![0]).toBeLessThan(3)
   })
 
   it('changes a size by a cell, the other way at the edge', () => {
-    const places = board({ a: [20, 0, 4, 4] })
+    const places = board({ a: [7, 0, 2, 2] })
     const least = mins(places)
-    expect(stretch(places, 'a', 'wider', least)!.get('a')).toEqual([19, 0, 5, 4])
-    expect(stretch(places, 'a', 'taller', least)!.get('a')).toEqual([20, 0, 4, 5])
-    expect(stretch(places, 'a', 'narrower', least)!.get('a')).toEqual([20, 0, 3, 4])
-    expect(stretch(board({ a: [0, 0, 3, 3] }), 'a', 'narrower', least)).toBeUndefined()
+    expect(stretch(places, 'a', 'wider', least, WIDE)!.get('a')).toEqual([6, 0, 3, 2])
+    expect(stretch(places, 'a', 'taller', least, WIDE)!.get('a')).toEqual([7, 0, 2, 3])
+    expect(stretch(places, 'a', 'narrower', least, WIDE)!.get('a')).toEqual([7, 0, 1, 2])
+    expect(stretch(board({ a: [0, 0, 1, 1] }), 'a', 'narrower', least, WIDE)).toBeUndefined()
+    // The bottom of the screen is where it ends, and not a row further.
+    expect(stretch(board({ a: [0, 0, 1, 6] }), 'a', 'taller', least, WIDE)).toBeUndefined()
   })
 })
 
@@ -185,7 +199,8 @@ it('never puts two things in one place, whatever is dragged where', () => {
   let seed = 7
   const pick = (below: number) => (seed = (seed * 16807) % 2147483647) % below
   let places = placesOf(
-    Array.from({ length: 14 }, (_, index) => thing(String(index), [1 + (index % 2), 1 + (index % 3 ? 0 : 1)]))
+    Array.from({ length: 14 }, (_, index) => thing(String(index), [1 + (index % 2), 1 + (index % 3 ? 0 : 1)])),
+    WIDE
   )
   const least = minsOf(
     [...places.keys()].map((id) => thing(id)),
@@ -197,32 +212,32 @@ it('never puts two things in one place, whatever is dragged where', () => {
     const how = pick(3)
     const next =
       how === 0
-        ? moveNear(places, id, pick(COLUMNS), pick(ROWS), least)
+        ? moveNear(places, id, pick(WIDE.columns), pick(WIDE.rows), least, WIDE)
         : how === 1
-          ? resize(places, id, [column, row, 3 + pick(22 - column), 3 + pick(Math.max(1, 14 - row))], least)
-          : step(places, id, (['left', 'right', 'up', 'down'] as const)[pick(4)]!)
+          ? resize(places, id, [column, row, 1 + pick(9 - column), 1 + pick(Math.max(1, 6 - row))], least, WIDE)
+          : step(places, id, (['left', 'right', 'up', 'down'] as const)[pick(4)]!, WIDE)
     if (!next) continue
     expect([...next.keys()].sort()).toEqual([...places.keys()].sort())
     expect(isSound(next)).toBe(true)
-    expect([...next.values()].every(([, , width, height]) => width >= 3 && height >= 3)).toBe(true)
+    expect([...next.values()].every(([, , width, height]) => width >= 1 && height >= 1)).toBe(true)
     places = next
   }
 })
 
 it('finds the largest space for something new, and none when it would be too small', () => {
-  const places = board({ a: [0, 0, 20, 12], b: [20, 0, 4, 6] })
-  expect(spaceFor(places, [4, 4], [3, 3])).toEqual([0, 12, 4, 4])
-  // Four rows are too few for an app.
-  expect(spaceFor(places, [24, 16], [6, 5])).toBeUndefined()
-  expect(spaceFor(board({ a: [0, 0, 16, 16] }), [24, 16], [6, 5])).toEqual([16, 0, 8, 16])
-  expect(spaceFor(board({ a: [0, 0, 24, 14] }), [4, 4], [3, 3])).toBeUndefined()
+  const places = board({ a: [0, 0, 8, 5], b: [8, 0, 1, 3] })
+  expect(spaceFor(places, [1, 1], [1, 1], WIDE)).toEqual([0, 5, 1, 1])
+  // One row is too few for an app.
+  expect(spaceFor(places, [9, 6], [2, 2], WIDE)).toBeUndefined()
+  expect(spaceFor(board({ a: [0, 0, 6, 6] }), [9, 6], [2, 2], WIDE)).toEqual([6, 0, 3, 6])
+  expect(spaceFor(board({ a: [0, 0, 9, 6] }), [1, 1], [1, 1], WIDE)).toBeUndefined()
 })
 
 it('draws a widget at the largest size it comes in that fits', () => {
-  expect(drawnAt([0, 0, 8, 4], ['2x2', '2x1', '1x1'])).toBe('2x1')
-  expect(drawnAt([0, 0, 8, 8], ['1x2', '1x1', '2x1'])).toBe('2x1')
-  expect(drawnAt([0, 0, 6, 9], ['1x2', '1x1', '2x1'])).toBe('1x2')
-  expect(drawnAt([0, 0, 2, 2], ['2x1'])).toBe('2x1')
+  expect(drawnAt([0, 0, 3, 1], ['2x2', '2x1', '1x1'])).toBe('2x1')
+  expect(drawnAt([0, 0, 2, 2], ['1x2', '1x1', '2x1'])).toBe('2x1')
+  expect(drawnAt([0, 0, 2, 3], ['1x2', '1x1', '2x1'])).toBe('1x2')
+  expect(drawnAt([0, 0, 1, 1], ['2x1'])).toBe('2x1')
 })
 
 it('reads by row, then from the left', () => {

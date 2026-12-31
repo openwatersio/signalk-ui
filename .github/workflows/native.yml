@@ -74,7 +74,7 @@ jobs:
           job=$(if grep -qxF .github/workflows/ios-app.yml <<< "$files"; then echo true; else echo false; fi)
           printf '%s\n' "ios=$ios" "android=$android" "ios-job=$job" | tee -a "$GITHUB_OUTPUT"
 
-      # On a push to main, whether the same files have passed already, and otherwise which merges came since the last pass.
+      # Whether the same files have passed already, and otherwise, on main, which merges came since the last pass.
       - id: passed
         if: steps.changed.outputs.ios == 'true'
         run: node scripts/ios-runs.mjs look
@@ -97,7 +97,7 @@ jobs:
         working-directory: ios/Core
 
   # Waits for one of our Macs, for as long as one says that this is in line. GitHub's Macs do only what this is skipped
-  # for: the alarm tests fail there, so anything else would wait for a result that says nothing.
+  # for, because they are several times slower and often none is free.
   # A pull request that changes ios-app.yml has to test its own copy, which only GitHub's Macs take.
   find-mac:
     name: Find a Mac
@@ -239,7 +239,7 @@ jobs:
       IOS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result || needs.ios-app.outputs.result }}
       LEAVES_RECORD: ${{ github.run_attempt == '1' && (!github.base_ref || github.base_ref == 'main') }}
     steps:
-      # Named after the files that passed, so that main doesn't test them again. It counts for a week, because the tests
+      # Named after the files that passed, so that no other run tests them again. It counts for a week, because the tests
       # also use the newest Signal K server, which isn't among the files. A run started again leaves none, and
       # neither does a pull request into another branch, because our Mac can use another ios-app.yml than the one among
       # their files.
