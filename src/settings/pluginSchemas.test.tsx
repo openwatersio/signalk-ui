@@ -148,6 +148,7 @@ it.each(cases)('%s', async (_, fixture, stored) => {
         isSaving={false}
         isFirstTime={false}
         canSearch
+        isPlugin
         onSave={onSave}
       />
     </Caught>
