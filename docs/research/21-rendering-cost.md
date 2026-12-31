@@ -8,15 +8,16 @@ Measured 2026-12-31, on the 0.3.1 release and on `main` of that day (0e95c42), w
 
 - A dashboard with bars costs a third of a processor core. Most of that is one thing: a bar's fill eases to each new level for 500 ms, live data is drawn every 500 ms, so the fill never rests, and because it eases its size the page is laid out for every frame.
 - Home and Data cost 5 to 11% of a core before they draw anything, because they ask Signal K for every value of the boat and are sent every update.
-- React is not a cause. The page's own JavaScript takes under 1% of a core.
+- For an admin, every page costs another 10 to 13% of a core while a plugin or connection says how it is doing once a second, and the page can't answer a tap for a tenth of a second each time. The list of every plugin, the store's included, is made again for each of those.
+- Drawing live values with React is not a cause. That takes under 1% of a core.
 - 0.3.1 and `main` cost the same.
 - The Data page costs a third of what the stock admin UI's Data Browser does on the same stream.
 
 ## Method
 
-A local Signal K server, version 2.38, runs a plugin that plays a busy boat: about 140 paths on the own vessel, each at the rate an NMEA 2000 network sends it (heading, position, wind and attitude ten times a second, engines four times, electrical once), and 60 other vessels. The server's sample NMEA 0183 data plays as well. A page that follows the boat receives 364 stream messages a second, 111 kB.
+A local Signal K server, version 2.38, runs a plugin that plays a busy boat: about 140 paths on the own vessel, each at the rate an NMEA 2000 network sends it (heading, position, wind and attitude ten times a second, engines four times, electrical once), and 60 other vessels. The server's sample NMEA 0183 data plays as well. A page that follows the boat receives 364 stream messages a second, 111 kB. The plugin also says how many readings it has sent, once a second, as plugins that forward or log data do; `--no-status` leaves that out. The server has 13 plugins and the store lists 782 packages. The page is signed in as an admin, or with `--crew` as someone who can only read.
 
-Each page is opened in a window of 1440 by 800 at twice the density, left for 10 seconds, and measured for 30. The figure is the CPU time of every process the browser has (the page, graphics, network and the browser itself) as a share of one core. In Chromium the page also says how busy its main thread was and how many times it laid out the page and worked out styles. Chromium 1260 and WebKit 2413 were used as Playwright ships them, the second standing in for Safari. The UI is a production build. The machine is an Apple silicon desktop Mac.
+Each page is opened in a window of 1440 by 800 at twice the density, left for 10 seconds, and measured for 30. The figure is the CPU time of every process the browser has (the page, graphics, network and the browser itself) as a share of one core. In Chromium the page also says how busy its main thread was, how many times it laid out the page and worked out styles, and each stretch of 50 ms or more in which it could not answer a tap. Chromium 1260 and WebKit 2413 were used as Playwright ships them, the second standing in for Safari. The UI is a production build. The machine is an Apple silicon desktop Mac.
 
 The script also counts React commits and which components rendered, with `--renders`. Two things were used for the questions below that the script doesn't keep: a CPU profile of the page's main thread, and a rewrite of the page's subscription on its way to the server.
 
@@ -29,7 +30,7 @@ The script also counts React commits and which components rendered, with `--rend
 
 ## What each page costs
 
-CPU time as a percent of one core, `main`, Chromium. A range is the lowest and highest of several runs.
+CPU time as a percent of one core, `main`, Chromium, with no plugin saying how it is doing. A range is the lowest and highest of several runs.
 
 | Page | CPU | Layouts a second | Messages a second |
 | --- | --- | --- | --- |
@@ -52,6 +53,20 @@ The 24 widgets are 8 numbers, 4 gauges, 4 batteries, 4 tanks, 2 engines and 2 le
 The Data Browser's main thread is busy 17.7% of the time, and this UI's Data page 2.5%.
 
 On WebKit: Home as a new boat gets it 14.5, 24 widgets with the photo 36.5 and without 21.6, Home with no widgets 6.4, Data 28.8 with the photo and 15.0 without, Settings 0.7.
+
+### With a plugin saying how it is doing
+
+One status a second from one plugin, signed in as an admin, against none. `main`, Chromium, one run each. These runs measured Home and Data higher than the table above throughout, which is the variation described under the method; the difference between the columns is the cost.
+
+| Page | No status | A status a second | Longest stretch the page was held up |
+| --- | --- | --- | --- |
+| Home as a new boat gets it | 12.9 | 22.3 | 103 ms |
+| Home, 24 widgets, photo background | 37.8 | 44.0 | 97 ms |
+| Data | 12.5 | 22.1 | 107 ms |
+| Plugins | 1.9 | 15.2 | 119 ms |
+| Settings | 1.9 | 14.2 | 119 ms |
+
+The page was held up once a second with statuses, and never without. Signed in as someone who can only read, with the statuses coming, Home costs 12.8, Data 13.0 and Plugins 1.8, the same as with none.
 
 ### 0.3.1 against main
 
@@ -98,6 +113,14 @@ With the subscription rewritten on its way to the server, to ask only for the pa
 
 These pass through the test's own relay, which costs something too, so the page alone would be lower. The 24 widgets show the boat's fastest values, which is why they still get 95.
 
+### The list of plugins, made again for every status
+
+The server tells every page each time a plugin or a connection says how it is doing. A plugin that reports a count does that every second. The UI keeps what each plugin last said beside the list of plugins, and [`usePlugins`](../../src/plugins/usePlugins.ts) makes the whole list again from the installed plugins, the web apps and everything the store offers whenever any of the four changes: 782 packages here, merged, named and sorted, to change one line of one plugin. Each part of the page that reads the list makes its own. For an admin that is every page: the bar that says a restart is waiting reads it twice, the watch for failing plugins once, and the count of notifications twice more. Someone who isn't an admin is sent the statuses too, but has no list of plugins and none of those parts, and pays nothing.
+
+It takes 100 to 120 ms of the page's main thread each time on this machine, in one piece. Someone with this on a Windows laptop in Chrome measured 350 to 440 ms each and 66% of a core on Data.
+
+The server sends a status only when a plugin or connection reports one. A boat with nothing that reports every second doesn't pay this, and a test boat whose plugin stays silent doesn't show it.
+
 ### A photo blurred again and again
 
 Behind a page of words the background photo is blurred with a filter. Chromium blurs it once. WebKit blurs it again whenever the page above it is drawn, and the Data page is drawn twice a second: 28.8 with the photo, 15.0 with no background, 14.7 with the photo left sharp. Pages that don't follow the boat are not affected.
@@ -123,15 +146,16 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 
 In the order of what each saves:
 
-1. The bar's fill moves instead of changing size, and arrives before live data is next drawn.
-2. Home asks only for the paths its dashboards show, at most twice a second for each. Data goes on asking for everything.
-3. The data stream stops while the page is hidden.
-4. The photo is blurred once, into a picture.
-5. Fitted text is measured once for each text and width.
-6. Only the tiles whose own values changed are drawn again.
+1. The list of plugins is made once and shared by everything on the page, and a status changes only the plugin it is about.
+2. The bar's fill moves instead of changing size, and arrives before live data is next drawn.
+3. Home asks only for the paths its dashboard shows. Data goes on asking for everything.
+4. The data stream stops while the page is hidden.
+5. The photo is blurred once, into a picture.
+6. Fitted text is measured once for each text and width.
+7. Only the tiles whose own values changed are drawn again.
 
-With the first two, the 24 widgets should cost about 10% of a core where they cost 32 to 38, and a light Home 2 to 4% where it costs 10 to 12.
+With the second and third, the 24 widgets should cost about 10% of a core where they cost 32 to 38, and a light Home 2 to 4% where it costs 10 to 12.
 
 ### Keeping it down
 
-A limit on CPU time would fail at random, given the factor of two between identical runs. The counts hold still, so a browser test can hold them on a dashboard fed a fixed stream: layouts a second, how much of the time anything is moving, messages received against paths shown, and React commits a second. `npm run perf` stays for the CPU figures, which are what someone feels.
+A limit on CPU time would fail at random, given the factor of two between identical runs. The counts hold still, so a browser test can hold them on a dashboard fed a fixed stream: layouts a second, how much of the time anything is moving, messages received against paths shown, React commits a second, and how many of ten statuses from a plugin hold the page up for 50 ms or more. `npm run perf` stays for the CPU figures, which are what someone feels.

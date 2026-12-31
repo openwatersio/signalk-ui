@@ -6,8 +6,11 @@ module.exports = (app) => {
   let t = 0
   const wander = (base, swing, speed, phase = 0) =>
     base + swing * Math.sin(t * speed + phase) + swing * 0.1 * Math.random()
-  const send = (source, values, context) =>
+  let sent = 0
+  const send = (source, values, context) => {
+    sent += values.length
     app.handleMessage(id, { context, updates: [{ $source: `perf.${source}`, values }] })
+  }
   const every = (hz, run) => timers.push(setInterval(run, 1000 / hz))
   const groups = []
   const group = (hz, source, make) => groups.push({ hz, source, make })
@@ -140,6 +143,9 @@ module.exports = (app) => {
     schema: { type: 'object', properties: {} },
     start() {
       every(10, () => (t += 0.1))
+      // Plugins that forward or log data say how much they have handled, and the server tells every admin's page each
+      // time. PERF_STATUS=off leaves that out, to see what it costs.
+      if (process.env.PERF_STATUS !== 'off') every(1, () => app.setPluginStatus(`${sent} readings sent`))
       for (const { hz, source, make } of groups) every(hz, () => send(source, make()))
       for (const [i, other] of others.entries()) {
         send('ais', [{ path: '', value: { name: other.name, mmsi: other.context.split(':').pop() } }], other.context)

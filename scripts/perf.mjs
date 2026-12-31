@@ -8,6 +8,8 @@
 //   npm run perf -- home-24-widgets --renders             which React components render, and how often
 //   npm run perf -- home-24-widgets --css '* { transition: none !important }'
 //   npm run perf -- --ui http://localhost:4173/ui/        a UI someone else serves, in front of this script's server
+//   npm run perf -- plugins --no-status                   without the boat's plugin saying how it is doing each second
+//   npm run perf -- home-default --crew                   signed in as someone who isn't an admin
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import path from 'node:path'
@@ -75,6 +77,7 @@ const dashboard = (items, background) => ({
   ...(background && { background })
 })
 const NO_PHOTO = { kind: 'none' }
+const CREW = { username: 'crew', password: 'crew-of-the-busy-boat' }
 
 /** Each page measured: what Home holds first, and the address. One with a `url` is the stock admin UI's. */
 const SCENARIOS = {
@@ -93,7 +96,7 @@ const SCENARIOS = {
   'stock-dashboard': { url: `${SERVER}/admin/#/dashboard` }
 }
 
-const usage = `Usage: npm run perf -- [page]... [--browser chromium|webkit] [--seconds 30] [--renders] [--css rules] [--ui url]
+const usage = `Usage: npm run perf -- [page]... [--browser chromium|webkit] [--seconds 30] [--renders] [--css rules] [--ui url] [--no-status] [--crew]
 Pages: ${Object.keys(SCENARIOS).join(', ')}`
 function fail(message) {
   console.error(`${message}\n${usage}`)
@@ -108,7 +111,9 @@ try {
       seconds: { type: 'string', default: '30' },
       renders: { type: 'boolean', default: false },
       css: { type: 'string' },
-      ui: { type: 'string' }
+      ui: { type: 'string' },
+      'no-status': { type: 'boolean', default: false },
+      crew: { type: 'boolean', default: false }
     }
   })
 } catch (error) {
@@ -200,7 +205,8 @@ async function startServer() {
       NMEA0183PORT: '10391',
       TCPSTREAMPORT: '8391',
       SIGNALK_DEV_DIR: HOME,
-      SIGNALK_DEV_PLUGINS: path.resolve('scripts/perf/busy-boat')
+      SIGNALK_DEV_PLUGINS: path.resolve('scripts/perf/busy-boat'),
+      ...(options['no-status'] && { PERF_STATUS: 'off' })
     }
   })
   const signIn = () =>
@@ -255,6 +261,14 @@ async function measure(browser, rootPid, name, ui) {
         const saved = await context.request.post(address, { data: scenario.home })
         if (!saved.ok()) throw new Error(`Could not save Home: ${saved.status()}`)
       }
+    if (options.crew) {
+      // The server refuses to add someone it already has, which is as good.
+      await context.request.post(`${base}/skServer/security/users/${CREW.username}`, {
+        data: { userId: CREW.username, password: CREW.password, type: 'readonly' }
+      })
+      const crew = await context.request.post(`${base}/signalk/v1/auth/login`, { data: CREW })
+      if (!crew.ok()) throw new Error(`Could not sign in as crew: ${crew.status()}`)
+    }
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (error) => errors.push(String(error).slice(0, 200)))
@@ -278,6 +292,16 @@ async function measure(browser, rootPid, name, ui) {
         if (document.getAnimations().some(({ playState }) => playState === 'running')) looks.moving++
       }, 100)
     })
+    // Each stretch of 50 ms or more in which the page could not answer a tap. Only Chromium reports them.
+    await page.evaluate(() => {
+      window.__long = []
+      if (PerformanceObserver.supportedEntryTypes.includes('longtask'))
+        new PerformanceObserver((list) =>
+          window.__long.push(...list.getEntries().map((entry) => entry.duration))
+        ).observe({
+          type: 'longtask'
+        })
+    })
     if (countsRenders) await page.evaluate(() => Object.assign(window.__renders, { commits: 0, components: {} }))
     const [counted, cpu, received, started] = [await counters(), cpuOf(rootPid), messages, Date.now()]
     await sleep(seconds * 1000)
@@ -286,6 +310,7 @@ async function measure(browser, rootPid, name, ui) {
     const each = (now, then) => Math.round((((now ?? 0) - (then ?? 0)) / elapsed) * 10) / 10
     const percent = (now, then) => Math.round((((now ?? 0) - (then ?? 0)) / elapsed) * 1000) / 10
     const moving = await page.evaluate(() => window.__moving)
+    const long = await page.evaluate(() => window.__long)
     const result = {
       page: name,
       cpu: percent(
@@ -297,6 +322,8 @@ async function measure(browser, rootPid, name, ui) {
       moving: `${Math.round((moving.moving / Math.max(1, moving.all)) * 100)}%`,
       ...(cdp && {
         mainThread: percent(countedNow.TaskDuration, counted.TaskDuration),
+        longTasks: each(long.length, 0),
+        longestMs: Math.round(Math.max(0, ...long)),
         layouts: each(countedNow.LayoutCount, counted.LayoutCount),
         styles: each(countedNow.RecalcStyleCount, counted.RecalcStyleCount),
         heapMB: Math.round(countedNow.JSHeapUsedSize / 1e5) / 10,
