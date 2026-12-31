@@ -63,11 +63,16 @@ import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 
-/** What someone arranged for the boat, its numbers among its web apps. */
+/**
+ * One of the dashboards someone arranged for the boat, its numbers among its web apps. The first is headed by the boat's
+ * name, and every other one by its own.
+ *
+ * @param dashboard which one, by its id, or none for the first.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomePage(
-    servers: Servers, session: Session, pictures: ImageLoader, onServer: (Session) -> Unit, onServers: () -> Unit,
+    servers: Servers, session: Session, dashboard: String?, pictures: ImageLoader, onServer: (Session) -> Unit, onServers: () -> Unit,
     onValue: (String) -> Unit, onApp: (BoatApp) -> Unit,
 ) {
     val home by session.home.collectAsStateWithLifecycle()
@@ -86,11 +91,14 @@ fun HomePage(
             isRefreshing = false
         }
     }
-    val items = remember(home.home, data?.data) { home.home?.items(data?.data).orEmpty() }
+    val all = remember(home.home, data?.data) { home.home?.dashboards(data?.data).orEmpty() }
+    // One that is gone, or another boat's, shows the first.
+    val shown = all.find { it.id == dashboard }?.takeIf { it != all.first() }
+    val items = (shown ?: all.firstOrNull())?.items.orEmpty()
     val finding = rememberSearchBarState()
     val find: () -> Unit = { scope.launch { finding.animateToExpanded() } }
     val url = saved.addresses.first()
-    val title = @Composable { ServerTitle(servers, saved.name, session, onServer, onServers) }
+    val title = @Composable { if (shown != null) Text(shown.name) else ServerTitle(servers, saved.name, session, onServer, onServers) }
     WhileClosed(session, title) {
         Page(title, actions = {
             if (home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
@@ -101,6 +109,7 @@ fun HomePage(
                 }
                 // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
                 home.isLoading || home.home?.isArranged == false && data?.isLoading == true -> Loading(Modifier.padding(inside))
+                items.isEmpty() && shown != null -> Unit
                 items.isEmpty() -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
                 else Message("Nothing on Home", "Every app is still a search away.", Modifier.padding(inside)) { Button(find) { Text(FIND_AN_APP) } }
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {

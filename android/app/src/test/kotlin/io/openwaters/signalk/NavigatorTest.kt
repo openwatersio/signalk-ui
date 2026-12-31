@@ -32,6 +32,34 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), inData.behind)
     }
 
+    @Test fun backFromADashboardLeadsToTheFirst() {
+        val navigator = Navigator()
+        navigator.goToDashboard("sailing")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("sailing")), navigator.behind)
+        navigator.open(Screen.App("kip"))
+        navigator.go(Place.DATA)
+        navigator.goToDashboard("sailing")
+        assertEquals("It keeps its pages until it is touched again", Screen.App("kip"), navigator.current)
+        navigator.goToDashboard("sailing")
+        assertEquals(Screen.Dashboard("sailing"), navigator.current)
+        navigator.go(Place.DATA)
+        navigator.back()
+        assertEquals("Back from another place leads to the first", listOf<Screen>(Screen.Home), navigator.behind)
+        assertNull(navigator.dashboard)
+    }
+
+    @Test fun anotherDashboardClosesWhatWasOpenOnTheLast() {
+        val navigator = Navigator()
+        navigator.goToDashboard("sailing")
+        navigator.open(Screen.App("kip"))
+        navigator.goToDashboard("tanks")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("tanks")), navigator.behind)
+        val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(navigator) }!!)!!
+        assertEquals("tanks", restored.dashboard)
+        restored.go(Place.HOME)
+        assertEquals(listOf<Screen>(Screen.Home), restored.behind)
+    }
+
     @Test fun aPlaceKeepsItsPagesUntilItIsTouchedAgain() {
         inData.go(Place.SETTINGS)
         inData.go(Place.DATA)

@@ -2,26 +2,128 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-enum Place: String, CaseIterable, Identifiable {
-    case home, data, notifications, settings
+/// A place in the main menu: one of the dashboards, or one of the places after them.
+enum Place: Hashable, RawRepresentable, Identifiable {
+    /// A dashboard, by its id.
+    case dashboard(String)
+    case data, notifications, settings
 
-    var id: Self { self }
+    /// The dashboard everybody starts with.
+    static let home = Place.dashboard("home")
 
-    var title: String {
-        switch self {
-        case .home: "Home"
-        case .data: "Data"
-        case .notifications: "Notifications"
-        case .settings: "Settings"
+    init?(rawValue: String) {
+        switch rawValue {
+        case "data": self = .data
+        case "notifications": self = .notifications
+        case "settings": self = .settings
+        case let other where other.hasPrefix("dashboard "): self = .dashboard(String(other.dropFirst(10)))
+        default: self = .home
         }
     }
 
-    var systemImage: String {
+    var rawValue: String {
         switch self {
-        case .home: "house"
-        case .data: "cylinder.split.1x2"
-        case .notifications: "bell"
-        case .settings: "gearshape"
+        case .dashboard(let id): "dashboard \(id)"
+        case .data: "data"
+        case .notifications: "notifications"
+        case .settings: "settings"
+        }
+    }
+
+    var id: String { rawValue }
+}
+
+/// A place as the menu shows it.
+struct MenuPlace: Identifiable {
+    let place: Place
+    let title: String
+    let icon: Icon
+
+    var id: String { place.id }
+
+    enum Icon {
+        case system(String)
+        /// One of ours, where the system has no symbol.
+        case drawn(String)
+    }
+
+    @ViewBuilder var label: some View {
+        switch icon {
+        case .system(let name): Label(title, systemImage: name)
+        case .drawn(let name): Label(title, image: name)
+        }
+    }
+
+    static let data = MenuPlace(place: .data, title: "Data", icon: .system("cylinder.split.1x2"))
+    static let notifications = MenuPlace(place: .notifications, title: "Notifications", icon: .system("bell"))
+    static let settings = MenuPlace(place: .settings, title: "Settings", icon: .system("gearshape"))
+
+    init(place: Place, title: String, icon: Icon) {
+        self.place = place
+        self.title = title
+        self.icon = icon
+    }
+
+    init(_ dashboard: Dashboard) {
+        self.init(place: .dashboard(dashboard.id), title: dashboard.name, icon: Self.icon(of: dashboard))
+    }
+
+    /// The system's symbol for each icon a dashboard can have on the web, by meaning. It has no anchor.
+    private static func icon(of dashboard: Dashboard) -> Icon {
+        switch dashboard.icon {
+        case "home": .system("house")
+        case "sailboat": .system("sailboat")
+        case "wind": .system("wind")
+        case "compass": .system("location.north.line")
+        case "map": .system("map")
+        case "anchor": .drawn("DashboardAnchor")
+        case "gauge": .system("gauge.with.needle")
+        case "battery": .system("battery.50percent")
+        case "droplet": .system("drop")
+        case "engine": .system("engine.combustion")
+        case "thermometer": .system("thermometer.medium")
+        case "cloud": .system("cloud")
+        case "lightbulb": .system("lightbulb")
+        case "fish": .system("fish")
+        case "wrench": .system("wrench")
+        case "star": .system("star")
+        default: .system("square.grid.2x2")
+        }
+    }
+
+    /// The menu in order: the dashboards, then Data, Notifications and Settings. Until Home is known there is one dashboard.
+    static func all(_ home: Home?) -> [MenuPlace] {
+        let dashboards = home?.dashboards(nil).map(MenuPlace.init) ?? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]
+        return dashboards + [data, notifications, settings]
+    }
+
+    /// The order the tabs are in on a phone, whose bar shows the first four of more than five and keeps the rest behind More.
+    /// Notifications is the fourth there, since an alarm has to be in sight.
+    static func onPhone(_ places: [MenuPlace]) -> [MenuPlace] {
+        let before = places.filter { $0.place != .notifications && $0.place != .settings }
+        let shown = MainMenu.countInBar(before.count)
+        guard shown < before.count else { return places }
+        return before.prefix(shown) + [notifications] + before.dropFirst(shown) + [settings]
+    }
+}
+
+/// Under the system's More page a place gets a second bar above its own, with Back to the list. The More tab leads there
+/// already, so only the list keeps that bar.
+private struct OneBarUnderMore: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Finder { Finder() }
+    func updateUIViewController(_ finder: Finder, context: Context) {}
+
+    final class Finder: UIViewController, UINavigationControllerDelegate {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            // The tabs are a child of the page this is behind.
+            let tabs = sequence(first: parent, next: { $0?.parent }).compactMap { $0 }.flatMap(\.children).compactMap { $0 as? UITabBarController }.first
+            guard let more = tabs?.moreNavigationController, more.delegate == nil else { return }
+            more.delegate = self
+        }
+
+        func navigationController(_ more: UINavigationController, willShow page: UIViewController, animated: Bool) {
+            more.setNavigationBarHidden(page !== more.viewControllers.first, animated: animated)
         }
     }
 }
@@ -31,6 +133,7 @@ enum Place: String, CaseIterable, Identifiable {
 struct MainView: View {
     @Environment(Servers.self) private var servers
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @SceneStorage("place") private var place = Place.home
     @State private var joining: Joining?
     /// The boat someone is getting into. An alert can open another, which nobody asked to get into.
@@ -71,14 +174,33 @@ struct MainView: View {
     }
 
     private func menu(_ session: Session) -> some View {
-        TabView(selection: $place) {
-            Tab(Place.home.title, systemImage: Place.home.systemImage, value: Place.home) { HomeView().id(session.id) }
-            Tab(Place.data.title, systemImage: Place.data.systemImage, value: Place.data) { DataView().id(session.id) }
-            Tab(Place.notifications.title, systemImage: Place.notifications.systemImage, value: Place.notifications) { NotificationsView().id(session.id) }
-                .badge(session.waitingCount)
-            Tab(Place.settings.title, systemImage: Place.settings.systemImage, value: Place.settings) { SettingsView() }
+        let places = MenuPlace.all(session.home.value)
+        // A dashboard that is gone, or another boat's, opens the first one.
+        let shown = Binding {
+            places.contains { $0.place == place } ? place : places[0].place
+        } set: {
+            place = $0
         }
+        return TabView(selection: shown) {
+            ForEach(sizeClass == .compact ? MenuPlace.onPhone(places) : places) { each in
+                Tab(value: each.place) {
+                    switch each.place {
+                    case .dashboard(let id): HomeView(dashboard: id, isFirst: each.place == places[0].place).id("\(session.id) \(id)")
+                    case .data: DataView().id(session.id)
+                    case .notifications: NotificationsView().id(session.id)
+                    case .settings: SettingsView()
+                    }
+                } label: {
+                    each.label
+                }
+                .badge(each.place == .notifications ? session.waitingCount : 0)
+            }
+        }
+        .background(OneBarUnderMore())
+        .environment(\.places, places)
         .tabViewStyle(.sidebarAdaptable)
+        // Across the top of an iPad the bar shows the first places that fit, which would leave Notifications out of sight.
+        .defaultAdaptableTabBarPlacement(places.count > 5 ? .sidebar : .automatic)
         // The badge counts it on every page. The boat's own connection says when to begin again.
         .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
             if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
@@ -98,6 +220,8 @@ extension EnvironmentValues {
     @Entry var joining: Binding<Joining?> = .constant(nil)
     @Entry var openApps: Binding<Set<UUID>> = .constant([])
     @Entry var place: Binding<Place> = .constant(.home)
+    /// The main menu, in order.
+    @Entry var places: [MenuPlace] = []
 }
 
 /// The one line that matters wherever you are, in the system's own place for it: an alarm on another boat, or that this

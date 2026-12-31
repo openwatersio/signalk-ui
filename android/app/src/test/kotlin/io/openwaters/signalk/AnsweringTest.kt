@@ -9,6 +9,8 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -81,6 +84,8 @@ class AnsweringTest {
     @Volatile private var hasWebUI = true
     @Volatile private var webapps = 200
     @Volatile private var canRestart = true
+    /** What the web saved of Home for whoever is signed in. */
+    @Volatile private var home = "{}"
     private val full = FullScreen()
     private val leaving = Leaving()
     /** The last question about the page that got an answer. */
@@ -118,7 +123,7 @@ class AnsweringTest {
             }).build()
             path == "/skServer/plugins" && plugins != null -> json(plugins!!)
             path == "/skServer/webapps" -> json("[]", webapps)
-            path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json("{}")
+            path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json(home)
             path == "/ui/" && hasWebUI -> json("<!doctype html>")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
             path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
@@ -416,6 +421,57 @@ class AnsweringTest {
         see("Emergency")
         assertEquals(false, isThere("Acknowledge"))
         assertEquals(false, isThere("Silence"))
+    }
+
+    private fun dashboards(vararg names: String) {
+        home = """{"home":{"pages":[{"items":[]},${names.joinToString(",") { """{"name":"$it","items":[]}""" }}]}}"""
+    }
+
+    private fun top(words: String) = compose.onNode(hasText(words) and hasClickAction()).getBoundsInRoot().top
+
+    @Test fun twoDashboardsFillThePhonesBarWithTheRest() {
+        dashboards("Sailing")
+        arrive()
+        see("Sailing")
+        for (place in listOf("Home", "Sailing", "Data", "Notifications", "Settings")) button(place).assertIsDisplayed()
+        assertEquals(false, isThere("More"))
+        button("Sailing").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Sailing")).fetchSemanticsNodes().size == 2 }
+        // Back leads to the first dashboard, which is headed by the boat's name.
+        compose.runOnIdle { back.onBackPressed() }
+        see("Wren")
+        assertEquals(Screen.Home, navigator.current)
+    }
+
+    @Test fun moreHasWhatThePhonesBarHasNoRoomFor() {
+        dashboards("Sailing", "Electrical", "Tanks", "Engines", "Anchor", "Passage")
+        arrive()
+        see("Electrical")
+        for (place in listOf("Home", "Sailing", "Electrical", "Notifications", "More")) button(place).assertIsDisplayed()
+        for (place in listOf("Tanks", "Data", "Settings")) assertEquals(place, false, isThere(place))
+        button("More").performClick()
+        see("Passage")
+        val inMore = listOf("Tanks", "Engines", "Anchor", "Passage", "Data", "Settings")
+        assertEquals("From the top down in the menu's order", inMore, inMore.sortedBy(::top))
+        button("Engines").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Dashboard("page-5") }
+        // The sheet is closed, and the dashboard is headed by its own name.
+        compose.waitUntil(10_000) { !isThere("Passage") }
+        see("Engines")
+        compose.runOnIdle { navigator.go(Place.DATA); navigator.back() }
+        assertEquals(Screen.Home, navigator.current)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land")
+    fun notificationsStaysInSightBesideAPhoneOnItsSide() {
+        dashboards("Sailing", "Electrical", "Tanks", "Engines", "Anchor", "Passage")
+        arrive()
+        see("Sailing")
+        assertEquals(false, isThere("More"))
+        for (place in listOf("Notifications", "Settings")) button(place).assertIsDisplayed()
+        button("Data").assertIsNotDisplayed()
+        button("Data").performScrollTo().assertIsDisplayed()
+        for (place in listOf("Notifications", "Settings")) button(place).assertIsDisplayed()
     }
 
     @Test fun aPageOfTheBoatKeepsTheMainMenuAndHasOneOfItsOwn() {
