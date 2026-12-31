@@ -12,7 +12,8 @@ import {
 } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
-import { COLUMNS, ROWS, type Place } from './places'
+import { withPlace } from './grids'
+import { WIDE, type Place } from './places'
 import { cut, share } from './share'
 import { NEW_SPACING } from './spacing'
 
@@ -295,13 +296,14 @@ export function dashboardsFor(template: Template, items: readonly Item[], chart?
         ? cut(column, width, shares).flatMap(([start, length], at) => fill(children[at]!, [start, row, length, height]))
         : cut(row, height, shares).flatMap(([start, length], at) => fill(children[at]!, [column, start, width, length]))
     }
-    if (part.is === 'chart') return [{ type: 'frame', id: `${template.id}:chart`, app: chart!.id, place: [...place] }]
+    if (part.is === 'chart')
+      return [withPlace<LayoutItem>({ type: 'frame', id: `${template.id}:chart`, app: chart!.id }, WIDE, place)]
     const widgets = part.rules.flatMap((rule) => left.get(rule)!)
     const { size = '1x1' } = part.rules[0]!
     const each = widgets.map(({ widget }) => typeOf(widget)?.sizes ?? [])
     const sizes = (each[0] ?? []).filter((one) => each.every((its) => its.includes(one)))
     const places = share(widgets.length, size, sizes, place)
-    const placed = widgets.slice(0, places.length).map((widget, at) => ({ ...widget, place: [...places[at]!] }))
+    const placed = widgets.slice(0, places.length).map((widget, at) => withPlace(widget, WIDE, places[at]!))
     const ids = new Set(placed.map(({ id }) => id))
     for (const rule of part.rules)
       left.set(
@@ -312,7 +314,7 @@ export function dashboardsFor(template: Template, items: readonly Item[], chart?
   }
   const made: LayoutItem[][] = []
   while (has(template.body)) {
-    const next = fill(template.body, [0, 0, COLUMNS, ROWS])
+    const next = fill(template.body, [0, 0, WIDE.columns, WIDE.rows])
     // Nothing that is left fits a whole dashboard.
     if (!next.length) break
     made.push(next)

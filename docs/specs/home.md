@@ -43,7 +43,7 @@ The list comes from the server's app list alone, so it loads for people who aren
 
 ### Opening an app
 
-An app opens inside this UI, under a slim bar of ours with Back, the app's name and a menu that holds "Reload" and "Open in new tab". The main menu stays beside the app, folded to its icons. On a phone it makes room, and its places are in the app's menu. [The menu's spec](navigation.md#an-open-app) has the details.
+An app opens inside this UI, under a slim bar of ours with Back, the app's name and a menu that holds "Reload" and "Open in new tab". The main menu stays beside the app. On a phone it makes room, and its places are in the app's menu. [The menu's spec](navigation.md#an-open-app) has the details.
 
 Apps made to live inside the stock admin UI open the same way, showing their page there.
 
@@ -174,12 +174,13 @@ Having several is built, as places in the main menu, [arranged there](navigation
 
 ### The grid
 
-- **A dashboard is 24 columns by 16 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A screen too short for readable rows scrolls, and so does a dashboard with more on it than fits, such as a full one that something was added to on a phone.
+- **A dashboard is 9 columns by 6 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. On a screen held upright it is [6 by 9](#on-other-screens). The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A cell is about square on a tablet and a little wider than tall on a laptop, so a widget keeps nearly the same shape on each.
+- **One cell is the smallest widget.** Nothing can be a fraction of a widget out of line with what is beside it, and any two things that touch share an edge. A screen too short for readable rows scrolls, and so does a dashboard with more on it than fits, such as a full one that something was added to on a phone.
 - **Things go anywhere,** and empty cells stay empty. While something is dragged the grid shows, with an outline where it will land.
 - **Dropping one thing on another** moves the other to the nearest space it fits, which is usually where the first came from, so two trade places. When there is no space, a widget or a frame gets smaller to make way. Something that can't fit anywhere lands where it last could.
-- **Sizes are whole cells.** An app's icon is four by four, or as little as three by three where everything wouldn't fit otherwise. It can't be resized, and nothing that grows makes it smaller. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least six by five. Any edge or corner of those is dragged to change a size.
+- **Sizes are whole cells.** An app's icon is one cell, and can't be resized. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least two by two. Any edge or corner of those is dragged to change a size.
 - **Growing something** pushes what is ahead of it while there is space, and otherwise takes from it, so the edge between two things moves for both.
-- **What is added** goes in the largest space, as large as it is by default, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it. Only an icon that becomes a frame on a full dashboard makes the others smaller, and when icons leave no room even so, the frame goes on a new one too.
+- **What is added** goes in the largest space, at the size its type starts with, where a small one is one cell, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it. Only an icon that becomes a frame on a full dashboard makes the others smaller, and when icons leave no room even so, the frame goes on a new one too.
 - **A size chosen in a widget's settings** is a change of size like any other. When there is no room for it, the widget keeps the size it had and a message says so.
 - **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, and, for all but icons, wider, narrower, taller and shorter. The menu stays open for the next step. A step into something trades places with it.
 
@@ -204,7 +205,7 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 | **Tablet,** held either way, laptop, helm | As arranged | As arranged |
 | **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three on a narrow one, as its [spacing](#spacing) says, in reading order, scrolling |
 
-- **An upright tablet** shows the same arrangement with taller, narrower cells. Someone who wants another there gives it a [layout of its own](#a-layout-for-each-screen).
+- **An upright tablet** has the same cells turned, 6 columns by 9 rows, so nothing is stretched tall and narrow. Everything keeps its size and goes in reading order, each in the first space it fits, which puts a chart at the top and what was beside it underneath. Once something is moved, resized or added there, it has an arrangement of its own, and the two are changed separately. A phone follows the wide one alone.
 - **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
 - **Reading order** is by row, then from left to right. A phone draws a widget at the size nearest to its place: one or two units each way.
@@ -281,8 +282,8 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
   "name": "Underway",
   "icon": "sailboat",
   "items": [
-    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "place": [0, 0, 16, 16] },
-    { "type": "widget", "id": "9ff7ae6b", "widget": "number", "place": [16, 0, 8, 4], "size": "2x1",
+    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "places": { "9x6": [0, 0, 6, 6] } },
+    { "type": "widget", "id": "9ff7ae6b", "widget": "number", "places": { "9x6": [6, 0, 3, 2] }, "size": "2x1",
       "paths": { "value": { "path": "navigation.speedOverGround" } } }
   ]
 }
@@ -295,10 +296,11 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
-| `place` | An item's top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, which is how a dashboard saved without places is laid out. One in the place of another does too |
+| `places` | Where an item is on each grid, `9x6` and, once someone arranges the dashboard on an upright screen, `6x9`: its top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, and so does one in the place of another. A dashboard with no places at all is laid out in the order of its list, with widgets at twice their size while they fit the screen |
+| `place` | Where version 0.3 saved it, on a grid of 24 by 16. Each edge goes to the nearest line, so a full screen stays full, or where there are only icons and small widgets in whole steps of an icon, each step is a cell, so they stay even, unless they cover the whole screen with widgets at its edges. Saving a place on `9x6` takes it away. Version 0.3 then lays the dashboard out by its list, and writes a `place` with any change saved there, so an item with both was last saved by 0.3 and `place` counts |
 | `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions and the iOS and Android apps read only this |
 
-The list is the order a phone shows. It follows the reading order when things are moved on a larger screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
+The list is the order a phone shows. It follows the reading order when things are moved on a wide screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
 
 ## Spacing
 
@@ -336,7 +338,7 @@ A template makes a dashboard. It is code that looks at what the boat reports, pi
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a dashboard holds** goes on a second, which is called by its number as any other without a name is.
 - **It shares the dashboard among what it found,** in the words of [how widgets are drawn](widgets.md#a-tree-of-primitives). A template is rows and columns, each a `stack` whose children share its room by `grow`. Underway is a row of the chart, which has 2 of 3 parts, and its values. Sailing is a column of wind, then speed and heading, then depth.
-- **Several of a kind share their part evenly,** in whole cells and as large as they go, up to twice the size each is by itself. One tank doesn't fill a screen.
+- **Several of a kind share their part evenly,** in whole cells and as large as they go, up to three times the size each is by itself. One tank doesn't fill a screen. Where the rows don't come out even, the first are a cell taller.
 - **What the boat doesn't report isn't drawn, and the others share its room,** as in a widget. Without a depth sounder, Underway's other values are taller. A value the boat has reported without a number yet has its widget, which shows a dash.
 - **On a phone** there are no places. The widgets come in the template's order, each at the size it names, as on [any dashboard](#on-other-screens).
 
@@ -360,7 +362,7 @@ In the order they'd likely be built:
 
 | Decision | Proposal |
 | --- | --- |
-| Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
+| Whether 9 by 6 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 120 px wide. Not tried on a real tablet or helm display |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
 | Whether a plugin can ship a template | Not yet. A template is code, and plugins ship data |
 | A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |

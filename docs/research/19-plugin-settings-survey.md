@@ -28,6 +28,7 @@ The form offers Save only once something changes, so stored settings can't be sa
 
 - **Never dropped or altered.** Every stored setting comes back as it was, including settings the schema doesn't describe.
 - **Defaults are added.** A setting the stored file lacks is saved with its default, and a list it lacks as an empty list. The stock admin UI does the same, and plugins rely on it: for 60 plugins, settings left by an older version come back with the defaults of what was missing. This stays as it is.
+- **A menu's first choice is added.** A menu written as `oneOf` with `const` and `title`, with no default, starts at its first choice and is saved unasked. This is RJSF's `constAsDefaults`, and the stock admin UI's RJSF 5.24 does the same. Seen in signalk-einklabel-plugin: a new device row starts as "All discovered devices" and "When a SignalK path changes".
 
 ## How the plugins were chosen
 
