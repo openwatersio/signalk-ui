@@ -199,8 +199,6 @@ struct MainView: View {
         .background(OneBarUnderMore())
         .environment(\.places, places)
         .tabViewStyle(.sidebarAdaptable)
-        // Across the top of an iPad the bar shows the first places that fit, which would leave Notifications out of sight.
-        .defaultAdaptableTabBarPlacement(places.count > 5 ? .sidebar : .automatic)
         // The badge counts it on every page. The boat's own connection says when to begin again.
         .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
             if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }

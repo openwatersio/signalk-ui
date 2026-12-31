@@ -176,7 +176,12 @@ final class AppTests: XCTestCase {
         see(app.buttons["Reload"]).tap()
     }
 
-    @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
+    /// A place is a button in the bar, and a row in an iPad's sidebar.
+    @MainActor private func go(to place: String) {
+        let tab = app.buttons[place].firstMatch, row = app.cells[place].firstMatch
+        XCTAssertTrue(wait(within: 15) { tab.exists || row.exists }, "Never saw \(place)")
+        (row.exists ? row : tab).tap()
+    }
 
     /// Goes there from an open web app, which has no tabs.
     @MainActor private func leaveApp(to place: String) {
@@ -698,7 +703,11 @@ final class AppTests: XCTestCase {
                 picture("7 dashboards, More \(look)", after: 1)
                 app.staticTexts["Engines"].tap()
             } else {
-                go(to: "Engines")
+                // The bar across the top pages through the places, and the sidebar has them all.
+                see(app.buttons["ToggleSideBar"]).tap()
+                see(app.cells["Engines"])
+                picture("7 dashboards, More \(look)", after: 1)
+                app.cells["Engines"].tap()
             }
             see(app.navigationBars["Engines"])
             XCTAssertFalse(app.buttons["True course over ground"].exists, "A dashboard shows another's numbers")
