@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 924" width="1520" height="1848" role="img" aria-labelledby="t d" font-family="Barlow, 'Barlow Semi Condensed', 'Helvetica Neue', Arial, sans-serif">
+<title id="t">Three tanks and a group of three switches in one tile, at 4x2 and 4x4</title>
+<desc id="d">Four parts with the same room: a row at 4x2 and two by two at 4x4. The switches are a column in both. Light above, Night below.</desc>
+<rect x="0" y="0" width="760" height="462" rx="0" fill="#EEF1F4"/>
+<text x="16" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">4x2</text>
+<rect x="16" y="26" width="356" height="204" rx="14" fill="#FFFFFF"/>
+<text x="26" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">Tanks and switches</text>
+<text x="63.5" y="65" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="500">Fuel</text>
+<rect x="34" y="74" width="59" height="116" rx="8" fill="#DDE3E9"/>
+<rect x="34" y="118.08" width="59" height="71.92" rx="8" fill="#1F6FD1"/>
+<text x="63.5" y="216" font-size="22" fill="#16202A" text-anchor="middle" font-weight="600">62%</text>
+<text x="150.5" y="65" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="500">Water</text>
+<rect x="121" y="74" width="59" height="116" rx="8" fill="#DDE3E9"/>
+<rect x="121" y="91.4" width="59" height="98.6" rx="8" fill="#1F6FD1"/>
+<text x="150.5" y="216" font-size="22" fill="#16202A" text-anchor="middle" font-weight="600">85%</text>
+<text x="237.5" y="65" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="500">Holding</text>
+<rect x="208" y="74" width="59" height="116" rx="8" fill="#DDE3E9"/>
+<rect x="208" y="166.8" width="59" height="23.2" rx="8" fill="#1F6FD1"/>
+<text x="237.5" y="216" font-size="22" fill="#16202A" text-anchor="middle" font-weight="600">20%</text>
+<text x="324.5" y="68.6667" font-size="11" fill="#16202A" text-anchor="middle" font-weight="500">Pump</text>
+<rect x="302.5" y="76.6667" width="44" height="26" rx="13" fill="#1F6FD1"/>
+<circle cx="333.5" cy="89.6667" r="10" fill="#FFFFFF"/>
+<text x="324.5" y="124" font-size="11" fill="#16202A" text-anchor="middle" font-weight="500">Lights</text>
+<rect x="302.5" y="132" width="44" height="26" rx="13" fill="#DDE3E9"/>
+<circle cx="315.5" cy="145" r="10" fill="#5F6B78"/>
+<text x="324.5" y="179.333" font-size="11" fill="#16202A" text-anchor="middle" font-weight="500">Fan</text>
+<rect x="302.5" y="187.333" width="44" height="26" rx="13" fill="#1F6FD1"/>
+<circle cx="333.5" cy="200.333" r="10" fill="#FFFFFF"/>
+<text x="388" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">4x4</text>
+<rect x="388" y="26" width="356" height="420" rx="14" fill="#FFFFFF"/>
+<text x="398" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">Tanks and switches</text>
+<text x="479" y="65" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="500">Fuel</text>
+<rect x="449" y="74" width="60" height="135" rx="8" fill="#DDE3E9"/>
+<rect x="449" y="125.3" width="60" height="83.7" rx="8" fill="#1F6FD1"/>
+<text x="479" y="235" font-size="22" fill="#16202A" text-anchor="middle" font-weight="600">62%</text>
+<text x="653" y="65" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="500">Water</text>
+<rect x="623" y="74" width="60" height="135" rx="8" fill="#DDE3E9"/>
+<rect x="623" y="94.25" width="60" height="114.75" rx="8" fill="#1F6FD1"/>
+<text x="653" y="235" font-size="22" fill="#16202A" text-anchor="middle" font-weight="600">85%</text>
+<text x="479" y="262" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="500">Holding</text>
+<rect x="449" y="271" width="60" height="135" rx="8" fill="#DDE3E9"/>
+<rect x="449" y="379" width="60" height="27" rx="8" fill="#1F6FD1"/>
+<text x="479" y="432" font-size="22" fill="#16202A" text-anchor="middle" font-weight="600">20%</text>
+<text x="653" y="268.833" font-size="11" fill="#16202A" text-anchor="middle" font-weight="500">Pump</text>
+<rect x="631" y="276.833" width="44" height="26" rx="13" fill="#1F6FD1"/>
+<circle cx="662" cy="289.833" r="10" fill="#FFFFFF"/>
+<text x="653" y="330.5" font-size="11" fill="#16202A" text-anchor="middle" font-weight="500">Lights</text>
+<rect x="631" y="338.5" width="44" height="26" rx="13" fill="#DDE3E9"/>
+<circle cx="644" cy="351.5" r="10" fill="#5F6B78"/>
+<text x="653" y="392.167" font-size="11" fill="#16202A" text-anchor="middle" font-weight="500">Fan</text>
+<rect x="631" y="400.167" width="44" height="26" rx="13" fill="#1F6FD1"/>
+<circle cx="662" cy="413.167" r="10" fill="#FFFFFF"/>
+<rect x="0" y="462" width="760" height="462" rx="0" fill="#140404"/>
+<text x="16" y="482" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">4x2</text>
+<rect x="16" y="488" width="356" height="204" rx="14" fill="#1F0807"/>
+<text x="26" y="506" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">Tanks and switches</text>
+<text x="63.5" y="527" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="500">Fuel</text>
+<rect x="34" y="536" width="59" height="116" rx="8" fill="#431813"/>
+<rect x="34" y="580.08" width="59" height="71.92" rx="8" fill="#E0533D"/>
+<text x="63.5" y="678" font-size="22" fill="#E0533D" text-anchor="middle" font-weight="600">62%</text>
+<text x="150.5" y="527" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="500">Water</text>
+<rect x="121" y="536" width="59" height="116" rx="8" fill="#431813"/>
+<rect x="121" y="553.4" width="59" height="98.6" rx="8" fill="#E0533D"/>
+<text x="150.5" y="678" font-size="22" fill="#E0533D" text-anchor="middle" font-weight="600">85%</text>
+<text x="237.5" y="527" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="500">Holding</text>
+<rect x="208" y="536" width="59" height="116" rx="8" fill="#431813"/>
+<rect x="208" y="628.8" width="59" height="23.2" rx="8" fill="#E0533D"/>
+<text x="237.5" y="678" font-size="22" fill="#E0533D" text-anchor="middle" font-weight="600">20%</text>
+<text x="324.5" y="530.667" font-size="11" fill="#E0533D" text-anchor="middle" font-weight="500">Pump</text>
+<rect x="302.5" y="538.667" width="44" height="26" rx="13" fill="#E0533D"/>
+<circle cx="333.5" cy="551.667" r="10" fill="#1F0807"/>
+<text x="324.5" y="586" font-size="11" fill="#E0533D" text-anchor="middle" font-weight="500">Lights</text>
+<rect x="302.5" y="594" width="44" height="26" rx="13" fill="#431813"/>
+<circle cx="315.5" cy="607" r="10" fill="#A8402F"/>
+<text x="324.5" y="641.333" font-size="11" fill="#E0533D" text-anchor="middle" font-weight="500">Fan</text>
+<rect x="302.5" y="649.333" width="44" height="26" rx="13" fill="#E0533D"/>
+<circle cx="333.5" cy="662.333" r="10" fill="#1F0807"/>
+<text x="388" y="482" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">4x4</text>
+<rect x="388" y="488" width="356" height="420" rx="14" fill="#1F0807"/>
+<text x="398" y="506" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">Tanks and switches</text>
+<text x="479" y="527" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="500">Fuel</text>
+<rect x="449" y="536" width="60" height="135" rx="8" fill="#431813"/>
+<rect x="449" y="587.3" width="60" height="83.7" rx="8" fill="#E0533D"/>
+<text x="479" y="697" font-size="22" fill="#E0533D" text-anchor="middle" font-weight="600">62%</text>
+<text x="653" y="527" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="500">Water</text>
+<rect x="623" y="536" width="60" height="135" rx="8" fill="#431813"/>
+<rect x="623" y="556.25" width="60" height="114.75" rx="8" fill="#E0533D"/>
+<text x="653" y="697" font-size="22" fill="#E0533D" text-anchor="middle" font-weight="600">85%</text>
+<text x="479" y="724" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="500">Holding</text>
+<rect x="449" y="733" width="60" height="135" rx="8" fill="#431813"/>
+<rect x="449" y="841" width="60" height="27" rx="8" fill="#E0533D"/>
+<text x="479" y="894" font-size="22" fill="#E0533D" text-anchor="middle" font-weight="600">20%</text>
+<text x="653" y="730.833" font-size="11" fill="#E0533D" text-anchor="middle" font-weight="500">Pump</text>
+<rect x="631" y="738.833" width="44" height="26" rx="13" fill="#E0533D"/>
+<circle cx="662" cy="751.833" r="10" fill="#1F0807"/>
+<text x="653" y="792.5" font-size="11" fill="#E0533D" text-anchor="middle" font-weight="500">Lights</text>
+<rect x="631" y="800.5" width="44" height="26" rx="13" fill="#431813"/>
+<circle cx="644" cy="813.5" r="10" fill="#A8402F"/>
+<text x="653" y="854.167" font-size="11" fill="#E0533D" text-anchor="middle" font-weight="500">Fan</text>
+<rect x="631" y="862.167" width="44" height="26" rx="13" fill="#E0533D"/>
+<circle cx="662" cy="875.167" r="10" fill="#1F0807"/>
+</svg>

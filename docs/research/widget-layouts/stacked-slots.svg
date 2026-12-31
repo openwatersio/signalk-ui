@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="840.0" height="450.0" role="img" aria-labelledby="t d" font-family="Barlow, 'Barlow Semi Condensed', 'Helvetica Neue', Arial, sans-serif">
+<title id="t">The slots of the stacked layout</title>
+<desc id="d">A number in the center, a compass around it and a pointer outside that, with a place beside the circle for other numbers.</desc>
+<rect width="560" height="300" fill="#EEF1F4"/><rect x="16" y="16" width="528" height="268" rx="14" fill="#FFFFFF"/>
+<circle cx="170" cy="150" r="115.0" fill="none" stroke="#DDE3E9" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="170" cy="150" r="90.85" fill="none" stroke="#5F6B78" stroke-width="1"/>
+<path d="M 111.6 80.4 L 119.05 89.28" stroke="#16202A" stroke-width="1.6"/>
+<path d="M 124.58 71.32 L 127.61 76.58" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 138.93 64.63 L 141 70.33" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 154.22 60.53 L 156.24 71.95" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 170 59.15 L 170 65.22" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 185.78 60.53 L 184.72 66.51" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 201.07 64.63 L 197.11 75.52" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 215.43 71.32 L 212.39 76.58" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 228.4 80.4 L 224.49 85.06" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 239.6 91.6 L 230.72 99.05" stroke="#16202A" stroke-width="1.6"/>
+<path d="M 248.68 104.58 L 243.42 107.61" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 255.37 118.93 L 249.67 121" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 259.47 134.22 L 248.05 136.24" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 260.85 150 L 254.78 150" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 259.47 165.78 L 253.49 164.72" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 255.37 181.07 L 244.48 177.11" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 248.68 195.42 L 243.42 192.39" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 239.6 208.4 L 234.94 204.49" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 228.4 219.6 L 220.95 210.72" stroke="#16202A" stroke-width="1.6"/>
+<path d="M 215.43 228.68 L 212.39 223.42" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 201.07 235.37 L 199 229.67" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 185.78 239.47 L 183.76 228.05" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 170 240.85 L 170 234.78" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 154.22 239.47 L 155.28 233.49" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 138.93 235.37 L 142.89 224.48" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 124.58 228.68 L 127.61 223.42" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 111.6 219.6 L 115.51 214.94" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 100.4 208.4 L 109.28 200.95" stroke="#16202A" stroke-width="1.6"/>
+<path d="M 91.32 195.42 L 96.58 192.39" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 84.63 181.07 L 90.33 179" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 80.53 165.78 L 91.95 163.76" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 79.15 150 L 85.22 150" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 80.53 134.22 L 86.51 135.28" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 84.63 118.93 L 95.52 122.89" stroke="#5F6B78" stroke-width="1.6"/>
+<path d="M 91.32 104.57 L 96.58 107.61" stroke="#5F6B78" stroke-width="0.8"/>
+<path d="M 100.4 91.6 L 105.06 95.51" stroke="#5F6B78" stroke-width="0.8"/>
+<text x="126.08" y="104.61" font-size="19.87" fill="#16202A" text-anchor="middle" font-weight="700">N</text>
+<text x="222.34" y="113.03" font-size="19.87" fill="#16202A" text-anchor="middle" font-weight="500">E</text>
+<text x="213.92" y="209.3" font-size="19.87" fill="#16202A" text-anchor="middle" font-weight="500">S</text>
+<text x="117.66" y="200.88" font-size="19.87" fill="#16202A" text-anchor="middle" font-weight="500">W</text>
+<path d="M 166.5 58.15 L 173.5 58.15 L 170 64.15 Z" fill="#16202A"/>
+<path d="M 226.78 77.32 L 232.02 53.16 L 248.96 66.39 Z" fill="#1F6FD1" stroke="#1F6FD1" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="170" cy="150" r="50" fill="none" stroke="#DDE3E9" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="130.84" y="165.14" font-size="43.27" fill="#16202A" text-anchor="start" font-weight="600">14.2</text>
+<path d="M 245.11 64.11 L 310 56 H 324" fill="none" stroke="#5F6B78" stroke-width="1"/>
+<text x="330" y="55" font-size="13" fill="#16202A" text-anchor="start" font-weight="600">ring: pointer</text>
+<text x="330" y="70" font-size="11.5" fill="#5F6B78" text-anchor="start" font-weight="400">third in the list, so outermost</text>
+<path d="M 258.87 126.19 L 310 124 H 324" fill="none" stroke="#5F6B78" stroke-width="1"/>
+<text x="330" y="123" font-size="13" fill="#16202A" text-anchor="start" font-weight="600">ring: compass</text>
+<text x="330" y="138" font-size="11.5" fill="#5F6B78" text-anchor="start" font-weight="400">second in the list</text>
+<path d="M 208 156 L 310 184 H 324" fill="none" stroke="#5F6B78" stroke-width="1"/>
+<text x="330" y="183" font-size="13" fill="#16202A" text-anchor="start" font-weight="600">center: number</text>
+<text x="330" y="198" font-size="11.5" fill="#5F6B78" text-anchor="start" font-weight="400">first in the list, so in the middle</text>
+<rect x="326" y="222" width="200" height="40" rx="8" fill="none" stroke="#5F6B78" stroke-dasharray="4 3"/>
+<text x="336" y="239" font-size="13" fill="#16202A" text-anchor="start" font-weight="600">beside: other numbers</text>
+<text x="336" y="254" font-size="11.5" fill="#5F6B78" text-anchor="start" font-weight="400">where the tile has room</text>
+</svg>

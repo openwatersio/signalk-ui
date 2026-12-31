@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 392 500" width="784" height="1000" role="img" aria-labelledby="t d" font-family="Barlow, 'Barlow Semi Condensed', 'Helvetica Neue', Arial, sans-serif">
+<title id="t">A battery with its charge and its power as two rings, at 2x2</title>
+<desc id="d">The inner ring is the charge. The outer ring is the power, which fills to the left of the top while the battery is being used and to the right while it charges.</desc>
+<rect x="0" y="0" width="392" height="250" fill="#EEF1F4"/>
+<text x="16" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">discharging</text>
+<rect x="16" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="26" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 52.02 185.98 A 70.68 70.68 0 1 1 151.98 185.98" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 50.1 88.02 A 70.68 70.68 0 0 1 102 65.32" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 73.3 L 102 57.34" stroke="#16202A" stroke-width="1.5"/>
+<path d="M 63.84 174.16 A 53.96 53.96 0 1 1 140.16 174.16" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 63.84 174.16 A 53.96 53.96 0 1 1 155.85 132.61" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<text x="87.64" y="141.67" font-size="27.62" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="102" y="156.43" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="400">%</text>
+<text x="102" y="206" font-size="12" fill="#16202A" text-anchor="middle" font-weight="600">-420 W</text>
+<text x="204" y="20" font-size="10" fill="#5F6B78" text-anchor="start" font-weight="400">charging</text>
+<rect x="204" y="26" width="172" height="204" rx="14" fill="#FFFFFF"/>
+<text x="214" y="44" font-size="11" fill="#5F6B78" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 240.02 185.98 A 70.68 70.68 0 1 1 339.98 185.98" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 65.32 A 70.68 70.68 0 0 1 359.81 124.94" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 73.3 L 290 57.34" stroke="#16202A" stroke-width="1.5"/>
+<path d="M 251.84 174.16 A 53.96 53.96 0 1 1 328.16 174.16" fill="none" stroke="#DDE3E9" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 251.84 174.16 A 53.96 53.96 0 1 1 343.85 132.61" fill="none" stroke="#1F6FD1" stroke-width="10.64" stroke-linecap="round"/>
+<text x="275.64" y="141.67" font-size="27.62" fill="#16202A" text-anchor="start" font-weight="600">82</text>
+<text x="290" y="156.43" font-size="11" fill="#5F6B78" text-anchor="middle" font-weight="400">%</text>
+<text x="290" y="206" font-size="12" fill="#16202A" text-anchor="middle" font-weight="600">720 W</text>
+<rect x="0" y="250" width="392" height="250" fill="#140404"/>
+<text x="16" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">discharging</text>
+<rect x="16" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="26" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 52.02 435.98 A 70.68 70.68 0 1 1 151.98 435.98" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 50.1 338.02 A 70.68 70.68 0 0 1 102 315.32" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 102 323.3 L 102 307.34" stroke="#E0533D" stroke-width="1.5"/>
+<path d="M 63.84 424.16 A 53.96 53.96 0 1 1 140.16 424.16" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 63.84 424.16 A 53.96 53.96 0 1 1 155.85 382.61" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<text x="87.64" y="391.67" font-size="27.62" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="102" y="406.43" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="400">%</text>
+<text x="102" y="456" font-size="12" fill="#E0533D" text-anchor="middle" font-weight="600">-420 W</text>
+<text x="204" y="270" font-size="10" fill="#A8402F" text-anchor="start" font-weight="400">charging</text>
+<rect x="204" y="276" width="172" height="204" rx="14" fill="#1F0807"/>
+<text x="214" y="294" font-size="11" fill="#A8402F" text-anchor="start" font-weight="500">House battery</text>
+<path d="M 240.02 435.98 A 70.68 70.68 0 1 1 339.98 435.98" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 315.32 A 70.68 70.68 0 0 1 359.81 374.94" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 290 323.3 L 290 307.34" stroke="#E0533D" stroke-width="1.5"/>
+<path d="M 251.84 424.16 A 53.96 53.96 0 1 1 328.16 424.16" fill="none" stroke="#431813" stroke-width="10.64" stroke-linecap="round"/>
+<path d="M 251.84 424.16 A 53.96 53.96 0 1 1 343.85 382.61" fill="none" stroke="#E0533D" stroke-width="10.64" stroke-linecap="round"/>
+<text x="275.64" y="391.67" font-size="27.62" fill="#E0533D" text-anchor="start" font-weight="600">82</text>
+<text x="290" y="406.43" font-size="11" fill="#A8402F" text-anchor="middle" font-weight="400">%</text>
+<text x="290" y="456" font-size="12" fill="#E0533D" text-anchor="middle" font-weight="600">720 W</text>
+</svg>
