@@ -286,6 +286,46 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    @Test func clearsOnlyWhatIsStillAcknowledged() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let boat = try await admin()
+        let api = "/signalk/v2/api/notifications"
+        let message = "Hatch is open \(UUID().uuidString.prefix(6))"
+        let raised = try await boat.json(api, method: "POST", body: .object(["state": "warn", "message": .string(message)]))
+        let id = try #require(raised["id"]?.string)
+        func heard() -> BoatNotification? { session.notifications.first { $0.serverID == id } }
+        func acknowledge() async throws -> BoatNotification {
+            let before = heard()?.acknowledgedAt
+            _ = try await boat.data("\(api)/\(id)/acknowledge", method: "POST")
+            await until("hears that someone has seen it") { heard()?.canClear == true && heard()?.acknowledgedAt != before }
+            return try #require(heard())
+        }
+        await until("hears it") { heard() != nil }
+        #expect(!session.answers(to: try #require(heard())).contains(.clear))
+        let acknowledged = try await acknowledge()
+        #expect(session.answers(to: acknowledged) == [.clear])
+
+        // Signal K would clear it at any level, so the check is here.
+        _ = try await boat.data("\(api)/\(id)", method: "PUT", body: .object(["state": "emergency"]))
+        await until("hears it get worse") { heard()?.level == .emergency && heard()?.isAcknowledged == false }
+        await #expect(throws: ServerError.self) { try await session.answer(acknowledged, with: .clear) }
+        let again = try await acknowledge()
+        // The row that was touched is from before it got worse.
+        await #expect(throws: ServerError.self) { try await session.answer(acknowledged, with: .clear) }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(heard() != nil)
+
+        try await session.answer(again, with: .clear)
+        await until("hears it end") { heard() == nil }
+        // One that has ended needs nothing more.
+        try await session.answer(again, with: .clear)
+        session.stop()
+    }
+
     @Test func answersARequestForAccess() async throws {
         let (admin, device) = (try await session(), try await session())
         admin.start()

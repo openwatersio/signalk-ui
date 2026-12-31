@@ -8,6 +8,9 @@ struct NotificationsView: View {
     @Environment(Servers.self) private var servers
     @Environment(\.joining) @Binding private var joining
     @State private var path = NavigationPath()
+    @State private var isClearing = false
+    /// Why Clear all left some.
+    @State private var uncleared: String?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -34,9 +37,11 @@ struct NotificationsView: View {
                             // Each row says what it is, so the kinds have no headings.
                             if !session.notifications.isEmpty || hasAccess || hasHousekeeping {
                                 Section {
-                                    ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) }
+                                    ForEach(session.notifications, id: \.swipe) { AlarmRow(notification: $0, now: timeline.date) }
                                     requests
                                     HousekeepingRows()
+                                } footer: {
+                                    if let uncleared { Text(uncleared).foregroundStyle(.wrong) }
                                 }
                             }
                             // This device's own, so it comes after what the boat says.
@@ -48,6 +53,17 @@ struct NotificationsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
             .navigationTitle("Notifications")
+            .toolbar {
+                // Only while something can be cleared.
+                if !session.clearable.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu("More", systemImage: "ellipsis") {
+                            Button("Clear all", systemImage: "xmark", action: clearAll).disabled(isClearing)
+                        }
+                    }
+                }
+            }
+            .onDisappear { uncleared = nil }
             .navigationDestination(for: DataStep.self, destination: DataPage.init)
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
             .navigationDestination(for: NotificationStep.self) { step in
@@ -70,6 +86,20 @@ struct NotificationsView: View {
             guard let touched = servers.touched, touched.boat == session.id else { return }
             path = NavigationPath([NotificationStep.alarm(touched.id)])
             servers.touched = nil
+        }
+    }
+
+    /// Clears every one that was acknowledged and can be cleared. The others still go when some are refused.
+    private func clearAll() {
+        isClearing = true
+        uncleared = nil
+        Task {
+            let errors = await session.clear(session.clearable)
+            isClearing = false
+            guard !errors.isEmpty else { return }
+            let reasons = Set(errors.map(Answering.whyNot))
+            let what = errors.count == 1 ? "Couldn’t clear it" : "Couldn’t clear \(errors.count) notifications"
+            uncleared = reasons.count == 1 ? "\(what). \(reasons.first!)" : what
         }
     }
 
@@ -125,7 +155,14 @@ struct NotificationsView: View {
     }
 }
 
-/// One of the boat's, which a swipe answers too. The swipe only shows the buttons, since an answer is for everyone.
+private extension BoatNotification {
+    /// A swipe is for the one it began on. Another at the same path, or the same one at another level or acknowledged again,
+    /// starts closed.
+    var swipe: [String?] { [id, serverID, "\(level)", acknowledgedAt, canClear ? "clear" : nil] }
+}
+
+/// One of the boat's, which a swipe answers too. The swipe only shows the buttons, since an answer is for everyone. One that
+/// was acknowledged and can be cleared is the exception: a long swipe clears it, since it can't be a touch meant for something else.
 private struct AlarmRow: View {
     @Environment(Session.self) private var session
     let notification: BoatNotification
@@ -141,7 +178,7 @@ private struct AlarmRow: View {
             }
         }
         .opacity(notification.isAcknowledged ? 0.6 : 1)
-        .swipeActions(allowsFullSwipe: false) {
+        .swipeActions(allowsFullSwipe: answers == [.clear]) {
             ForEach(answers, id: \.self) { answer in
                 Button(answer.name, systemImage: answer.systemImage) { Answering.send(answer, to: notification, on: session, $answering) }
                     .tint(answer == .acknowledge ? .accentColor : .gray)

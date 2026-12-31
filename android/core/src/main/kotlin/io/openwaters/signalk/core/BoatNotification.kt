@@ -27,6 +27,8 @@ data class BoatNotification(
     val acknowledgedAt: String?,
     val canSilence: Boolean,
     val canAcknowledge: Boolean,
+    /** Whether someone can end it here. Signal K allows that only for one raised through its notifications API. */
+    val canClear: Boolean,
 ) {
     /** Tells it from every other one on this boat. */
     val key get() = keyOf(path, source)
@@ -132,6 +134,8 @@ data class BoatNotification(
                 canSilence = isOpen && status["canSilence"].bool == true && hasSound && !isSilenced &&
                     (level == UrgentLevel.WARN || level == UrgentLevel.ALARM),
                 canAcknowledge = isOpen && status["canAcknowledge"].bool == true,
+                // Clearing can't be undone, so one that still waits for someone has to be acknowledged first.
+                canClear = id != null && status["canClear"].bool == true && isAcknowledged,
             )
         }
     }
