@@ -1255,6 +1255,11 @@
       "name": "a kind that is not an object",
       "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": \"foot\"}}",
       "expected": false
+    },
+    {
+      "name": "a unit that is not text",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": 1, \"targetUnit\": \"foot\"}}}",
+      "expected": false
     }
   ],
   "imports": [
@@ -1961,6 +1966,154 @@
         "replaces": false,
         "preset": {
           "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file with nothing for its version",
+      "file": "winter.json",
+      "preset": {
+        "name": "Winter",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        },
+        "version": null
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "winter",
+        "replaces": false,
+        "preset": {
+          "name": "Winter",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name as long as an ID can be",
+      "file": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.json",
+      "preset": {
+        "name": "Long",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "replaces": false,
+        "preset": {
+          "name": "Long",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name one letter too long for an ID",
+      "file": "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY.json",
+      "preset": {
+        "name": "Long",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "replaces": false,
+        "preset": {
+          "name": "Long",
           "categories": {
             "depth": {
               "baseUnit": "m",

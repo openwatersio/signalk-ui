@@ -73,6 +73,14 @@ import Testing
         #expect(UnitPresets.fromFile(text) == preset)
     }
 
+    @Test func readsAFilesTextAsABrowserDoes() {
+        func read(_ text: String) -> String { UnitPresets.text(ofFile: Data(text.utf8), most: 100) }
+        #expect(read("\u{FEFF}{}") == "{}")
+        #expect(read(String(repeating: "é", count: 50)) == String(repeating: "é", count: 50))
+        #expect(read(String(repeating: "é", count: 50) + "!") == "")
+        #expect(read("") == "")
+    }
+
     @Test(arguments: cases("deletes")) func saysWhatDeletingDoes(_ c: Case) {
         #expect(UnitPresets.whatDeletingDoes(c.string("id"), boat: c["boat"]?.string, list: c["list"]) == c.expected.string)
     }

@@ -22,6 +22,7 @@ import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
 import io.openwaters.signalk.pages.UnitPresetForm
 import io.openwaters.signalk.pages.PresetFile
+import io.openwaters.signalk.pages.presetText
 import io.openwaters.signalk.pages.UnitPresetsList
 import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.UnitPresetRead
@@ -147,6 +148,48 @@ class UnitPresetsPageTest {
         touch("Cancel")
         compose.onNodeWithText("Replace Our own?").assertDoesNotExist()
         assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun aFileThatCouldNotBeReadIsNotCalledSomethingElse() {
+        showImporting(PresetFile("feet.json", null))
+        compose.onNodeWithText("Couldn’t import it.").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun replacingGoesByThePresetsAsTheyAreWhenItIsAgreed() {
+        answer.complete(Unit)
+        var now = list
+        show {
+            UnitPresetsList(choice, emptyMap(), null, {}, {}, file = PresetFile("ours.json", feet), onList = { now }, onImport = { id, preset -> sent += "$id $preset" }) {}
+        }
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        // Another admin names a preset as the file's is named.
+        now = json("""{"builtIn":[],"custom":[{"name":"ours","displayName":"Our own"},{"name":"theirs","displayName":"Feet"}]}""")
+        touch("Replace")
+        compose.waitForIdle()
+        assert(sent.single().contains(""""name":"Feet 2"""")) { sent }
+    }
+
+    @Test fun theDefaultWaitsWhileAFileIsSaved() {
+        showImporting(PresetFile("feet.json", feet))
+        compose.waitForIdle()
+        assertEquals(1, sent.size)
+        touch("Default")
+        compose.onNode(isDialog()).assertDoesNotExist()
+        answer.complete(Unit)
+        compose.waitForIdle()
+        touch("Default")
+        compose.onNode(isDialog()).assertIsDisplayed()
+    }
+
+    @Test fun aFilesTextIsReadAsABrowserReadsIt() {
+        fun read(text: String, most: Int = 100) = text.toByteArray().inputStream().presetText(most)
+        assertEquals("{}", read("\uFEFF{}"))
+        assertEquals("é".repeat(50), read("é".repeat(50)))
+        // Too long in bytes, though its start alone would pass in letters.
+        assertEquals("", read("é".repeat(50) + "!"))
+        assertEquals("", read("x".repeat(101)))
+        assertEquals("", read(""))
     }
 
     @Test fun nothingIsImportedWithoutTheBoatsList() {

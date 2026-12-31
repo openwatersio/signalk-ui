@@ -648,6 +648,14 @@ final class AppTests: XCTestCase {
         reach(app.buttons["Export"]).tap()
         finishSaving()
         app.navigationBars.buttons["Cancel"].tap()
+        // The boat's copy changes, so the file coming back shows.
+        var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
+        var kinds = other["categories"] as! [String: Any]
+        kinds["speed"] = ["baseUnit": "m/s", "targetUnit": "kn"]
+        other["categories"] = kinds
+        try await admin("PUT", "\(presets)/custom/\(id)", other)
+        let between = try await speed()
+        XCTAssertEqual(between?["targetUnit"] as? String, "kn")
         reach(app.buttons["Import a preset"]).tap()
         // The list of recent files, which it opens with, can take minutes to have a new one.
         let browse = see(app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"])
@@ -659,8 +667,13 @@ final class AppTests: XCTestCase {
         picture("5 Replacing with a file", after: 1)
         app.buttons["Replace"].tap()
         XCTAssertTrue(says("Replace \(named)?").waitForNonExistence(timeout: 15 * patience), "The question is still up")
+        var imported = try await speed()
+        for _ in 0..<30 where imported?["targetUnit"] as? String != "km/h" {
+            try await Task.sleep(for: .seconds(0.5 * patience))
+            imported = try await speed()
+        }
         XCTAssertFalse(says("Couldn’t import it").exists)
-        let imported = try await speed()
+        XCTAssertEqual(imported?["targetUnit"] as? String, "km/h")
         XCTAssertEqual(imported?["displayFormat"] as? String, "0.00")
 
         // Deleting asks first, and says what it does to whoever uses it.

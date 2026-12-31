@@ -18,7 +18,8 @@ struct UnitPresetsView: View {
     @State private var isImporting = false
     @State private var importProblem: String?
     /// A file that would take the place of one of the boat's presets, which waits for a yes.
-    @State private var replacing: UnitPresets.Import?
+    @State private var replacing: (String, JSON.Object)?
+    @State private var isAsking = false
     @State private var replacingName = ""
 
     var body: some View {
@@ -31,6 +32,8 @@ struct UnitPresetsView: View {
                     Picker("Default", selection: Binding { saving ?? units.boat } set: { choose($0, units) }) {
                         ForEach(units.presets) { Text($0.name).tag(Optional($0.id)) }
                     }
+                    // Saving a preset sends the boat's default again, so it and a change of default would undo each other.
+                    .disabled(isImporting)
                     if let problem { Problem(problem) }
                 }
                 Section("Presets") {
@@ -63,49 +66,43 @@ struct UnitPresetsView: View {
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.json]) { chosen in
             if case .success(let file) = chosen { read(file) }
         }
-        .confirm(
-            "Replace \(replacingName)?", isPresented: Binding { replacing != nil } set: { if !$0 { replacing = nil } },
-            message: "Anyone who uses it will see the units from the file.", action: "Replace"
-        ) {
-            if let replacing { save(replacing) }
+        // The file is kept apart from whether the question is up, which is over before the answer is acted on.
+        .confirm("Replace \(replacingName)?", isPresented: $isAsking, message: "Anyone who uses it will see the units from the file.", action: "Replace") {
+            if let (fileName, preset) = replacing { save(fileName, preset, isAgreed: true) }
         }
     }
-
-    /// No preset comes near this, and a file that isn't one could be any size.
-    private static let mostBytes = 1_000_000
 
     private func read(_ file: URL) {
         importProblem = nil
         // A file from another app's folder is only lent.
         let isLent = file.startAccessingSecurityScopedResource()
         defer { if isLent { file.stopAccessingSecurityScopedResource() } }
-        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        let text = size > Self.mostBytes ? nil : (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
-        guard let preset = text.flatMap(UnitPresets.fromFile) else { return failed(importing: "This file isn’t a unit preset.") }
+        // One byte past the most a preset can be says the file is longer, without reading the rest.
+        guard let handle = try? FileHandle(forReadingFrom: file), let bytes = try? handle.read(upToCount: UnitPresets.mostFileBytes + 1) else {
+            return failed(importing: nil)
+        }
+        try? handle.close()
+        guard let preset = UnitPresets.fromFile(UnitPresets.text(ofFile: bytes)) else { return failed(importing: "This file isn’t a unit preset.") }
+        save(file.lastPathComponent, preset, isAgreed: false)
+    }
+
+    /// - Parameter preset: What the file holds. Where it goes is worked out from the boat's presets as they are now, since
+    ///   another admin may have named one like this file's since a question went up.
+    private func save(_ fileName: String, _ preset: JSON.Object, isAgreed: Bool) {
         isImporting = true
         Task { [session] in
             do {
                 // Without the list, a file could replace a preset without asking, or hide a built-in one.
                 let list = try await session.unitPresetList()
-                let target = UnitPresets.importTarget(fileName: file.lastPathComponent, preset: preset, list: list)
-                if target.replaces {
+                let target = UnitPresets.importTarget(fileName: fileName, preset: preset, list: list)
+                if target.replaces && !isAgreed {
                     replacingName = (list["custom"]?.array ?? []).first { $0["name"]?.string == target.id }?["displayName"]?.string ?? target.id
-                    replacing = target
-                    isImporting = false
+                    replacing = (fileName, preset)
+                    isAsking = true
                 } else {
-                    save(target)
+                    try await session.save(unitPreset: target.id, target.preset)
+                    AccessibilityNotification.Announcement("Imported \(target.preset["name"]?.string ?? target.id)").post()
                 }
-            } catch {
-                failed(importing: reason(error))
-            }
-        }
-    }
-
-    private func save(_ target: UnitPresets.Import) {
-        isImporting = true
-        Task { [session] in
-            do {
-                try await session.save(unitPreset: target.id, target.preset)
                 isImporting = false
             } catch {
                 failed(importing: reason(error))
@@ -113,8 +110,9 @@ struct UnitPresetsView: View {
         }
     }
 
-    private func failed(importing why: String) {
-        let words = "Couldn’t import it. \(why)"
+    /// - Parameter why: The reason, when there is one to give.
+    private func failed(importing why: String?) {
+        let words = ["Couldn’t import it.", why].compactMap(\.self).joined(separator: " ")
         importProblem = words
         isImporting = false
         AccessibilityNotification.Announcement(words).post()
@@ -252,7 +250,7 @@ private struct UnitPresetForm: View {
         }
         // The preset as the boat has it, through the system's own screen for where it goes.
         .fileExporter(isPresented: $isExporting, document: PresetFile(text: UnitPresets.fileText(preset)), contentType: .json, defaultFilename: id) { saved in
-            guard case .failure = saved else { return }
+            guard case .failure(let error) = saved, (error as? CocoaError)?.code != .userCancelled else { return }
             problem = "Couldn’t save the file"
             AccessibilityNotification.Announcement("Couldn’t save the file").post()
         }

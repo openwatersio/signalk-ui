@@ -70,10 +70,13 @@ fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
     // The preset as the boat has it goes to a file, through the system's own screen for where.
     val saver = rememberLauncherForActivityResult(CreateDocument("application/json")) { place ->
         val preset = read?.preset
+        // The app can be started again while the system's screen is up, and come back before the boat has said what the preset holds.
+        if (place != null && preset == null) exportProblem = "Couldn’t save the file"
         if (place != null && preset != null) scope.launch {
             val isSaved = withContext(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openOutputStream(place)?.use { it.write(UnitPresets.fileText(preset).toByteArray()) } != null
+                    // Some places keep the end of a longer file that was there unless they are told to cut it.
+                    context.contentResolver.openOutputStream(place, "wt")?.use { it.write(UnitPresets.fileText(preset).toByteArray()) } != null
                 } catch (_: IOException) {
                     false
                 } catch (_: SecurityException) {

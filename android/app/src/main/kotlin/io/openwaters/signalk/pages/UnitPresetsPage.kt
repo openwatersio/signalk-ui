@@ -3,9 +3,12 @@ package io.openwaters.signalk.pages
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import java.io.InputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.first
 import io.openwaters.signalk.core.UnitPresets
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.get
@@ -88,11 +91,27 @@ fun UnitPresetsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
     }
 }
 
-/** A file someone chose, which may or may not be a preset. Each choice is a new one, the same file chosen again included. */
-internal class PresetFile(val name: String, val text: String)
+/**
+ * A file someone chose, which may or may not be a preset. Each choice is a new one, the same file chosen again included.
+ *
+ * @param text what it holds, or nothing when it couldn't be read.
+ */
+internal class PresetFile(val name: String, val text: String?)
 
 /** No preset comes near this, and a file that isn't one could be any size. */
-private const val MOST_BYTES = 1_000_000
+internal const val MOST_PRESET_BYTES = 1_000_000
+
+/** @return a file's text as a browser reads it, without the mark some editors start one with. A file over [most] bytes is no preset, and has no text. */
+internal fun InputStream.presetText(most: Int = MOST_PRESET_BYTES): String {
+    val bytes = ByteArray(most + 1)
+    var count = 0
+    while (count < bytes.size) {
+        val read = read(bytes, count, bytes.size - count)
+        if (read < 0) break
+        count += read
+    }
+    return if (count > most) "" else String(bytes, 0, count, Charsets.UTF_8).removePrefix("\uFEFF")
+}
 
 private fun Context.presetFile(place: Uri): PresetFile {
     val name = try {
@@ -101,13 +120,13 @@ private fun Context.presetFile(place: Uri): PresetFile {
         null
     }
     val text = try {
-        contentResolver.openInputStream(place)?.use { String(it.readNBytes(MOST_BYTES + 1)).takeIf { read -> read.length <= MOST_BYTES } }
+        contentResolver.openInputStream(place)?.use { it.presetText() }
     } catch (_: IOException) {
         null
     } catch (_: SecurityException) {
         null
     }
-    return PresetFile(name.orEmpty(), text.orEmpty())
+    return PresetFile(name.orEmpty(), text)
 }
 
 /**
@@ -126,11 +145,13 @@ internal fun UnitPresetsList(
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf<String?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    // Saving a preset sends the boat's default again, so it and a change of default would undo each other. One waits for the other.
+    var isImporting by remember { mutableStateOf(false) }
     val boat = saving ?: choice.boat
 
     fun save(id: String) {
         isChoosing = false
-        if (saving != null || id == boat) return
+        if (saving != null || isImporting || id == boat) return
         problem = null
         saving = id
         scope.launch {
@@ -143,16 +164,25 @@ internal fun UnitPresetsList(
         }
     }
 
-    var isImporting by remember { mutableStateOf(false) }
     var importProblem by rememberSaveable { mutableStateOf<String?>(null) }
-    var replacing by remember { mutableStateOf<UnitPresets.Import?>(null) }
+    /** A file that would take the place of one of the boat's presets, which waits for a yes. */
+    var replacing by remember { mutableStateOf<Pair<String, JsonObject>?>(null) }
     var replacingName by remember { mutableStateOf("") }
 
-    fun import(target: UnitPresets.Import) {
+    /** @param preset what the file holds. Where it goes is worked out from the boat's presets as they are now. */
+    fun import(fileName: String, preset: JsonObject, isAgreed: Boolean) {
         isImporting = true
         scope.launch {
             try {
-                onImport(target.id, target.preset)
+                // Without the list, a file could replace a preset without asking, or hide a built-in one.
+                val list = onList()
+                val target = UnitPresets.importTarget(fileName, preset, list)
+                if (target.replaces && !isAgreed) {
+                    replacingName = list["custom"].array.find { it["name"].string == target.id }?.get("displayName").string ?: target.id
+                    replacing = fileName to preset
+                } else {
+                    onImport(target.id, target.preset)
+                }
             } catch (error: IOException) {
                 importProblem = "Couldn’t import it. ${error.words}"
             }
@@ -162,24 +192,15 @@ internal fun UnitPresetsList(
     LaunchedEffect(file) {
         if (file == null) return@LaunchedEffect
         importProblem = null
-        val preset = UnitPresets.fromFile(file.text)
-        if (preset == null) {
-            importProblem = "Couldn’t import it. This file isn’t a unit preset."
-            return@LaunchedEffect
-        }
-        isImporting = true
-        try {
-            // Without the list, a file could replace a preset without asking, or hide a built-in one.
-            val list = onList()
-            val target = UnitPresets.importTarget(file.name, preset, list)
-            if (target.replaces) {
-                replacingName = list["custom"].array.find { it["name"].string == target.id }?.get("displayName").string ?: target.id
-                replacing = target
-                isImporting = false
-            } else import(target)
-        } catch (error: IOException) {
-            importProblem = "Couldn’t import it. ${error.words}"
-            isImporting = false
+        val preset = file.text?.let(UnitPresets::fromFile)
+        when {
+            file.text == null -> importProblem = "Couldn’t import it."
+            preset == null -> importProblem = "Couldn’t import it. This file isn’t a unit preset."
+            // A default on its way out would be undone by this, so the file waits for it.
+            else -> {
+                snapshotFlow { saving }.first { it == null }
+                import(file.name, preset, isAgreed = false)
+            }
         }
     }
 
@@ -187,7 +208,7 @@ internal fun UnitPresetsList(
         if (warning != null) single { Row(warning, icon = R.drawable.ic_warning) }
         single {
             Row(
-                "Default", onClick = { if (saving == null) isChoosing = true },
+                "Default", onClick = { if (saving == null && !isImporting) isChoosing = true },
                 line = {
                     Column {
                         // Keeps its place while the boat's is read.
@@ -202,7 +223,7 @@ internal fun UnitPresetsList(
         }
         single {
             Row(
-                "Import a preset", onClick = { if (!isImporting) onChoose() },
+                "Import a preset", onClick = { if (!isImporting && saving == null) onChoose() },
                 line = {
                     Column {
                         Text("From a file exported here or on another boat.")
@@ -212,8 +233,11 @@ internal fun UnitPresetsList(
             )
         }
     }
-    replacing?.let { target ->
-        Ask("Replace $replacingName?", "Anyone who uses it will see the units from the file.", "Replace", "Cancel", onClose = { replacing = null }) { import(target) }
+    replacing?.let { (fileName, preset) ->
+        // The presets are read again, since another admin may have named one like this file's since the question went up.
+        Ask("Replace $replacingName?", "Anyone who uses it will see the units from the file.", "Replace", "Cancel", onClose = { replacing = null }) {
+            import(fileName, preset, isAgreed = true)
+        }
     }
     if (isChoosing) AlertDialog(
         onDismissRequest = { isChoosing = false },

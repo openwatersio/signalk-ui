@@ -170,20 +170,19 @@ public enum UnitPresets {
         return isWhole ? value : nil
     }
 
-    /// A preset as the text of a file another boat can import, a field to a line.
-    public static func fileText(_ preset: JSON.Object) -> String { lines(.object(preset), indent: "") }
+    /// A preset as the text of a file another boat can import.
+    public static func fileText(_ preset: JSON.Object) -> String { JSON.object(preset).indented }
 
-    private static func lines(_ value: JSON, indent: String) -> String {
-        let inner = indent + "  "
-        switch value {
-        case .object(let object) where !object.keys.isEmpty:
-            let fields = object.entries.map { "\(inner)\(JSON.string($0.key).text): \(lines($0.value, indent: inner))" }
-            return "{\n\(fields.joined(separator: ",\n"))\n\(indent)}"
-        case .array(let values) where !values.isEmpty:
-            return "[\n\(values.map { inner + lines($0, indent: inner) }.joined(separator: ",\n"))\n\(indent)]"
-        default: return value.text
-        }
+    /// A file's text as a browser reads it, without the mark some editors start one with. A file over `most` bytes is no
+    /// preset, and has no text.
+    public static func text(ofFile bytes: Data, most: Int = mostFileBytes) -> String {
+        guard bytes.count <= most else { return "" }
+        let text = String(decoding: bytes, as: UTF8.self)
+        return text.hasPrefix("\u{FEFF}") ? String(text.unicodeScalars.dropFirst()) : text
     }
+
+    /// No preset comes near this, and a file that isn't one could be any size.
+    public static let mostFileBytes = 1_000_000
 
     /// Where a preset from a file goes.
     public struct Import: Sendable, Equatable {
