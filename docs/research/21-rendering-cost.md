@@ -8,7 +8,7 @@ Measured 2026-12-31, on the 0.3.1 release and on `main` of that day (0e95c42), w
 
 - A dashboard with bars costs a third of a processor core. Most of that is one thing: a bar's fill eases to each new level for 500 ms, live data is drawn every 500 ms, so the fill never rests, and because it eases its size the page is laid out for every frame.
 - Home and Data cost 5 to 11% of a core before they draw anything, because they ask Signal K for every value of the boat and are sent every update.
-- For an admin, every page costs another 10 to 13% of a core while a plugin or connection says how it is doing once a second, and the page can't answer a tap for a tenth of a second each time. The list of every plugin, the store's included, is made again for each of those.
+- On 0.3.1, for an admin, every page costs another 10 to 13% of a core while a plugin or connection says how it is doing once a second, and the page can't answer a tap for a tenth of a second each time. The list of every plugin, the store's included, is made again for each of those. `main` makes it once (64746fd), and the cost is gone.
 - Drawing live values with React is not a cause. That takes under 1% of a core.
 - 0.3.1 and `main` cost the same.
 - The Data page costs a third of what the stock admin UI's Data Browser does on the same stream.
@@ -56,17 +56,19 @@ On WebKit: Home as a new boat gets it 14.5, 24 widgets with the photo 36.5 and w
 
 ### With a plugin saying how it is doing
 
-One status a second from one plugin, signed in as an admin, against none. `main`, Chromium, one run each. These runs measured Home and Data higher than the table above throughout, which is the variation described under the method; the difference between the columns is the cost.
+One status a second from one plugin, signed in as an admin. Chromium, one run each. The first two columns are `main` at 0e95c42, which is 0.3.1 in this, and the third is `main` at 64746fd. These runs measured Home and Data higher than the table above throughout, which is the variation described under the method; the difference between the columns is the cost.
 
-| Page | No status | A status a second | Longest stretch the page was held up |
+| Page | No status | A status a second | A status a second, 64746fd |
 | --- | --- | --- | --- |
-| Home as a new boat gets it | 12.9 | 22.3 | 103 ms |
-| Home, 24 widgets, photo background | 37.8 | 44.0 | 97 ms |
-| Data | 12.5 | 22.1 | 107 ms |
-| Plugins | 1.9 | 15.2 | 119 ms |
-| Settings | 1.9 | 14.2 | 119 ms |
+| Home as a new boat gets it | 12.9 | 22.3 | 12.0 |
+| Home, 24 widgets, photo background | 37.8 | 44.0 | 38.1 |
+| Data | 12.5 | 22.1 | 11.8 |
+| Plugins | 1.9 | 15.2 | 2.6 |
+| Settings | 1.9 | 14.2 | 2.1 |
 
-The page was held up once a second with statuses, and never without. Signed in as someone who can only read, with the statuses coming, Home costs 12.8, Data 13.0 and Plugins 1.8, the same as with none.
+At 0e95c42 the page was held up once a second, for 97 to 119 ms, and never without statuses. At 64746fd it is never held up for 50 ms or more. Signed in as someone who can only read, with the statuses coming, Home costs 12.8, Data 13.0 and Plugins 1.8 at 0e95c42, the same as with none.
+
+At 64746fd the pages that list the store still do some work for each status: Add costs 3.2 with statuses and 2.1 without, and the list of everything in the store, 782 rows, 6.8 and 2.1. Neither holds the page up.
 
 ### 0.3.1 against main
 
@@ -115,9 +117,11 @@ These pass through the test's own relay, which costs something too, so the page 
 
 ### The list of plugins, made again for every status
 
-The server tells every page each time a plugin or a connection says how it is doing. A plugin that reports a count does that every second. The UI keeps what each plugin last said beside the list of plugins, and [`usePlugins`](../../src/plugins/usePlugins.ts) makes the whole list again from the installed plugins, the web apps and everything the store offers whenever any of the four changes: 782 packages here, merged, named and sorted, to change one line of one plugin. Each part of the page that reads the list makes its own. For an admin that is every page: the bar that says a restart is waiting reads it twice, the watch for failing plugins once, and the count of notifications twice more. Someone who isn't an admin is sent the statuses too, but has no list of plugins and none of those parts, and pays nothing.
+The server tells every page each time a plugin or a connection says how it is doing. A plugin that reports a count does that every second. The UI keeps what each plugin last said beside the list of plugins. In 0.3.1, `usePlugins` makes the whole list again from the installed plugins, the web apps and everything the store offers whenever any of the four changes: 782 packages here, merged, named and sorted, to change one line of one plugin. Each part of the page that reads the list makes its own. For an admin that is every page: the bar that says a restart is waiting reads it twice, the watch for failing plugins once, and the count of notifications twice more. Someone who isn't an admin is sent the statuses too, but has no list of plugins and none of those parts, and pays nothing.
 
 It takes 100 to 120 ms of the page's main thread each time on this machine, in one piece. Someone with this on a Windows laptop in Chrome measured 350 to 440 ms each and 66% of a core on Data.
+
+On `main`, [`usePlugins`](../../src/plugins/usePlugins.ts) makes the list once for everything on the page, and a status changes only the plugins that have one. What is left is on the pages that list the store, which rank it and draw their rows again for each status.
 
 The server sends a status only when a plugin or connection reports one. A boat with nothing that reports every second doesn't pay this, and a test boat whose plugin stays silent doesn't show it.
 
@@ -146,15 +150,14 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 
 In the order of what each saves:
 
-1. The list of plugins is made once and shared by everything on the page, and a status changes only the plugin it is about.
-2. The bar's fill moves instead of changing size, and arrives before live data is next drawn.
-3. Home asks only for the paths its dashboard shows. Data goes on asking for everything.
-4. The data stream stops while the page is hidden.
-5. The photo is blurred once, into a picture.
-6. Fitted text is measured once for each text and width.
-7. Only the tiles whose own values changed are drawn again.
+1. The bar's fill moves instead of changing size, and arrives before live data is next drawn.
+2. Home asks only for the paths its dashboard shows. Data goes on asking for everything.
+3. The data stream stops while the page is hidden.
+4. The photo is blurred once, into a picture.
+5. Fitted text is measured once for each text and width.
+6. Only the tiles whose own values changed are drawn again.
 
-With the second and third, the 24 widgets should cost about 10% of a core where they cost 32 to 38, and a light Home 2 to 4% where it costs 10 to 12.
+With the first two, the 24 widgets should cost about 10% of a core where they cost 32 to 38, and a light Home 2 to 4% where it costs 10 to 12.
 
 ### Keeping it down
 

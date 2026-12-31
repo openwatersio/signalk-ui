@@ -92,6 +92,8 @@ const SCENARIOS = {
   notifications: { home: {}, address: '#/notifications' },
   settings: { home: {}, address: '#/settings' },
   plugins: { home: {}, address: '#/plugins' },
+  'plugins-add': { home: {}, address: '#/plugins/add' },
+  'plugins-add-all': { home: {}, address: '#/plugins/add/all' },
   'stock-data-browser': { url: `${SERVER}/admin/#/databrowser` },
   'stock-dashboard': { url: `${SERVER}/admin/#/dashboard` }
 }
