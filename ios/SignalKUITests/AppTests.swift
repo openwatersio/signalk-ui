@@ -1204,9 +1204,14 @@ final class AppTests: XCTestCase {
         see(app.navigationBars["Data"])
         try await Task.sleep(for: .seconds(3))
         XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
-        let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
-        try await Task.sleep(for: .seconds(5))
+        // In this order, one that comes in between is not taken for one from before.
+        let signedIn = way.signedIn("GET /probe")
+        let asked = way.count("GET /probe")
+        // WebKit gives a page behind another tab little time on a busy Mac, so it can be a while before it asks again.
+        let end = Date(timeIntervalSinceNow: 10 * patience)
+        while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
         XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        try await Task.sleep(for: .seconds(5))
         XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
 
