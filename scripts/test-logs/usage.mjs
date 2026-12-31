@@ -74,12 +74,16 @@ export function machine() {
   return { cpu: busy / 1000, memory: os.totalmem() - process.availableMemory() }
 }
 
-export const computer = () => ({
-  processor: os.cpus()[0]?.model ?? 'unknown',
-  processors: os.cpus().length,
-  memory: os.totalmem(),
-  system: `${os.platform()} ${os.arch()}`
-})
+/** What the machine is. TEST_LOGS_MACHINE is written in place of that, for one whose details aren't for everyone. */
+export const computer = () =>
+  process.env.TEST_LOGS_MACHINE
+    ? { processor: process.env.TEST_LOGS_MACHINE }
+    : {
+        processor: os.cpus()[0]?.model ?? 'unknown',
+        processors: os.cpus().length,
+        memory: os.totalmem(),
+        system: `${os.platform()} ${os.arch()}`
+      }
 
 /**
  * Adds up processor time by kind, including that of processes that end between two looks where Linux passes it on to
