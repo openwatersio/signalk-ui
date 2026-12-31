@@ -205,10 +205,13 @@ export function useDashboardPlaces() {
   }
 }
 
+const NOTHING: string[] = []
+
 /** Finds the dashboards of a Home nobody has arranged, from a page that isn't Home. */
 export function FindDashboards() {
   const { setFound } = useSharedDashboards()
-  const { items, isRead, error } = useBoatData()
+  // Which values the boat has is in the whole that is read once, so nothing is kept current for it.
+  const { items, isRead, error } = useBoatData(undefined, NOTHING)
   const apps = useApps()
   const { pages, lastUsed } = useLayout(apps.data)
   useEffect(() => {
