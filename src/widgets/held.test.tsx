@@ -1,13 +1,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HOLD, useHeld } from './fit'
+import { HOLD, useLately } from './fit'
 
 describe('the room a number is sized for', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
   const held = (width: number, of = 'Current A') =>
-    renderHook((props: { width: number; of: string }) => useHeld(props.width, props.of), {
+    renderHook((props: { width: number; of: string }) => useLately([props.width], props.of)[0], {
       initialProps: { width, of }
     })
   const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
@@ -58,6 +58,29 @@ describe('the room a number is sized for', () => {
     expect(result.current).toBe(2.5)
     pass(HOLD)
     expect(result.current).toBe(2)
+  })
+
+  it('passes over a length that is much more than the number is now, and still has it when it is needed', () => {
+    const { result, rerender } = renderHook(
+      (props: { width: number }) => useLately([props.width], 'Current A', 0.6)[0],
+      {
+        initialProps: { width: 3 }
+      }
+    )
+    rerender({ width: 2 })
+    expect(result.current).toBe(2)
+    rerender({ width: 2.5 })
+    expect(result.current).toBe(3)
+  })
+
+  it('holds each of several numbers by itself', () => {
+    const { result, rerender } = renderHook((props: { widths: number[] }) => useLately(props.widths, 'Both'), {
+      initialProps: { widths: [3, 1] }
+    })
+    rerender({ widths: [2, 2] })
+    expect(result.current).toEqual([3, 2])
+    pass(HOLD)
+    expect(result.current).toEqual([2, 2])
   })
 
   it('starts afresh for another value', () => {

@@ -85,7 +85,7 @@ it('says so when the boat reports nothing about the battery', () => {
   screen.getByText('Not reported right now')
 })
 
-it('names the unit and the reading under a number that takes the main one’s place', () => {
+it('names the unit and the reading of a number that takes the main one’s place', () => {
   const COOLANT = 'propulsion.port.coolantTemperature'
   render(
     <Widget
@@ -94,7 +94,8 @@ it('names the unit and the reading under a number that takes the main one’s pl
     />
   )
   screen.getByText('355')
-  screen.getByText('Coolant K')
+  screen.getByText('K')
+  screen.getByText('Coolant')
 })
 
 describe('a charger', () => {
@@ -111,18 +112,13 @@ describe('a charger', () => {
     meta: { units: 'K', zones: [{ lower: 360, state: 'alarm' }] }
   }
 
+  const sizeOf = (text: string) => parseFloat(screen.getByText(text).style.fontSize)
+
   it('shows voltage and current in numbers of one size, whatever their lengths', () => {
     for (const size of ['1x1', '2x1'] as const) {
       const { unmount } = charger(size, VOLTAGE, CURRENT)
-      // The size reads the room, so both are what sets it.
-      const sizeOf = (text: string) => {
-        const { fontSize } = screen.getByText(text).parentElement!.style
-        return (
-          fontSize && `${fontSize} ${screen.getByText(text).parentElement!.style.getPropertyValue('--figure-room')}`
-        )
-      }
-      expect(sizeOf('14.4')).not.toBe('')
-      expect(sizeOf('14.4')).toBe(sizeOf('-112.4'))
+      expect(sizeOf('14.4')).toBeGreaterThan(12)
+      expect(sizeOf('14.4')).toBe(sizeOf('−112.4'))
       unmount()
     }
   })
@@ -130,14 +126,27 @@ describe('a charger', () => {
   describe('held', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())
-    const roomOf = (text: string) => screen.getByText(text).parentElement!.style.getPropertyValue('--figure-room')
+    const placeOf = (text: string) => {
+      const { right, top, fontSize } = screen.getByText(text).style
+      return { right, top, fontSize }
+    }
+    const number = (value: number, size: '1x1' | '2x1' = '1x1', displayFormat?: string) => (
+      <Widget
+        item={{ type: 'widget', id: 'n', widget: 'number', size, paths: { value: { path: CURRENT.path } } }}
+        context={contextOf({
+          ...CURRENT,
+          value,
+          meta: { units: 'A', ...(displayFormat && { displayUnits: { formula: 'value', symbol: 'A', displayFormat } }) }
+        })}
+      />
+    )
 
-    it('keeps the room of a longer number when an alarm puts a shorter one in its place', () => {
+    it('keeps the size when an alarm puts a number without a sign in the place of one with it', () => {
+      const long = { ...CURRENT, value: -112.4 }
       for (const size of ['1x1', '2x1'] as const) {
-        const cool = { ...HOT, value: 300 }
-        const { rerender, unmount } = charger(size, VOLTAGE, CURRENT, cool)
-        const long = roomOf('14.4')
-        expect(long).not.toBe('')
+        const [hot, cool] = [370.2, 300.2].map((value) => ({ ...HOT, value }))
+        const { rerender, unmount } = charger(size, VOLTAGE, long, cool!)
+        const before = sizeOf('14.4')
         const show = (...items: object[]) =>
           rerender(
             <Widget
@@ -145,52 +154,58 @@ describe('a charger', () => {
               context={contextOf(...items)}
             />
           )
-        show(VOLTAGE, CURRENT, HOT)
-        expect([roomOf('14.4'), roomOf('370')]).toEqual([long, long])
-        show(VOLTAGE, CURRENT, cool)
-        expect(roomOf('14.4')).toBe(long)
+        show(VOLTAGE, long, hot!)
+        expect([sizeOf('14.4'), sizeOf('370.2')]).toEqual([before, before])
+        show(VOLTAGE, long, cool!)
+        expect(sizeOf('14.4')).toBe(before)
         unmount()
       }
     })
 
-    it('sizes a number by itself afresh in a tile of another size', () => {
-      const number = (size: '1x1' | '2x1', value: number) => (
-        <Widget
-          item={{ type: 'widget', id: 'n', widget: 'number', size, paths: { value: { path: CURRENT.path } } }}
-          context={contextOf({ ...CURRENT, value })}
-        />
-      )
-      const { rerender } = render(number('1x1', -112.4))
-      const long = roomOf('-112.4')
-      rerender(number('1x1', -8.2))
-      expect(roomOf('-8.2')).toBe(long)
-      rerender(number('2x1', -8.2))
-      expect(Number(roomOf('-8.2'))).toBeLessThan(Number(long))
+    it('ends its digits at one place while it loses a digit and a sign, until the hold is over', () => {
+      const { rerender } = render(number(-12.4, '1x1', '0.0'))
+      const before = placeOf('−12.4')
+      rerender(number(8.2, '1x1', '0.0'))
+      expect(placeOf('8.2')).toEqual(before)
+      act(() => void vi.advanceTimersByTime(HOLD - 1))
+      expect(placeOf('8.2')).toEqual(before)
+      act(() => void vi.advanceTimersByTime(1))
+      expect(placeOf('8.2')).not.toEqual(before)
     })
 
-    it('lets numbers sized together grow after one hold and not two', () => {
-      const short = { ...CURRENT, value: -12.4 }
-      const { rerender } = charger('2x1', VOLTAGE, CURRENT)
-      const long = roomOf('14.4')
-      rerender(
-        <Widget
-          item={{ type: 'widget', id: 'c', widget: 'charger', root: at, size: '2x1' }}
-          context={contextOf(VOLTAGE, short)}
-        />
-      )
-      act(() => void vi.advanceTimersByTime(HOLD - 1))
-      expect(roomOf('-12.4')).toBe(long)
-      act(() => void vi.advanceTimersByTime(1))
-      expect(Number(roomOf('-12.4'))).toBeLessThan(Number(long))
-      expect(roomOf('14.4')).toBe(roomOf('-12.4'))
+    it('keeps the decimals it lately had', () => {
+      const { rerender } = render(number(9.75))
+      screen.getByText('9.75')
+      rerender(number(10))
+      screen.getByText('10.00')
+      act(() => void vi.advanceTimersByTime(HOLD))
+      screen.getByText('10')
     })
+
+    it('starts afresh in a tile of another size', () => {
+      const { rerender, unmount } = render(number(-1112.4, '1x1'))
+      rerender(number(-812.4, '2x1'))
+      const after = placeOf('−812.4')
+      unmount()
+      render(number(-812.4, '2x1'))
+      expect(placeOf('−812.4')).toEqual(after)
+    })
+  })
+
+  it('has no sign at zero', () => {
+    charger('2x1', VOLTAGE, {
+      ...CURRENT,
+      value: -0.04,
+      meta: { units: 'A', displayUnits: { formula: 'value', symbol: 'A', displayFormat: '0.0' } }
+    })
+    screen.getByText('0.0')
   })
 
   it('shows a temperature in an alarm zone', () => {
     charger('2x1', VOLTAGE, CURRENT, HOT)
     screen.getByText('14.4')
     screen.getByText('370')
-    expect(screen.queryByText('-112.4')).toBeNull()
+    expect(screen.queryByText('−112.4')).toBeNull()
   })
 
   it('opens a reading it draws when an alarm takes the first one’s place', () => {

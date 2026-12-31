@@ -635,7 +635,9 @@ const plain = (value: number, symbol: string, displayFormat = '0') => ({
   meta: { units: 'x', displayUnits: { formula: 'value', symbol, displayFormat } }
 })
 
-test('draws an engine’s other readings in one size, on one line with their words', async ({ page }) => {
+test('draws an engine’s other readings in one size, each over its word and nearer to it than to any other', async ({
+  page
+}) => {
   await report(page, {
     propulsion: {
       port: {
@@ -653,42 +655,38 @@ test('draws an engine’s other readings in one size, on one line with their wor
     { ...engine, id: 'wide', size: '2x1' }
   ])
   await page.goto('/')
-  for (const [index, shown] of [
-    ['Coolant', 'Oil', 'Temp', 'Alt'],
-    ['Coolant', 'Oil']
-  ].entries()) {
+  // Each is twice the cells it is named for on a tablet, where even the wide one has room for all four.
+  const words = ['Coolant', 'Oil', 'Temp', 'Alt']
+  for (const index of [0, 1]) {
     const tile = tileOf(page, 'engine').nth(index)
-    const drawn = []
-    for (const word of shown)
-      drawn.push(
-        await tile.getByText(word, { exact: true }).evaluate((label) => {
-          // Where a line's letters stand, found by putting something with no height on it.
-          const baseline = (element: Element) => {
-            const mark = document.createElement('span')
-            mark.style.display = 'inline-block'
-            element.append(mark)
-            const { bottom } = mark.getBoundingClientRect()
-            mark.remove()
-            return bottom
-          }
-          const number = label.parentElement!.querySelector('.tabular-nums')!
-          const { left, right } = label.parentElement!.getBoundingClientRect()
-          return {
-            size: parseFloat(getComputedStyle(number).fontSize),
-            apart: Math.abs(baseline(label) - baseline(number)),
-            fits: label.getBoundingClientRect().right <= number.getBoundingClientRect().left,
-            left,
-            right
-          }
-        })
-      )
+    await expect(tile.getByText('Oil', { exact: true })).toBeVisible()
+    const drawn = await tile.locator('[data-figure]:has([data-word])').evaluateAll((all) =>
+      all.map((figure) => {
+        const number = figure.querySelector('[data-number]')!
+        const word = figure.querySelector('[data-word]')!
+        const [digits, under] = [number.getBoundingClientRect(), word.getBoundingClientRect()]
+        return {
+          word: word.textContent!,
+          size: parseFloat(getComputedStyle(number).fontSize),
+          top: digits.top,
+          bottom: under.bottom,
+          left: Math.min(digits.left, under.left),
+          right: Math.max(digits.right, under.right),
+          gap: under.top - digits.bottom,
+          middle: (under.left + under.right) / 2
+        }
+      })
+    )
+    expect(drawn.map(({ word }) => word)).toEqual(words)
     const sizes = drawn.map(({ size }) => size)
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThan(0.5)
-    for (const { apart, fits } of drawn) {
-      expect(apart).toBeLessThan(1)
-      expect(fits).toBe(true)
-    }
-    if (shown.length > 2) expect(drawn[1]!.left - drawn[0]!.right).toBeGreaterThanOrEqual(20)
+    for (const { gap, size } of drawn) expect(gap).toBeLessThan(size / 2)
+    const [first, second] = drawn as [(typeof drawn)[0], (typeof drawn)[0]]
+    if (index === 1) {
+      // Beside a dial they are one over the other.
+      expect(second.top - first.bottom).toBeGreaterThan(first.gap)
+      expect(second.middle).toBeCloseTo(first.middle, 0)
+    } else expect(second.left - first.right).toBeGreaterThan(8)
   }
 })
 
@@ -777,9 +775,7 @@ for (const width of [320, 390, 412, 430])
       all.map((number) => {
         const inside = number.getBoundingClientRect()
         const tile = number.closest('[data-widget]')!.getBoundingClientRect()
-        const word =
-          number.parentElement!.querySelector(':scope > .truncate') ??
-          number.parentElement!.parentElement!.querySelector('.truncate')
+        const word = number.closest('[data-widget]')!.querySelector('.absolute.truncate')
         return {
           text: number.textContent,
           size: parseFloat(getComputedStyle(number).fontSize),
@@ -893,7 +889,7 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
     timestamp: new Date().toISOString(),
     meta: { units: 'A', displayUnits: { targetUnit: 'A', symbol: 'A', displayFormat: '0.0', override: {} } }
   })
-  await report(page, { electrical: { batteries: { house: { current: amps(-8.2) } } } })
+  await report(page, { electrical: { batteries: { house: { current: amps(-12.4) } } } })
   // The boat's stream is this test's, so the value changes when the test says.
   let stream: WebSocketRoute | undefined
   await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
@@ -908,21 +904,20 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
     )
   await seed('user', [{ type: 'widget', id: 'w1', widget: 'number', size: '1x1', paths: { value: { path: AMPS } } }])
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  // The hold is half a minute, which the test passes at once.
+  // The hold is a minute, which the test passes at once.
   await page.clock.install()
   await page.goto('./')
   const number = tileOf(page, 'number').locator('.tabular-nums')
-  await expect(number).toHaveText('-8.2')
+  await expect(number).toHaveText('−12.4')
   const size = () => number.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
   const short = await size()
   // Every easing of the number's size, kept from the start. The browser reports one however few frames it drew, so
   // this doesn't depend on looking at the right moment.
   await number.evaluate((element) => {
     const eased: number[] = ((window as unknown as { eased: number[] }).eased = [])
-    // The number's size is set on the element that holds it and its unit.
-    element.parentElement!.addEventListener('transitionend', (given) => {
+    element.addEventListener('transitionend', (given) => {
       const event = given as TransitionEvent
-      if (event.propertyName === '--figure-room') eased.push(event.elapsedTime)
+      if (event.propertyName === 'font-size') eased.push(event.elapsedTime)
     })
   })
   const eased = () => page.evaluate(() => (window as unknown as { eased: number[] }).eased)
@@ -944,7 +939,7 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
       return sizes
     }, text)
 
-  const shrinking = sizesUntil('-112.4')
+  const shrinking = sizesUntil('−112.4')
   send(-112.4)
   const sizes = await shrinking
   const long = sizes.at(-1)!
@@ -952,12 +947,12 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   // Never at a size in between, where it would be wider than its tile.
   expect(new Set(sizes)).toEqual(new Set([long]))
 
-  const staying = sizesUntil('-8.2')
-  send(-8.2)
+  const staying = sizesUntil('−12.4')
+  send(-12.4)
   expect(new Set(await staying)).toEqual(new Set([long]))
   expect(await eased()).toEqual([])
 
-  await page.clock.fastForward(30_000)
+  await page.clock.fastForward(60_000)
   await expect.poll(size).toBe(short)
   // It got there by easing, not at once.
   await expect.poll(eased).toEqual([0.3])
@@ -1076,13 +1071,13 @@ test('keeps a charger’s two large numbers apart', async ({ page }) => {
   ])
   await page.goto('/')
   const box = async (text: string) => (await page.getByText(text, { exact: true }).boundingBox())!
-  await expect(page.getByText('-7.80', { exact: true })).toBeVisible()
-  const [voltage, current] = [await box('13.09'), await box('-7.80')]
+  await expect(page.getByText('−7.80', { exact: true })).toBeVisible()
+  const [voltage, current] = [await box('13.09'), await box('−7.80')]
   // More than half a digit, whatever the size they are drawn at.
   expect(current.x - (voltage.x + voltage.width)).toBeGreaterThan(voltage.height * 0.35)
 })
 
-test('draws a unit as a share of a large number, and at 12px with a small one', async ({ page }) => {
+test('draws a unit at half of a large number, and at 12px with a small one', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 })
   await report(page, {
     navigation: { log: plain(12.4, 'nm', '0.0') },
@@ -1116,7 +1111,6 @@ test('draws a unit as a share of a large number, and at 12px with a small one', 
       return {
         number: number.textContent,
         unit: unit.textContent,
-        isUnder: inside.top >= number.getBoundingClientRect().bottom - 1,
         size: parseFloat(getComputedStyle(number).fontSize),
         unitSize: parseFloat(getComputedStyle(unit).fontSize),
         fits: inside.left >= tile.left && inside.right <= tile.right && inside.bottom <= tile.bottom
@@ -1128,11 +1122,10 @@ test('draws a unit as a share of a large number, and at 12px with a small one', 
   expect(of('W').at(-1)!.unitSize).toBeGreaterThan(16)
   for (const unit of ['nm', 'V', 'A']) {
     const [small, large] = of(unit)
-    expect(small!.size, unit).toBeLessThanOrEqual(unit === 'nm' ? 48 : 24)
-    expect(small!.unitSize, unit).toBe(12)
+    expect(small!.size, unit).toBeLessThan(large!.size / 2)
+    expect(small!.unitSize, unit).toBeGreaterThanOrEqual(12)
     expect(large!.unitSize, unit).toBeGreaterThan(16)
-    expect(large!.unitSize, unit).toBeCloseTo(large!.size * (large!.isUnder ? 0.25 : 0.5), 1)
-    expect(large!.isUnder, unit).toBe(unit === 'nm')
+    expect(large!.unitSize, unit).toBeCloseTo(large!.size * 0.5, 1)
   }
   for (const { unit, number, fits } of units) expect(fits, `${number} ${unit}`).toBe(true)
   // A name stays as small as it is in every tile.

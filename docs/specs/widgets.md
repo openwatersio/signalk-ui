@@ -206,11 +206,15 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own, except the built-in ones, which [do for now](#versions).
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
-- **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
-- **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
-- **A unit grows with its number.** After a number it is half the number's size, and under one a quarter. So is the whole line under a number, such as "L of 200 L" or a word with a unit, as far as its width fits. It is never smaller than 12 px, so in a tile of ordinary size it is as small as the name, and in a large one it can be read from as far as the value. A number gives up room to a unit after it that needs more than a 12 px one had. The name and the word beside a reading stay 12 px. The iOS and Android apps draw every unit at 12.
+- **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall, each centered in its part, and under each other elsewhere, with their digits ending on one line. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
+- **The main field is centered with its unit after it,** and the others are under it in centered columns. In a `2x1` whose other fields have no words, two of them are beside it instead, filling its height. A dial has its unit under its number, and in a `2x1` the other fields are beside it, one over the other. A larger tile that is as wide for its height as a `2x1` is arranged the same way, with as many fields as a `2x2`.
+- **The other fields share one text size,** about half the main one's and 14 px where that fits. A word goes under its number.
+- **Numbers keep their place as they change.** Each has the room of the longest it has been in the last minute, up to one digit more than it has now, and its digits end at a fixed place in it. The minus sign hangs outside. A number also keeps the most decimals it had in that minute, and zero has no sign. The [design guidelines](../design/README.md#numbers-that-change) have the reasons.
+- **Every gap in a tile is the same,** measured from the digits.
+- **A unit grows with its number.** After a number it is half the number's size, and in a dial a third. So does a word under a number, and a line of words such as "124 L of 200 L", as far as its width fits. None is smaller than 12 px, except a dial's unit in a tile too small for that, at 10. The name stays 12 px.
+- **The iOS and Android apps don't follow these layouts yet.** They draw every unit at 12 px, put a word beside its number, and hold a number's size for half a minute.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
-- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/16-typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
+- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/16-typefaces.md) compares it with others. Digits are tabular, so one that changes doesn't move the others. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
@@ -539,19 +543,16 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and for a unit that is `below`, `label`, a word before it, and `of`, the slot of the whole |
-| `readings` | Several values in numbers of one size, each after its word, or over it in a narrow tile | `columns` of 1 or 2, and `children` that each have a `value`, and can have a `label` and an `align` |
-| `equals` | Several values side by side in numbers of one size, each centered over its word and unit | `columns` of 1 or 2, and `children` like those of `readings` |
-| `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
+| `value` | A slot's value as large text, with its unit after it | `value`, `align`. In `figures`, also `label`, a word under it, and `of`, the slot of the whole |
+| `figures` | Everything a widget without a graph shows, placed together by [compose.ts](../../src/widgets/compose.ts): numbers, with the bar or dial of the first, and lines of words under them | `show` of `number`, `level` or `gauge` for the first number, or `alike` when none is the main one, and `children`, each a `value` or a `portion` |
+| `portion` | How much there is of a whole, as small text in the longest form that fits, inside `figures` | `value`, `of`, `label` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
-| `bar` | A level, in the color of the zone it is in | `value`, `direction` |
-| `gauge` | An arc that fills to the value, in the color of the zone it is in | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 | `graph` | A slot's past as a line, with other slots' on the same axis | `value`, `lines`, `span`, `direction` |
 | `keys` | A piece of each further line of a graph, with its name and its number | `value`, `lines` |
 
-In a stack, a `stack`, `value`, `readings`, `equals`, `bar`, `gauge`, `switch` or `graph` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `figures`, `switch` or `graph` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 
