@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -168,7 +169,8 @@ class AnsweringTest {
             navigator = rememberNavigator()
             SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} }
         }
-        compose.onNodeWithText("Notifications").performClick()
+        // A dashboard can have the same name, and comes before it.
+        compose.onAllNodes(hasText("Notifications")).onLast().performClick()
         see(first)
     }
 
@@ -460,6 +462,20 @@ class AnsweringTest {
         see("Engines")
         compose.runOnIdle { navigator.go(Place.DATA); navigator.back() }
         assertEquals(Screen.Home, navigator.current)
+        // An alarm someone touches in the system's shade opens with nothing over it.
+        button("More").performClick()
+        see("Passage")
+        compose.runOnIdle { navigator.showNotifications("wren", "notifications.mob gps.1 2") }
+        compose.waitUntil(10_000) { !isThere("Passage") }
+    }
+
+    @Test fun aDashboardThatIsGoneShowsTheFirstAndBackLeaves() {
+        dashboards("Sailing")
+        arrive()
+        see("Sailing")
+        compose.runOnIdle { navigator.goToDashboard("gone") }
+        compose.waitUntil(10_000) { navigator.dashboard == null }
+        assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land")
@@ -497,6 +513,19 @@ class AnsweringTest {
         compose.onNodeWithContentDescription("Back").performClick()
         sayWhetherUnsaved(false)
         see("GPS antennas")
+    }
+
+    /** A dashboard can be called anything. */
+    @Test fun onlyNotificationsHasTheCountInAnAppsMenu() {
+        dashboards("Notifications")
+        arrive()
+        see("Notifications")
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.StandardAdmin) }
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("More").performClick()
+        see("Reload")
+        compose.onAllNodes(hasText("Notifications") and hasClickAction()).assertCountEquals(2)
+        compose.onNode(hasText("Notifications") and hasContentDescription("attention", substring = true)).assertExists()
     }
 
     private fun assertAnAppHasTheScreen() {

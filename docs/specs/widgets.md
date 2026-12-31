@@ -490,7 +490,7 @@ One definition is drawn by three hosts: the web UI, the iOS app and the Android 
 - **The cases say which values are drawn, and not how.** Each has a widget, a size, what the boat reports and which alarm zones values are in, and then every value that must be drawn, in order, with the one that leads. How a value looks is each host's.
 - **A switch is the platform's own:** the web UI's switch, the system's `Toggle` on iOS, and Material's `Switch` on Android. Everything else in a tile is the app's own drawing.
 - **An app pins the web commit it matches** in `upstream.lock.json`, and its copy of the definitions and cases is from that commit. The [native plan](../native/PLAN.md#one-contract) has the rest of what the apps share with the web.
-- **The apps show widgets among the apps on Home,** in four columns on a phone at the usual text sizes, fewer at the largest and more on a wider screen. Dashboards, and arranging them, come next in the [native plan](../native/PLAN.md#stages).
+- **The apps show widgets among the apps on Home,** in four columns on a phone at the usual text sizes, fewer at the largest and more on a wider screen. Each dashboard is a place in the menu, and arranging them comes next in the [native plan](../native/PLAN.md#stages).
 - **Any other Signal K app can pass the same cases,** and then it draws the format too.
 
 ## On a phone's home screen

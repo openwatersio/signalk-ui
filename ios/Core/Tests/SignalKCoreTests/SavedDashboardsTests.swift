@@ -53,7 +53,7 @@ import Testing
                     object(["widget": .string(widget.id), "size": .string("\(widget.size.columns)x\(widget.size.rows)")])
                 }
             }
-            return object(["name": .string(dashboard.name), "icon": dashboard.icon.map(JSON.string) ?? .null, "things": .array(things)])
+            return object(["id": .string(dashboard.id), "name": .string(dashboard.name), "icon": dashboard.icon.map(JSON.string) ?? .null, "things": .array(things)])
         }
         #expect(JSON.array(shown) == c["dashboards"] ?? c.expected)
     }

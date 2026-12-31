@@ -148,25 +148,15 @@ public struct Home: Sendable, Equatable {
                 }
             }.filter { shown.insert($0.id).inserted }
             let name = Self.text(each.page["name"]) ?? (index == 0 ? Self.firstName : "Dashboard \(index + 1)")
-            // The one everybody starts with has a house until it is given another, wherever it is moved. It has no id before
-            // it is first changed.
+            // The one everybody starts with has a house until it is given another, wherever it is moved.
             let saved = each.page["icon"]?.string.flatMap { Dashboard.icons.contains($0) ? $0 : nil }
-            let isFirst = each.page["id"]?.string == Self.first || (index == 0 && Self.isUnset(each.page["id"]))
-            return Dashboard(id: ids[index], name: name, icon: saved ?? (isFirst ? Self.first : nil), items: items)
+            return Dashboard(id: ids[index], name: name, icon: saved ?? (ids[index] == Self.first ? Self.first : nil), items: items)
         }
     }
 
     private static func text(_ value: JSON?) -> String? {
         guard let text = value?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
-    }
-
-    /// Whether the web would take a saved value for none.
-    private static func isUnset(_ value: JSON?) -> Bool {
-        switch value {
-        case nil, .null?, .string("")?, .number(0)?, .bool(false)?: true
-        default: false
-        }
     }
 
     /// What tells each dashboard apart, in order. One saved without an id, or with one another already has, is called by

@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
@@ -142,14 +143,21 @@ fun MainScreen(
     var isMoreOpen by remember { mutableStateOf(false) }
     val more = MenuPlace("More", R.drawable.ic_more, isOpen = hidden.any { it.isOpen }) { isMoreOpen = true }
     val bar = places.before.take(inBar) + places.notifications + if (hidden.isEmpty()) places.settings else more
-    val labels = labelDensity(isRail, bar.size, places.fixed + more.label)
+    val rail = when {
+        !isRail -> null
+        menu == NavigationSuiteType.NavigationRail -> NARROW_RAIL_WIDTH
+        else -> RAIL_WIDTH
+    }
+    val labels = labelDensity(rail, bar.size, places.fixed + more.label)
     val item: @Composable (MenuPlace) -> Unit = { place ->
         BadgedBox({ if (place == places.notifications) Waiting(waiting) }) { Icon(painterResource(place.icon), contentDescription = null) }
     }
     val label: @Composable (MenuPlace) -> Unit = { place ->
         CompositionLocalProvider(LocalDensity provides labels) { Text(place.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (isMoreOpen) More(hidden, places.dashboards.size - inBar) { isMoreOpen = false }
+    // An alarm someone touched opens under it, and a phone turned on its side has a rail with every place.
+    LaunchedEffect(navigator.place, navigator.current, open.id, hidden.isEmpty()) { isMoreOpen = false }
+    if (isMoreOpen && hidden.isNotEmpty()) More(hidden, places.dashboards.size - inBar) { isMoreOpen = false }
     Row {
         // Material's own rail scrolls all of its places, and Notifications has to stay in sight.
         if (isRail) Rail(menu == NavigationSuiteType.NavigationRail, places.before, listOf(places.notifications, places.settings), places.dashboards.size, item, label)
@@ -187,7 +195,7 @@ fun MainScreen(
 }
 
 /** A place in the main menu. */
-private class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val go: () -> Unit)
+private class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
 /** The main menu in order: the dashboards and Data, then Notifications and Settings. */
 private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, val notifications: MenuPlace, val settings: MenuPlace) {
@@ -204,7 +212,11 @@ private fun placesOf(home: Home?, navigator: Navigator, leave: (() -> Unit) -> U
     val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
     val shown = dashboards.find { it.id == navigator.dashboard } ?: dashboards.first()
-    fun place(to: Place) = MenuPlace(to.label, to.icon, isOpen = navigator.place == to) { leave { navigator.go(to) } }
+    // Once the boat's dashboards are known. Until then the one that was open may only be on its way.
+    LaunchedEffect(home, navigator.dashboard) {
+        if (home != null && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
+    }
+    fun place(to: Place) = MenuPlace(to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
     return MenuPlaces(
         dashboards.mapIndexed { index, each ->
             MenuPlace(each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
@@ -259,7 +271,7 @@ private fun Rail(
     val spaced = Arrangement.spacedBy(4.dp)
     Column(
         Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
-            .width(if (isNarrow) 80.dp else RAIL_WIDTH).padding(top = if (isNarrow) 4.dp else 40.dp, bottom = 12.dp).selectableGroup(),
+            .width(if (isNarrow) NARROW_RAIL_WIDTH else RAIL_WIDTH).padding(top = if (isNarrow) 4.dp else 40.dp, bottom = 12.dp).selectableGroup(),
         spaced, Alignment.CenterHorizontally,
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
@@ -303,14 +315,15 @@ private fun Waiting(count: Int) {
 /**
  * The largest text, up to the size someone chose, that shows every one of our own labels in the main menu whole.
  *
+ * @param rail how wide the menu at the side is, or none for a bar.
  * @param count how many places a bar holds.
  */
 @Composable
-private fun labelDensity(isAtSide: Boolean, count: Int, labels: List<String>): Density {
+private fun labelDensity(rail: Dp?, count: Int, labels: List<String>): Density {
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
-    val room = if (isAtSide) RAIL_WIDTH else LocalWindowInfo.current.containerDpSize.width / count
+    val room = rail ?: (LocalWindowInfo.current.containerDpSize.width / count)
     return remember(density, style, room) {
         val plain = Density(density.density, fontScale = 1f)
         val widest = labels.maxOf { measurer.measure(it, style, density = plain).size.width }
@@ -320,6 +333,7 @@ private fun labelDensity(isAtSide: Boolean, count: Int, labels: List<String>): D
 }
 
 private val RAIL_WIDTH = 96.dp
+private val NARROW_RAIL_WIDTH = 80.dp
 private val LABEL_MARGIN = 8.dp
 
 @Composable
@@ -344,7 +358,7 @@ private fun Destination(
     val places: @Composable (() -> Unit) -> Unit = { close ->
         for (place in menu().filterNot { it.isOpen }) DropdownMenuItem(
             { Text(place.label) }, { close(); place.go() },
-            trailingIcon = if (place.label == Place.NOTIFICATIONS.label && waiting() > 0) ({ Waiting(waiting()) }) else null,
+            trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
         )
     }
     when (screen) {

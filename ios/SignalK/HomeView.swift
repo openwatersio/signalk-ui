@@ -5,8 +5,8 @@ import SwiftUI
 /// One of the dashboards someone arranged for the boat, its numbers among its apps. The first is titled with the boat's name,
 /// and every other one with its own.
 struct HomeView: View {
-    /// Which dashboard, by its id.
-    let dashboard: String
+    /// Which dashboard, by its id. Until the boat's are known there is only the first.
+    let dashboard: String?
     let isFirst: Bool
     @Environment(Session.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
@@ -27,7 +27,8 @@ struct HomeView: View {
                     }
                 } else if isSearching {
                     found
-                } else if let items, !items.isEmpty {
+                } else if let items, !items.isEmpty || !isFirst {
+                    // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
                     grid(items)
                 } else {
                     ContentUnavailableView(

@@ -5,7 +5,7 @@ import { typeOf } from '@/widgets/catalog'
 import { sizeOf } from '@/widgets/slots'
 import { arrangementOf, setPlaces } from './arrange'
 import { countInBar } from '@/app/navigation'
-import { framesOn, pageName, pagesFor, putApp, readSaved, shownOn } from './layout'
+import { framesOn, pageIds, pageName, pagesFor, putApp, readSaved, shownOn } from './layout'
 import { iconOf } from './PageIcon'
 import { buildApps, type App, type LayoutPage } from './model'
 import { UPRIGHT, WIDE, type Place } from './places'
@@ -16,8 +16,9 @@ const FOLDER = new URL('../../test/contract/saved/', import.meta.url)
 const appsOf = (installed: string[]) => buildApps(installed.map((name) => ({ name })))
 
 /** Each dashboard as the phone apps show it: its things in the order of its list, an app frame as its app, each app once. */
-const dashboardsOf = (pages: LayoutPage[], found: App[]) =>
-  pages.map((page, on) => {
+const dashboardsOf = (pages: LayoutPage[], found: App[]) => {
+  const ids = pageIds(pages)
+  return pages.map((page, on) => {
     const seen = new Set<string>()
     const app = (id: string): Thing[] => {
       if (seen.has(id) || !found.some((each) => each.id === id)) return []
@@ -35,8 +36,11 @@ const dashboardsOf = (pages: LayoutPage[], found: App[]) =>
           each.app ? app(each.app.id) : [{ widget: each.item.id, size: sizeOf(each.item, typeOf(each.item.widget)) }]
         )
     })
-    return { name: pageName(page, on), icon: iconOf(page, on) ?? null, things }
+    // The menu draws the icon from the id it calls the dashboard by.
+    const id = ids[on]!
+    return { id, name: pageName(page, on), icon: iconOf({ id, icon: page.icon }, on) ?? null, things }
   })
+}
 
 const LISTS = ['dashboards', 'saves', 'places', 'bar'] as const
 

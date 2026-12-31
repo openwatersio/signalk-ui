@@ -119,6 +119,19 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
 
+    /** A release can be put back over a later one that kept a page it doesn't have. */
+    @Test fun startsAtHomeAfterAPageItDoesNotHave() {
+        val kept = listOf("HOME", "aurora ", "HOME home", "HOME chart 4", "DATA data ", "NOTIFICATIONS notifications", "SETTINGS settings")
+        assertNull(Navigator.Saver.restore(kept))
+    }
+
+    @Test fun aDashboardThatIsGoneLeavesTheFirst() {
+        val navigator = Navigator().apply { show("aurora"); goToDashboard("sailing"); open(Screen.App("a")) }
+        navigator.leaveDashboard()
+        assertEquals(listOf(Screen.Home, Screen.App("a")), navigator.behind)
+        assertNull(navigator.dashboard)
+    }
+
     @Test fun leavingTheWaysInClosesThem() {
         val navigator = Navigator().apply { show("aurora"); go(Place.SETTINGS); open(Screen.Join(Joining.ASKED)) }
         navigator.go(Place.HOME)

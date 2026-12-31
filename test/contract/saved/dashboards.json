@@ -97,6 +97,7 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -213,6 +214,7 @@
       },
       "expected": [
         {
+          "id": "underway",
           "name": "Underway",
           "icon": "sailboat",
           "things": [
@@ -287,6 +289,7 @@
       },
       "expected": [
         {
+          "id": "power",
           "name": "Home",
           "icon": null,
           "things": [
@@ -356,6 +359,7 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -425,6 +429,7 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -507,6 +512,7 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -520,6 +526,7 @@
           ]
         },
         {
+          "id": "more",
           "name": "More",
           "icon": "gauge",
           "things": [
@@ -639,6 +646,7 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -652,6 +660,7 @@
           ]
         },
         {
+          "id": "underway",
           "name": "Dashboard 2",
           "icon": null,
           "things": [
@@ -705,21 +714,25 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": []
         },
         {
+          "id": "page-2",
           "name": "Sailing",
           "icon": "sailboat",
           "things": []
         },
         {
+          "id": "page-3",
           "name": "Dashboard 3",
           "icon": null,
           "things": []
         },
         {
+          "id": "page-4",
           "name": "Dashboard 4",
           "icon": "star",
           "things": []
@@ -749,18 +762,71 @@
       },
       "expected": [
         {
+          "id": "sailing",
           "name": "Sailing",
           "icon": null,
           "things": []
         },
         {
+          "id": "home",
           "name": "Dashboard 2",
           "icon": "home",
           "things": []
         },
         {
+          "id": "page-3",
           "name": "Again",
+          "icon": null,
+          "things": []
+        }
+      ]
+    },
+    {
+      "name": "a dashboard without an id is called by its place, and two with one id are told apart",
+      "installed": [],
+      "own": {
+        "pages": [
+          {
+            "items": []
+          },
+          {
+            "id": "home",
+            "items": []
+          },
+          {
+            "id": "home",
+            "name": "Again",
+            "items": []
+          },
+          {
+            "id": "  ",
+            "items": []
+          }
+        ]
+      },
+      "expected": [
+        {
+          "id": "page-1",
+          "name": "Home",
+          "icon": null,
+          "things": []
+        },
+        {
+          "id": "home",
+          "name": "Dashboard 2",
           "icon": "home",
+          "things": []
+        },
+        {
+          "id": "page-3",
+          "name": "Again",
+          "icon": null,
+          "things": []
+        },
+        {
+          "id": "page-4",
+          "name": "Dashboard 4",
+          "icon": null,
           "things": []
         }
       ]
@@ -770,6 +836,7 @@
       "installed": ["b", "a"],
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -804,6 +871,7 @@
       },
       "expected": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": []
@@ -908,6 +976,7 @@
       ],
       "dashboards": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -1024,6 +1093,7 @@
       ],
       "dashboards": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -1106,6 +1176,7 @@
       ],
       "dashboards": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -1205,6 +1276,7 @@
       ],
       "dashboards": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [
@@ -1282,6 +1354,7 @@
       ],
       "dashboards": [
         {
+          "id": "home",
           "name": "Home",
           "icon": "home",
           "things": [

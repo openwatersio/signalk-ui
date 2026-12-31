@@ -109,8 +109,8 @@ fun HomePage(
                 }
                 // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
                 home.isLoading || home.home?.isArranged == false && data?.isLoading == true -> Loading(Modifier.padding(inside))
-                items.isEmpty() && shown != null -> Unit
-                items.isEmpty() -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
+                // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
+                items.isEmpty() && shown == null -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
                 else Message("Nothing on Home", "Every app is still a search away.", Modifier.padding(inside)) { Button(find) { Text(FIND_AN_APP) } }
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {
                     val direction = LocalLayoutDirection.current

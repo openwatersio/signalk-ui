@@ -46,7 +46,7 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
         // What the web saved, where the case is about saving.
         val own = case["saved"]?.let { JsonObject(mapOf("pages" to it)) } ?: case["own"]
         val shown = Home.of(installed, own, case["boat"]).dashboards(null).map { dashboard ->
-            Triple(dashboard.name, dashboard.icon, dashboard.items.map {
+            listOf(dashboard.id, dashboard.name, dashboard.icon, dashboard.items.map {
                 when (it) {
                     is Home.Item.App -> mapOf("app" to it.id)
                     is Home.Item.Tile -> mapOf("widget" to it.id, "size" to it.size.run { "${columns}x$rows" })
@@ -54,7 +54,7 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
             })
         }
         val expected = (case["dashboards"] ?: case["expected"]).array.map { each ->
-            Triple(each["name"].string, each["icon"].string, each["things"].array.map { thing -> thing.fields.mapValues { it.value.string } })
+            listOf(each["id"].string, each["name"].string, each["icon"].string, each["things"].array.map { thing -> thing.fields.mapValues { it.value.string } })
         }
         assertEquals(name, expected, shown)
     }

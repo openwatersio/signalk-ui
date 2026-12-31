@@ -4,12 +4,11 @@ import SwiftUI
 
 /// A place in the main menu: one of the dashboards, or one of the places after them.
 enum Place: Hashable, RawRepresentable, Identifiable {
-    /// A dashboard, by its id.
+    /// The first dashboard, whichever it is: someone can move another above the one they began with.
+    case home
+    /// Another dashboard, by its id.
     case dashboard(String)
     case data, notifications, settings
-
-    /// The dashboard everybody starts with.
-    static let home = Place.dashboard("home")
 
     init?(rawValue: String) {
         switch rawValue {
@@ -23,6 +22,7 @@ enum Place: Hashable, RawRepresentable, Identifiable {
 
     var rawValue: String {
         switch self {
+        case .home: "home"
         case .dashboard(let id): "dashboard \(id)"
         case .data: "data"
         case .notifications: "notifications"
@@ -38,6 +38,8 @@ struct MenuPlace: Identifiable {
     let place: Place
     let title: String
     let icon: Icon
+    /// The dashboard's id, where the place is one.
+    var dashboard: String?
 
     var id: String { place.id }
 
@@ -64,8 +66,9 @@ struct MenuPlace: Identifiable {
         self.icon = icon
     }
 
-    init(_ dashboard: Dashboard) {
-        self.init(place: .dashboard(dashboard.id), title: dashboard.name, icon: Self.icon(of: dashboard))
+    init(_ dashboard: Dashboard, isFirst: Bool) {
+        self.init(place: isFirst ? .home : .dashboard(dashboard.id), title: dashboard.name, icon: Self.icon(of: dashboard))
+        self.dashboard = dashboard.id
     }
 
     /// The system's symbol for each icon a dashboard can have on the web, by meaning. It has no anchor.
@@ -93,8 +96,8 @@ struct MenuPlace: Identifiable {
 
     /// The menu in order: the dashboards, then Data, Notifications and Settings. Until Home is known there is one dashboard.
     static func all(_ home: Home?) -> [MenuPlace] {
-        let dashboards = home?.dashboards(nil).map(MenuPlace.init) ?? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]
-        return dashboards + [data, notifications, settings]
+        let dashboards = home?.dashboards(nil).enumerated().map { MenuPlace($1, isFirst: $0 == 0) }
+        return (dashboards ?? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]) + [data, notifications, settings]
     }
 
     /// The order the tabs are in on a phone, whose bar shows the first four of more than five and keeps the rest behind More.
@@ -164,7 +167,6 @@ struct MainView: View {
                 }
                 .environment(\.joining, joining)
                 .environment(\.openApps, $openApps)
-                .environment(\.place, $place)
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) { self.joining = nil }
                 .onChange(of: servers.timesTouched) { self.joining = nil }
@@ -175,17 +177,20 @@ struct MainView: View {
 
     private func menu(_ session: Session) -> some View {
         let places = MenuPlace.all(session.home.value)
-        // A dashboard that is gone, or another boat's, opens the first one.
+        // A dashboard that is gone, another boat's, or the first one now, opens the first one.
         let shown = Binding {
-            places.contains { $0.place == place } ? place : places[0].place
+            places.contains { $0.place == place } ? place : .home
         } set: {
             place = $0
         }
+        // A large phone on its side is as wide as a tablet, and still has the bar of a phone.
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone || sizeClass == .compact
         return TabView(selection: shown) {
-            ForEach(sizeClass == .compact ? MenuPlace.onPhone(places) : places) { each in
+            ForEach(isPhone ? MenuPlace.onPhone(places) : places) { each in
                 Tab(value: each.place) {
                     switch each.place {
-                    case .dashboard(let id): HomeView(dashboard: id, isFirst: each.place == places[0].place).id("\(session.id) \(id)")
+                    case .home, .dashboard:
+                        HomeView(dashboard: each.dashboard, isFirst: each.place == .home).id("\(session.id) \(each.dashboard ?? "")")
                     case .data: DataView().id(session.id)
                     case .notifications: NotificationsView().id(session.id)
                     case .settings: SettingsView()
@@ -198,6 +203,7 @@ struct MainView: View {
         }
         .background(OneBarUnderMore())
         .environment(\.places, places)
+        .environment(\.place, shown)
         .tabViewStyle(.sidebarAdaptable)
         // The badge counts it on every page. The boat's own connection says when to begin again.
         .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {

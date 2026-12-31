@@ -132,6 +132,9 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         place = Place.HOME
     }
 
+    /** Forgets a dashboard that is gone, or is the first now, so Back doesn't lead from the first to the first. */
+    fun leaveDashboard() = stacks.getValue(Place.HOME).removeAll { it is Screen.Dashboard }.let { }
+
     /** Leaves any web app, wherever someone is now. */
     fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it.isWeb } }
 
@@ -192,7 +195,10 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
             restore = { kept ->
                 // What a release with other places kept can be handed to this one, which then starts at Home.
                 if (kept.drop(2).mapTo(mutableSetOf()) { it.substringBefore(' ') } != Place.entries.mapTo(mutableSetOf()) { it.name }) return@listSaver null
-                val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
+                // So can a page this release doesn't have.
+                val screens = runCatching {
+                    kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
+                }.getOrNull() ?: return@listSaver null
                 Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
                     .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },

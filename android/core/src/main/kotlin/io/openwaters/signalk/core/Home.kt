@@ -173,19 +173,13 @@ class Home private constructor(
                     }
                 }.distinctBy { it.id }
                 val name = text(page["name"]) ?: if (index == 0) FIRST_NAME else "Dashboard ${index + 1}"
-                // The one everybody starts with has a house until it is given another, wherever it is moved. It has no id
-                // before it is first changed.
-                val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS }
-                    ?: FIRST.takeIf { page["id"].string == FIRST || (index == 0 && isUnset(page["id"])) }
+                // The one everybody starts with has a house until it is given another, wherever it is moved.
+                val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS } ?: FIRST.takeIf { ids[index] == FIRST }
                 Dashboard(ids[index], name, icon, shown)
             })
         }
 
         private fun text(value: JsonElement?) = value.string?.trim()?.ifEmpty { null }
-
-        /** Whether the web would take a saved value for none. */
-        private fun isUnset(value: JsonElement?) =
-            value == null || value is JsonNull || value.string == "" || value.number == 0.0 || value.bool == false
 
         /**
          * What tells each dashboard apart, in order. One saved without an id, or with one another already has, is called by
