@@ -208,6 +208,8 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var start: URL?
     /// Whether the view has a page of its own to load again. Until then `reload()` does nothing there.
     @ObservationIgnored private var hasArrived = false
+    /// Whether the view waits for its first page, which needs its sign-in first.
+    @ObservationIgnored private var isBlank = false
     /// Who the page was opened as. It holds what that person could see, so it never outlasts them.
     @ObservationIgnored private var token: String?
     /// The page has to be asked for again once the boat is there. It was without its sign-in and may have connected again as
@@ -269,6 +271,11 @@ final class WebAppPage: NSObject {
         if session.isConfirmed, session.link == nil { return }
         let asked = session.token
         let store = WKWebsiteDataStore(forIdentifier: session.id)
+        // WebKit gives its cookies and its network hardly any time while none of its views is on the screen. On a busy device
+        // the cookies then took most of a minute.
+        if view == nil, !isTab { showBlank(store, app: app) }
+        // What went wrong before is in its place.
+        if isBlank, failure != nil, session.link != nil { startWaiting() }
         let signIns = await store.httpCookieStore.allCookies().filter { $0.name == Self.cookie }
         // Another page of the app can be using the right one, and would be nobody in between.
         let address = session.link.flatMap { URL(string: $0.address) }
@@ -294,11 +301,11 @@ final class WebAppPage: NSObject {
         // The page that opened it starts again for someone else or at another address, and a tab of its goes.
         if isTab, view == nil || hasMoved || token != session.token { return close() }
         self.link = link
-        if view != nil, token != session.token { close() }
+        if view != nil, !isBlank, token != session.token { close() }
         token = session.token
         WebAppFiles.of(session.id).belong(to: token)
         defer { isDue = false }
-        if view != nil, !hasMoved {
+        if view != nil, !isBlank, !hasMoved {
             // A form that failed says so until someone has read it.
             // What isn't saved stays, and saving it has the sign-in again.
             if isDue || failure != nil, hasArrived || !isForForm, !isUnsaved { reload() }
@@ -306,24 +313,31 @@ final class WebAppPage: NSObject {
             else if isUnsaved { isLoading = false }
             return
         }
-        if view == nil {
-            let configuration = WKWebViewConfiguration()
-            configuration.websiteDataStore = store
-            configuration.allowsInlineMediaPlayback = true
-            configuration.preferences.isElementFullscreenEnabled = canFill
-            if app.isWebUI {
-                configuration.userContentController.addUserScript(
-                    WKUserScript(source: Self.webUIScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-                configuration.userContentController.add(Unsaved(self), name: "unsaved")
-            }
-            show(WKWebView(frame: .zero, configuration: configuration))
-        }
+        if view == nil { showBlank(store, app: app) }
+        isBlank = false
         server = session.id
         Self.all.add(self)
         start = url
         hasArrived = false
         isForForm = false
         reload()
+        // The view came on the screen before it was known whose it is, which is when a file that waits looks for one.
+        WebAppFiles.of(session.id).look()
+    }
+
+    /// A view with nothing in it, for the page that follows once its sign-in is there.
+    private func showBlank(_ store: WKWebsiteDataStore, app: WebApp) {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = store
+        configuration.allowsInlineMediaPlayback = true
+        configuration.preferences.isElementFullscreenEnabled = canFill
+        if app.isWebUI {
+            configuration.userContentController.addUserScript(
+                WKUserScript(source: Self.webUIScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            configuration.userContentController.add(Unsaved(self), name: "unsaved")
+        }
+        isBlank = true
+        show(WKWebView(frame: .zero, configuration: configuration))
     }
 
     private func show(_ view: WKWebView) {
@@ -412,6 +426,7 @@ final class WebAppPage: NSObject {
         clear()
         for _ in 0..<2 { view?.removeFromSuperview() }
         view = nil
+        isBlank = false
         isUnsaved = false
         wait()
         leave()
@@ -439,6 +454,7 @@ final class WebAppPage: NSObject {
     func reload() {
         if isForForm, isTab { return leave() }
         startWaiting()
+        if isBlank { return }
         if hasArrived, !isForForm {
             view?.reload()
             return
