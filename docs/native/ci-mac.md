@@ -1,6 +1,6 @@
 # Running iOS jobs on our own Mac
 
-GitHub often has no Mac free, and the alarm tests fail on the ones it has, so iOS jobs go to a Mac of ours. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs test what ours may not: pull requests from forks and bots, those that change [ios-app.yml](../../.github/workflows/ios-app.yml), and runs started by hand on another branch. They also take an upload that ours doesn't.
+GitHub often has no Mac free, and the ones it has are several times slower, so iOS jobs go to a Mac of ours. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs test what ours may not: pull requests from forks and bots, those that change [ios-app.yml](../../.github/workflows/ios-app.yml), and runs started by hand on another branch. They also take an upload that ours doesn't.
 
 [ci-mac.mjs](../../scripts/ci-mac/ci-mac.mjs) is the program that does it, and needs nothing but Node.js, [Tart](https://tart.run) and [Softnet](https://github.com/cirruslabs/softnet).
 
@@ -17,7 +17,7 @@ If our Mac runs low on memory during a test job, the program stops the job, and 
 
 If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
 
-The alarm tests fail on GitHub's Macs with "Alerts are not on". Why isn't known yet; the push service in the simulator there keeps reconnecting, which may be the reason. So a test run there can fail with nothing wrong in the app, which is why GitHub's Macs don't take over for ours. They can once those tests pass there.
+The simulator on GitHub's Macs can take 20 minutes to be ready for notifications while other work keeps the Mac busy. [start-simulator.sh](../../scripts/start-simulator.sh) starts it before the app's build and waits for that, or the alarm tests fail with "Alerts are not on".
 
 A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.
 

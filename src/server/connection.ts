@@ -3,6 +3,7 @@ import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-que
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
 import { applyDelta, asMeta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
+import { forget as forgetSeen } from '@/data/seen'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
 import { timeOf } from '@/notifications/ladder'
 import {
@@ -284,6 +285,7 @@ class Connection {
     this.unfollow()
     // What the last person could see isn't for the next one.
     for (const feed of this.feeds.values()) feed.reset()
+    forgetSeen()
     this.listed = new Map()
     this.vessels.reset(undefined)
     this.conditions = undefined

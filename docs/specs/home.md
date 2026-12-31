@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, templates and ten kinds of widget are built. [Templates](#templates) says how they differ from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, templates and eleven kinds of widget are built. [Templates](#templates) says how they differ from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -141,7 +141,7 @@ The choice is kept with the layout, in the same places and for the same people a
 
 The photos are from [Pexels](https://www.pexels.com), chosen by hand and tagged with the scene each shows. Its license doesn't allow handing the files on, so the package holds only the list, in [plugin/backgrounds.json](../../plugin/backgrounds.json). The boat fetches a photo from Pexels the first time a device asks for it, and keeps it in the plugin's data folder, so every device on board gets it from the boat from then on. When the boat can't reach Pexels for a photo, it is taken to be offline for an hour: the UI chooses among the photos already kept, and shows none when there are none. A photo Pexels no longer has is left out, and the next best shows.
 
-Each photo is credited to its photographer, with a link to its page on Pexels. The credit, and the button beside it, are at the bottom of a dashboard. A dashboard with an app shown in place has neither, on any screen, since the app usually covers most of the photo. The same photo is behind the other dashboards, which do credit it. Pages that aren't dashboards don't credit it.
+Each photo is credited to its photographer, with a link to its page on Pexels. The credit, and the button beside it, are at the bottom of a dashboard, which keeps their room free while a photo is on its way. A dashboard with an app shown in place has neither, on any screen, since the app usually covers most of the photo. The same photo is behind the other dashboards, which do credit it. Pages that aren't dashboards don't credit it.
 
 [scripts/backgrounds.mjs](../../scripts/backgrounds.mjs) builds the list. `gather` searches Pexels, which needs `PEXELS_API_KEY`, and lays the candidates out in sheets to review. `build` turns the chosen photos and their tags into the list.
 
