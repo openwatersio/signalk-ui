@@ -743,7 +743,7 @@ final class AppTests: XCTestCase {
             go(to: "Settings")
             openBoat()
             see(app.buttons["Source priority"]).tap()
-            see(app.switches["Use this order"].firstMatch)
+            see(app.switches["Enabled"].firstMatch)
         }
 
         launch()
@@ -802,7 +802,7 @@ final class AppTests: XCTestCase {
         }
 
         // Leaving with a change asks first.
-        see(app.switches["Use this order"].firstMatch).switches.firstMatch.tap()
+        see(app.switches["Enabled"].firstMatch).switches.firstMatch.tap()
         cancel.tap()
         see(app.staticTexts["Leave without saving?"])
         picture("5 Leaving with a change", after: 1)

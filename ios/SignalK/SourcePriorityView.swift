@@ -108,7 +108,7 @@ private struct SourcePriorityForm: View {
             }
             ForEach($groups) { $group in
                 Section(group.title) {
-                    Toggle("Use this order", isOn: Binding { !group.isInactive } set: { group.isInactive = !$0 })
+                    Toggle("Enabled", isOn: Binding { !group.isInactive } set: { group.isInactive = !$0 })
                     ForEach(Array(group.sources.enumerated()), id: \.element) { place, source in
                         SourceRow(place: place + 1, source: source, name: order.names[source]).opacity(group.isInactive ? 0.6 : 1)
                     }

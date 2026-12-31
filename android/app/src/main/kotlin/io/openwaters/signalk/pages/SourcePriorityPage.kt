@@ -259,7 +259,7 @@ private fun Group(names: Map<String, String>, now: () -> SourceGroup, onChange: 
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         Heading(group.title)
         val count = group.sources.size + 1
-        SwitchRow("Use this order", !group.isInactive, 0, count) { change(latest().copy(isInactive = !it)) }
+        SwitchRow("Enabled", !group.isInactive, 0, count) { change(latest().copy(isInactive = !it)) }
         group.sources.forEachIndexed { index, source ->
             key(source) {
                 val moves = listOfNotNull(

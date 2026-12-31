@@ -154,7 +154,7 @@ class SourcePriorityPageTest {
 
     @Test fun setsAnOrderAside() {
         show(listOf(depth))
-        compose.onNode(hasText("Use this order") and isToggleable()).assertIsOn().performClick().assertIsOff()
+        compose.onNode(hasText("Enabled") and isToggleable()).assertIsOn().performClick().assertIsOff()
         save()
         assertEquals(listOf(priorities("""{"id":"sounders","sources":["n2k.d","n2k.e"],"inactive":true}""")), sent)
     }
@@ -182,7 +182,7 @@ class SourcePriorityPageTest {
         show()
         act("n2k.a", "Move down")
         act("n2k.a", "Move up")
-        compose.onNode(hasText("Use this order") and isToggleable()).performClick().performClick()
+        compose.onNode(hasText("Enabled") and isToggleable()).performClick().performClick()
         compose.onNodeWithContentDescription("Close").performClick()
         assertEquals(1, backs)
     }
