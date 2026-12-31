@@ -125,6 +125,7 @@ class AnsweringTest {
             path == "/skServer/plugins" && plugins != null -> json(plugins!!)
             path == "/skServer/webapps" -> json("[]", webapps)
             path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json(home)
+            path == "/signalk/v1/applicationData/global/signalk-ui/1.0.0" -> json("{}")
             path == "/ui/" && hasWebUI -> json("<!doctype html>")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
             path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {

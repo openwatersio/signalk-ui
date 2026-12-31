@@ -210,6 +210,8 @@ data class HomeState(
     val serverVersion: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** Whether what the boat arranged for everyone couldn't be read, so [home] may lack dashboards that are still there. */
+    val isPartial: Boolean = false,
 ) {
     val installed get() = home?.installed.orEmpty()
 }
@@ -891,13 +893,14 @@ class Session(
                 val webapps = async { http.ask("/skServer/webapps") }
                 // The server keeps none with security off, and only someone who may write has one of their own.
                 val isSecure = login["authenticationRequired"].bool == true
+                var isPartial = false
                 val boat = async {
                     // Without it, there is still every app to open.
-                    try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { null }
+                    try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { isPartial = true; null }
                 }
                 val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
                 val home = Home.of(BoatApp.from(webapps.await()), own.await(), boat.await())
-                _home.update { it.copy(home = home, isLoading = false, error = null) }
+                _home.update { it.copy(home = home, isLoading = false, error = null, isPartial = isPartial) }
             }
         } catch (error: IOException) {
             _home.update { it.copy(isLoading = false, error = wordsFor(error)) }

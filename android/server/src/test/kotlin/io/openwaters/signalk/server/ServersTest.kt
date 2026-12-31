@@ -792,6 +792,11 @@ class ServersTest {
         val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
         assertNull(home.error)
         assertEquals(listOf("dock", "kip"), home.home!!.items(null).map { it.id })
+        // Its dashboards may still be there, and the next read says.
+        assertEquals(true, home.isPartial)
+        boat.instead.clear()
+        session.reloadHome()
+        assertEquals(false, session.home.value.isPartial)
     }
 
     @Test fun opensSettingsWithoutHome() = runBlocking<Unit> {

@@ -199,7 +199,7 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
                 val screens = runCatching {
                     kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
                 }.getOrNull() ?: return@listSaver null
-                Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
+                Navigator(Place.entries.find { it.name == kept.first() } ?: return@listSaver null, screens, kept[1].substringBefore(' ').ifEmpty { null })
                     .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },
         )

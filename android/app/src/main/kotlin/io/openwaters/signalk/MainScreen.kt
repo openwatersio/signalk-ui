@@ -135,7 +135,7 @@ fun MainScreen(
     LaunchedEffect(navigator.current) { leaving.forget() }
     val isRail = menu in RAILS
     val home by open.home.collectAsStateWithLifecycle()
-    val places = placesOf(home.home, navigator) { go -> leaving.leave(go) }
+    val places = placesOf(home.home, isWhole = !home.isPartial, navigator) { go -> leaving.leave(go) }
     val placesNow by rememberUpdatedState(places)
     // On a phone the bar has room for five, and More has the rest.
     val inBar = MainMenu.countInBar(places.before.size).takeIf { !isRail } ?: places.before.size
@@ -208,13 +208,13 @@ private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, val n
 
 /** Until Home is known there is one dashboard. */
 @Composable
-private fun placesOf(home: Home?, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
+private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
     val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
     val shown = dashboards.find { it.id == navigator.dashboard } ?: dashboards.first()
-    // Once the boat's dashboards are known. Until then the one that was open may only be on its way.
-    LaunchedEffect(home, navigator.dashboard) {
-        if (home != null && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
+    // Once all the boat's dashboards are known. Until then the one that was open may only be on its way.
+    LaunchedEffect(home, isWhole, navigator.dashboard) {
+        if (home != null && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
     }
     fun place(to: Place) = MenuPlace(to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
     return MenuPlaces(
