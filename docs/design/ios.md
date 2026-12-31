@@ -27,7 +27,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - Five tabs fit on an iPhone. With more places than that, the fifth is the system's own More, which lists the rest. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars) **Ours:** the tabs are the dashboards, then Data, Notifications and Settings, as [the main menu](../specs/navigation.md) says. With more than five, Notifications is the fourth, so it never goes into More.
 - On iPad the tab bar can turn into a sidebar, and the person chooses with the system's own button. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#iPadOS)
 - **Ours:** Swiping never moves between tabs, and a dashboard is a tab.
-- The system's back button always shows, and swiping back always works. A page that can't be left by swiping should have been a sheet. [HIG](https://developer.apple.com/design/human-interface-guidelines/gestures#Custom-gestures)
+- The system's back button always shows, and swiping back always works. A page that can't be left by swiping should have been a sheet. [HIG](https://developer.apple.com/design/human-interface-guidelines/gestures#Custom-gestures) **Ours:** a place opened from the system's More page is the one exception. The system puts a second bar above the place's own there, with Back to the list, so only the list keeps that bar, and the More tab leads back to it.
 - A badge on a tab means something needs attention. **Ours:** Notifications has the count of what is waiting on its tab. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
 
 ## Bars and titles

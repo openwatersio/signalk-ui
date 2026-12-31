@@ -122,6 +122,8 @@ public final class Session: Identifiable {
     @ObservationIgnored private var boatAhead = 0.0
     /// What has been asked about on this connection, with the time each limit was passed.
     @ObservationIgnored private var asked: [String: String] = [:]
+    /// What the boat arranged for everyone when it was last read.
+    @ObservationIgnored private var boatHome: JSON?
     @ObservationIgnored private var readers = 0
     @ObservationIgnored private var isFollowing = false
     @ObservationIgnored private var redraw: Task<Void, Never>?
@@ -330,6 +332,7 @@ public final class Session: Identifiable {
         units = nil
         unitSamples = [:]
         home = .waiting
+        boatHome = nil
         hasWebUI = nil
         serverVersion = nil
         forgetHousekeeping()
@@ -825,9 +828,12 @@ public final class Session: Identifiable {
             // The server keeps an arrangement only with security on, and one for each person who may change things.
             async let own = access.isSignedIn && access.canWrite ? link.json(Self.saved("user")) : .null
             async let boat = access.isOpen ? .null : link.json(Self.saved("global"))
-            let found = Home(installed: WebApp.all(try await webapps), own: try await own["home"], boat: (try? await boat)?["home"])
+            // Without the boat's, the last one read keeps showing, and before any there is still every app to open.
+            let read = try? await boat
+            let found = Home(installed: WebApp.all(try await webapps), own: try await own["home"], boat: read.map { $0["home"] } ?? boatHome)
             // Someone may have signed out meanwhile, and what the last person could see isn't for the next one.
             if Task.isCancelled || self.link !== link { return }
+            if let read { boatHome = read["home"] }
             home = .loaded(found)
         } catch is CancellationError {
         } catch {
