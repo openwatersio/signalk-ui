@@ -220,7 +220,9 @@ function Source({ source, name, place, isLast, isDimmed, onMove }: SourceProps) 
       media={<span className="w-6 text-center font-semibold text-muted-foreground tabular-nums">{place}</span>}
       title={name ?? source}
       line={name ? source : undefined}
-      end={<MoveHandle name={source} index={place - 1} isLast={isLast} grip={grip} onMove={onMove} />}
+      end={
+        <MoveHandle name={source} index={place - 1} canUp={place > 1} canDown={!isLast} grip={grip} onMove={onMove} />
+      }
     />
   )
 }

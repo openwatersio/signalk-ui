@@ -688,6 +688,22 @@ it('moves an item of a list with the arrow keys, and keeps the focus on its hand
   expect(onSave).toHaveBeenCalledWith({ hosts: ['a', 'c', 'b'] })
 })
 
+it('doesn’t move an item into the fixed part of a list', async () => {
+  const { user } = show(
+    {
+      type: 'object',
+      properties: { hosts: { type: 'array', items: [{ type: 'string' }], additionalItems: { type: 'string' } } }
+    },
+    { hosts: ['x', 'a', 'b'] }
+  )
+  const hosts = () => screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)
+  screen.getByRole('button', { name: 'Move Item 2' }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(hosts()).toEqual(['x', 'a', 'b'])
+  await user.keyboard('{Enter}')
+  expect((await screen.findByRole('menuitem', { name: 'Move up' })).getAttribute('aria-disabled')).toBe('true')
+})
+
 it('has no handle on a list of one, or on one that can’t be put in order', () => {
   show(
     {

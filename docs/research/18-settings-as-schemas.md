@@ -71,7 +71,7 @@ The form library this UI uses has an option for this. In `uiSchema`, [`orderable
 { "sources": { "ui:options": { "orderable": true } } }
 ```
 
-- **Plugins' forms get it too.** They use the same option, and the web draws up and down buttons for it ([templates.tsx](../../src/settings/templates.tsx)). A drag handle there reaches every plugin with a list.
+- **Plugins' forms get it too.** They use the same option, and the web draws a drag handle for it ([templates.tsx](../../src/settings/templates.tsx)), which reaches every plugin with a list.
 - **A list whose order means nothing says `false`.** GPS antennas is one.
 - **The native forms read the same option.** Since it is on by default, a list without it has a handle.
 - **Dragging can't be the only way.** Someone using a keyboard or a screen reader needs another way to move an item.

@@ -1,4 +1,13 @@
-import { createContext, use, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode
+} from 'react'
 import {
   getInputProps,
   getUiOptions,
@@ -273,11 +282,30 @@ function ArrayFieldTemplate({
   fieldPathId
 }: ArrayFieldTemplateProps) {
   const [justAdded, setJustAdded] = useState(false)
-  // RJSF gives a template only steps of one place. Each of its items carries what moves one any number of places.
-  const reorder = (items[0] as ReactElement<{ handleReorderItems?: Reorder }> | undefined)?.props.handleReorderItems
+  const ids = items.map((item) => String(item.key))
+  // RJSF gives a template only steps of one place. Each of its items carries what makes one.
+  const step = (items[0] as ReactElement<{ handleReorderItems?: Reorder }> | undefined)?.props.handleReorderItems
+  /** The item that was dropped, and the place it still has to reach. */
+  const droppedRef = useRef<{ id: string; to: number }>(undefined)
+  // One place at a time, each after RJSF has drawn the last: it moves an item's errors right only over one place.
+  const order = ids.join()
+  const stepOn = () => {
+    const dropped = droppedRef.current
+    const at = dropped ? ids.indexOf(dropped.id) : -1
+    if (!dropped || !step || at < 0 || at === dropped.to) droppedRef.current = undefined
+    else step(undefined, at, at + Math.sign(dropped.to - at))
+  }
+  const stepOnEvent = useEffectEvent(stepOn)
+  useEffect(() => stepOnEvent(), [order])
   const content = (
     <ListContext value={{ values: (formData as unknown[] | undefined) ?? [], justAdded }}>
-      <SortableList ids={items.map((item) => String(item.key))} onMove={(from, to) => reorder?.(undefined, from, to)}>
+      <SortableList
+        ids={ids}
+        onMove={(from, to) => {
+          droppedRef.current = { id: ids[from]!, to }
+          stepOn()
+        }}
+      >
         {items}
       </SortableList>
       {canAdd && (
@@ -301,7 +329,6 @@ function ArrayFieldItemTemplate({
   children,
   index,
   itemKey,
-  totalItems,
   schema,
   uiSchema,
   buttonsProps: b,
@@ -318,7 +345,8 @@ function ArrayFieldItemTemplate({
     <MoveHandle
       name={name}
       index={index}
-      isLast={index === totalItems - 1}
+      canUp={b.hasMoveUp}
+      canDown={b.hasMoveDown}
       disabled={isOff}
       grip={grip}
       // Without the press, which RJSF would take the focus from.

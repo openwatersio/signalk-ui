@@ -253,13 +253,13 @@ test('drags the items of a list in a plugin’s settings into order', async ({ p
           ports: {
             type: 'array',
             title: 'Ports',
-            items: { type: 'object', properties: { name: { type: 'string', title: 'Name' } } }
+            items: { type: 'object', required: ['name'], properties: { name: { type: 'string', title: 'Name' } } }
           }
         }
       },
       data: {
         enabled: true,
-        configuration: { hosts: ['a', 'b', 'c'], ports: [{ name: 'Bow' }, { name: 'Stern' }, { name: 'Mast' }] }
+        configuration: { hosts: ['a', 'b', 'c'], ports: [{ name: 'Bow' }, {}, { name: 'Mast' }] }
       }
     }
     const others = plugins.filter((each: { packageName: string }) => each.packageName !== kip.packageName)
@@ -291,8 +291,14 @@ test('drags the items of a list in a plugin’s settings into order', async ({ p
   for (const [i, host] of ['c', 'a', 'b'].entries()) await expect(hosts.nth(i)).toHaveValue(host)
   // Letting go of it doesn't open its menu.
   await expect(page.getByRole('menu')).toHaveCount(0)
+  // What Save found wrong stays with its item when another is dragged two places past it.
+  await page.getByRole('button', { name: 'Save' }).click()
+  const problem = page.locator('form [role=alert]')
+  await expect(problem).toHaveId('root_ports_1_name-error')
   // An item that opens is dragged closed, by the handle beside it.
   await drag('Mast', 'Bow')
+  await expect(problem).toHaveId('root_ports_2_name-error')
+  await page.getByLabel('Name').fill('Stern')
   await expect(page.getByRole('button', { name: /^(Bow|Stern|Mast)$/ })).toHaveText([/Mast/, /Bow/, /Stern/])
   await expect(page.getByRole('menu')).toHaveCount(0)
   await handle('Stern').click()

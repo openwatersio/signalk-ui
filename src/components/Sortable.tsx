@@ -55,14 +55,15 @@ interface MoveHandleProps {
   name: string
   /** Where the row is, from 0. */
   index: number
-  isLast: boolean
+  canUp: boolean
+  canDown: boolean
   disabled?: boolean
   grip: ReturnType<typeof useSortableRow>['grip']
   onMove: (by: -1 | 1) => void
 }
 
 /** Drags its row, and opens a menu for those who can't drag. The up and down arrow keys move the row too. */
-export function MoveHandle({ name, index, isLast, disabled, grip, onMove }: MoveHandleProps) {
+export function MoveHandle({ name, index, canUp, canDown, disabled, grip, onMove }: MoveHandleProps) {
   const [isOpen, setIsOpen] = useState(false)
   const handleRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -73,8 +74,8 @@ export function MoveHandle({ name, index, isLast, disabled, grip, onMove }: Move
     movedByKeyRef.current = false
   }, [index])
   const keys: Record<string, -1 | 1 | undefined> = {
-    ArrowUp: index === 0 ? undefined : -1,
-    ArrowDown: isLast ? undefined : 1
+    ArrowUp: canUp ? -1 : undefined,
+    ArrowDown: canDown ? 1 : undefined
   }
   return (
     <>
@@ -115,10 +116,10 @@ export function MoveHandle({ name, index, isLast, disabled, grip, onMove }: Move
           finalFocus={() => !isFocusTaken(menuRef.current) && handleRef.current}
           aria-label={`Move ${name}`}
         >
-          <DropdownMenuItem disabled={index === 0} onClick={() => onMove(-1)}>
+          <DropdownMenuItem disabled={!canUp} onClick={() => onMove(-1)}>
             <ArrowUp /> Move up
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={isLast} onClick={() => onMove(1)}>
+          <DropdownMenuItem disabled={!canDown} onClick={() => onMove(1)}>
             <ArrowDown /> Move down
           </DropdownMenuItem>
         </DropdownMenuContent>
