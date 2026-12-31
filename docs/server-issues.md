@@ -57,6 +57,15 @@ These would help other clients the most:
 - **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
 - **Status:** not reported upstream.
 
+## Source priorities can only be saved whole
+
+- **Where:** `src/serverroutes.ts`, `PUT /skServer/priorities`. It replaces every group, every value's own order and the defaults with what it is sent, and doesn't check what the sender last read.
+- **What happens:** changing one group's order or the delay means sending all of it. A client that sends an older copy undoes whatever another admin saved since, such as a value's own order set in the standard admin UI. `GET /skServer/reconciledGroups` also lists a saved group with the sources that turned up since it was saved, so a client that sends back what it shows puts those in the saved order.
+- **Evidence:** read in the 2.38.2 server's `dist/serverroutes.js` and `dist/deltacache.js`.
+- **In this UI:** the native apps read the priorities again right before they save, change only the groups someone edited, and send every other saved group back as it was saved. A change that lands between that read and the save is still lost, and so is someone else's change to a group that was also edited here, whenever it was made.
+- **What would need to change:** a save that is refused when the priorities have changed since they were read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.

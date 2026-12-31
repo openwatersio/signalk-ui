@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,11 +97,12 @@ internal class Removal(val label: String, val title: String, val text: String, v
  * @param action the words on the button that sends it.
  * @param failure what comes before the reason when it wasn't sent.
  * @param isValid is asked when someone sends it, and shows what is wrong under the fields.
+ * @param otherProblem what went wrong with something on the page that isn't sent with the rest.
  */
 @Composable
 internal fun FormPage(
     title: String, action: String, failure: String, isChanged: Boolean, onBack: () -> Unit, onSend: suspend () -> Unit,
-    isValid: () -> Boolean = { true }, removal: Removal? = null, fields: @Composable ColumnScope.() -> Unit,
+    isValid: () -> Boolean = { true }, removal: Removal? = null, otherProblem: String? = null, fields: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -126,6 +128,10 @@ internal fun FormPage(
         }
     }
 
+    val problems = listOfNotNull(problem, otherProblem)
+    val scroll = rememberScrollState()
+    // They are at the top, which can be out of sight on a long form.
+    LaunchedEffect(problems) { if (problems.isNotEmpty()) scroll.animateScrollTo(0) }
     // What is on its way goes on without this page, so there is nothing to lose.
     val asks = isChanged && !isBusy
     BackHandler(asks) { isLeaving = true }
@@ -134,7 +140,7 @@ internal fun FormPage(
         if (removal != null) More(removal, enabled = !isBusy) { isRemoving = true }
     }) { modifier ->
         Column(
-            modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+            modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp)
                 .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH)
                 // What is being sent is what was in the fields, so they take nothing more until it has an answer.
                 .pointerInput(isBusy) {
@@ -143,7 +149,7 @@ internal fun FormPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Above the fields, where a keyboard doesn't cover it.
-            problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
+            for (one in problems) Text(one, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
             fields()
         }
     }
@@ -152,7 +158,7 @@ internal fun FormPage(
 }
 
 @Composable
-private fun Ask(title: String, text: String, yes: String, no: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+internal fun Ask(title: String, text: String, yes: String, no: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
     onDismissRequest = onClose,
     title = { Text(title) },
     text = { Text(text) },
