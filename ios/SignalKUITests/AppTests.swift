@@ -25,6 +25,18 @@ private struct Boat: Sendable {
         return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
     }
 
+    /// Has a device ask for access and its admin approve it, and gives the ID the server knows it by.
+    nonisolated(nonsending) func letIn(_ device: String) async throws -> String {
+        let id = UUID().uuidString.lowercased()
+        var request = URLRequest(url: URL(string: address + "/signalk/v1/access/requests")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["clientId": id, "description": device])
+        _ = try await URLSession.shared.data(for: request)
+        try await admin("PUT", "/skServer/security/access/requests/\(id)/approved", ["permissions": "readonly", "expiration": "NEVER"])
+        return id
+    }
+
     /// Requests for access that wait for an answer.
     nonisolated(nonsending) func requests(from device: String) async throws -> [String] {
         let answer = try await admin("GET", "/skServer/security/access/requests")
@@ -541,6 +553,170 @@ final class AppTests: XCTestCase {
         picture("4 Not saved", after: 1)
         goBack()
         see(says("Metric System"))
+    }
+
+    /// An admin adds, changes and removes a user, then renames and removes a device, with the web's words throughout.
+    @MainActor func testUsersAndDevices() async throws {
+        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[1] + "/ui/")!)
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { return }
+        let server = Boat(address: servers[1])
+        // Names of their own, so that a run which was cut short leaves nothing in the way of the next. Pictures have plain ones.
+        let end = isForPictures ? "" : " \(UUID().uuidString.prefix(4))"
+        let (name, device) = ("anna\(end)", "Galley tablet\(end)")
+        let id = try await server.letIn(device)
+        addTeardownBlock {
+            _ = try? await server.admin("DELETE", "/skServer/security/users/\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)")
+            _ = try? await server.admin("DELETE", "/skServer/security/devices/\(id)")
+        }
+        func users() async throws -> [String: String] {
+            let all = try await admin("GET", "/skServer/security/users") as? [[String: Any]] ?? []
+            return Dictionary(uniqueKeysWithValues: all.compactMap { user in (user["userId"] as? String).map { ($0, user["type"] as? String ?? "") } })
+        }
+        func devices() async throws -> [String: Any]? {
+            (try await admin("GET", "/skServer/security/devices") as? [[String: Any]])?.first { $0["clientId"] as? String == id }
+        }
+        // A row's words can be its own or belong to the button it is.
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func openSettings(_ page: String) {
+            go(to: "Settings")
+            openBoat()
+            see(app.buttons[page]).tap()
+        }
+        func type(_ words: String, in field: XCUIElement) {
+            see(field).tap()
+            field.typeText(words)
+        }
+        func choose(_ permission: String) {
+            see(labeled("Permission")).tap()
+            see(app.buttons[permission]).tap()
+        }
+
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        openSettings("Users")
+        see(labeled("admin (you)"))
+        picture("1 Users", after: 1)
+
+        // Someone new, whose name the web UI couldn't open. The page behind the sheet has a button of the same name.
+        let add = app.navigationBars["Add user"].buttons["Add user"]
+        let atFirst = try await users()
+        app.navigationBars["Users"].buttons["Add user"].tap()
+        type("new", in: app.textFields["Username"])
+        add.tap()
+        see(says("Use a name other than “new”, without slashes"))
+        see(says("Enter a password"))
+        picture("2 A new user with mistakes", after: 1)
+        let before = try await users()
+        XCTAssertEqual(before, atFirst, "Nothing is sent with a mistake in it")
+        let username = app.textFields["Username"]
+        username.tap()
+        username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + name)
+        type("first", in: app.secureTextFields["Password"])
+        XCTAssertFalse(says("Use a name other than").exists, "A mistake stays after it is fixed")
+        add.tap()
+        declineToSave()
+        see(labeled(name))
+        picture("3 Users with someone new", after: 1)
+        let added = try await users()
+        XCTAssertEqual(added[name], "readonly")
+
+        // The one who is signed in can't lose admin or be removed.
+        labeled("admin (you)").tap()
+        see(says("This is you. Sign in as another admin to change it."))
+        XCTAssertFalse(app.buttons["Remove user"].isEnabled)
+        picture("4 Yourself", after: 1)
+        app.navigationBars.buttons["Cancel"].tap()
+
+        // Leaving with a change asks first, however someone leaves.
+        see(labeled(name)).tap()
+        choose("Admin")
+        see(says("Can change everything, including settings and plugins"))
+        picture("5 A user", after: 1)
+        let bar = see(app.navigationBars[name]).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.1, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 500)))
+        see(app.buttons["Keep editing"])
+        picture("6 Leaving with a change", after: 1)
+        app.buttons["Keep editing"].tap()
+        app.navigationBars.buttons["Cancel"].tap()
+        see(app.buttons["Keep editing"]).tap()
+        app.navigationBars.buttons["Save"].tap()
+        see(labeled("\(name), Admin"))
+        let changed = try await users()
+        XCTAssertEqual(changed[name], "admin")
+
+        goBack()
+        see(app.buttons["Devices"]).tap()
+        see(labeled(device))
+        see(says("Read only · Never expires"))
+        picture("7 Devices", after: 1)
+        labeled(device).tap()
+        type(" 2", in: app.textFields["Name"])
+        choose("Read and write")
+        picture("8 A device", after: 1)
+        app.navigationBars.buttons["Save"].tap()
+        see(labeled("\(device) 2"))
+        let renamed = try await devices()
+        XCTAssertEqual(renamed?["description"] as? String, "\(device) 2")
+        XCTAssertEqual(renamed?["permissions"] as? String, "readwrite")
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            launch(["appearance": look], isFresh: false)
+            openSettings("Users")
+            see(labeled(name))
+            picture("Users, \(look)", after: 1)
+            labeled(name).tap()
+            see(app.buttons["Remove user"])
+            picture("A user, \(look)", after: 1)
+            app.navigationBars.buttons["Cancel"].tap()
+            see(app.navigationBars["Users"].buttons["Add user"]).tap()
+            see(app.textFields["Username"])
+            picture("A new user, \(look)", after: 1)
+            app.navigationBars.buttons["Cancel"].tap()
+            goBack()
+            see(app.buttons["Devices"]).tap()
+            see(labeled(device))
+            picture("Devices, \(look)", after: 1)
+            labeled(device).tap()
+            see(app.buttons["Remove device"])
+            picture("A device, \(look)", after: 1)
+            app.navigationBars.buttons["Cancel"].tap()
+        }
+        if isForPictures { launch(["appearance": "light"], isFresh: false) }
+        if isForPictures { openSettings("Devices") }
+
+        // Removing asks first.
+        see(labeled("\(device) 2")).tap()
+        see(app.buttons["Remove device"]).tap()
+        see(says("It loses access right away. To connect again, it has to request access."))
+        picture("9 Removing a device", after: 1)
+        app.buttons["Cancel"].firstMatch.tap()
+        let kept = try await devices()
+        XCTAssertNotNil(kept, "It was removed without a yes")
+        app.buttons["Remove device"].tap()
+        see(app.buttons["Remove"]).tap()
+        XCTAssertTrue(labeled("\(device) 2").waitForNonExistence(timeout: 15 * patience), "The device is still listed")
+        let left = try await devices()
+        XCTAssertNil(left)
+        if try await (admin("GET", "/skServer/security/devices") as? [Any])?.isEmpty == true {
+            see(says("No devices yet"))
+            picture("10 No devices", after: 1)
+        }
+
+        goBack()
+        see(app.buttons["Users"]).tap()
+        see(labeled(name)).tap()
+        see(app.buttons["Remove user"]).tap()
+        see(says("They won’t be able to sign in again."))
+        see(app.buttons["Remove"]).tap()
+        XCTAssertTrue(labeled(name).waitForNonExistence(timeout: 15 * patience), "They are still listed")
+        let after = try await users()
+        XCTAssertNil(after[name])
     }
 
     /// Asks a server as its admin, and the second one unless told otherwise.
