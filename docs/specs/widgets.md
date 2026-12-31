@@ -409,7 +409,7 @@ Widgets sit in the same grid as the apps, and are added, moved and removed the s
 - **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether it takes the color and mark of an alarm zone it is in, and decimal places. Anything left alone follows the value's own settings in Data.
 - **A level or gauge needs a range to draw against:** the value's own, 0 to 100% for a ratio, the usual one for a common value, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so.
 - **Names.** Left alone, a widget's name stays on one line. [A widget on a dashboard](#a-widget-on-a-dashboard) has the rule, under `label`.
-- **Sizes.** On a phone a widget is one cell, two wide, two tall or two by two, from the sizes its definition has. Larger screens have [a finer grid](home.md#the-grid), where a widget is any size.
+- **Sizes.** On a phone a widget is one cell, two wide, two tall or two by two, from the sizes its definition has. Larger screens have [a grid of their own](home.md#the-grid), where a widget is any number of cells.
 - **Touching one** opens its value in Data, except on a switch's own switch, which turns the thing on or off. While editing it opens a menu with Settings, the sizes on a phone, and the same moves an app has.
 
 ## Making one by hand
@@ -428,7 +428,7 @@ What is made is a definition in the format above. A battery built by hand is the
 {
   "type": "widget",
   "id": "9ff7ae6b",
-  "place": [16, 0, 8, 8],
+  "places": { "9x6": [6, 0, 3, 3] },
   "size": "2x2",
   "widget": "battery",
   "root": "electrical.batteries.house",
@@ -440,7 +440,7 @@ What is made is a definition in the format above. A battery built by hand is the
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique on the boat |
-| `place`, `size` | Where it is on the dashboard, and how large it is on a phone. See [what is saved](home.md#what-is-saved) |
+| `places`, `size` | Where it is on the dashboard, and how large it is on a phone. See [what is saved](home.md#what-is-saved) |
 | `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |

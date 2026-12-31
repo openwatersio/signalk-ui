@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore } from 'reac
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useSearchParams } from 'react-router'
 import type { Look } from '@/app/look'
+import { isInPhoneApp } from '@/app/phoneApp'
 import { useLook } from '@/app/theme'
 import { useNow } from '@/data/useBoatData'
 import type { Background } from './layout'
@@ -396,14 +397,27 @@ const TEN_MINUTES = 600_000
 const AXES = Object.keys(WEIGHTS) as (keyof Scene)[]
 const LIST = ['backgrounds', 'list']
 
+const useList = () => useQuery({ queryKey: LIST, queryFn: list, staleTime: Infinity })
 /** Every photo there is to choose from. */
-export const usePhotos = () => useQuery({ queryKey: LIST, queryFn: list, staleTime: Infinity }).data
+export const usePhotos = () => useList().data
 
 type Shown = Photo & { isChosen: boolean; src: string; dim: number }
 const ShownBackground = createContext<Shown | undefined>(undefined)
 /** Hands the photo behind the page to it, so a dashboard's credit names the photo the shell is showing. */
 export const BackgroundProvider = ShownBackground.Provider
 export const useShownBackground = () => useContext(ShownBackground)
+
+/**
+ * Whether there is likely to be a photo that can't be told yet, since the list of them hasn't come. A dashboard waits for the
+ * choice itself, and one that can't be read means no photo.
+ */
+export function useIsPhotoComing(): boolean {
+  const look = useLook()
+  const { own, boat, isBoatKnown } = useLayout().background
+  const { isPending } = useList()
+  const isWanted = (!!own || isBoatKnown) && (own ?? boat)?.kind !== 'none'
+  return isPending && isWanted && !isInPhoneApp() && look !== 'night'
+}
 
 /** The photo behind every page, or none in the Night look, where a picture would cost night vision. */
 export function useBackground(isShown: boolean): Shown | undefined {
