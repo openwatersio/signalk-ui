@@ -5,7 +5,7 @@ import SwiftUI
 import WebKit
 
 /// An app from the boat, with the whole screen but for a bar of ours. The web UI's own pages keep the main menu.
-private let trial = Logger(subsystem: "trial", category: "page")
+nonisolated private let trial = Logger(subsystem: "trial", category: "page")
 
 struct WebAppView: View {
     let app: WebApp
