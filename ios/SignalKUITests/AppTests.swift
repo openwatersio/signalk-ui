@@ -318,19 +318,22 @@ final class AppTests: XCTestCase {
             goBack()
             goBack()
             // What isn't saved yet isn't lost by going back.
-            see(app.buttons["Source priority"].firstMatch).tap()
-            let delay = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Delay (seconds)'")).firstMatch)
-            delay.tap()
-            delay.typeText("3")
+            // It is further down than fits, and a list only has the rows near what shows.
+            app.swipeUp()
+            see(app.buttons["Data logs"].firstMatch).tap()
+            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
+            let before = folder.value as? String
+            folder.tap()
+            folder.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && delay.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
             try await raise("mob", "emergency", "")
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && delay.exists, "The question covers the alarm")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && folder.exists, "The question covers the alarm")
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // Neither another tab nor a boat that is looked for anew takes it away.
@@ -344,7 +347,7 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(delay, within: 5) && delay.value as? String != "15", "What wasn’t saved is gone")
+            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
@@ -814,6 +817,106 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(labeled(name).waitForNonExistence(timeout: 15 * patience), "They are still listed")
         let after = try await users()
         XCTAssertNil(after[name])
+    }
+
+    /// An admin puts two sources in order with the list's handles, changes the delay and saves, then ignores courses from
+    /// instruments. It needs a boat with the web UI and two sources that report the same values, which the servers CI starts lack.
+    @MainActor func testSourcePriority() async throws {
+        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[1] + "/ui/")!)
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { return }
+        func sources() async throws -> [String] {
+            ((try await admin("GET", "/skServer/reconciledGroups") as? [[String: Any]])?.first?["sources"] as? [String]) ?? []
+        }
+        func saved() async throws -> [String: Any] { try await admin("GET", "/skServer/priorities") as? [String: Any] ?? [:] }
+        func ignoresCourses() async throws -> Bool? {
+            ((try await admin("GET", "/skServer/settings") as? [String: Any])?["courseApi"] as? [String: Any])?["apiOnly"] as? Bool
+        }
+        let before = try await sources()
+        guard before.count > 1 else { return }
+        let (order, courses) = (try await saved(), try await ignoresCourses() ?? false)
+        let (server, orderBefore) = (Boat(address: servers[1]), try JSONSerialization.data(withJSONObject: order))
+        addTeardownBlock {
+            _ = try? await server.admin("PUT", "/skServer/priorities", try JSONSerialization.jsonObject(with: orderBefore))
+            _ = try? await server.admin(courses ? "POST" : "DELETE", "/signalk/v2/api/vessels/self/navigation/course/_config/apiOnly")
+        }
+        func open() {
+            go(to: "Settings")
+            openBoat()
+            see(app.buttons["Source priority"]).tap()
+            see(app.switches["Enabled"].firstMatch)
+        }
+
+        launch()
+        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reorder"))
+        let (save, cancel) = (app.navigationBars["Source priority"].buttons["Save"], app.navigationBars["Source priority"].buttons["Cancel"])
+        let delay = app.textFields["Delay (seconds)"]
+        see(app.buttons["Find my boat"]).tap()
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        open()
+        XCTAssertFalse(save.isEnabled, "There is nothing to save yet")
+        picture("1 Source priority", after: 1)
+
+        // The first source goes below the second, by its handle.
+        see(handles.element(boundBy: 0)).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 1))
+        XCTAssertTrue(wait(within: 10) { save.isEnabled }, "Moving a source left nothing to save")
+        picture("2 A source moved", after: 1)
+
+        // A delay of nothing isn't one.
+        // The number ends the field, and so does the cursor when the tap lands after it.
+        see(delay).coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        delay.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "0")
+        save.tap()
+        see(app.staticTexts["The delay needs to be more than 0"])
+        picture("3 A delay of nothing", after: 1)
+        let unsaved = try await saved()
+        XCTAssertEqual((unsaved["groups"] as? [Any])?.count, (order["groups"] as? [Any])?.count, "Nothing is sent with a mistake in it")
+        delay.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        delay.typeText(XCUIKeyboardKey.delete.rawValue + "20")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Source priority"].waitForNonExistence(timeout: 15 * patience), "The form stayed open after saving")
+        let after = try await saved()
+        let group = (after["groups"] as? [[String: Any]])?.first { Set($0["sources"] as? [String] ?? []) == Set(before) }
+        XCTAssertEqual(group?["sources"] as? [String], [before[1], before[0]] + before.dropFirst(2))
+        XCTAssertEqual((after["defaults"] as? [String: Any])?["fallbackMs"] as? Int, 20_000)
+
+        // Ignoring courses asks first, and is saved when it is switched.
+        open()
+        // The switch reads out its title and second line as one.
+        let ignore = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Ignore courses from instruments")).firstMatch
+        if !courses {
+            app.swipeUp()
+            see(ignore).switches.firstMatch.tap()
+            see(app.staticTexts["Ignore courses from instruments?"])
+            picture("4 Ignoring courses", after: 1)
+            see(app.buttons["Ignore courses"]).tap()
+            XCTAssertTrue(wait(within: 15) { ignore.value as? String == "1" }, "The switch stayed off")
+            let ignores = try await ignoresCourses()
+            XCTAssertEqual(ignores, true)
+            ignore.switches.firstMatch.tap()
+            XCTAssertTrue(wait(within: 15) { ignore.value as? String == "0" }, "The switch stayed on")
+            let listens = try await ignoresCourses()
+            XCTAssertEqual(listens, false)
+            app.swipeDown()
+        }
+
+        // Leaving with a change asks first.
+        see(app.switches["Enabled"].firstMatch).switches.firstMatch.tap()
+        cancel.tap()
+        see(app.staticTexts["Leave without saving?"])
+        picture("5 Leaving with a change", after: 1)
+        see(app.buttons["Leave"]).tap()
+        XCTAssertTrue(app.navigationBars["Source priority"].waitForNonExistence(timeout: 15 * patience))
+        let kept = try await saved()
+        XCTAssertNil(((kept["groups"] as? [[String: Any]])?.first { $0["inactive"] as? Bool == true }), "A change that was left was saved")
+
+        for look in isForPictures ? ["dark", "night", "light"] : [] {
+            launch(["appearance": look], isFresh: false)
+            open()
+            picture("Source priority, \(look)", after: 1)
+            cancel.tap()
+        }
     }
 
     /// Asks a server as its admin, and the second one unless told otherwise.

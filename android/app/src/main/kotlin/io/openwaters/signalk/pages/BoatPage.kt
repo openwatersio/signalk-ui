@@ -114,6 +114,7 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
                 onOpen(when (page.address) {
                     "/settings/users" -> Screen.Users
                     "/settings/devices" -> Screen.AccessDevices
+                    "/settings/priority" -> Screen.SourcePriority
                     "/settings/units" -> Screen.UnitPresets
                     else -> Screen.Web(page.address)
                 })

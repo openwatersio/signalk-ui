@@ -37,12 +37,14 @@ import kotlinx.coroutines.flow.drop
 
 // The fields of a form. Each has its problem under it, in place of its hint.
 
+/** @param hint what it is for, where the label doesn't say. */
 @Composable
 internal fun WordsField(
     label: String, value: String, onChange: (String) -> Unit, problem: String? = null, keyboard: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), holds: ContentType? = null,
+    hint: String? = null,
 ) = OutlinedTextField(
     value, onChange, Modifier.fillMaxWidth().then(if (holds == null) Modifier else Modifier.semantics { contentType = holds }),
-    label = { Text(label) }, singleLine = true, isError = problem != null, supportingText = under(problem), keyboardOptions = keyboard,
+    label = { Text(label) }, singleLine = true, isError = problem != null, supportingText = under(problem ?: hint), keyboardOptions = keyboard,
 )
 
 /** @param onEdit hears of every change, also one a password manager makes. */

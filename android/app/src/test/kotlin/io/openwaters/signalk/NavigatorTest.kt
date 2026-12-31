@@ -163,14 +163,14 @@ class NavigatorTest {
         assertEquals(Screen.Data("navigation.speedOverGround"), restored.current)
     }
 
-    @Test fun usersAndDevicesComeBackAsTheyWere() {
-        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
+    @Test fun theBoatsSettingsComeBackAsTheyWere() {
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
             assertEquals(screen, Screen.at(screen.address))
     }
 
     /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
     @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
-        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.UnitPreset("ours"))) {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"))) {
             assertTrue(form.isFullScreen)
             assertFalse(form.saysWhenLost)
         }

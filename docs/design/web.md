@@ -21,6 +21,8 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 
 - **A row that opens something shows a chevron,** and no word saying the same. A row with a switch or a button of its own still opens its page, so it has the chevron too, after the control.
 - **A field is a row, with its label on the left and its control on the right,** on one line. A control gets a line of its own only when its content needs the width, or on a screen too narrow for both.
+- **A switch for a whole section is the first row of its card,** not something beside the section's heading. The heading keeps the full width, so a long one wraps to two lines and not to three beside the switch.
+- **A list someone puts in order has one handle on each row.** Dragging the handle moves the row. Pressing it opens a menu with "Move up" and "Move down", for a screen reader or anyone who can't drag, and the up and down arrow keys move the row while the handle has the focus.
 - **One choice from a list is a dropdown in a row.** A setting that takes one value from a list of words, such as the colors or a unit preset, is a row with its name and a dropdown, not a list of every option on the page. An option can carry a line under it in the dropdown, such as what it means or what it shows.
 - **The save button appears only once something has changed,** and leaves once it is saved. That is the sign that it worked, so it needs no ["Saved" message](README.md#toasts). One that couldn't be saved says so, and the button stays.
 - **Nothing typed is lost without asking.** Every page with a save button asks before someone leaves it with changes, and keeps them for that person when their sign-in ends.
