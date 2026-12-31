@@ -15,14 +15,16 @@ test('Enter right after typing opens what was typed', async ({ page }) => {
   const search = page.getByLabel('Search settings')
   // Everything the search goes through has to be here first.
   await search.fill('backup')
-  await expect(page.getByRole('main').getByRole('link').first()).toContainText(/back/i)
+  const first = page.getByRole('main').getByRole('link').first()
+  await expect(first).toContainText(/back/i)
+  const address = await first.getAttribute('href')
   await search.fill('')
   await search.evaluate((input: HTMLInputElement) => {
     input.focus()
     document.execCommand('insertText', false, 'backup')
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   })
-  await expect(page).not.toHaveURL(/#\/settings(\?q=.*)?$/)
+  await expect.poll(() => new URL(page.url()).hash).toBe(address)
 })
 
 for (const [address, label] of Object.entries(PAGES))
