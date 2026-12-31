@@ -1091,7 +1091,8 @@ test('draws a unit as a share of a large number, and at 12px with a small one', 
         9: {
           capacity: { stateOfCharge: plain(82, '%') },
           voltage: plain(12.8, 'V', '0.0'),
-          current: plain(-4.2, 'A', '0.0')
+          current: plain(-4.2, 'A', '0.0'),
+          power: plain(-1250, 'W')
         }
       }
     }
@@ -1102,7 +1103,7 @@ test('draws a unit as a share of a large number, and at 12px with a small one', 
     { ...number, id: 'small', places: { '9x6': [0, 0, 1, 1] } },
     { ...battery, id: 'small-battery', places: { '9x6': [1, 0, 2, 1] } },
     { ...number, id: 'large', places: { '9x6': [0, 1, 4, 5] } },
-    { ...battery, id: 'large-battery', places: { '9x6': [4, 1, 5, 3] } }
+    { ...battery, id: 'large-battery', size: '2x2', places: { '9x6': [4, 1, 5, 5] } }
   ])
   await page.goto('/')
   await expect(page.getByText('12.8', { exact: true })).toHaveCount(2)
@@ -1123,6 +1124,8 @@ test('draws a unit as a share of a large number, and at 12px with a small one', 
     })
   )
   const of = (unit: string) => units.filter((each) => each.unit === unit).sort((a, b) => a.size - b.size)
+  // A wide letter after a long number is inside the tile too.
+  expect(of('W').at(-1)!.unitSize).toBeGreaterThan(16)
   for (const unit of ['nm', 'V', 'A']) {
     const [small, large] = of(unit)
     expect(small!.size, unit).toBeLessThanOrEqual(unit === 'nm' ? 48 : 24)
@@ -1137,4 +1140,22 @@ test('draws a unit as a share of a large number, and at 12px with a small one', 
     .locator('[data-widget]')
     .evaluateAll((all) => all.map((tile) => parseFloat(getComputedStyle(tile.querySelector('.truncate')!).fontSize)))
   expect(names).toEqual([12, 12, 12, 12])
+})
+
+test('keeps a long line under a large number whole', async ({ page }) => {
+  await report(page, {
+    tanks: { fuel: { 9: { currentVolume: plain(124, 'gallon-imp'), capacity: plain(200, 'gallon-imp', '0.00') } } }
+  })
+  const tank = { type: 'widget', widget: 'tank', root: 'tanks.fuel.9', size: '1x2' }
+  await seed('user', [{ ...tank, id: 'tall', places: { '9x6': [0, 0, 2, 6] } }])
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await page.goto('/')
+  const line = tileOf(page, 'tank').getByText(/of 200\.00 gallon-imp/)
+  await expect(line).toBeVisible()
+  const { isCut, size } = await line.evaluate((element) => ({
+    isCut: element.scrollWidth > element.clientWidth,
+    size: parseFloat(getComputedStyle(element).fontSize)
+  }))
+  expect(isCut).toBe(false)
+  expect(size).toBeGreaterThanOrEqual(12)
 })

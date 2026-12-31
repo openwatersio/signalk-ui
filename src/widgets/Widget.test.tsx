@@ -352,6 +352,6 @@ describe('a tank', () => {
     const wrong = liters('capacity', 0.2, { zones: [{ lower: 0.19, state: 'alarm' }] })
     render(<Widget item={tank} context={contextOf(volume, wrong)} />)
     expect(screen.getByText('of 200 L').style.color).toBe('var(--destructive)')
-    expect(screen.getByText('124').style.color).not.toBe('var(--destructive)')
+    expect(screen.getByText('124').parentElement!.style.color).not.toBe('var(--destructive)')
   })
 })

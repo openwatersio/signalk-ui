@@ -139,6 +139,7 @@ function Choices({ label, choices }: ChoicesProps) {
 }
 
 function Type({ type, boxes, states }: { type: WidgetType; boxes: Boxes; states: State[] }) {
+  // One size is enough at four times, and a row of one height keeps the page short.
   const largest = type.sizes.filter((size) => size.endsWith('x1')).slice(-1)
   const scaled = (box: Boxes[string] | undefined, scale: number) =>
     box && { width: box.width * scale, height: box.height * scale }

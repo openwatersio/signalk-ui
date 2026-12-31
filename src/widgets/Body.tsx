@@ -155,8 +155,12 @@ interface FigureProps {
   className?: string
 }
 
-/** How wide a unit is after its number, with the gap between them, as a share of the number's size. */
-const unitRoom = (unit = '') => (unit ? Number((unit.length * DIGIT * UNIT_SHARE + 0.1).toFixed(2)) : 0)
+/** How wide a unit is after its number, as a share of the number's size. */
+const unitRoom = (unit = '') => (unit ? Number((widthOf(unit) * NOTE_WIDER * UNIT_SHARE).toFixed(2)) : 0)
+/** Between a number and the unit after it, in rem. */
+const UNIT_GAP = 0.25
+/** Letters are not all as narrow as digits. A unit or a line of words is about this much wider than as many digits. */
+const NOTE_WIDER = 1.15
 
 /** A unit after its number is this much of the number's size, and one under its number this much. Never under 12px. */
 const UNIT_SHARE = 0.5
@@ -192,7 +196,7 @@ function Drawn({ slot, room, style, small, isUnder, className }: FigureProps) {
       }
       className={cn(
         'flex leading-none whitespace-nowrap',
-        isUnder ? 'max-w-full min-w-0 flex-col gap-[0.08em]' : 'flex-none items-baseline gap-[max(0.25rem,0.1em)]',
+        isUnder ? 'max-w-full min-w-0 flex-col gap-[0.08em]' : 'flex-none items-baseline gap-1',
         !isLonger && 'transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none',
         className
       )}
@@ -244,11 +248,11 @@ function value(part: Part, drawing: Drawing) {
         slot={shown}
         room={roomOf(shown)}
         tile={drawing.size}
-        // Up to 24px its unit is 12px, in the room left for it. Larger, the unit is a share of the number.
+        // A 12px unit has the room left for it. A larger one takes its share of the width from the number.
         style={{
           fontSize:
             shown.unit && unit === 'inline'
-              ? `min(max(min(72cqw / max(${ROOM}, ${SHORTEST}), 1.5rem), 88cqw / (max(${ROOM}, ${SHORTEST}) + ${unitRoom(shown.unit)})), 72cqh)`
+              ? `min(72cqw / max(${ROOM}, ${SHORTEST}), (88cqw - ${UNIT_GAP}rem) / (max(${ROOM}, ${SHORTEST}) + ${unitRoom(shown.unit)}), 72cqh)`
               : fit(88, 72).fontSize
         }}
         hasUnit={unit === 'inline'}
@@ -391,9 +395,9 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
                   slot={slot}
                   room={widest}
                   of={of}
-                  // Up to 24px its unit is 12px. Larger, the unit is a share of the number.
+                  // The unit takes the wider of its 12px and its share of the number.
                   style={{
-                    fontSize: `min(max(min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, 1.5rem), (100cqw - ${words[index % count]!}rem) / (${ROOM} + ${unitShare})), 72cqh)`
+                    fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, (100cqw - ${words[index % count]! + UNIT_GAP}rem) / (${ROOM} + ${unitShare}), 72cqh)`
                   }}
                 />
               </span>
@@ -445,12 +449,16 @@ function Stacked({
         tile={tile}
         isUnder
         className={ITEMS[align]}
-        // No taller than what the small text under it leaves.
-        style={{ fontSize: `min(100cqw / max(${ROOM}, ${SHORTEST}), 64cqh, 95cqh - 1rem)` }}
+        // No taller than what the line under it leaves, and never so small in a short tile that it can't be seen.
+        style={{ fontSize: `min(100cqw / max(${ROOM}, ${SHORTEST}), 64cqh, max((95cqh - 1rem) / 1.08, 50cqh))` }}
         small={
           // Kept even when empty, so the number sits at the same height in every tile.
           <span
-            style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
+            style={{
+              color: isOff(noteState) ? COLORS[noteState] : undefined,
+              // A line longer than a unit is no larger than fits the width.
+              fontSize: `max(0.75rem, min(0.25em, 100cqw / ${Number((widthOf(note) * NOTE_WIDER).toFixed(2)) || 1}))`
+            }}
             className={cn(UNIT_UNDER, 'h-[1.333em] max-w-full flex-none truncate leading-[1.333em]')}
           >
             {note}
