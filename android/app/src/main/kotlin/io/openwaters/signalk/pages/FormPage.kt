@@ -103,11 +103,13 @@ internal class Removal(
  * @param failure what comes before the reason when it wasn't sent.
  * @param isValid is asked when someone sends it, and shows what is wrong under the fields.
  * @param otherProblem what went wrong with something on the page that isn't sent with the rest.
+ * @param more something else to do with what the form is about, by its name, first in the menu.
  */
 @Composable
 internal fun FormPage(
     title: String, action: String, failure: String, isChanged: Boolean, onBack: () -> Unit, onSend: suspend () -> Unit,
-    isValid: () -> Boolean = { true }, removal: Removal? = null, otherProblem: String? = null, fields: @Composable ColumnScope.() -> Unit,
+    isValid: () -> Boolean = { true }, removal: Removal? = null, otherProblem: String? = null, more: Pair<String, () -> Unit>? = null,
+    fields: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -144,9 +146,10 @@ internal fun FormPage(
     BackHandler(asks) { isLeaving = true }
     ClosablePage(title, onClose = { if (asks) isLeaving = true else onBack() }, actions = {
         TextButton({ if (isValid()) run(failure, onSend) }, enabled = !isBusy && !isChecking) { Text(action) }
-        if (removal != null) More(removal, enabled = !isBusy && !isChecking) {
-            val textNow = removal.textNow
-            if (textNow == null) isRemoving = true
+        if (removal != null || more != null) More(more, removal, enabled = !isBusy && !isChecking) {
+            val textNow = removal?.textNow
+            if (removal == null) Unit
+            else if (textNow == null) isRemoving = true
             else {
                 // Only a question is on its way, so leaving still asks about what was changed.
                 isChecking = true
@@ -193,11 +196,12 @@ internal fun Ask(title: String, text: String, yes: String, no: String, onClose: 
 )
 
 @Composable
-private fun More(removal: Removal, enabled: Boolean, onRemove: () -> Unit) = Box {
+private fun More(more: Pair<String, () -> Unit>?, removal: Removal?, enabled: Boolean, onRemove: () -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }, enabled = enabled) { Icon(painterResource(R.drawable.ic_more), "More") }
     DropdownMenu(isOpen, { isOpen = false }) {
-        DropdownMenuItem({ Text(removal.label) }, { isOpen = false; onRemove() }, enabled = removal.canRemove)
+        if (more != null) DropdownMenuItem({ Text(more.first) }, { isOpen = false; more.second() })
+        if (removal != null) DropdownMenuItem({ Text(removal.label) }, { isOpen = false; onRemove() }, enabled = removal.canRemove)
     }
 }
 

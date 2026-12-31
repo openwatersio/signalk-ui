@@ -1,5 +1,21 @@
 package io.openwaters.signalk.pages
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.ui.platform.LocalContext
+import io.openwaters.signalk.core.UnitPresets
+import io.openwaters.signalk.core.array
+import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.string
+import io.openwaters.signalk.server.saveUnitPreset
+import io.openwaters.signalk.server.unitPresetList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -56,13 +72,55 @@ fun UnitPresetsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
         hasShown = choice != null
     }
     if (choice == null) return Page({ Text("Units") }, onBack) { inside -> Loading(Modifier.padding(inside)) }
-    key(session) { UnitPresetsList(choice, units.samples, warning, onBack, { onOpen(Screen.UnitPreset(it)) }, session::setDefaultUnits) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var file by remember(session) { mutableStateOf<PresetFile?>(null) }
+    // Any kind of file can be chosen, since a file manager doesn't always know a preset's file for JSON.
+    val chooser = rememberLauncherForActivityResult(OpenDocument()) { place ->
+        if (place != null) scope.launch { file = withContext(Dispatchers.IO) { context.presetFile(place) } }
+    }
+    key(session) {
+        UnitPresetsList(
+            choice, units.samples, warning, onBack, { onOpen(Screen.UnitPreset(it)) },
+            file = file, onChoose = { chooser.launch(arrayOf("*/*")) }, onList = session::unitPresetList, onImport = session::saveUnitPreset,
+            onDefault = session::setDefaultUnits,
+        )
+    }
 }
 
-/** @param warning what the last change to a preset left undone. */
+/** A file someone chose, which may or may not be a preset. Each choice is a new one, the same file chosen again included. */
+internal class PresetFile(val name: String, val text: String)
+
+/** No preset comes near this, and a file that isn't one could be any size. */
+private const val MOST_BYTES = 1_000_000
+
+private fun Context.presetFile(place: Uri): PresetFile {
+    val name = try {
+        contentResolver.query(place, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (_: RuntimeException) {
+        null
+    }
+    val text = try {
+        contentResolver.openInputStream(place)?.use { String(it.readNBytes(MOST_BYTES + 1)).takeIf { read -> read.length <= MOST_BYTES } }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+    return PresetFile(name.orEmpty(), text.orEmpty())
+}
+
+/**
+ * @param warning what the last change to a preset left undone.
+ * @param file the file someone chose to import.
+ * @param onChoose shows the system's screen for choosing one.
+ * @param onList asks the boat for its presets as they are now, since a file can take the place of one.
+ */
 @Composable
 internal fun UnitPresetsList(
-    choice: UnitChoice, samples: Map<String, String>, warning: String?, onBack: () -> Unit, onOpen: (id: String) -> Unit, onDefault: suspend (String) -> Unit,
+    choice: UnitChoice, samples: Map<String, String>, warning: String?, onBack: () -> Unit, onOpen: (id: String) -> Unit,
+    file: PresetFile? = null, onChoose: () -> Unit = {}, onList: suspend () -> JsonElement? = { null }, onImport: suspend (id: String, preset: JsonObject) -> Unit = { _, _ -> },
+    onDefault: suspend (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var isChoosing by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +143,46 @@ internal fun UnitPresetsList(
         }
     }
 
+    var isImporting by remember { mutableStateOf(false) }
+    var importProblem by rememberSaveable { mutableStateOf<String?>(null) }
+    var replacing by remember { mutableStateOf<UnitPresets.Import?>(null) }
+    var replacingName by remember { mutableStateOf("") }
+
+    fun import(target: UnitPresets.Import) {
+        isImporting = true
+        scope.launch {
+            try {
+                onImport(target.id, target.preset)
+            } catch (error: IOException) {
+                importProblem = "Couldn’t import it. ${error.words}"
+            }
+            isImporting = false
+        }
+    }
+    LaunchedEffect(file) {
+        if (file == null) return@LaunchedEffect
+        importProblem = null
+        val preset = UnitPresets.fromFile(file.text)
+        if (preset == null) {
+            importProblem = "Couldn’t import it. This file isn’t a unit preset."
+            return@LaunchedEffect
+        }
+        isImporting = true
+        try {
+            // Without the list, a file could replace a preset without asking, or hide a built-in one.
+            val list = onList()
+            val target = UnitPresets.importTarget(file.name, preset, list)
+            if (target.replaces) {
+                replacingName = list["custom"].array.find { it["name"].string == target.id }?.get("displayName").string ?: target.id
+                replacing = target
+                isImporting = false
+            } else import(target)
+        } catch (error: IOException) {
+            importProblem = "Couldn’t import it. ${error.words}"
+            isImporting = false
+        }
+    }
+
     ListPage("Units", onBack) {
         if (warning != null) single { Row(warning, icon = R.drawable.ic_warning) }
         single {
@@ -102,6 +200,20 @@ internal fun UnitPresetsList(
         group(choice.presets, title = "Presets", key = { it.id }) { preset, index ->
             Row(preset.name, index, choice.presets.size, { onOpen(preset.id) }, line = { Text(samples[preset.id] ?: " ") })
         }
+        single {
+            Row(
+                "Import a preset", onClick = { if (!isImporting) onChoose() },
+                line = {
+                    Column {
+                        Text("From a file exported here or on another boat.")
+                        importProblem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
+                    }
+                },
+            )
+        }
+    }
+    replacing?.let { target ->
+        Ask("Replace $replacingName?", "Anyone who uses it will see the units from the file.", "Replace", "Cancel", onClose = { replacing = null }) { import(target) }
     }
     if (isChoosing) AlertDialog(
         onDismissRequest = { isChoosing = false },

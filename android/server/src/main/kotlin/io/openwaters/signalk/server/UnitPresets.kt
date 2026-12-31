@@ -74,6 +74,9 @@ internal suspend fun readPreset(ask: Ask, id: String): UnitPresetRead {
 private suspend fun presets(ask: Ask) =
     ask("$API/presets", null, "GET").takeIf { it["builtIn"] is JsonArray } ?: throw ServerError(200, "Signal K answered with something else.")
 
+/** Every preset as the boat has them now, for a file that may take the place of one. */
+suspend fun Session.unitPresetList(): JsonElement = ask { presets(it) }
+
 /** The default as the boat has it now, for a question about what deleting a preset does. */
 suspend fun Session.defaultUnits(): String? = ask { defaultNow(it) }
 
