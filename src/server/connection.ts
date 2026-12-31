@@ -647,7 +647,8 @@ class Connection {
     }
     // What came meanwhile is most likely newer than the answer, but needn't be: what a subscription starts with is
     // each source's last value, in an order of the server's own. Only another read says which it is.
-    if (this.conditions !== answered) void this.askForConditions(socket)
+    // By what they say: a display's mode can be an object, which is a new one each time it comes.
+    if (JSON.stringify(this.conditions) !== JSON.stringify(answered)) void this.askForConditions(socket)
   }
 
   private subscribeToConditions() {

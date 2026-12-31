@@ -820,6 +820,15 @@ describe('for a page that shows only some paths', () => {
         expect(answers).toHaveLength(0)
       })
 
+      it('doesn’t ask again when a display’s mode came as the same object', async () => {
+        const mode = () => ({ mode: 'night', backlight: 3 })
+        next.receive({ context: OWN, updates: [{ values: [{ path: 'environment.displayMode', value: mode() }] }] })
+        for (const each of answers.splice(0)) each(Response.json(mode()))
+        await vi.advanceTimersByTimeAsync(0)
+        expect(connection.conditions?.displayMode).toEqual(mode())
+        expect(answers).toHaveLength(0)
+      })
+
       it('doesn’t ask again when what came says the same', async () => {
         next.receive(speed(OWN, 4))
         next.receive(state('moored'))
