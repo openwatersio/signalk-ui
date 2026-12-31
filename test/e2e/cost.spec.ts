@@ -272,3 +272,45 @@ test('draws a busy boat twice a second, and rests in between', async ({ page }) 
     })
   })
 })
+
+test('takes what a plugin says each second without holding the page up', async ({ page }) => {
+  let stream: WebSocketRoute | undefined
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    stream = socket
+  })
+  // The whole store is listed too, which is what makes the list of plugins long.
+  const store = page.waitForResponse((response) => response.url().includes('/skServer/appstore/available'))
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin')
+  expect((await (await store).json()).available.length).toBeGreaterThan(100)
+  await expect(page.getByRole('heading', { name: 'UDP NMEA0183 Sender' })).toBeVisible()
+  // Past what the page does when the store arrives.
+  await page.waitForTimeout(1000)
+
+  // Each stretch of 50 ms or more in which the page could not answer a tap.
+  await page.evaluate(() => {
+    const long: number[] = []
+    ;(window as unknown as { long: number[] }).long = long
+    new PerformanceObserver((list) => long.push(...list.getEntries().map((entry) => entry.duration))).observe({
+      type: 'longtask'
+    })
+  })
+  const TIMES = 10
+  for (let sent = 0; sent < TIMES; sent++) {
+    // A plugin that forwards data says how it went, so each one differs from the last.
+    const status = {
+      id: 'udp-nmea-sender',
+      statusType: 'plugin',
+      type: 'status',
+      message: 'Started',
+      lastError: `Sentence ${sent} was not sent`,
+      lastErrorTimeStamp: '2026-01-02T03:04:05.000Z'
+    }
+    stream!.send(JSON.stringify({ type: 'PROVIDERSTATUS', data: [status] }))
+    await page.waitForTimeout(300)
+  }
+  await expect(page.getByText(new RegExp(`: Sentence ${TIMES - 1} was not sent$`))).toBeVisible()
+  const long = await page.evaluate(() => (window as unknown as { long: number[] }).long)
+  test.info().annotations.push({ type: 'counted', description: JSON.stringify({ statuses: TIMES, long }) })
+  // Making the list of every plugin again for each one takes the page a tenth of a second or more on a fast computer.
+  expect(long.length).toBeLessThanOrEqual(2)
+})
