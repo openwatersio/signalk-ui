@@ -156,7 +156,17 @@ interface FigureProps {
 }
 
 /** How wide a unit is after its number, as a share of the number's size. */
-const unitRoom = (unit = '') => (unit ? Number((widthOf(unit) * NOTE_WIDER * UNIT_SHARE).toFixed(2)) : 0)
+const unitRoom = (unit = '') =>
+  unit
+    ? Number(
+        (
+          [...unit].reduce((sum, letter) => sum + (/[A-Zmw]/.test(letter) ? WIDE : widthOf(letter) * NOTE_WIDER), 0) *
+          UNIT_SHARE
+        ).toFixed(2)
+      )
+    : 0
+/** A capital, an m or a w, as a share of its size. */
+const WIDE = 0.88
 /** Between a number and the unit after it, in rem. */
 const UNIT_GAP = 0.25
 /** Letters are not all as narrow as digits. A unit or a line of words is about this much wider than as many digits. */
@@ -449,7 +459,8 @@ function Stacked({
         tile={tile}
         isUnder
         className={ITEMS[align]}
-        // No taller than what the line under it leaves, and never so small in a short tile that it can't be seen.
+        // No taller than what the line under it leaves. In a tile too short for both, the number keeps half the height
+        // and the line runs out of the box.
         style={{ fontSize: `min(100cqw / max(${ROOM}, ${SHORTEST}), 64cqh, max((95cqh - 1rem) / 1.08, 50cqh))` }}
         small={
           // Kept even when empty, so the number sits at the same height in every tile.
