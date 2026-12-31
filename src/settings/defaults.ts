@@ -89,12 +89,20 @@ const describes = (node: unknown, name: string): boolean =>
   ((isObject(node) && isObject(node.properties) && name in node.properties) ||
     Object.values(node).some((child) => describes(child, name)))
 
+/**
+ * How a form of our own fills in defaults: a menu of titled choices has none unless its schema gives one. RJSF would
+ * take the first choice, which then gets saved though nobody chose it. A setting that can only ever be one value still
+ * starts as that value. A plugin's form is left as RJSF has it, which is what the standard admin UI gives the plugin.
+ */
+const OWN_DEFAULTS = { constAsDefaults: 'skipOneOf' } as const
+export const defaultsFor = (isPlugin: boolean) => (isPlugin ? undefined : OWN_DEFAULTS)
+
 /** Far more than settings are nested. */
 const MOST_PASSES = 10
 
 /** The saved settings with the schema's defaults filled in. Settings the schema doesn't mention are kept. */
-export function withDefaults(schema: RJSFSchema, configuration: unknown): Record<string, unknown> {
-  const utils = createSchemaUtils(validator, schema)
+export function withDefaults(schema: RJSFSchema, configuration: unknown, isPlugin = false): Record<string, unknown> {
+  const utils = createSchemaUtils(validator, schema, defaultsFor(isPlugin))
   // A default can bring up more settings with defaults of their own, and each pass goes one step further.
   let filled: unknown = configuration ?? {}
   for (let pass = 0; pass < MOST_PASSES; pass++) {
@@ -128,6 +136,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 export function startingConfiguration(given?: RJSFSchema) {
   const schema = asObject(given)
-  const configuration = withDefaults(schema, {})
+  const configuration = withDefaults(schema, {}, true)
   return { configuration, isComplete: validator.isValid(schema, configuration, schema) }
 }
