@@ -314,6 +314,19 @@ export function choiceFor(item: WidgetItem, type: WidgetType | undefined, slot: 
   return chosen ?? (root && under ? { path: `${root}.${under}` } : undefined)
 }
 
+/**
+ * Every path a widget shows something of: each slot of its type, and the name its device reports. A widget whose type
+ * this version doesn't know shows none.
+ */
+export function pathsOf(item: WidgetItem, type: WidgetType | undefined): string[] {
+  if (!type) return []
+  const root = rootOf(item)
+  return [
+    ...Object.keys(type.slots).flatMap((slot) => choiceFor(item, type, slot)?.path ?? []),
+    ...(type.device && root ? [`${root}.name`] : [])
+  ]
+}
+
 const partsOf = (each: string) => each.split('.')
 
 /** The device a path is part of, when it is under one of the places a kind of device is found. */

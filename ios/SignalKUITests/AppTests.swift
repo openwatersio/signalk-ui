@@ -1296,9 +1296,14 @@ final class AppTests: XCTestCase {
         see(app.navigationBars["Data"])
         try await Task.sleep(for: .seconds(3))
         XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
-        let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
-        try await Task.sleep(for: .seconds(5))
+        // In this order, one that comes in between is not taken for one from before.
+        let signedIn = way.signedIn("GET /probe")
+        let asked = way.count("GET /probe")
+        // WebKit gives a page behind another tab little time on a busy Mac, so it can be a while before it asks again.
+        let end = Date(timeIntervalSinceNow: 10 * patience)
+        while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
         XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        try await Task.sleep(for: .seconds(5))
         XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
 
@@ -1794,12 +1799,14 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
+        let cancel = see(app.buttons["DOCPicker.dismissButton"])
+        // It ignores a touch while it is still arriving.
         for _ in 0..<5 where done.exists {
             done.tap()
-            _ = done.waitForNonExistence(timeout: 5 * patience)
+            if done.waitForNonExistence(timeout: 5 * patience) { break }
         }
-        XCTAssertFalse(done.exists, "Still saving")
+        // A spinner has taken the place of "Save". That can come back for a moment, and a touch fails as the screen goes.
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 15 * patience), "Still saving")
     }
 
     @MainActor func testTwoBoats() {
