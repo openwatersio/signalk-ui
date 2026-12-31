@@ -1,0 +1,33 @@
+name: CPU trial
+on:
+  push:
+    branches: [bkeepers/friction-cpu-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          try() {
+            node scripts/sample.mjs > split.txt & s=$!
+            EXTRA="$2" npm run test:e2e -- test/e2e/{settings,widgets,data}.spec.ts > out.txt 2>&1 || true
+            kill $s; wait $s || true
+            echo "RESULT $1 $(grep -E '^ +[0-9]+ (passed|failed)' out.txt | sort -u | tr -s ' \n' ' ') $(cat split.txt) $(node -p 'const r=JSON.parse(require("fs").readFileSync("test-logs/browser/run.json"));r.seconds+"s "+JSON.stringify(r.cpu)')"
+          }
+          for i in 1 2; do
+            try default ""
+            try no-gpu "--disable-gpu"
+            try no-gpu-compositing "--disable-gpu-compositing"
+            try no-swiftshader "--disable-software-rasterizer --disable-gpu"
+          done
