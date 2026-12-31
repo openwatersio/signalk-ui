@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, CSSProperties, ReactNode, Ref } from 'react'
 import { cn } from 'cn'
 import { ChevronRight, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
@@ -34,6 +34,9 @@ interface RowProps {
   className?: string
   /** Names the control in `end`, so pressing anywhere on the row works it. */
   htmlFor?: string
+  /** For a row that is dragged into another place. Only a row that is just text takes these two. */
+  ref?: Ref<HTMLDivElement>
+  style?: CSSProperties
 }
 
 /** One line in a card: a link when it has `to` or `href`, a label when it has `htmlFor`, otherwise just text. */
@@ -49,7 +52,9 @@ export function Row({
   action,
   chevron,
   htmlFor,
-  className
+  className,
+  ref,
+  style: placed
 }: RowProps) {
   const content = (
     <>
@@ -112,5 +117,9 @@ export function Row({
         {content}
       </label>
     )
-  return <div className={style}>{content}</div>
+  return (
+    <div ref={ref} style={placed} className={style}>
+      {content}
+    </div>
+  )
 }

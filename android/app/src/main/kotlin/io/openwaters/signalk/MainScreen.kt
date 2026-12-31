@@ -98,6 +98,7 @@ import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.pages.SourcePriorityPage
 import io.openwaters.signalk.pages.UnitsPage
 import io.openwaters.signalk.pages.UserPage
 import io.openwaters.signalk.pages.UsersPage
@@ -412,5 +413,6 @@ private fun Destination(
         is Screen.User -> UserPage(session, screen.id, leave, navigator::open)
         Screen.AccessDevices -> AccessDevicesPage(session, leave, navigator::open)
         is Screen.AccessDevice -> AccessDevicePage(session, screen.id, leave, navigator::open)
+        Screen.SourcePriority -> SourcePriorityPage(session, leave, navigator::open)
     }
 }

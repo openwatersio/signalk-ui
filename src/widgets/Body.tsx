@@ -562,6 +562,8 @@ function bar(part: Part, drawing: Drawing) {
   const share = shareOf(slot)
   // With no range to draw against, an empty track would read as an empty tank.
   if (!slot.scale) return null
+  /** How far of its own length the fill is out of the track, in percent. */
+  const offset = share === undefined ? 0 : Number(((1 - share) * 100).toFixed(2))
   const track = (
     <span
       role="presentation"
@@ -572,13 +574,11 @@ function bar(part: Part, drawing: Drawing) {
     >
       {share !== undefined && (
         <span
-          className="absolute rounded-full transition-[width,height] duration-500 motion-reduce:transition-none"
+          // Moved, not resized: a size that eases is laid out again for every frame. Done before live data draws again,
+          // or the fill would never rest.
+          className="absolute inset-0 rounded-full transition-transform duration-200 motion-reduce:transition-none"
           style={{
-            // Both, so the fill starts at the track's own corner whatever the text around it is aligned to.
-            left: 0,
-            [isUp ? 'bottom' : 'top']: 0,
-            [isUp ? 'height' : 'width']: `${share * 100}%`,
-            [isUp ? 'width' : 'height']: '100%',
+            translate: isUp ? `0 ${offset}%` : `${-offset}%`,
             background: COLORS[slot.state]
           }}
         />
