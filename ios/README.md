@@ -42,6 +42,14 @@ TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xco
 
 To run one test, add `--filter SessionTests/signsInAndReadsTheBoat` to the `swift test` above, with its servers, or `-only-testing:SignalKUITests/AppTests/testTwoBoats` to `xcodebuild test`.
 
+Every CI run of the app tests uploads the pictures they take as `ios-pictures`, with a folder for each test. For a pull request, download them with the number of its run and no simulator of your own:
+
+```sh
+gh run download <run> --name ios-pictures --dir /tmp/pictures
+```
+
+To picture a new screen, call `picture("1 Its name")` in the test that opens it.
+
 When an app test fails, look at what happened before changing anything. Add `-resultBundlePath /tmp/SignalK.xcresult` to the command. A failed CI run has the same file as `ios-test-results`. These save its screenshots, recordings and system log:
 
 ```bash
