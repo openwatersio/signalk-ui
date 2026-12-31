@@ -81,10 +81,19 @@ public struct Home: Sendable, Equatable {
 
         public var size: CellSize { if case .widget(let widget) = self { widget.size } else { .small } }
 
+        /// Whether two saved values say the same, in whatever order each has its fields.
+        private func says(_ one: JSON?, _ two: JSON?) -> Bool {
+            switch (one, two) {
+            case (.object(let a)?, .object(let b)?): Set(a.keys) == Set(b.keys) && a.keys.allSatisfy { says(a[$0], b[$0]) }
+            case (.array(let a)?, .array(let b)?): a.count == b.count && zip(a, b).allSatisfy { says($0, $1) }
+            default: one == two
+            }
+        }
+
         /// Two widgets that say the same, whatever their size.
         fileprivate func isSame(as other: Item) -> Bool {
             guard case .widget(let one) = self, case .widget(let two) = other else { return false }
-            return one.kind == two.kind && ["paths", "root", "options"].allSatisfy { one.fields[$0] == two.fields[$0] }
+            return one.kind == two.kind && ["paths", "root", "options"].allSatisfy { says(one.fields[$0], two.fields[$0]) }
         }
     }
 

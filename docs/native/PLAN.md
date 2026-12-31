@@ -193,7 +193,7 @@ The web's unit tests hold most of these cases already, written in TypeScript. Mo
 
 Each app has two files:
 
-- **`upstream.lock.json`** names the web commit the app matches. `contract/` beside it is a copy of the tokens, the built-in widgets and the contract cases from that commit, so an app builds without the web's tools.
+- **`upstream.lock.json`** names the web commit the app matches. `contract/` beside it is a copy of the tokens, the built-in widgets and the contract cases from that commit, so an app builds without the web's tools. Its core tests also read [test/contract/saved](../../test/contract/saved), the cases about what the web saves, where they are.
 - **`parity.md`** has a row for each page and behavior, with one of four states: **done**, **behind**, **different on purpose** with the reason, or **web only** with the reason.
 
 `node scripts/native.mjs pin ios <commit>` moves a pin, and `npm run tokens` then writes that app's colors. The pin moves only in a pull request that brings the app up to that commit. So the pin always answers "how far behind is it?" Moving it brings in the new tokens and cases, and CI checks that the copy is what the pinned commit holds.
