@@ -1,5 +1,5 @@
 {
-  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what a phone shows of them. The web UI and the iOS and Android apps all run this file as it is, with no copy, so the saved format can't change for one of them alone. `phone` has what is installed, what `own` and `boat` hold, and the one list the phone apps show: every dashboard's things in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. The same widget on two dashboards is there once: the first with that kind, `paths`, `root` and `options`. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list. `saves` has `pages`, something done to the dashboard `on` with the web UI's own code, the pages that `saved` leaves, and the list a phone shows of those: `places` arranges it on `grid`, and `app` puts an app there, running in place when `isPane`, with `new` as the id it is given. The widgets are numbers at 1x1 and 2x1 or of a kind nobody has, since each app has its own copy of the kinds and their sizes.",
+  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what a phone shows of them. The web UI and the iOS and Android apps all run this file as it is, with no copy, so the saved format can't change for one of them alone. `phone` has what is installed, what `own` and `boat` hold, and the one list the phone apps show: every dashboard's things in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. The same widget on two dashboards is there once: the first with that kind, `paths`, `root` and `options`. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list. `saves` has `pages`, something done to the dashboard `on` with the web UI's own code, the pages that `saved` leaves, and the list a phone shows of those: `places` arranges it on `grid`, and `app` puts an app there, running in place when `isPane`, with `new` as the id it is given. `places` has one dashboard and where each thing that shows on it is, on the wide grid of 9 by 6 and the upright one of 6 by 9, as `[column, row, width, height]` by id. The widgets are numbers at 1x1 and 2x1 or of a kind nobody has, since each app has its own copy of the kinds and their sizes.",
   "phone": [
     {
       "name": "shows a dashboard arranged on the wide grid in the order of its list",
@@ -1071,6 +1071,1773 @@
           "app": "b"
         }
       ]
+    }
+  ],
+  "places": [
+    {
+      "name": "one that nobody arranged has widgets at twice their size, then the icons",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            }
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "app",
+            "id": "a"
+          },
+          {
+            "type": "app",
+            "id": "b"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 2, 2],
+          "cog": [2, 0, 4, 2],
+          "a": [6, 0, 1, 1],
+          "b": [7, 0, 1, 1]
+        },
+        "6x9": {
+          "sog": [0, 0, 2, 2],
+          "cog": [2, 0, 4, 2],
+          "a": [0, 2, 1, 1],
+          "b": [1, 2, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "one that nobody arranged goes back to their own size when twice doesn't fit",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "w0",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w0"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w1",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w1"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w2",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w2"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w3",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w3"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w4",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w4"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w5",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w5"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w6",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w6"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w7",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w7"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "app",
+            "id": "a"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "w0": [0, 0, 2, 1],
+          "w1": [2, 0, 2, 1],
+          "w2": [4, 0, 2, 1],
+          "w3": [6, 0, 2, 1],
+          "w4": [0, 1, 2, 1],
+          "w5": [2, 1, 2, 1],
+          "w6": [4, 1, 2, 1],
+          "w7": [6, 1, 2, 1],
+          "a": [8, 0, 1, 1]
+        },
+        "6x9": {
+          "w0": [0, 0, 2, 1],
+          "w1": [2, 0, 2, 1],
+          "w2": [4, 0, 2, 1],
+          "w3": [0, 1, 2, 1],
+          "w4": [2, 1, 2, 1],
+          "w5": [4, 1, 2, 1],
+          "w6": [0, 2, 2, 1],
+          "w7": [2, 2, 2, 1],
+          "a": [4, 2, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "one with more than fits has more rows",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "w0",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w0"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w1",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w1"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w2",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w2"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w3",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w3"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w4",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w4"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w5",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w5"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w6",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w6"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w7",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w7"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w8",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w8"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w9",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w9"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w10",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w10"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w11",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w11"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w12",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w12"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w13",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w13"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w14",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w14"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w15",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w15"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w16",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w16"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w17",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w17"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w18",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w18"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w19",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w19"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w20",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w20"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w21",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w21"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w22",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w22"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w23",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w23"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w24",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w24"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w25",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w25"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w26",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w26"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w27",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w27"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w28",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w28"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "widget",
+            "id": "w29",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w29"
+              }
+            },
+            "size": "2x1"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "w0": [0, 0, 2, 1],
+          "w1": [2, 0, 2, 1],
+          "w2": [4, 0, 2, 1],
+          "w3": [6, 0, 2, 1],
+          "w4": [0, 1, 2, 1],
+          "w5": [2, 1, 2, 1],
+          "w6": [4, 1, 2, 1],
+          "w7": [6, 1, 2, 1],
+          "w8": [0, 2, 2, 1],
+          "w9": [2, 2, 2, 1],
+          "w10": [4, 2, 2, 1],
+          "w11": [6, 2, 2, 1],
+          "w12": [0, 3, 2, 1],
+          "w13": [2, 3, 2, 1],
+          "w14": [4, 3, 2, 1],
+          "w15": [6, 3, 2, 1],
+          "w16": [0, 4, 2, 1],
+          "w17": [2, 4, 2, 1],
+          "w18": [4, 4, 2, 1],
+          "w19": [6, 4, 2, 1],
+          "w20": [0, 5, 2, 1],
+          "w21": [2, 5, 2, 1],
+          "w22": [4, 5, 2, 1],
+          "w23": [6, 5, 2, 1],
+          "w24": [0, 6, 2, 1],
+          "w25": [2, 6, 2, 1],
+          "w26": [4, 6, 2, 1],
+          "w27": [6, 6, 2, 1],
+          "w28": [0, 7, 2, 1],
+          "w29": [2, 7, 2, 1]
+        },
+        "6x9": {
+          "w0": [0, 0, 2, 1],
+          "w1": [2, 0, 2, 1],
+          "w2": [4, 0, 2, 1],
+          "w3": [0, 1, 2, 1],
+          "w4": [2, 1, 2, 1],
+          "w5": [4, 1, 2, 1],
+          "w6": [0, 2, 2, 1],
+          "w7": [2, 2, 2, 1],
+          "w8": [4, 2, 2, 1],
+          "w9": [0, 3, 2, 1],
+          "w10": [2, 3, 2, 1],
+          "w11": [4, 3, 2, 1],
+          "w12": [0, 4, 2, 1],
+          "w13": [2, 4, 2, 1],
+          "w14": [4, 4, 2, 1],
+          "w15": [0, 5, 2, 1],
+          "w16": [2, 5, 2, 1],
+          "w17": [4, 5, 2, 1],
+          "w18": [0, 6, 2, 1],
+          "w19": [2, 6, 2, 1],
+          "w20": [4, 6, 2, 1],
+          "w21": [0, 7, 2, 1],
+          "w22": [2, 7, 2, 1],
+          "w23": [4, 7, 2, 1],
+          "w24": [0, 8, 2, 1],
+          "w25": [2, 8, 2, 1],
+          "w26": [4, 8, 2, 1],
+          "w27": [0, 9, 2, 1],
+          "w28": [2, 9, 2, 1],
+          "w29": [4, 9, 2, 1]
+        }
+      }
+    },
+    {
+      "name": "an app that runs has two thirds of the screen, with the rest beside it",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "a"
+          },
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            }
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "app",
+            "id": "b"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [0, 0, 6, 6],
+          "sog": [6, 0, 2, 2],
+          "cog": [6, 2, 3, 2],
+          "b": [8, 0, 1, 1]
+        },
+        "6x9": {
+          "f": [0, 0, 6, 6],
+          "sog": [0, 6, 2, 2],
+          "cog": [2, 6, 4, 2],
+          "b": [0, 8, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "an app that runs alone has all of it",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "a"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [0, 0, 9, 6]
+        },
+        "6x9": {
+          "f": [0, 0, 6, 9]
+        }
+      }
+    },
+    {
+      "name": "two apps that run share the screen",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "a"
+          },
+          {
+            "type": "frame",
+            "id": "g",
+            "app": "b"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [0, 0, 5, 6],
+          "g": [5, 0, 4, 6]
+        },
+        "6x9": {
+          "f": [0, 0, 3, 9],
+          "g": [3, 0, 3, 9]
+        }
+      }
+    },
+    {
+      "name": "three apps that run and a widget",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "a"
+          },
+          {
+            "type": "frame",
+            "id": "g",
+            "app": "b"
+          },
+          {
+            "type": "frame",
+            "id": "h",
+            "app": "c"
+          },
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [0, 0, 3, 3],
+          "g": [3, 0, 3, 3],
+          "h": [0, 3, 6, 3],
+          "sog": [6, 0, 2, 2]
+        },
+        "6x9": {
+          "f": [0, 0, 3, 3],
+          "g": [3, 0, 3, 3],
+          "h": [0, 3, 6, 3],
+          "sog": [0, 6, 2, 2]
+        }
+      }
+    },
+    {
+      "name": "four apps that run beside more than fits twice as tall",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "a"
+          },
+          {
+            "type": "frame",
+            "id": "g",
+            "app": "b"
+          },
+          {
+            "type": "frame",
+            "id": "h",
+            "app": "c"
+          },
+          {
+            "type": "frame",
+            "id": "i",
+            "app": "a"
+          },
+          {
+            "type": "widget",
+            "id": "w0",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w0"
+              }
+            }
+          },
+          {
+            "type": "widget",
+            "id": "w1",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w1"
+              }
+            }
+          },
+          {
+            "type": "widget",
+            "id": "w2",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w2"
+              }
+            }
+          },
+          {
+            "type": "widget",
+            "id": "w3",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w3"
+              }
+            }
+          },
+          {
+            "type": "widget",
+            "id": "w4",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.w4"
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [0, 0, 3, 3],
+          "g": [3, 0, 3, 3],
+          "h": [0, 3, 3, 3],
+          "i": [3, 3, 3, 3],
+          "w0": [6, 0, 2, 1],
+          "w1": [6, 1, 2, 1],
+          "w2": [6, 2, 2, 1],
+          "w3": [6, 3, 2, 1],
+          "w4": [6, 4, 2, 1]
+        },
+        "6x9": {
+          "f": [0, 0, 3, 3],
+          "g": [3, 0, 3, 3],
+          "h": [0, 3, 3, 3],
+          "i": [3, 3, 3, 3],
+          "w0": [0, 6, 1, 1],
+          "w1": [1, 6, 1, 1],
+          "w2": [2, 6, 1, 1],
+          "w3": [3, 6, 1, 1],
+          "w4": [4, 6, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "an upright screen follows the wide arrangement, in the order it reads in",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "places": {
+              "9x6": [5, 0, 4, 3]
+            }
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "places": {
+              "9x6": [0, 0, 1, 1]
+            }
+          },
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "b",
+            "places": {
+              "9x6": [0, 1, 5, 5]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "places": {
+              "9x6": [5, 3, 4, 3]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [5, 0, 4, 3],
+          "a": [0, 0, 1, 1],
+          "f": [0, 1, 5, 5],
+          "cog": [5, 3, 4, 3]
+        },
+        "6x9": {
+          "a": [0, 0, 1, 1],
+          "sog": [1, 0, 4, 3],
+          "f": [0, 3, 5, 5],
+          "cog": [0, 8, 4, 3]
+        }
+      }
+    },
+    {
+      "name": "each grid has the places saved for it",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 3, 2],
+              "6x9": [0, 7, 6, 2]
+            }
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "places": {
+              "9x6": [8, 5, 1, 1],
+              "6x9": [5, 0, 1, 1]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 3, 2],
+          "a": [8, 5, 1, 1]
+        },
+        "6x9": {
+          "sog": [0, 7, 6, 2],
+          "a": [5, 0, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "something new goes in the first space that fits, at its own size",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 4, 2]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "new",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.new"
+              }
+            },
+            "size": "2x1"
+          },
+          {
+            "type": "app",
+            "id": "a"
+          },
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "b"
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "places": {
+              "9x6": [4, 0, 5, 6]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 4, 2],
+          "cog": [4, 0, 5, 6],
+          "new": [0, 2, 2, 1],
+          "a": [2, 2, 1, 1],
+          "f": [0, 3, 4, 3]
+        },
+        "6x9": {
+          "sog": [0, 0, 4, 2],
+          "cog": [0, 2, 5, 6],
+          "new": [4, 0, 2, 1],
+          "a": [4, 1, 1, 1],
+          "f": [0, 8, 4, 3]
+        }
+      }
+    },
+    {
+      "name": "the second of two saved in the same place goes elsewhere",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 2, 2]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "places": {
+              "9x6": [1, 1, 2, 2]
+            }
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "places": {
+              "9x6": [0, 0, 1, 1]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 2, 2],
+          "cog": [2, 0, 1, 1],
+          "a": [3, 0, 1, 1]
+        },
+        "6x9": {
+          "sog": [0, 0, 2, 2],
+          "cog": [2, 0, 1, 1],
+          "a": [3, 0, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "a place that isn't one counts as none",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "off",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.off"
+              }
+            },
+            "places": {
+              "9x6": [8, 0, 2, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "half",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.half"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 1.5, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "short",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.short"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "none",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.none"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 0, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "word",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.word"
+              }
+            },
+            "places": "here"
+          },
+          {
+            "type": "widget",
+            "id": "minus",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.minus"
+              }
+            },
+            "places": {
+              "9x6": [-1, 0, 1, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "deep",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.deep"
+              }
+            },
+            "places": {
+              "9x6": [0, 999, 1, 2]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "fine",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.fine"
+              }
+            },
+            "places": {
+              "9x6": [3, 3, 2, 1]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "fine": [3, 3, 2, 1],
+          "off": [0, 0, 1, 1],
+          "half": [1, 0, 1, 1],
+          "short": [2, 0, 1, 1],
+          "none": [3, 0, 1, 1],
+          "word": [4, 0, 1, 1],
+          "minus": [5, 0, 1, 1],
+          "deep": [6, 0, 1, 1]
+        },
+        "6x9": {
+          "off": [0, 0, 1, 1],
+          "half": [1, 0, 1, 1],
+          "short": [2, 0, 1, 1],
+          "none": [3, 0, 1, 1],
+          "word": [4, 0, 1, 1],
+          "minus": [5, 0, 1, 1],
+          "deep": [0, 1, 1, 1],
+          "fine": [1, 1, 2, 1]
+        }
+      }
+    },
+    {
+      "name": "an icon whose app is gone has no place, and an app that runs keeps its own",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "app",
+            "id": "gone",
+            "places": {
+              "9x6": [0, 0, 1, 1]
+            }
+          },
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "gone",
+            "places": {
+              "9x6": [1, 0, 4, 4]
+            }
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "places": {
+              "9x6": [0, 0, 1, 1]
+            }
+          },
+          {
+            "type": "chart",
+            "id": "x",
+            "places": {
+              "9x6": [5, 5, 1, 1]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [1, 0, 4, 4],
+          "a": [0, 0, 1, 1]
+        },
+        "6x9": {
+          "a": [0, 0, 1, 1],
+          "f": [1, 0, 4, 4]
+        }
+      }
+    },
+    {
+      "name": "a widget of a kind nobody has is placed like any other",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "p",
+            "widget": "from-a-plugin",
+            "size": "2x2"
+          },
+          {
+            "type": "widget",
+            "id": "q",
+            "widget": "from-a-plugin"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "p": [0, 0, 4, 4],
+          "q": [4, 0, 2, 2]
+        },
+        "6x9": {
+          "p": [0, 0, 4, 4],
+          "q": [4, 0, 2, 2]
+        }
+      }
+    },
+    {
+      "name": "icons and small widgets from version 0.3 keep their rows, a cell for each step",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [0, 0, 4, 4]
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "size": "2x1",
+            "place": [4, 0, 8, 4]
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "place": [12, 0, 4, 4]
+          },
+          {
+            "type": "app",
+            "id": "b",
+            "place": [16, 0, 4, 4]
+          },
+          {
+            "type": "app",
+            "id": "c",
+            "place": [0, 4, 4, 4]
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 1, 1],
+          "cog": [1, 0, 2, 1],
+          "a": [3, 0, 1, 1],
+          "b": [4, 0, 1, 1],
+          "c": [0, 1, 1, 1]
+        },
+        "6x9": {
+          "sog": [0, 0, 1, 1],
+          "cog": [1, 0, 2, 1],
+          "a": [3, 0, 1, 1],
+          "b": [4, 0, 1, 1],
+          "c": [5, 0, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "icons in steps of three from version 0.3",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "app",
+            "id": "a",
+            "place": [0, 0, 3, 3]
+          },
+          {
+            "type": "app",
+            "id": "b",
+            "place": [3, 0, 3, 3]
+          },
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [6, 0, 6, 3]
+          },
+          {
+            "type": "app",
+            "id": "c",
+            "place": [21, 12, 3, 3]
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "a": [0, 0, 1, 1],
+          "b": [1, 0, 1, 1],
+          "sog": [2, 0, 2, 1],
+          "c": [7, 4, 1, 1]
+        },
+        "6x9": {
+          "a": [0, 0, 1, 1],
+          "b": [1, 0, 1, 1],
+          "sog": [2, 0, 2, 1],
+          "c": [4, 0, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "a full screen from version 0.3 still fills the screen",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [0, 0, 12, 8]
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "place": [12, 0, 12, 8]
+          },
+          {
+            "type": "widget",
+            "id": "aws",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.aws"
+              }
+            },
+            "place": [0, 8, 8, 8]
+          },
+          {
+            "type": "widget",
+            "id": "dbt",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.dbt"
+              }
+            },
+            "place": [8, 8, 16, 8]
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 5, 3],
+          "cog": [5, 0, 4, 3],
+          "aws": [0, 3, 3, 3],
+          "dbt": [3, 3, 6, 3]
+        },
+        "6x9": {
+          "sog": [0, 0, 5, 3],
+          "cog": [0, 3, 4, 3],
+          "aws": [0, 6, 3, 3],
+          "dbt": [0, 9, 6, 3]
+        }
+      }
+    },
+    {
+      "name": "an app that runs from version 0.3 keeps its share",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "frame",
+            "id": "f",
+            "app": "a",
+            "place": [0, 0, 16, 16]
+          },
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [16, 0, 8, 4]
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "place": [16, 4, 8, 4]
+          },
+          {
+            "type": "app",
+            "id": "b",
+            "place": [16, 8, 4, 3]
+          },
+          {
+            "type": "app",
+            "id": "c",
+            "place": [20, 8, 4, 3]
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "f": [0, 0, 6, 6],
+          "sog": [6, 0, 3, 2],
+          "cog": [6, 2, 3, 1],
+          "b": [6, 3, 1, 1],
+          "c": [8, 3, 1, 1]
+        },
+        "6x9": {
+          "f": [0, 0, 6, 6],
+          "sog": [0, 6, 3, 2],
+          "cog": [3, 6, 3, 1],
+          "b": [3, 7, 1, 1],
+          "c": [4, 7, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "what is uneven in version 0.3 goes to the nearest lines",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [0, 0, 5, 3]
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "place": [5, 0, 7, 5]
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "place": [13, 1, 2, 2]
+          },
+          {
+            "type": "widget",
+            "id": "aws",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.aws"
+              }
+            },
+            "place": [0, 3, 1, 1]
+          },
+          {
+            "type": "widget",
+            "id": "low",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.low"
+              }
+            },
+            "place": [0, 14, 24, 6]
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 2, 1],
+          "cog": [2, 0, 3, 2],
+          "a": [5, 0, 1, 1],
+          "aws": [0, 1, 1, 1],
+          "low": [0, 3, 9, 3]
+        },
+        "6x9": {
+          "sog": [0, 0, 2, 1],
+          "cog": [2, 0, 3, 2],
+          "a": [5, 0, 1, 1],
+          "aws": [0, 1, 1, 1],
+          "low": [0, 2, 6, 3]
+        }
+      }
+    },
+    {
+      "name": "a place from version 0.3 is newer than one saved since",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [0, 0, 12, 8],
+            "places": {
+              "9x6": [5, 3, 2, 2]
+            }
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "place": [12, 0, 4, 4],
+            "places": {
+              "9x6": [0, 0, 1, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "kept",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.kept"
+              }
+            },
+            "places": {
+              "9x6": [8, 5, 1, 1]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "under",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.under"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 2, 2]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "new",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.new"
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "a": [5, 0, 1, 1],
+          "kept": [8, 5, 1, 1],
+          "under": [0, 0, 2, 2],
+          "sog": [2, 0, 1, 1],
+          "new": [3, 0, 1, 1]
+        },
+        "6x9": {
+          "under": [0, 0, 2, 2],
+          "sog": [2, 0, 1, 1],
+          "new": [3, 0, 1, 1],
+          "a": [4, 0, 1, 1],
+          "kept": [5, 0, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "an upright screen follows what version 0.3 saved",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "place": [0, 0, 12, 8]
+          },
+          {
+            "type": "widget",
+            "id": "cog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.cog"
+              }
+            },
+            "place": [12, 0, 12, 8]
+          },
+          {
+            "type": "app",
+            "id": "a",
+            "place": [0, 8, 4, 3]
+          },
+          {
+            "type": "app",
+            "id": "b",
+            "place": [4, 8, 4, 3]
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 5, 3],
+          "cog": [5, 0, 4, 3],
+          "a": [0, 3, 1, 1],
+          "b": [2, 3, 1, 1]
+        },
+        "6x9": {
+          "sog": [0, 0, 5, 3],
+          "cog": [0, 3, 4, 3],
+          "a": [5, 0, 1, 1],
+          "b": [5, 1, 1, 1]
+        }
+      }
+    },
+    {
+      "name": "the same id twice is there once, and something without an id or a kind isn't",
+      "installed": ["a", "b", "c"],
+      "page": {
+        "items": [
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "places": {
+              "9x6": [0, 0, 2, 2]
+            }
+          },
+          {
+            "type": "widget",
+            "id": "sog",
+            "widget": "number",
+            "paths": {
+              "value": {
+                "path": "navigation.sog"
+              }
+            },
+            "places": {
+              "9x6": [4, 0, 2, 2]
+            }
+          },
+          {
+            "type": "widget",
+            "widget": "number"
+          },
+          {
+            "id": "x"
+          },
+          {
+            "type": "app",
+            "id": "a"
+          }
+        ]
+      },
+      "expected": {
+        "9x6": {
+          "sog": [0, 0, 2, 2],
+          "a": [2, 0, 1, 1]
+        },
+        "6x9": {
+          "sog": [0, 0, 2, 2],
+          "a": [2, 0, 1, 1]
+        }
+      }
     }
   ]
 }

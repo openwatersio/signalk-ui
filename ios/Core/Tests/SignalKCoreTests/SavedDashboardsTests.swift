@@ -7,11 +7,22 @@ import Testing
 /// that this app shows, so a change to what it saves has to pass here too.
 @Suite struct SavedDashboardsTests {
     static let folder = URL(filePath: #filePath).appending(path: "../../../../../test/contract/saved").standardized
-    static let lists = ["phone", "saves"]
+    static let lists = ["phone", "saves", "places"]
     static let file = try! JSON.parse(Data(contentsOf: folder.appending(path: "dashboards.json")))
 
-    static let cases: [Case] = lists.flatMap { list in
-        file[list]!.array!.map { Case(json: $0, testDescription: $0["name"]!.string!) }
+    static func cases(_ lists: String...) -> [Case] {
+        lists.flatMap { list in file[list]!.array!.map { Case(json: $0, testDescription: $0["name"]!.string!) } }
+    }
+
+    static func apps(_ c: Case) -> [WebApp] { WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) })) }
+
+    @Test(arguments: cases("places"), Grid.allCases) func isWhereTheWebHasIt(_ c: Case, grid: Grid) {
+        let places = Arrangement.of(page: c["page"], installed: Self.apps(c), grid: grid)
+        let expected = c.expected[grid.rawValue]!.object!
+        #expect(Set(places.keys) == Set(expected.keys))
+        for (id, place) in places {
+            #expect(expected[id] == .array([place.column, place.row, place.width, place.height].map { .number(Double($0)) }), "\(id)")
+        }
     }
 
     /// A new file or list fails here until something runs it.
@@ -22,8 +33,8 @@ import Testing
         for list in Self.lists { #expect(Self.file[list]?.array?.isEmpty == false, "\(list)") }
     }
 
-    @Test(arguments: cases) func showsWhatAPhoneShows(_ c: Case) {
-        let apps = WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) }))
+    @Test(arguments: cases("phone", "saves")) func showsWhatAPhoneShows(_ c: Case) {
+        let apps = Self.apps(c)
         // What the web saved, where the case is about saving.
         let own = c["saved"].map { object(["pages": $0]) } ?? c["own"]
         let shown = Home(installed: apps, own: own, boat: c["boat"]).items(nil).map { item -> JSON in

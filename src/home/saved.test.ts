@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import contract from '../../test/contract/saved/dashboards.json'
 import { typeOf } from '@/widgets/catalog'
 import { sizeOf } from '@/widgets/slots'
-import { setPlaces } from './arrange'
+import { arrangementOf, setPlaces } from './arrange'
 import { framesOn, pagesFor, putApp, readSaved, shownOn } from './layout'
 import { buildApps, type App, type LayoutPage } from './model'
 import { UPRIGHT, WIDE, type Place } from './places'
@@ -54,14 +54,26 @@ function phoneList(pages: LayoutPage[], found: App[]): Thing[] {
 
 it('runs every file and list about what the web saves', () => {
   expect(readdirSync(FOLDER).filter((name) => !name.startsWith('.'))).toEqual(['dashboards.json'])
-  expect(Object.keys(contract)).toEqual(['about', 'phone', 'saves'])
-  expect(contract.phone.length && contract.saves.length).toBeTruthy()
+  expect(Object.keys(contract)).toEqual(['about', 'phone', 'saves', 'places'])
+  expect(contract.phone.length && contract.saves.length && contract.places.length).toBeTruthy()
 })
 
 describe('what a phone shows of saved dashboards', () => {
   it.each(contract.phone)('$name', ({ installed, own, boat, expected }) => {
     const found = appsOf(installed)
     expect(phoneList(pagesFor(found, readSaved(own), readSaved(boat)), found)).toEqual(expected)
+  })
+})
+
+describe('where everything on a dashboard is', () => {
+  it.each(contract.places)('$name', (each) => {
+    const found = appsOf(each.installed)
+    const [page] = readSaved({ pages: [each.page] }).pages!
+    const on = Object.fromEntries(
+      [WIDE, UPRIGHT].map((grid) => [grid.id, Object.fromEntries(arrangementOf(page, found, grid).places)])
+    )
+    if (process.env.WRITE_SAVED) Object.assign(each, { expected: on })
+    expect(on).toEqual((each as { expected?: unknown }).expected)
   })
 })
 
