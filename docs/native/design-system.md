@@ -383,7 +383,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Remove | `Trash2` | `trash` | `delete` |
 | Units | None | None | `straighten` |
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
-| Put in order | `ArrowUp`, `ArrowDown` | The list's own handle | `drag_handle` |
+| Put in order | `GripVertical` | The list's own handle | `drag_handle` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
 | To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |
