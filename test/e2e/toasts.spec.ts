@@ -549,8 +549,15 @@ test.describe('a failing plugin', () => {
   const row = (page: Page) => page.getByRole('main').getByRole('link', { name: /has a problem/ })
 
   test('is announced once it has failed for a minute', async ({ page }) => {
-    const say = await pretend(page, { type: 'status', message: 'Started' })
+    const works = { type: 'status', message: 'Started' }
+    const say = await pretend(page, works)
+    // A failure that is there when the page first knows of these isn't news, and it can settle before it asks for them.
+    const lists = ['**/skServer/plugins', '**/skServer/webapps', `**${DISMISSED}`].map(async (list) =>
+      (await page.waitForResponse(list)).finished()
+    )
     await open(page)
+    await Promise.all(lists)
+    await say(works)
     await say({ type: 'error', message: 'No route to host' })
     await page.clock.fastForward(MINUTE / 2)
     await expect(toasts(page).getByRole('group')).toHaveCount(0)
