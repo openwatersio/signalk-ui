@@ -606,7 +606,7 @@ final class AppTests: XCTestCase {
         // One of the server's own can't change, so what is changed is saved as a new preset, once it has a name.
         let save = app.navigationBars.buttons["Save"]
         see(labeled("Nautical (Metric)")).tap()
-        see(says("Built-in presets can’t be changed, so your changes are saved as a new preset."))
+        see(app.textFields["Name"])
         XCTAssertFalse(save.isEnabled, "There is nothing to save yet")
         XCTAssertFalse(app.buttons["Delete preset"].exists)
         see(labeled("Speed unit")).tap()
@@ -617,6 +617,7 @@ final class AppTests: XCTestCase {
         let name = see(app.textFields["Name"])
         name.tap()
         name.typeText(named)
+        reach(says("Built-in presets can’t be changed, so your changes are saved as a new preset."))
         save.tap()
         see(labeled(named))
         picture("3 Units with a new preset", after: 1)
@@ -628,11 +629,11 @@ final class AppTests: XCTestCase {
 
         // The boat's own preset changes in place.
         labeled(named).tap()
-        see(says("Changes apply to everyone who uses this preset."))
         see(labeled("Speed decimal places")).tap()
         // The server's own presets show a speed to one place.
         see(app.buttons["12.34"]).tap()
         picture("4 A preset of the boat’s own", after: 1)
+        reach(says("Changes apply to everyone who uses this preset."))
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 15 * patience), "The sheet is still up")
         let changed = try await speed()
