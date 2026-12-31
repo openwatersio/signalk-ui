@@ -193,7 +193,7 @@ Existing rules change to match. "What it is goes on the left, what to do about i
 | The same with words, `2x1` | The main number centered, with the readings in a row under it |
 | `2x2` | The main number centered, its bar, and the readings in centered columns: three or four across where they fit at 14 px, and two otherwise |
 | A dial, `2x2` | The dial as large as the readings leave, with the readings in columns under it |
-| A dial, `2x1` | The dial takes the tile's height. The readings are beside it in columns on its number's line, with their words on its unit's line. Where two don't fit across, they are under each other |
+| A dial, `2x1` | The dial takes the tile's height. The readings are beside it, one over the other and each over its word, centered in the room that is left |
 | `1x1` | The main number over one more, at 0.6 of its size |
 | `1x2` with an upright level | A larger number and the line of words close under the level |
 | Numbers that matter alike | Side by side, each centered in its half. In a `1x1`, over each other with their digits ending on one line |
