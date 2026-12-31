@@ -32,6 +32,7 @@ The ones at the top matter most.
 | **Finding an app** in a launcher over Home | Both platforms have their own search | Search on Home, over every installed app | Keep the name "Find an app", and treat the launcher as search and not as a place |
 | **A bar for a lost connection across the top** | iOS has a place for this above the tab bar, where it doesn't move the page | iOS uses that place. Android uses a bar at the top | Nothing for the connection. Decide whether an alarm on another boat deserves the same bar or a louder one |
 | **Components named after how they look:** `Card`, `Disclosure`, `Select`, a toast | Each platform draws them differently, so the name hides what is meant | A grouped list, a row that expands, a menu or a list, a message in place | Describe each by what it's for in [the component table](design-system.md#components): choose one, tell, ask, show more |
+| **A sentence of help under a field,** such as "Leave it empty to keep the current one." | A phone's form is a short list, and a sentence under every field doubles its length | Only the line that says what a permission allows, and the reason something can't be changed | Which help a form needs to be filled in, and which only describes the field |
 | **Links inside a sentence of help** | Too small to touch, and neither platform's list footer is made for it | Plain text | Give the destination a row of its own |
 
 ## Fine as they are
@@ -44,6 +45,8 @@ These rules look different on each platform and mean the same, so nothing has to
 | One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
+| A form is on its page, with a bar at the bottom to save it | A sheet with Cancel and Save, which closes once it is saved | A full screen with Close and Save, which closes once it is saved |
+| Removing what a page is about is in its "…" menu | A red button at the end of the sheet, which has no such menu | The same menu, in the bar |
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |

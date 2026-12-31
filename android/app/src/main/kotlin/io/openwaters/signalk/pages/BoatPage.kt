@@ -110,7 +110,13 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
         val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
         val rows = first + settings.pages
         group(rows, settings.title) { page, index ->
-            val open = { onOpen(Screen.Web(page.address)) }
+            val open = {
+                onOpen(when (page.address) {
+                    "/settings/users" -> Screen.Users
+                    "/settings/devices" -> Screen.AccessDevices
+                    else -> Screen.Web(page.address)
+                })
+            }
             when (page) {
                 VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
                 RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)

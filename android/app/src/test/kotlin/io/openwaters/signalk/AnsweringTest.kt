@@ -557,7 +557,8 @@ class AnsweringTest {
         see("$longName can’t run")
         compose.onNodeWithText("$longName can’t run").performClick()
         see("WebAssembly is disabled")
-        compose.onNode(hasText("Plugins") and hasClickAction()).assertExists()
+        // It is there once the app knows the boat has the page it leads to.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Plugins") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
         see("Couldn’t dismiss it. Disk full")
         dismissing = 200

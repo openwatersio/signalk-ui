@@ -1,3 +1,4 @@
+import { DEGREES } from '@/data/angles'
 import type { Item, Meta } from '@/data/model'
 import { convert } from '@/data/units'
 import type { WidgetItem } from '@/home/model'
@@ -78,6 +79,7 @@ export function statesOf(type: WidgetType): State[] {
     return { id, name, item: { ...item, ...widget }, context: { byPath: new Map(items.map((one) => [one.path, one])) } }
   }
 
+  if (type.fields?.some(({ show }) => show === 'graph')) return graphStates(type)
   const [first] = previewed
   const isMany = previewed.length > 1
   const notSetUp = { id: 'not-set-up', name: 'Not set up', item: newWidget(type), context: { byPath: new Map() } }
@@ -155,5 +157,91 @@ export function statesOf(type: WidgetType): State[] {
       { widget: { options: {}, root: type.device?.each.replace(/\*$/, LONG_ID).replaceAll('*', 'freshWater') } }
     ),
     notSetUp
+  ]
+}
+
+/** A past that follows another, a little off it. */
+const beside = (past: readonly number[], by: (value: number, index: number) => number) => past.map(by)
+
+const degrees = (value: number) => (value * Math.PI) / 180
+
+/** A graph's states: how many lines it has, whether anything is known of their past, and angles that go around. */
+function graphStates(type: WidgetType): State[] {
+  const { item, context } = sampleOf(type)
+  const path = item.paths!.value!.path
+  const own = context.byPath.get(path)!
+  const past = context.past!.get(path)!
+  const apparent = {
+    ...own,
+    path: 'sample.other',
+    value: 6.7,
+    meta: { ...own.meta, displayName: 'Apparent wind speed', shortName: 'AWS' }
+  }
+  const boat = { ...own, path: 'sample.boat', value: 5.1, meta: { ...own.meta, displayName: 'Speed over ground' } }
+  const wave = (middle: number, size: number, slow: number, start: number, value: number) => [
+    ...beside(past, (each, index) => middle + Math.sin(index / slow + start) * size + (each - 8.6) * 0.15).slice(0, -1),
+    value
+  ]
+  const byPath = new Map([...context.byPath, [apparent.path, apparent], [boat.path, boat]])
+  const all = new Map([
+    [path, past],
+    [apparent.path, wave(7.5, 2.1, 31, 2.5, apparent.value)],
+    [boat.path, wave(4.7, 0.6, 36, 1, boat.value)]
+  ])
+  const lines = { value2: { path: apparent.path }, value3: { path: boat.path } }
+  const state = (id: string, name: string, count: number, change: Partial<State['context']> = {}): State => ({
+    id,
+    name,
+    item: { ...item, paths: { ...item.paths, ...Object.fromEntries(Object.entries(lines).slice(0, count - 1)) } },
+    context: { byPath, past: all, ...change }
+  })
+  const directed = (each: State, direction: string): State => ({
+    ...each,
+    item: { ...each.item, options: { ...each.item.options, direction } }
+  })
+  /** An angle whose past is around `before`, in degrees, and then around `after`, however it is counted. */
+  const angle = (id: string, name: string, before: number, after: number, isSided = true): State => {
+    const turned = beside(past, (value, index) => {
+      const share = Math.max(0, Math.min(1, (index - 90) / 12))
+      return degrees(before + (after - before) * share + (value - 8.6) * 7)
+    }).map((each) => (isSided ? Math.atan2(Math.sin(each), Math.cos(each)) : (each + 4 * Math.PI) % (2 * Math.PI)))
+    const meta = {
+      units: 'rad',
+      displayUnits: DEGREES,
+      ...(isSided && { displayScale: { lower: -Math.PI, upper: Math.PI } })
+    }
+    return {
+      id,
+      name,
+      item: { ...item, options: { label: isSided ? 'True wind angle' : 'Heading' } },
+      context: {
+        byPath: new Map([[path, { ...own, value: turned.at(-1)!, meta }]]),
+        past: new Map([[path, turned]])
+      }
+    }
+  }
+  const zoned: Item = { ...own, meta: { ...own.meta, zones: [{ lower: 9.5, state: 'warn' }] } }
+  return [
+    state('normal', 'One line', 1),
+    state('two', 'Two lines', 2),
+    state('three', 'Three lines', 3),
+    directed(state('vertical', 'Vertical', 1), 'vertical'),
+    directed(state('vertical-three', 'Vertical, three lines', 3), 'vertical'),
+    directed(state('horizontal', 'Horizontal, three lines', 3), 'horizontal'),
+    angle('gybe', 'An angle through astern', -152, -210),
+    angle('tack', 'An angle through ahead', -38, 42),
+    angle('one-side', 'An angle on one side', 60, 95),
+    directed(angle('gybe-horizontal', 'An angle, horizontal', -152, -210), 'horizontal'),
+    angle('heading', 'A heading through north', 350, 372, false),
+    state('no-history', 'Without history', 1, { past: undefined }),
+    state('two-no-history', 'Two lines without history', 2, { past: undefined }),
+    state('zones', 'In an alarm zone', 2, { byPath: new Map([...byPath, [path, zoned]]) }),
+    state('stale', 'Not heard lately', 1, { byPath: new Map([[path, { ...own, value: null, timedOut: true }]]) }),
+    state('not-reported', 'Not reported', 1, { byPath: new Map(), past: undefined }),
+    {
+      ...state('long-name', 'Long name', 2),
+      item: { ...state('long-name', '', 2).item, options: { label: LONG_NAME } }
+    },
+    { id: 'not-set-up', name: 'Not set up', item: newWidget(type), context: { byPath: new Map() } }
   ]
 }

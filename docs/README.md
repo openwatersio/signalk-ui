@@ -19,7 +19,7 @@
 
 ## Specs
 
-- [Home](specs/home.md): apps, the header, the background, dashboards, ten kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
+- [Home](specs/home.md): apps, the header, the background, dashboards, eleven kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
 - [The main menu](specs/navigation.md): dashboards in the menu, Notifications and its tab on a phone, the bar over an open app, and Settings for everyone. Built on the web
 - [Widgets](specs/widgets.md): how widgets work, in one place: the format, values, units and alarm colors, layout, controls, the web and the apps, plugins, and what is open. Built in part
 - [Settings pages as files](specs/settings-forms.md): the format that seven pages of settings are written in, for the web and both apps to read. Built on the web
