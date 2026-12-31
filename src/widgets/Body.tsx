@@ -5,6 +5,7 @@ import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
 import { LEVEL_ICONS } from '@/notifications/levels'
 import { Switch } from './Control'
+import { Graph, Keys } from './Graph'
 import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
 import { saidOf, severityOf, shareOf, type SlotData, type State } from './slots'
@@ -47,7 +48,7 @@ const wholeOf = (part: Part, { slots, absent }: Drawing) =>
   typeof part.of === 'string' && !absent.has(part.of) ? slots[part.of] : undefined
 
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
-const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge', 'switch'])
+const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge', 'switch', 'graph'])
 /** How a part shares a stack's room with its siblings. */
 const room = (part: Part): CSSProperties => {
   const grow = typeof part.grow === 'number' && part.grow >= 0 ? part.grow : GROWS.has(part.is) ? 1 : 0
@@ -148,7 +149,34 @@ interface FigureProps {
   of?: string
   /** The size of the tile a number sized by itself is in. */
   tile?: Size
+  /** Its unit, or the line under it, which is drawn as a share of the number's own size. */
+  small?: ReactNode
+  /** Puts that text under the number, where it is otherwise after it. */
+  isUnder?: boolean
+  className?: string
 }
+
+/** How wide a unit is after its number, as a share of the number's size. */
+const unitRoom = (unit = '') =>
+  unit
+    ? Number(
+        (
+          [...unit].reduce((sum, letter) => sum + (/[A-Zmw]/.test(letter) ? WIDE : widthOf(letter) * NOTE_WIDER), 0) *
+          UNIT_SHARE
+        ).toFixed(2)
+      )
+    : 0
+/** A capital, an m or a w, as a share of its size. */
+const WIDE = 0.88
+/** Between a number and the unit after it, in rem. */
+const UNIT_GAP = 0.25
+/** Letters are not all as narrow as digits. A unit or a line of words is about this much wider than as many digits. */
+const NOTE_WIDER = 1.15
+
+/** A unit after its number is this much of the number's size, and one under its number this much. Never under 12px. */
+const UNIT_SHARE = 0.5
+const UNIT_AFTER = 'font-medium tracking-normal text-muted-foreground text-[length:max(0.75rem,0.5em)]'
+const UNIT_UNDER = 'font-medium tracking-normal text-muted-foreground text-[length:max(0.75rem,0.25em)]'
 
 /** A number, in the room of several sized together when it is one of them, or else in its own, held. */
 function Figure(props: FigureProps) {
@@ -156,15 +184,15 @@ function Figure(props: FigureProps) {
 }
 
 /** A number sized by itself. Another value, the same one written another way, or a tile of another size is sized afresh. */
-function Alone({ slot, room, style, tile }: FigureProps) {
-  return <Drawn slot={slot} room={useHeld(room, `${tile ?? ''} ${slot.format ?? ''}`)} style={style} />
+function Alone({ room, tile, ...props }: FigureProps) {
+  return <Drawn {...props} room={useHeld(room, `${tile ?? ''} ${props.slot.format ?? ''}`)} />
 }
 
 /**
  * A number in the room it is given. More room for a longer number is taken at once, so it is never wider than its
  * tile. Less room is eased to, so a number doesn't jump to a larger size.
  */
-function Drawn({ slot, room, style }: FigureProps) {
+function Drawn({ slot, room, style, small, isUnder, className }: FigureProps) {
   const [last, setLast] = useState({ room, isLonger: false })
   if (last.room !== room) setLast({ room, isLonger: room > last.room })
   const isLonger = last.room === room ? last.isLonger : room > last.room
@@ -178,11 +206,16 @@ function Drawn({ slot, room, style }: FigureProps) {
         } as CSSProperties
       }
       className={cn(
-        'leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums',
-        !isLonger && 'transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none'
+        'flex leading-none whitespace-nowrap',
+        isUnder ? 'max-w-full min-w-0 flex-col gap-[0.08em]' : 'flex-none items-baseline gap-1',
+        !isLonger && 'transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none',
+        className
       )}
     >
-      {slot.side === undefined ? slot.text : <Sided side={slot.side ?? undefined}>{slot.text}</Sided>}
+      <span className="font-semibold tracking-tight tabular-nums">
+        {slot.side === undefined ? slot.text : <Sided side={slot.side ?? undefined}>{slot.text}</Sided>}
+      </span>
+      {small}
     </span>
   )
 }
@@ -226,7 +259,13 @@ function value(part: Part, drawing: Drawing) {
         slot={shown}
         room={roomOf(shown)}
         tile={drawing.size}
-        style={fit(shown.unit && unit === 'inline' ? 72 : 88, 72)}
+        // A 12px unit has the room left for it. A larger one takes its share of the width from the number.
+        style={{
+          fontSize:
+            shown.unit && unit === 'inline'
+              ? `min(72cqw / max(${ROOM}, ${SHORTEST}), (88cqw - ${UNIT_GAP}rem) / (max(${ROOM}, ${SHORTEST}) + ${unitRoom(shown.unit)}), 72cqh)`
+              : fit(88, 72).fontSize
+        }}
         hasUnit={unit === 'inline'}
       />
     </span>
@@ -303,6 +342,8 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
   )
   const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
   const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 0.25)))
+  // How wide the longest unit is beside its number, as a share of the number's size.
+  const unitShare = Math.max(0, ...shown.map(({ slot }) => unitRoom(slot.unit)))
   const { widest, of } = useWidest(shown, drawing)
   const hasWords = words.some(Boolean)
   // The narrowest it can be with words beside the numbers.
@@ -365,7 +406,10 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
                   slot={slot}
                   room={widest}
                   of={of}
-                  style={{ fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, 72cqh)` }}
+                  // The unit takes the wider of its 12px and its share of the number.
+                  style={{
+                    fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, (100cqw - ${words[index % count]! + UNIT_GAP}rem) / (${ROOM} + ${unitShare}), 72cqh)`
+                  }}
                 />
               </span>
             )}
@@ -407,16 +451,32 @@ function Stacked({
   return (
     <span
       style={{ ...style, containerType: 'size' }}
-      className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}
+      className={cn(MEASURED, 'flex flex-col justify-center', ITEMS[align])}
     >
-      <Figure slot={slot} room={widest} of={of} tile={tile} style={fit(100, 64)} />
-      {/* Kept even when empty, so the number sits at the same height in every tile. */}
-      <span
-        style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
-        className="h-4 max-w-full flex-none truncate text-xs leading-4 text-muted-foreground"
-      >
-        {note}
-      </span>
+      <Figure
+        slot={slot}
+        room={widest}
+        of={of}
+        tile={tile}
+        isUnder
+        className={ITEMS[align]}
+        // No taller than what the line under it leaves. In a tile too short for both, the number keeps half the height
+        // and the line runs out of the box.
+        style={{ fontSize: `min(100cqw / max(${ROOM}, ${SHORTEST}), 64cqh, max((95cqh - 1rem) / 1.08, 50cqh))` }}
+        small={
+          // Kept even when empty, so the number sits at the same height in every tile.
+          <span
+            style={{
+              color: isOff(noteState) ? COLORS[noteState] : undefined,
+              // A line longer than a unit is no larger than fits the width.
+              fontSize: `max(0.75rem, min(0.25em, 100cqw / ${Number((widthOf(note) * NOTE_WIDER).toFixed(2)) || 1}))`
+            }}
+            className={cn(UNIT_UNDER, 'h-[1.333em] max-w-full flex-none truncate leading-[1.333em]')}
+          >
+            {note}
+          </span>
+        }
+      />
     </span>
   )
 }
@@ -424,10 +484,14 @@ function Stacked({
 /** A number with its unit after it. */
 function Inline({ slot, room, style, of, tile, hasUnit = true }: FigureProps & { hasUnit?: boolean }) {
   return (
-    <span className="flex flex-none items-baseline gap-1">
-      <Figure slot={slot} room={room} of={of} tile={tile} style={style} />
-      {hasUnit && slot.unit && <span className="text-xs text-muted-foreground">{slot.unit}</span>}
-    </span>
+    <Figure
+      slot={slot}
+      room={room}
+      of={of}
+      tile={tile}
+      style={style}
+      small={hasUnit && slot.unit ? <span className={UNIT_AFTER}>{slot.unit}</span> : undefined}
+    />
   )
 }
 
@@ -609,9 +673,7 @@ function gauge(part: Part, drawing: Drawing) {
           </g>
         )}
       </svg>
-      <span
-        className={cn('absolute inset-0 flex flex-col items-center justify-center gap-[3cqh]', !isAngle && 'pt-[7cqh]')}
-      >
+      <span className={cn('absolute inset-0 flex flex-col items-center justify-center', !isAngle && 'pt-[7cqh]')}>
         <Figure
           slot={slot}
           room={roomOf(slot)}
@@ -622,8 +684,10 @@ function gauge(part: Part, drawing: Drawing) {
             // The dial is as wide as the shorter side, which a long number has to fit within.
             fontSize: `max(min(0.75rem, 100cqw / ${ROOM}), min(${fontSize}, 60cqmin / ${ROOM}))`
           }}
+          isUnder
+          className="items-center"
+          small={(slot.unit || !isAngle) && <span className={cn(UNIT_UNDER, 'leading-none')}>{slot.unit}</span>}
         />
-        {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}
       </span>
     </span>
   )
@@ -644,6 +708,21 @@ function state(part: Part, drawing: Drawing) {
   )
 }
 
+/** What a graph and its key draw from: the first line's slot, then the others' that the boat reports. */
+function graphOf(part: Part, { slots, absent, options, size }: Drawing) {
+  const names = [part.value, ...(Array.isArray(part.lines) ? part.lines : [])]
+  return {
+    slots: names.flatMap((name) => {
+      const slot = typeof name === 'string' && !absent.has(name) ? slots[name] : undefined
+      return slot ? [slot] : []
+    }),
+    span: typeof part.span === 'number' ? part.span : 0,
+    isVertical: part.direction === 'vertical',
+    options,
+    size
+  }
+}
+
 const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
   value,
@@ -655,5 +734,7 @@ const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   bar,
   gauge,
   state,
-  switch: (part, drawing) => <Switch part={part} drawing={drawing} />
+  switch: (part, drawing) => <Switch part={part} drawing={drawing} />,
+  graph: (part, drawing) => <Graph {...graphOf(part, drawing)} style={room(part)} />,
+  keys: (part, drawing) => <Keys {...graphOf(part, drawing)} />
 }

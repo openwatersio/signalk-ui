@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web. The phone apps have Settings, Notifications and [the bar over an open app](#an-open-app).** Their menu today is Home, Data, Notifications and Settings, without the dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web. The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 

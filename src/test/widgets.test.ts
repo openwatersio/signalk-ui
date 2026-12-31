@@ -41,7 +41,9 @@ describe('the built-in widgets', () => {
       // The schema takes any size, and this UI has a layout for these.
       for (const size of type.sizes) expect(Object.keys(SIZES)).toContain(size)
       expect(type.fields!.filter(({ main }) => main).length).toBeLessThanOrEqual(1)
-      expect(new Set(type.fields!.map(({ id }) => id)).size).toBe(type.fields!.length)
+      // A graph's lines are slots beside the fields, so their ids are among the fields' own.
+      const ids = type.fields!.flatMap(({ id, lines = [] }) => [id, ...lines.map((line) => line.id)])
+      expect(new Set(ids).size).toBe(ids.length)
       // The schema takes any kind, and this UI narrows the paths it offers by these.
       for (const { kind } of type.fields!) if (kind) expect(Object.keys(KINDS)).toContain(kind)
       for (const slot of Object.keys(type.preview)) expect(Object.keys(type.slots)).toContain(slot)
@@ -52,6 +54,13 @@ describe('the built-in widgets', () => {
 
   it('are refused by the schema when a field is shown in a way this version doesn’t have', () => {
     expect(validate({ ...TYPES[0], fields: [{ id: 'value', show: 'hologram' }] })).toBe(false)
+  })
+
+  it('are refused by the schema with more lines on a graph than can be told apart', () => {
+    const graph = TYPES.find(({ id }) => id === 'graph')!
+    const lines = ['a', 'b', 'c'].map((id) => ({ id }))
+    expect(validate({ ...graph, fields: [{ ...graph.fields![0], lines: lines.slice(0, 2) }] })).toBe(true)
+    expect(validate({ ...graph, fields: [{ ...graph.fields![0], lines }] })).toBe(false)
   })
 
   it('are held only to what every version has when written for a later one', () => {

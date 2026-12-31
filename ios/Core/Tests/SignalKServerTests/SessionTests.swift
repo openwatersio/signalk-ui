@@ -622,6 +622,19 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     private static func installing(_ entries: String) -> String { #"{"available":[],"installed":[],"updates":[],"installing":[\#(entries)]}"# }
 
     /// An admin of a boat where Wasm can't run and Wind waits for a restart.
+    @Test func keepsTheBoatsDashboardsWhenALaterReadFails() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let (own, boat) = ("/signalk/v1/applicationData/user/signalk-ui/1.0.0", "/signalk/v1/applicationData/global/signalk-ui/1.0.0")
+        way.answer(own, with: "{}")
+        way.answer(boat, with: #"{"home":{"pages":[{"items":[]},{"name":"Sailing","items":[]}]}}"#)
+        let session = try await busySession(way)
+        await until("shows the boat's dashboards") { session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"] }
+        way.answer(boat, with: #"{"message":"Busy"}"#, status: 503)
+        await session.loadHome()
+        #expect(way.asked.count { $0 == "GET \(boat)" } == 2)
+        #expect(session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"])
+    }
+
     private func busySession(_ way: Way) async throws -> Session {
         way.answer("/skServer/plugins", with: #"[{"id":"wasm","packageName":"wasm","name":"Wasm","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#)
         way.answer("/skServer/webapps", with: "[]")

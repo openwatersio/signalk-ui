@@ -216,6 +216,8 @@ data class HomeState(
     val serverVersion: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** Whether what the boat arranged for everyone has never been read, so [home] may lack dashboards that are there. */
+    val isPartial: Boolean = false,
 ) {
     val installed get() = home?.installed.orEmpty()
 }
@@ -947,12 +949,15 @@ class Session(
                 // The server keeps none with security off, and only someone who may write has one of their own.
                 val isSecure = login["authenticationRequired"].bool == true
                 val boat = async {
-                    // Without it, there is still every app to open.
-                    try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { null }
+                    // Without it the last one read keeps showing, and before any there is still every app to open.
+                    try { Result.success(if (isSecure) arrangement(http, "global") else null) } catch (error: IOException) { Result.failure(error) }
                 }
                 val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
-                val home = Home.of(BoatApp.from(webapps.await()), own.await(), boat.await())
-                _home.update { it.copy(home = home, isLoading = false, error = null) }
+                val read = boat.await()
+                val kept = boatHome
+                val home = Home.of(BoatApp.from(webapps.await()), own.await(), if (read.isSuccess) read.getOrNull() else kept?.value)
+                if (read.isSuccess) boatHome = Kept(read.getOrNull())
+                _home.update { it.copy(home = home, isLoading = false, error = null, isPartial = read.isFailure && kept == null) }
             }
         } catch (error: IOException) {
             _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
@@ -973,6 +978,11 @@ class Session(
         }
         _home.update { it.copy(hasWebUI = hasWebUI, serverVersion = version) }
     }
+
+    /** What the boat arranged for everyone when it was last read, which can be nothing. */
+    private class Kept(val value: JsonElement?)
+
+    private var boatHome: Kept? = null
 
     private suspend fun arrangement(http: Http, whose: String) = http.ask("/signalk/v1/applicationData/$whose/signalk-ui/1.0.0")["home"]
 
@@ -1314,6 +1324,7 @@ class Session(
         sampleReads++
         _units.value = UnitsState()
         _home.value = HomeState()
+        boatHome = null
         waitingForReturn?.cancel()
         dismissalReads++
         _housekeeping.value = HousekeepingState()

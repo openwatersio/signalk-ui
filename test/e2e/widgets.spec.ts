@@ -919,7 +919,8 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   // this doesn't depend on looking at the right moment.
   await number.evaluate((element) => {
     const eased: number[] = ((window as unknown as { eased: number[] }).eased = [])
-    element.addEventListener('transitionend', (given) => {
+    // The number's size is set on the element that holds it and its unit.
+    element.parentElement!.addEventListener('transitionend', (given) => {
       const event = given as TransitionEvent
       if (event.propertyName === '--figure-room') eased.push(event.elapsedTime)
     })
@@ -1079,4 +1080,82 @@ test('keeps a charger’s two large numbers apart', async ({ page }) => {
   const [voltage, current] = [await box('13.09'), await box('-7.80')]
   // More than half a digit, whatever the size they are drawn at.
   expect(current.x - (voltage.x + voltage.width)).toBeGreaterThan(voltage.height * 0.35)
+})
+
+test('draws a unit as a share of a large number, and at 12px with a small one', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await report(page, {
+    navigation: { log: plain(12.4, 'nm', '0.0') },
+    electrical: {
+      batteries: {
+        9: {
+          capacity: { stateOfCharge: plain(82, '%') },
+          voltage: plain(12.8, 'V', '0.0'),
+          current: plain(-4.2, 'A', '0.0'),
+          power: plain(-1250, 'W')
+        }
+      }
+    }
+  })
+  const number = { type: 'widget', widget: 'number', paths: { value: { path: 'navigation.log' } }, size: '1x1' }
+  const battery = { type: 'widget', widget: 'battery', root: 'electrical.batteries.9', size: '2x1' }
+  await seed('user', [
+    { ...number, id: 'small', places: { '9x6': [0, 0, 1, 1] } },
+    { ...battery, id: 'small-battery', places: { '9x6': [1, 0, 2, 1] } },
+    { ...number, id: 'large', places: { '9x6': [0, 1, 4, 5] } },
+    { ...battery, id: 'large-battery', size: '2x2', places: { '9x6': [4, 1, 5, 5] } }
+  ])
+  await page.goto('/')
+  await expect(page.getByText('12.8', { exact: true })).toHaveCount(2)
+  // Each number that has a unit, with the sizes of both and whether the unit is inside its tile.
+  const units = await page.locator('[data-widget] .tabular-nums').evaluateAll((all) =>
+    all.flatMap((number) => {
+      const unit = number.nextElementSibling
+      if (!unit?.textContent) return []
+      const [inside, tile] = [unit.getBoundingClientRect(), number.closest('[data-widget]')!.getBoundingClientRect()]
+      return {
+        number: number.textContent,
+        unit: unit.textContent,
+        isUnder: inside.top >= number.getBoundingClientRect().bottom - 1,
+        size: parseFloat(getComputedStyle(number).fontSize),
+        unitSize: parseFloat(getComputedStyle(unit).fontSize),
+        fits: inside.left >= tile.left && inside.right <= tile.right && inside.bottom <= tile.bottom
+      }
+    })
+  )
+  const of = (unit: string) => units.filter((each) => each.unit === unit).sort((a, b) => a.size - b.size)
+  // A wide letter after a long number is inside the tile too.
+  expect(of('W').at(-1)!.unitSize).toBeGreaterThan(16)
+  for (const unit of ['nm', 'V', 'A']) {
+    const [small, large] = of(unit)
+    expect(small!.size, unit).toBeLessThanOrEqual(unit === 'nm' ? 48 : 24)
+    expect(small!.unitSize, unit).toBe(12)
+    expect(large!.unitSize, unit).toBeGreaterThan(16)
+    expect(large!.unitSize, unit).toBeCloseTo(large!.size * (large!.isUnder ? 0.25 : 0.5), 1)
+    expect(large!.isUnder, unit).toBe(unit === 'nm')
+  }
+  for (const { unit, number, fits } of units) expect(fits, `${number} ${unit}`).toBe(true)
+  // A name stays as small as it is in every tile.
+  const names = await page
+    .locator('[data-widget]')
+    .evaluateAll((all) => all.map((tile) => parseFloat(getComputedStyle(tile.querySelector('.truncate')!).fontSize)))
+  expect(names).toEqual([12, 12, 12, 12])
+})
+
+test('keeps a long line under a large number whole', async ({ page }) => {
+  await report(page, {
+    tanks: { fuel: { 9: { currentVolume: plain(124, 'gallon-imp'), capacity: plain(200, 'gallon-imp', '0.00') } } }
+  })
+  const tank = { type: 'widget', widget: 'tank', root: 'tanks.fuel.9', size: '1x2' }
+  await seed('user', [{ ...tank, id: 'tall', places: { '9x6': [0, 0, 2, 6] } }])
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await page.goto('/')
+  const line = tileOf(page, 'tank').getByText(/of 200\.00 gallon-imp/)
+  await expect(line).toBeVisible()
+  const { isCut, size } = await line.evaluate((element) => ({
+    isCut: element.scrollWidth > element.clientWidth,
+    size: parseFloat(getComputedStyle(element).fontSize)
+  }))
+  expect(isCut).toBe(false)
+  expect(size).toBeGreaterThanOrEqual(12)
 })
