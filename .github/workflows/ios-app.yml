@@ -99,7 +99,7 @@ jobs:
         continue-on-error: true
         run: |
           cd "$RUNNER_TEMP"
-          xcrun xcresulttool export attachments --path SignalK.xcresult --output-path attachments
+          xcrun xcresulttool export attachments --path SignalK.xcresult --output-path attachments > /dev/null
           jq -r '.[] | (.testIdentifier | split("/") | last | rtrimstr("()")) as $test | .attachments[]
             | select(.exportedFileName | endswith(".png"))
             | [.exportedFileName, $test, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]{36}"; ""))] | @tsv' \

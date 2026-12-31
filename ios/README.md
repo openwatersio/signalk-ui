@@ -44,7 +44,7 @@ To run one test, add `--filter SessionTests/signsInAndReadsTheBoat` to the `swif
 
 Every CI run of the app tests uploads the pictures they take as `ios-pictures`, with a folder for each test. For a pull request, download them with the number of its run and no simulator of your own:
 
-```sh
+```bash
 gh run download <run> --name ios-pictures --dir /tmp/pictures
 ```
 
