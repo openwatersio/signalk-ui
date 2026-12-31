@@ -12,6 +12,7 @@ struct WebAppView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.openApps) @Binding private var openApps: Set<UUID>
     @Environment(\.place) @Binding private var place: Place
+    @Environment(\.places) private var places
     @State private var page: WebAppPage
     @Environment(\.dismiss) private var dismiss
     /// What to do once someone agrees to lose what isn't saved.
@@ -66,11 +67,11 @@ struct WebAppView: View {
                 Menu("More", systemImage: "ellipsis") {
                     if !app.isWebUI {
                         // Back leads to the place it was opened from.
-                        ForEach(Place.allCases.filter { $0 != place }) { other in
-                            Button { place = other } label: {
-                                Label(other.title, systemImage: other.systemImage)
+                        ForEach(places.filter { $0.place != place }) { other in
+                            Button { place = other.place } label: {
+                                other.label
                                 // A menu shows no badge.
-                                if other == .notifications, session.waitingCount > 0 {
+                                if other.place == .notifications, session.waitingCount > 0 {
                                     Text(session.waitingCount == 1 ? "1 needs attention" : "\(session.waitingCount) need attention")
                                 }
                             }

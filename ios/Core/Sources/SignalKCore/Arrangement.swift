@@ -62,7 +62,7 @@ public enum Arrangement {
     ///   - installed: Decides which icons show: one whose app is gone has no place.
     public static func of(pages: JSON?, on: Int, installed: [WebApp], grid: DashboardGrid) -> [String: DashboardPlace] {
         let all = dashboards(pages)
-        let items = all.indices.contains(on) ? all[on] : []
+        let items = all.indices.contains(on) ? all[on].items : []
         let things = items.compactMap { thingOf($0, installed, grid) }
         return followed(things, items, installed, grid) ?? placesOf(things, grid)
     }
@@ -70,17 +70,17 @@ public enum Arrangement {
     /// What is on each dashboard, as the web UI reads it. Everything has an id of its own, except an app's icon, which has
     /// the app's and can be on each dashboard once. So an id counts once on a dashboard, and any other than an icon's counts
     /// once on all of them.
-    static func dashboards(_ pages: JSON?) -> [[JSON]] {
+    static func dashboards(_ pages: JSON?) -> [(page: JSON, items: [JSON])] {
         var seen = Set<String>()
-        return (pages?.array ?? []).compactMap { $0["items"]?.array }.map { items in
+        return (pages?.array ?? []).compactMap { page in page["items"]?.array.map { (page, $0) } }.map { page, items in
             var here = Set<String>()
-            return items.filter { item in
+            return (page, items.filter { item in
                 guard let id = item["id"]?.string, let kind = item["type"]?.string else { return false }
                 if here.contains(id) || (kind != "app" && seen.contains(id)) { return false }
                 here.insert(id)
                 if kind != "app" { seen.insert(id) }
                 return true
-            }
+            })
         }
     }
 

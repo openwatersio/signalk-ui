@@ -4,7 +4,9 @@ import contract from '../../test/contract/saved/dashboards.json'
 import { typeOf } from '@/widgets/catalog'
 import { sizeOf } from '@/widgets/slots'
 import { arrangementOf, setPlaces } from './arrange'
-import { framesOn, pagesFor, putApp, readSaved, shownOn } from './layout'
+import { countInBar } from '@/app/navigation'
+import { framesOn, pageIds, pageName, pagesFor, putApp, readSaved, shownOn } from './layout'
+import { iconOf } from './PageIcon'
 import { buildApps, type App, type LayoutPage } from './model'
 import { UPRIGHT, WIDE, type Place } from './places'
 
@@ -13,55 +15,62 @@ type Thing = { app: string } | { widget: string; size: string }
 const FOLDER = new URL('../../test/contract/saved/', import.meta.url)
 const appsOf = (installed: string[]) => buildApps(installed.map((name) => ({ name })))
 
-/** The same for two values that differ only in the order of their fields. */
-const sorted = (value: unknown): unknown =>
-  Array.isArray(value)
-    ? value.map(sorted)
-    : value && typeof value === 'object'
-      ? Object.fromEntries(
-          Object.entries(value)
-            .sort(([a], [b]) => (a < b ? -1 : 1))
-            .map(([key, each]) => [key, sorted(each)])
-        )
-      : value
-
-/** As one list, the way the phone apps show it: an app frame as its app, each app once, and the same widget once. */
-function phoneList(pages: LayoutPage[], found: App[]): Thing[] {
-  const seen = new Set<string>()
-  const once = (key: string, thing: Thing): Thing[] => {
-    if (seen.has(key)) return []
-    seen.add(key)
-    return [thing]
-  }
-  const app = (id: string) => (found.some((each) => each.id === id) ? once(`app ${id}`, { app: id }) : [])
-  return pages.flatMap((page, on) => {
+/** Each dashboard as the phone apps show it: its things in the order of its list, an app frame as its app, each app once. */
+const dashboardsOf = (pages: LayoutPage[], found: App[]) => {
+  const ids = pageIds(pages)
+  return pages.map((page, on) => {
+    const seen = new Set<string>()
+    const app = (id: string): Thing[] => {
+      if (seen.has(id) || !found.some((each) => each.id === id)) return []
+      seen.add(id)
+      return [{ app: id }]
+    }
     const beside = shownOn(pages, found, on)
     const frames = framesOn(pages, on)
-    return page.items.flatMap((item): Thing[] => {
+    const things = page.items.flatMap((item): Thing[] => {
       const frame = frames.find((each) => each === item)
       if (frame) return app(frame.app)
       return beside
         .filter((each) => each.item === item)
-        .flatMap((each): Thing[] => {
-          if (each.app) return app(each.app.id)
-          const { id, widget, paths, root, options } = each.item
-          const same = JSON.stringify(sorted([widget, paths ?? null, root ?? null, options ?? null]))
-          return once(same, { widget: id, size: sizeOf(each.item, typeOf(widget)) })
-        })
+        .flatMap((each): Thing[] =>
+          each.app ? app(each.app.id) : [{ widget: each.item.id, size: sizeOf(each.item, typeOf(each.item.widget)) }]
+        )
     })
+    // The menu draws the icon from the id it calls the dashboard by.
+    const id = ids[on]!
+    return { id, name: pageName(page, on), icon: iconOf({ id, icon: page.icon }, on) ?? null, things }
   })
 }
 
+const LISTS = ['dashboards', 'saves', 'places', 'bar'] as const
+
 it('runs every file and list about what the web saves', () => {
   expect(readdirSync(FOLDER).filter((name) => !name.startsWith('.'))).toEqual(['dashboards.json'])
-  expect(Object.keys(contract)).toEqual(['about', 'phone', 'saves', 'places'])
-  expect(contract.phone.length && contract.saves.length && contract.places.length).toBeTruthy()
+  expect(Object.keys(contract)).toEqual(['about', ...LISTS])
+  for (const list of LISTS) expect(contract[list].length, list).toBeGreaterThan(0)
 })
 
-describe('what a phone shows of saved dashboards', () => {
-  it.each(contract.phone)('$name', ({ installed, own, boat, expected }) => {
-    const found = appsOf(installed)
-    expect(phoneList(pagesFor(found, readSaved(own), readSaved(boat)), found)).toEqual(expected)
+describe('the dashboards the phone apps show', () => {
+  it.each(contract.dashboards)('$name', (each) => {
+    const found = appsOf(each.installed)
+    const { own, boat } = each as { own?: unknown; boat?: unknown }
+    const shown = dashboardsOf(pagesFor(found, readSaved(own), readSaved(boat)), found)
+    if (process.env.WRITE_SAVED) Object.assign(each, { expected: shown })
+    expect(shown).toEqual((each as { expected?: unknown }).expected)
+  })
+})
+
+describe('what a phone has in its bar', () => {
+  it.each(contract.bar)('$name', (each) => {
+    const before = [...each.dashboards, ...each.after]
+    const shown = countInBar(before.length)
+    const isFull = shown < before.length
+    const expected = {
+      bar: [...before.slice(0, shown), 'Notifications', isFull ? 'More' : 'Settings'],
+      more: isFull ? [...before.slice(shown), 'Settings'] : []
+    }
+    if (process.env.WRITE_SAVED) Object.assign(each, { expected })
+    expect(expected).toEqual((each as { expected?: unknown }).expected)
   })
 })
 
@@ -91,10 +100,10 @@ describe('what the web saves', () => {
       ...page,
       items: page.items.map((item) => (item.type !== 'frame' || ids.has(item.id) ? item : { ...item, id: 'new' }))
     }))
-    const phone = phoneList(readSaved({ pages: saved }).pages!, found)
-    if (process.env.WRITE_SAVED) Object.assign(each, { saved, phone })
-    expect(saved).toEqual(each.saved)
-    expect(phone).toEqual(each.phone)
+    const dashboards = dashboardsOf(readSaved({ pages: saved }).pages!, found)
+    if (process.env.WRITE_SAVED) Object.assign(each, { saved, dashboards })
+    expect(saved).toEqual((each as { saved?: unknown }).saved)
+    expect(dashboards).toEqual((each as { dashboards?: unknown }).dashboards)
   })
   if (process.env.WRITE_SAVED)
     it('writes them', () => writeFileSync(new URL('dashboards.json', FOLDER), JSON.stringify(contract, null, 2) + '\n'))

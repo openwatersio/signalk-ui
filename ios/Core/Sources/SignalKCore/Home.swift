@@ -66,7 +66,33 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     }
 }
 
-/// What is on Home: the web apps on the server, and how someone arranged them among widgets.
+/// One of the dashboards someone made on the web: a place in the main menu, with what is on it in the order of its list.
+public struct Dashboard: Sendable, Equatable, Identifiable {
+    /// What tells it from the others, and stays when it is renamed or moved.
+    public let id: String
+    public let name: String
+    /// One of `icons`, or none for a plain one.
+    public let icon: String?
+    public let items: [Home.Item]
+
+    /// The icons a dashboard can have, by the name saved with it.
+    public static let icons = [
+        "home", "sailboat", "wind", "compass", "map", "anchor", "gauge", "battery", "droplet", "engine", "thermometer", "cloud",
+        "lightbulb", "fish", "wrench", "star"
+    ]
+}
+
+/// What a phone's bar has room for of the main menu.
+public enum MainMenu {
+    /// A phone's bar has room for five places.
+    private static let most = 5
+
+    /// How many of the places before Notifications a phone's bar shows. With more than five in all, the last two are
+    /// Notifications and More, which has the rest.
+    public static func countInBar(_ before: Int) -> Int { before + 2 <= most ? before : most - 2 }
+}
+
+/// What is on Home: the web apps on the server, and the dashboards someone arranged them on among widgets.
 public struct Home: Sendable, Equatable {
     public enum Item: Sendable, Equatable, Identifiable {
         case app(WebApp)
@@ -80,68 +106,101 @@ public struct Home: Sendable, Equatable {
         }
 
         public var size: CellSize { if case .widget(let widget) = self { widget.size } else { .small } }
-
-        /// Whether two saved values say the same, in whatever order each has its fields.
-        private func says(_ one: JSON?, _ two: JSON?) -> Bool {
-            switch (one, two) {
-            case (.object(let a)?, .object(let b)?): Set(a.keys) == Set(b.keys) && a.keys.allSatisfy { says(a[$0], b[$0]) }
-            case (.array(let a)?, .array(let b)?): a.count == b.count && zip(a, b).allSatisfy { says($0, $1) }
-            default: one == two
-            }
-        }
-
-        /// Two widgets that say the same, whatever their size.
-        fileprivate func isSame(as other: Item) -> Bool {
-            guard case .widget(let one) = self, case .widget(let two) = other else { return false }
-            return one.kind == two.kind && ["paths", "root", "options"].allSatisfy { says(one.fields[$0], two.fields[$0]) }
-        }
     }
 
-    /// Every app the server has, by name, whether or not Home shows it.
+    /// Every app the server has, by name, whether or not a dashboard shows it.
     public let installed: [WebApp]
-    /// This person's arrangement, else the boat's. Missing until someone arranges Home.
-    private let arranged: [Item]?
+    /// This person's dashboards, else the boat's. Missing until someone arranges Home.
+    private let arranged: [Dashboard]?
 
-    /// Several pages can be saved, and this has what is on all of them, from first to last. An app that was uninstalled
-    /// keeps its place in what is saved, for when it comes back.
+    /// What the first dashboard is, until someone names it or gives it another icon.
+    private static let first = "home"
+    private static let firstName = "Home"
+
+    /// An app that was uninstalled keeps its place in what is saved, for when it comes back.
     ///
     /// - Parameters:
     ///   - own: What the server keeps of Home for this person.
     ///   - boat: What it keeps for everyone.
     public init(installed: [WebApp], own: JSON?, boat: JSON?) {
         self.installed = installed
+        guard let pages = [own, boat].lazy.compactMap({ $0?["pages"] }).first(where: { $0.array != nil }) else {
+            arranged = nil
+            return
+        }
+        let saved = Arrangement.dashboards(pages)
+        if saved.isEmpty {
+            arranged = [Dashboard(id: Self.first, name: Self.firstName, icon: Self.first, items: [])]
+            return
+        }
         let byID = Dictionary(installed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var shown: Set<String> = []
-        arranged = (Self.saved(own) ?? Self.saved(boat))?.compactMap { kind, id, item -> Item? in
-            switch kind {
-            case "app": byID[id].map(Item.app)
-            // The web can show an app in place on a page. Here that is its icon.
-            case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
-            case "widget": .widget(Widget(id: id, item))
-            default: nil
+        let ids = Self.idsOf(saved.map(\.page))
+        arranged = saved.enumerated().map { index, each in
+            var shown: Set<String> = []
+            let items = each.items.compactMap { item -> Item? in
+                guard let id = item["id"]?.string else { return nil }
+                return switch item["type"]?.string {
+                case "app": byID[id].map(Item.app)
+                // The web can show an app in place on a dashboard. Here that is its icon.
+                case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
+                case "widget": .widget(Widget(id: id, item))
+                default: nil
+                }
+            }.filter { shown.insert($0.id).inserted }
+            let name = Self.text(each.page["name"]) ?? (index == 0 ? Self.firstName : "Dashboard \(index + 1)")
+            // The one everybody starts with has a house until it is given another, wherever it is moved.
+            let saved = each.page["icon"]?.string.flatMap { Dashboard.icons.contains($0) ? $0 : nil }
+            return Dashboard(id: ids[index], name: name, icon: saved ?? (ids[index] == Self.first ? Self.first : nil), items: items)
+        }
+    }
+
+    private static func text(_ value: JSON?) -> String? {
+        guard let text = value?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+
+    /// What tells each dashboard apart, in order. One saved without an id, or with one another already has, is called by
+    /// where it is, as the web's addresses call it.
+    private static func idsOf(_ pages: [JSON]) -> [String] {
+        // Every id that was saved is spoken for first, so one called by its place never takes another's own.
+        var seen: Set<String> = []
+        let own = pages.map { page in text(page["id"]).flatMap { seen.insert($0).inserted ? $0 : nil } }
+        return own.enumerated().map { index, id in
+            if let id { return id }
+            let place = "page-\(index + 1)"
+            var made = index == 0 && !seen.contains(first) ? first : place
+            var more = 2
+            while seen.contains(made) {
+                made = "\(place)-\(more)"
+                more += 1
             }
-        }.filter { shown.insert($0.id).inserted }.reduce(into: []) { list, item in
-            // Pages on the web can show the same thing twice. In one list it is there once.
-            if !list.contains(where: { $0.isSame(as: item) }) { list.append(item) }
+            seen.insert(made)
+            return made
         }
     }
 
     /// Whether it shows anything of the boat's data, or would if the boat reports it.
     public var readsData: Bool {
-        arranged?.contains { if case .widget = $0 { true } else { false } } ?? true
+        arranged?.contains { $0.items.contains { if case .widget = $0 { true } else { false } } } ?? true
     }
 
     /// Whether someone arranged it. Until then, what is on it depends on what the boat reports.
     public var isArranged: Bool { arranged != nil }
 
-    /// Everything on it, in order. One that nobody has arranged starts with a few of the numbers the boat reports.
+    /// The dashboards, in the order of the main menu. There is always one. Until someone arranges Home it is the only one,
+    /// and starts with a few of the numbers the boat reports.
+    public func dashboards(_ data: BoatData?) -> [Dashboard] {
+        if let arranged { return arranged }
+        let reported = data?.items ?? [:]
+        let live = reported.filter { $0.value.value != .null }
+        let items = Self.starters(Set(reported.keys), live: Set(live.keys)).map { Item.widget(Widget(number: $0)) } + installed.map(Item.app)
+        return [Dashboard(id: Self.first, name: Self.firstName, icon: Self.first, items: items)]
+    }
+
+    /// Everything on every dashboard as one list, each thing once.
     public func items(_ data: BoatData?) -> [Item] {
-        guard let arranged else {
-            let reported = data?.items ?? [:]
-            let live = reported.filter { $0.value.value != .null }
-            return Self.starters(Set(reported.keys), live: Set(live.keys)).map { .widget(Widget(number: $0)) } + installed.map(Item.app)
-        }
-        return arranged
+        var seen: Set<String> = []
+        return dashboards(data).flatMap(\.items).filter { seen.insert($0.id).inserted }
     }
 
     /// What most boats report and most people look for first. Each line is one number, from the first of its paths with a
@@ -155,17 +214,6 @@ public struct Home: Sendable, Equatable {
 
     static func starters(_ reported: Set<String>, live: Set<String> = []) -> [String] {
         starters.compactMap { $0.first(where: live.contains) ?? $0.first(where: reported.contains) }
-    }
-
-    /// What someone saved, from every page. Anything can be in the server's storage, so what has the wrong shape is passed
-    /// over, and an ID that is there twice counts once.
-    private static func saved(_ home: JSON?) -> [(kind: String, id: String, item: JSON)]? {
-        guard let pages = home?["pages"]?.array else { return nil }
-        var seen: Set<String> = []
-        return pages.flatMap { $0["items"]?.array ?? [] }.compactMap { item in
-            guard let id = item["id"]?.string, let kind = item["type"]?.string, seen.insert(id).inserted else { return nil }
-            return (kind, id, item)
-        }
     }
 }
 

@@ -7,7 +7,7 @@ import Testing
 /// that this app shows, so a change to what it saves has to pass here too.
 @Suite struct SavedDashboardsTests {
     static let folder = URL(filePath: #filePath).appending(path: "../../../../../test/contract/saved").standardized
-    static let lists = ["phone", "saves", "places"]
+    static let lists = ["dashboards", "saves", "places", "bar"]
     static let file = try! JSON.parse(Data(contentsOf: folder.appending(path: "dashboards.json")))
 
     static func cases(_ lists: String...) -> [Case] {
@@ -33,17 +33,28 @@ import Testing
         for list in Self.lists { #expect(Self.file[list]?.array?.isEmpty == false, "\(list)") }
     }
 
-    @Test(arguments: cases("phone", "saves")) func showsWhatAPhoneShows(_ c: Case) {
-        let apps = Self.apps(c)
+    @Test(arguments: cases("bar")) func hasWhatFitsInTheBar(_ c: Case) {
+        let before = c.paths("dashboards") + c.paths("after")
+        let shown = MainMenu.countInBar(before.count)
+        let isFull = shown < before.count
+        let bar = before.prefix(shown) + ["Notifications", isFull ? "More" : "Settings"]
+        #expect(JSON.array(bar.map(JSON.string)) == c.expected["bar"])
+        #expect(JSON.array((isFull ? before.dropFirst(shown) + ["Settings"] : []).map(JSON.string)) == c.expected["more"])
+    }
+
+    @Test(arguments: cases("dashboards", "saves")) func showsTheDashboards(_ c: Case) {
         // What the web saved, where the case is about saving.
         let own = c["saved"].map { object(["pages": $0]) } ?? c["own"]
-        let shown = Home(installed: apps, own: own, boat: c["boat"]).items(nil).map { item -> JSON in
-            switch item {
-            case .app(let app): object(["app": .string(app.id)])
-            case .widget(let widget):
-                object(["widget": .string(widget.id), "size": .string("\(widget.size.columns)x\(widget.size.rows)")])
+        let shown = Home(installed: Self.apps(c), own: own, boat: c["boat"]).dashboards(nil).map { dashboard -> JSON in
+            let things = dashboard.items.map { item -> JSON in
+                switch item {
+                case .app(let app): object(["app": .string(app.id)])
+                case .widget(let widget):
+                    object(["widget": .string(widget.id), "size": .string("\(widget.size.columns)x\(widget.size.rows)")])
+                }
             }
+            return object(["id": .string(dashboard.id), "name": .string(dashboard.name), "icon": dashboard.icon.map(JSON.string) ?? .null, "things": .array(things)])
         }
-        #expect(JSON.array(shown) == c["phone"] ?? c.expected)
+        #expect(JSON.array(shown) == c["dashboards"] ?? c.expected)
     }
 }

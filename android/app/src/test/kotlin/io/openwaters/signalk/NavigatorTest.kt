@@ -32,6 +32,34 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), inData.behind)
     }
 
+    @Test fun backFromADashboardLeadsToTheFirst() {
+        val navigator = Navigator()
+        navigator.goToDashboard("sailing")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("sailing")), navigator.behind)
+        navigator.open(Screen.App("kip"))
+        navigator.go(Place.DATA)
+        navigator.goToDashboard("sailing")
+        assertEquals("It keeps its pages until it is touched again", Screen.App("kip"), navigator.current)
+        navigator.goToDashboard("sailing")
+        assertEquals(Screen.Dashboard("sailing"), navigator.current)
+        navigator.go(Place.DATA)
+        navigator.back()
+        assertEquals("Back from another place leads to the first", listOf<Screen>(Screen.Home), navigator.behind)
+        assertNull(navigator.dashboard)
+    }
+
+    @Test fun anotherDashboardClosesWhatWasOpenOnTheLast() {
+        val navigator = Navigator()
+        navigator.goToDashboard("sailing")
+        navigator.open(Screen.App("kip"))
+        navigator.goToDashboard("tanks")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("tanks")), navigator.behind)
+        val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(navigator) }!!)!!
+        assertEquals("tanks", restored.dashboard)
+        restored.go(Place.HOME)
+        assertEquals(listOf<Screen>(Screen.Home), restored.behind)
+    }
+
     @Test fun aPlaceKeepsItsPagesUntilItIsTouchedAgain() {
         inData.go(Place.SETTINGS)
         inData.go(Place.DATA)
@@ -89,6 +117,19 @@ class NavigatorTest {
         assertEquals("aurora", restored.last)
         navigator.arrive("demo", last = null, asks = false)
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
+    }
+
+    /** A release can be put back over a later one that kept a page it doesn't have. */
+    @Test fun startsAtHomeAfterAPageItDoesNotHave() {
+        val kept = listOf("HOME", "aurora ", "HOME home", "HOME chart 4", "DATA data ", "NOTIFICATIONS notifications", "SETTINGS settings")
+        assertNull(Navigator.Saver.restore(kept))
+    }
+
+    @Test fun aDashboardThatIsGoneLeavesTheFirst() {
+        val navigator = Navigator().apply { show("aurora"); goToDashboard("sailing"); open(Screen.App("a")) }
+        navigator.leaveDashboard()
+        assertEquals(listOf(Screen.Home, Screen.App("a")), navigator.behind)
+        assertNull(navigator.dashboard)
     }
 
     @Test fun leavingTheWaysInClosesThem() {

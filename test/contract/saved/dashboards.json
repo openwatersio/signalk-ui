@@ -1,6 +1,6 @@
 {
-  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what a phone shows of them. The web UI and the iOS and Android apps all run this file as it is, with no copy, so the saved format can't change for one of them alone. `phone` has what is installed, what `own` and `boat` hold, and the one list the phone apps show: every dashboard's things in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. The same widget on two dashboards is there once: the first with that kind, `paths`, `root` and `options`. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list. `saves` has `pages`, something done to the dashboard `on` with the web UI's own code, the pages that `saved` leaves, and the list a phone shows of those: `places` arranges it on `grid`, and `app` puts an app there, running in place when `isPane`, with `new` as the id it is given. `places` has the saved `pages` and where each thing that shows on the dashboard `on` is, on the wide grid of 9 by 6 and the upright one of 6 by 9, as `[column, row, width, height]` by id. The widgets are numbers at 1x1 and 2x1 or of a kind nobody has, since each app has its own copy of the kinds and their sizes. One case has an engine, for the smallest a kind comes in.",
-  "phone": [
+  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what the iOS and Android apps make of them. The web UI and both apps run this file as it is, with no copy, so the saved format can't change for one of them alone. `dashboards` has what is installed, what `own` and `boat` hold, and each dashboard as the apps show it: its `name`, its `icon` or null for a plain one, and its `things` in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list. `saves` has `pages`, something done to the dashboard `on` with the web UI's own code, the pages that `saved` leaves, and the `dashboards` the apps show of those: `places` arranges it on `grid`, and `app` puts an app there, running in place when `isPane`, with `new` as the id it is given. `places` has the saved `pages` and where each thing that shows on the dashboard `on` is, on the wide grid of 9 by 6 and the upright one of 6 by 9, as `[column, row, width, height]` by id. `bar` has the dashboards and the places `after` them that come before Notifications and Settings, and what a phone's bar shows of the menu and what is behind More. The widgets are numbers at 1x1 and 2x1 or of a kind nobody has, since each app has its own copy of the kinds and their sizes. One case has an engine, for the smallest a kind comes in.",
+  "dashboards": [
     {
       "name": "shows a dashboard arranged on the wide grid in the order of its list",
       "installed": ["@signalk/app-dock", "@signalk/freeboard-sk", "@signalk/instrumentpanel", "@mxtommy/kip"],
@@ -97,32 +97,39 @@
       },
       "expected": [
         {
-          "widget": "start:navigation.speedOverGround",
-          "size": "1x1"
-        },
-        {
-          "widget": "start:navigation.courseOverGroundTrue",
-          "size": "1x1"
-        },
-        {
-          "widget": "start:environment.wind.speedApparent",
-          "size": "1x1"
-        },
-        {
-          "app": "@signalk/app-dock"
-        },
-        {
-          "widget": "start:environment.depth.belowTransducer",
-          "size": "1x1"
-        },
-        {
-          "app": "@signalk/freeboard-sk"
-        },
-        {
-          "app": "@signalk/instrumentpanel"
-        },
-        {
-          "app": "@mxtommy/kip"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "start:navigation.speedOverGround",
+              "size": "1x1"
+            },
+            {
+              "widget": "start:navigation.courseOverGroundTrue",
+              "size": "1x1"
+            },
+            {
+              "widget": "start:environment.wind.speedApparent",
+              "size": "1x1"
+            },
+            {
+              "app": "@signalk/app-dock"
+            },
+            {
+              "widget": "start:environment.depth.belowTransducer",
+              "size": "1x1"
+            },
+            {
+              "app": "@signalk/freeboard-sk"
+            },
+            {
+              "app": "@signalk/instrumentpanel"
+            },
+            {
+              "app": "@mxtommy/kip"
+            }
+          ]
         }
       ]
     },
@@ -207,23 +214,30 @@
       },
       "expected": [
         {
-          "app": "@signalk/freeboard-sk"
-        },
-        {
-          "widget": "underway:navigation.speedOverGround",
-          "size": "2x1"
-        },
-        {
-          "widget": "underway:environment.depth.belowTransducer",
-          "size": "2x1"
-        },
-        {
-          "widget": "underway:environment.wind.speedApparent",
-          "size": "2x1"
-        },
-        {
-          "widget": "underway:navigation.courseOverGroundTrue",
-          "size": "2x1"
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "things": [
+            {
+              "app": "@signalk/freeboard-sk"
+            },
+            {
+              "widget": "underway:navigation.speedOverGround",
+              "size": "2x1"
+            },
+            {
+              "widget": "underway:environment.depth.belowTransducer",
+              "size": "2x1"
+            },
+            {
+              "widget": "underway:environment.wind.speedApparent",
+              "size": "2x1"
+            },
+            {
+              "widget": "underway:navigation.courseOverGroundTrue",
+              "size": "2x1"
+            }
+          ]
         }
       ]
     },
@@ -275,16 +289,23 @@
       },
       "expected": [
         {
-          "widget": "n",
-          "size": "1x1"
-        },
-        {
-          "widget": "p",
-          "size": "2x2"
-        },
-        {
-          "widget": "q",
-          "size": "1x1"
+          "id": "power",
+          "name": "Home",
+          "icon": null,
+          "things": [
+            {
+              "widget": "n",
+              "size": "1x1"
+            },
+            {
+              "widget": "p",
+              "size": "2x2"
+            },
+            {
+              "widget": "q",
+              "size": "1x1"
+            }
+          ]
         }
       ]
     },
@@ -338,15 +359,22 @@
       },
       "expected": [
         {
-          "widget": "first",
-          "size": "2x1"
-        },
-        {
-          "app": "a"
-        },
-        {
-          "widget": "last",
-          "size": "1x1"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "first",
+              "size": "2x1"
+            },
+            {
+              "app": "a"
+            },
+            {
+              "widget": "last",
+              "size": "1x1"
+            }
+          ]
         }
       ]
     },
@@ -401,20 +429,27 @@
       },
       "expected": [
         {
-          "widget": "wide",
-          "size": "2x1"
-        },
-        {
-          "app": "a"
-        },
-        {
-          "widget": "small",
-          "size": "1x1"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "wide",
+              "size": "2x1"
+            },
+            {
+              "app": "a"
+            },
+            {
+              "widget": "small",
+              "size": "1x1"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "shows every dashboard, one after the other",
+      "name": "each dashboard has its name, or the one its place gives it, and its icon",
       "installed": ["a", "b"],
       "boat": {
         "pages": [
@@ -477,23 +512,37 @@
       },
       "expected": [
         {
-          "app": "a"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "app": "a"
+            },
+            {
+              "widget": "one",
+              "size": "1x1"
+            }
+          ]
         },
         {
-          "widget": "one",
-          "size": "1x1"
-        },
-        {
-          "app": "b"
-        },
-        {
-          "widget": "two",
-          "size": "2x1"
+          "id": "more",
+          "name": "More",
+          "icon": "gauge",
+          "things": [
+            {
+              "app": "b"
+            },
+            {
+              "widget": "two",
+              "size": "2x1"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "shows a widget that is on two dashboards once, at the size of the first, whatever order its fields are in",
+      "name": "each dashboard has its own things, and an app that runs is its icon, once",
       "installed": ["a"],
       "own": {
         "pages": [
@@ -597,19 +646,235 @@
       },
       "expected": [
         {
-          "widget": "sog",
-          "size": "1x1"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "sog",
+              "size": "1x1"
+            },
+            {
+              "app": "a"
+            }
+          ]
         },
         {
-          "app": "a"
+          "id": "underway",
+          "name": "Dashboard 2",
+          "icon": null,
+          "things": [
+            {
+              "app": "a"
+            },
+            {
+              "widget": "sog2",
+              "size": "2x1"
+            },
+            {
+              "widget": "knots",
+              "size": "2x1"
+            },
+            {
+              "widget": "depth",
+              "size": "2x1"
+            },
+            {
+              "widget": "knots2",
+              "size": "1x1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a dashboard is called what it was named, without the spaces around it, and the first is Home until then",
+      "installed": [],
+      "own": {
+        "pages": [
+          {
+            "items": []
+          },
+          {
+            "name": "  Sailing ",
+            "icon": "sailboat",
+            "items": []
+          },
+          {
+            "name": "   ",
+            "icon": "rocket",
+            "items": []
+          },
+          {
+            "name": 7,
+            "icon": "star",
+            "items": []
+          }
+        ]
+      },
+      "expected": [
+        {
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": []
         },
         {
-          "widget": "knots",
-          "size": "2x1"
+          "id": "page-2",
+          "name": "Sailing",
+          "icon": "sailboat",
+          "things": []
         },
         {
-          "widget": "depth",
-          "size": "2x1"
+          "id": "page-3",
+          "name": "Dashboard 3",
+          "icon": null,
+          "things": []
+        },
+        {
+          "id": "page-4",
+          "name": "Dashboard 4",
+          "icon": "star",
+          "things": []
+        }
+      ]
+    },
+    {
+      "name": "the one everybody starts with keeps its house wherever it is moved",
+      "installed": [],
+      "own": {
+        "pages": [
+          {
+            "id": "sailing",
+            "name": "Sailing",
+            "items": []
+          },
+          {
+            "id": "home",
+            "items": []
+          },
+          {
+            "id": "home",
+            "name": "Again",
+            "items": []
+          }
+        ]
+      },
+      "expected": [
+        {
+          "id": "sailing",
+          "name": "Sailing",
+          "icon": null,
+          "things": []
+        },
+        {
+          "id": "home",
+          "name": "Dashboard 2",
+          "icon": "home",
+          "things": []
+        },
+        {
+          "id": "page-3",
+          "name": "Again",
+          "icon": null,
+          "things": []
+        }
+      ]
+    },
+    {
+      "name": "a dashboard without an id is called by its place, and two with one id are told apart",
+      "installed": [],
+      "own": {
+        "pages": [
+          {
+            "items": []
+          },
+          {
+            "id": "home",
+            "items": []
+          },
+          {
+            "id": "home",
+            "name": "Again",
+            "items": []
+          },
+          {
+            "id": "  ",
+            "items": []
+          }
+        ]
+      },
+      "expected": [
+        {
+          "id": "page-1",
+          "name": "Home",
+          "icon": null,
+          "things": []
+        },
+        {
+          "id": "home",
+          "name": "Dashboard 2",
+          "icon": "home",
+          "things": []
+        },
+        {
+          "id": "page-3",
+          "name": "Again",
+          "icon": null,
+          "things": []
+        },
+        {
+          "id": "page-4",
+          "name": "Dashboard 4",
+          "icon": null,
+          "things": []
+        }
+      ]
+    },
+    {
+      "name": "nobody has arranged anything",
+      "installed": ["b", "a"],
+      "expected": [
+        {
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "app": "a"
+            },
+            {
+              "app": "b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "what one person arranged counts before the boat's, and no dashboards is one empty Home",
+      "installed": ["a"],
+      "own": {
+        "pages": []
+      },
+      "boat": {
+        "pages": [
+          {
+            "name": "Boat",
+            "items": [
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": []
         }
       ]
     }
@@ -709,20 +974,27 @@
           ]
         }
       ],
-      "phone": [
+      "dashboards": [
         {
-          "app": "a"
-        },
-        {
-          "widget": "depth",
-          "size": "1x1"
-        },
-        {
-          "app": "b"
-        },
-        {
-          "widget": "sog",
-          "size": "1x1"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "app": "a"
+            },
+            {
+              "widget": "depth",
+              "size": "1x1"
+            },
+            {
+              "app": "b"
+            },
+            {
+              "widget": "sog",
+              "size": "1x1"
+            }
+          ]
         }
       ]
     },
@@ -819,20 +1091,27 @@
           ]
         }
       ],
-      "phone": [
+      "dashboards": [
         {
-          "widget": "sog",
-          "size": "1x1"
-        },
-        {
-          "widget": "depth",
-          "size": "1x1"
-        },
-        {
-          "app": "a"
-        },
-        {
-          "app": "b"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "sog",
+              "size": "1x1"
+            },
+            {
+              "widget": "depth",
+              "size": "1x1"
+            },
+            {
+              "app": "a"
+            },
+            {
+              "app": "b"
+            }
+          ]
         }
       ]
     },
@@ -895,13 +1174,20 @@
           ]
         }
       ],
-      "phone": [
+      "dashboards": [
         {
-          "widget": "sog",
-          "size": "2x1"
-        },
-        {
-          "app": "a"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "sog",
+              "size": "2x1"
+            },
+            {
+              "app": "a"
+            }
+          ]
         }
       ]
     },
@@ -988,20 +1274,27 @@
           ]
         }
       ],
-      "phone": [
+      "dashboards": [
         {
-          "app": "b"
-        },
-        {
-          "widget": "sog",
-          "size": "1x1"
-        },
-        {
-          "widget": "depth",
-          "size": "1x1"
-        },
-        {
-          "app": "a"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "app": "b"
+            },
+            {
+              "widget": "sog",
+              "size": "1x1"
+            },
+            {
+              "widget": "depth",
+              "size": "1x1"
+            },
+            {
+              "app": "a"
+            }
+          ]
         }
       ]
     },
@@ -1059,16 +1352,23 @@
           ]
         }
       ],
-      "phone": [
+      "dashboards": [
         {
-          "widget": "sog",
-          "size": "1x1"
-        },
-        {
-          "app": "a"
-        },
-        {
-          "app": "b"
+          "id": "home",
+          "name": "Home",
+          "icon": "home",
+          "things": [
+            {
+              "widget": "sog",
+              "size": "1x1"
+            },
+            {
+              "app": "a"
+            },
+            {
+              "app": "b"
+            }
+          ]
         }
       ]
     }
@@ -3031,6 +3331,44 @@
           "n": [2, 0, 1, 1],
           "g": [0, 1, 6, 1]
         }
+      }
+    }
+  ],
+  "bar": [
+    {
+      "name": "1 dashboard",
+      "dashboards": ["Home"],
+      "after": ["Data"],
+      "expected": {
+        "bar": ["Home", "Data", "Notifications", "Settings"],
+        "more": []
+      }
+    },
+    {
+      "name": "2 dashboards",
+      "dashboards": ["Home", "Sailing"],
+      "after": ["Data"],
+      "expected": {
+        "bar": ["Home", "Sailing", "Data", "Notifications", "Settings"],
+        "more": []
+      }
+    },
+    {
+      "name": "3 dashboards",
+      "dashboards": ["Home", "Sailing", "Electrical"],
+      "after": ["Data"],
+      "expected": {
+        "bar": ["Home", "Sailing", "Electrical", "Notifications", "More"],
+        "more": ["Data", "Settings"]
+      }
+    },
+    {
+      "name": "7 dashboards",
+      "dashboards": ["Home", "Sailing", "Electrical", "Tanks", "Engines", "Anchor", "Passage"],
+      "after": ["Data"],
+      "expected": {
+        "bar": ["Home", "Sailing", "Electrical", "Notifications", "More"],
+        "more": ["Tanks", "Engines", "Anchor", "Passage", "Data", "Settings"]
       }
     }
   ]
