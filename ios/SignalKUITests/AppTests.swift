@@ -534,8 +534,7 @@ final class AppTests: XCTestCase {
         launch()
         connect(to: way.address)
         see(app.buttons["Sign in with a password"]).tap()
-        signIn(password: "admin")
-        declineToSave()
+        signIn()
         go(to: "Settings")
         // A row's words can be its own or belong to the button it is.
         func says(_ words: String) -> XCUIElement {
@@ -2006,8 +2005,16 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(isFresh: false)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Man overboard'")).firstMatch
-        XCTAssertFalse(banner.waitForExistence(timeout: 10 * patience), "Announced again")
-        // It can open where it was left.
+        var isAnnounced = banner.exists
+        go(to: "Notifications")
+        // An announcement comes when the app hears of the alarm, which is also when it is in the list.
+        let row = app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Man overboard'")).firstMatch
+        let isListed = wait(within: 15) {
+            isAnnounced = isAnnounced || banner.exists
+            return row.exists
+        }
+        XCTAssertTrue(isListed, "The app doesn’t list the alarm")
+        XCTAssertFalse(isAnnounced || banner.waitForExistence(timeout: 5 * patience), "Announced again")
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"])
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { startTransition, useOptimistic, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 
@@ -13,6 +13,13 @@ interface SearchFieldProps {
 }
 
 export function SearchField({ label, value, onChange, onEnter, chip }: SearchFieldProps) {
+  // A search kept in the address comes back only when the router has drawn the whole page again. Until then React would
+  // put the field back to what it held, and the next letter would take this one's place.
+  const [typed, setTyped] = useOptimistic(value)
+  const change = (next: string) => {
+    startTransition(() => setTyped(next))
+    onChange(next)
+  }
   const input = useRef<HTMLInputElement>(null)
   // Backspace in an empty field picks the chip, and again removes it, like a tag in a mail's To field.
   const [isChipPicked, setIsChipPicked] = useState(false)
@@ -51,8 +58,8 @@ export function SearchField({ label, value, onChange, onEnter, chip }: SearchFie
         enterKeyHint="search"
         autoComplete="off"
         autoCorrect="off"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
+        value={typed}
+        onChange={(event) => change(event.target.value)}
         // Coming back to the field starts over. Leaving it re-renders nothing, so a tap on another control isn't lost.
         onFocus={() => isChipPicked && setIsChipPicked(false)}
         onKeyDown={(event) => {
@@ -66,17 +73,17 @@ export function SearchField({ label, value, onChange, onEnter, chip }: SearchFie
           setIsChipPicked(false)
           // Enter puts the on-screen keyboard away. Results are already showing.
           if (event.key === 'Enter') (onEnter ?? (() => event.currentTarget.blur()))()
-          if (event.key === 'Escape') onChange('')
+          if (event.key === 'Escape') change('')
         }}
       />
-      {value && (
+      {typed && (
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             size="icon-sm"
             aria-label="Clear search"
             className="size-9 rounded-full"
             onClick={() => {
-              onChange('')
+              change('')
               input.current?.focus()
             }}
           >
