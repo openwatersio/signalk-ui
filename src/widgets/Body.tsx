@@ -148,7 +148,7 @@ interface FigureProps {
   of?: string
   /** The size of the tile a number sized by itself is in. */
   tile?: Size
-  /** Its unit, or other small text, which is drawn as a share of the number's own size. */
+  /** Its unit, or the line under it, which is drawn as a share of the number's own size. */
   small?: ReactNode
   /** Puts that text under the number, where it is otherwise after it. */
   isUnder?: boolean
@@ -158,9 +158,10 @@ interface FigureProps {
 /** How wide a unit is after its number, with the gap between them, as a share of the number's size. */
 const unitRoom = (unit = '') => (unit ? Number((unit.length * DIGIT * UNIT_SHARE + 0.1).toFixed(2)) : 0)
 
-/** A unit is this much of its number's size, and never smaller than the tile's small text. */
-const UNIT_SHARE = 0.38
-const UNIT = 'font-medium tracking-normal text-muted-foreground text-[length:max(var(--widget-small),0.38em)]'
+/** A unit after its number is this much of the number's size, and one under its number this much. Never under 12px. */
+const UNIT_SHARE = 0.5
+const UNIT_AFTER = 'font-medium tracking-normal text-muted-foreground text-[length:max(0.75rem,0.5em)]'
+const UNIT_UNDER = 'font-medium tracking-normal text-muted-foreground text-[length:max(0.75rem,0.25em)]'
 
 /** A number, in the room of several sized together when it is one of them, or else in its own, held. */
 function Figure(props: FigureProps) {
@@ -191,7 +192,7 @@ function Drawn({ slot, room, style, small, isUnder, className }: FigureProps) {
       }
       className={cn(
         'flex leading-none whitespace-nowrap',
-        isUnder ? 'max-w-full min-w-0 flex-col gap-[0.08em]' : 'flex-none items-baseline gap-[0.1em]',
+        isUnder ? 'max-w-full min-w-0 flex-col gap-[0.08em]' : 'flex-none items-baseline gap-[max(0.25rem,0.1em)]',
         !isLonger && 'transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none',
         className
       )}
@@ -243,9 +244,12 @@ function value(part: Part, drawing: Drawing) {
         slot={shown}
         room={roomOf(shown)}
         tile={drawing.size}
-        // The unit takes its share of the width beside the number.
+        // Up to 24px its unit is 12px, in the room left for it. Larger, the unit is a share of the number.
         style={{
-          fontSize: `min(88cqw / (max(${ROOM}, ${SHORTEST}) + ${unit === 'inline' ? unitRoom(shown.unit) : 0}), 72cqh)`
+          fontSize:
+            shown.unit && unit === 'inline'
+              ? `min(max(min(72cqw / max(${ROOM}, ${SHORTEST}), 1.5rem), 88cqw / (max(${ROOM}, ${SHORTEST}) + ${unitRoom(shown.unit)})), 72cqh)`
+              : fit(88, 72).fontSize
         }}
         hasUnit={unit === 'inline'}
       />
@@ -253,10 +257,7 @@ function value(part: Part, drawing: Drawing) {
   )
 }
 
-/** A length that grows with a widget's small text, given as what it is in rem while that text is 12px. */
-const small = (rem: number) => `calc(${Number((rem / 0.75).toFixed(3))} * var(--widget-small))`
-
-/** About how wide a word or a unit is, set small, with the gap beside it. In rem while small text is 12px. */
+/** About how wide a word or a unit is, set small, with the gap beside it. In rem, as the text is. */
 export const smallWidth = (text: string, gap: number) => (text ? text.length * DIGIT * 0.75 + gap : 0)
 
 /** Between two columns of readings, so a word is plainly nearer its own number than the one before it. */
@@ -291,7 +292,7 @@ function useWidest(shown: { slot: SlotData }[], { slots, size }: Drawing) {
 }
 
 /** Between numbers centered in columns of their own. It grows with them, so two large ones never read as one. */
-const CENTERED_GAP = `max(${small(1)}, 12%)`
+const CENTERED_GAP = 'max(1rem, 12%)'
 
 /** Several values that matter alike, side by side in numbers of one size, each over its word and unit. */
 function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
@@ -302,7 +303,7 @@ function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
       style={{
         ...room(part),
         columnGap: CENTERED_GAP,
-        rowGap: small(ROW_GAP),
+        rowGap: `${ROW_GAP}rem`,
         gridTemplateColumns: `repeat(${part.columns === 2 ? 2 : 1}, minmax(0, 1fr))`,
         gridAutoRows: 'minmax(0, 1fr)'
       }}
@@ -337,11 +338,8 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
     const outer = box.current
     if (!outer || !hasWords) return
     const measure = () => {
-      // What 1rem of small text has grown to in this tile.
-      const size =
-        parseFloat(getComputedStyle(outer).getPropertyValue('--widget-small')) / 0.75 ||
-        parseFloat(getComputedStyle(document.documentElement).fontSize)
-      if (outer.clientWidth) setNarrow(outer.clientWidth < needed * size)
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      if (outer.clientWidth) setNarrow(outer.clientWidth < needed * rem)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -356,12 +354,12 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
     <span
       ref={box}
       style={{
-        flex: `${typeof part.grow === 'number' ? part.grow : 1} 1 ${small(gaps)}`,
-        columnGap: small(isUnder ? ROW_GAP : COLUMN_GAP),
-        rowGap: small(isUnder ? ROW_GAP / 2 : ROW_GAP),
+        flex: `${typeof part.grow === 'number' ? part.grow : 1} 1 ${gaps}rem`,
+        columnGap: `${isUnder ? ROW_GAP : COLUMN_GAP}rem`,
+        rowGap: `${isUnder ? ROW_GAP / 2 : ROW_GAP}rem`,
         gridTemplateColumns: isUnder
           ? `repeat(${count}, minmax(0, 1fr))`
-          : words.map((word) => `calc(${small(word)} + (100% - ${small(taken)}) / ${count})`).join(' '),
+          : words.map((word) => `calc(${word}rem + (100% - ${taken}rem) / ${count})`).join(' '),
         gridAutoRows: 'minmax(0, 1fr)'
       }}
       className={cn(MEASURED, 'grid')}
@@ -376,33 +374,26 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
                   slot={slot}
                   room={widest}
                   of={of}
-                  isUnder
-                  className={ITEMS[align]}
-                  style={{ fontSize: `min(100cqw / ${ROOM}, 100cqh - ${small(0.875)}, ${small(1.5)})` }}
-                  small={
-                    <span className={cn(UNIT, 'max-w-full truncate leading-[1.167em]')}>
-                      {word && <span>{word}</span>}
-                      {word && slot.unit && ' '}
-                      {slot.unit}
-                    </span>
-                  }
+                  style={{ fontSize: `min(100cqw / ${ROOM}, 100cqh - 0.875rem, 1.5rem)` }}
                 />
+                <span className="max-w-full truncate text-xs leading-[0.875rem] text-muted-foreground">
+                  {word && <span>{word}</span>}
+                  {word && slot.unit && ' '}
+                  {slot.unit}
+                </span>
               </span>
             ) : (
               <span
                 className={cn('flex min-w-0 flex-1 items-baseline', word ? 'justify-between gap-2' : JUSTIFY[align])}
               >
-                {word && (
-                  <span className="min-w-0 truncate text-(length:--widget-small) leading-tight text-muted-foreground">
-                    {word}
-                  </span>
-                )}
+                {word && <span className="min-w-0 truncate text-xs leading-tight text-muted-foreground">{word}</span>}
                 <Inline
                   slot={slot}
                   room={widest}
                   of={of}
+                  // Up to 24px its unit is 12px. Larger, the unit is a share of the number.
                   style={{
-                    fontSize: `min((100cqw - ${small(words[index % count]! + unit)}) / ${ROOM}, (100cqw - ${small(words[index % count]!)}) / (${ROOM} + ${unitShare}), 72cqh)`
+                    fontSize: `min(max(min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, 1.5rem), (100cqw - ${words[index % count]!}rem) / (${ROOM} + ${unitShare})), 72cqh)`
                   }}
                 />
               </span>
@@ -455,12 +446,12 @@ function Stacked({
         isUnder
         className={ITEMS[align]}
         // No taller than what the small text under it leaves.
-        style={{ fontSize: `min(100cqw / max(${ROOM}, ${SHORTEST}), 64cqh, 95cqh - ${small(1)})` }}
+        style={{ fontSize: `min(100cqw / max(${ROOM}, ${SHORTEST}), 64cqh, 95cqh - 1rem)` }}
         small={
           // Kept even when empty, so the number sits at the same height in every tile.
           <span
             style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
-            className={cn(UNIT, 'h-[1.333em] max-w-full flex-none truncate leading-[1.333em]')}
+            className={cn(UNIT_UNDER, 'h-[1.333em] max-w-full flex-none truncate leading-[1.333em]')}
           >
             {note}
           </span>
@@ -479,7 +470,7 @@ function Inline({ slot, room, style, of, tile, hasUnit = true }: FigureProps & {
       of={of}
       tile={tile}
       style={style}
-      small={hasUnit && slot.unit ? <span className={UNIT}>{slot.unit}</span> : undefined}
+      small={hasUnit && slot.unit ? <span className={UNIT_AFTER}>{slot.unit}</span> : undefined}
     />
   )
 }
@@ -490,7 +481,7 @@ function label(part: Part, drawing: Drawing) {
     <span
       style={{ ...room(part), color: ROLE_COLORS[role] }}
       className={cn(
-        'min-w-0 truncate text-(length:--widget-small) leading-tight',
+        'min-w-0 truncate text-xs leading-tight',
         part.align === 'center' && 'text-center',
         part.align === 'end' && 'text-end'
       )}
@@ -513,7 +504,7 @@ function Portion({ part, drawing }: { part: Part; drawing: Drawing }) {
       ref={box}
       style={{ ...room(part), color: isOff(state) ? COLORS[state] : undefined }}
       className={cn(
-        'min-w-0 truncate text-(length:--widget-small) leading-tight text-muted-foreground tabular-nums',
+        'min-w-0 truncate text-xs leading-tight text-muted-foreground tabular-nums',
         part.align === 'center' && 'text-center',
         part.align === 'end' && 'text-end'
       )}
@@ -675,7 +666,7 @@ function gauge(part: Part, drawing: Drawing) {
           }}
           isUnder
           className="items-center"
-          small={(slot.unit || !isAngle) && <span className={cn(UNIT, 'leading-none')}>{slot.unit}</span>}
+          small={(slot.unit || !isAngle) && <span className={cn(UNIT_UNDER, 'leading-none')}>{slot.unit}</span>}
         />
       </span>
     </span>
@@ -689,7 +680,7 @@ function state(part: Part, drawing: Drawing) {
   return (
     <span
       style={{ ...room(part), color: COLORS[slot.state] }}
-      className="flex min-w-0 items-center gap-1.5 text-(length:--widget-small) leading-tight"
+      className="flex min-w-0 items-center gap-1.5 text-xs leading-tight"
     >
       <span className="size-2 flex-none rounded-full bg-current" />
       <span className="truncate">{slot.message || slot.state}</span>

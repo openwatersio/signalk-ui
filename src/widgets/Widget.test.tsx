@@ -116,8 +116,10 @@ describe('a charger', () => {
       const { unmount } = charger(size, VOLTAGE, CURRENT)
       // The size reads the room, so both are what sets it.
       const sizeOf = (text: string) => {
-        const { fontSize } = screen.getByText(text).style
-        return fontSize && `${fontSize} ${screen.getByText(text).style.getPropertyValue('--figure-room')}`
+        const { fontSize } = screen.getByText(text).parentElement!.style
+        return (
+          fontSize && `${fontSize} ${screen.getByText(text).parentElement!.style.getPropertyValue('--figure-room')}`
+        )
       }
       expect(sizeOf('14.4')).not.toBe('')
       expect(sizeOf('14.4')).toBe(sizeOf('-112.4'))
@@ -128,7 +130,7 @@ describe('a charger', () => {
   describe('held', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())
-    const roomOf = (text: string) => screen.getByText(text).style.getPropertyValue('--figure-room')
+    const roomOf = (text: string) => screen.getByText(text).parentElement!.style.getPropertyValue('--figure-room')
 
     it('keeps the room of a longer number when an alarm puts a shorter one in its place', () => {
       for (const size of ['1x1', '2x1'] as const) {
