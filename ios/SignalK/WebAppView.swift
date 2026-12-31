@@ -1,9 +1,12 @@
+import os
 import SignalKCore
 import SignalKServer
 import SwiftUI
 import WebKit
 
 /// An app from the boat, with the whole screen but for a bar of ours. The web UI's own pages keep the main menu.
+private let trial = Logger(subsystem: "trial", category: "page")
+
 struct WebAppView: View {
     let app: WebApp
     @Environment(Session.self) private var session
@@ -257,25 +260,28 @@ final class WebAppPage: NSObject {
             var last: [String?]?
             for await now in Observations({ [session.isConfirmed ? "here" : nil, session.link?.address, session.token] }) where now != last {
                 last = now
+                trial.notice("TRIAL change confirmed=\(session.isConfirmed) link=\(session.link != nil) token=\(session.token != nil) page=\(self != nil)")
                 await self?.follow(session, app: app)
             }
         }
     }
 
-    deinit { following?.cancel() }
+    deinit { trial.notice("TRIAL deinit"); following?.cancel() }
 
     private func follow(_ session: Session, app: WebApp) async {
         // While the same network only drops the connection, the page keeps its sign-in and connects again by itself.
         if session.isConfirmed, session.link == nil { return }
         let asked = session.token
         let store = WKWebsiteDataStore(forIdentifier: session.id)
+        trial.notice("TRIAL asks cookies")
         let signIns = await store.httpCookieStore.allCookies().filter { $0.name == Self.cookie }
+        trial.notice("TRIAL has cookies \(signIns.count)")
         // Another page of the app can be using the right one, and would be nobody in between.
         let address = session.link.flatMap { URL(string: $0.address) }
         let current = signIns.first {
             $0.value == session.token && $0.domain == address?.host() && $0.path == "/" && $0.isSecure == (address?.scheme == "https")
         }
-        for cookie in signIns where cookie != current { await store.httpCookieStore.deleteCookie(cookie) }
+        for cookie in signIns where cookie != current { trial.notice("TRIAL deletes"); await store.httpCookieStore.deleteCookie(cookie); trial.notice("TRIAL deleted") }
         guard let link = session.link, let url = URL(string: link.address + app.open), let host = url.host() else {
             if token != nil { isDue = true }
             return
@@ -286,8 +292,9 @@ final class WebAppPage: NSObject {
                 HTTPCookiePropertyKey("HttpOnly"): true
             ]
             if url.scheme == "https" { properties[.secure] = true }
-            if let cookie = HTTPCookie(properties: properties) { await store.httpCookieStore.setCookie(cookie) }
+            if let cookie = HTTPCookie(properties: properties) { trial.notice("TRIAL sets"); await store.httpCookieStore.setCookie(cookie); trial.notice("TRIAL set") }
         }
+        trial.notice("TRIAL check cancelled=\(Task.isCancelled) confirmed=\(session.isConfirmed) same=\(session.link?.address == link.address) \(session.token == asked)")
         // The boat went away or someone signed out meanwhile, which comes next.
         if Task.isCancelled || !session.isConfirmed || session.link?.address != link.address || session.token != asked { return }
         let hasMoved = self.link?.address != link.address
@@ -406,6 +413,7 @@ final class WebAppPage: NSObject {
     }
 
     private func close() {
+        trial.notice("TRIAL close")
         view?.stopLoading()
         // The first time it fills the screen, WebKit only puts it back where it was. A page left there would go on as whoever
         // was signed in.
@@ -419,6 +427,7 @@ final class WebAppPage: NSObject {
 
     /// Goes back to waiting for the boat. The page is asked for once it is there.
     func wait() {
+        trial.notice("TRIAL wait")
         // The form is still there on the page that sent it.
         if isForForm, isTab { return leave() }
         isDue = true
@@ -446,6 +455,7 @@ final class WebAppPage: NSObject {
         guard var page = isForForm ? form ?? start : start else { return }
         // WebKit loads nothing when only the part after # differs, as when a form's answer has the address of the form.
         if isForForm, page.withoutFragment == view?.url?.withoutFragment { page = page.withoutFragment }
+        trial.notice("TRIAL loads view=\(self.view != nil)")
         view?.load(URLRequest(url: page))
     }
 
