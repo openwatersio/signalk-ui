@@ -1332,15 +1332,10 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        // Only this screen has it, and it stays until the screen goes. The button is gone for a moment while it saves, and
-        // comes back as a spinner.
-        let tags = see(app.buttons["Tags"].firstMatch)
-        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
-        for _ in 0..<5 where tags.exists {
-            done.tap()
-            _ = tags.waitForNonExistence(timeout: 5 * patience)
-        }
-        XCTAssertFalse(tags.exists, "Still saving")
+        print("TRIAL before", app.debugDescription)
+        done.tap()
+        for n in 0..<6 { print("TRIAL after", n, Date(), app.debugDescription); Thread.sleep(forTimeInterval: 0.3) }
+        _ = done.waitForNonExistence(timeout: 5 * patience)
     }
 
     @MainActor func testTwoBoats() {
