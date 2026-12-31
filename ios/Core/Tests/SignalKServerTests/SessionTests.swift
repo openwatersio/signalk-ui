@@ -286,6 +286,46 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    @Test func clearsOnlyWhatIsStillAcknowledged() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let boat = try await admin()
+        let api = "/signalk/v2/api/notifications"
+        let message = "Hatch is open \(UUID().uuidString.prefix(6))"
+        let raised = try await boat.json(api, method: "POST", body: .object(["state": "warn", "message": .string(message)]))
+        let id = try #require(raised["id"]?.string)
+        func heard() -> BoatNotification? { session.notifications.first { $0.serverID == id } }
+        func acknowledge() async throws -> BoatNotification {
+            let before = heard()?.acknowledgedAt
+            _ = try await boat.data("\(api)/\(id)/acknowledge", method: "POST")
+            await until("hears that someone has seen it") { heard()?.canClear == true && heard()?.acknowledgedAt != before }
+            return try #require(heard())
+        }
+        await until("hears it") { heard() != nil }
+        #expect(!session.answers(to: try #require(heard())).contains(.clear))
+        let acknowledged = try await acknowledge()
+        #expect(session.answers(to: acknowledged) == [.clear])
+
+        // Signal K would clear it at any level, so the check is here.
+        _ = try await boat.data("\(api)/\(id)", method: "PUT", body: .object(["state": "emergency"]))
+        await until("hears it get worse") { heard()?.level == .emergency && heard()?.isAcknowledged == false }
+        await #expect(throws: ServerError.self) { try await session.answer(acknowledged, with: .clear) }
+        let again = try await acknowledge()
+        // The row that was touched is from before it got worse.
+        await #expect(throws: ServerError.self) { try await session.answer(acknowledged, with: .clear) }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(heard() != nil)
+
+        try await session.answer(again, with: .clear)
+        await until("hears it end") { heard() == nil }
+        // One that has ended needs nothing more.
+        try await session.answer(again, with: .clear)
+        session.stop()
+    }
+
     @Test func answersARequestForAccess() async throws {
         let (admin, device) = (try await session(), try await session())
         admin.start()
@@ -316,6 +356,141 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         device.stop()
     }
 
+    private func signedInAdmin(at address: String = Live.addresses[0]) async throws -> Session {
+        let admin = Session(SavedServer(name: "Boat", arrival: try await reach([address])), secrets: Pocket())
+        admin.start()
+        await until("asks for a sign-in") { admin.state == .needsSignIn }
+        try await admin.signIn(name: "admin", password: "admin")
+        await until("connects") { admin.state == .open }
+        return admin
+    }
+
+    @Test func addsChangesAndRemovesAUser() async throws {
+        let admin = try await signedInAdmin()
+        // A name the address has to carry whole.
+        let name = "Test Ünï \(UUID().uuidString.prefix(6))"
+        func user() async throws -> BoatUser? { try await admin.people().users.first { $0.id == name } }
+        func signsIn(with password: String) async -> Bool {
+            let body = JSON.object(["username": .string(name), "password": .string(password)])
+            return (try? await Connection(address: Live.addresses[0]).json("/signalk/v1/auth/login", method: "POST", body: body))?["token"]?.string != nil
+        }
+
+        try await admin.add(user: name, password: "first", permission: .readonly)
+        #expect(try await user()?.type == "readonly")
+        #expect(try await admin.people().isTurningOff == false)
+        #expect(await signsIn(with: "first"))
+
+        try await admin.save(user: name, permission: .readwrite, password: nil)
+        #expect(try await user()?.type == "readwrite")
+        #expect(await signsIn(with: "first"), "No new password keeps the old one")
+
+        try await admin.save(user: name, permission: nil, password: "second")
+        #expect(await signsIn(with: "second"))
+        #expect(try await user()?.type == "readwrite", "A new password alone leaves what they may do as the server has it")
+        #expect(await !signsIn(with: "first"))
+
+        try await admin.remove(user: name)
+        #expect(try await user() == nil)
+        #expect(await !signsIn(with: "second"))
+        admin.stop()
+    }
+
+    @Test func renamesAndRemovesADevice() async throws {
+        let (admin, device) = (try await signedInAdmin(), try await session())
+        device.start()
+        await until("asks for a sign-in") { device.state == .needsSignIn }
+        await until("knows who is asking") { admin.requests.value != nil }
+        let name = "Test \(UUID().uuidString.prefix(6))"
+        func request() -> AccessRequest? { admin.requests.value?.first { $0.title == "\(name) wants access" } }
+        try await device.ask(as: name)
+        await until("hears of it") { request() != nil }
+        try await admin.answer(try #require(request()), approves: true, permission: .readonly, expiration: .day)
+        await until("gets in") { device.access?.isSignedIn == true && device.state == .open }
+
+        let listed = try #require(try await admin.accessDevices().first { $0.name == name })
+        #expect(listed.permissions == "readonly")
+        #expect(listed.accessUntil().hasPrefix("Expires "))
+        func now() async throws -> AccessDevice? { try await admin.accessDevices().first { $0.id == listed.id } }
+
+        try await admin.save(device: listed.id, permission: .readwrite, name: "\(name) renamed")
+        #expect(try await now()?.name == "\(name) renamed")
+        #expect(try await now()?.permissions == "readwrite")
+        try await admin.save(device: listed.id, permission: nil, name: "\(name) again")
+        #expect(try await now()?.name == "\(name) again")
+        #expect(try await now()?.permissions == "readwrite", "A new name alone leaves what it may do as the server has it")
+
+        try await admin.remove(device: listed.id)
+        #expect(try await now() == nil)
+        admin.stop()
+        device.stop()
+    }
+
+    /// Security was disabled and Signal K has yet to restart: it has put its users away.
+    @Test func changesNoUserOrDeviceWhileSecurityIsBeingDisabled() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/security/users", with: "[]")
+        way.answer("/skServer/security/hasBackup", with: #"{"hasBackup":true}"#)
+        let admin = try await signedInAdmin(at: way.address)
+        #expect(try await admin.people() == People(users: [], isTurningOff: true))
+        let restartFirst = ServerError(status: nil, message: "Signal K has to restart first.")
+        await #expect(throws: restartFirst) { try await admin.add(user: "never", password: "x", permission: .admin) }
+        await #expect(throws: restartFirst) { try await admin.remove(device: "never") }
+        #expect(!way.asked.contains { $0.contains("/security/") && !$0.hasPrefix("GET ") })
+
+        // An older server has nothing to say about it, and can't disable security.
+        way.answer("/skServer/security/hasBackup", with: "Not found", status: 404)
+        #expect(try await admin.people() == People(users: [], isTurningOff: false))
+        admin.stop()
+    }
+
+    /// The page was opened while there was another admin, who has lost it since. The server would remove its last one.
+    @Test func keepsTheOnlyAdminWhoeverElseChangedSince() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/security/users", with: #"[{"userId":"admin","type":"admin"},{"userId":"never","type":"readonly"}]"#)
+        let admin = try await signedInAdmin(at: way.address)
+        let isYou = ServerError(status: nil, message: "This is you. Sign in as another admin to change it.")
+        await #expect(throws: isYou) { try await admin.remove(user: "admin") }
+        await #expect(throws: isYou) { try await admin.save(user: "admin", permission: .readonly, password: nil) }
+        way.answer("/skServer/security/users", with: #"[{"userId":"only","type":"admin"},{"userId":"never","type":"readonly"}]"#)
+        let isOnly = ServerError(status: nil, message: "This is the only admin. Make someone else an admin first.")
+        await #expect(throws: isOnly) { try await admin.remove(user: "only") }
+        await #expect(throws: isOnly) { try await admin.save(user: "only", permission: .readwrite, password: "x") }
+        #expect(!way.asked.contains { $0.contains("/security/") && !$0.hasPrefix("GET ") })
+        admin.stop()
+    }
+
+    @Test func readsAndSavesTheSourcePriority() async throws {
+        let admin = try await signedInAdmin()
+        let saved = try await admin.priorities()
+        let groups = try await admin.sourceGroups()
+        _ = await admin.sourceNames()
+        let longer = Priorities.delay(of: saved) + 6_000
+        let result = await Task { @MainActor in
+            try await admin.save(priorities: Priorities.toServer(saved: saved, groups: groups, changed: [], delay: longer))
+            let now = try await admin.priorities()
+            #expect(Priorities.delay(of: now) == longer)
+            #expect(now["groups"] == saved["groups"], "A group nobody put in order isn’t saved")
+            #expect(now["overrides"] == saved["overrides"])
+        }.result
+        await #expect(throws: Never.self) { try await admin.save(priorities: saved) }
+        try result.get()
+        #expect(try await admin.priorities() == saved)
+        admin.stop()
+    }
+
+    @Test func ignoresCoursesFromInstrumentsWhenTold() async throws {
+        let admin = try await signedInAdmin()
+        let before = try #require(try await admin.ignoresInstrumentCourses())
+        let result = await Task { @MainActor in
+            try await admin.ignoreInstrumentCourses(!before)
+            #expect(try await admin.ignoresInstrumentCourses() == !before)
+        }.result
+        await #expect(throws: Never.self) { try await admin.ignoreInstrumentCourses(before) }
+        try result.get()
+        #expect(try await admin.ignoresInstrumentCourses() == before)
+        admin.stop()
+    }
+
     @Test func choosesUnits() async throws {
         let (admin, config, own) = (try await admin(), "/signalk/v1/unitpreferences/config", "/signalk/v1/applicationData/user/unitpreferences/1.0.0")
         let custom = "/signalk/v1/unitpreferences/presets/custom/test-\(UUID().uuidString.lowercased())"
@@ -338,7 +513,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("knows the units") { session.units != nil }
         let before = try #require(session.units?.boat)
         try await session.chooseUnits(nil)
-        #expect(session.units?.own == nil && session.units?.canShareOwn == false)
+        #expect(session.units?.own == nil)
         await session.loadUnitSamples()
         #expect(session.unitSamples["nautical-metric"] == "kn · m · °C · mbar")
 
@@ -352,7 +527,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         reading.cancel()
 
         try await session.setBoatUnits("metric")
-        #expect(session.units?.boat == "metric" && session.units?.canShareOwn == false)
+        #expect(session.units?.boat == "metric")
         try await session.setBoatUnits(before)
 
         // Chosen on another device, then deleted by an admin.
@@ -447,6 +622,19 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     private static func installing(_ entries: String) -> String { #"{"available":[],"installed":[],"updates":[],"installing":[\#(entries)]}"# }
 
     /// An admin of a boat where Wasm can't run and Wind waits for a restart.
+    @Test func keepsTheBoatsDashboardsWhenALaterReadFails() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let (own, boat) = ("/signalk/v1/applicationData/user/signalk-ui/1.0.0", "/signalk/v1/applicationData/global/signalk-ui/1.0.0")
+        way.answer(own, with: "{}")
+        way.answer(boat, with: #"{"home":{"pages":[{"items":[]},{"name":"Sailing","items":[]}]}}"#)
+        let session = try await busySession(way)
+        await until("shows the boat's dashboards") { session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"] }
+        way.answer(boat, with: #"{"message":"Busy"}"#, status: 503)
+        await session.loadHome()
+        #expect(way.asked.count { $0 == "GET \(boat)" } == 2)
+        #expect(session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"])
+    }
+
     private func busySession(_ way: Way) async throws -> Session {
         way.answer("/skServer/plugins", with: #"[{"id":"wasm","packageName":"wasm","name":"Wasm","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#)
         way.answer("/skServer/webapps", with: "[]")

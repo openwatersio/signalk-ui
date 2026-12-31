@@ -89,7 +89,17 @@ const CATALOG_CATEGORIES: Record<string, number> = {
   'Database & History': 9
 }
 
-export function buildPlugins({ plugins = [], webapps = [], store, statuses = [] }: Sources): Plugin[] {
+// One for the whole list, since localeCompare sets the language's rules up again for each pair of names.
+const byName = new Intl.Collator(undefined, { sensitivity: 'base' })
+
+export const buildPlugins = ({ statuses, ...sources }: Sources): Plugin[] =>
+  withStatuses(listPlugins(sources), statuses)
+
+/**
+ * Every package, with what each plugin said when it was fetched. The store has thousands, so this is kept apart from the
+ * statuses, which can change every second.
+ */
+export function listPlugins({ plugins = [], webapps = [], store }: Omit<Sources, 'statuses'>): Plugin[] {
   const entries = new Map<string, StoreEntry>()
   for (const list of [store?.available, store?.installed, store?.installing]) {
     for (const entry of list ?? []) entries.set(entry.name, { ...entries.get(entry.name), ...entry })
@@ -99,7 +109,6 @@ export function buildPlugins({ plugins = [], webapps = [], store, statuses = [] 
   const onServer = new Map(store?.installed.map((e) => [e.name, e]))
   const pluginOf = new Map(plugins.map((p) => [p.packageName, p]))
   const webappOf = new Map(webapps.map((w) => [w.name, w]))
-  const statusOf = new Map(statuses.filter((s) => s.statusType === 'plugin').map((s) => [s.id, s]))
 
   const names = new Set([...pluginOf.keys(), ...webappOf.keys(), ...entries.keys()])
   return [...names]
@@ -151,9 +160,7 @@ export function buildPlugins({ plugins = [], webapps = [], store, statuses = [] 
               open: isOpenable ? openAddress(webapp) : undefined,
               state: plugin && stateOf(plugin),
               cantRun: plugin?.type === 'wasm' && plugin.state === 'disabled',
-              status:
-                plugin &&
-                (statusOf.get(plugin.id) ?? (plugin.statusMessage ? { message: plugin.statusMessage } : undefined)),
+              status: plugin?.statusMessage ? { message: plugin.statusMessage } : undefined,
               update: updates.get(id)?.updateDisabled ? undefined : updates.get(id)?.version,
               blockedUpdate: updates.get(id)?.updateDisabled ? updates.get(id)?.version : undefined
             }
@@ -161,7 +168,16 @@ export function buildPlugins({ plugins = [], webapps = [], store, statuses = [] 
         change: changeOf(changing.get(id), !!installedVersion)
       }
     })
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .sort((a, b) => byName.compare(a.name, b.name))
+}
+
+/** The same packages with what each plugin says now. One that has said nothing is the same object as before. */
+export function withStatuses(all: Plugin[], statuses: Status[] = []): Plugin[] {
+  const statusOf = new Map(statuses.filter((s) => s.statusType === 'plugin').map((s) => [s.id, s]))
+  return all.map((e) => {
+    const status = e.installed?.plugin && statusOf.get(e.installed.plugin.id)
+    return status ? { ...e, installed: { ...e.installed!, status } } : e
+  })
 }
 
 /** A newer version that isn't on its way yet. One that failed can be tried again. */
