@@ -1,6 +1,7 @@
 import SignalKCore
 import SignalKServer
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The server's words for what went wrong, or that it couldn't be asked.
 private func reason(_ error: Error) -> String { (error as? ServerError)?.message ?? "Can’t reach the server." }
@@ -13,6 +14,12 @@ struct UnitPresetsView: View {
     @State private var saving: String?
     @State private var problem: String?
     @State private var hasShown = false
+    @State private var isChoosingFile = false
+    @State private var isImporting = false
+    @State private var importProblem: String?
+    /// A file that would take the place of one of the boat's presets, which waits for a yes.
+    @State private var replacing: UnitPresets.Import?
+    @State private var replacingName = ""
 
     var body: some View {
         List {
@@ -32,6 +39,12 @@ struct UnitPresetsView: View {
                         OpeningRow(title: preset.name, line: session.unitSamples[preset.id] ?? " ") { editing = preset }
                     }
                 }
+                Section {
+                    Button("Import a preset") { isChoosingFile = true }.disabled(isImporting)
+                    if let importProblem { Problem(importProblem) }
+                } footer: {
+                    Text("From a file exported here or on another boat.")
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
@@ -47,6 +60,64 @@ struct UnitPresetsView: View {
             hasShown = canManage != nil
         }
         .sheet(item: $editing) { UnitPresetSheet(id: $0.id, title: $0.name).themed() }
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.json]) { chosen in
+            if case .success(let file) = chosen { read(file) }
+        }
+        .confirm(
+            "Replace \(replacingName)?", isPresented: Binding { replacing != nil } set: { if !$0 { replacing = nil } },
+            message: "Anyone who uses it will see the units from the file.", action: "Replace"
+        ) {
+            if let replacing { save(replacing) }
+        }
+    }
+
+    /// No preset comes near this, and a file that isn't one could be any size.
+    private static let mostBytes = 1_000_000
+
+    private func read(_ file: URL) {
+        importProblem = nil
+        // A file from another app's folder is only lent.
+        let isLent = file.startAccessingSecurityScopedResource()
+        defer { if isLent { file.stopAccessingSecurityScopedResource() } }
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        let text = size > Self.mostBytes ? nil : (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
+        guard let preset = text.flatMap(UnitPresets.fromFile) else { return failed(importing: "This file isn’t a unit preset.") }
+        isImporting = true
+        Task { [session] in
+            do {
+                // Without the list, a file could replace a preset without asking, or hide a built-in one.
+                let list = try await session.unitPresetList()
+                let target = UnitPresets.importTarget(fileName: file.lastPathComponent, preset: preset, list: list)
+                if target.replaces {
+                    replacingName = (list["custom"]?.array ?? []).first { $0["name"]?.string == target.id }?["displayName"]?.string ?? target.id
+                    replacing = target
+                    isImporting = false
+                } else {
+                    save(target)
+                }
+            } catch {
+                failed(importing: reason(error))
+            }
+        }
+    }
+
+    private func save(_ target: UnitPresets.Import) {
+        isImporting = true
+        Task { [session] in
+            do {
+                try await session.save(unitPreset: target.id, target.preset)
+                isImporting = false
+            } catch {
+                failed(importing: reason(error))
+            }
+        }
+    }
+
+    private func failed(importing why: String) {
+        let words = "Couldn’t import it. \(why)"
+        importProblem = words
+        isImporting = false
+        AccessibilityNotification.Announcement(words).post()
     }
 
     private func choose(_ id: String?, _ units: UnitChoice) {
@@ -121,6 +192,7 @@ private struct UnitPresetForm: View {
     @State private var categories: JSON.Object
     @State private var nameProblem: String?
     @State private var problem: String?
+    @State private var isExporting = false
     @State private var isDeleting = false
     /// What deleting does, as the boat's default is when someone asks to.
     @State private var whatDeletingDoes = ""
@@ -173,9 +245,16 @@ private struct UnitPresetForm: View {
             } footer: {
                 Text(isCustom ? "Changes apply to everyone who uses this preset." : "Built-in presets can’t be changed, so your changes are saved as a new preset.")
             }
+            Section { Button("Export") { isExporting = true } }
             if isCustom {
                 Section { Button("Delete preset", role: .destructive, action: askToDelete) }
             }
+        }
+        // The preset as the boat has it, through the system's own screen for where it goes.
+        .fileExporter(isPresented: $isExporting, document: PresetFile(text: UnitPresets.fileText(preset)), contentType: .json, defaultFilename: id) { saved in
+            guard case .failure = saved else { return }
+            problem = "Couldn’t save the file"
+            AccessibilityNotification.Announcement("Couldn’t save the file").post()
         }
         .confirm(
             "Delete \(title)?", isPresented: $isDeleting, message: whatDeletingDoes, action: "Delete"
@@ -233,4 +312,16 @@ private struct UnitPresetForm: View {
             isBusy = false
         }
     }
+}
+
+/// A preset as a file another boat can import.
+private struct PresetFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.json]
+    let text: String
+
+    init(text: String) { self.text = text }
+
+    init(configuration: ReadConfiguration) throws { text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self) }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data(text.utf8)) }
 }

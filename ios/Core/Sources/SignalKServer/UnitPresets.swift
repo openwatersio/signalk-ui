@@ -63,7 +63,7 @@ public final class UnitPresetChanges {
     }
 
     /// Every preset, as the server lists them. A page from a proxy is no list, and would make every ID and name look free.
-    private static func presets(_ ask: Ask) async throws -> JSON {
+    public static func presets(_ ask: Ask) async throws -> JSON {
         let list = try await ask("\(api)/presets", "GET", nil)
         guard list["builtIn"]?.array != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
         return list
@@ -166,6 +166,9 @@ extension Session {
     }
 
     public func unitPreset(_ id: String) async throws -> UnitPresetRead { try await UnitPresetChanges.read(id, ask: asking()) }
+
+    /// Every preset as the boat has them now, for a file that may take the place of one.
+    public func unitPresetList() async throws -> JSON { try await UnitPresetChanges.presets(asking()) }
 
     public func defaultUnits() async throws -> String? { try await UnitPresetChanges.defaultNow(ask: asking()) }
 

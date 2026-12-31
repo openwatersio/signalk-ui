@@ -81,6 +81,13 @@ import Testing
         #expect(!boat.asked.contains { $0.hasPrefix("PUT") })
     }
 
+    @Test func theListForAFileIsOnlyWhatTheBoatSays() async throws {
+        let boat = Boat()
+        #expect(try await UnitPresetChanges.presets(boat.ask)["custom"]?.array?.count == 1)
+        boat.list = "<html>Sign in</html>"
+        await #expect(throws: ServerError.self) { try await UnitPresetChanges.presets(boat.ask) }
+    }
+
     @Test func theDefaultIsAskedForAgain() async throws {
         let boat = Boat(config: ["activePreset": "ours"])
         #expect(try await UnitPresetChanges.defaultNow(ask: boat.ask) == "ours")
