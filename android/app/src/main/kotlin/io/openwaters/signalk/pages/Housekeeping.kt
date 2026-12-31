@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,22 +33,20 @@ import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.Notice
-import io.openwaters.signalk.group
 import io.openwaters.signalk.server.HousekeepingState
 import io.openwaters.signalk.server.Restart
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-/** What Signal K itself needs an admin for. Each leads to the web UI's page for it. */
-fun LazyListScope.housekeeping(session: Session, state: HousekeepingState, isOpen: Boolean, title: String?, onOpen: (Screen) -> Unit) {
-    val names = state.waitingForRestart
-    // The restart comes first, since one finishes any number of changes.
-    val rows = listOfNotNull(names?.let { null to it }) + state.notices.map { it to null }
-    group(rows, title, key = { (notice) -> notice?.let { "notice ${it.id}" } ?: "restart" }) { (notice, waiting), index ->
-        if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, rows.size) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else Screen.Web(notice.page)) }
-        else RestartRow(session, waiting!!, state.restart, isOpen, index, rows.size)
-    }
+/** What Signal K itself needs an admin for, as rows in Notifications. The restart comes first, since one finishes any number of changes, and has no notice. */
+val HousekeepingState.rows: List<Notice?> get() = listOfNotNull(waitingForRestart).map { null } + notices
+
+/** One of [rows], as the row at `index` of a group of `count`. */
+@Composable
+fun HousekeepingRow(session: Session, state: HousekeepingState, notice: Notice?, isOpen: Boolean, index: Int, count: Int, onOpen: (Screen) -> Unit) {
+    if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, count) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else Screen.Web(notice.page)) }
+    else RestartRow(session, state.waitingForRestart.orEmpty(), state.restart, isOpen, index, count)
 }
 
 @Composable

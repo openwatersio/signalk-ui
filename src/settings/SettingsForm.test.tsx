@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
+import { boatSchema, toForm as boatForm } from './boat'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
 import { timeouts, timeoutsSchema } from './data'
 import { startingConfiguration } from './defaults'
@@ -702,7 +703,7 @@ it('waits for the mouse to come up before the page gets longer', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
 
-// The schemas below are parts of real plugins' schemas, from the fixtures in test/plugin-schemas.
+// The schemas below are parts of real plugins' schemas, named in docs/research/19-plugin-settings-survey.md.
 
 it('names a menu’s choices as the plugin does in enumNames', async () => {
   // signalk-cloud
@@ -736,6 +737,49 @@ it('names the choices to tick as the plugin does in enumNames', async () => {
   expect(onSave).toHaveBeenCalledWith({ detailPageSections: ['floorplan'] })
 })
 
+it('draws a menu whose choices are constants and that has no type, as TypeBox writes one', async () => {
+  // signalk-espos-manager
+  const channel = {
+    title: 'Update channel',
+    default: 'stable',
+    anyOf: [
+      { const: 'stable', type: 'string' },
+      { const: 'beta', type: 'string' }
+    ]
+  }
+  const { onSave, user } = show({ properties: { channel } } as RJSFSchema, { channel: 'stable' }, { isPlugin: true })
+  await user.click(screen.getByRole('combobox', { name: 'Update channel' }))
+  await user.click(await screen.findByRole('option', { name: 'beta' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ channel: 'beta' })
+})
+
+it('takes a default of null as no default, so a heading isn’t saved and an empty number can be', async () => {
+  const { onSave, user } = show(
+    {
+      properties: {
+        name: { type: 'string', title: 'Name' },
+        // caveman-chartplotter
+        pathChecks: {
+          title: 'Path Checks',
+          type: 'object',
+          properties: {
+            'navigation.position': { title: '❌ navigation.position', type: 'null', readOnly: true, default: null }
+          }
+        },
+        // A number that is empty until someone sets it, as in @meri-imperiumi/signalk-reticulum.
+        days: { type: 'number', title: 'Days', default: null }
+      }
+    } as RJSFSchema,
+    {},
+    { isPlugin: true }
+  )
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await user.type(await screen.findByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Bow' })
+})
+
 it('keeps each name with its value when the uiSchema puts the choices in another order', async () => {
   const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
   const { onSave, user } = show(
@@ -759,4 +803,110 @@ it('uses the names in the uiSchema over those in the schema', async () => {
   await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
   expect(await screen.findByRole('option', { name: 'nav' })).toBeTruthy()
   expect(screen.getByRole('option', { name: 'Everything' })).toBeTruthy()
+})
+
+it('keeps a default of null where the setting is required and can be null', () => {
+  const schema: RJSFSchema = {
+    required: ['limit', 'depth', 'status'],
+    // A setting can be required by a condition and not by the list above.
+    allOf: [{ if: { properties: { limit: { const: null } } }, then: { required: ['draft'] } }],
+    properties: {
+      draft: { type: ['number', 'null'], title: 'Draft', default: null },
+      // None of its constants is null, so it can't start as null. It starts as the first of them.
+      channel: { anyOf: [{ const: 'stable' }, { const: 'beta' }], title: 'Channel', default: null },
+      limit: { type: ['number', 'null'], title: 'Limit', default: null },
+      // How TypeBox writes a number that can be null.
+      depth: { anyOf: [{ type: 'number' }, { type: 'null' }], title: 'Depth', default: null },
+      status: { type: 'null', title: 'Status', default: null },
+      // Not required, so it is left out, as the standard admin UI leaves it.
+      offset: { type: ['number', 'null'], title: 'Offset', default: null },
+      // Null isn't one of these, so it can't start as null.
+      speeds: { type: 'array', default: [], items: { type: 'number', default: null } },
+      unit: { anyOf: [{ type: 'number' }, { type: 'string' }], title: 'Unit', default: null }
+    }
+  }
+  expect(startingConfiguration(schema)).toEqual({
+    configuration: { draft: null, channel: 'stable', limit: null, depth: null, status: null, speeds: [] },
+    isComplete: true
+  })
+  show(schema, undefined, { isPlugin: true })
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
+it('leaves what a default holds as the plugin wrote it', () => {
+  const { configuration } = startingConfiguration({
+    properties: {
+      // A setting can have the name of a keyword.
+      default: { type: 'string', default: 'kept' },
+      rules: { type: 'array', default: [{ default: null, anyOf: [{ const: 'x' }] }], items: { type: 'object' } }
+    }
+  })
+  expect(configuration).toEqual({ default: 'kept', rules: [{ default: null, anyOf: [{ const: 'x' }] }] })
+})
+
+it('leaves a menu of titled choices not chosen, and saves none of them', async () => {
+  const { onSave, user } = show(boatSchema, boatForm({ name: 'Wren' }))
+  expect(screen.getByRole('combobox', { name: 'Ship type' }).textContent).toContain('Not set')
+  expect(screen.getByRole('combobox', { name: 'Hull' }).textContent).toContain('Not set')
+  await user.type(screen.getByLabelText('Name'), 'ch')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Wrench' })
+})
+
+const titled = (more: object): RJSFSchema => ({
+  type: 'string',
+  title: 'Trigger',
+  oneOf: [
+    { const: 'subscription', title: 'When a path changes' },
+    { const: 'interval', title: 'On a schedule' }
+  ],
+  ...more
+})
+
+it('asks for a required menu of titled choices before saving', async () => {
+  const { onSave, user } = show(
+    { required: ['trigger'], properties: { trigger: titled({}) } },
+    {},
+    { saveLabel: 'Save' }
+  )
+  expect(screen.getByRole('combobox', { name: 'Trigger' }).textContent).toContain('Not set')
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByText('Required')).toBeTruthy()
+  await user.click(screen.getByRole('combobox', { name: 'Trigger' }))
+  await user.click(await screen.findByRole('option', { name: 'On a schedule' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ trigger: 'interval' })
+})
+
+it('starts a menu of titled choices at the default its schema gives', () => {
+  show({ properties: { trigger: titled({ default: 'interval' }) } }, {})
+  expect(screen.getByRole('combobox', { name: 'Trigger' }).textContent).toContain('On a schedule')
+})
+
+it('starts a new item of a list with its menus not chosen', async () => {
+  const devices = { type: 'array', title: 'Devices', items: { type: 'object', properties: { trigger: titled({}) } } }
+  const { onSave, user } = show({ properties: { devices } } as RJSFSchema, {})
+  await user.click(screen.getByRole('button', { name: /^Add/ }))
+  expect((await screen.findByRole('combobox', { name: 'Trigger' })).textContent).toContain('Not set')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ devices: [{}] })
+})
+
+it('starts a plugin’s menu of titled choices at the first, as the standard admin UI does', async () => {
+  // signalk-einklabel-plugin
+  const devices = { type: 'array', title: 'Devices', items: { type: 'object', properties: { trigger: titled({}) } } }
+  const { onSave, user } = show({ properties: { devices } } as RJSFSchema, {}, { isPlugin: true })
+  await user.click(screen.getByRole('button', { name: /^Add/ }))
+  expect((await screen.findByRole('combobox', { name: 'Trigger' })).textContent).toContain('When a path changes')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ devices: [{ trigger: 'subscription' }] })
+})
+
+it('still starts a setting that can only be one value as that value', async () => {
+  const kind = { type: 'string', title: 'Kind', const: 'serial' }
+  const { onSave, user } = show({ properties: { kind, name: { type: 'string', title: 'Name' } } } as RJSFSchema, {})
+  await user.type(screen.getByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ kind: 'serial', name: 'Bow' })
 })

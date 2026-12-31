@@ -5,6 +5,7 @@ import { settingsGroups } from './pages'
 import contract from '../../test/contract/settings-forms.json'
 import { asFile, type FormFile, lossesOf, questionFor, restartFor, schemaFor, toForm, toServer } from './binding'
 import * as antennasCode from './antennas'
+import { asObject, withDefaults } from './defaults'
 import antennas from './forms/antennas.json'
 import boat from './forms/boat.json'
 import dataLogs from './forms/data-logs.json'
@@ -31,6 +32,21 @@ const settingsOf = (schema: RJSFSchema, path: string[] = []): string[] =>
 
 const sent = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 
+/** Each setting that has no default of its own, by where its value is in the form. Lists start empty. */
+const withoutDefault = (schema: RJSFSchema, path: string[] = []): string[][] =>
+  Object.entries(schema.properties ?? {}).flatMap(([name, child]) =>
+    typeof child !== 'object' || child.type === 'array'
+      ? []
+      : child.properties
+        ? withoutDefault(child, [...path, name])
+        : child.default === undefined
+          ? [[...path, name]]
+          : []
+  )
+
+const at = (value: unknown, path: string[]): unknown =>
+  path.reduce<unknown>((part, name) => (part as Record<string, unknown> | undefined)?.[name], value)
+
 /** The code a file names with `convert`. */
 const converters: Record<string, { toForm: (loaded: never) => unknown; toServer: (form: never) => unknown }> = {
   antennas: antennasCode
@@ -51,6 +67,12 @@ describe.each(contract.cases)('$name', ({ form, loaded, shows, values, saves }) 
   it('shows the settings for this server, with what it has for them', () => {
     expect(settingsOf(schemaFor(file, loaded))).toEqual(shows)
     expect(sent(code ? code.toForm(loaded as never) : toForm(file, loaded))).toEqual(values)
+  })
+
+  it('starts a setting that has no value and no default as empty, a menu included', () => {
+    const schema = asObject(schemaFor(file, loaded))
+    const started = sent(withDefaults(schema, code ? code.toForm(loaded as never) : toForm(file, loaded)))
+    for (const path of withoutDefault(schema)) expect([path, at(started, path)]).toEqual([path, at(values, path)])
   })
 
   it.each((saves as Save[]).map((save, index) => ({ index, ...save })))('sends save $index', (save) => {

@@ -18,9 +18,11 @@ export interface App {
 
 interface Placed {
   /**
-   * Its top left column and row, and its width and height, in the cells of home/places. Missing until its dashboard is
-   * arranged on a screen that shows it as it was arranged. Read it through `readPlace`.
+   * Its top left column and row, and its width and height, on each grid in home/places, by the grid's id. Missing until
+   * its dashboard is arranged on a screen that shows it as it was arranged. Read it through `placeIn`.
    */
+  places?: unknown
+  /** Where versions 0.3 and older saved it, on a grid of 24 by 16. Read it through `olderPlaceOf`. */
   place?: unknown
 }
 
