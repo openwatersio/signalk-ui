@@ -246,7 +246,10 @@ final class AppTests: XCTestCase {
         picture("4 Web app", after: 6)
         app.navigationBars.buttons["More"].tap()
         see(app.buttons["Reload"])
-        for place in ["Data", "Notifications", "Settings"] { XCTAssertTrue(labeled(place).isHittable, "\(place) isn’t in its menu") }
+        // The count of what waits can come while the menu is open, which draws its row again.
+        for place in ["Data", "Notifications", "Settings"] {
+            XCTAssertTrue(labeled(place).wait(for: \.isHittable, toEqual: true, timeout: 5 * patience), "\(place) isn’t in its menu")
+        }
         XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
         picture("4a Its menu", after: 1)
         app.buttons["Reload"].tap()
