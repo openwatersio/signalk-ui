@@ -1846,7 +1846,10 @@ final class AppTests: XCTestCase {
         asking.httpBody = try JSONSerialization.data(withJSONObject: ["clientId": id, "description": tablet, "permissions": "readwrite"])
         _ = try await URLSession.shared.data(for: asking)
         picture("4 Someone asks", after: 3)
-        see(app.staticTexts["\(tablet) wants access"]).tap()
+        let asks = see(app.staticTexts["\(tablet) wants access"])
+        // One list, where each row says what it is.
+        for heading in ["Boat", "Access requests", "Signal K"] { XCTAssertFalse(app.staticTexts[heading].exists, "\(heading) is a heading") }
+        asks.tap()
         see(app.buttons["Approve"])
         see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
         picture("5 Request", after: 1)
@@ -1861,6 +1864,77 @@ final class AppTests: XCTestCase {
         try await raise("navigation.anchor", "normal", "")
         see(app.staticTexts["This has ended"])
         try await raise("environment.depth.belowTransducer", "normal", "")
+    }
+
+    /// One that someone acknowledged and that Signal K lets anyone clear: with a swipe, a long swipe, and all of them from the menu.
+    @MainActor func testClearing() async throws {
+        let boat = Boat(address: servers[0])
+        let api = "/signalk/v2/api/notifications"
+        var ids: [String] = []
+        func raise(_ message: String, _ path: String, acknowledged: Bool = true) async throws {
+            let raised = try await boat.admin("POST", api, ["state": "warn", "message": message, "path": path]) as? [String: Any]
+            let id = try XCTUnwrap(raised?["id"] as? String)
+            ids.append(id)
+            if acknowledged { try await boat.admin("POST", "\(api)/\(id)/acknowledge") }
+        }
+        // Whatever the test left.
+        defer {
+            let raised = ids
+            addTeardownBlock { for id in raised { _ = try? await boat.admin("DELETE", "\(api)/\(id)") } }
+        }
+        try await raise("Collision danger", "navigation.collision")
+        try await raise("Freezer door is open", "environment.inside.freezer")
+        try await raise("Hatch is open", "environment.inside.hatch")
+        try await raise("Bilge pump is running", "electrical.bilge", acknowledged: false)
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        // Doing so in every look is for the pictures.
+        for look in isForPictures ? ["light", "dark", "night"] : [] {
+            launch(["appearance": look], isFresh: false)
+            go(to: "Notifications")
+            see(app.cells.containing(.staticText, identifier: "Collision danger").firstMatch).swipeLeft()
+            see(app.buttons["Clear"])
+            picture("\(look) Swiped", after: 1)
+            app.navigationBars.buttons["More"].tap()
+            see(app.buttons["Clear all"])
+            picture("\(look) Menu", after: 1)
+            app.terminate()
+        }
+        if isForPictures { launch(isFresh: false) }
+        go(to: "Notifications")
+        func row(_ words: String) -> XCUIElement { app.cells.containing(.staticText, identifier: words).firstMatch }
+
+        // One that waits for someone has its answers behind a swipe, and none of them is Clear.
+        see(row("Bilge pump is running")).swipeLeft()
+        see(app.buttons["Acknowledge"])
+        XCTAssertFalse(app.buttons["Clear"].exists)
+        row("Bilge pump is running").swipeRight()
+
+        let collision = see(row("Collision danger"))
+        collision.swipeLeft()
+        see(app.buttons["Clear"]).tap()
+        XCTAssertTrue(collision.waitForNonExistence(timeout: 10 * patience), "A touch on Clear left it")
+
+        // A long swipe needs no touch.
+        let freezer = see(row("Freezer door is open"))
+        freezer.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: freezer.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
+        XCTAssertTrue(freezer.waitForNonExistence(timeout: 10 * patience), "A long swipe left it")
+
+        see(app.navigationBars.buttons["More"]).tap()
+        see(app.buttons["Clear all"]).tap()
+        XCTAssertTrue(row("Hatch is open").waitForNonExistence(timeout: 10 * patience), "Clear all left it")
+        // Only there while something can be cleared, and what waits for someone stays.
+        XCTAssertTrue(app.navigationBars.buttons["More"].waitForNonExistence(timeout: 5 * patience), "The menu has nothing in it")
+        see(row("Bilge pump is running")).tap()
+        see(app.buttons["Acknowledge"]).tap()
+        // Clear takes the place of Acknowledge, and takes no touch at first.
+        see(app.buttons["Clear"])
+        try await Task.sleep(for: .seconds(1.5))
+        app.buttons["Clear"].tap()
+        see(app.staticTexts["This has ended"])
     }
 
     /// Someone who isn't signed in has nothing to answer.

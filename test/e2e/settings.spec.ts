@@ -31,6 +31,11 @@ test('saves the boat, and keeps what was left empty empty', async ({ page }) => 
   const vessel = await (await page.request.get('/skServer/vessel')).json()
   expect(vessel).toMatchObject({ name: 'Wren', mmsi: '366123456', length: 11.6 })
   expect(vessel.draft).toBeUndefined()
+  // Nobody chose a menu, so none of its choices was saved.
+  await expect(page.getByRole('combobox', { name: 'Ship type' })).toContainText('Not set')
+  await expect(page.getByRole('combobox', { name: 'Hull' })).toContainText('Not set')
+  expect(vessel.aisShipType).toBeUndefined()
+  expect(vessel.hullType).toBeUndefined()
   // Home is headed by the boat's name.
   await page.getByRole('link', { name: 'Home' }).click()
   await expect(page.getByRole('heading', { name: 'Wren' })).toBeVisible()

@@ -29,7 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { nextPhoto, useShownBackground } from '@/home/backgrounds'
+import { nextPhoto, useIsPhotoComing, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
 import { AppSettings, type AppSetting } from '@/home/AppSettings'
 import { arrangementOf, keepOrder, keepPlaces, setPlaces } from '@/home/arrange'
@@ -59,8 +59,9 @@ import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
 import { FrameControls } from '@/home/FrameControls'
-import { besideFor, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
+import { besideFor, FramePage, useArrangement, useIsUpright, type FrameShown } from '@/home/FramePage'
 import { GRID } from '@/home/grid'
+import { UPRIGHT, WIDE } from '@/home/places'
 import { SpacingChoice } from '@/home/SpacingChoice'
 import { spacingOf } from '@/home/spacing'
 import { asOrdinary, pagesToSave, startPages } from '@/home/templates'
@@ -86,6 +87,7 @@ const TO_EDGE = {
 export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
+  const isPhotoComing = useIsPhotoComing()
   const boat = useBoatName()
   const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
@@ -157,6 +159,8 @@ export function HomePage() {
   const box = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(box)
   const isPlaced = arrangement === 'placed'
+  const isUpright = useIsUpright(box)
+  const grid = isUpright ? UPRIGHT : WIDE
   // Compared with what editing started from. What's saved can change underneath, from another device.
   const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string }>()
   const isChanged = !!draft && draft !== from?.pages
@@ -297,7 +301,7 @@ export function HomePage() {
   const page = pages[current]
   const name = pageName(page, current)
   const spacing = spacingOf(page)
-  const here = useMemo(() => arrangementOf(page, apps.data ?? []), [page, apps.data])
+  const here = useMemo(() => arrangementOf(page, apps.data ?? [], grid), [page, apps.data, grid])
   // A page with app frames gives its content all the height there is.
   const frames = framesOn(pages, current)
   const [frame] = frames
@@ -320,7 +324,7 @@ export function HomePage() {
     />
   )
   return (
-    <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
+    <div ref={box} className={cn('relative flex flex-col overflow-x-clip', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
         narrow
@@ -471,7 +475,7 @@ export function HomePage() {
               set &&
               ((next: Pages[]) => {
                 if (!isPlaced) return set(keepOrder(pages, next, found))
-                const { pages: placed, overflow, cramped } = keepPlaces(pages, next, found)
+                const { pages: placed, overflow, cramped } = keepPlaces(pages, next, found, grid)
                 set(placed)
                 if (cramped !== undefined)
                   toast(`${pageName(placed[cramped], cramped)} is full`, { description: 'The widget keeps its size.' })
@@ -484,9 +488,10 @@ export function HomePage() {
             const arranging: Arranging | undefined = isPlaced
               ? {
                   ...here,
+                  grid,
                   isEditing: !!draft,
                   onEdit: isReady ? () => void edit() : undefined,
-                  onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found))
+                  onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found, grid))
                 }
               : undefined
             const nothing = pages.length > 1 || name !== 'Home' ? 'Nothing on this dashboard' : 'Nothing on Home'
@@ -676,10 +681,9 @@ export function HomePage() {
         </Loaded>
       </Page>
       {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
-      {!isFramed && background && (
-        <div className="mt-auto">
-          <Credit photo={background} />
-        </div>
+      {!isFramed && (background || isPhotoComing) && (
+        // As tall before there is a photo to credit, so the widgets above keep their size when it comes.
+        <div className="mt-auto min-h-8 flex-none">{background && <Credit photo={background} />}</div>
       )}
     </div>
   )
@@ -691,7 +695,7 @@ const cannotSave = (why: string) => void toast.error('Couldn’t save', { descri
 /** Who took the photo behind the page, which Pexels asks to be shown with it. */
 function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
+    <p data-credit className="flex min-h-8 items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
