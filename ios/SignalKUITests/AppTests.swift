@@ -573,15 +573,17 @@ final class AppTests: XCTestCase {
     @MainActor func testUnitPresets() async throws {
         let presets = "/signalk/v1/unitpreferences/presets"
         let server = Boat(address: servers[1])
-        addTeardownBlock { _ = try? await server.admin("DELETE", "\(presets)/custom/summer") }
-        _ = try? await admin("DELETE", "\(presets)/custom/summer")
+        // A name of this run's own, so a preset someone keeps on the server is left alone.
+        let number = Int.random(in: 1000...9999)
+        let (named, id) = ("Summer \(number)", "summer-\(number)")
+        addTeardownBlock { _ = try? await server.admin("DELETE", "\(presets)/custom/\(id)") }
         // A row's words can be its own or belong to the button it is.
         func says(_ words: String) -> XCUIElement {
             let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
             return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
         }
         func speed() async throws -> [String: Any]? {
-            let preset = try await admin("GET", "\(presets)/summer") as? [String: Any]
+            let preset = try await admin("GET", "\(presets)/\(id)") as? [String: Any]
             return (preset?["categories"] as? [String: Any])?["speed"] as? [String: Any]
         }
         /// The end of a long form is only there once it is on screen.
@@ -614,37 +616,38 @@ final class AppTests: XCTestCase {
         picture("2 A new preset without a name", after: 1)
         let name = see(app.textFields["Name"])
         name.tap()
-        name.typeText("Summer")
+        name.typeText(named)
         save.tap()
-        see(labeled("Summer"))
+        see(labeled(named))
         picture("3 Units with a new preset", after: 1)
-        let made = try await admin("GET", "\(presets)/summer") as? [String: Any]
-        XCTAssertEqual(made?["name"] as? String, "Summer")
+        let made = try await admin("GET", "\(presets)/\(id)") as? [String: Any]
+        XCTAssertEqual(made?["name"] as? String, named)
         XCTAssertEqual(made?["description"] as? String, "Started from Nautical (Metric).")
         let chosen = try await speed()
         XCTAssertEqual(chosen?["targetUnit"] as? String, "km/h")
 
         // The boat's own preset changes in place.
-        labeled("Summer").tap()
+        labeled(named).tap()
         see(says("Changes apply to everyone who uses this preset."))
         see(labeled("Speed decimal places")).tap()
-        see(app.buttons["12.3"]).tap()
+        // The server's own presets show a speed to one place.
+        see(app.buttons["12.34"]).tap()
         picture("4 A preset of the boat’s own", after: 1)
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 15 * patience), "The sheet is still up")
         let changed = try await speed()
-        XCTAssertEqual(changed?["displayFormat"] as? String, "0.0")
+        XCTAssertEqual(changed?["displayFormat"] as? String, "0.00")
         XCTAssertEqual(changed?["targetUnit"] as? String, "km/h")
 
         // Deleting asks first, and says what it does to whoever uses it.
-        labeled("Summer").tap()
+        labeled(named).tap()
         reach(app.buttons["Delete preset"]).tap()
-        see(says("Delete Summer?"))
+        see(says("Delete \(named)?"))
         see(says("Anyone who chose it goes back to the default."))
         picture("5 Deleting", after: 1)
         app.buttons["Delete"].tap()
-        XCTAssertTrue(labeled("Summer").waitForNonExistence(timeout: 15 * patience), "It is still listed")
-        let after = try? await admin("GET", "\(presets)/summer")
+        XCTAssertTrue(labeled(named).waitForNonExistence(timeout: 15 * patience), "It is still listed")
+        let after = try? await admin("GET", "\(presets)/\(id)")
         XCTAssertNil(after, "The boat still has it")
     }
 

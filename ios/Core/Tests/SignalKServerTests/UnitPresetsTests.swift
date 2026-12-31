@@ -18,6 +18,8 @@ import Testing
         var custom: [JSON]
         var asked: [String] = []
         var failing: [String: Int] = [:]
+        /// What it answers in place of its list, such as a page from a proxy.
+        var list: JSON?
 
         init(config: JSON.Object = ["activePreset": "nautical-metric", "other": .number(1)], custom: [JSON] = [.object(["name": "ours", "displayName": "Ours"])]) {
             self.config = config
@@ -35,6 +37,7 @@ import Testing
                     return body!
                 case ("GET", "/config"): return .object(config)
                 case ("GET", "/presets"):
+                    if let list { return list }
                     return .object(["builtIn": .array([.object(["name": "nautical-metric", "displayName": "Nautical (Metric)"])]), "custom": .array(custom)])
                 case ("GET", "/definitions"): return .object(["m": .object(["conversions": .object([:])])])
                 case ("GET", _): return .object(["name": "Ours", "categories": .object([:])])
@@ -52,6 +55,37 @@ import Testing
         #expect(boat.asked == [
             "PUT /presets/custom/our%20own \(JSON.object(Self.preset).text)", "GET /config", #"PUT /config {"activePreset":"nautical-metric","other":1}"#,
         ])
+    }
+
+    @Test func aNewPresetGetsAnIDNothingHasNow() async throws {
+        // Another admin made one called Summer after the sheet opened.
+        let boat = Boat(custom: [.object(["name": "ours", "displayName": "Ours"]), .object(["name": "summer", "displayName": "Summer"])])
+        let new: JSON.Object = ["name": "Summer!", "categories": .object([:])]
+        try await UnitPresetChanges().saveNew(new, ask: boat.ask)
+        #expect(Array(boat.asked.prefix(2)) == ["GET /presets", "PUT /presets/custom/summer%2D2 \(JSON.object(new).text)"])
+    }
+
+    @Test func aNewPresetWithANameSomeoneHasTakenSinceIsNotSaved() async {
+        let boat = Boat()
+        await #expect(throws: ServerError(status: 409, message: "Another preset has this name")) {
+            try await UnitPresetChanges().saveNew(Self.preset, ask: boat.ask)
+        }
+        #expect(boat.asked == ["GET /presets"])
+    }
+
+    @Test func aNewPresetIsNotSavedWithoutTheList() async {
+        let boat = Boat()
+        boat.list = "<html>Sign in</html>"
+        await #expect(throws: ServerError.self) { try await UnitPresetChanges().saveNew(["name": "Winter", "categories": .object([:])], ask: boat.ask) }
+        await #expect(throws: ServerError.self) { try await UnitPresetChanges.read("ours", ask: boat.ask) }
+        #expect(!boat.asked.contains { $0.hasPrefix("PUT") })
+    }
+
+    @Test func theDefaultIsAskedForAgain() async throws {
+        let boat = Boat(config: ["activePreset": "ours"])
+        #expect(try await UnitPresetChanges.defaultNow(ask: boat.ask) == "ours")
+        boat.failing["GET /config"] = 500
+        await #expect(throws: ServerError.self) { try await UnitPresetChanges.defaultNow(ask: boat.ask) }
     }
 
     @Test func aSaveThatFailsIsAFailure() async {

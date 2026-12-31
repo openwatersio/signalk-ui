@@ -7,9 +7,12 @@ import io.openwaters.signalk.core.string
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.WeakHashMap
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -64,11 +67,21 @@ internal suspend fun readPreset(ask: Ask, id: String): UnitPresetRead {
         if (error.status != 404) throw error
         null
     }
-    return UnitPresetRead(preset, ask("$API/presets", null, "GET"), read("$API/definitions"), read("$API/config")["activePreset"].string)
+    return UnitPresetRead(preset, presets(ask), read("$API/definitions"), read("$API/config")["activePreset"].string)
 }
+
+/** Every preset, as the server lists them. A page from a proxy is no list, and would make every ID and name look free. */
+private suspend fun presets(ask: Ask) =
+    ask("$API/presets", null, "GET").takeIf { it["builtIn"] is JsonArray } ?: throw ServerError(200, "Signal K answered with something else.")
+
+/** The default as the boat has it now, for a question about what deleting a preset does. */
+suspend fun Session.defaultUnits(): String? = ask { it("$API/config", null, "GET")["activePreset"].string }
 
 /** Saves a custom preset, new or changed. Even a failed save may have been stored, so the list is read again either way. */
 suspend fun Session.saveUnitPreset(id: String, preset: JsonObject) = changePresets { savePreset(it, presetNotes, id, preset) }
+
+/** Saves a preset as a new one, under an ID nothing has now. */
+suspend fun Session.saveNewUnitPreset(preset: JsonObject) = changePresets { saveNewPreset(it, presetNotes, preset) }
 
 /**
  * Deletes a custom preset. Anyone who chose it goes back to the boat's. If the boat used it, the boat goes back to the server's
@@ -77,18 +90,32 @@ suspend fun Session.saveUnitPreset(id: String, preset: JsonObject) = changePrese
 suspend fun Session.deleteUnitPreset(id: String) = changePresets { deletePreset(it, presetNotes, id) }
 
 /** Sets the preset for everyone who hasn't chosen their own. Changing it sends everyone their units, and there is a default again. */
-suspend fun Session.setDefaultUnits(id: String) {
+suspend fun Session.setDefaultUnits(id: String) = withContext(NonCancellable) {
+    // The change goes on when whoever asked has left the page, and so does what it puts right.
     setBoatUnits(id)
     presetNotes.clear()
 }
 
-private suspend fun Session.changePresets(change: suspend (Ask) -> String?) {
+/** The change, what it left undone and reading the presets again all go on when whoever asked has left the page. */
+private suspend fun Session.changePresets(change: suspend (Ask) -> String?) = ask { ask ->
     try {
-        presetNotes.unfinished.value = ask(change)
+        presetNotes.unfinished.value = change(ask)
     } finally {
         loadUnits()
         loadUnitSamples()
     }
+}
+
+/**
+ * The list is read right before, since another admin may have made a preset since the form opened, and saving under its ID
+ * would replace it. The server has no way to save only what isn't there yet (see docs/server-issues.md), so one made in
+ * the moment between is still replaced.
+ */
+internal suspend fun saveNewPreset(ask: Ask, notes: UnitPresetNotes, preset: JsonObject): String? {
+    val name = preset["name"].string.orEmpty()
+    val list = presets(ask)
+    if (UnitPresets.isTaken(name, null, list)) throw ServerError(409, "Another preset has this name")
+    return savePreset(ask, notes, UnitPresets.id(name, UnitPresets.ids(list)), preset)
 }
 
 internal suspend fun savePreset(ask: Ask, notes: UnitPresetNotes, id: String, preset: JsonObject): String? {
@@ -124,8 +151,9 @@ internal suspend fun deletePreset(ask: Ask, notes: UnitPresetNotes, id: String):
 }
 
 /**
- * Saving or deleting a preset doesn't tell open pages, which keep the units they were sent. Saving the boat's setting again makes
- * the server send every page its units afresh. The change is made either way, so a failure here only means a warning.
+ * Saving or deleting a preset doesn't tell open pages, which keep the units they were sent (see docs/server-issues.md). Saving
+ * the boat's setting again makes the server send every page its units afresh, as the web UI does. The change is made either way,
+ * so a failure here only means a warning.
  */
 private suspend fun resend(ask: Ask, notes: UnitPresetNotes): String? {
     var wasSent = false

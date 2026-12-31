@@ -9,15 +9,15 @@ private func reason(_ error: Error) -> String { (error as? ServerError)?.message
 struct UnitPresetsView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
-    @State private var changes = UnitPresetChanges()
     @State private var editing: UnitPreset?
     @State private var saving: String?
     @State private var problem: String?
+    @State private var hasShown = false
 
     var body: some View {
         List {
             if let units = session.units {
-                if let warning = changes.unfinished {
+                if let warning = session.unitPresetChanges.unfinished {
                     Section { Label(warning, systemImage: "exclamationmark.triangle") }
                 }
                 Section {
@@ -32,6 +32,8 @@ struct UnitPresetsView: View {
                         OpeningRow(title: preset.name, line: session.unitSamples[preset.id] ?? " ") { editing = preset }
                     }
                 }
+            } else {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
         }
         .disabled(saving != nil)
@@ -39,18 +41,21 @@ struct UnitPresetsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await session.loadUnits() }
         .task(id: session.units?.presets) { await session.loadUnitSamples() }
-        // Someone signed out, or is no longer an admin.
-        .onChange(of: session.units?.canSetBoat == true, initial: true) { _, canManage in if !canManage { dismiss() } }
-        .sheet(item: $editing) { UnitPresetSheet(id: $0.id, title: $0.name, changes: changes).themed() }
+        // Someone signed out, or is no longer an admin. The boat's page can also open this before the boat has answered.
+        .onChange(of: session.units?.canSetBoat, initial: true) { _, canManage in
+            if canManage == false || canManage == nil && hasShown { dismiss() }
+            hasShown = canManage != nil
+        }
+        .sheet(item: $editing) { UnitPresetSheet(id: $0.id, title: $0.name).themed() }
     }
 
     private func choose(_ id: String?, _ units: UnitChoice) {
         guard let id, saving == nil, id != units.boat else { return }
         problem = nil
         saving = id
-        Task { [session, changes] in
+        Task { [session] in
             do {
-                try await session.setDefaultUnits(id, noting: changes)
+                try await session.setDefaultUnits(id)
             } catch {
                 let why = "Couldn’t change the default. \(reason(error))"
                 problem = why
@@ -65,7 +70,6 @@ struct UnitPresetsView: View {
 private struct UnitPresetSheet: View {
     let id: String
     let title: String
-    let changes: UnitPresetChanges
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var read: UnitPresetRead?
@@ -74,7 +78,7 @@ private struct UnitPresetSheet: View {
 
     var body: some View {
         if let read, let preset = read.preset {
-            UnitPresetForm(id: id, preset: preset, read: read, changes: changes)
+            UnitPresetForm(id: id, preset: preset, read: read)
         } else {
             NavigationStack {
                 Group {
@@ -111,7 +115,6 @@ private struct UnitPresetForm: View {
     let id: String
     let preset: JSON.Object
     let read: UnitPresetRead
-    let changes: UnitPresetChanges
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
@@ -119,6 +122,8 @@ private struct UnitPresetForm: View {
     @State private var nameProblem: String?
     @State private var problem: String?
     @State private var isDeleting = false
+    /// What deleting does, as the boat's default is when someone asks to.
+    @State private var whatDeletingDoes = ""
     @State private var isBusy = false
     private let isCustom: Bool
     private let title: String
@@ -126,11 +131,10 @@ private struct UnitPresetForm: View {
     private let nameBefore: String
     private let before: JSON.Object
 
-    init(id: String, preset: JSON.Object, read: UnitPresetRead, changes: UnitPresetChanges) {
+    init(id: String, preset: JSON.Object, read: UnitPresetRead) {
         self.id = id
         self.preset = preset
         self.read = read
-        self.changes = changes
         isCustom = UnitPresets.isCustom(id, in: read.list)
         title = preset["name"]?.string ?? id
         nameBefore = isCustom ? title.trimmingCharacters(in: .whitespacesAndNewlines) : ""
@@ -170,13 +174,13 @@ private struct UnitPresetForm: View {
                 Text(isCustom ? "Changes apply to everyone who uses this preset." : "Built-in presets can’t be changed, so your changes are saved as a new preset.")
             }
             if isCustom {
-                Section { Button("Delete preset", role: .destructive) { isDeleting = true } }
+                Section { Button("Delete preset", role: .destructive, action: askToDelete) }
             }
         }
         .confirm(
-            "Delete \(title)?", isPresented: $isDeleting, message: UnitPresets.whatDeletingDoes(id, boat: read.boat, list: read.list), action: "Delete"
+            "Delete \(title)?", isPresented: $isDeleting, message: whatDeletingDoes, action: "Delete"
         ) {
-            change("delete it") { try await session.delete(unitPreset: id, noting: changes) }
+            change("delete it") { try await session.delete(unitPreset: id) }
         }
     }
 
@@ -185,15 +189,31 @@ private struct UnitPresetForm: View {
         Binding { value ?? "" } set: { categories = UnitPresets.with(categories, kind.category, key, $0.isEmpty ? nil : $0) }
     }
 
+    /// Another admin may have made it the default since the sheet opened, so the question waits for the boat to say.
+    private func askToDelete() {
+        problem = nil
+        isBusy = true
+        Task {
+            do {
+                whatDeletingDoes = UnitPresets.whatDeletingDoes(id, boat: try await session.defaultUnits(), list: read.list)
+                isDeleting = true
+            } catch {
+                let why = "Couldn’t delete it. \(reason(error))"
+                problem = why
+                AccessibilityNotification.Announcement(why).post()
+            }
+            isBusy = false
+        }
+    }
+
     private func save() {
         nameProblem = named.isEmpty ? "Give it a name" : UnitPresets.isTaken(named, by: isCustom ? id : nil, in: read.list) ? "Another preset has this name" : nil
         if let nameProblem { return AccessibilityNotification.Announcement(nameProblem).post() }
         if isCustom {
-            change("save") { try await session.save(unitPreset: id, UnitPresets.changed(preset, name: named, categories: categories), noting: changes) }
+            change("save") { try await session.save(unitPreset: id, UnitPresets.changed(preset, name: named, categories: categories)) }
         } else {
-            let new = UnitPresets.id(for: named, taken: UnitPresets.ids(in: read.list))
             let copy = UnitPresets.copied(preset, from: title, name: named, categories: categories)
-            change("save it") { try await session.save(unitPreset: new, copy, noting: changes) }
+            change("save it") { try await session.save(unitPreset: nil, copy) }
         }
     }
 

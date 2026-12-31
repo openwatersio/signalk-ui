@@ -59,8 +59,14 @@ class UnitPresetsPageTest {
     private var backs = 0
 
     private fun show(content: @Composable () -> Unit) = compose.setContent { SignalKTheme(Look.LIGHT, content = content) }
+    /** What the boat says its default is when it is asked again, or the reason it doesn't say. */
+    private var defaultNow: Result<String?> = Result.success("nautical-metric")
+
     private fun showForm(id: String, preset: JsonObject?, boat: String? = "nautical-metric") = show {
-        UnitPresetForm(id, UnitPresetRead(preset, list, definitions, boat), { backs++ }, { saveAs, saved -> sent += "$saveAs $saved"; answer.await() }, { sent += "delete"; answer.await() })
+        UnitPresetForm(
+            id, UnitPresetRead(preset, list, definitions, boat), { backs++ }, { saveAs, saved -> sent += "${saveAs ?: "new"} $saved"; answer.await() },
+            { sent += "delete"; answer.await() }, onDefault = { defaultNow.getOrThrow() },
+        )
     }
     private fun field(label: String) = compose.onNode(hasText(label) and hasSetTextAction())
     private fun touch(words: String) = compose.onNode(hasText(words) and hasClickAction()).performClick()
@@ -124,9 +130,29 @@ class UnitPresetsPageTest {
         assertEquals(emptyList<String>(), sent)
     }
 
+    @Test fun aPresetThatWasNotChangedIsNotSentAgain() {
+        showForm("ours", ours)
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), sent)
+        assertEquals(1, backs)
+    }
+
+    @Test fun deletingDoesNotAskWithoutKnowingTheDefault() {
+        defaultNow = Result.failure(ServerError(500, "Disk full"))
+        showForm("ours", ours)
+        compose.onNodeWithContentDescription("More").performClick()
+        touch("Delete preset")
+        compose.onNodeWithText("Couldn’t delete it. Disk full").assertIsDisplayed()
+        compose.onNodeWithText("Delete Our own?").assertDoesNotExist()
+        assertEquals(emptyList<String>(), sent)
+    }
+
     @Test fun deletingAsksFirstAndSaysWhatItDoes() {
         answer.complete(Unit)
-        showForm("ours", ours, boat = "ours")
+        // Another admin made it the default after the form opened.
+        defaultNow = Result.success("ours")
+        showForm("ours", ours)
         compose.onNodeWithContentDescription("More").performClick()
         touch("Delete preset")
         compose.onNodeWithText("Delete Our own?").assertIsDisplayed()
@@ -154,7 +180,7 @@ class UnitPresetsPageTest {
         touch("Save")
         compose.waitForIdle()
         assertEquals(
-            listOf("""ours-2 {"name":"Ours","description":"Started from Nautical (Metric).","categories":{"speed":{"baseUnit":"m/s","targetUnit":"km/h"}},"version":"1.0.0"}"""),
+            listOf("""new {"name":"Ours","description":"Started from Nautical (Metric).","categories":{"speed":{"baseUnit":"m/s","targetUnit":"km/h"}},"version":"1.0.0"}"""),
             sent,
         )
     }

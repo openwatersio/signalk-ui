@@ -21,6 +21,8 @@ class UnitPresetsTest {
     private inner class Boat(var config: String = """{"activePreset":"nautical-metric","other":1}""", var custom: String = """[{"name":"ours","displayName":"Ours"}]""") {
         val asked = mutableListOf<String>()
         val failing = mutableMapOf<String, Int>()
+        /** What it answers in place of its list, such as a page from a proxy. */
+        var list: String? = null
         val ask: Ask = { path, body, method ->
             asked += listOfNotNull(method, path.removePrefix(api), body?.toString()).joinToString(" ")
             failing["$method ${path.removePrefix(api)}"]?.let { throw ServerError(it, "Disk full") }
@@ -28,6 +30,7 @@ class UnitPresetsTest {
                 method == "PUT" && path == "$api/config" -> body!!.also { config = it.toString() }
                 method != "GET" -> json("{}")
                 path == "$api/config" -> json(config)
+                path == "$api/presets" && list != null -> json(list!!)
                 path == "$api/presets" -> json("""{"builtIn":[{"name":"nautical-metric","displayName":"Nautical (Metric)"}],"custom":$custom}""")
                 path == "$api/definitions" -> json("""{"m":{"conversions":{}}}""")
                 else -> json("""{"name":"Ours","categories":{}}""")
@@ -41,6 +44,29 @@ class UnitPresetsTest {
         val boat = Boat()
         assertNull(savePreset(boat.ask, UnitPresetNotes(), "our own", preset))
         assertEquals(listOf("PUT /presets/custom/our%20own $preset", "GET /config", """PUT /config {"activePreset":"nautical-metric","other":1}"""), boat.asked)
+    }
+
+    @Test fun aNewPresetGetsAnIdNothingHasNow() = runBlocking {
+        // Another admin made one called Summer after the form opened.
+        val boat = Boat(custom = """[{"name":"ours","displayName":"Ours"},{"name":"summer","displayName":"Summer"}]""")
+        val new = json("""{"name":"Summer!","categories":{}}""") as JsonObject
+        assertNull(saveNewPreset(boat.ask, UnitPresetNotes(), new))
+        assertEquals(listOf("GET /presets", "PUT /presets/custom/summer-2 $new"), boat.asked.take(2))
+    }
+
+    @Test fun aNewPresetWithANameSomeoneHasTakenSinceIsNotSaved() {
+        val boat = Boat()
+        val error = assertThrows(ServerError::class.java) { runBlocking { saveNewPreset(boat.ask, UnitPresetNotes(), preset) } }
+        assertEquals("Another preset has this name", error.message)
+        assertEquals(listOf("GET /presets"), boat.asked)
+    }
+
+    @Test fun aNewPresetIsNotSavedWithoutTheList() {
+        val boat = Boat().apply { list = """"<html>Sign in</html>"""" }
+        val new = json("""{"name":"Winter","categories":{}}""") as JsonObject
+        assertThrows(ServerError::class.java) { runBlocking { saveNewPreset(boat.ask, UnitPresetNotes(), new) } }
+        assertThrows(ServerError::class.java) { runBlocking { readPreset(boat.ask, "ours") } }
+        assertEquals(emptyList<String>(), boat.asked.filter { it.startsWith("PUT") })
     }
 
     @Test fun aSaveThatFailsIsAFailure() {

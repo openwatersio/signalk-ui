@@ -56,10 +56,30 @@ public final class UnitPresetChanges {
         } catch let error as ServerError where error.status == 404 {
             preset = nil
         }
-        let list = try await ask("\(api)/presets", "GET", nil)
+        let list = try await presets(ask)
         let definitions = try? await ask("\(api)/definitions", "GET", nil)
         let config = try? await ask("\(api)/config", "GET", nil)
         return UnitPresetRead(preset: preset, list: list, definitions: definitions, boat: config?["activePreset"]?.string)
+    }
+
+    /// Every preset, as the server lists them. A page from a proxy is no list, and would make every ID and name look free.
+    private static func presets(_ ask: Ask) async throws -> JSON {
+        let list = try await ask("\(api)/presets", "GET", nil)
+        guard list["builtIn"]?.array != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        return list
+    }
+
+    /// The default as the boat has it now, for a question about what deleting a preset does.
+    public static func defaultNow(ask: Ask) async throws -> String? { try await ask("\(api)/config", "GET", nil)["activePreset"]?.string }
+
+    /// Saves a preset as a new one, under an ID nothing has now. The list is read right before, since another admin may have
+    /// made a preset since the form opened, and saving under its ID would replace it. The server has no way to save only what
+    /// isn't there yet (see docs/server-issues.md), so one made in the moment between is still replaced.
+    public func saveNew(_ preset: JSON.Object, ask: Ask) async throws {
+        let name = preset["name"]?.string ?? ""
+        let list = try await Self.presets(ask)
+        if UnitPresets.isTaken(name, by: nil, in: list) { throw ServerError(status: 409, message: "Another preset has this name") }
+        try await save(UnitPresets.id(for: name, taken: UnitPresets.ids(in: list)), preset, ask: ask)
     }
 
     /// Saves a custom preset, new or changed.
@@ -98,8 +118,9 @@ public final class UnitPresetChanges {
         }
     }
 
-    /// Saving or deleting a preset doesn't tell open pages, which keep the units they were sent. Saving the boat's setting again
-    /// makes the server send every page its units afresh. The change is made either way, so a failure here only means a warning.
+    /// Saving or deleting a preset doesn't tell open pages, which keep the units they were sent (see docs/server-issues.md).
+    /// Saving the boat's setting again makes the server send every page its units afresh, as the web UI does. The change is made
+    /// either way, so a failure here only means a warning.
     private func resend(_ ask: Ask) async -> String? {
         var wasSent = false
         do {
@@ -120,6 +141,16 @@ public final class UnitPresetChanges {
 }
 
 extension Session {
+    /// What changes to each boat's presets left undone. It stays while the boat does, whichever page asks.
+    private static let noted = NSMapTable<Session, UnitPresetChanges>.weakToStrongObjects()
+
+    public var unitPresetChanges: UnitPresetChanges {
+        if let changes = Self.noted.object(forKey: self) { return changes }
+        let changes = UnitPresetChanges()
+        Self.noted.setObject(changes, forKey: self)
+        return changes
+    }
+
     /// Asks the boat that is open now. A connection that dropped or went to another boat in the meantime takes nothing meant
     /// for this one.
     private func asking() throws -> UnitPresetChanges.Ask {
@@ -132,23 +163,27 @@ extension Session {
 
     public func unitPreset(_ id: String) async throws -> UnitPresetRead { try await UnitPresetChanges.read(id, ask: asking()) }
 
+    public func defaultUnits() async throws -> String? { try await UnitPresetChanges.defaultNow(ask: asking()) }
+
     /// Even a failed save may have been stored, so the presets are read again either way.
-    public func save(unitPreset id: String, _ preset: JSON.Object, noting changes: UnitPresetChanges) async throws {
+    ///
+    /// - Parameter id: The preset to save over, or nothing for a new one.
+    public func save(unitPreset id: String?, _ preset: JSON.Object) async throws {
         let ask = try asking()
         defer { Task { await loadUnits(); await loadUnitSamples() } }
-        try await changes.save(id, preset, ask: ask)
+        if let id { try await unitPresetChanges.save(id, preset, ask: ask) } else { try await unitPresetChanges.saveNew(preset, ask: ask) }
     }
 
-    public func delete(unitPreset id: String, noting changes: UnitPresetChanges) async throws {
+    public func delete(unitPreset id: String) async throws {
         let ask = try asking()
         defer { Task { await loadUnits(); await loadUnitSamples() } }
-        try await changes.delete(id, ask: ask)
+        try await unitPresetChanges.delete(id, ask: ask)
     }
 
     /// Sets the preset for everyone who hasn't chosen their own.
-    public func setDefaultUnits(_ id: String, noting changes: UnitPresetChanges) async throws {
+    public func setDefaultUnits(_ id: String) async throws {
         try await setBoatUnits(id)
-        changes.defaultChanged()
+        unitPresetChanges.defaultChanged()
     }
 }
 

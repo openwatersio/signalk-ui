@@ -24,7 +24,9 @@ import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.UnitPresetRead
+import io.openwaters.signalk.server.defaultUnits
 import io.openwaters.signalk.server.deleteUnitPreset
+import io.openwaters.signalk.server.saveNewUnitPreset
 import io.openwaters.signalk.server.saveUnitPreset
 import io.openwaters.signalk.server.unitPreset
 import kotlinx.serialization.json.Json
@@ -56,7 +58,10 @@ fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
     }
     val read = page
     when {
-        read != null -> UnitPresetForm(id, read, onBack, { saveAs, preset -> session.saveUnitPreset(saveAs, preset) }, { session.deleteUnitPreset(id) })
+        read != null -> UnitPresetForm(
+            id, read, onBack, onSave = { saveAs, preset -> if (saveAs == null) session.saveNewUnitPreset(preset) else session.saveUnitPreset(saveAs, preset) },
+            onDelete = { session.deleteUnitPreset(id) }, onDefault = session::defaultUnits,
+        )
         failure != null -> ClosablePage(id, onBack) { Message("Couldn’t load the preset", failure, it) { TextButton({ failure = null; tries++ }) { Text("Try again") } } }
         else -> ClosablePage(id, onBack) { Loading(it) }
     }
@@ -64,9 +69,15 @@ fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
 
 private val KeptJson = Saver<JsonObject, String>({ it.toString() }, { Json.parseToJsonElement(it) as JsonObject })
 
-/** @param onSave takes the ID to save under, which is a new one for a preset made from one of the server's own. */
+/**
+ * @param onSave takes the ID to save under, or none for a preset made from one of the server's own, which gets a new one.
+ * @param onDefault asks the boat for its default, which another admin may have changed since the form opened.
+ */
 @Composable
-internal fun UnitPresetForm(id: String, page: UnitPresetRead, onBack: () -> Unit, onSave: suspend (id: String, preset: JsonObject) -> Unit, onDelete: suspend () -> Unit) {
+internal fun UnitPresetForm(
+    id: String, page: UnitPresetRead, onBack: () -> Unit, onSave: suspend (id: String?, preset: JsonObject) -> Unit, onDelete: suspend () -> Unit,
+    onDefault: suspend () -> String? = { page.boat },
+) {
     val preset = page.preset ?: return ClosablePage(id, onBack) { Message("There’s no such preset", "It may have been deleted.", it) }
     val isCustom = page.isCustom(id)
     val title = preset["name"].string ?: id
@@ -77,12 +88,14 @@ internal fun UnitPresetForm(id: String, page: UnitPresetRead, onBack: () -> Unit
     var categories by rememberSaveable(stateSaver = KeptJson) { mutableStateOf(before) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val isChanged = name.trim() != nameBefore || categories != before
     FormPage(
-        title, "Save", if (isCustom) "Couldn’t save." else "Couldn’t save it.", isChanged = name.trim() != nameBefore || categories != before, onBack,
+        title, "Save", if (isCustom) "Couldn’t save." else "Couldn’t save it.", isChanged, onBack,
         onSend = {
             val named = name.trim()
-            if (isCustom) onSave(id, UnitPresets.changed(preset, named, categories))
-            else onSave(UnitPresets.id(named, UnitPresets.ids(page.list)), UnitPresets.copied(preset, title, named, categories))
+            // Saving one that wasn't changed would put back what another admin has changed since.
+            if (!isCustom) onSave(null, UnitPresets.copied(preset, title, named, categories))
+            else if (isChanged) onSave(id, UnitPresets.changed(preset, named, categories))
         },
         isValid = {
             problem = if (name.isBlank()) "Give it a name" else if (UnitPresets.isTaken(name, id.takeIf { isCustom }, page.list)) "Another preset has this name" else null
@@ -90,6 +103,7 @@ internal fun UnitPresetForm(id: String, page: UnitPresetRead, onBack: () -> Unit
         },
         removal = if (!isCustom) null else Removal(
             "Delete preset", "Delete $title?", UnitPresets.whatDeletingDoes(id, page.boat, page.list), "Couldn’t delete it.", confirm = "Delete", remove = onDelete,
+            textNow = { UnitPresets.whatDeletingDoes(id, onDefault(), page.list) },
         ),
     ) {
         if (!isCustom) preset["description"].string?.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }

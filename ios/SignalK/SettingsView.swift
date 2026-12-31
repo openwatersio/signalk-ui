@@ -149,7 +149,7 @@ private struct BoatView: View {
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices]
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets]
 }
 
 struct AppearanceView: View {
@@ -233,7 +233,7 @@ struct UnitsView: View {
                 switch choice {
                 case .standard: try await session.chooseUnits(nil)
                 case .preset(let id) where units.canChooseOwn: try await session.chooseUnits(id)
-                case .preset(let id): try await session.setBoatUnits(id)
+                case .preset(let id): try await session.setDefaultUnits(id)
                 }
             } catch {
                 let why = "Couldn’t change units. \((error as? ServerError)?.message ?? "Can’t reach the server.")"
