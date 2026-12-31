@@ -31,7 +31,7 @@ struct Answering {
         }
     }
 
-    private static func whyNot(_ error: any Error) -> String {
+    static func whyNot(_ error: any Error) -> String {
         guard let error = error as? ServerError else { return "Can’t reach the server." }
         return switch error.status {
         case 401, 403: "You don’t have permission to answer notifications."
@@ -43,7 +43,13 @@ struct Answering {
 
 extension Answer {
     var name: String { rawValue.capitalized }
-    var systemImage: String { self == .silence ? "bell.slash" : "checkmark" }
+    var systemImage: String {
+        switch self {
+        case .acknowledge: "checkmark"
+        case .silence: "bell.slash"
+        case .clear: "xmark"
+        }
+    }
 }
 
 /// One notification and its answers. Someone who isn't signed in has nothing to answer, and sees what it's about instead.
@@ -51,6 +57,8 @@ struct AlarmPage: View {
     @Environment(Session.self) private var session
     let id: String
     @State private var answering = Answering()
+    /// Clear takes the place of Acknowledge, so it takes no press at first. A second touch meant for Acknowledge would end it for everyone.
+    @State private var takesClear = false
 
     var body: some View {
         if let notification = session.notifications.first(where: { $0.id == id }) {
@@ -95,7 +103,20 @@ struct AlarmPage: View {
                 if let problem = answering.problem(answers) { Text(problem).foregroundStyle(.wrong).multilineTextAlignment(.center) }
                 // Each keeps its room once it has been touched, or everything above would jump.
                 let acknowledge = button(.acknowledge, notification).mainButton()
-                if answers.contains(.acknowledge) { acknowledge } else { acknowledge.hidden() }
+                if answers.contains(.acknowledge) {
+                    acknowledge
+                } else if answers.contains(.clear) {
+                    button(.clear, notification).buttonStyle(.bordered).task(id: notification.acknowledgedAt) {
+                        takesClear = false
+                        do {
+                            try await Task.sleep(for: .seconds(1))
+                            takesClear = true
+                        } catch {}
+                    }
+                    .onDisappear { takesClear = false }
+                } else {
+                    acknowledge.hidden()
+                }
                 if notification.level == .warn || notification.level == .alarm {
                     let silence = button(.silence, notification).buttonStyle(.bordered)
                     if answers.contains(.silence) { silence } else { silence.hidden() }
@@ -109,7 +130,10 @@ struct AlarmPage: View {
     }
 
     private func button(_ answer: Answer, _ notification: BoatNotification) -> some View {
-        Button { Answering.send(answer, to: notification, on: session, $answering) } label: { WideLabel(answer.name, isBusy: answering.sending == answer) }
+        Button {
+            if answer == .clear, !takesClear { return }
+            Answering.send(answer, to: notification, on: session, $answering)
+        } label: { WideLabel(answer.name, isBusy: answering.sending == answer) }
     }
 }
 

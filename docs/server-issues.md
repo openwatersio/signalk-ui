@@ -719,6 +719,15 @@ These would help other clients the most:
 - **What would need to change:** let whoever raises a notification say how long it lasts without being renewed, and end it after that.
 - **Status:** not reported upstream.
 
+## A notification that got worse can be cleared, and keeps the time it was acknowledged
+
+- **Where:** `src/api/notifications/notificationManager.ts`, `update()` and `clear()`.
+- **What happens:** `DELETE /signalk/v2/api/notifications/{id}` ends a notification at any level, whether or not anyone acknowledged it. When `PUT` raises its state, `update()` sets `status.acknowledged` back to false and leaves `status.acknowledgedAt` as it was. A client that clears what someone acknowledged can't tell from the time alone that the acknowledgement is for an earlier state.
+- **Evidence:** a test on a clean 2.38.2 server: acknowledge one, raise it to an emergency with `PUT`, and `GET` shows `acknowledged: false` with the earlier `acknowledgedAt`. `DELETE` then answers 200.
+- **In this UI:** the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
+- **What would need to change:** refuse to clear one that isn't acknowledged, or take the acknowledgement that the clear is for, and remove `acknowledgedAt` when the acknowledgement is reset.
+- **Status:** not reported upstream.
+
 ## A screen that isn't signed in can't silence an alarm
 
 - **Where:** `src/api/notifications/index.ts`, which lets only those who may write to the boat silence or acknowledge.
@@ -734,6 +743,15 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2. The refusal was reproduced on a running 2.38.2 server, and the list was not.
 - **In this UI:** the preset is in the list under Units, and its page says what the server said. Nothing more is built for it, since only a file put there by hand gets such a name.
 - **What would need to change:** the list would leave out what can't be read, or say that it can't.
+- **Status:** not reported upstream.
+
+## The standard admin UI saves headings as settings
+
+- **Where:** the plugin configuration form in `packages/server-admin-ui`, which draws a setting of type `null` with RJSF's own field for it. Plugins use such a setting as a heading or a status row.
+- **What happens:** the field sets itself to `null` when the form opens. Each one does so from the settings as they were, so only one of them lasts. Saving then stores that heading in the plugin's settings, and one more of them each time the form is saved again. A plugin with six headings has six settings it never declared a value for, after six saves.
+- **Evidence:** the schemas of five published plugins, drawn with RJSF 5.24.13 set up as `PluginConfigurationForm.tsx` sets it up, in the [survey of plugin settings](research/19-plugin-settings-survey.md). Not yet seen on a running server.
+- **What would need to change:** a field for type `null` that draws the title and stores nothing unless the schema requires the setting.
+- **In this UI:** a heading is added only where the schema requires it. One that is already stored is kept.
 - **Status:** not reported upstream.
 
 ## A setting that was saved can't be cleared

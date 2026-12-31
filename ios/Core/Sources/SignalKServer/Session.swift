@@ -18,6 +18,8 @@ public enum Answer: String, Sendable, CaseIterable {
     case acknowledge
     /// Its sound stops on every device, and it goes on asking for someone.
     case silence
+    /// It ends for every device. Only for one that was acknowledged, where Signal K allows it.
+    case clear
 }
 
 /// How a restart that someone asked for is going.
@@ -636,13 +638,50 @@ public final class Session: Identifiable {
     /// What someone here can say to it. The server refuses an answer from anyone who may only look.
     public func answers(to notification: BoatNotification) -> [Answer] {
         guard access?.canWrite == true, notification.serverID != nil else { return [] }
-        return [notification.canAcknowledge ? .acknowledge : nil, notification.canSilence ? .silence : nil].compactMap(\.self)
+        return [notification.canAcknowledge ? .acknowledge : nil, notification.canSilence ? .silence : nil, notification.canClear ? .clear : nil]
+            .compactMap(\.self)
     }
 
     /// Answers it for everyone. The change comes back from the boat, as it does to every other device.
     public func answer(_ notification: BoatNotification, with answer: Answer) async throws {
         guard let id = notification.serverID else { return }
-        _ = try await reachable().data("/signalk/v2/api/notifications/\(id.asPathPart)/\(answer.rawValue)", method: "POST")
+        let path = "/signalk/v2/api/notifications/\(id.asPathPart)"
+        let boat = try await reachable()
+        guard answer == .clear else { return _ = try await boat.data("\(path)/\(answer.rawValue)", method: "POST") }
+        // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
+        // worse, and that someone acknowledged that too, which has a time of its own.
+        let now: JSON
+        do {
+            now = try await boat.json(path)
+        } catch let error as ServerError where error.status == 404 {
+            return
+        }
+        // It has ended, which is what was asked for.
+        if now["value"]?["state"]?.string == "normal" { return }
+        let status = now["value"]?["status"]
+        // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
+        // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
+        let heard = raised.ordered.first { $0.serverID == id }
+        guard status?["acknowledged"]?.bool == true, status?["acknowledgedAt"]?.string == notification.acknowledgedAt,
+            heard?.canClear == true, heard?.acknowledgedAt == notification.acknowledgedAt
+        else { throw ServerError(status: 400, message: "It has changed since it was acknowledged") }
+        _ = try await boat.data(path, method: "DELETE")
+    }
+
+    /// Those someone here can clear: acknowledged, and Signal K allows it.
+    public var clearable: [BoatNotification] { notifications.filter { answers(to: $0).contains(.clear) } }
+
+    /// Clears each of them, and tells why for each it couldn't. The server has no way to ask for all at once.
+    public func clear(_ all: [BoatNotification]) async -> [any Error] {
+        let tasks = all.map { notification in
+            Task { () -> (any Error)? in
+                do { try await answer(notification, with: .clear) } catch { return error }
+                return nil
+            }
+        }
+        var errors: [any Error] = []
+        for task in tasks { if let error = await task.value { errors.append(error) } }
+        return errors
     }
 
     // MARK: - Changing the boat

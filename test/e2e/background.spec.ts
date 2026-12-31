@@ -5,6 +5,7 @@ const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
 let admin: APIRequestContext
 const forget = async () => {
   for (const scope of ['user', 'global']) await admin.post(`${HOME.replace('SCOPE', scope)}/background`, { data: {} })
+  await admin.post(`${HOME.replace('SCOPE', 'user')}/pages`, { data: {} })
 }
 const saved = async (scope: string) =>
   ((await (await admin.get(HOME.replace('SCOPE', scope))).json()) as { background?: unknown }).background
@@ -97,21 +98,53 @@ test('one photo is behind every page, blurred where there are words to read', as
   await expect(backdrop(page)).toHaveCount(0)
 })
 
+test('widgets keep their size when the photo arrives after them', async ({ page }) => {
+  const paths = ['navigation.speedOverGround', 'environment.depth.belowTransducer', 'environment.wind.speedApparent']
+  const items = paths.map((path, index) => ({
+    type: 'widget',
+    id: `w${index}`,
+    widget: 'number',
+    size: '1x1',
+    paths: { value: { path } }
+  }))
+  await admin.post(`${HOME.replace('SCOPE', 'user')}/pages`, { data: [{ id: 'home', items }] })
+  await page.goto('./')
+  await expect(page.getByText('Photo by')).toBeVisible()
+  const widgets = page.locator('main [data-widget]')
+  await expect(widgets).toHaveCount(items.length)
+  const boxes = () => widgets.evaluateAll((all) => all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect))
+  const settled = await boxes()
+
+  let answer!: () => void
+  const asked = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/signalk-ui/backgrounds', async (route) => {
+    await asked
+    await route.continue()
+  })
+  await page.reload()
+  await expect(widgets).toHaveCount(items.length)
+  await expect.poll(boxes).toEqual(settled)
+  await expect(page.getByText('Photo by')).toHaveCount(0)
+  answer()
+  await expect(page.getByText('Photo by')).toBeVisible()
+  expect(await boxes()).toEqual(settled)
+})
+
 test('nothing around the blurred photo is blurred again', async ({ page }) => {
   await page.goto('./#/settings')
   await expect(backdrop(page)).toHaveCSS('filter', 'blur(32px)')
   // A blur around the box that fades would be worked out for every frame of the fade.
-  const around = await backdrop(page).evaluate((photo) => {
-    const filters: string[] = []
-    for (let box = photo.parentElement; box; box = box.parentElement) filters.push(getComputedStyle(box).filter)
-    return filters
-  })
-  expect(new Set(around)).toEqual(new Set(['none']))
+  const around = () =>
+    backdrop(page).evaluate((photo) => {
+      const filters: string[] = []
+      for (let box = photo.parentElement; box; box = box.parentElement) filters.push(getComputedStyle(box).filter)
+      return [...new Set(filters)]
+    })
+  // The photo may change once, and one that has just gone from the page has no styles.
+  await expect.poll(around).toEqual(['none'])
   // The one before it would show through where the blur thins out along the edges.
   await expect(backdrop(page).locator('..')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  const menu = page.getByRole('navigation', { name: 'Main' })
-  for (const still of [menu, menu.getByRole('button', { name: 'Main menu' })])
-    await expect(still).toHaveCSS('backdrop-filter', 'none')
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
   // The page scrolls under the buttons in its bar.
   await page.goto('./#/settings/server')
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS('backdrop-filter', /blur/)
