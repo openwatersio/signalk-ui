@@ -820,6 +820,15 @@ describe('for a page that shows only some paths', () => {
         expect(answers).toHaveLength(0)
       })
 
+      it('asks once more at most, when sources keep saying different things', async () => {
+        next.receive(state('sailing'))
+        await answer('moored')
+        next.receive(state('anchored'))
+        await answer('sailing')
+        expect(connection.conditions?.state).toBe('anchored')
+        expect(answers).toHaveLength(0)
+      })
+
       it('doesn’t ask again when a display’s mode came as the same object', async () => {
         const mode = () => ({ mode: 'night', backlight: 3 })
         next.receive({ context: OWN, updates: [{ values: [{ path: 'environment.displayMode', value: mode() }] }] })

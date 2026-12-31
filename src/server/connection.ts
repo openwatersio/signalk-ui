@@ -613,7 +613,7 @@ class Connection {
    * Reads each one, then asks for changes. The server sends nothing for a value it doesn't have, so only reading them
    * tells a boat that doesn't say from one that hasn't answered yet.
    */
-  private async askForConditions(socket: WebSocket) {
+  private async askForConditions(socket: WebSocket, isSecond = false) {
     const isCurrent = () => this.socket === socket && this.state === 'open'
     if (!isCurrent()) return
     const since: Delta[] = []
@@ -635,7 +635,7 @@ class Connection {
     if (!isCurrent()) return
     // An answer that didn't come says nothing about the boat, so the colors stay as they are until one does.
     if (read.includes(undefined)) {
-      setTimeout(() => void this.askForConditions(socket), RETRY_MS)
+      setTimeout(() => void this.askForConditions(socket, isSecond), RETRY_MS)
       return
     }
     const answered = Object.assign({}, this.conditions, ...read) as Conditions
@@ -648,7 +648,9 @@ class Connection {
     // What came meanwhile is most likely newer than the answer, but needn't be: what a subscription starts with is
     // each source's last value, in an order of the server's own. Only another read says which it is.
     // By what they say: a display's mode can be an object, which is a new one each time it comes.
-    if (JSON.stringify(this.conditions) !== JSON.stringify(answered)) void this.askForConditions(socket)
+    // Once, which settles the order. Sources that keep saying different things would have it asked without end.
+    if (!isSecond && JSON.stringify(this.conditions) !== JSON.stringify(answered))
+      void this.askForConditions(socket, true)
   }
 
   private subscribeToConditions() {
