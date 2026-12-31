@@ -169,7 +169,7 @@ import Testing
             "message": .string(n.message), "timestamp": JSON(n.timestamp), "createdAt": JSON(n.createdAt),
             "hasSound": .bool(n.hasSound), "isSilenced": .bool(n.isSilenced), "isAcknowledged": .bool(n.isAcknowledged),
             "acknowledgedAt": JSON(n.acknowledgedAt), "canSilence": .bool(n.canSilence),
-            "canAcknowledge": .bool(n.canAcknowledge)
+            "canAcknowledge": .bool(n.canAcknowledge), "canClear": .bool(n.canClear)
         ])
     }
 

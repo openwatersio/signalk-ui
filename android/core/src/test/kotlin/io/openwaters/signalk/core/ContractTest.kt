@@ -324,7 +324,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
             "path" to n.path, "source" to n.source, "id" to n.id, "level" to n.level.name.lowercase(),
             "message" to n.message, "timestamp" to n.timestamp, "createdAt" to n.createdAt, "hasSound" to n.hasSound,
             "isSilenced" to n.isSilenced, "isAcknowledged" to n.isAcknowledged, "acknowledgedAt" to n.acknowledgedAt,
-            "canSilence" to n.canSilence, "canAcknowledge" to n.canAcknowledge,
+            "canSilence" to n.canSilence, "canAcknowledge" to n.canAcknowledge, "canClear" to n.canClear,
         )
 
         /** Checks the fields the expected value has, and passes over any others the actual value has. */
