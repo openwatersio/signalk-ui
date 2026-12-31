@@ -23,7 +23,7 @@ const takeover = (page: Page) => page.locator('[data-takeover]')
 const inMenu = (page: Page) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
 
-/** Opens a page, and waits until it takes whatever comes next as new. */
+/** Opens a page, and waits until it takes whatever comes next from the boat as new. It can still be asking about plugins. */
 async function open(page: Page, address = './#/data') {
   let hasSocket = false
   let hasBoat = false
@@ -551,12 +551,12 @@ test.describe('a failing plugin', () => {
   test('is announced once it has failed for a minute', async ({ page }) => {
     const works = { type: 'status', message: 'Started' }
     const say = await pretend(page, works)
-    // A failure that is there when the page first knows of these isn't news, and it can settle before it asks for them.
+    // A failure that is there when the page first knows of these isn't news, and `open` can settle before it asks.
     const lists = ['**/skServer/plugins', '**/skServer/webapps', `**${DISMISSED}`].map(async (list) =>
       (await page.waitForResponse(list)).finished()
     )
-    await open(page)
-    await Promise.all(lists)
+    await Promise.all([open(page), ...lists])
+    // It has to be seen working first, too.
     await say(works)
     await say({ type: 'error', message: 'No route to host' })
     await page.clock.fastForward(MINUTE / 2)
