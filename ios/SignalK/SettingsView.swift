@@ -5,13 +5,15 @@ import SwiftUI
 /// Where a row of Settings leads.
 enum SettingsStep: Hashable {
     case boat, boats, units, appearance, alerts
+    /// Who can sign in to the boat, and the displays and apps an admin let in.
+    case users, accessDevices
     /// The boat's settings, on the boat.
     case web(WebApp)
 
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .web: true
+        case .boat, .units, .users, .accessDevices, .web: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -54,6 +56,8 @@ struct SettingsView: View {
                 case .units: UnitsView()
                 case .appearance: AppearanceView()
                 case .alerts: AlertsView()
+                case .users: UsersView()
+                case .accessDevices: AccessDevicesView()
                 case .web(let app): WebAppView(app: app)
                 }
             }
@@ -138,8 +142,11 @@ private struct BoatView: View {
     }
 
     private func row(_ address: String, label: () -> some View) -> some View {
-        NavigationLink(value: SettingsStep.web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+        NavigationLink(value: Self.own[address] ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
     }
+
+    /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices]
 }
 
 struct AppearanceView: View {

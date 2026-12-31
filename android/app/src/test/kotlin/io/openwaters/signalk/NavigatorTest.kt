@@ -3,7 +3,9 @@ package io.openwaters.signalk
 import androidx.compose.runtime.saveable.SaverScope
 import io.openwaters.signalk.pages.Joining
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigatorTest {
@@ -159,5 +161,21 @@ class NavigatorTest {
         assertEquals(inData.behind, restored.behind)
         restored.go(Place.DATA)
         assertEquals(Screen.Data("navigation.speedOverGround"), restored.current)
+    }
+
+    @Test fun usersAndDevicesComeBackAsTheyWere() {
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678")))
+            assertEquals(screen, Screen.at(screen.address))
+    }
+
+    /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
+    @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"))) {
+            assertTrue(form.isFullScreen)
+            assertFalse(form.saysWhenLost)
+        }
+        assertFalse(Screen.Users.saysWhenLost)
+        assertTrue(Screen.StandardAdmin.saysWhenLost)
+        assertTrue(Screen.AddServer.saysWhenLost)
     }
 }
