@@ -1,5 +1,5 @@
 {
-  "about": "How a unit preset is shown, named, saved and deleted, which the web UI and both apps do alike because the server keeps what any of them saves. The web UI and both apps run this file as it is, with no copy. `ids` has the name someone gave a preset and the IDs `taken`, and the ID it is saved under. `names` has a name as `typed` for the preset `id`, or for a new one when that is empty, and whether another preset in `list` has it. `shown` has a `preset`, the server's unit `definitions` when they are known, and each kind of value that shows, in order: its `category`, its `title`, the `units` to choose from as `[unit, label]`, and whether it `hasDecimals` to choose. `saves` has a `preset`, the name `typed` and a `change` to some kinds, where null takes a setting away, and what is sent: under the preset's own `id`, or for one made `from` a built-in preset, under a new one. `deletes` has the preset `id`, the default `boat` when it is known, and what the question says it does.",
+  "about": "How a unit preset is shown, named, saved and deleted, which the web UI and both apps do alike because the server keeps what any of them saves. The web UI and both apps run this file as it is, with no copy. `ids` has the name someone gave a preset and the IDs `taken`, and the ID it is saved under. `names` has a name as `typed` for the preset `id`, or for a new one when that is empty, and whether another preset in `list` has it. `shown` has a `preset`, the server's unit `definitions` when they are known, and each kind of value that shows, in order: its `category`, its `title`, the `units` to choose from as `[unit, label]`, and whether it `hasDecimals` to choose. `saves` has a `preset`, the name `typed` and a `change` to some kinds, where null takes a setting away, and what is sent: under the preset's own `id`, or for one made `from` a built-in preset, under a new one. `deletes` has the preset `id`, the default `boat` when it is known, and what the question says it does. `files` has the `text` of a file and whether it is a preset. `imports` has a `file`'s name, the `preset` in it and the `list` of presets, and where it goes: the `id`, whether it `replaces` one of the boat's own, and the `preset` as it is saved.",
   "ids": [
     {
       "name": "letters, digits and hyphens from a name",
@@ -1188,6 +1188,788 @@
         ]
       },
       "expected": "Anyone who chose it goes back to the default."
+    }
+  ],
+  "files": [
+    {
+      "name": "a preset as it is exported",
+      "text": "{\n  \"version\": \"1.0.0\",\n  \"name\": \"Feet\",\n  \"categories\": {\n    \"depth\": {\n      \"baseUnit\": \"m\",\n      \"targetUnit\": \"foot\"\n    }\n  }\n}",
+      "expected": true
+    },
+    {
+      "name": "a preset with only a name and its units",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": true
+    },
+    {
+      "name": "text that is not JSON",
+      "text": "<html>Sign in</html>",
+      "expected": false
+    },
+    {
+      "name": "a list",
+      "text": "[]",
+      "expected": false
+    },
+    {
+      "name": "nothing",
+      "text": "null",
+      "expected": false
+    },
+    {
+      "name": "no name",
+      "text": "{\"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a name that is only spaces",
+      "text": "{\"name\": \"  \", \"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a name that is not text",
+      "text": "{\"name\": 3, \"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "no kinds of value",
+      "text": "{\"name\": \"Feet\", \"categories\": {}}",
+      "expected": false
+    },
+    {
+      "name": "kinds given as a list",
+      "text": "{\"name\": \"Feet\", \"categories\": [{\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}]}",
+      "expected": false
+    },
+    {
+      "name": "a kind without the unit it is stored in",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a kind without a unit to show it in",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": \"m\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a kind that is not an object",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": \"foot\"}}",
+      "expected": false
+    }
+  ],
+  "imports": [
+    {
+      "name": "replaces the custom preset the file is named after",
+      "file": "feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name that is no ID gets one nothing has",
+      "file": "feet!.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet-2",
+        "replaces": false,
+        "preset": {
+          "name": "Feet 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a built-in preset’s file gets an ID and a name of its own",
+      "file": "nautical-metric.json",
+      "preset": {
+        "name": "Nautical (Metric)",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "nautical-metric-2",
+        "replaces": false,
+        "preset": {
+          "name": "Nautical (Metric) 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "replaces a custom preset whatever the case of its file’s name",
+      "file": "Feet.JSON",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "finds the server’s own spelling of an ID",
+      "file": "boat_feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "Boat_Feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "keeps an ID exported from a preset the server named",
+      "file": "My_Units.json",
+      "preset": {
+        "name": "Mine",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "My_Units",
+        "replaces": false,
+        "preset": {
+          "name": "Mine",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "makes any other file name into an ID the server accepts",
+      "file": "My units!.json",
+      "preset": {
+        "name": "Mine",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "my-units",
+        "replaces": false,
+        "preset": {
+          "name": "Mine",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "prefers the custom preset whose ID matches exactly",
+      "file": "feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [],
+        "custom": [
+          {
+            "name": "Feet",
+            "displayName": "Big feet"
+          },
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file with no name goes by the preset’s name",
+      "file": ".json",
+      "preset": {
+        "name": "Summer units",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "summer-units",
+        "replaces": false,
+        "preset": {
+          "name": "Summer units",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a name another preset has gets a number",
+      "file": "summer.json",
+      "preset": {
+        "name": "Metric System",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "summer",
+        "replaces": false,
+        "preset": {
+          "name": "Metric System 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "keeps its own name when it replaces the preset that has it",
+      "file": "feet.json",
+      "preset": {
+        "name": " Feet ",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "keeps the version a file has",
+      "file": "winter.json",
+      "preset": {
+        "name": "Winter",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        },
+        "version": "2.0.0"
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "winter",
+        "replaces": false,
+        "preset": {
+          "name": "Winter",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "2.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file named after a built-in preset in another case",
+      "file": "METRIC.json",
+      "preset": {
+        "name": "Mine",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "metric-2",
+        "replaces": false,
+        "preset": {
+          "name": "Mine",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name too long for an ID",
+      "file": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.json",
+      "preset": {
+        "name": "Long",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "replaces": false,
+        "preset": {
+          "name": "Long",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a boat with no list of its own presets",
+      "file": "feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": false,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
     }
   ]
 }

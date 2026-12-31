@@ -27,6 +27,10 @@ class SavedUnitPresetsTest(private val list: String, private val name: String, p
             ))
         })
         "saves" -> sent()
+        "files" -> JsonPrimitive(UnitPresets.fromFile(case["text"].string!!) != null)
+        "imports" -> UnitPresets.importTarget(case["file"].string!!, case["preset"] as JsonObject, case["list"]).let {
+            JsonObject(mapOf("id" to JsonPrimitive(it.id), "replaces" to JsonPrimitive(it.replaces), "preset" to it.preset))
+        }
         else -> JsonPrimitive(UnitPresets.whatDeletingDoes(case["id"].string!!, case["boat"].string, case["list"]))
     })
 
@@ -46,7 +50,7 @@ class SavedUnitPresetsTest(private val list: String, private val name: String, p
 
     companion object {
         private val file get() = Json.parseToJsonElement(File(System.getProperty("saved"), "unit-presets.json").readText())
-        private val lists = listOf("ids", "names", "shown", "saves", "deletes")
+        private val lists = listOf("ids", "names", "shown", "saves", "deletes", "files", "imports")
 
         @JvmStatic @Parameterized.Parameters(name = "{0}: {1}")
         fun cases(): List<Array<Any>> = lists.flatMap { list ->

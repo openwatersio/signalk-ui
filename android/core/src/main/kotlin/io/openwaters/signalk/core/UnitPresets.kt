@@ -3,7 +3,10 @@ package io.openwaters.signalk.core
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -111,6 +114,59 @@ object UnitPresets {
     fun ids(list: JsonElement?) = summaries(list).mapNotNull { it["name"].string }
 
     private fun summaries(list: JsonElement?) = list["builtIn"].array + list["custom"].array
+
+    /** What the server allows in an ID. */
+    private val VALID_ID = Regex("^[a-zA-Z0-9_-]+$")
+
+    /**
+     * The preset in a file's text, such as one exported from another boat, or nothing when the text isn't one. The server refuses a
+     * preset without a name or kinds of value, and a kind without a stored unit and a unit to show it in.
+     */
+    fun fromFile(text: String): JsonObject? {
+        val value = try {
+            Json.parseToJsonElement(text) as? JsonObject
+        } catch (_: SerializationException) {
+            null
+        } ?: return null
+        val categories = (value["categories"] as? JsonObject)?.values.orEmpty()
+        val isPreset = !value["name"].string.isNullOrBlank() && categories.isNotEmpty() &&
+            categories.all { it is JsonObject && it["baseUnit"].string != null && it["targetUnit"].string != null }
+        return value.takeIf { isPreset }
+    }
+
+    /** A preset as the text of a file another boat can import. */
+    fun fileText(preset: JsonObject) = PRETTY.encodeToString(JsonElement.serializer(), preset)
+
+    private val PRETTY = Json { prettyPrint = true; prettyPrintIndent = "  " }
+
+    /**
+     * Where a preset from a file goes.
+     *
+     * @param replaces whether a preset of the boat's own has that ID, and saving takes its place.
+     */
+    data class Import(val id: String, val replaces: Boolean, val preset: JsonObject)
+
+    /**
+     * The file's name gives the ID, as the server's own upload does, so exporting and importing a preset again replaces it. A built-in
+     * preset's ID gets a new one, since a custom preset would hide it.
+     */
+    fun importTarget(fileName: String, preset: JsonObject, list: JsonElement?): Import {
+        val builtIn = list["builtIn"].array.mapNotNull { it["name"].string }
+        val custom = list["custom"].array.mapNotNull { it["name"].string }
+        val stem = fileName.replace(Regex("\\.json$", RegexOption.IGNORE_CASE), "")
+        // IDs are file names on the server, which may or may not tell case apart, so case doesn't make a new one.
+        fun same(a: String, b: String) = a.lowercase(Locale.ROOT) == b.lowercase(Locale.ROOT)
+        val name = preset["name"].string.orEmpty().trim()
+        val named = custom.find { it == stem } ?: custom.find { same(it, stem) }
+            ?: if (VALID_ID.matches(stem) && stem.length <= MAX_ID_LENGTH) stem else id(stem.ifEmpty { name }, builtIn + custom)
+        val id = if (builtIn.any { same(it, named) }) id(named, builtIn + custom) else named
+        val names = summaries(list).filter { it["name"].string != id }.map { (it["displayName"].string ?: it["name"].string.orEmpty()).trim() }
+        var unique = name
+        var n = 2
+        while (unique in names) unique = "$name ${n++}"
+        val version = preset["version"]?.takeIf { it !is JsonNull } ?: JsonPrimitive("1.0.0")
+        return Import(id, id in custom, JsonObject(preset + mapOf("version" to version, "name" to JsonPrimitive(unique))))
+    }
 
     /** @return [categories] with one setting of a kind changed, or taken away when there is no [value]. */
     fun with(categories: JsonObject, category: String, key: String, value: String?): JsonObject {
