@@ -84,14 +84,14 @@ test('adds a graph with a second line that goes back a day, with time running up
     await settings(page).getByRole('list', { name: 'Values' }).getByRole('button').filter({ hasText: path }).click()
   }
   // A graph has one line until another is added.
-  await expect(settings(page).getByRole('button', { name: 'Add a value' })).toHaveCount(0)
+  await expect(settings(page).getByRole('button', { name: 'Add value' })).toHaveCount(0)
   await choose(/^Value/, 'speed over ground', SPEED)
   // A value has one line, so the one it has isn't offered again.
-  await settings(page).getByRole('button', { name: 'Add a value' }).click()
+  await settings(page).getByRole('button', { name: 'Add value' }).click()
   await settings(page).getByRole('textbox', { name: 'Search for a value' }).fill('speed over ground')
   await expect(settings(page).getByText('Nothing matches')).toBeVisible()
   await settings(page).getByRole('button', { name: 'Back' }).click()
-  await choose('Add a value', 'speed through water', THROUGH_WATER)
+  await choose('Add value', 'speed through water', THROUGH_WATER)
   await settings(page).getByRole('combobox').first().click()
   await page.getByRole('option', { name: '24 h' }).click()
   // The settings' pictures are drawn small, and a graph still fills the room it has in each.
@@ -104,7 +104,7 @@ test('adds a graph with a second line that goes back a day, with time running up
       )
   await expect(settings(page).locator('[data-graph] > svg')).toHaveCount(6)
   expect(await unfilled()).toBe(0)
-  const direction = settings(page).getByRole('group', { name: 'Direction' })
+  const direction = settings(page).getByRole('group', { name: 'Orientation' })
   await expect(direction.getByRole('button', { name: 'Horizontal' })).toHaveAttribute('aria-pressed', 'true')
   await direction.getByRole('button', { name: 'Vertical' }).click()
   await expect(direction.getByRole('button', { name: 'Vertical' })).toHaveAttribute('aria-pressed', 'true')

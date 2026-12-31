@@ -29,14 +29,14 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(menu.getByRole('link')).toHaveText(MENU)
   // This UI is an app to the server too, and isn't one of its own.
   await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
-  const wide = (await menu.boundingBox())!.width
+  const { width } = (await menu.boundingBox())!
 
   await page.getByRole('link', { name: 'Freeboard-SK' }).click()
   const app = page.locator('iframe[title="Freeboard-SK"]')
   await expect(app).toHaveAttribute('src', '/@signalk/freeboard-sk/')
   await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('body')).not.toBeEmpty()
-  // The menu gives the app its room, and only a slim bar of ours sits above the app.
-  expect((await menu.boundingBox())!.width).toBeLessThan(wide)
+  // The menu is as wide as anywhere, and only a slim bar of ours sits above the app.
+  expect((await menu.boundingBox())!.width).toBe(width)
   expect((await app.boundingBox())!.y).toBeLessThan(60)
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 

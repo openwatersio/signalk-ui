@@ -1087,7 +1087,10 @@ test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an
     return y + height
   }
   const top = async (it: Locator) => (await it.boundingBox())!.y
-  expect(await top(page.getByRole('menuitem').first())).toBeGreaterThanOrEqual(await bottom())
+  // The menu slides out of the way.
+  await expect
+    .poll(async () => (await top(page.getByRole('menuitem').first())) - (await bottom()))
+    .toBeGreaterThanOrEqual(0)
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await says({ [FAST]: OVER })
   await expect(alarm).toHaveCount(0)

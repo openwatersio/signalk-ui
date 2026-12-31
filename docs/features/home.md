@@ -36,7 +36,7 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Dashboards
 
-Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To change them, choose Edit from the More menu. Touch the name or the icon at the top to change it, and drag a dashboard in the menu to move it. Add has a Dashboard among its widgets, and the More menu moves or removes the dashboard you are on. Home can be changed like the rest, as long as one dashboard is left. On a wide screen, the button beside the logo folds the menu to icons, and so does a finger going left across it. The screen remembers it. Each dashboard has an address of its own, so you can save a link to it or open a helm display on it.
+Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To change them, choose Edit from the More menu. Touch the name or the icon at the top to change it, and drag a dashboard in the menu to move it. Add has a Dashboard among its widgets, and the More menu moves or removes the dashboard you are on. Home can be changed like the rest, as long as one dashboard is left. Each dashboard has an address of its own, so you can save a link to it or open a helm display on it.
 
 A dashboard you add can be empty, or start from a template: Underway, Electrical, Tanks, Engines or Sailing. Each template is drawn as it would look on your boat. A template fills the dashboard with what the boat reports, and what one dashboard can't hold goes on a second. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you started from a template in version 0.1 or 0.2 follows the boat until you change what is on it.
 
@@ -62,7 +62,7 @@ Each reading starts as the first of a few values the boat reports for it. Depth 
 
 <img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
-A tablet held upright shows the same layout, taller and narrower. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
+A tablet held upright shows the chart at the top and the readings under it. Move something there, and that arrangement is kept for upright screens alone. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
 
 <img src="../screenshots/home-underway-phone.png" alt="The Underway dashboard on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
 

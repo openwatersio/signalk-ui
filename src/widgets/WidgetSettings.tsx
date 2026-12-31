@@ -352,7 +352,7 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
               onClick={() => setChoosing(nextLine)}
               className="flex min-h-14 w-full items-center px-4 py-3 text-left font-medium text-primary outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
-              Add a value
+              Add value
             </button>
           )}
           {span !== undefined && (
@@ -485,8 +485,8 @@ function Choice({ id, value, options, onChange }: ChoiceProps) {
   )
 }
 
-const SPAN = 'Span'
-const DIRECTION = 'Direction'
+const SPAN = 'Time range'
+const DIRECTION = 'Orientation'
 const DIRECTION_NAMES: Record<Direction, string> = { horizontal: 'Horizontal', vertical: 'Vertical' }
 const SPAN_NAMES: Record<(typeof SPANS)[number], string> = { 3600: '1 h', 21600: '6 h', 86400: '24 h', 604800: '7 d' }
 
