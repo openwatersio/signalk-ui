@@ -664,9 +664,21 @@ describe('pathsOf', () => {
     }
   })
 
-  it('keeps the paths someone chose for a widget of a type this version doesn’t know', () => {
+  it('leaves out what the widget doesn’t draw: a slot its type no longer has, and a name where no device is shown', () => {
+    const number = typeOf('number')!
+    const widget: WidgetItem = {
+      type: 'widget',
+      id: 'w',
+      widget: 'number',
+      root: 'some.device.0',
+      paths: { value: { path: 'a.b' }, gone: { path: 'c.d' } }
+    }
+    expect(pathsOf(widget, number)).toEqual(['a.b'])
+  })
+
+  it('has nothing for a widget of a type this version doesn’t know, which draws no value', () => {
     const widget: WidgetItem = { type: 'widget', id: 'w', widget: 'from-later', paths: { value: { path: 'a.b' } } }
-    expect(pathsOf(widget, undefined)).toEqual(['a.b'])
+    expect(pathsOf(widget, undefined)).toEqual([])
   })
 
   it('has nothing for a widget nobody has set up', () => {

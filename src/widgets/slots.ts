@@ -315,14 +315,16 @@ export function choiceFor(item: WidgetItem, type: WidgetType | undefined, slot: 
 }
 
 /**
- * Every path a widget shows something of: each slot's, and the name its device reports. A widget whose type this
- * version doesn't know shows nothing, but its paths are the ones someone chose.
+ * Every path a widget shows something of: each slot of its type, and the name its device reports. A widget whose type
+ * this version doesn't know shows none.
  */
 export function pathsOf(item: WidgetItem, type: WidgetType | undefined): string[] {
-  const chosen = isRecord(item.paths) ? Object.keys(item.paths) : []
-  const slots = new Set([...Object.keys(type?.slots ?? {}), ...chosen])
+  if (!type) return []
   const root = rootOf(item)
-  return [...[...slots].flatMap((slot) => choiceFor(item, type, slot)?.path ?? []), ...(root ? [`${root}.name`] : [])]
+  return [
+    ...Object.keys(type.slots).flatMap((slot) => choiceFor(item, type, slot)?.path ?? []),
+    ...(type.device && root ? [`${root}.name`] : [])
+  ]
 }
 
 const partsOf = (each: string) => each.split('.')
