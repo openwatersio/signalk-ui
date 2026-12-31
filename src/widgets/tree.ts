@@ -109,6 +109,9 @@ export function slotsIn(body: unknown): string[] {
     if (typeof value.slot === 'string') found.add(value.slot)
     if (typeof value.is === 'string' && typeof value.value === 'string') found.add(value.value)
     if (typeof value.is === 'string' && typeof value.of === 'string') found.add(value.of)
+    // A graph and its key name the slots of its further lines.
+    if ((value.is === 'graph' || value.is === 'keys') && Array.isArray(value.lines))
+      for (const line of value.lines) if (typeof line === 'string') found.add(line)
     Object.values(value).forEach(walk)
   }
   walk(body)

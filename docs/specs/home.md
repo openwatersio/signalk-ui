@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, templates and ten kinds of widget are built. [Templates](#templates) says how they differ from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, templates and eleven kinds of widget are built. [Templates](#templates) says how they differ from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -222,7 +222,7 @@ A layout is a set of dashboards. Everyone starts with one, and every screen they
 - **A new layout starts as a copy** of the one showing, or from the [templates](#templates). They have nothing to do with each other after that.
 - **They are made and chosen in the dashboard's menu,** under "Layout". Nobody sees more than that until they want a second one.
 - **An admin can save one for everyone,** by name. A screen where nobody is signed in can show any of the boat's layouts, so a display at the mast needs no account of its own.
-- **The address can name one,** as `?layout=` and its id, beside `?page=`. A display that opens on a fixed address then always shows the same thing, whatever was chosen on it. An address for a layout that is gone shows the usual one and says so.
+- **The address can name one,** as `?layout=` and its id, beside the dashboard. A display that opens on a fixed address then always shows the same thing, whatever was chosen on it. An address for a layout that is gone shows the usual one and says so.
 - **Removing a layout** says which it is and asks first. A screen that was showing it goes back to the person's first.
 
 | Way to suit a screen | For | Against |
@@ -258,7 +258,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 - **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
 - **The first is headed by [the boat's name](#the-header),** with the time and what the boat is doing, unless an app is shown on it, which needs the height. Every other is headed by its own name. The first is called Home and has a house for its icon until someone changes them.
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
-- **The address holds the dashboard,** as `?page=` and the dashboard's id, so a link to it can be saved, shared or set as what a helm display opens on. The link stays good when the dashboard is renamed or moved. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
+- **The address holds the dashboard,** by [its name](navigation.md#dashboards), as in `/dashboard/sailing`, so a link to it can be saved, shared or set as what a helm display opens on. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
 - **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu.
 - **The background photo stays put** behind every dashboard.
 
@@ -274,7 +274,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### What is saved
 
-A layout has an `id`, a `name` and a list of dashboards. The list is called `pages`, as the address has `?page=`, because released versions save and open them by those names. This is a dashboard:
+A layout has an `id`, a `name` and a list of dashboards. The list is called `pages` because released versions save it by that name. This is a dashboard:
 
 ```json
 {
@@ -298,7 +298,7 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | `app` | The app a frame shows |
 | `places` | Where an item is on each grid, `9x6` and, once someone arranges the dashboard on an upright screen, `6x9`: its top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, and so does one in the place of another. A dashboard with no places at all is laid out in the order of its list, with widgets at twice their size while they fit the screen |
 | `place` | Where version 0.3 saved it, on a grid of 24 by 16. Each edge goes to the nearest line, so a full screen stays full, or where there are only icons and small widgets in whole steps of an icon, each step is a cell, so they stay even, unless they cover the whole screen with widgets at its edges. Saving a place on `9x6` takes it away. Version 0.3 then lays the dashboard out by its list, and writes a `place` with any change saved there, so an item with both was last saved by 0.3 and `place` counts |
-| `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions and the iOS and Android apps read only this |
+| `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions read only this. The iOS and Android apps show each dashboard's list at this size, and draw no places yet |
 
 The list is the order a phone shows. It follows the reading order when things are moved on a wide screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
 

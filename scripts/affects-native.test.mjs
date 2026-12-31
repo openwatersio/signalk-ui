@@ -43,6 +43,10 @@ it('tests an app when a text file that its tests or its build read changes', () 
   expect(affects('android/contract/starter-set.md')).toEqual(['android'])
 })
 
+it('skips both apps for the cases that reach them as a copy', () => {
+  expect(affects('test/contract/home.json', 'src/home/layout.ts')).toEqual([])
+})
+
 it('tests an app when what runs its tests changes', () => {
   for (const file of ['scripts/server.mjs', 'scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml'])
     expect(affects(file), file).toEqual(['ios'])

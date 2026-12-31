@@ -66,7 +66,7 @@ const ICON_NAMES: Record<string, string> = {
  * The name of the icon saved with a dashboard, if it is one this version has. The one everybody
  * starts with has a house until it is given another, wherever it is moved. It has no id before it is first changed.
  */
-const iconOf = (page?: { id?: unknown; icon?: unknown }, index?: number) =>
+export const iconOf = (page?: { id?: unknown; icon?: unknown }, index?: number) =>
   typeof page?.icon === 'string' && Object.hasOwn(PAGE_ICONS, page.icon)
     ? page.icon
     : page?.id === 'home' || (index === 0 && !page?.id)

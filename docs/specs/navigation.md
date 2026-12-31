@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web. The phone apps have Settings, Notifications and [the bar over an open app](#an-open-app).** Their menu today is Home, Data, Notifications and Settings, without the dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web. The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -141,5 +141,26 @@ No address stops working.
 | Any other page under `/settings/` | The page of that setting, for admins. Its Back leads to the boat's page |
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/` | The first dashboard |
-| `/?page=` and a dashboard's id | That dashboard, so a link to it can be saved or shared. It keeps working when the dashboard is renamed or moved, and opens the first one when it is gone. The address says `page` because released versions do |
+| `/dashboard/` and a dashboard's name | That dashboard, so a link to it can be saved or shared. The first has one too, which stays its own wherever it is moved. See [Dashboards](#dashboards) |
+| `/dashboard/` and a dashboard's id | That dashboard, unless another goes by that name. The address becomes the one by name |
+| `/?page=` and a dashboard's id | The same, since that address was in releases. No name counts there |
+| `/dashboard/` or `/?page=` and anything else | The first dashboard |
 | `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |
+
+### Dashboards
+
+A dashboard's address is what the menu calls it, in lower case, with a hyphen for whatever isn't a letter or a number.
+
+| Name | Address |
+| --- | --- |
+| Sailing | `/dashboard/sailing` |
+| Météo & Vagues | `/dashboard/meteo-vagues`. Latin letters lose their accents |
+| Skipper's view | `/dashboard/skippers-view`. An apostrophe leaves no hyphen |
+| セーリング | `/dashboard/セーリング`. Other scripts keep their letters |
+| ⛵ | `/dashboard/` and its id, as no letter or number is left |
+| None | `/dashboard/home` for the first, and the id for any other, since what the menu calls it goes by its place |
+| Sailing, twice | `/dashboard/sailing-4226de74`: each has its id added. A number would lead to the other one once they are moved. `/dashboard/sailing` opens the first of them |
+
+- **Renaming a dashboard changes its address,** at the latest when the editing is done, and not while someone types. An address by the former name opens the first dashboard, as any unknown one does, unless it is also an id. Back still leads to the dashboard, because the browser's history keeps its id.
+- **`/?page=` and an id always opens the same dashboard,** whatever any of them is called. It suits a display that starts at a fixed address.
+- **When an address changes by itself, Back goes past the old one.** Whatever else is in the address stays, such as `?sky=storm`.

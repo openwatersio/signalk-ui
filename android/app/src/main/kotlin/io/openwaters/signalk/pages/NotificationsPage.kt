@@ -2,14 +2,24 @@ package io.openwaters.signalk.pages
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.LevelIcon
 import io.openwaters.signalk.ListPage
@@ -24,6 +34,7 @@ import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.Notice
 import io.openwaters.signalk.group
 import io.openwaters.signalk.rememberNow
+import io.openwaters.signalk.server.Answer
 import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.single
@@ -59,14 +70,40 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
     }
     // Each row says what it is, so the kinds share a group and have no headings.
     val entries = notifications.map(Entry::Boat) + listOfNotNull(state.requestsError?.let(Entry::NoRequests)) + requests.map(Entry::Asking) + house.rows.map(Entry::Own)
-    ListPage("Notifications") {
+    val scope = rememberCoroutineScope()
+    var isClearing by remember { mutableStateOf(false) }
+    // Why Clear all left some.
+    var uncleared by remember { mutableStateOf<String?>(null) }
+    val clearable = state.clearable
+    val clearAll = {
+        isClearing = true
+        uncleared = null
+        scope.launch {
+            val errors = session.clear(clearable)
+            isClearing = false
+            if (errors.isEmpty()) return@launch
+            val reasons = errors.map(::whyNot).distinct()
+            val what = if (errors.size == 1) "Couldn’t clear it" else "Couldn’t clear ${errors.size} notifications"
+            uncleared = if (reasons.size == 1) "$what. ${reasons.single()}" else what
+        }
+    }
+    ListPage("Notifications", actions = {
+        // Only while something can be cleared.
+        if (clearable.isNotEmpty()) Box {
+            var isOpen by remember { mutableStateOf(false) }
+            IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
+            DropdownMenu(isOpen, { isOpen = false }) {
+                DropdownMenuItem({ Text("Clear all") }, { isOpen = false; clearAll() }, enabled = !isClearing)
+            }
+        }
+    }) {
         group(entries, key = { it.key }) { entry, index ->
             when (entry) {
                 is Entry.Boat -> {
                     val notification = entry.notification
                     val answering = rememberAnswering(session)
                     val answers = state.answersTo(notification)
-                    Answerable(answers, { answering.send(notification, it) }) {
+                    Answerable(notification, answers, { answering.send(notification, it) }, { answering.give(notification, Answer.CLEAR) }) {
                         Row(
                             state.titleOf(notification), index, entries.size, { onOpen(Screen.Alarm(notification.key)) },
                             leading = { LevelIcon(notification.level, notification.isAcknowledged) },
@@ -84,6 +121,7 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
                 is Entry.Own -> HousekeepingRow(session, house, entry.notice, isOpen = state.access?.isOpen == true, index, entries.size, onOpen)
             }
         }
+        uncleared?.let { item { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.error) } }
         // This device's own, so it comes after what the boat says and isn't counted.
         if (request != null) single { Row(request.first, onClick = onOwnRequest, icon = R.drawable.ic_account, line = { Text(request.second) }) }
     }
