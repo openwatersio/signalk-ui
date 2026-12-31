@@ -237,6 +237,75 @@ test('opens a plugin’s app beside the menu, and asks first only when something
   expect(asked).toEqual([])
 })
 
+test('drags the items of a list in a plugin’s settings into order', async ({ page }) => {
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    const plugins = await response.json()
+    const kip = {
+      id: 'kip',
+      packageName: '@mxtommy/kip',
+      name: 'KIP',
+      version: '1.0.0',
+      schema: {
+        type: 'object',
+        properties: {
+          hosts: { type: 'array', title: 'Hosts', items: { type: 'string' } },
+          ports: {
+            type: 'array',
+            title: 'Ports',
+            items: { type: 'object', properties: { name: { type: 'string', title: 'Name' } } }
+          }
+        }
+      },
+      data: {
+        enabled: true,
+        configuration: { hosts: ['a', 'b', 'c'], ports: [{ name: 'Bow' }, { name: 'Stern' }, { name: 'Mast' }] }
+      }
+    }
+    const others = plugins.filter((each: { packageName: string }) => each.packageName !== kip.packageName)
+    await route.fulfill({ response, json: [...others, kip] })
+  })
+  let sent: unknown
+  await page.route('**/skServer/plugins/kip/config', async (route) => {
+    sent = route.request().postDataJSON()
+    await route.fulfill({ status: 200, body: 'Saved' })
+  })
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  const handle = (name: string) => page.getByRole('button', { name: `Move ${name}`, exact: true })
+  const drag = async (from: string, to: string) => {
+    // Clear of the bar that Save is in.
+    await handle(from).evaluate((button) => button.scrollIntoView({ block: 'center' }))
+    const start = (await handle(from).boundingBox())!
+    const end = (await handle(to).boundingBox())!
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2 - 4, { steps: 8 })
+    await page.mouse.up()
+    // A drag takes any click in the 50 ms after it, and the next drag in that time loses that, sooner than a person
+    // could make either.
+    await page.waitForTimeout(100)
+  }
+  const hosts = page.locator('form').getByRole('textbox')
+  // Two places at once.
+  await drag('Item 3', 'Item 1')
+  for (const [i, host] of ['c', 'a', 'b'].entries()) await expect(hosts.nth(i)).toHaveValue(host)
+  // Letting go of it doesn't open its menu.
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  // An item that opens is dragged closed, by the handle beside it.
+  await drag('Mast', 'Bow')
+  await expect(page.getByRole('button', { name: /^(Bow|Stern|Mast)$/ })).toHaveText([/Mast/, /Bow/, /Stern/])
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await handle('Stern').click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await expect(page.getByRole('button', { name: /^(Bow|Stern|Mast)$/ })).toHaveText([/Mast/, /Stern/, /Bow/])
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect
+    .poll(() => sent)
+    .toMatchObject({
+      configuration: { hosts: ['c', 'a', 'b'], ports: [{ name: 'Mast' }, { name: 'Stern' }, { name: 'Bow' }] }
+    })
+})
+
 test('the list leads to the updates', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
