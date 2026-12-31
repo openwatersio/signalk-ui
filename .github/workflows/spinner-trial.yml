@@ -2,7 +2,7 @@
 name: Spinner trial
 on:
   push:
-    branches: [bkeepers/friction-spinner-trial]
+    branches: [bkeepers/friction-spinner-trial-2]
 permissions:
   contents: read
 jobs:
