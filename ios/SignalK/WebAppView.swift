@@ -273,7 +273,9 @@ final class WebAppPage: NSObject {
         let store = WKWebsiteDataStore(forIdentifier: session.id)
         // WebKit gives its cookies and its network hardly any time while none of its views is on the screen. On a busy device
         // the cookies then took most of a minute.
-        if view == nil, !isTab, session.link != nil { showBlank(store, app: app) }
+        if view == nil, !isTab { showBlank(store, app: app) }
+        // What went wrong before is in its place.
+        if isBlank, failure != nil, session.link != nil { startWaiting() }
         let signIns = await store.httpCookieStore.allCookies().filter { $0.name == Self.cookie }
         // Another page of the app can be using the right one, and would be nobody in between.
         let address = session.link.flatMap { URL(string: $0.address) }
@@ -319,6 +321,8 @@ final class WebAppPage: NSObject {
         hasArrived = false
         isForForm = false
         reload()
+        // The view came on the screen before it was known whose it is, which is when a file that waits looks for one.
+        WebAppFiles.of(session.id).look()
     }
 
     /// A view with nothing in it, for the page that follows once its sign-in is there.
