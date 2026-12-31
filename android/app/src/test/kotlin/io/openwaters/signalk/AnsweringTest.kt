@@ -767,8 +767,14 @@ class AnsweringTest {
     @Test fun onlyNotificationsHasTheCountInAnAppsMenu() {
         dashboards("Notifications")
         arrive()
-        see("Notifications")
-        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.StandardAdmin) }
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Standard admin UI").performClick()
+        sayWhetherUnsaved(false)
         see("Wren: Man overboard")
         compose.onNodeWithContentDescription("More").performClick()
         see("Reload")
