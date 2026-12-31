@@ -1,4 +1,4 @@
-// Keeps main from testing the iOS app more often than it has to. See docs/native/ci-mac.md.
+// Keeps CI from testing the iOS app more often than it has to. See docs/native/ci-mac.md.
 //
 //   node scripts/ios-runs.mjs look          whether the same files have passed, and what this run is the first to test
 //   node scripts/ios-runs.mjs stop-older    stops the runs of older commits that are still in line for a Mac
@@ -132,9 +132,11 @@ async function ask(method, path, within = 20_000) {
 }
 
 /** What this run needs to know. Nobody's titles are printed, only returned. */
-export async function look({ isMain, isPush, attempt }, call = ask, patience = 60_000) {
+export async function look({ isMain, isPush, isPullRequest, attempt }, call = ask, patience = 60_000) {
   const files = filesOf('HEAD')
-  if (!isMain) return { files }
+  // Someone who starts a run by hand, or starts one again, wants the tests. So does the nightly.
+  const isAutomatic = (isPush || isPullRequest) && attempt === '1'
+  if (!isMain && !isAutomatic) return { files }
   const end = Date.now() + patience
   let problem
   /** Asks until GitHub fails to answer or this has taken too long, because the tests can start without it. */
@@ -153,13 +155,12 @@ export async function look({ isMain, isPush, attempt }, call = ask, patience = 6
     }
   }
   const run = await passIn(files)
-  // Someone who starts a run by hand, or starts one again, wants the tests. So does the nightly.
-  if (run && isPush && attempt === '1') return { files, passed: run }
-  if (run) return { files }
-  const { merges, isComplete } = await mergesSince('HEAD', passIn)
+  if (run) return isAutomatic ? { files, passed: run } : { files }
+  const since = isMain && (await mergesSince('HEAD', passIn))
   if (problem) console.log(`::warning::Could not look for earlier passes. ${problem}`)
-  const known = merges.map(describe)
-  const rest = isComplete ? [] : ['maybe older ones']
+  if (!since) return { files }
+  const known = since.merges.map(describe)
+  const rest = since.isComplete ? [] : ['maybe older ones']
   return {
     files,
     names: [...known.map(({ name }) => name), ...rest].join(', '),
@@ -231,6 +232,8 @@ async function main() {
   const found = await look({
     isMain: env.GITHUB_REF === 'refs/heads/main',
     isPush: env.GITHUB_EVENT_NAME === 'push',
+    // Our Mac tests one into another branch by main's ios-app.yml, which can differ from the one among its files.
+    isPullRequest: env.GITHUB_EVENT_NAME === 'pull_request' && env.GITHUB_BASE_REF === 'main',
     attempt: env.GITHUB_RUN_ATTEMPT
   })
   if (found.passed) found.passed = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${found.passed}`

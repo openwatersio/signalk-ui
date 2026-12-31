@@ -694,6 +694,22 @@ These would help other clients the most:
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
+## A notification that ended unanswered can't be found afterwards
+
+- **Where:** in 2.38.2, `src/api/notifications/alarm.ts:112-134`, `syncFromNotificationUpdate()`, and `:266-275`, `clear()`; `src/api/notifications/notificationManager.ts:297-315`, `clean()`; `src/zones.ts:150-185`, `getNotificationDelta()`; and `src/deltacache.ts:281`, which keeps the last value of each path and source.
+- **What happens:** an alarm that ends before anyone acknowledges it leaves nothing that says so. A device that was asleep while the anchor dragged for ten minutes can't learn of it from Signal K.
+  - **Kept in memory:** the path at `state: normal`, with the time it ended, its ID and its `status`. A new subscriber gets it. `status.acknowledged` stays true for one that was acknowledged.
+  - **Lost:** its level and when it was raised. Its words go too unless whatever ends it sends them again: a limit's become "Value is within normal range". One raised through the API keeps its words.
+  - **In the API:** `GET /signalk/v2/api/notifications` lists it until `clean()` removes it, one to two minutes after it ended.
+  - **On disk:** nothing by default, and a restart forgets all of it.
+- **It looks like one that never was.** A value with limits sends the same `state: normal`, not acknowledged, the first time it is read, though it was never past them. So a client that lists every `normal` nobody acknowledged would list values that were fine all along, without a level or a message.
+- **Evidence:** tried on 2.38.2 with an alarm sent in a delta, one from a limit and one raised through the API. After they ended, a new subscriber got each as `normal`, two minutes later the `GET` was empty, and after a restart both were. A speed first read within its limit after that restart gave the same value, but for its ID and time, as the one whose alarm had ended. In 2.28.0 `clean()` is the same, and ending an alarm there keeps `acknowledged` too, from reading the code.
+- **In this UI:** a notification leaves Notifications when it ends, so one that came and went while nobody was looking isn't seen. A client that was connected the whole time could remember what it saw end, for itself alone. A server plugin could keep a record for every device, since it sees each notification as it is raised.
+- **On a boat today:** the [Alert Center](research/02-signalk-ui-ecosystem.md#alert-center) plugin keeps a history of its own.
+- **What would need to change:** the least is to keep the last level, message and raised time in the value when a notification goes to `normal` without having been acknowledged, and for `clean()` to leave such a one for a day or until someone acknowledges it. Every client could then show the same list, and one acknowledgment would clear it for all. That is in memory, so a restart would still lose it. It hasn't been tried.
+- **Upstream:** the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439), open) has a state for this, `rtn-unacknowledged`, kept until someone acknowledges it and across restarts, and a history. It is for `alerts.*`, and nothing found in it carries `notifications.*` over, which is where limits, NMEA 2000 and today's plugins raise theirs. Its [data model](https://github.com/SignalK/signalk-server/issues/1857) and [plan](https://github.com/SignalK/signalk-server/issues/2993) are open too. [#2856](https://github.com/SignalK/signalk-server/issues/2856) asked for the same of notifications themselves, "retained until acknowledged", and was closed in favor of [#2868](https://github.com/SignalK/signalk-server/issues/2868), under which a notification needs no answer.
+- **Status:** the smaller change isn't reported upstream.
+
 ## A notification raised through the API outlives the app that raised it
 
 - **Where:** `src/api/notifications/notificationManager.ts`, `raise()` and `clean()`.
@@ -718,4 +734,22 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2. The refusal was reproduced on a running 2.38.2 server, and the list was not.
 - **In this UI:** the preset is in the list under Units, and its page says what the server said. Nothing more is built for it, since only a file put there by hand gets such a name.
 - **What would need to change:** the list would leave out what can't be read, or say that it can't.
+- **Status:** not reported upstream.
+
+## The standard admin UI saves headings as settings
+
+- **Where:** the plugin configuration form in `packages/server-admin-ui`, which draws a setting of type `null` with RJSF's own field for it. Plugins use such a setting as a heading or a status row.
+- **What happens:** the field sets itself to `null` when the form opens. Each one does so from the settings as they were, so only one of them lasts. Saving then stores that heading in the plugin's settings, and one more of them each time the form is saved again. A plugin with six headings has six settings it never declared a value for, after six saves.
+- **Evidence:** the schemas of five published plugins, drawn with RJSF 5.24.13 set up as `PluginConfigurationForm.tsx` sets it up, in the [survey of plugin settings](research/19-plugin-settings-survey.md). Not yet seen on a running server.
+- **What would need to change:** a field for type `null` that draws the title and stores nothing unless the schema requires the setting.
+- **In this UI:** a heading is added only where the schema requires it. One that is already stored is kept.
+- **Status:** not reported upstream.
+
+## A setting that was saved can't be cleared
+
+- **Where:** `src/serverroutes.ts`, the handler for `PUT /skServer/settings`. It takes each setting only when the request has a value for it, and writes the rest of `settings.json` back as it was.
+- **What happens:** a save that leaves out `port`, `sslport`, `pruneContextsMinutes`, `logCountToKeep`, `staleness.defaultTimeout` or a path's own timeout keeps the value the server had. Once one is saved, the only way back to the server's default is to edit `settings.json`.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
+- **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.

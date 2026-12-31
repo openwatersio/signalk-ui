@@ -74,10 +74,9 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
 test('one photo is behind every page, blurred where there are words to read', async ({ page }) => {
   await page.goto('./')
   const html = page.locator('html')
-  const blur = () =>
-    backdrop(page).evaluate((photo) => getComputedStyle(photo.parentElement!).filter.replace(/^none$/, ''))
+  const isBlurred = (blurred: boolean) => expect(backdrop(page)).toHaveCSS('filter', blurred ? 'blur(32px)' : 'none')
   await expect(html).toHaveAttribute('data-photo', '')
-  await expect.poll(blur).toBe('')
+  await isBlurred(false)
   // The photo may change once, when the boat has said what it is like outside.
   await page.waitForLoadState('networkidle')
   const src = (await backdrop(page).getAttribute('src'))!
@@ -85,17 +84,37 @@ test('one photo is behind every page, blurred where there are words to read', as
     await page.goto(`./#/${path}`)
     await expect(html).toHaveAttribute('data-photo', 'soft')
     await expect(backdrop(page)).toHaveAttribute('src', src)
-    await expect.poll(blur).toBe('blur(32px)')
+    await isBlurred(true)
     await expect(page.getByText('Photo by')).toHaveCount(0)
   }
   await page.goto('./#/')
   await expect(html).toHaveAttribute('data-photo', '')
-  await expect.poll(blur).toBe('')
+  await isBlurred(false)
 
   await open(page)
   await choose(page, page.getByRole('combobox', { name: 'Colors' }), /^Night/)
   await expect(html).not.toHaveAttribute('data-photo')
   await expect(backdrop(page)).toHaveCount(0)
+})
+
+test('nothing around the blurred photo is blurred again', async ({ page }) => {
+  await page.goto('./#/settings')
+  await expect(backdrop(page)).toHaveCSS('filter', 'blur(32px)')
+  // A blur around the box that fades would be worked out for every frame of the fade.
+  const around = () =>
+    backdrop(page).evaluate((photo) => {
+      const filters: string[] = []
+      for (let box = photo.parentElement; box; box = box.parentElement) filters.push(getComputedStyle(box).filter)
+      return [...new Set(filters)]
+    })
+  // The photo may change once, and one that has just gone from the page has no styles.
+  await expect.poll(around).toEqual(['none'])
+  // The one before it would show through where the blur thins out along the edges.
+  await expect(backdrop(page).locator('..')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCSS('backdrop-filter', 'none')
+  // The page scrolls under the buttons in its bar.
+  await page.goto('./#/settings/server')
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCSS('backdrop-filter', /blur/)
 })
 
 test('a page that a phone app opens has no photo behind it', async ({ page }) => {
@@ -269,7 +288,7 @@ test('only a dashboard’s address tries out a scene', async ({ page }) => {
   const shown = async (address: string) => {
     await page.goto('about:blank')
     await page.goto(address)
-    await expect(backdrop(page)).toHaveCSS('opacity', '1')
+    await expect(backdrop(page).locator('..')).toHaveCSS('opacity', '1')
     return backdrop(page).getAttribute('src')
   }
   expect(await shown('./#/?sky=storm')).not.toBe(await shown('./#/?sky=clear'))

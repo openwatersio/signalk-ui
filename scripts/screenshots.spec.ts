@@ -77,10 +77,10 @@ const PAGES = [
     name: 'Electrical',
     icon: 'battery',
     items: [
-      { ...device('battery', 'electrical.batteries.house', '2x1'), place: [0, 0, 12, 8] },
-      { ...device('battery', 'electrical.batteries.starter', '2x1'), place: [12, 0, 12, 8] },
-      { ...device('solar-charger', 'electrical.solar.1', '2x1'), place: [0, 8, 12, 8] },
-      { ...device('charger', 'electrical.chargers.shore', '2x1'), place: [12, 8, 12, 8] }
+      { ...device('battery', 'electrical.batteries.house', '2x1'), places: { '9x6': [0, 0, 5, 3] } },
+      { ...device('battery', 'electrical.batteries.starter', '2x1'), places: { '9x6': [5, 0, 4, 3] } },
+      { ...device('solar-charger', 'electrical.solar.1', '2x1'), places: { '9x6': [0, 3, 5, 3] } },
+      { ...device('charger', 'electrical.chargers.shore', '2x1'), places: { '9x6': [5, 3, 4, 3] } }
     ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
   },
   {
@@ -231,13 +231,19 @@ const UNDERWAY_PAGE = {
   name: 'Underway',
   icon: 'sailboat',
   items: [
-    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk' },
+    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '9x6': [0, 0, 6, 6] } },
     ...[
       'navigation.speedOverGround',
       'environment.depth.belowTransducer',
       'environment.wind.speedApparent',
       'navigation.courseOverGroundTrue'
-    ].map((path) => ({ ...number(path), id: `underway:${path}`, size: '2x1' }))
+    ].map((path, index) => ({
+      ...number(path),
+      id: `underway:${path}`,
+      size: '2x1',
+      // As its template places them.
+      places: { '9x6': [6, [0, 2, 4, 5][index], 3, index < 2 ? 2 : 1] }
+    }))
   ]
 }
 /** The chart draws its map from the internet, some time after it has loaded. */
@@ -260,18 +266,18 @@ test('Home: several apps beside widgets', async ({ page }) => {
   const more = ['@mxtommy/kip', '@signalk/instrumentpanel'].map((app) => ({ type: 'frame', id: `pane:${app}`, app }))
   // Arranged by hand: a large chart, two smaller apps down the side, and the readings along the bottom.
   const places = [
-    [0, 0, 15, 12],
-    [15, 0, 9, 8],
-    [15, 8, 9, 8],
-    [0, 12, 4, 4],
-    [4, 12, 4, 4],
-    [8, 12, 4, 4],
-    [12, 12, 3, 4]
+    [0, 0, 6, 5],
+    [6, 0, 3, 3],
+    [6, 3, 3, 3],
+    [0, 5, 2, 1],
+    [2, 5, 2, 1],
+    [4, 5, 1, 1],
+    [5, 5, 1, 1]
   ]
   await underway(
     page,
     'dark',
-    [chart!, ...more, ...readings].map((item, index) => ({ ...item, place: places[index] }))
+    [chart!, ...more, ...readings].map((item, index) => ({ ...item, places: { '9x6': places[index] } }))
   )
   // It opens with what is new in it.
   await page.frameLocator('iframe[title="Instrument Panel"]').getByRole('button', { name: 'Close' }).first().click()
@@ -351,6 +357,13 @@ test('Settings: the first page', async ({ page }) => {
 test('Settings: the boat’s page', async ({ page }) => {
   await open(page, 'dark', './#/settings/server')
   await shoot(page, 'settings-boat')
+})
+
+test('Settings: the plugins on the boat’s page', async ({ page }) => {
+  await open(page, 'light', './#/settings/server')
+  const heading = page.getByRole('heading', { name: 'Plugins', exact: true })
+  await heading.evaluate((h) => h.scrollIntoView({ block: 'center' }))
+  await shoot(page, 'settings-plugins')
 })
 
 test('Settings: finding one', async ({ page }) => {
@@ -434,6 +447,26 @@ test.describe('Signing in', () => {
       await admin.dispose()
     }
   })
+})
+
+test('Notifications: an alarm nobody answered', async ({ page }) => {
+  const anchor = (state: string) =>
+    report(page, {
+      'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }
+    })
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await page.clock.install()
+  await open(page, 'dark', './')
+  await expect(fuel(page)).toBeVisible()
+  try {
+    await anchor('alarm')
+    await expect(page.getByRole('region', { name: 'New notifications' })).toContainText('The anchor is dragging')
+    await page.clock.fastForward('01:05')
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await shoot(page, 'notifications-takeover')
+  } finally {
+    await anchor('normal')
+  }
 })
 
 test('Notifications: the list', async ({ page }) => {
