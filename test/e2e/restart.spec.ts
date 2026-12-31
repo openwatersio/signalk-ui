@@ -137,7 +137,12 @@ test('keeps the setting an address asks for in view while the page loads, until 
   await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeAttached()
   await expect(row).toBeInViewport({ ratio: 1 })
 
+  // As when the bar that asks for a restart comes in above it, once nothing else is still loading.
+  await page.waitForLoadState('networkidle')
   const main = page.locator('main')
+  await main.evaluate((e) => (e.style.maxHeight = '300px'))
+  await expect(row).toBeInViewport({ ratio: 1 })
+
   await main.hover()
   await page.mouse.wheel(0, -5000)
   await expect.poll(() => main.evaluate((e) => e.scrollTop)).toBe(0)
