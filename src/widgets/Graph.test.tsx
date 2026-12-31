@@ -39,7 +39,8 @@ beforeEach(() => {
     return answer(url)
   })
   // jsdom lays nothing out, and a graph draws into the room it measures. This is wide enough for a point at every stretch.
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 100 } as DOMRect)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1200)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100)
   forget()
 })
 afterEach(() => {

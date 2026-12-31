@@ -94,6 +94,16 @@ test('adds a graph with a second line that goes back a day, with time running up
   await choose('Add a value', 'speed through water', THROUGH_WATER)
   await settings(page).getByRole('combobox').first().click()
   await page.getByRole('option', { name: '24 h' }).click()
+  // The settings' pictures are drawn small, and a graph still fills the room it has in each.
+  const unfilled = () =>
+    settings(page)
+      .locator('[data-graph] > svg')
+      .evaluateAll(
+        (all) =>
+          all.filter((svg) => Math.abs(Number(svg.getAttribute('width')) - svg.parentElement!.offsetWidth) > 1).length
+      )
+  await expect(settings(page).locator('[data-graph] > svg')).toHaveCount(6)
+  expect(await unfilled()).toBe(0)
   const direction = settings(page).getByRole('group', { name: 'Direction' })
   await expect(direction.getByRole('button', { name: 'Horizontal' })).toHaveAttribute('aria-pressed', 'true')
   await direction.getByRole('button', { name: 'Vertical' }).click()

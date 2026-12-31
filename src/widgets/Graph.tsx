@@ -46,7 +46,8 @@ function useBox() {
   useLayoutEffect(() => {
     if (!box) return
     const measure = () => {
-      const { width, height } = box.getBoundingClientRect()
+      // The room before a picture in the settings is scaled down, since the lines are scaled with it.
+      const { offsetWidth: width, offsetHeight: height } = box
       setSize((last) => (last.width === width && last.height === height ? last : { width, height }))
     }
     measure()
