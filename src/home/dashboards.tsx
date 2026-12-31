@@ -36,7 +36,8 @@ const inAddress = (name: string) =>
 /** What each dashboard's address calls it, given their ids. */
 function addressesOf(pages: LayoutPage[], ids: string[]): string[] {
   let made = pages.map((page, index) => {
-    // One without a name of its own is called by its place, which can change with what the boat reports.
+    // One without a name of its own goes by its id. What the menu calls it goes by its place, which can change with what
+    // the boat reports.
     const name = index === 0 || hasName(page) ? inAddress(pageName(page, index)) : ''
     return name || inAddress(ids[index]!) || `dashboard-${index + 1}`
   })
