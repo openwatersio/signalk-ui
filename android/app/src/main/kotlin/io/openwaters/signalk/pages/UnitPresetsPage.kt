@@ -60,7 +60,7 @@ import io.openwaters.signalk.single
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-/** The boat's presets, for an admin: which one is the default, and each one's own page to change or delete it. */
+/** The boat's presets, for an admin: which one is the default, each one's own page to change, export or delete it, and a way to import one. */
 @Composable
 fun UnitPresetsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val units by session.units.collectAsStateWithLifecycle()
@@ -79,13 +79,19 @@ fun UnitPresetsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
     val scope = rememberCoroutineScope()
     var file by remember(session) { mutableStateOf<PresetFile?>(null) }
     // Any kind of file can be chosen, since a file manager doesn't always know a preset's file for JSON.
+    // A slow place to read from could otherwise have two files on their way in at once.
+    var isReading by remember { mutableStateOf(false) }
     val chooser = rememberLauncherForActivityResult(OpenDocument()) { place ->
-        if (place != null) scope.launch { file = withContext(Dispatchers.IO) { context.presetFile(place) } }
+        if (place == null) isReading = false
+        else scope.launch {
+            file = withContext(Dispatchers.IO) { context.presetFile(place) }
+            isReading = false
+        }
     }
     key(session) {
         UnitPresetsList(
             choice, units.samples, warning, onBack, { onOpen(Screen.UnitPreset(it)) },
-            file = file, onChoose = { chooser.launch(arrayOf("*/*")) }, onList = session::unitPresetList, onImport = session::saveUnitPreset,
+            file = file, onChoose = { if (!isReading) { isReading = true; chooser.launch(arrayOf("*/*")) } }, onList = session::unitPresetList, onImport = session::saveUnitPreset,
             onDefault = session::setDefaultUnits,
         )
     }
@@ -123,7 +129,8 @@ private fun Context.presetFile(place: Uri): PresetFile {
         contentResolver.openInputStream(place)?.use { it.presetText() }
     } catch (_: IOException) {
         null
-    } catch (_: SecurityException) {
+    } catch (_: RuntimeException) {
+        // Whatever the app that holds the file throws comes through as it is.
         null
     }
     return PresetFile(name.orEmpty(), text)
@@ -166,20 +173,24 @@ internal fun UnitPresetsList(
 
     var importProblem by rememberSaveable { mutableStateOf<String?>(null) }
     /** A file that would take the place of one of the boat's presets, which waits for a yes. */
-    var replacing by remember { mutableStateOf<Pair<String, JsonObject>?>(null) }
+    var replacing by remember { mutableStateOf<Triple<String, JsonObject, String>?>(null) }
     var replacingName by remember { mutableStateOf("") }
 
-    /** @param preset what the file holds. Where it goes is worked out from the boat's presets as they are now. */
-    fun import(fileName: String, preset: JsonObject, isAgreed: Boolean) {
+    /**
+     * @param preset what the file holds. Where it goes is worked out from the boat's presets as they are now.
+     * @param agreed the preset someone said yes to replacing.
+     */
+    fun import(fileName: String, preset: JsonObject, agreed: String?) {
         isImporting = true
         scope.launch {
             try {
                 // Without the list, a file could replace a preset without asking, or hide a built-in one.
                 val list = onList()
                 val target = UnitPresets.importTarget(fileName, preset, list)
-                if (target.replaces && !isAgreed) {
+                // A yes was to one preset. If the file would now take the place of another, that is a new question.
+                if (target.replaces && target.id != agreed) {
                     replacingName = list["custom"].array.find { it["name"].string == target.id }?.get("displayName").string ?: target.id
-                    replacing = fileName to preset
+                    replacing = Triple(fileName, preset, target.id)
                 } else {
                     onImport(target.id, target.preset)
                 }
@@ -199,7 +210,7 @@ internal fun UnitPresetsList(
             // A default on its way out would be undone by this, so the file waits for it.
             else -> {
                 snapshotFlow { saving }.first { it == null }
-                import(file.name, preset, isAgreed = false)
+                import(file.name, preset, agreed = null)
             }
         }
     }
@@ -233,10 +244,10 @@ internal fun UnitPresetsList(
             )
         }
     }
-    replacing?.let { (fileName, preset) ->
+    replacing?.let { (fileName, preset, id) ->
         // The presets are read again, since another admin may have named one like this file's since the question went up.
         Ask("Replace $replacingName?", "Anyone who uses it will see the units from the file.", "Replace", "Cancel", onClose = { replacing = null }) {
-            import(fileName, preset, isAgreed = true)
+            import(fileName, preset, agreed = id)
         }
     }
     if (isChoosing) AlertDialog(

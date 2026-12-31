@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// The server's words for what went wrong, or that it couldn't be asked.
 private func reason(_ error: Error) -> String { (error as? ServerError)?.message ?? "Can’t reach the server." }
 
-/// The boat's presets, for an admin: which one is the default, and each one's own sheet to change or delete it.
+/// The boat's presets, for an admin: which one is the default, each one's own sheet to change, export or delete it, and a way to import one.
 struct UnitPresetsView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +18,7 @@ struct UnitPresetsView: View {
     @State private var isImporting = false
     @State private var importProblem: String?
     /// A file that would take the place of one of the boat's presets, which waits for a yes.
-    @State private var replacing: (String, JSON.Object)?
+    @State private var replacing: (String, JSON.Object, String)?
     @State private var isAsking = false
     @State private var replacingName = ""
 
@@ -64,11 +64,14 @@ struct UnitPresetsView: View {
         }
         .sheet(item: $editing) { UnitPresetSheet(id: $0.id, title: $0.name).themed() }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.json]) { chosen in
-            if case .success(let file) = chosen { read(file) }
+            switch chosen {
+            case .success(let file): read(file)
+            case .failure(let error): if (error as? CocoaError)?.code != .userCancelled { failed(importing: nil) }
+            }
         }
         // The file is kept apart from whether the question is up, which is over before the answer is acted on.
         .confirm("Replace \(replacingName)?", isPresented: $isAsking, message: "Anyone who uses it will see the units from the file.", action: "Replace") {
-            if let (fileName, preset) = replacing { save(fileName, preset, isAgreed: true) }
+            if let (fileName, preset, id) = replacing { save(fileName, preset, agreed: id) }
         }
     }
 
@@ -78,26 +81,29 @@ struct UnitPresetsView: View {
         let isLent = file.startAccessingSecurityScopedResource()
         defer { if isLent { file.stopAccessingSecurityScopedResource() } }
         // One byte past the most a preset can be says the file is longer, without reading the rest.
-        guard let handle = try? FileHandle(forReadingFrom: file), let bytes = try? handle.read(upToCount: UnitPresets.mostFileBytes + 1) else {
-            return failed(importing: nil)
-        }
-        try? handle.close()
-        guard let preset = UnitPresets.fromFile(UnitPresets.text(ofFile: bytes)) else { return failed(importing: "This file isn’t a unit preset.") }
-        save(file.lastPathComponent, preset, isAgreed: false)
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return failed(importing: nil) }
+        defer { try? handle.close() }
+        let bytes: Data?
+        do { bytes = try handle.read(upToCount: UnitPresets.mostFileBytes + 1) } catch { return failed(importing: nil) }
+        // An empty file has no bytes to give, and is no preset.
+        guard let preset = UnitPresets.fromFile(UnitPresets.text(ofFile: bytes ?? Data())) else { return failed(importing: "This file isn’t a unit preset.") }
+        save(file.lastPathComponent, preset, agreed: nil)
     }
 
     /// - Parameter preset: What the file holds. Where it goes is worked out from the boat's presets as they are now, since
     ///   another admin may have named one like this file's since a question went up.
-    private func save(_ fileName: String, _ preset: JSON.Object, isAgreed: Bool) {
+    /// - Parameter agreed: The preset someone said yes to replacing.
+    private func save(_ fileName: String, _ preset: JSON.Object, agreed: String?) {
         isImporting = true
         Task { [session] in
             do {
                 // Without the list, a file could replace a preset without asking, or hide a built-in one.
                 let list = try await session.unitPresetList()
                 let target = UnitPresets.importTarget(fileName: fileName, preset: preset, list: list)
-                if target.replaces && !isAgreed {
+                // A yes was to one preset. If the file would now take the place of another, that is a new question.
+                if target.replaces && target.id != agreed {
                     replacingName = (list["custom"]?.array ?? []).first { $0["name"]?.string == target.id }?["displayName"]?.string ?? target.id
-                    replacing = (fileName, preset)
+                    replacing = (fileName, preset, target.id)
                     isAsking = true
                 } else {
                     try await session.save(unitPreset: target.id, target.preset)

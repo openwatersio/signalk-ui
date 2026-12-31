@@ -1260,6 +1260,16 @@
       "name": "a unit that is not text",
       "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": 1, \"targetUnit\": \"foot\"}}}",
       "expected": false
+    },
+    {
+      "name": "a word without quotes",
+      "text": "{\"name\":\"Feet\",\"version\":wrong,\"categories\":{\"depth\":{\"baseUnit\":\"m\",\"targetUnit\":\"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a number JSON has no such spelling for",
+      "text": "{\"name\":\"Feet\",\"extra\":01,\"categories\":{\"depth\":{\"baseUnit\":\"m\",\"targetUnit\":\"foot\"}}}",
+      "expected": false
     }
   ],
   "imports": [

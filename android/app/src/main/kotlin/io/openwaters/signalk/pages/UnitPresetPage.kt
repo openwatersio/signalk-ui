@@ -79,7 +79,8 @@ fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
                     context.contentResolver.openOutputStream(place, "wt")?.use { it.write(UnitPresets.fileText(preset).toByteArray()) } != null
                 } catch (_: IOException) {
                     false
-                } catch (_: SecurityException) {
+                } catch (_: RuntimeException) {
+                    // Whatever the app that holds the file throws comes through as it is.
                     false
                 }
             }

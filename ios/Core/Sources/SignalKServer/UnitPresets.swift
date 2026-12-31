@@ -63,9 +63,10 @@ public final class UnitPresetChanges {
     }
 
     /// Every preset, as the server lists them. A page from a proxy is no list, and would make every ID and name look free.
+    /// So would a list without the boat's own presets, which the server sends even when there are none.
     public static func presets(_ ask: Ask) async throws -> JSON {
         let list = try await ask("\(api)/presets", "GET", nil)
-        guard list["builtIn"]?.array != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        guard list["builtIn"]?.array != nil, list["custom"]?.array != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
         return list
     }
 

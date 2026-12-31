@@ -60,6 +60,14 @@ class SavedUnitPresetsTest(private val list: String, private val name: String, p
 
     /** A new list fails here until something runs it. */
     class Whole {
+        @Test fun `a file nested too far to read is no preset`() {
+            fun file(depth: Int) = """{"name":"Feet","extra":${"[".repeat(depth)}${"]".repeat(depth)},"categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}}}"""
+            assertTrue(UnitPresets.fromFile(file(200)) != null)
+            assertEquals(null, UnitPresets.fromFile(file(20_000)))
+            // A bracket in a name is not a list.
+            assertTrue(UnitPresets.fromFile(file(1).replace("Feet", "[".repeat(300) + "\\\"")) != null)
+        }
+
         @Test fun `every list is run`() {
             assertEquals(setOf("about") + lists, file.fields.keys)
             assertTrue(file["about"] is JsonPrimitive)

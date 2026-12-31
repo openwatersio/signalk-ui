@@ -86,6 +86,9 @@ import Testing
         #expect(try await UnitPresetChanges.presets(boat.ask)["custom"]?.array?.count == 1)
         boat.list = "<html>Sign in</html>"
         await #expect(throws: ServerError.self) { try await UnitPresetChanges.presets(boat.ask) }
+        // Without the boat's own presets, a file's ID would look free.
+        boat.list = .object(["builtIn": .array([])])
+        await #expect(throws: ServerError.self) { try await UnitPresetChanges.presets(boat.ask) }
     }
 
     @Test func theDefaultIsAskedForAgain() async throws {

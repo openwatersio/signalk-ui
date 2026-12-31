@@ -5,6 +5,7 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -123,15 +124,43 @@ object UnitPresets {
      * preset without a name or kinds of value, and a kind without a stored unit and a unit to show it in.
      */
     fun fromFile(text: String): JsonObject? {
+        if (!isShallow(text)) return null
         val value = try {
             Json.parseToJsonElement(text) as? JsonObject
         } catch (_: SerializationException) {
             null
         } ?: return null
         val categories = (value["categories"] as? JsonObject)?.values.orEmpty()
-        val isPreset = !value["name"].string.isNullOrBlank() && categories.isNotEmpty() &&
+        val isPreset = isStrict(value) && !value["name"].string.isNullOrBlank() && categories.isNotEmpty() &&
             categories.all { it is JsonObject && it["baseUnit"].string != null && it["targetUnit"].string != null }
         return value.takeIf { isPreset }
+    }
+
+    /** Lists and objects inside each other further than this are no preset, and reading them could use up the stack. */
+    private const val MAX_DEPTH = 256
+
+    private fun isShallow(text: String): Boolean {
+        var depth = 0
+        var isQuoted = false
+        var isEscaped = false
+        for (letter in text) when {
+            isEscaped -> isEscaped = false
+            isQuoted -> if (letter == '\\') isEscaped = true else if (letter == '"') isQuoted = false
+            letter == '"' -> isQuoted = true
+            letter == '[' || letter == '{' -> if (++depth > MAX_DEPTH) return false
+            letter == ']' || letter == '}' -> depth--
+        }
+        return true
+    }
+
+    private val NUMBER = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
+
+    /** The reader lets through a word without quotes and a number JSON has no such spelling for, which the server refuses or another reader reads differently. */
+    private fun isStrict(value: JsonElement): Boolean = when (value) {
+        is JsonObject -> value.values.all(::isStrict)
+        is JsonArray -> value.all(::isStrict)
+        is JsonNull -> true
+        is JsonPrimitive -> value.isString || value.content == "true" || value.content == "false" || NUMBER.matches(value.content)
     }
 
     /** A preset as the text of a file another boat can import. */

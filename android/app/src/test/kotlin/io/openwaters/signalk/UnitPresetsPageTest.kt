@@ -170,6 +170,23 @@ class UnitPresetsPageTest {
         assert(sent.single().contains(""""name":"Feet 2"""")) { sent }
     }
 
+    @Test fun aYesToOnePresetIsNotAYesToAnother() {
+        answer.complete(Unit)
+        var now = json("""{"builtIn":[],"custom":[{"name":"Ours","displayName":"Our own"}]}""")
+        show {
+            UnitPresetsList(choice, emptyMap(), null, {}, {}, file = PresetFile("ours.json", feet), onList = { now }, onImport = { id, preset -> sent += "$id $preset" }) {}
+        }
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        // Another admin makes the preset the file is named after exactly.
+        now = json("""{"builtIn":[],"custom":[{"name":"Ours","displayName":"Our own"},{"name":"ours","displayName":"Theirs"}]}""")
+        touch("Replace")
+        compose.onNodeWithText("Replace Theirs?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+        touch("Replace")
+        compose.waitForIdle()
+        assert(sent.single().startsWith("ours ")) { sent }
+    }
+
     @Test fun theDefaultWaitsWhileAFileIsSaved() {
         showImporting(PresetFile("feet.json", feet))
         compose.waitForIdle()

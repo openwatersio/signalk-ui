@@ -70,9 +70,12 @@ internal suspend fun readPreset(ask: Ask, id: String): UnitPresetRead {
     return UnitPresetRead(preset, presets(ask), read("$API/definitions"), read("$API/config")["activePreset"].string)
 }
 
-/** Every preset, as the server lists them. A page from a proxy is no list, and would make every ID and name look free. */
+/**
+ * Every preset, as the server lists them. A page from a proxy is no list, and would make every ID and name look free. So would a
+ * list without the boat's own presets, which the server sends even when there are none.
+ */
 private suspend fun presets(ask: Ask) =
-    ask("$API/presets", null, "GET").takeIf { it["builtIn"] is JsonArray } ?: throw ServerError(200, "Signal K answered with something else.")
+    ask("$API/presets", null, "GET").takeIf { it["builtIn"] is JsonArray && it["custom"] is JsonArray } ?: throw ServerError(200, "Signal K answered with something else.")
 
 /** Every preset as the boat has them now, for a file that may take the place of one. */
 suspend fun Session.unitPresetList(): JsonElement = ask { presets(it) }
