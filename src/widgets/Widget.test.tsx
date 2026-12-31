@@ -20,7 +20,8 @@ describe('a battery that reports only its charge', () => {
   it('has a bar', () => {
     draw({ path: CHARGE, value: 0.82, meta: { units: 'ratio' } })
     const fill = screen.getByRole('presentation').firstElementChild as HTMLElement
-    expect(fill.style.width).toBe('82%')
+    // All but 18% of it is in the track.
+    expect(fill.style.translate).toBe('-18%')
   })
 
   it('has no bar without a range, since an empty one would read as an empty battery', () => {
