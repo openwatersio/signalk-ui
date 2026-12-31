@@ -22,11 +22,14 @@ Change a rule by changing its case here first. The web's tests run these files a
 
 ## What the web saves
 
-The files in [saved](saved) are about what the web UI saves on the server and the apps read back. Nothing copies them: the web's tests and both apps' core tests run each file where it is, so a change to one has to pass in all three before it merges. CI runs both apps' core tests when one of these files changes. Each of the three fails for a file or a list in the folder that it doesn't run.
+The files in [saved](saved) are about what the web UI saves on the server and the apps read back, or save there themselves. Nothing copies them: the web's tests and both apps' core tests run each file where it is, so a change to one has to pass in all three before it merges. CI runs both apps' core tests when one of these files changes. Each of the three fails for a file or a list in the folder that it doesn't run.
 
-| File                    | Web                                                    | iOS and Android                                  |
-| ----------------------- | ------------------------------------------------------ | ------------------------------------------------ |
-| `saved/dashboards.json` | [src/home/saved.test.ts](../../src/home/saved.test.ts) | `SavedDashboardsTests` and `SavedDashboardsTest` |
+| File                      | Web                                                                  | iOS and Android                                    |
+| ------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
+| `saved/dashboards.json`   | [src/home/saved.test.ts](../../src/home/saved.test.ts)               | `SavedDashboardsTests` and `SavedDashboardsTest`   |
+| `saved/unit-presets.json` | [src/data/savedPresets.test.ts](../../src/data/savedPresets.test.ts) | `SavedUnitPresetsTests` and `SavedUnitPresetsTest` |
+
+`unit-presets.json` is about the server's unit presets, which the web UI and both apps change: the ID a new one is saved under, a name another preset has, the kinds of value a preset shows with the units to choose from, what saving sends, and what deleting says it does. `WRITE_SAVED=1 npx vitest run src/data/savedPresets.test.ts` writes what the web's code answers into the file.
 
 The `dashboards` cases hold each dashboard as the apps show it, with its name, icon and things, and the `bar` cases what a phone's bar has room for. A `saves` case runs the web's own code for a change to a dashboard and holds what that returns, so a change to what is written shows up as a change to this file. `WRITE_SAVED=1 npx vitest run src/home/saved.test.ts` writes what the code returns into the file; run `npm run format` after it. The cases cover `setPlaces`, which arranges a dashboard, and `putApp`, which puts an app on one. The page gives a new thing a place and a dashboard an id before it saves, which no case has.
 

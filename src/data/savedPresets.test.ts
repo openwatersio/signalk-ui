@@ -43,7 +43,7 @@ describe('a name another preset has', () => {
 })
 
 describe('the kinds of value a preset shows', () => {
-  it.each(contract.shown as (Case & { preset: Preset; definitions?: Record<string, UnitDefinition> })[])(
+  it.each(contract.shown as unknown as (Case & { preset: Preset; definitions?: Record<string, UnitDefinition> })[])(
     '$name',
     (each) =>
       check(
@@ -67,7 +67,7 @@ describe('what saving a preset sends', () => {
     change: Record<string, Record<string, string | null>>
     list: PresetList
   }
-  it.each(contract.saves as Save[])('$name', (each) => {
+  it.each(contract.saves as unknown as Save[])('$name', (each) => {
     const categories: Record<string, UnitPreference> = { ...each.preset.categories }
     for (const [category, change] of Object.entries(each.change)) {
       const next: Record<string, unknown> = { ...categories[category] }
@@ -85,7 +85,7 @@ describe('what saving a preset sends', () => {
 })
 
 describe('what deleting a preset does', () => {
-  it.each(contract.deletes as (Case & { id: string; boat?: string; list: PresetList })[])('$name', (each) =>
+  it.each(contract.deletes as unknown as (Case & { id: string; boat?: string; list: PresetList })[])('$name', (each) =>
     check(each, whatDeletingDoes(each.id, each.boat, each.list))
   )
 })
