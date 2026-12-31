@@ -40,6 +40,10 @@ sealed class Screen(val address: String) {
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
     data object Units : Screen("units")
+    /** The boat's sets of units, for an admin. */
+    data object UnitPresets : Screen("unit-presets")
+    /** One of them, by its ID. */
+    data class UnitPreset(val id: String) : Screen("unit-preset $id")
     /** Who can sign in to the boat. */
     data object Users : Screen("users")
     data object NewUser : Screen("new-user")
@@ -71,7 +75,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this == NewUser || this is User || this is AccessDevice || this == SourcePriority
+    private val isForm get() = this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -83,9 +87,10 @@ sealed class Screen(val address: String) {
             "notice" -> Notice(address.substringAfter(' '))
             "user" -> User(address.substringAfter(' '))
             "access-device" -> AccessDevice(address.substringAfter(' '))
+            "unit-preset" -> UnitPreset(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, Users, NewUser, AccessDevices, SourcePriority, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, StandardAdmin, Help).first { it.address == address }
         }
     }
 }

@@ -47,7 +47,7 @@ private struct WhenSecure<Value: Sendable, Content: View>: View {
 }
 
 /// A row that opens what it names.
-private struct OpeningRow: View {
+struct OpeningRow: View {
     let title: String
     let line: String
     let open: () -> Void

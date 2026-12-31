@@ -513,7 +513,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("knows the units") { session.units != nil }
         let before = try #require(session.units?.boat)
         try await session.chooseUnits(nil)
-        #expect(session.units?.own == nil && session.units?.canShareOwn == false)
+        #expect(session.units?.own == nil)
         await session.loadUnitSamples()
         #expect(session.unitSamples["nautical-metric"] == "kn · m · °C · mbar")
 
@@ -527,7 +527,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         reading.cancel()
 
         try await session.setBoatUnits("metric")
-        #expect(session.units?.boat == "metric" && session.units?.canShareOwn == false)
+        #expect(session.units?.boat == "metric")
         try await session.setBoatUnits(before)
 
         // Chosen on another device, then deleted by an admin.

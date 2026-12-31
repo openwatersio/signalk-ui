@@ -43,8 +43,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/connections/:id` | One connection | Behind |
 | `settings/connections/:id/devices/:device` | A device on a connection | Behind |
 | `settings/history` | History | Behind |
-| `settings/units` | Units | Behind. An admin can make their own units the default. Only the web can make, change or delete a set of units |
-| `settings/units/:id` | One set of units | Behind |
+| `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. Only the web imports a preset from a file |
+| `settings/units/:id` | One set of units | Behind. An admin changes or deletes a preset in a sheet, and one of the server's own is saved as a new preset. Only the web exports one to a file |
 
 ## Plugins
 

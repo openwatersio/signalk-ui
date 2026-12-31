@@ -20,6 +20,8 @@ The ones at the top matter most.
 | **A sign-in page with only a password** | A phone is used by one person, and typing a password on it is the slow way in | One page after a boat is added: Request access, Sign in with a password, or Continue without signing in | Offer the same three on the sign-in page, with the same words, so a tablet at the helm needs no password either |
 | **A bar on every page for a restart** | A phone has the menu, the page's title and perhaps a lost connection's bar already, and there is no slim bar left that a thumb can touch | The first row in Notifications, which counts on its badge on every page | Nothing, unless the bar proves easy to miss there too |
 | **No sign of a request that is waiting** | The app can be closed for hours before an admin answers | A row in Notifications that opens the request, where someone can cancel it | Show the browser's own request there too, once the web can send one |
+| **Two dropdowns in one row,** such as a preset's unit and its decimal places for each kind of value | A phone's row has room for one control, and at large text not for that | A field for each, named as the web names them for a screen reader: "Speed unit" and "Speed decimal places" | Stack the two under the kind's name when the window is narrow or the text is large |
+| **A name asked for after saving,** in a dialog over the page, when a built-in preset is saved as a new one | The form is a sheet on iOS, which doesn't open one sheet over another | "Name" is a field of the form, empty, and saving without one says "Give it a name". A new name alone is enough to save | Ask for the name in the form too, which also lets someone copy a preset before changing it |
 
 ## Worth settling once for all three
 
