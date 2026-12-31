@@ -32,7 +32,8 @@ public enum DashboardGrid: String, Sendable, CaseIterable {
 }
 
 /// Where everything on a dashboard is, by the rules the web UI arranges it with, so a dashboard looks the same in both. The
-/// cases in test/contract/saved hold both to the same answers.
+/// cases in test/contract/saved hold both to the same answers. A dashboard saved from a template by versions 0.1 and 0.2 of
+/// the web UI has only what its list holds here, without the widgets the template finds on the boat.
 public enum Arrangement {
     /// The grid versions 0.3 and older of the web UI saved a `place` on.
     private static let older = (columns: 24, rows: 16)
