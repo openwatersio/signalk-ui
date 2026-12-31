@@ -25,7 +25,7 @@ const inMenu = (page: Page) =>
 
 /** The answer to a question src/server/connection.ts asks once the server has sent the notifications the boat has. */
 const isAnswer = (message: string | Buffer) => String(message).includes('"all-notified"')
-/** Pages that have had it. */
+/** Pages that have had it on the connection they have now. */
 const answered = new WeakSet<Page>()
 /** Pages that hear the boat through `between`. */
 const relayed = new WeakSet<Page>()
@@ -34,27 +34,31 @@ const relayed = new WeakSet<Page>()
 const between = (
   page: Page,
   onOpen: (socket: WebSocketRoute, server: WebSocketRoute) => void,
-  pass = (message: string | Buffer, socket: WebSocketRoute) => socket.send(message)
+  pass = (message: string | Buffer, send: (message: string | Buffer) => void) => send(message)
 ) => {
   relayed.add(page)
   return page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    answered.delete(page)
     const server = socket.connectToServer()
-    server.onMessage((message) => {
-      pass(message, socket)
+    const send = (message: string | Buffer) => {
+      socket.send(message)
       if (isAnswer(message)) answered.add(page)
-    })
+    }
+    server.onMessage((message) => pass(message, send))
     onOpen(socket, server)
   })
 }
 
 /** Opens a page, and waits until it takes whatever comes next from the boat as new. It can still be asking about plugins. */
 async function open(page: Page, address = './#/data') {
-  page.on('websocket', (socket) =>
+  page.on('websocket', (socket) => {
+    // With `between`, this is what reaches the test. The page has it once it has been passed on.
+    if (relayed.has(page) || !socket.url().includes('serverevents=')) return
+    answered.delete(page)
     socket.on('framereceived', ({ payload }) => {
-      // With `between`, this is what reaches the test. The page has it once it has been passed on.
-      if (isAnswer(payload) && !relayed.has(page)) answered.add(page)
+      if (isAnswer(payload)) answered.add(page)
     })
-  )
+  })
   await page.goto(address)
   await expect(inMenu(page)).toBeVisible()
   // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
@@ -552,9 +556,9 @@ test.describe('a failing plugin', () => {
       (socket) => {
         tell = () => socket.send(statuses())
       },
-      (message, socket) => {
+      (message, send) => {
         const said = JSON.parse(String(message)) as { type?: string }
-        socket.send(said.type === 'PROVIDERSTATUS' ? statuses() : message)
+        send(said.type === 'PROVIDERSTATUS' ? statuses() : message)
       }
     )
     /** Changes what the server says of it, and has it say so at once instead of within five seconds. */
@@ -899,7 +903,7 @@ test('what took over the screen before the connection dropped doesn’t speak fo
 }) => {
   let drop = () => {}
   let holds = false
-  let answer = () => {}
+  let answer: (() => void) | undefined
   await between(
     page,
     (socket, server) => {
@@ -908,10 +912,10 @@ test('what took over the screen before the connection dropped doesn’t speak fo
         void server.close()
       }
     },
-    (message, socket) => {
+    (message, send) => {
       // What says that everything has been sent.
-      if (holds && isAnswer(message)) answer = () => socket.send(message)
-      else socket.send(message)
+      if (holds && isAnswer(message)) answer = () => send(message)
+      else send(message)
     }
   )
   await open(page)
@@ -923,7 +927,8 @@ test('what took over the screen before the connection dropped doesn’t speak fo
   const bar = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await expect(bar).toContainText('Alarm')
   await expect(takeover(page)).toHaveCount(0)
-  answer()
+  await expect.poll(() => !!answer, 'The boat has answered').toBe(true)
+  answer!()
   await expect(bar).toBeVisible()
   await expect(takeover(page)).toHaveCount(0)
 })
