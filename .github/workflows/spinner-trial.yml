@@ -1,0 +1,53 @@
+# A measurement, not to be merged: what the iPhone app does when a web app's page never loads.
+name: Spinner trial
+on:
+  push:
+    branches: [bkeepers/friction-spinner-trial]
+permissions:
+  contents: read
+jobs:
+  look:
+    name: ${{ matrix.test }}
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [testFilesOfAWebAppBelongToASignIn, testWebAppBehindAnotherTabLosesItsSignIn, testFirstBoatFromAddressToLiveValue]
+    runs-on: xcode-27
+    timeout-minutes: 50
+    env:
+      SIGNALK_TEST_SERVERS: http://localhost:3710,http://localhost:3720
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+      - run: |
+          for boat in 3710:Aurora 3720:Wren; do
+            port=${boat%:*}
+            PORT=$port SIGNALK_DEV_NAME=${boat#*:} SIGNALK_DEV_DIR="$RUNNER_TEMP/$port" node scripts/server.mjs > "$RUNNER_TEMP/$port.log" 2>&1 &
+            for _ in $(seq 1 90); do
+              if curl -fs --max-time 5 "http://localhost:$port/skServer/loginStatus" | grep -q '"authenticationRequired":true'; then continue 2; fi
+              sleep 2
+            done
+            cat "$RUNNER_TEMP/$port.log"; exit 1
+          done
+      - run: |
+          id=$(scripts/start-simulator.sh 'iPhone 18 Pro')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          mkdir -p out
+          xcrun simctl spawn "$id" log stream --level info --style compact --predicate 'subsystem == "trial" OR (process BEGINSWITH "com.apple.WebKit" AND subsystem == "com.apple.WebKit") OR (process == "Signal K" AND subsystem == "com.apple.WebKit")' > out/stream.txt 2>&1 &
+      - run: >-
+          xcodebuild test -project ios/SignalK.xcodeproj -scheme SignalK -destination "id=$SIMULATOR"
+          -only-testing:SignalKUITests/AppTests/${{ matrix.test }} -test-iterations 4
+          -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult" 2>&1 | tee out/test.txt | grep -E "error:|Test Case"
+        shell: bash
+        env:
+          TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
+          TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: out-${{ matrix.test }}
+          path: out/
