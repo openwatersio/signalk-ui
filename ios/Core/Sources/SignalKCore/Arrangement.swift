@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where something is on a dashboard, in whole cells: its top left column and row, counted from 0, and its size.
-public struct Place: Sendable, Hashable {
+public struct DashboardPlace: Sendable, Hashable {
     public let column: Int
     public let row: Int
     public let width: Int
@@ -14,14 +14,14 @@ public struct Place: Sendable, Hashable {
         self.height = height
     }
 
-    func overlaps(_ other: Place) -> Bool {
+    func overlaps(_ other: DashboardPlace) -> Bool {
         column < other.column + other.width && other.column < column + width && row < other.row + other.height
             && other.row < row + height
     }
 }
 
 /// The cells of a dashboard that fills the screen. One with more on it than fits has more rows, and scrolls.
-public enum Grid: String, Sendable, CaseIterable {
+public enum DashboardGrid: String, Sendable, CaseIterable {
     /// One cell is the smallest widget.
     case wide = "9x6"
     /// The same cells on a screen taller than it is wide.
@@ -46,32 +46,45 @@ public enum Arrangement {
     /// Something that needs a place: the smallest it can be, and what it takes when nobody has said.
     private struct Thing {
         let id: String
-        var place: Place?
+        var place: DashboardPlace?
         let min: (Int, Int)
         let units: (Int, Int)
         var isFrame = false
         var isFixed = false
     }
 
-    /// The place of each thing that shows on `page`, one of the dashboards saved under `home`, by its id.
+    /// The place of each thing that shows on a dashboard, by its id.
     ///
-    /// - Parameter installed: Decides which icons show: one whose app is gone has no place.
-    public static func of(page: JSON?, installed: [WebApp], grid: Grid) -> [String: Place] {
-        let items = itemsOf(page)
+    /// - Parameters:
+    ///   - pages: The dashboards saved as `pages` under `home`.
+    ///   - on: Which of them, counted from 0 among those that have a list of items.
+    ///   - installed: Decides which icons show: one whose app is gone has no place.
+    public static func of(pages: JSON?, on: Int, installed: [WebApp], grid: DashboardGrid) -> [String: DashboardPlace] {
+        let all = dashboards(pages)
+        let items = all.indices.contains(on) ? all[on] : []
         let things = items.compactMap { thingOf($0, installed, grid) }
         return followed(things, items, installed, grid) ?? placesOf(things, grid)
     }
 
-    private static func itemsOf(_ page: JSON?) -> [JSON] {
+    /// What is on each dashboard, as the web UI reads it. Everything has an id of its own, except an app's icon, which has
+    /// the app's and can be on each dashboard once. So an id counts once on a dashboard, and any other than an icon's counts
+    /// once on all of them.
+    static func dashboards(_ pages: JSON?) -> [[JSON]] {
         var seen = Set<String>()
-        return (page?["items"]?.array ?? []).filter { item in
-            guard let id = item["id"]?.string, item["type"]?.string != nil else { return false }
-            return seen.insert(id).inserted
+        return (pages?.array ?? []).compactMap { $0["items"]?.array }.map { items in
+            var here = Set<String>()
+            return items.filter { item in
+                guard let id = item["id"]?.string, let kind = item["type"]?.string else { return false }
+                if here.contains(id) || (kind != "app" && seen.contains(id)) { return false }
+                here.insert(id)
+                if kind != "app" { seen.insert(id) }
+                return true
+            }
         }
     }
 
     /// A place as it was saved, or nothing when it isn't one.
-    private static func readPlace(_ value: JSON?, columns: Int) -> Place? {
+    private static func readPlace(_ value: JSON?, columns: Int) -> DashboardPlace? {
         guard let all = value?.array, all.count == 4 else { return nil }
         let numbers = all.compactMap { each -> Int? in
             guard let number = each.number, number == number.rounded(.down), abs(number) < 1e9 else { return nil }
@@ -81,16 +94,16 @@ public enum Arrangement {
         let (column, row, width, height) = (numbers[0], numbers[1], numbers[2], numbers[3])
         // Far more rows than anyone makes, so a mistake in storage can't make a dashboard that never ends.
         let isInside = column >= 0 && row >= 0 && column + width <= columns && row + height <= 1000
-        return isInside && width > 0 && height > 0 ? Place(column, row, width, height) : nil
+        return isInside && width > 0 && height > 0 ? DashboardPlace(column, row, width, height) : nil
     }
 
-    private static func placeIn(_ item: JSON, _ grid: Grid) -> Place? {
+    private static func placeIn(_ item: JSON, _ grid: DashboardGrid) -> DashboardPlace? {
         readPlace(item["places"]?[grid.rawValue], columns: grid.columns)
     }
 
-    private static func olderPlaceOf(_ item: JSON) -> Place? { readPlace(item["place"], columns: older.columns) }
+    private static func olderPlaceOf(_ item: JSON) -> DashboardPlace? { readPlace(item["place"], columns: older.columns) }
 
-    private static func thingOf(_ item: JSON, _ installed: [WebApp], _ grid: Grid) -> Thing? {
+    private static func thingOf(_ item: JSON, _ installed: [WebApp], _ grid: DashboardGrid) -> Thing? {
         guard let id = item["id"]?.string else { return nil }
         let place = placeIn(item, grid)
         switch item["type"]?.string {
@@ -112,7 +125,7 @@ public enum Arrangement {
     /// Places from the arrangement a grid follows. An upright screen with none of its own follows the wide one. On a wide
     /// one a `place` is newer than any `places`, since saving those takes it away and only an older version writes it again.
     /// Nothing when there is nothing to follow.
-    private static func followed(_ things: [Thing], _ items: [JSON], _ installed: [WebApp], _ grid: Grid) -> [String: Place]? {
+    private static func followed(_ things: [Thing], _ items: [JSON], _ installed: [WebApp], _ grid: DashboardGrid) -> [String: DashboardPlace]? {
         if grid != .wide {
             let isPlaced = items.contains { placeIn($0, .wide) != nil || olderPlaceOf($0) != nil }
             if things.contains(where: { $0.place != nil }) || !isPlaced { return nil }
@@ -151,14 +164,14 @@ public enum Arrangement {
     }
 
     /// The free place nearest to this one, further down when the screen is full.
-    private static func nearest(_ wanted: Place, _ taken: [Place], _ grid: Grid) -> Place {
-        var best: Place?
+    private static func nearest(_ wanted: DashboardPlace, _ taken: [DashboardPlace], _ grid: DashboardGrid) -> DashboardPlace {
+        var best: DashboardPlace?
         var least = Int.max
         var depth = grid.rows
         while best == nil {
             for row in stride(from: 0, through: depth - wanted.height, by: 1) {
                 for column in stride(from: 0, through: grid.columns - wanted.width, by: 1) {
-                    let place = Place(column, row, wanted.width, wanted.height)
+                    let place = DashboardPlace(column, row, wanted.width, wanted.height)
                     let distance = abs(column - wanted.column) + abs(row - wanted.row)
                     if distance < least && !taken.contains(where: place.overlaps) {
                         best = place
@@ -198,22 +211,22 @@ public enum Arrangement {
     /// does and what filled the screen still fills it. Rows of icons and small widgets would come out uneven that way, so
     /// there each step is a cell, unless they fill the screen. Only something that would be too small for its content goes
     /// elsewhere.
-    private static func fromOlder(_ things: [Thing]) -> [String: Place] {
+    private static func fromOlder(_ things: [Thing]) -> [String: DashboardPlace] {
         let step = stepOf(things)
         // Halves go up, as the web's rounding has them.
         func scaled(_ value: Int, _ cells: Int, _ of: Int) -> Int {
             if let step { value / step } else { Int((Double(value) * Double(cells) / Double(of) + 0.5).rounded(.down)) }
         }
-        func across(_ column: Int) -> Int { scaled(column, Grid.wide.columns, older.columns) }
-        func down(_ row: Int) -> Int { scaled(row, Grid.wide.rows, older.rows) }
-        var made: [String: Place] = [:]
-        var taken: [Place] = []
+        func across(_ column: Int) -> Int { scaled(column, DashboardGrid.wide.columns, older.columns) }
+        func down(_ row: Int) -> Int { scaled(row, DashboardGrid.wide.rows, older.rows) }
+        var made: [String: DashboardPlace] = [:]
+        var taken: [DashboardPlace] = []
         for thing in inReadingOrder(things) {
             let place = thing.place!
             let (left, top) = (across(place.column), down(place.row))
             let (width, height) = (across(place.column + place.width) - left, down(place.row + place.height) - top)
             let size = thing.isFixed ? thing.min : (max(thing.min.0, width), max(thing.min.1, height))
-            let found = nearest(Place(left, top, size.0, size.1), taken, .wide)
+            let found = nearest(DashboardPlace(left, top, size.0, size.1), taken, .wide)
             made[thing.id] = found
             taken.append(found)
         }
@@ -221,12 +234,12 @@ public enum Arrangement {
     }
 
     /// A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits.
-    private static func turned(_ things: [Thing]) -> [String: Place] {
-        var made: [String: Place] = [:]
-        var taken: [Place] = []
+    private static func turned(_ things: [Thing]) -> [String: DashboardPlace] {
+        var made: [String: DashboardPlace] = [:]
+        var taken: [DashboardPlace] = []
         for thing in inReadingOrder(things) {
-            let width = min(thing.place!.width, Grid.upright.columns)
-            let found = firstFree(width, thing.place!.height, taken, from: 0, columns: Grid.upright.columns)
+            let width = min(thing.place!.width, DashboardGrid.upright.columns)
+            let found = firstFree(width, thing.place!.height, taken, from: 0, columns: DashboardGrid.upright.columns)
             made[thing.id] = found
             taken.append(found)
         }
@@ -234,11 +247,11 @@ public enum Arrangement {
     }
 
     /// The first free place of this size from a column on, by row and then from the left.
-    private static func firstFree(_ width: Int, _ height: Int, _ taken: [Place], from: Int, columns: Int) -> Place {
+    private static func firstFree(_ width: Int, _ height: Int, _ taken: [DashboardPlace], from: Int, columns: Int) -> DashboardPlace {
         var row = 0
         while true {
             for column in stride(from: from, through: columns - width, by: 1) {
-                let place = Place(column, row, width, height)
+                let place = DashboardPlace(column, row, width, height)
                 if !taken.contains(where: place.overlaps) { return place }
             }
             row += 1
@@ -246,14 +259,14 @@ public enum Arrangement {
     }
 
     /// How many rows a dashboard has: the screen's, or as many as reach what is lowest.
-    private static func rowsOf(_ places: some Collection<Place>, _ grid: Grid) -> Int {
+    private static func rowsOf(_ places: some Collection<DashboardPlace>, _ grid: DashboardGrid) -> Int {
         max(grid.rows, places.map { $0.row + $0.height }.max() ?? 0)
     }
 
     /// Puts each thing in the first space it fits from a column on, so many times its size.
-    private static func flow(_ things: [Thing], _ scale: (Int, Int), _ taken: [Place], from: Int, _ grid: Grid) -> [String: Place] {
+    private static func flow(_ things: [Thing], _ scale: (Int, Int), _ taken: [DashboardPlace], from: Int, _ grid: DashboardGrid) -> [String: DashboardPlace] {
         var all = taken
-        var made: [String: Place] = [:]
+        var made: [String: DashboardPlace] = [:]
         for thing in things {
             let (across, height) =
                 thing.isFrame
@@ -269,9 +282,9 @@ public enum Arrangement {
     /// Where everything on a dashboard is. What was saved with a place has it, and the rest goes in the first space that
     /// fits. On a dashboard with no places at all, the apps that run share two thirds of the screen, or all of it with
     /// nothing else, and widgets are twice their size while everything fits the screen.
-    private static func placesOf(_ things: [Thing], _ grid: Grid) -> [String: Place] {
-        var places: [String: Place] = [:]
-        var taken: [Place] = []
+    private static func placesOf(_ things: [Thing], _ grid: DashboardGrid) -> [String: DashboardPlace] {
+        var places: [String: DashboardPlace] = [:]
+        var taken: [DashboardPlace] = []
         for thing in things {
             if let place = thing.place, !taken.contains(where: place.overlaps) {
                 places[thing.id] = place
@@ -293,7 +306,7 @@ public enum Arrangement {
                 let isAlone = index == frames.count - 1 && index % 2 == 0
                 let first = isAlone ? width : (width + 1) / 2
                 let row = index / 2 * height
-                let place = index % 2 == 1 ? Place(first, row, width - first, height) : Place(0, row, first, height)
+                let place = index % 2 == 1 ? DashboardPlace(first, row, width - first, height) : DashboardPlace(0, row, first, height)
                 places[frame.id] = place
                 taken.append(place)
             }
@@ -303,7 +316,7 @@ public enum Arrangement {
         let rows = rowsOf(taken, grid)
         // Beside the apps they can be twice as wide even where there is no room for twice as tall.
         let scales = isArranged ? [(1, 1)] : [(2, 2)] + (from > 0 ? [(2, 1)] : []) + [(1, 1)]
-        var made: [String: Place] = [:]
+        var made: [String: DashboardPlace] = [:]
         for scale in scales {
             made = flow(rest, scale, taken, from: from, grid)
             if rowsOf(made.values, grid) <= rows { break }

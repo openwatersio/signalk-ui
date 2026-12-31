@@ -68,7 +68,7 @@ describe('what a phone shows of saved dashboards', () => {
 describe('where everything on a dashboard is', () => {
   it.each(contract.places)('$name', (each) => {
     const found = appsOf(each.installed)
-    const [page] = readSaved({ pages: [each.page] }).pages!
+    const page = readSaved({ pages: each.pages }).pages![each.on]
     const on = Object.fromEntries(
       [WIDE, UPRIGHT].map((grid) => [grid.id, Object.fromEntries(arrangementOf(page, found, grid).places)])
     )

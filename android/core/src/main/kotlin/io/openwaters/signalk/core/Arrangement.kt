@@ -5,16 +5,17 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
 /** Where something is on a dashboard, in whole cells: its top left column and row, counted from 0, and its size. */
-data class Place(val column: Int, val row: Int, val width: Int, val height: Int) {
-    internal fun overlaps(other: Place) =
+data class DashboardPlace(val column: Int, val row: Int, val width: Int, val height: Int) {
+    internal fun overlaps(other: DashboardPlace) =
         column < other.column + other.width && other.column < column + width && row < other.row + other.height && other.row < row + height
 }
 
 /** The cells of a dashboard that fills the screen. One with more on it than fits has more rows, and scrolls. */
-enum class Grid(val id: String, val columns: Int, val rows: Int) {
+enum class DashboardGrid(val id: String, val columns: Int, val rows: Int) {
     /** One cell is the smallest widget. */
     WIDE("9x6", 9, 6),
 
@@ -42,39 +43,58 @@ object Arrangement {
 
     /** Something that needs a place: the smallest it can be, and what it takes when nobody has said. */
     private data class Thing(
-        val id: String, val place: Place?, val min: Pair<Int, Int>, val units: Pair<Int, Int>,
+        val id: String, val place: DashboardPlace?, val min: Pair<Int, Int>, val units: Pair<Int, Int>,
         val isFrame: Boolean = false, val isFixed: Boolean = false,
     )
 
     /**
-     * The place of each thing that shows on [page], one of the dashboards saved under `home`, by its id.
+     * The place of each thing that shows on a dashboard, by its id.
      *
+     * @param pages the dashboards saved as `pages` under `home`.
+     * @param on which of them, counted from 0 among those that have a list of items.
      * @param installed decides which icons show: one whose app is gone has no place.
      */
-    fun of(page: JsonElement?, installed: List<BoatApp>, grid: Grid): Map<String, Place> {
-        val items = itemsOf(page)
+    fun of(pages: JsonElement?, on: Int, installed: List<BoatApp>, grid: DashboardGrid): Map<String, DashboardPlace> {
+        val items = dashboards(pages).getOrNull(on).orEmpty()
         val things = items.mapNotNull { thingOf(it, installed, grid) }
         return followed(things, items, installed, grid) ?: placesOf(things, grid)
     }
 
-    private fun itemsOf(page: JsonElement?) =
-        page["items"].array.filter { it["id"].string != null && it["type"].string != null }.distinctBy { it["id"].string }
+    /**
+     * What is on each dashboard, as the web UI reads it. Everything has an id of its own, except an app's icon, which has
+     * the app's and can be on each dashboard once. So an id counts once on a dashboard, and any other than an icon's counts
+     * once on all of them.
+     */
+    internal fun dashboards(pages: JsonElement?): List<List<JsonElement>> {
+        val seen = mutableSetOf<String>()
+        return pages.array.filter { it["items"] is JsonArray }.map { page ->
+            val here = mutableSetOf<String>()
+            page["items"].array.filter { item ->
+                val id = item["id"].string ?: return@filter false
+                val kind = item["type"].string ?: return@filter false
+                if (id in here || (kind != "app" && id in seen)) return@filter false
+                here += id
+                if (kind != "app") seen += id
+                true
+            }
+        }
+    }
 
     /** A place as it was saved, or nothing when it isn't one. */
-    private fun readPlace(value: JsonElement?, columns: Int): Place? {
+    private fun readPlace(value: JsonElement?, columns: Int): DashboardPlace? {
         val numbers = value.array.map { each -> each.number?.takeIf { it == floor(it) && abs(it) < 1e9 }?.toInt() ?: return null }
         if (numbers.size != 4) return null
         val (column, row, width, height) = numbers
         // Far more rows than anyone makes, so a mistake in storage can't make a dashboard that never ends.
         val isInside = column >= 0 && row >= 0 && column + width <= columns && row + height <= 1000
-        return if (isInside && width > 0 && height > 0) Place(column, row, width, height) else null
+        return if (isInside && width > 0 && height > 0) DashboardPlace(column, row, width, height) else null
     }
 
-    private fun placeIn(item: JsonElement, grid: Grid) = readPlace(item["places"][grid.id], grid.columns)
+    private fun placeIn(item: JsonElement, grid: DashboardGrid) = readPlace(item["places"][grid.id], grid.columns)
 
     private fun olderPlaceOf(item: JsonElement) = readPlace(item["place"], OLDER_COLUMNS)
 
-    private fun thingOf(item: JsonElement, installed: List<BoatApp>, grid: Grid): Thing? {
+    private fun thingOf(item: JsonElement, installed: List<BoatApp>, grid: DashboardGrid): Thing? {
         val id = item["id"].string!!
         val place = placeIn(item, grid)
         return when (item["type"].string) {
@@ -95,12 +115,12 @@ object Arrangement {
      * a `place` is newer than any `places`, since saving those takes it away and only an older version writes it again.
      * Nothing when there is nothing to follow.
      */
-    private fun followed(things: List<Thing>, items: List<JsonElement>, installed: List<BoatApp>, grid: Grid): Map<String, Place>? {
-        if (grid != Grid.WIDE) {
-            val isPlaced = items.any { placeIn(it, Grid.WIDE) != null || olderPlaceOf(it) != null }
+    private fun followed(things: List<Thing>, items: List<JsonElement>, installed: List<BoatApp>, grid: DashboardGrid): Map<String, DashboardPlace>? {
+        if (grid != DashboardGrid.WIDE) {
+            val isPlaced = items.any { placeIn(it, DashboardGrid.WIDE) != null || olderPlaceOf(it) != null }
             if (things.any { it.place != null } || !isPlaced) return null
-            val wideThings = items.mapNotNull { thingOf(it, installed, Grid.WIDE) }
-            val wide = followed(wideThings, items, installed, Grid.WIDE) ?: placesOf(wideThings, Grid.WIDE)
+            val wideThings = items.mapNotNull { thingOf(it, installed, DashboardGrid.WIDE) }
+            val wide = followed(wideThings, items, installed, DashboardGrid.WIDE) ?: placesOf(wideThings, DashboardGrid.WIDE)
             return turned(things.map { it.copy(place = wide.getValue(it.id)) })
         }
         val older = items.associate { it["id"].string!! to olderPlaceOf(it) }
@@ -118,13 +138,13 @@ object Arrangement {
     private fun inReadingOrder(things: List<Thing>) = things.sortedWith(compareBy({ it.place!!.row }, { it.place!!.column }))
 
     /** The free place nearest to this one, further down when the screen is full. */
-    private fun nearest(wanted: Place, taken: Collection<Place>, grid: Grid): Place {
-        var best: Place? = null
+    private fun nearest(wanted: DashboardPlace, taken: Collection<DashboardPlace>, grid: DashboardGrid): DashboardPlace {
+        var best: DashboardPlace? = null
         var least = Int.MAX_VALUE
         var depth = grid.rows
         while (best == null) {
             for (row in 0..depth - wanted.height) for (column in 0..grid.columns - wanted.width) {
-                val place = Place(column, row, wanted.width, wanted.height)
+                val place = DashboardPlace(column, row, wanted.width, wanted.height)
                 val distance = abs(column - wanted.column) + abs(row - wanted.row)
                 if (distance < least && taken.none(place::overlaps)) { best = place; least = distance }
             }
@@ -163,49 +183,49 @@ object Arrangement {
      * there each step is a cell, unless they fill the screen. Only something that would be too small for its content goes
      * elsewhere.
      */
-    private fun fromOlder(things: List<Thing>): Map<String, Place> {
+    private fun fromOlder(things: List<Thing>): Map<String, DashboardPlace> {
         val step = stepOf(things)
         // Halves go up, as the web's rounding has them.
         fun scaled(value: Int, cells: Int, of: Int) = if (step != null) value / step else floor(value.toDouble() * cells / of + 0.5).toInt()
-        fun across(column: Int) = scaled(column, Grid.WIDE.columns, OLDER_COLUMNS)
-        fun down(row: Int) = scaled(row, Grid.WIDE.rows, OLDER_ROWS)
-        val made = LinkedHashMap<String, Place>()
+        fun across(column: Int) = scaled(column, DashboardGrid.WIDE.columns, OLDER_COLUMNS)
+        fun down(row: Int) = scaled(row, DashboardGrid.WIDE.rows, OLDER_ROWS)
+        val made = LinkedHashMap<String, DashboardPlace>()
         for (thing in inReadingOrder(things)) {
             val place = thing.place!!
             val (left, top) = across(place.column) to down(place.row)
             val (width, height) = across(place.column + place.width) - left to down(place.row + place.height) - top
             val (wide, tall) = if (thing.isFixed) thing.min else max(thing.min.first, width) to max(thing.min.second, height)
-            made[thing.id] = nearest(Place(left, top, wide, tall), made.values, Grid.WIDE)
+            made[thing.id] = nearest(DashboardPlace(left, top, wide, tall), made.values, DashboardGrid.WIDE)
         }
         return made
     }
 
     /** A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits. */
-    private fun turned(things: List<Thing>): Map<String, Place> {
-        val made = LinkedHashMap<String, Place>()
+    private fun turned(things: List<Thing>): Map<String, DashboardPlace> {
+        val made = LinkedHashMap<String, DashboardPlace>()
         for (thing in inReadingOrder(things)) {
-            val width = min(thing.place!!.width, Grid.UPRIGHT.columns)
-            made[thing.id] = firstFree(width, thing.place.height, made.values, 0, Grid.UPRIGHT.columns)
+            val width = min(thing.place!!.width, DashboardGrid.UPRIGHT.columns)
+            made[thing.id] = firstFree(width, thing.place.height, made.values, 0, DashboardGrid.UPRIGHT.columns)
         }
         return made
     }
 
     /** The first free place of this size from a column on, by row and then from the left. */
-    private fun firstFree(width: Int, height: Int, taken: Collection<Place>, from: Int, columns: Int): Place {
+    private fun firstFree(width: Int, height: Int, taken: Collection<DashboardPlace>, from: Int, columns: Int): DashboardPlace {
         var row = 0
         while (true) {
-            for (column in from..columns - width) Place(column, row, width, height).let { if (taken.none(it::overlaps)) return it }
+            for (column in from..columns - width) DashboardPlace(column, row, width, height).let { if (taken.none(it::overlaps)) return it }
             row++
         }
     }
 
     /** How many rows a dashboard has: the screen's, or as many as reach what is lowest. */
-    private fun rowsOf(places: Collection<Place>, grid: Grid) = max(grid.rows, places.maxOfOrNull { it.row + it.height } ?: 0)
+    private fun rowsOf(places: Collection<DashboardPlace>, grid: DashboardGrid) = max(grid.rows, places.maxOfOrNull { it.row + it.height } ?: 0)
 
     /** Puts each thing in the first space it fits from a column on, so many times its size. */
-    private fun flow(things: List<Thing>, scale: Pair<Int, Int>, taken: Collection<Place>, from: Int, grid: Grid): Map<String, Place> {
+    private fun flow(things: List<Thing>, scale: Pair<Int, Int>, taken: Collection<DashboardPlace>, from: Int, grid: DashboardGrid): Map<String, DashboardPlace> {
         val all = taken.toMutableList()
-        val made = LinkedHashMap<String, Place>()
+        val made = LinkedHashMap<String, DashboardPlace>()
         for (thing in things) {
             val (across, height) = when {
                 thing.isFrame -> grid.columns / 2 to grid.rows / 2
@@ -224,8 +244,8 @@ object Arrangement {
      * fits. On a dashboard with no places at all, the apps that run share two thirds of the screen, or all of it with
      * nothing else, and widgets are twice their size while everything fits the screen.
      */
-    private fun placesOf(things: List<Thing>, grid: Grid): Map<String, Place> {
-        val places = LinkedHashMap<String, Place>()
+    private fun placesOf(things: List<Thing>, grid: DashboardGrid): Map<String, DashboardPlace> {
+        val places = LinkedHashMap<String, DashboardPlace>()
         for (thing in things) thing.place?.let { if (places.values.none(it::overlaps)) places[thing.id] = it }
         val isArranged = places.isNotEmpty()
         var from = 0
@@ -242,7 +262,7 @@ object Arrangement {
                 val isAlone = index == frames.lastIndex && index % 2 == 0
                 val first = if (isAlone) width else ceil(width / 2.0).toInt()
                 val row = index / 2 * height
-                places[frame.id] = if (index % 2 == 1) Place(first, row, width - first, height) else Place(0, row, first, height)
+                places[frame.id] = if (index % 2 == 1) DashboardPlace(first, row, width - first, height) else DashboardPlace(0, row, first, height)
             }
             if (frames.isNotEmpty() && width < grid.columns) from = width
         }
@@ -251,7 +271,7 @@ object Arrangement {
         val rows = rowsOf(taken, grid)
         // Beside the apps they can be twice as wide even where there is no room for twice as tall.
         val scales = if (isArranged) listOf(1 to 1) else listOfNotNull(2 to 2, (2 to 1).takeIf { from > 0 }, 1 to 1)
-        var made = emptyMap<String, Place>()
+        var made = emptyMap<String, DashboardPlace>()
         for (scale in scales) {
             made = flow(rest, scale, taken, from, grid)
             if (rowsOf(made.values, grid) <= rows) break

@@ -23,8 +23,8 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
     @Test fun `agrees with the web`() = if (list == "places") isWhereTheWebHasIt() else showsWhatAPhoneShows()
 
     private fun isWhereTheWebHasIt() {
-        for (grid in Grid.entries) {
-            val places = Arrangement.of(case["page"], installed, grid).mapValues { (_, place) -> place.run { listOf(column, row, width, height) } }
+        for (grid in DashboardGrid.entries) {
+            val places = Arrangement.of(case["pages"], case["on"].number!!.toInt(), installed, grid).mapValues { (_, place) -> place.run { listOf(column, row, width, height) } }
             val expected = case["expected"][grid.id].fields.mapValues { (_, place) -> place.array.map { it.number!!.toInt() } }
             assertEquals("$name on ${grid.id}", expected, places)
         }

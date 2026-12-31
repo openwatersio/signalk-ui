@@ -16,8 +16,8 @@ import Testing
 
     static func apps(_ c: Case) -> [WebApp] { WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) })) }
 
-    @Test(arguments: cases("places"), Grid.allCases) func isWhereTheWebHasIt(_ c: Case, grid: Grid) {
-        let places = Arrangement.of(page: c["page"], installed: Self.apps(c), grid: grid)
+    @Test(arguments: cases("places"), DashboardGrid.allCases) func isWhereTheWebHasIt(_ c: Case, grid: DashboardGrid) {
+        let places = Arrangement.of(pages: c["pages"], on: Int(c.number("on")), installed: Self.apps(c), grid: grid)
         let expected = c.expected[grid.rawValue]!.object!
         #expect(Set(places.keys) == Set(expected.keys))
         for (id, place) in places {
