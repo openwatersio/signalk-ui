@@ -3,7 +3,7 @@ import type { Size } from './model'
 import { overlaps, type Place } from './places'
 import { cut, share } from './share'
 
-const ALL: Place = [0, 0, 9, 6]
+const ALL: Place = [0, 0, 8, 6]
 
 describe('cutting a length', () => {
   it('goes by the shares, in whole cells that leave nothing over', () => {
@@ -61,7 +61,7 @@ describe('sharing a place', () => {
       ['1x2', tank],
       ['2x2', engine]
     ] as [Size, Size[]][])
-      for (const place of [ALL, [6, 0, 3, 6], [0, 2, 9, 2]] as Place[])
+      for (const place of [ALL, [5, 0, 3, 6], [0, 2, 8, 2]] as Place[])
         for (let count = 1; count <= 60; count++) {
           const all = share(count, size, sizes, place)
           expect(all.length).toBeGreaterThan(0)
@@ -78,7 +78,7 @@ describe('sharing a place', () => {
   })
 
   it('holds as many as can be read, and none in too little room', () => {
-    expect(share(60, '2x1', device, ALL)).toHaveLength(54)
+    expect(share(60, '2x1', device, ALL)).toHaveLength(48)
     expect(share(1, '2x2', engine, [0, 0, 1, 6])).toEqual([])
     expect(share(0, '2x1', device, ALL)).toEqual([])
   })

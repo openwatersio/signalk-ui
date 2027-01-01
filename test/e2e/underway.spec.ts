@@ -25,14 +25,14 @@ const TWO = [{ items: [FREEBOARD] }, UNDERWAY]
 /** The same as its template places it, which leaves nothing empty. */
 const AT = [
   [0, 0, 6, 6],
-  [6, 0, 3, 2],
-  [6, 2, 3, 2],
-  [6, 4, 3, 1],
-  [6, 5, 3, 1]
+  [6, 0, 2, 2],
+  [6, 2, 2, 2],
+  [6, 4, 2, 1],
+  [6, 5, 2, 1]
 ]
 const PLACED = [
   TWO[0]!,
-  { ...UNDERWAY, items: UNDERWAY.items.map((item, at) => ({ ...item, places: { '9x6': AT[at] } })) }
+  { ...UNDERWAY, items: UNDERWAY.items.map((item, at) => ({ ...item, places: { '8x6': AT[at] } })) }
 ]
 const TABLET = { width: 1180, height: 820 }
 const PHONE = { width: 390, height: 844 }
@@ -165,8 +165,7 @@ test.describe('on a tablet', () => {
     // A widget has all it has elsewhere.
     await page.getByRole('button', { name: 'Arrange Speed over ground' }).click()
     await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeEnabled()
-    const narrower = page.getByRole('menuitem', { name: 'Narrower' })
-    for (let press = 0; press < 2; press++) await narrower.click()
+    await page.getByRole('menuitem', { name: 'Narrower' }).click()
     await page.keyboard.press('Escape')
     await save(page)
 
@@ -178,9 +177,9 @@ test.describe('on a tablet', () => {
       icon: 'sailboat',
       spacing: 'tight',
       items: [
-        { ...FRAME, id: expect.any(String), places: { '9x6': [0, 0, 6, 6] } },
+        { ...FRAME, id: expect.any(String), places: { '8x6': [0, 0, 6, 6] } },
         // Drawn as a small one now, on a phone too.
-        expect.objectContaining({ widget: 'number', size: '1x1', places: { '9x6': [6, 0, 1, 2] } }),
+        expect.objectContaining({ widget: 'number', size: '1x1', places: { '8x6': [6, 0, 1, 2] } }),
         expect.objectContaining({ widget: 'number', size: '2x1' }),
         expect.objectContaining({ widget: 'number', size: '2x1' })
       ]
@@ -216,7 +215,7 @@ test.describe('on a tablet', () => {
     await save(page)
     // Each has the largest space there was: where the chart had been, and then a dashboard of its own.
     const { pages: now } = await stored()
-    expect(now[1].items[0]).toMatchObject({ type: 'frame', app: '@mxtommy/kip', places: { '9x6': [0, 0, 6, 6] } })
+    expect(now[1].items[0]).toMatchObject({ type: 'frame', app: '@mxtommy/kip', places: { '8x6': [0, 0, 6, 6] } })
     expect(now[2].items).toMatchObject([{ type: 'frame', app: FREEBOARD.id }])
   })
 
@@ -317,7 +316,7 @@ test.describe('on a tablet', () => {
     }
     const was = await box(chart(page))
     const board = await box(page.locator('[data-board]'))
-    const cell = board.width / 9
+    const cell = board.width / 8
 
     // The chart gets narrower by its edge, and the space it leaves stays empty.
     await pull([was.x + was.width, was.y + 300], [was.x + was.width - cell, was.y + 300])
@@ -434,7 +433,7 @@ test.describe('on a tablet', () => {
     await expect(menu(page)).toBeInViewport({ ratio: 1 })
   })
 
-  test('shows the chart over two thirds with the widgets beside it, and nothing scrolls', async ({ page }) => {
+  test('shows the chart over three quarters with the widgets beside it, and nothing scrolls', async ({ page }) => {
     await seed(PLACED)
     await standIn(page)
     await openPage(page)
@@ -444,8 +443,8 @@ test.describe('on a tablet', () => {
       (await widgets(page).first().boundingBox())!,
       (await widgets(page).last().boundingBox())!
     ]
-    expect(frame.width / (first.x + first.width - frame.x)).toBeGreaterThan(0.62)
-    expect(frame.width / (first.x + first.width - frame.x)).toBeLessThan(0.7)
+    expect(frame.width / (first.x + first.width - frame.x)).toBeGreaterThan(0.72)
+    expect(frame.width / (first.x + first.width - frame.x)).toBeLessThan(0.78)
     expect(first.y).toBeCloseTo(frame.y, 0)
     expect(last.y + last.height).toBeCloseTo(frame.y + frame.height, 0)
     expect(await page.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0)

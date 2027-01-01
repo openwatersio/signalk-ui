@@ -447,7 +447,7 @@ What is made is a definition in the format above. A battery built by hand is the
 {
   "type": "widget",
   "id": "9ff7ae6b",
-  "places": { "9x6": [6, 0, 3, 3] },
+  "places": { "8x6": [6, 0, 2, 3] },
   "size": "2x2",
   "widget": "battery",
   "root": "electrical.batteries.house",

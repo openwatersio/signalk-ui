@@ -84,10 +84,10 @@ test('offers the templates that have something to show, and makes an ordinary pa
   expect(pages[1]).toMatchObject({ name: 'Electrical', icon: 'battery' })
   // They fill a tablet, two by two.
   expect(pages[1].items.map((item: { places: object }) => item.places)).toEqual([
-    { '9x6': [0, 0, 4, 3] },
-    { '9x6': [4, 0, 4, 3] },
-    { '9x6': [0, 3, 4, 3] },
-    { '9x6': [4, 3, 4, 3] }
+    { '8x6': [0, 0, 4, 3] },
+    { '8x6': [4, 0, 4, 3] },
+    { '8x6': [0, 3, 4, 3] },
+    { '8x6': [4, 3, 4, 3] }
   ])
   // Each is a widget with an id no other widget on Home has.
   expect(pages[1].items.every((item: { id: string }) => /^[0-9a-f]{12}$/.test(item.id))).toBe(true)
@@ -185,7 +185,7 @@ test('adds a second dashboard for what one doesn’t hold', async ({ page }) => 
   await seed([{ items: [FREEBOARD] }])
   const volts = { voltage: { value: 12.6, meta: { units: 'V' } } }
   await report(page, {
-    electrical: { batteries: Object.fromEntries(Array.from({ length: 57 }, (_, index) => [String(index + 1), volts])) }
+    electrical: { batteries: Object.fromEntries(Array.from({ length: 51 }, (_, index) => [String(index + 1), volts])) }
   })
   await page.goto('./')
   await offer(page)
@@ -194,7 +194,7 @@ test('adds a second dashboard for what one doesn’t hold', async ({ page }) => 
     .click()
   await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Electrical')
   await done(page)
-  await expect(tiles(page, 'battery')).toHaveCount(54)
+  await expect(tiles(page, 'battery')).toHaveCount(48)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard 3' }).click()
   await expect(tiles(page, 'battery')).toHaveCount(3)
 })
@@ -427,7 +427,7 @@ for (const isAnswering of [false, true])
 
 test('adds a widget about one device, chosen from the ones the boat has', async ({ page }) => {
   // Any wider and the whole name fits, and any narrower not even the shorter one does.
-  await page.setViewportSize({ width: 1366, height: 820 })
+  await page.setViewportSize({ width: 1225, height: 820 })
   await seed([{ items: [FREEBOARD] }])
   await report(page)
   await page.goto('./')
