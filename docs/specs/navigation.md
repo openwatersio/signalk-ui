@@ -4,7 +4,7 @@
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
-Drawings of every part, on each kind of screen, are in the [navigation proposal](../proposals/navigation.md). What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
+What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
 
 ## What is in it
 
@@ -49,11 +49,13 @@ On the web, More opens a menu above the bar. On an iPhone it is the system's own
 
 ### The side menu
 
-On the web, the side menu is icons with small names on every screen wider than a phone, and beside an open app. It has one width, so a dashboard has the same room whatever is open. A long name is cut short, and hovering shows all of it.
+On the web, the side menu is icons with small names on every screen wider than a phone, and beside an open app. A tablet has it on the left and not across the top, where a bar has room for about six places and the other dashboards would be out of sight. It has one width, so a dashboard has the same room whatever is open. A long name is cut short, and hovering shows all of it.
 
 ## Editing the dashboards
 
-"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows, and there is no screen that lists them. It is the same on every size of screen.
+"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows. It is the same on every size of screen.
+
+There is no screen that lists the dashboards. A list would change them away from where they are, and be one more screen to learn. A dashboard's place in the menu doesn't open its name, icon and removal either: on a phone with a full bar, only the dashboard that is showing could be changed that way, and an iPhone's own bar can't do it.
 
 | To | While editing |
 | --- | --- |
@@ -75,7 +77,9 @@ On the web, the side menu is icons with small names on every screen wider than a
 
 Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
 
-That is its one place on every page. A message over the page can lead there too. On a phone its tab [always shows](#five-places-on-a-phone), except under [an open app](#an-open-app), whose "…" menu has Notifications with its number. An alarm shows over the app by itself.
+That is its one place on every page, and no bell is beside a page's buttons. The menu is where someone looks for the main parts of the app, and a place in it stays put when the page changes, while a page's buttons differ from page to page. On a phone this costs the bar one dashboard.
+
+A message over the page can lead there too. On a phone its tab [always shows](#five-places-on-a-phone), except under [an open app](#an-open-app), whose "…" menu has Notifications with its number. An alarm shows over the app by itself.
 
 ## An open app
 
@@ -101,7 +105,7 @@ The rest of the screen is the app's:
 
 ## Settings
 
-Settings is in the menu for everyone. Its first row is the boat, and the rest belongs to this person and this device. There is no Account.
+Settings is in the menu for everyone. Its first row is the boat, and the rest belongs to this person and this device. There is no Account, and the person has no place of their own in the menu: who is signed in is on [the boat's page](#the-boats-page).
 
 | Row | Leads to | Where |
 | --- | --- | --- |
