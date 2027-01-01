@@ -642,12 +642,54 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(changed?["displayFormat"] as? String, "0.00")
         XCTAssertEqual(changed?["targetUnit"] as? String, "km/h")
 
+        // It goes to a file, and the file comes back over it after a question.
+        labeled(named).tap()
+        reach(app.buttons["Export"]).tap()
+        // The system's screen for where a file goes has its own button, apart from the sheet's "Save" under it.
+        let keep = see(app.buttons["DOCPicker.actionButton"])
+        picture("5 Exporting", after: 1)
+        // It ignores a touch while it is still arriving.
+        for _ in 0..<5 where keep.exists {
+            keep.tap()
+            if keep.waitForNonExistence(timeout: 5 * patience) { break }
+        }
+        XCTAssertFalse(keep.exists, "Still saving")
+        XCTAssertFalse(says("Couldn’t save the file").exists)
+        app.navigationBars.buttons["Cancel"].tap()
+        // The boat's copy changes, so the file coming back shows.
+        var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
+        var kinds = other["categories"] as! [String: Any]
+        kinds["speed"] = ["baseUnit": "m/s", "targetUnit": "kn"]
+        other["categories"] = kinds
+        try await admin("PUT", "\(presets)/custom/\(id)", other)
+        let between = try await speed()
+        XCTAssertEqual(between?["targetUnit"] as? String, "kn")
+        reach(app.buttons["Import a preset"]).tap()
+        // The list of recent files, which it opens with, can take minutes to have a new one.
+        let browse = see(app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"])
+        if !browse.isSelected { browse.tap() }
+        see(app.navigationBars.staticTexts["On My iPhone"])
+        see(app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", id)).firstMatch).tap()
+        see(says("Replace \(named)?"))
+        see(says("Anyone who uses it will see the units from the file."))
+        picture("6 Replacing with a file", after: 1)
+        app.buttons["Replace"].tap()
+        XCTAssertTrue(says("Replace \(named)?").waitForNonExistence(timeout: 15 * patience), "The question is still up")
+        var imported = try await speed()
+        for _ in 0..<30 where imported?["targetUnit"] as? String != "km/h" {
+            try await Task.sleep(for: .seconds(0.5 * patience))
+            imported = try await speed()
+        }
+        XCTAssertFalse(says("Couldn’t import it").exists)
+        XCTAssertEqual(imported?["targetUnit"] as? String, "km/h")
+        XCTAssertEqual(imported?["displayFormat"] as? String, "0.00")
+
         // Deleting asks first, and says what it does to whoever uses it.
         labeled(named).tap()
         reach(app.buttons["Delete preset"]).tap()
         see(says("Delete \(named)?"))
         see(says("Anyone who chose it goes back to the default."))
-        picture("5 Deleting", after: 1)
+        picture("7 Deleting", after: 1)
         app.buttons["Delete"].tap()
         XCTAssertTrue(labeled(named).waitForNonExistence(timeout: 15 * patience), "It is still listed")
         let after = try? await admin("GET", "\(presets)/\(id)")

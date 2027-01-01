@@ -5,7 +5,7 @@ import Testing
 
 /// Runs the unit preset cases in test/contract/saved where they are, beside the web's own tests of them.
 @Suite struct SavedUnitPresetsTests {
-    static let lists = ["ids", "names", "shown", "saves", "deletes"]
+    static let lists = ["ids", "names", "shown", "saves", "deletes", "files", "imports"]
     static let file = try! JSON.parse(Data(contentsOf: SavedDashboardsTests.folder.appending(path: "unit-presets.json")))
 
     static func cases(_ list: String) -> [Case] { file[list]!.array!.map { Case(json: $0, testDescription: $0["name"]!.string!) } }
@@ -53,6 +53,32 @@ import Testing
         }
         #expect(id == c.expected["id"]?.string)
         #expect(Self.same(.object(sent), c.expected["preset"]!), "\(JSON.object(sent).text)")
+    }
+
+    @Test(arguments: cases("files")) func knowsAFileThatIsAPreset(_ c: Case) {
+        #expect((UnitPresets.fromFile(c.string("text")) != nil) == c.expected.bool)
+    }
+
+    @Test(arguments: cases("imports")) func putsAFileWhereTheWebDoes(_ c: Case) {
+        let target = UnitPresets.importTarget(fileName: c.string("file"), preset: c["preset"]!.object!, list: c["list"])
+        #expect(target.id == c.expected["id"]?.string)
+        #expect(target.replaces == c.expected["replaces"]?.bool)
+        #expect(Self.same(.object(target.preset), c.expected["preset"]!), "\(JSON.object(target.preset).text)")
+    }
+
+    @Test func writesAFileThatReadsBackTheSame() {
+        let preset = UnitPresets.fromFile(#"{"name":"Feet","list":[1,[],{}],"categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}}}"#)!
+        let text = UnitPresets.fileText(preset)
+        #expect(text.hasPrefix("{\n  \"name\": \"Feet\",\n  \"list\": [\n    1,\n    [],\n    {}\n  ],\n  \"categories\": {\n    \"depth\": {"))
+        #expect(UnitPresets.fromFile(text) == preset)
+    }
+
+    @Test func readsAFilesTextAsABrowserDoes() {
+        func read(_ text: String) -> String { UnitPresets.text(ofFile: Data(text.utf8), most: 100) }
+        #expect(read("\u{FEFF}{}") == "{}")
+        #expect(read(String(repeating: "é", count: 50)) == String(repeating: "é", count: 50))
+        #expect(read(String(repeating: "é", count: 50) + "!") == "")
+        #expect(read("") == "")
     }
 
     @Test(arguments: cases("deletes")) func saysWhatDeletingDoes(_ c: Case) {

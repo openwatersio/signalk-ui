@@ -66,6 +66,9 @@ class UnitPresetsTest {
         val new = json("""{"name":"Winter","categories":{}}""") as JsonObject
         assertThrows(ServerError::class.java) { runBlocking { saveNewPreset(boat.ask, UnitPresetNotes(), new) } }
         assertThrows(ServerError::class.java) { runBlocking { readPreset(boat.ask, "ours") } }
+        // Without the boat's own presets, every ID of theirs would look free.
+        boat.list = """{"builtIn":[]}"""
+        assertThrows(ServerError::class.java) { runBlocking { saveNewPreset(boat.ask, UnitPresetNotes(), new) } }
         assertEquals(emptyList<String>(), boat.asked.filter { it.startsWith("PUT") })
     }
 

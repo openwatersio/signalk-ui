@@ -160,6 +160,65 @@ public enum UnitPresets {
 
     private static func summaries(_ list: JSON?) -> [JSON] { (list?["builtIn"]?.array ?? []) + (list?["custom"]?.array ?? []) }
 
+    /// The preset in a file's text, such as one exported from another boat, or nothing when the text isn't one. The server
+    /// refuses a preset without a name or kinds of value, and a kind without a stored unit and a unit to show it in.
+    public static func fromFile(_ text: String) -> JSON.Object? {
+        guard let value = (try? JSON.parse(text))?.object, let name = value["name"]?.string,
+            !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let categories = value["categories"]?.object, !categories.keys.isEmpty
+        else { return nil }
+        let isWhole = categories.entries.allSatisfy { $0.value.object != nil && $0.value["baseUnit"]?.string != nil && $0.value["targetUnit"]?.string != nil }
+        return isWhole ? value : nil
+    }
+
+    /// A preset as the text of a file another boat can import.
+    public static func fileText(_ preset: JSON.Object) -> String { JSON.object(preset).indented }
+
+    /// A file's text as a browser reads it, without the mark some editors start one with. A file over `most` bytes is no
+    /// preset, and has no text.
+    public static func text(ofFile bytes: Data, most: Int = mostFileBytes) -> String {
+        guard bytes.count <= most else { return "" }
+        let text = String(decoding: bytes, as: UTF8.self)
+        return text.hasPrefix("\u{FEFF}") ? String(text.unicodeScalars.dropFirst()) : text
+    }
+
+    /// No preset comes near this, and a file that isn't one could be any size.
+    public static let mostFileBytes = 1_000_000
+
+    /// Where a preset from a file goes.
+    public struct Import: Sendable, Equatable {
+        public let id: String
+        /// Whether a preset of the boat's own has that ID, and saving takes its place.
+        public let replaces: Bool
+        public let preset: JSON.Object
+    }
+
+    /// The file's name gives the ID, as the server's own upload does, so exporting and importing a preset again replaces it.
+    /// A built-in preset's ID gets a new one, since a custom preset would hide it.
+    public static func importTarget(fileName: String, preset: JSON.Object, list: JSON?) -> Import {
+        let builtIn = (list?["builtIn"]?.array ?? []).compactMap { $0["name"]?.string }
+        let custom = (list?["custom"]?.array ?? []).compactMap { $0["name"]?.string }
+        let stem = fileName.lowercased().hasSuffix(".json") ? String(fileName.dropLast(5)) : fileName
+        // IDs are file names on the server, which may or may not tell case apart, so case doesn't make a new one.
+        func same(_ a: String, _ b: String) -> Bool { a.lowercased() == b.lowercased() }
+        let name = (preset["name"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // What the server allows in an ID.
+        let isID = !stem.isEmpty && stem.count <= maxIDLength && stem.unicodeScalars.allSatisfy { $0.isASCII && (Character($0).isLetter || Character($0).isNumber || $0 == "_" || $0 == "-") }
+        let named = custom.first { $0 == stem } ?? custom.first { same($0, stem) } ?? (isID ? stem : id(for: stem.isEmpty ? name : stem, taken: builtIn + custom))
+        let id = builtIn.contains { same($0, named) } ? id(for: named, taken: builtIn + custom) : named
+        let names = summaries(list).filter { $0["name"]?.string != id }
+            .map { ($0["displayName"]?.string ?? $0["name"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        var unique = name
+        var number = 2
+        while names.contains(unique) {
+            unique = "\(name) \(number)"
+            number += 1
+        }
+        var imported = preset
+        if imported["version"] == nil || imported["version"] == .null { imported["version"] = "1.0.0" }
+        imported["name"] = .string(unique)
+        return Import(id: id, replaces: custom.contains(id), preset: imported)
+    }
+
     /// The categories with one setting of a kind changed, or taken away when there is no value.
     public static func with(_ categories: JSON.Object, _ category: String, _ key: String, _ value: String?) -> JSON.Object {
         var changed = categories

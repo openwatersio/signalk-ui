@@ -2,7 +2,7 @@
 
 Each file is a settings schema as a plugin gives it to the server, with settings a boat could have stored for it. [The form's test](../../src/settings/pluginSchemas.test.tsx) opens every one and checks what saving would send.
 
-The schemas are written for this test. They hold what the schemas of published plugins were found to need, by [the survey of plugin settings](../../docs/research/19-plugin-settings-survey.md) and [the plugin report](../../scripts/plugin-report/README.md). When the report finds a fault, the part of the plugin's schema that shows it is rewritten here in a schema of our own, so that no plugin's schema is copied.
+The schemas are written for this test. They hold what the schemas of published plugins were found to need, by [the survey of plugin settings](../../docs/research/plugins-and-settings/plugin-settings-survey.md) and [the plugin report](../../scripts/plugin-report/README.md). When the report finds a fault, the part of the plugin's schema that shows it is rewritten here in a schema of our own, so that no plugin's schema is copied.
 
 | Field                | What it is                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
