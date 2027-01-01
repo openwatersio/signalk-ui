@@ -759,17 +759,17 @@ final class AppTests: XCTestCase {
         labeled(named).tap()
         reach(app.buttons["Export"]).tap()
         // The system's screen for where a file goes has its own button, apart from the sheet's "Save" under it.
-        let keep = see(app.buttons["DOCPicker.actionButton"]), leave = see(app.buttons["DOCPicker.dismissButton"])
+        let keep = see(app.buttons["DOCPicker.actionButton"])
         picture("5 Exporting", after: 1)
         // It ignores a touch while it is still arriving.
         for _ in 0..<5 where keep.exists {
             keep.tap()
             if keep.goes(within: 5 * patience) { break }
         }
-        XCTAssertTrue(leave.goes(within: 15 * patience), "Still saving")
-        seeThrough()
+        let cancel = app.navigationBars.buttons["Cancel"].firstMatch
+        XCTAssertTrue(wait(within: 15) { !keep.exists && cancel.exists && cancel.isHittable }, "Still saving")
         XCTAssertFalse(says("Couldn’t save the file").exists)
-        app.navigationBars.buttons["Cancel"].tap()
+        cancel.tap()
         // The boat's copy changes, so the file coming back shows.
         var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
         var kinds = other["categories"] as! [String: Any]
