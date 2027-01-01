@@ -79,10 +79,10 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
 }
 
 @Composable
-private fun ValueRow(item: Item, index: Int, count: Int, onClick: (() -> Unit)?) {
+internal fun ValueRow(item: Item, index: Int, count: Int, name: String = item.leafName, onClick: (() -> Unit)?) {
     val parts = item.partsOf(item.reading)
     Row(
-        item.leafName, index, count, onClick,
+        name, index, count, onClick,
         line = if (item.reading.isTimedOut) ({ Text("Timed out", color = MaterialTheme.colorScheme.error) }) else null,
         value = { ReadingText(parts, MaterialTheme.typography.bodyLarge) },
         stacks = parts.shownLength > LONG,
