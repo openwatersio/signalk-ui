@@ -20,7 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SANDBOX: firejail --quiet --noprofile --net=none --read-only=/home --read-only=/etc --read-only=/var --
+      # Without --deterministic-exit-code, firejail ends with the status of whichever process ends last. That can be a
+      # worker vitest leaves behind, and then a failing test passes.
+      SANDBOX: firejail --quiet --noprofile --deterministic-exit-code --net=none --read-only=/home --read-only=/etc --read-only=/var --
     steps:
       - uses: actions/checkout@v7.0.1
         with:
