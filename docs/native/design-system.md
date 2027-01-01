@@ -131,7 +131,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and unit | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's name and the words beside its readings | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's unit | The same, and larger with a large number: half the number's size after it, a quarter under it, as is a line of words under it as far as its width fits | 12 pt, as the name | 12 sp, as the name |
 | A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
@@ -173,17 +174,17 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
-This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, is in [the main menu's spec](../specs/navigation.md).
+The menu follows [the main menu's spec](../specs/navigation.md): the dashboards someone made on the web, then Data, Notifications and Settings.
 
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
 | **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
-| **Android** | `NavigationBar` | `NavigationRail`, wide when there is room, through `NavigationSuiteScaffold` |
+| **Android** | `NavigationBar` through `NavigationSuiteScaffold`, with a More of ours that opens a sheet | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items today are Home, Data, Notifications and Settings, for everyone. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items are the dashboards, Data, Notifications and Settings, for everyone. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -383,6 +384,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Remove | `Trash2` | `trash` | `delete` |
 | Units | None | None | `straighten` |
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
+| Put in order | `GripVertical` | The list's own handle | `drag_handle` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
 | To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |
@@ -391,6 +393,11 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Electrical | `Zap` | `bolt` | `bolt` |
 | Tanks | `Fuel` | `fuelpump` | `local_gas_station` |
 | Boat | `Sailboat` | `sailboat` | `sailing` |
+| A dashboard without an icon | `LayoutDashboard` | `square.grid.2x2` | `dashboard` |
+| A dashboard's wind, map, gauge, battery, droplet | `Wind`, `Map`, `Gauge`, `BatteryMedium`, `Droplet` | `wind`, `map`, `gauge.with.needle`, `battery.50percent`, `drop` | `air`, `map`, `speed`, `battery_4_bar`, `water_drop` |
+| A dashboard's engine, thermometer, cloud | `Cog`, `Thermometer`, `Cloud` | `engine.combustion`, `thermometer.medium`, `cloud` | Lucide's drawing, `device_thermostat`, `cloud` |
+| A dashboard's lightbulb, fish, wrench, star | `Lightbulb`, `Fish`, `Wrench`, `Star` | `lightbulb`, `fish`, `wrench`, `star` | `lightbulb`, Lucide's drawing, `build`, `star` |
+| A dashboard's anchor | `Anchor` | Lucide's drawing | `anchor` |
 
 Something with no good match, such as a ship's wheel, uses Lucide's drawing as a custom symbol. The names are checked against each library when the icon goes in.
 

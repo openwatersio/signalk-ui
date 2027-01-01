@@ -315,15 +315,20 @@ import Testing
     #expect(Home(installed: apps, own: home, boat: nil).items(nil).map(\.id) == ["b", "a"])
 }
 
-@Test func aNumberOnTwoPagesIsListedOnce() {
-    func speed(_ id: String, _ more: JSON.Object = JSON.Object()) -> JSON {
+@Test func eachDashboardHasItsOwnNumbers() {
+    func speed(_ id: String) -> JSON {
         let path: JSON.Object = ["value": .object(["path": "navigation.speedOverGround"])]
-        let widget: JSON.Object = ["type": "widget", "id": .string(id), "widget": "number", "paths": .object(path)]
-        return .object(widget.merging(more))
+        return .object(["type": "widget", "id": .string(id), "widget": "number", "paths": .object(path)])
     }
-    let pages: [JSON] = [[speed("one")], [speed("two", ["size": "2x1"]), speed("three", ["options": .object(["name": "short"])])]].map { object(["items": .array($0)]) }
-    let home = Home(installed: [], own: object(["pages": .array(pages)]), boat: nil)
-    #expect(home.items(nil).map(\.id) == ["one", "three"])
+    let pages: [JSON] = [
+        object(["items": .array([speed("one")])]),
+        object(["name": "Sailing", "icon": "sailboat", "items": .array([speed("two")])]),
+    ]
+    let dashboards = Home(installed: [], own: object(["pages": .array(pages)]), boat: nil).dashboards(nil)
+    #expect(dashboards.map(\.name) == ["Home", "Sailing"])
+    #expect(dashboards.map { $0.items.map(\.id) } == [["one"], ["two"]])
+    #expect(dashboards.map(\.icon) == ["home", "sailboat"])
+    #expect(dashboards.map(\.id) == ["home", "page-2"])
 }
 
 @Test func aStarterHasAValueWhereOneOfItsPathsDoes() {

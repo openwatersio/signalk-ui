@@ -100,7 +100,7 @@ const hasLoaded = async (page: Page) => {
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
 }
 const openPage = async (page: Page) => {
-  await page.goto('./#/?page=underway')
+  await page.goto('./#/dashboard/underway')
   await hasLoaded(page)
 }
 type Point = [number, number]
@@ -413,7 +413,7 @@ test.describe('on a tablet', () => {
 
   test('says so when the app is no longer installed, and lets it be removed', async ({ page }) => {
     await seed([TWO[0]!, { ...UNDERWAY, items: [{ ...FRAME, app: 'signalk-gone' }, ...READINGS] }])
-    await page.goto('./#/?page=underway')
+    await page.goto('./#/dashboard/underway')
     await expect(page.getByText(/isn’t here$/)).toBeVisible()
     await expect(page.getByText('It may have been disabled or uninstalled.')).toBeVisible()
     await expect(widgets(page)).toHaveCount(4)
@@ -504,11 +504,11 @@ test.describe('on a tablet', () => {
     const [x, y] = await middle(chart(page))
     await drag(page, [x - 150, y], [x + 150, y])
     expect(await (await inside(page)).evaluate(() => (window as unknown as { moves: number }).moves)).toBeGreaterThan(0)
-    await expect(page).toHaveURL(/page=underway/)
+    await expect(page).toHaveURL(/#\/dashboard\/underway$/)
     const [across, down] = await middle(widgets(page).nth(1))
     await drag(page, [across - 90, down], [across + 90, down])
     await expect(chart(page)).toBeVisible()
-    await expect(page).toHaveURL(/page=underway/)
+    await expect(page).toHaveURL(/#\/dashboard\/underway$/)
   })
 
   for (const [turned, viewport] of [
@@ -594,7 +594,7 @@ test.describe('on a tablet', () => {
     test(`says so when ${how}, and tries again`, async ({ page }) => {
       await seed(TWO)
       await page.route(CHART, (route) => (fail ? route.fulfill(fail) : route.abort()))
-      await page.goto('./#/?page=underway')
+      await page.goto('./#/dashboard/underway')
       await expect(page.getByText('Freeboard-SK didn’t load')).toBeVisible()
       await expect(widgets(page)).toHaveCount(4)
       await page.unroute(CHART)
@@ -691,7 +691,7 @@ test.describe('on a tablet', () => {
       await answered
       await route.fulfill({ contentType: 'text/html', body: 'chart' })
     })
-    await page.goto('./#/?page=underway', { waitUntil: 'commit' })
+    await page.goto('./#/dashboard/underway', { waitUntil: 'commit' })
     await expect(page.getByRole('status', { name: 'Loading Freeboard-SK' })).toBeAttached()
     await page.clock.fastForward(21_000)
     await expect(page.getByText('Freeboard-SK is taking a long time')).toBeVisible()
@@ -766,7 +766,7 @@ test.describe('on a phone', () => {
     const [across, down] = await middle(widgets(page).first())
     await drag(page, [across, down], [across + 20, down + 220])
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
-    await expect(page).toHaveURL(/#\/\?page=underway$/)
+    await expect(page).toHaveURL(/#\/dashboard\/underway$/)
     // A mouse is over the chart as soon as it leaves the panel.
     const [left, top] = await middle(handle(page))
     await page.mouse.move(left, top)
