@@ -534,8 +534,7 @@ final class AppTests: XCTestCase {
         launch()
         connect(to: way.address)
         see(app.buttons["Sign in with a password"]).tap()
-        signIn(password: "admin")
-        declineToSave()
+        signIn()
         go(to: "Settings")
         // A row's words can be its own or belong to the button it is.
         func says(_ words: String) -> XCUIElement {
@@ -549,18 +548,110 @@ final class AppTests: XCTestCase {
         see(says("km/h · m · °C · mbar"))
         picture("2 Units")
         says("Metric System").tap()
-        let share = see(app.buttons["Make Metric System the default"])
+        let manage = see(app.buttons["Manage units…"])
         picture("3 Chosen", after: 1)
-        share.tap()
-        XCTAssertTrue(share.waitForNonExistence(timeout: 15 * patience), "The boat still has other units")
+        // An admin sets the default where the boat's presets are.
+        manage.tap()
+        see(labeled("Default")).tap()
+        see(app.buttons["Metric System"]).tap()
+        see(says("Presets"))
+        picture("4 The boat's presets", after: 1)
+        for _ in 0..<Int(15 * patience) {
+            if (try await admin("GET", boat) as? [String: Any])?["activePreset"] as? String == "metric" { break }
+            try await Task.sleep(for: .seconds(1))
+        }
         let now = try await admin("GET", boat) as? [String: Any]
         XCTAssertEqual(now?["activePreset"] as? String, "metric")
+        goBack()
         way.isOpen = false
         says("Imperial (UK)").tap()
         see(says("Couldn’t change units. Can’t reach the server."))
-        picture("4 Not saved", after: 1)
+        picture("5 Not saved", after: 1)
         goBack()
         see(says("Metric System"))
+    }
+
+    /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.
+    @MainActor func testUnitPresets() async throws {
+        let presets = "/signalk/v1/unitpreferences/presets"
+        let server = Boat(address: servers[1])
+        // A name of this run's own, so a preset someone keeps on the server is left alone.
+        let number = Int.random(in: 1000...9999)
+        let (named, id) = ("Summer \(number)", "summer-\(number)")
+        addTeardownBlock { _ = try? await server.admin("DELETE", "\(presets)/custom/\(id)") }
+        // A row's words can be its own or belong to the button it is.
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func speed() async throws -> [String: Any]? {
+            let preset = try await admin("GET", "\(presets)/\(id)") as? [String: Any]
+            return (preset?["categories"] as? [String: Any])?["speed"] as? [String: Any]
+        }
+        /// The end of a long form is only there once it is on screen.
+        func reach(_ element: XCUIElement) -> XCUIElement {
+            for _ in 0..<15 where !element.isHittable { app.swipeUp() }
+            return see(element)
+        }
+
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(says("Preferred units")).tap()
+        see(app.buttons["Manage units…"]).tap()
+        see(says("Presets"))
+        picture("1 Units", after: 1)
+
+        // One of the server's own can't change, so what is changed is saved as a new preset, once it has a name.
+        let save = app.navigationBars.buttons["Save"]
+        see(labeled("Nautical (Metric)")).tap()
+        see(app.textFields["Name"])
+        XCTAssertFalse(save.isEnabled, "There is nothing to save yet")
+        XCTAssertFalse(app.buttons["Delete preset"].exists)
+        see(labeled("Speed unit")).tap()
+        see(app.buttons["kilometers per hour (km/h)"]).tap()
+        save.tap()
+        see(says("Give it a name"))
+        picture("2 A new preset without a name", after: 1)
+        let name = see(app.textFields["Name"])
+        name.tap()
+        name.typeText(named)
+        reach(says("Built-in presets can’t be changed, so your changes are saved as a new preset."))
+        save.tap()
+        see(labeled(named))
+        picture("3 Units with a new preset", after: 1)
+        let made = try await admin("GET", "\(presets)/\(id)") as? [String: Any]
+        XCTAssertEqual(made?["name"] as? String, named)
+        XCTAssertEqual(made?["description"] as? String, "Started from Nautical (Metric).")
+        let chosen = try await speed()
+        XCTAssertEqual(chosen?["targetUnit"] as? String, "km/h")
+
+        // The boat's own preset changes in place.
+        labeled(named).tap()
+        see(labeled("Speed decimal places")).tap()
+        // The server's own presets show a speed to one place.
+        see(app.buttons["12.34"]).tap()
+        picture("4 A preset of the boat’s own", after: 1)
+        reach(says("Changes apply to everyone who uses this preset."))
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 15 * patience), "The sheet is still up")
+        let changed = try await speed()
+        XCTAssertEqual(changed?["displayFormat"] as? String, "0.00")
+        XCTAssertEqual(changed?["targetUnit"] as? String, "km/h")
+
+        // Deleting asks first, and says what it does to whoever uses it.
+        labeled(named).tap()
+        reach(app.buttons["Delete preset"]).tap()
+        see(says("Delete \(named)?"))
+        see(says("Anyone who chose it goes back to the default."))
+        picture("5 Deleting", after: 1)
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(labeled(named).waitForNonExistence(timeout: 15 * patience), "It is still listed")
+        let after = try? await admin("GET", "\(presets)/\(id)")
+        XCTAssertNil(after, "The boat still has it")
     }
 
     /// An admin adds, changes and removes a user, then renames and removes a device, with the web's words throughout.
@@ -1204,9 +1295,14 @@ final class AppTests: XCTestCase {
         see(app.navigationBars["Data"])
         try await Task.sleep(for: .seconds(3))
         XCTAssertGreaterThan(way.count("GET /signalk"), 0, "It never looked for the boat, so this shows nothing")
-        let (asked, signedIn) = (way.count("GET /probe"), way.signedIn("GET /probe"))
-        try await Task.sleep(for: .seconds(5))
+        // In this order, one that comes in between is not taken for one from before.
+        let signedIn = way.signedIn("GET /probe")
+        let asked = way.count("GET /probe")
+        // WebKit gives a page behind another tab little time on a busy Mac, so it can be a while before it asks again.
+        let end = Date(timeIntervalSinceNow: 10 * patience)
+        while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
         XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        try await Task.sleep(for: .seconds(5))
         XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
 
@@ -1702,12 +1798,14 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
+        let cancel = see(app.buttons["DOCPicker.dismissButton"])
+        // It ignores a touch while it is still arriving.
         for _ in 0..<5 where done.exists {
             done.tap()
-            _ = done.waitForNonExistence(timeout: 5 * patience)
+            if done.waitForNonExistence(timeout: 5 * patience) { break }
         }
-        XCTAssertFalse(done.exists, "Still saving")
+        // A spinner has taken the place of "Save". That can come back for a moment, and a touch fails as the screen goes.
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 15 * patience), "Still saving")
     }
 
     @MainActor func testTwoBoats() {
@@ -1869,8 +1967,16 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(isFresh: false)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Man overboard'")).firstMatch
-        XCTAssertFalse(banner.waitForExistence(timeout: 10 * patience), "Announced again")
-        // It can open where it was left.
+        var isAnnounced = banner.exists
+        go(to: "Notifications")
+        // An announcement comes when the app hears of the alarm, which is also when it is in the list.
+        let row = app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Man overboard'")).firstMatch
+        let isListed = wait(within: 15) {
+            isAnnounced = isAnnounced || banner.exists
+            return row.exists
+        }
+        XCTAssertTrue(isListed, "The app doesn’t list the alarm")
+        XCTAssertFalse(isAnnounced || banner.waitForExistence(timeout: 5 * patience), "Announced again")
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"])
 

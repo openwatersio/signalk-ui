@@ -5,6 +5,8 @@ import SwiftUI
 /// Where a row of Settings leads.
 enum SettingsStep: Hashable {
     case boat, boats, units, appearance, alerts
+    /// The boat's sets of units, for an admin.
+    case unitPresets
     /// Who can sign in to the boat, and the displays and apps an admin let in.
     case users, accessDevices
     /// The boat's settings, on the boat.
@@ -13,7 +15,7 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .users, .accessDevices, .web: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .web: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -54,6 +56,7 @@ struct SettingsView: View {
                 case .boat: BoatView()
                 case .boats: ServersView()
                 case .units: UnitsView()
+                case .unitPresets: UnitPresetsView()
                 case .appearance: AppearanceView()
                 case .alerts: AlertsView()
                 case .users: UsersView()
@@ -163,7 +166,7 @@ private struct BoatView: View {
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices]
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets]
 }
 
 struct AppearanceView: View {
@@ -198,8 +201,6 @@ struct UnitsView: View {
         /// The boat's, whatever they are.
         case standard
         case preset(String)
-        /// Making someone's own units the boat's.
-        case sharing
     }
 
     var body: some View {
@@ -213,14 +214,8 @@ struct UnitsView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
-                if units.canShareOwn, let own = units.own {
-                    Section {
-                        Button("Make \(units.name(of: own)) the default") { save(.sharing, units) }
-                        if let problem, problem.at == .sharing { Text(problem.why).foregroundStyle(.wrong) }
-                    } footer: {
-                        Text("Replaces \(units.boatName ?? "") for anyone who hasn’t chosen their own units.")
-                    }
-                }
+                // Changing what everyone shares happens on a page of its own.
+                if units.canSetBoat { Section { NavigationLink("Manage units…", value: SettingsStep.unitPresets) } }
             }
         }
         .disabled(saving != nil)
@@ -242,7 +237,7 @@ struct UnitsView: View {
     }
 
     private func picked(_ units: UnitChoice) -> Choice? {
-        if let saving, saving != .sharing { return saving }
+        if let saving { return saving }
         return units.canChooseOwn ? units.own.map(Choice.preset) ?? .standard : units.boat.map(Choice.preset)
     }
 
@@ -255,8 +250,7 @@ struct UnitsView: View {
                 switch choice {
                 case .standard: try await session.chooseUnits(nil)
                 case .preset(let id) where units.canChooseOwn: try await session.chooseUnits(id)
-                case .preset(let id): try await session.setBoatUnits(id)
-                case .sharing: if let own = units.own { try await session.setBoatUnits(own) }
+                case .preset(let id): try await session.setDefaultUnits(id)
                 }
             } catch {
                 let why = "Couldn’t change units. \((error as? ServerError)?.message ?? "Can’t reach the server.")"

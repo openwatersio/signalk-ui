@@ -86,6 +86,35 @@ These would help other clients the most:
 - **In this UI:** a vessel's updates go on until no page is reading any data.
 - **Status:** fixed by [#3288](https://github.com/SignalK/signalk-server/pull/3288), which isn't released yet.
 
+## A subscription that sends fewer updates can leave out the last reading
+
+- **Where:** `src/subscriptionmanager.ts`, `handleSubscribeRow()`.
+- **What happens:**
+  - **With `minPeriod`:** the row goes through `debounceImmediate`, which passes the first reading and drops what follows within the period. When a value changes several times and then holds, the subscriber keeps one of the earlier readings until the value changes again. A switch turned on and off within the period can stay shown as on.
+  - **With `policy: 'fixed'` and a `period`:** the row keeps the newest of what came in the period for each context, source and path, and a change to a path's metadata counts as one of those. A reading followed within the period by metadata for the same path from the same source is dropped, and so is metadata followed by a reading.
+- **Evidence:** tried on 2.38.2. Readings 1, 2 and 3 sent 100 ms apart under `minPeriod: 500` arrived as 1 alone, and nothing more in the next three seconds. Under `policy: 'fixed', period: 500` they arrived as 3, half a second later, but a reading of 11 followed at once by metadata from the same connection arrived as the metadata alone. Under `policy: 'instant'` both arrived.
+- **In this UI:** every subscription is `instant`. Home asks only for the paths of the dashboard in view, which is where its saving comes from.
+- **What would need to change:** with `minPeriod`, the newest reading held back would be sent when the period ends. With a fixed period, metadata and readings would be kept apart.
+- **Status:** not reported upstream.
+
+## A path asked for twice is sent twice
+
+- **Where:** `src/subscriptionmanager.ts`. Each subscribe message adds listeners, and nothing looks for one the connection already has.
+- **What happens:** a second subscribe for a path the connection already follows doubles every delta for it. Together with [one subscription can't be ended alone](#one-subscription-cant-be-ended-alone), a client that changes what it follows has to remember each path it asked for, or end everything and start over.
+- **Evidence:** tried on 2.38.2. One path at `period: 500` came 4 times a second from its two sources, and 8 times after the same row was sent again.
+- **In this UI:** the connection keeps the paths it has asked for and asks only for new ones. Paths Home no longer shows keep coming until Home is left or a sheet that lists every value is opened.
+- **What would need to change:** a row equal to one the connection has would replace it.
+- **Status:** not reported upstream.
+
+## New paths are announced by their metadata alone
+
+- **Where:** `src/subscriptionmanager.ts`, the `announceNewPaths` part of `subscribe()`. It takes the first thing sent for a new path, which is its metadata when a plugin sends that before the first reading.
+- **What happens:** a subscriber that asked to hear of new paths gets the metadata of such a path and never a reading, so it can't tell that the path now has a value.
+- **Evidence:** tried on 2.38.2. Metadata for a new path, then a reading of 12.5 a third of a second later, arrived as the metadata alone.
+- **In this UI:** `announceNewPaths` isn't used. While a page keeps only some paths current, the boat's whole tree is read again every half minute, which is how a value the boat starts to report is found.
+- **What would need to change:** the announcement would be the first reading.
+- **Status:** not reported upstream.
+
 ## Many unit symbols are the unit's name
 
 - **Where:** `unitpreferences/standard-units-definitions.json`. Many conversions have their own key as the symbol: `foot`, `gallon`, `liter`, `hour`, `pound`, `kilogram`, `horsepower`, `hertz` and about fifty more. The server has no unit with the symbol "ft" or "gal", so no choice in a preset reads better.

@@ -314,6 +314,21 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('link', { name: /^Below keel|^Below transducer/ }).first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: 'Depth' })).toBeVisible()
   })
+
+  test('keeps the search when a level is tapped before the page has caught up', async ({ page }) => {
+    await page.goto('#/data')
+    const search = page.getByLabel('Search the boat’s data')
+    await expect(page.getByRole('link', { name: /^Environment/ })).toBeVisible()
+    // Both in one go, so the page has had no time in between.
+    await search.evaluate((input: HTMLInputElement) => {
+      input.focus()
+      document.execCommand('insertText', false, 'below transducer')
+      document.querySelector<HTMLElement>('main a[href^="#/data/environment"]')!.click()
+    })
+    await expect(page.getByRole('heading', { level: 1, name: 'Environment' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/data\/environment\?q=below\+transducer$/)
+    await expect(search).toHaveValue('below transducer')
+  })
 })
 
 test('opens at the value when an alarm on another page leads to it', async ({ page }) => {

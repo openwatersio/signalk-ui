@@ -47,9 +47,6 @@ data class UnitChoice(
     /** The units someone sees, by name. */
     val currentName get() = own?.let(::nameOf) ?: boatName
 
-    /** Whether an admin has units that not everyone gets. */
-    val canShareOwn get() = canChooseOwn && canSetBoat && own != null && own != boat
-
     fun nameOf(id: String) = presets.find { it.id == id }?.name ?: id
 
     companion object {

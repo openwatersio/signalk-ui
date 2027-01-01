@@ -63,7 +63,8 @@ export function SettingsSearch({ children }: { children: (groups: SettingsGroup[
       <SearchField
         label="Search settings"
         value={query}
-        onChange={(q) => setParams(q ? { q } : {}, { replace: true })}
+        // Drawn at once, so that Enter right after typing opens what was typed.
+        onChange={(q) => setParams(q ? { q } : {}, { replace: true, flushSync: true })}
         onEnter={found[0] && (() => void navigate(found[0]!.to))}
       />
       {isSearching && failed.length > 0 && (
