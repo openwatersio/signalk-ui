@@ -1,6 +1,10 @@
 # Design systems and references
 
-A comparison of five design systems for this UI, and what Home Assistant, Homey and Apple Home have in common. The choices that came from it are in [how it looks](../design/look.md).
+Which component library and which design references suit this UI? It compares five design systems, and says what Home Assistant, Homey and Apple Home have in common.
+
+- **Examined:** component lists, docs and repositories, [samples](#samples) of two screens in headless Chrome, Home Assistant's live demo, and the App Store screenshots of Homey and Apple Home, on 2026-12-20
+- **Versions:** the libraries as they were that day. Ionic's look is that of version 9.
+- **Informs:** [how it looks](../../design/look.md)
 
 ## Design systems on paper
 

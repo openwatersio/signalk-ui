@@ -4,7 +4,7 @@
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
-It works like the home screen on a phone or tablet, with apps and widgets on dashboards. Home is the first dashboard, and someone can add more, such as Sailing or Electrical. Each is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
+It works like the home screen on a phone or tablet, with apps and widgets on dashboards. Home is the first dashboard, and someone can add more, such as Sailing or Electrical. Each is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/comparable-products/marine-displays.md) shows the kind of screens it should be able to display.
 
 The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
 
@@ -354,7 +354,7 @@ In the order they'd likely be built:
 
 1. **Equipment fitted later.** Offering it on the dashboard it belongs to ("New battery found. Add it?"), or a [group that repeats a widget](widgets.md#later) for each device it finds.
 2. **Changing another screen's dashboard,** such as the mast display's from the cockpit. Each screen's [name](#this-screen) is what it would be picked by.
-3. **More templates,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/05-marine-displays.md).
+3. **More templates,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/comparable-products/marine-displays.md).
 4. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
 5. **A dashboard that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a dashboard say which path and value bring it up.
 

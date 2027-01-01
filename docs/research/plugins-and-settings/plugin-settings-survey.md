@@ -1,8 +1,10 @@
 # The settings of the 100 most used plugins, through the form
 
-Research for [Plugins](../features/plugins.md). It asks how well the form this UI makes from a plugin's schema handles the schemas plugins really have: whether it draws them, and whether saving keeps what was stored.
+How well does the form this UI makes from a plugin's schema handle the schemas plugins really have: does it draw them, and does saving keep what was stored?
 
-Surveyed 2026-12-30, against `main` of that day and the stock admin UI on the `master` branch of signalk-server, which uses RJSF 5.24. No plugin was installed or run. Every schema was read from the plugin's published source.
+- **Examined:** the published source of the 100 most used plugins, and every schema in it put through the form in a test, on 2026-12-30. No plugin was installed or run.
+- **Versions:** this UI's `main` of that day, with RJSF 6, and the stock admin UI on the `master` branch of signalk-server, which uses RJSF 5.24
+- **Informs:** [Plugins](../../features/plugins.md) and [server issues](../../server-issues.md)
 
 ## Summary
 
@@ -14,7 +16,7 @@ Of the 100 plugins, 15 declare no settings. The form handled 62 of the other 85 
 | A setting with `default: null` was filled in as `null` | 4 | RJSF 5 takes a default of `null` as no default. RJSF 6 fills it in. For three plugins that saved headings as settings, and for one it left a number that could never be saved. |
 | A menu showed "Unsupported field" | 3 | TypeBox writes a menu as `anyOf` constants with no `type`. RJSF 5 draws a picker for it. RJSF 6 has no field for it. |
 
-One plugin, signalk-watch-schedule, is in two rows. The form handles all three since this survey, and [its tests](../../src/settings/SettingsForm.test.tsx) have a case for each, cut down from the schema that showed it.
+One plugin, signalk-watch-schedule, is in two rows. All three are fixed, and [the form's tests](../../../src/settings/SettingsForm.test.tsx) have a case for each, cut down from the schema that showed it.
 
 Nothing else was found:
 
@@ -32,12 +34,12 @@ The form offers Save only once something changes, so stored settings can't be sa
 
 ## How the plugins were chosen
 
-The [Signal K plugin registry](https://signalk.org/signalk-plugin-registry/) lists what the app store does. On 2026-12-30 it had 761 packages with the `signalk-node-server-plugin` keyword. Each was scored much as [Popular](../features/plugins.md#what-counts-as-popular) scores them: downloads, GitHub stars, and how many other plugins name it, each on a log scale and with equal weight. Two things differ. Downloads are npm's for the last month, because the registry has weekly ones for only 79 packages. And a plugin counts as named when another requires it, as well as when one recommends it. Plugins that come with the server are downloaded with it, which puts @signalk/course-provider and @signalk/resources-provider near the top.
+The [Signal K plugin registry](https://signalk.org/signalk-plugin-registry/) lists what the app store does. On 2026-12-30 it had 761 packages with the `signalk-node-server-plugin` keyword. Each was scored much as [Popular](../../features/plugins.md#what-counts-as-popular) scores them: downloads, GitHub stars, and how many other plugins name it, each on a log scale and with equal weight. Two things differ. Downloads are npm's for the last month, because the registry has weekly ones for only 79 packages. And a plugin counts as named when another requires it, as well as when one recommends it. Plugins that come with the server are downloaded with it, which puts @signalk/course-provider and @signalk/resources-provider near the top.
 
 Left out before taking the first 100:
 
 - 9 packages npm marks as deprecated.
-- 21 that would have ranked but bring their own settings screen, for which this UI draws no form: signalk-derived-data, signalk-container, signalk-questdb, signalk-navico-embedder, @signalk/signalk-to-nmea0183, signalk-nmea2000-emitter-cannon, signalk-virtual-weather-sensors, bt-sensors-plugin-sk, @marineyachtradar/signalk-plugin, signalk-grib-downloader, signalk-openrouter-companion, @signalk/app-dock, signalk-alert-center, signalk-weather-router-plus, signalk-multihelm, @signalk/calibration, signalk-wyoming, signalk-piper, signalk-grafana, signalk-synthetic-values and signalk-crows-nest. [Plugin settings screens](10-plugin-settings-screens.md) covers those.
+- 21 that would have ranked but bring their own settings screen, for which this UI draws no form: signalk-derived-data, signalk-container, signalk-questdb, signalk-navico-embedder, @signalk/signalk-to-nmea0183, signalk-nmea2000-emitter-cannon, signalk-virtual-weather-sensors, bt-sensors-plugin-sk, @marineyachtradar/signalk-plugin, signalk-grib-downloader, signalk-openrouter-companion, @signalk/app-dock, signalk-alert-center, signalk-weather-router-plus, signalk-multihelm, @signalk/calibration, signalk-wyoming, signalk-piper, signalk-grafana, signalk-synthetic-values and signalk-crows-nest. [Plugin settings screens](plugin-settings-screens.md) covers those.
 
 ## How each schema was read
 
@@ -66,7 +68,7 @@ The schemas themselves aren't in this repository. They belong to the plugins' au
 
 ## What the stock admin UI does differently
 
-- **Headings.** Five plugins make a heading or a status row from a setting of type `null`. The stock admin UI saves one more of them as `null` each time the form is saved. This UI adds none unless the schema requires it, and keeps the ones already stored. Three of the five give their headings `default: null`, which is how this UI came to save them too. The other two, signalk-charts-provider-simple and @signalk/collision-alerts, give no default, and this UI never saved theirs. See [server issues](../server-issues.md#the-standard-admin-ui-saves-headings-as-settings).
+- **Headings.** Five plugins make a heading or a status row from a setting of type `null`. The stock admin UI saves one more of them as `null` each time the form is saved. This UI adds none unless the schema requires it, and keeps the ones already stored. Three of the five give their headings `default: null`, which is how this UI came to save them too. The other two, signalk-charts-provider-simple and @signalk/collision-alerts, give no default, and this UI never saved theirs. See [server issues](../../server-issues.md#the-standard-admin-ui-saves-headings-as-settings).
 - **Empty menus and settings that aren't described.** Three plugins have a schema the stock admin UI can't save, listed in the table. This UI leaves an empty list of choices out and doesn't require a setting that isn't described.
 - **Its next RJSF.** The three faults above are what the stock admin UI's form would do to these 23 plugins if it moved to RJSF 6 as it is.
 
@@ -84,7 +86,7 @@ Nine plugins have a set of settings that both forms refuse. None of them is a fa
 
 ## What plugins build into a form
 
-Three plugins, caveman-chartplotter, hoekens-anchor-alarm and signalk-watch-schedule, add a row to their settings for each Signal K path they need, titled with a tick or a cross for whether the boat has it. It is the plugin's status, drawn with the only thing a schema has. [What a plugin shouldn't have to build](../philosophy.md#a-settings-screen) covers it under a status block.
+Three plugins, caveman-chartplotter, hoekens-anchor-alarm and signalk-watch-schedule, add a row to their settings for each Signal K path they need, titled with a tick or a cross for whether the boat has it. It is the plugin's status, drawn with the only thing a schema has. [What a plugin shouldn't have to build](../../philosophy.md#a-settings-screen) covers it under a status block.
 
 ## The plugins
 

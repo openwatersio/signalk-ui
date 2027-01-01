@@ -1,10 +1,14 @@
 # App stores and the Signal K catalog
 
-How other app stores present what they have, and what the Signal K catalog gives a store to work with. The design that came from it is in [plugins](../features/plugins.md).
+How do other app stores present what they have, and what does the Signal K catalog give a store to work with?
+
+- **Examined:** the websites of the App Store, Google Play, Homey and Umbrel at phone size, Home Assistant's demo on a desktop, and the Signal K catalog of 760 packages, on 2026-12-20
+- **Versions:** the sites and the catalog as they were that day
+- **Informs:** [Plugins](../../features/plugins.md)
 
 ## What other stores do
 
-From their websites at phone size on 2026-12-20, so the apps themselves may differ: App Store, Google Play, Homey and Umbrel. Home Assistant's marketplace is from its demo, on a desktop.
+The App Store, Google Play, Homey and Umbrel were seen as websites, so the apps themselves may differ. Home Assistant's marketplace is from its demo.
 
 - **The first page is a selection, not the catalog.** The App Store, Google Play, Homey and Umbrel all open on a few short groups such as staff picks, popular and new. You reach the rest by search or category. Home Assistant has a separate Discover tab next to its full list.
 - **Every entry is the same few things:** an icon, a name, and one short line. At most there's one more detail, such as a rating or who made it.

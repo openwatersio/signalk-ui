@@ -1,0 +1,143 @@
+package io.openwaters.signalk.server
+
+import io.openwaters.signalk.core.BoatConnection
+import io.openwaters.signalk.core.Sources
+import io.openwaters.signalk.core.fields
+import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.number
+import io.openwaters.signalk.core.string
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.IOException
+
+/** How instruments reach Signal K, and the devices behind each way. */
+data class ConnectionsState(
+    /** Missing until it has been read. */
+    val list: List<BoatConnection>? = null,
+    /** Why it couldn't be read. */
+    val error: String? = null,
+    val sources: Sources = Sources(),
+    /** How many updates come in over each connection every second, by its ID. Said while someone can see it. */
+    val rates: Map<String, Double> = emptyMap(),
+) {
+    internal fun hear(statistics: JsonElement?): ConnectionsState {
+        val all = statistics["providerStatistics"] as? JsonObject ?: return this
+        return copy(rates = all.mapNotNull { (id, one) -> one["deltaRate"].number?.let { id to it } }.toMap())
+    }
+}
+
+private const val CONNECTIONS = "/skServer/providers"
+private const val NAMES = "/skServer/sourceAliases"
+
+private fun somethingElse() = ServerError(200, "Signal K answered with something else.")
+private fun wordsFor(error: IOException) = (error as? ServerError)?.message ?: "Can’t reach Signal K."
+
+/** Reads the connections, and what their devices are called. */
+suspend fun Session.loadConnections() = withContext(line) {
+    val http = try {
+        reachable()
+    } catch (_: IOException) {
+        return@withContext
+    }
+    val before = era
+    coroutineScope {
+        launch { readConnections(http) }
+        launch { readSourceNames(http) }
+        launch {
+            val tree = try {
+                http.ask("/signalk/v1/api/sources") as? JsonObject
+            } catch (_: IOException) {
+                null
+            }
+            if (tree != null && isStill(before, http)) connectionsNow.update { it.copy(sources = it.sources.copy(tree = tree)) }
+        }
+    }
+}
+
+private suspend fun Session.readConnections(http: Http) {
+    val read = ++connectionReads
+    val before = era
+    val (list, error) = try {
+        connectionsOn(http) to null
+    } catch (error: IOException) {
+        null to wordsFor(error)
+    }
+    if (read == connectionReads && isStill(before, http)) connectionsNow.update { it.copy(list = list ?: it.list, error = error) }
+}
+
+private suspend fun connectionsOn(http: Http) = (http.ask(CONNECTIONS) as? JsonArray ?: throw somethingElse()).mapNotNull(BoatConnection::from)
+
+/** Enables or disables a connection, and leaves the rest of it as it is by now. */
+suspend fun Session.setEnabled(id: String, isEnabled: Boolean) = changeConnections { http, before ->
+    // A save replaces the whole connection, and someone else can have changed it since the list was read.
+    val now = connectionsOn(http).find { it.id == id }?.takeIf { it.isEditable } ?: throw ServerError(200, "The connection has changed.")
+    checkStill(before, http)
+    val next = now.enabled(isEnabled)
+    http.ask("$CONNECTIONS/${part(id)}", next.saved, method = "PUT");
+    { list -> list.map { if (it.id == id) next else it } }
+}
+
+suspend fun Session.removeConnection(id: String) = changeConnections { http, _ ->
+    http.ask("$CONNECTIONS/${part(id)}", method = "DELETE");
+    { list -> list.filter { it.id != id } }
+}
+
+/** The change shows even if reading the list again fails, and the list is read again even if the change does. */
+private suspend fun Session.changeConnections(save: suspend (Http, before: Int) -> (List<BoatConnection>) -> List<BoatConnection>) {
+    // It goes on when whoever changed it has left the page.
+    scope.async(line) {
+        val http = reachable()
+        val before = era
+        val result = try {
+            Result.success(save(http, before))
+        } catch (error: IOException) {
+            Result.failure(error)
+        }
+        if (isStill(before, http)) {
+            result.onSuccess { change -> connectionsNow.update { it.copy(list = it.list?.let(change)) } }
+            readConnections(http)
+        }
+        result.getOrThrow()
+    }.await()
+}
+
+private suspend fun Session.readSourceNames(http: Http) {
+    val read = ++sourceNameReads
+    val before = era
+    val names = try {
+        http.ask(NAMES) as? JsonObject
+    } catch (_: IOException) {
+        null
+    }
+    if (names != null && read == sourceNameReads && isStill(before, http)) showNames(names)
+}
+
+private fun Session.showNames(names: JsonObject) = connectionsNow.update { state ->
+    state.copy(sources = state.sources.copy(names = names.fields.mapNotNull { (source, name) -> name.string?.let { source to it } }.toMap()))
+}
+
+/** Names a device for everyone. An empty name goes back to the one Signal K gives it. */
+suspend fun Session.nameSource(source: String, name: String) {
+    // It goes on when whoever named it has left the page.
+    scope.async(line) {
+        val http = reachable()
+        val before = era
+        // Saving replaces all the names, and someone else can have given one since they were read.
+        val names = http.ask(NAMES) as? JsonObject ?: throw somethingElse()
+        checkStill(before, http)
+        val given = name.trim()
+        val next = JsonObject(if (given.isEmpty()) names - source else names + (source to JsonPrimitive(given)))
+        http.ask(NAMES, next, method = "PUT")
+        if (!isStill(before, http)) return@async
+        // What is still being read can be from before the change.
+        sourceNameReads++
+        showNames(next)
+    }.await()
+}

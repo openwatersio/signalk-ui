@@ -1,6 +1,12 @@
 # Notifications
 
-Research input for [notifications.md](../specs/notifications.md). It says "alert" for any of them, as most of its sources do. Facts are dated 2026-12-21 and come from reading source and documents; nothing was run. "Inference" marks my reading of the evidence. The released server is 2.38.2.
+What does Signal K do with notifications, and how do ships, aircraft and hospitals handle theirs? It says "alert" for any of them, as most of its sources do.
+
+- **Examined:** source code and documents, on 2026-12-21. How a notification is cleared was read again on 2026-12-30. Nothing was run.
+- **Versions:** signalk-server 2.38.2, the released one. The versions of Freeboard-SK, Skip and Alert Center are beside what they do. KIP's wasn't recorded.
+- **Informs:** [the notifications spec](../../specs/notifications.md)
+
+"Inference" marks my reading of the evidence.
 
 ## Summary
 
@@ -147,7 +153,7 @@ The bridge watch alarm ([MSC.128(75)](https://puc.overheid.nl/nsi/doc/PUC_2557_1
 
 ### Chart plotters
 
-Raymarine sounds both its red and amber alarms until acknowledged, on every display. B&G's Zeus 3S manual says there is "no time-out on a message or the siren". Garmin has one switch for every audible alarm. Victron's online portal has the best controls found: hysteresis and a wait, explicitly to avoid nuisance alarms such as a tank dipping, and a notice when things recover. More is in [marine displays](05-marine-displays.md). **Inference:** the complaint that alerts are loud and sudden fits these designs. Several levels share one behavior, sound is on or off, and time plays no part.
+Raymarine sounds both its red and amber alarms until acknowledged, on every display. B&G's Zeus 3S manual says there is "no time-out on a message or the siren". Garmin has one switch for every audible alarm. Victron's online portal has the best controls found: hysteresis and a wait, explicitly to avoid nuisance alarms such as a tank dipping, and a notice when things recover. More is in [marine displays](../comparable-products/marine-displays.md). **Inference:** the complaint that alerts are loud and sudden fits these designs. Several levels share one behavior, sound is on or off, and time plays no part.
 
 ### Process plants
 

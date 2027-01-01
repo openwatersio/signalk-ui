@@ -546,7 +546,11 @@ final class AppTests: XCTestCase {
         openBoat()
         see(says("Nautical (Metric)"))
         picture("1 The boat", after: 1)
+        // Opened as the boat goes, it fills in when the boat is back.
+        way.isOpen = false
         says("Preferred units").tap()
+        see(says("Metric System"))
+        way.isOpen = true
         see(says("km/h · m · °C · mbar"))
         picture("2 Units")
         says("Metric System").tap()
@@ -571,6 +575,87 @@ final class AppTests: XCTestCase {
         picture("5 Not saved", after: 1)
         goBack()
         see(says("Metric System"))
+    }
+
+    /// An admin sees how each connection is doing, disables and removes one, and names a device.
+    @MainActor func testConnections() async throws {
+        let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"
+        let before = try await admin("GET", names) as? [String: Any]
+        nonisolated(unsafe) let kept = try XCTUnwrap(before)
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            try await boat.admin("PUT", names, kept)
+            if let left = try await boat.admin("GET", list) as? [[String: Any]], left.contains(where: { $0["id"] as? String == id }) {
+                try await boat.admin("DELETE", "\(list)/\(id)")
+            }
+        }
+        // Nothing sends to this one.
+        try await admin("POST", list, ["id": id, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": "41999"]])
+        func isEnabled() async throws -> Bool? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["enabled"] as? Bool
+        }
+        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        let way = try await Way(to: servers[1])
+        way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        declineToSave()
+        go(to: "Settings")
+        openBoat()
+        let connections = labeled("Connections")
+        see(app.staticTexts["Signed in as admin"])
+        for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+        connections.tap()
+        let row = see(labeled(id))
+        XCTAssertTrue(wait(within: 15) { row.label.contains("No data coming in") }, row.label)
+        picture("1 Connections", after: 1)
+
+        row.tap()
+        let toggle = see(app.switches["Enabled"].firstMatch)
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { self.app.staticTexts["Disabled"].exists }, "It doesn’t say so")
+        let isOn = try await isEnabled()
+        XCTAssertEqual(isOn, false)
+        picture("2 Disabled", after: 1)
+        goBack()
+        XCTAssertTrue(wait(within: 15) { row.label.contains("Disabled") }, row.label)
+        row.tap()
+        see(app.buttons["Remove connection"]).tap()
+        // At Night the app draws the question itself.
+        see(app.staticTexts["Remove \(id)?"])
+        picture("3 Before removing", after: 1)
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15 * patience))
+        let after = try await isEnabled()
+        XCTAssertNil(after)
+
+        see(labeled("nmea0183-sample-data")).tap()
+        let device = see(labeled("GPS"))
+        picture("4 One connection", after: 1)
+        device.tap()
+        XCTAssertTrue(wait(within: 15) { self.labeled("Data, ").exists })
+        picture("5 A device", after: 1)
+        app.buttons["Rename"].tap()
+        let name = see(app.textFields["Name"].firstMatch)
+        name.tap()
+        name.typeText("Bow GPS")
+        picture("6 Naming it", after: 1)
+        // It misses a touch while the keyboard is still raising the sheet.
+        let save = app.navigationBars.buttons["Save"]
+        for _ in 0..<5 where save.exists {
+            save.tap()
+            _ = save.waitForNonExistence(timeout: 5 * patience)
+        }
+        see(app.navigationBars["Bow GPS"])
+        labeled("Data, ").tap()
+        see(app.navigationBars["Data"])
+        picture("7 What it sends", after: 1)
+        app.collectionViews.buttons.firstMatch.tap()
+        see(app.staticTexts["Raw data"])
     }
 
     /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.
@@ -644,12 +729,54 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(changed?["displayFormat"] as? String, "0.00")
         XCTAssertEqual(changed?["targetUnit"] as? String, "km/h")
 
+        // It goes to a file, and the file comes back over it after a question.
+        labeled(named).tap()
+        reach(app.buttons["Export"]).tap()
+        // The system's screen for where a file goes has its own button, apart from the sheet's "Save" under it.
+        let keep = see(app.buttons["DOCPicker.actionButton"])
+        picture("5 Exporting", after: 1)
+        // It ignores a touch while it is still arriving.
+        for _ in 0..<5 where keep.exists {
+            keep.tap()
+            if keep.waitForNonExistence(timeout: 5 * patience) { break }
+        }
+        XCTAssertFalse(keep.exists, "Still saving")
+        XCTAssertFalse(says("Couldn’t save the file").exists)
+        app.navigationBars.buttons["Cancel"].tap()
+        // The boat's copy changes, so the file coming back shows.
+        var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
+        var kinds = other["categories"] as! [String: Any]
+        kinds["speed"] = ["baseUnit": "m/s", "targetUnit": "kn"]
+        other["categories"] = kinds
+        try await admin("PUT", "\(presets)/custom/\(id)", other)
+        let between = try await speed()
+        XCTAssertEqual(between?["targetUnit"] as? String, "kn")
+        reach(app.buttons["Import a preset"]).tap()
+        // The list of recent files, which it opens with, can take minutes to have a new one.
+        let browse = see(app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"])
+        if !browse.isSelected { browse.tap() }
+        see(app.navigationBars.staticTexts["On My iPhone"])
+        see(app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", id)).firstMatch).tap()
+        see(says("Replace \(named)?"))
+        see(says("Anyone who uses it will see the units from the file."))
+        picture("6 Replacing with a file", after: 1)
+        app.buttons["Replace"].tap()
+        XCTAssertTrue(says("Replace \(named)?").waitForNonExistence(timeout: 15 * patience), "The question is still up")
+        var imported = try await speed()
+        for _ in 0..<30 where imported?["targetUnit"] as? String != "km/h" {
+            try await Task.sleep(for: .seconds(0.5 * patience))
+            imported = try await speed()
+        }
+        XCTAssertFalse(says("Couldn’t import it").exists)
+        XCTAssertEqual(imported?["targetUnit"] as? String, "km/h")
+        XCTAssertEqual(imported?["displayFormat"] as? String, "0.00")
+
         // Deleting asks first, and says what it does to whoever uses it.
         labeled(named).tap()
         reach(app.buttons["Delete preset"]).tap()
         see(says("Delete \(named)?"))
         see(says("Anyone who chose it goes back to the default."))
-        picture("5 Deleting", after: 1)
+        picture("7 Deleting", after: 1)
         app.buttons["Delete"].tap()
         XCTAssertTrue(labeled(named).waitForNonExistence(timeout: 15 * patience), "It is still listed")
         let after = try? await admin("GET", "\(presets)/\(id)")
@@ -1300,10 +1427,18 @@ final class AppTests: XCTestCase {
         // In this order, one that comes in between is not taken for one from before.
         let signedIn = way.signedIn("GET /probe")
         let asked = way.count("GET /probe")
-        // WebKit gives a page behind another tab little time on a busy Mac, so it can be a while before it asks again.
-        let end = Date(timeIntervalSinceNow: 10 * patience)
-        while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
-        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        func asksAgain() async throws -> Bool {
+            let end = Date(timeIntervalSinceNow: 10 * patience)
+            while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
+            return way.count("GET /probe") > asked
+        }
+        if try await !asksAgain() {
+            // WebKit can give a page behind another tab no time at all on a busy Mac, but it does once the page shows.
+            // Nobody has checked the address by then either.
+            XCTContext.runActivity(named: "The page got no time behind the other tab") { _ in go(to: "Home") }
+            let asks = try await asksAgain()
+            XCTAssertTrue(asks, "The app stopped asking, so this shows nothing")
+        }
         try await Task.sleep(for: .seconds(5))
         XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
