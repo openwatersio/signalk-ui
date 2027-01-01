@@ -170,7 +170,7 @@ A field names a path, and the host does the rest. Nothing below is in a definiti
 - **Values come over the live connection,** for the boat itself. A field shows the value the server's source priorities choose, unless the person picks one source for it.
 - **The unit is the one Signal K gives for the value:** what is stored for the path, else the boat's unit preset, or the person's own. The host converts with the formula the server sends and shows the server's symbol, with two exceptions: `deg` is drawn as °, and a length of time in one of the server's duration formats has no symbol. A person can pick another unit for one widget, from those the server has for that kind of value.
 - **Decimals follow the same order.** Those set on the widget come first, then those stored for the value, then the unit preset's. Where nobody chose, [metadata.json](../../src/data/metadata.json) has a default for some values. The one decimal that Signal K's own presets give every angle doesn't count as a choice, so a course is in whole degrees. See [Angles](#angles).
-- **Name, range and zones come from the path's metadata,** and a change made to a value in Data shows in every widget of it. The person's choice for one widget wins over the metadata, for that widget only. Our own defaults fill only what nobody has set: a usual range for a common value, such as an engine's revolutions, is in [metadata.json](../../src/data/metadata.json), from [what instruments show](../research/11-gauge-ranges.md).
+- **Name, range and zones come from the path's metadata,** and a change made to a value in Data shows in every widget of it. The person's choice for one widget wins over the metadata, for that widget only. Our own defaults fill only what nobody has set: a usual range for a common value, such as an engine's revolutions, is in [metadata.json](../../src/data/metadata.json), from [what instruments show](../research/widgets-and-dashboards/gauge-ranges.md).
 - **A value the server has stopped hearing shows a dash,** since the server sends no value for it. The tile is dimmed once every value it shows has gone quiet. A switch says "Not heard lately" and stays where it last was, as [every control](#every-control) does.
 - **A path the boat doesn't report** shows a dash in a widget for one value, and keeps its place for when it comes back. In a widget for a device it is [left out](#layout-belongs-to-the-host).
 - **A value worked out from others comes from the server.** A plugin publishes a path with the answer, such as time to empty for a tank, and a field shows it. Every app and every device then sees the same number. A definition has no expressions.
@@ -210,7 +210,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **A unit grows with its number.** After a number it is half the number's size, and under one a quarter. So is the whole line under a number, such as "L of 200 L" or a word with a unit, as far as its width fits. It is never smaller than 12 px, so in a tile of ordinary size it is as small as the name, and in a large one it can be read from as far as the value. A number gives up room to a unit after it that needs more than a 12 px one had. The name and the word beside a reading stay 12 px. The iOS and Android apps draw every unit at 12.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
-- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/16-typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
+- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/appearance/typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
@@ -484,7 +484,7 @@ A plugin ships its definitions as data, with any drawings they use, and the host
 - **A definition that breaks the format isn't offered,** and its plugin's page says why.
 - **Another Signal K app can draw the same definitions.** Nothing a plugin provides should need this UI.
 
-Where a plugin declares its widgets is not settled. These are the ways there are:
+Where a plugin declares its widgets is not settled. These are the ways there are. The [UI host proposal](../proposals/ui-host.md#widgets) shows how the last would look, with the definition as a property of the widget's entry, and doesn't settle it:
 
 | Way | For | Against |
 | --- | --- | --- |
@@ -492,7 +492,7 @@ Where a plugin declares its widgets is not settled. These are the ways there are
 | A resource type of its own, which the plugin registers | Works for any plugin that is turned on, with no change to the server | The plugin has to register it, so it must be running |
 | Signal K's `plotterExtensions` resource type, with a kind of widget beside its `iframe` one | A place plugins already declare things for a chart | Made for web pages in frames on a chart plotter. Whether it suits widgets that a host draws is in doubt |
 
-[Widgets](../research/06-widgets.md) has how KIP, Skip and Freeboard-SK define theirs, and [widget platforms](../research/12-widget-platforms.md) has how other dashboards let third parties add one and what it cost them.
+[Widgets](../research/widgets-and-dashboards/widget-formats.md) has how KIP, Skip and Freeboard-SK define theirs, and [widget platforms](../research/widgets-and-dashboards/widget-platforms.md) has how other dashboards let third parties add one and what it cost them.
 
 ## On the web, iOS and Android
 
@@ -603,7 +603,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 ## Later
 
-- **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/06-widgets.md) has how each of them saves a dashboard.
+- **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/widgets-and-dashboards/widget-formats.md) has how each of them saves a dashboard.
 - **Widgets that are web pages in a frame,** such as today's [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets. They are a last resort, for what is still missing once fields, content and drawings are built. Each one is a web page to run on the device showing it, needs a web view in the iOS and Android apps, and can't be on a phone's home screen.
 - **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
 - **A choice of typeface for widgets,** in Settings.
@@ -613,15 +613,15 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 | Decision | Where it stands | Framed by |
 | --- | --- | --- |
-| How a widget is laid out: whether a definition gets more say than a list of fields, and how widgets are built from parts and nest in one another | Open, and being worked out. [Layout belongs to the host](#layout-belongs-to-the-host) is how it stands | [Layouts for composing a widget](../research/14-widget-layouts.md) |
-| Whether fields alone look good enough for the built-in widgets | Part of the layout decision | [Layouts for composing a widget](../research/14-widget-layouts.md) |
-| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host | [Layouts for composing a widget](../research/14-widget-layouts.md), [dashboard templates](../research/15-dashboard-templates.md) |
-| Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/15-dashboard-templates.md) |
-| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are | [Widgets](../research/06-widgets.md), [widget platforms](../research/12-widget-platforms.md) |
-| Whether a plugin may answer with a drawing, or only with a series | Proposed: both, as in [Ways to draw a curve](#ways-to-draw-a-curve) | [Widgets](../research/06-widgets.md) |
-| Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled | [Widget platforms](../research/12-widget-platforms.md), [issue 91](https://github.com/openwatersio/signalk-ui/issues/91) |
+| How a widget is laid out: whether a definition gets more say than a list of fields, and how widgets are built from parts and nest in one another | Open, and being worked out. [Layout belongs to the host](#layout-belongs-to-the-host) is how it stands | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md) |
+| Whether fields alone look good enough for the built-in widgets | Part of the layout decision | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md) |
+| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md), [dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md) |
+| Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md) |
+| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are, and the [UI host proposal](../proposals/ui-host.md#widgets) shows how one would look | [Widgets](../research/widgets-and-dashboards/widget-formats.md), [widget platforms](../research/widgets-and-dashboards/widget-platforms.md) |
+| Whether a plugin may answer with a drawing, or only with a series | Proposed: both, as in [Ways to draw a curve](#ways-to-draw-a-curve) | [Widgets](../research/widgets-and-dashboards/widget-formats.md) |
+| Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled | [Widget platforms](../research/widgets-and-dashboards/widget-platforms.md), [issue 91](https://github.com/openwatersio/signalk-ui/issues/91) |
 | How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does | |
 | Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host | |
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way | |
 | Sharing a widget made by hand with everyone aboard | Proposed: by file at first. An admin saving it to the boat, for everyone's list, can come later | |
-| How equipment says that it stops when a held button's writes stop | Proposed to Signal K: a field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write. [When the writes stop](#when-the-writes-stop) has the rules. Its name isn't settled, and held buttons aren't built before it exists | [Disconnected clients](../research/13-disconnected-clients.md) |
+| How equipment says that it stops when a held button's writes stop | Proposed to Signal K: a field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write. [When the writes stop](#when-the-writes-stop) has the rules. Its name isn't settled, and held buttons aren't built before it exists | [Disconnected clients](../research/alarms-and-connection/disconnected-clients.md) |

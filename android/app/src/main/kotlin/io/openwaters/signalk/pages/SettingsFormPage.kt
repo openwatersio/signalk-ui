@@ -189,5 +189,3 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
         )
     }
 }
-
-private fun wordsFor(error: IOException) = (error as? ServerError)?.message ?: "Can’t reach Signal K."

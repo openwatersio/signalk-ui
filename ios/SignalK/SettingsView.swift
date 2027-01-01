@@ -5,6 +5,7 @@ import SwiftUI
 /// Where a row of Settings leads.
 enum SettingsStep: Hashable {
     case boat, boats, units, appearance, alerts
+    case connections(ConnectionStep)
     /// The boat's sets of units, for an admin.
     case unitPresets
     /// Who can sign in to the boat, and the displays and apps an admin let in.
@@ -14,11 +15,22 @@ enum SettingsStep: Hashable {
     /// A page of the boat's settings that is a file, by its name.
     case form(String)
 
+    /// One of the web UI's pages of Settings.
+    static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
+
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .unitPresets, .users, .accessDevices, .web, .form: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
         case .boats, .appearance, .alerts: false
+        }
+    }
+
+    /// Whether Settings closes it for someone who is no admin. The boat's sets of units, users and devices close themselves.
+    fileprivate var isForAdmins: Bool {
+        switch self {
+        case .connections, .web: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
         }
     }
 }
@@ -61,6 +73,7 @@ struct SettingsView: View {
                 case .unitPresets: UnitPresetsView()
                 case .appearance: AppearanceView()
                 case .alerts: AlertsView()
+                case .connections(let step): ConnectionsPage(step: step)
                 case .users: UsersView()
                 case .accessDevices: AccessDevicesView()
                 case .web(let app): WebAppView(app: app)
@@ -71,10 +84,11 @@ struct SettingsView: View {
         // An open page would go on talking to whoever is at the address now.
         .onChange(of: session.state) {
             switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path.removeAll { if case .web = $0 { true } else { false } }
+            case .needsSignIn, .otherBoat, .certificate: path.removeAll(where: \.isForAdmins)
             default: break
             }
         }
+        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path.removeAll(where: \.isForAdmins) } }
         .onChange(of: session.id) { path.removeAll(where: \.isOfBoat) }
     }
 }
@@ -175,12 +189,12 @@ private struct BoatView: View {
             }
             .buttonStyle(.plain)
         } else {
-            NavigationLink(value: Self.own[address] ?? SettingsFormPage.name(at: address).map(SettingsStep.form) ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+            NavigationLink(value: Self.own[address] ?? SettingsFormPage.name(at: address).map(SettingsStep.form) ?? .settings(address), label: label)
         }
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets]
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
 }
 
 struct AppearanceView: View {

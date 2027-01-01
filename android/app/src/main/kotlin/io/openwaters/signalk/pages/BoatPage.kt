@@ -18,6 +18,7 @@ import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
+import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.BoatSettings
 import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.group
@@ -122,6 +123,7 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
                     "/settings/devices" -> Screen.AccessDevices
                     "/settings/priority" -> Screen.SourcePriority
                     "/settings/units" -> Screen.UnitPresets
+                    BoatConnection.LIST_PAGE -> Screen.Connections
                     else -> settingsScreen(page.address)
                 })
             }

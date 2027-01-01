@@ -6,7 +6,7 @@ Two issues already hold parts of this. [Issue 203](https://github.com/openwaters
 
 Researched 2026-12-27, from source code, package files and official documentation, linked inline. Nothing was run. A link with a commit or a version in it is the code that was read. A link to a documentation page is what its publisher says, as it stood that day. For apps with no public source, only the documentation was read. Signal K server is 2.38.2, the release of that day, and this repository is at `d5750c4b`. A sentence marked **Inference** is a judgment of this note's. [Section 13](#13-not-verified) lists what could not be checked, and [section 14](#14-how-this-was-searched) says how packages were found.
 
-[07-notifications.md](07-notifications.md) covers alarms in more depth, and [03-platform-constraints.md](03-platform-constraints.md) covers what a page served over plain HTTP can't do.
+[Notifications](notifications.md) covers alarms in more depth, and [Platform constraints](../signal-k/platform-constraints.md) covers what a page served over plain HTTP can't do.
 
 ## Summary
 
@@ -78,7 +78,7 @@ Chosen from the most downloaded packages, plus two that say most about being off
 - **Controls stop, except the one that makes things safe.** Pypilot New UI disables its controls and leaves only the button that takes the autopilot off, where it was last known to be on.
 - **Man overboard can't wait for a server.** Freeboard-SK [keeps it on that display](https://github.com/SignalK/freeboard-sk/blob/97b0b3709ff4d4945345bf807a3cc78200a4e844/src/app/modules/alarms/mob.service.ts#L53-L62) with the position at the press, and doesn't send it later, since the server would place it where the boat is then. Ona Plotter keeps it and [goes on trying](https://github.com/msallin/ona-plotter/blob/151627fe0d0d7a5fbd722ddaf82c58dcfc4e28e6/OnaPlotter/Services/Mob/MobService.cs#L11-L25).
 - **"Not confirmed" is its own answer.** Trip Computer says "Command not confirmed. Check trip status." when it can't tell whether a command arrived.
-- **A sounding alarm can go either way.** [Mareas](https://github.com/Aitonos/signalk-mareas-ihm/blob/ab9d7277980d2bfd469c035a18144bebc0a93757/public/mobile.html#L7958-L7985) stops its alarms after 15 seconds without data, so that a forgotten tab doesn't ring for something long over. This UI [keeps sounding](../features/notifications.md#what-it-doesnt-do-yet). Each guards against a different mistake.
+- **A sounding alarm can go either way.** [Mareas](https://github.com/Aitonos/signalk-mareas-ihm/blob/ab9d7277980d2bfd469c035a18144bebc0a93757/public/mobile.html#L7958-L7985) stops its alarms after 15 seconds without data, so that a forgotten tab doesn't ring for something long over. This UI [keeps sounding](../../features/notifications.md#what-it-doesnt-do-yet). Each guards against a different mistake.
 - **A browser can hold reconnects back.** A note in Pypilot New UI's [code](https://github.com/Aitonos/signalk-pypilot-newui/blob/9cf157d04eb35c6946929ff2afd62fc0f274cfcb/public/app.js#L8646-L8668) says Firefox delays new WebSockets to a host after failed ones, for up to a minute after the server is back. It asks over plain HTTP until the server answers, then opens one connection.
 
 ### Opening with the server down
@@ -138,7 +138,7 @@ These connect out from the boat, so nothing has to be opened on its router. What
 | [Boat Instrument](https://github.com/philseeley/boatinstrument/blob/aaa0b5afbceade8391a2a1e273adc5c4cf16960d/lib/boatinstrument_controller.dart#L1164-L1186) | One address, or found on the network | The owner's network | Reconnects after 20 s of silence, and clears every box first |
 | [DashYacht](https://github.com/cguegan/DashYacht/blob/90829bc9ac01505d1ff09fd22e135b461060fe1d/App/ContentView.swift#L57-L64) (Mac) | One address | The owner's network | "Retry in N s" with the reason. Values say ["OLD 12S"](https://github.com/cguegan/DashYacht/blob/90829bc9ac01505d1ff09fd22e135b461060fe1d/App/DashboardView.swift#L163-L169) after 5 s |
 
-Our apps hold several addresses for one boat and use one that answers, as [the plan](../native/PLAN.md#several-servers) describes. The closest model found for that is Home Assistant, below.
+Our apps hold several addresses for one boat and use one that answers, as [the plan](../../native/PLAN.md#several-servers) describes. The closest model found for that is Home Assistant, below.
 
 ## 6. Comparable products
 
@@ -186,7 +186,7 @@ Read in this repository at `d5750c4b`. The rows on a drop while in use and on wr
 
 - **Speed.** The phone apps know within about 15 to 20 seconds. The web UI has no limit of its own.
 - **Opening without the boat** gives three different first screens.
-- **Losing the boat is an alert on Android only.** [The plan](../native/PLAN.md#saying-what-will-work) asks for it "while still on the boat's Wi-Fi". Android doesn't look at the network, so it also sounds for someone who went ashore.
+- **Losing the boat is an alert on Android only.** [The plan](../../native/PLAN.md#saying-what-will-work) asks for it "while still on the boat's Wi-Fi". Android doesn't look at the network, so it also sounds for someone who went ashore.
 - **Choosing between addresses.** The iPhone app gives a better address 0.7 seconds more once another has answered ([Reach.swift](https://github.com/openwatersio/signalk-ui/blob/d5750c4bc9343f5bbdee381ba6fb0082285aaa67/ios/Core/Sources/SignalKServer/Reach.swift#L63-L78)). Android asks all at once and then waits for each in turn, up to 5 seconds, before it takes a later one ([Reach.kt](https://github.com/openwatersio/signalk-ui/blob/d5750c4bc9343f5bbdee381ba6fb0082285aaa67/android/server/src/main/kotlin/io/openwaters/signalk/server/Reach.kt#L41-L65)). Someone who has just left the boat waits for that.
 - **Networks.** Android ties the whole app to Wi-Fi when there is any, unless a VPN is on ([Networks.kt](https://github.com/openwatersio/signalk-ui/blob/d5750c4bc9343f5bbdee381ba6fb0082285aaa67/android/app/src/main/kotlin/io/openwaters/signalk/Networks.kt#L3-L18)). That is right for a boat's Wi-Fi without internet. A route over the internet would need mobile data at that moment.
 - **Names.** The bar says "Signal K" and the iPhone's page says the boat's name.
@@ -214,7 +214,7 @@ A client can't always know why. It should say what it knows, and say "may" where
 | The router's address isn't the one from last time | Probably another network. The same address proves nothing, since most routers share a few | No | [Yes](https://developer.apple.com/documentation/network/nwpath/gateways) | Yes |
 | The Wi-Fi's name | Aboard or not, whenever the phone is on Wi-Fi | No | Needs [an entitlement and, for this use, precise location](https://developer.apple.com/documentation/networkextension/nehotspotnetwork/fetchcurrent(completionhandler:)) | Needs [location too](https://developer.android.com/reference/android/net/wifi/WifiInfo) |
 
-**The Wi-Fi's name can wait.** The other signals settle most cases without a location prompt, and Home Assistant shows what the name costs. There may also be a cheaper way later: the [alerts aboard](../native/PLAN.md#two-routes) planned for the iPhone have the person choose the boat's Wi-Fi, and iOS then [matches the name itself](https://developer.apple.com/documentation/networkextension/neapppushmanager/matchssids) and says [whether that setup is in use](https://developer.apple.com/documentation/networkextension/neapppushmanager/isactive).
+**The Wi-Fi's name can wait.** The other signals settle most cases without a location prompt, and Home Assistant shows what the name costs. There may also be a cheaper way later: the [alerts aboard](../../native/PLAN.md#two-routes) planned for the iPhone have the person choose the boat's Wi-Fi, and iOS then [matches the name itself](https://developer.apple.com/documentation/networkextension/neapppushmanager/matchssids) and says [whether that setup is in use](https://developer.apple.com/documentation/networkextension/neapppushmanager/isactive).
 
 ### Reasons, words and what to do next
 
@@ -278,7 +278,7 @@ The first that fits is the one to show. The words are drafts.
 - **One that is sounding goes on, and gets no louder,** as today. It gains one button that works without the boat, **Stop on this device**, which says that nobody else is told. Silence and Acknowledge are off, since both mean everyone.
 - **Losing the boat sounds only when it probably matters:** while an anchor watch is on, or while the device is still on the same network. When someone has left, a quiet notification says that alarms no longer reach them, once. This changes Android, which sounds either way today, and brings the iPhone and the web in line as far as each can: a page can say it while open, and the iPhone app only while it is running.
 - **A quiet Wi-Fi router looks like going ashore.** That is why an anchor watch counts whatever the network says.
-- **Only something ashore can report a boat that went dark.** Nobody aboard is left to say it. That belongs to the relay in [the plan](../native/PLAN.md#saying-what-will-work), as Victron's and Garmin's alarms show.
+- **Only something ashore can report a boat that went dark.** Nobody aboard is left to say it. That belongs to the relay in [the plan](../../native/PLAN.md#saying-what-will-work), as Victron's and Garmin's alarms show.
 
 ### Opening when the boat can't be reached
 
@@ -286,7 +286,7 @@ The first that fits is the one to show. The words are drafts.
 
 - Open on the boat that was open last, at Home, in its usual arrangement, with what was last heard and when. For someone at home that answers a real question: where the boat is, and how its batteries were at 14:32.
 - Above it, the reason and its next step. The screen isn't blocked, so switching boats, Settings and Add a boat work.
-- This needs a small copy on the device: the arrangement, each shown value and its time. It belongs to the sign-in, so it goes when someone signs out or removes the boat. The [privacy policy](../../PRIVACY.md) lists what the apps keep, so it changes too.
+- This needs a small copy on the device: the arrangement, each shown value and its time. It belongs to the sign-in, so it goes when someone signs out or removes the boat. The [privacy policy](../../../PRIVACY.md) lists what the apps keep, so it changes too.
 - With nothing kept yet, the reason has the screen to itself. That replaces the Android spinner.
 
 **The web is a different problem.** The server that is down is the one that serves the page.
@@ -331,7 +331,7 @@ A boat already has a list of addresses, and the app uses whichever answers with 
 - **Local always wins.** The app looks for the boat nearby first and moves to it when it appears. Aboard, with the internet down, nothing changes.
 - **It is optional.** Without it everything here still works.
 
-It adds what a VPN can't: saying when a boat was last heard from, raising an alarm when one goes dark, and carrying the alerts [planned for the relay](../native/PLAN.md#two-routes). Whether those are one service or two is open.
+It adds what a VPN can't: saying when a boat was last heard from, raising an alarm when one goes dark, and carrying the alerts [planned for the relay](../../native/PLAN.md#two-routes). Whether those are one service or two is open.
 
 **What the client needs now** is to stop thinking of addresses and think of routes, each with a kind, an address, how the boat proves itself there, its own sign-in, and which network to use. Android needs the last one most.
 
@@ -339,11 +339,11 @@ It adds what a VPN can't: saying when a boat was last heard from, raising an ala
 
 | Phase | Delivers | Needs |
 | --- | --- | --- |
-| **1. Tell the truth** | Old values faded with an age, switches off, "alarms can't reach this device", and the web noticing silence. The states and times as shared cases in `test/contract`, as [the ladder](../../test/contract/ladder.json) is | Nothing new |
+| **1. Tell the truth** | Old values faded with an age, switches off, "alarms can't reach this device", and the web noticing silence. The states and times as shared cases in `test/contract`, as [the ladder](../../../test/contract/ladder.json) is | Nothing new |
 | **2. Say why** | The reasons in section 8, in both apps, and the web's three. Offering another boat. A quieter Android when someone goes ashore | [Issue 203](https://github.com/openwatersio/signalk-ui/issues/203) |
 | **3. Reach it over a VPN** | Private names accepted, "Reach it from anywhere" set up while aboard, and routes in place of addresses | [Issue 202](https://github.com/openwatersio/signalk-ui/issues/202) |
 | **4. Open with what was last heard** | The copy on the device, and the privacy policy | A decision on what is kept |
-| **5. A cloud route** | The relay as a route, "last heard from", and a boat gone dark | The relay in stage 6 of [the plan](../native/PLAN.md#stages) |
+| **5. A cloud route** | The relay as a route, "last heard from", and a boat gone dark | The relay in stage 6 of [the plan](../../native/PLAN.md#stages) |
 
 Phase 1 comes first because an old depth that looks live is the one problem here that can put a boat aground.
 
@@ -377,12 +377,12 @@ The [project board](https://github.com/orgs/openwatersio/projects/7) has these a
 | A screen that needs sign-in shows no alarms once signed out, and doesn't say so | Still so | Phase 1: the Needs you state says so |
 | iOS drops the connection about half a minute after the app leaves the screen | Still so | Not solved here. Alerts aboard in the plan |
 | Alarms someone closed come back when the app restarts or reconnects | After a restart of the app, still so. After a reconnect they stay closed unless their time changed | Not covered |
-| After a dropped connection or a clock change, an alarm can get louder late or early | Narrower now. The [spec](../specs/notifications.md#limits) lists the cases left | Not covered |
+| After a dropped connection or a clock change, an alarm can get louder late or early | Narrower now. The [spec](../../specs/notifications.md#limits) lists the cases left | Not covered |
 | An unreachable demo keeps saying so in the list until opened again | On the iPhone only | Not covered |
 | "Signal K is back" still pops up after a restart | The words are gone from the web UI and both apps | Can be closed |
 | Two addresses for one boat keep separate sound settings, so it can sound twice | Still so, on the web | Not covered. A remote address on the web makes it more common |
 | Alerts away from the boat, and Notifications while the web UI is closed | Not built | Phase 5 |
-| Fold the community's discussion of held writes into our proposal | Open | Fits rule 5: a lost connection can't send the release, so [the equipment has to stop by itself](../specs/widgets.md#what-a-button-does) |
+| Fold the community's discussion of held writes into our proposal | Open | Fits rule 5: a lost connection can't send the release, so [the equipment has to stop by itself](../../specs/widgets.md#what-a-button-does) |
 
 ### Not on the board yet
 

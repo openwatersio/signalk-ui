@@ -40,6 +40,14 @@ sealed class Screen(val address: String) {
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
     data object Units : Screen("units")
+    /** The ways instruments reach Signal K. */
+    data object Connections : Screen("connections")
+    /** One of them, by its ID. */
+    data class Connection(val id: String) : Screen("connection $id")
+    /** A device on a connection, by the source its data has. */
+    data class Device(val source: String) : Screen("device $source")
+    /** What a device sends. */
+    data class DeviceData(val source: String) : Screen("device-data $source")
     /** The boat's sets of units, for an admin. */
     data object UnitPresets : Screen("unit-presets")
     /** One of them, by its ID. */
@@ -93,8 +101,11 @@ sealed class Screen(val address: String) {
             "access-device" -> AccessDevice(address.substringAfter(' '))
             "unit-preset" -> UnitPreset(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
+            "connection" -> Connection(address.substringAfter(' '))
+            "device" -> Device(address.substringAfter(' '))
+            "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
         }
     }
 }

@@ -78,6 +78,14 @@ class NavigatorTest {
         assertEquals(Screen.Data(""), inData.current)
     }
 
+    @Test fun aConnectionAndItsDeviceAreStillOpenLater() {
+        val pages = listOf(Screen.Boat, Screen.Connections, Screen.Connection("two words"), Screen.Device("a b.GP"), Screen.DeviceData("a b.GP"))
+        inData.go(Place.SETTINGS)
+        pages.forEach(inData::open)
+        val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(inData) }!!)!!
+        assertEquals(pages, restored.behind.takeLast(5))
+    }
+
     @Test fun signingOutLeavesTheOpenApp() {
         inData.go(Place.HOME)
         inData.open(Screen.App("@signalk/freeboard-sk"))

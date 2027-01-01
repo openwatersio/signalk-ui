@@ -22,6 +22,7 @@ The ones at the top matter most.
 | **No sign of a request that is waiting** | The app can be closed for hours before an admin answers | A row in Notifications that opens the request, where someone can cancel it | Show the browser's own request there too, once the web can send one |
 | **Two dropdowns in one row,** such as a preset's unit and its decimal places for each kind of value | A phone's row has room for one control, and at large text not for that | A field for each, named as the web names them for a screen reader: "Speed unit" and "Speed decimal places" | Stack the two under the kind's name when the window is narrow or the text is large |
 | **A name asked for after saving,** in a dialog over the page, when a built-in preset is saved as a new one | The form is a sheet on iOS, which doesn't open one sheet over another | "Name" is a field of the form, empty, and saving without one says "Give it a name". A new name alone is enough to save | Ask for the name in the form too, which also lets someone copy a preset before changing it |
+| **A toast that says a file was imported,** "Imported" and the preset's name | Neither app has a toast | The preset appears in the list. On iOS a screen reader hears the web's words | Keep the toast, which also tells someone the name a preset was given when another had its own |
 
 ## Worth settling once for all three
 
@@ -47,6 +48,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
+| A row that opens a page can also have a switch | The switch is on the page, and the row says "Disabled". One row does one thing there | The switch ends the row, after a line that sets it apart |
 | A form is on its page, with a bar at the bottom to save it | A sheet with Cancel and Save, which closes once it is saved | A full screen with Close and Save, which closes once it is saved |
 | A list is put in order by a handle in each row, which opens a menu with "Move up" and "Move down" | Each row has the list's drag handle, which VoiceOver moves with its own actions | Each row has a drag handle, and "Move up" and "Move down" for a screen reader |
 | Removing what a page is about is in its "…" menu | A red button at the end of the sheet, which has no such menu | The same menu, in the bar |

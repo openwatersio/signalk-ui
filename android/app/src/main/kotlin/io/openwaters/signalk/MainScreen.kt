@@ -85,7 +85,11 @@ import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
+import io.openwaters.signalk.pages.ConnectionPage
+import io.openwaters.signalk.pages.ConnectionsPage
 import io.openwaters.signalk.pages.DataPage
+import io.openwaters.signalk.pages.DeviceDataPage
+import io.openwaters.signalk.pages.DevicePage
 import io.openwaters.signalk.pages.FullScreen
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.JoinPage
@@ -422,5 +426,9 @@ private fun Destination(
         Screen.AccessDevices -> AccessDevicesPage(session, leave, navigator::open)
         is Screen.AccessDevice -> AccessDevicePage(session, screen.id, leave, navigator::open)
         Screen.SourcePriority -> SourcePriorityPage(session, leave, navigator::open)
+        Screen.Connections -> ConnectionsPage(session, back, navigator::open)
+        is Screen.Connection -> ConnectionPage(session, screen.id, back, navigator::open)
+        is Screen.Device -> DevicePage(session, screen.source, back) { navigator.open(Screen.DeviceData(screen.source)) }
+        is Screen.DeviceData -> DeviceDataPage(session, screen.source, back, openData)
     }
 }

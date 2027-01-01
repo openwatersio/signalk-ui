@@ -15,13 +15,15 @@ import { ago, heardAt, type Item } from '@/data/model'
 import {
   connectionOf,
   connectionsOf,
+  deviceDetails,
   deviceInfo,
   deviceLine,
   deviceName,
   deviceOf,
   fromSource,
   isFrom,
-  sourceAt
+  sourceAt,
+  sourceTitle
 } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/plugins/PluginList'
@@ -310,7 +312,7 @@ export function ConnectionDevices({ connection }: { connection: string }) {
           <Row
             key={ref}
             to={devicePath(ref)}
-            title={deviceOf(ref) ? deviceName(ref, aliases, deviceInfo(tree, ref)) : (aliases[ref] ?? ref)}
+            title={sourceTitle(ref, aliases, deviceInfo(tree, ref))}
             line={deviceLine(ref, aliases, deviceInfo(tree, ref))}
           />
         ))}
@@ -338,20 +340,11 @@ export function SourcePage() {
   const fallback = deviceOf(source) ? deviceName(source, {}, info) : connectionName
   const title = aliases[source] ?? fallback
   const last = Math.max(0, ...reported.map((item) => heardAt(item) ?? 0))
-  const n2k = info?.n2k
-  const details = [
-    ['Manufacturer', n2k?.manufacturerCode],
-    ['Model', n2k?.modelId],
-    ['Instance', n2k?.deviceInstance],
-    ['Serial number', n2k?.modelSerialCode],
-    ['Software version', n2k?.softwareVersionCode],
-    ['Talker ID', info?.talker]
-  ].filter(([, value]) => value !== undefined && value !== '')
   return (
     <Page title={title} back={configured ? `/settings/connections/${encodeURIComponent(connection)}` : BOAT_ADDRESS}>
       <Card>
-        {details.map(([name, value]) => (
-          <Row key={String(name)} title={name} end={String(value)} />
+        {deviceDetails(info).map(([name, value]) => (
+          <Row key={name} title={name} end={value} />
         ))}
         <Row title="Source" end={<span className="font-mono text-sm break-all">{source}</span>} />
         <Row title="Last heard" end={isPending ? '…' : last ? ago(last, now) : 'Not since Signal K started'} />
