@@ -1015,7 +1015,7 @@ test('an alarm keeps an open sheet where it was for a touch on its way', async (
   await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
   const sheet = page.getByRole('dialog', { name: 'Add', exact: true })
   await expect(sheet).toBeVisible()
-  // As soon as the bar is there, and again once it takes touches: what is at each point down the top of the sheet.
+  // As soon as the bar is there: what is at each point down the top of the sheet. From then on, the gap in every frame.
   await page.evaluate(() => {
     const isOutside = () => {
       const { x, y, width } = document.querySelector('[role=dialog]')!.getBoundingClientRect()
@@ -1030,14 +1030,26 @@ test('an alarm keeps an open sheet where it was for a touch on its way', async (
       seeing.disconnect()
       const moved = document.querySelector('[role=dialog]')!.getBoundingClientRect().y - top
       document.body.dataset.first = `${moved} ${isOutside()}`
+      let most = -Infinity
+      const measure = () => {
+        const bar = document.querySelector('[data-alert-bar]')!.getBoundingClientRect()
+        const gap = document.querySelector('[role=dialog]')!.getBoundingClientRect().y - bar.bottom
+        most = Math.max(most, gap)
+        Object.assign(document.body.dataset, { now: gap, most })
+        requestAnimationFrame(measure)
+      }
+      measure()
     }).observe(document.body, { childList: true, subtree: true })
   })
   await says({ [FAST]: DRAGGING })
   await expect(page.locator('body')).toHaveAttribute('data-first', '0 false')
   await expect(page.locator('[data-takes-touches]')).toBeAttached()
-  // No gap to touch between them.
-  const [bar, box] = [(await toasts(page).getByRole('group').boundingBox())!, (await sheet.boundingBox())!]
-  expect(Math.abs(box.y - bar.y - bar.height)).toBeLessThan(1)
+  // The sheet moves down to the bar's end from behind it, and never leaves a gap between them to touch.
+  const gap = (which: 'now' | 'most') => page.evaluate((which) => Number(document.body.dataset[which]), which)
+  await expect.poll(() => gap('now')).toBeGreaterThan(-1)
+  await page.waitForTimeout(200)
+  expect(await gap('now')).toBeGreaterThan(-1)
+  expect(await gap('most')).toBeLessThan(1)
 })
 
 test('one that is replaced at once takes the touch meant for it', async ({ page }) => {

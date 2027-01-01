@@ -1,6 +1,6 @@
 # Gauge ranges: what instruments show
 
-Research for the default ranges in [src/data/metadata.json](../../src/data/metadata.json), which a gauge uses where Signal K has no `displayScale` for a value. Each is the scale of an instrument sold for that value, or the limit its makers or a rule give. A range stored in Signal K, or set on a widget, wins over it.
+Research for the default ranges in [src/data/metadata.json](../../../src/data/metadata.json), which a gauge uses where Signal K has no `displayScale` for a value. Each is the scale of an instrument sold for that value, or the limit its makers or a rule give. A range stored in Signal K, or set on a widget, wins over it.
 
 Researched 2026-12-22 and 2026-12-24, from makers' catalogs and manuals, class rules and IMO resolutions.
 

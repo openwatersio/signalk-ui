@@ -3,6 +3,12 @@ package io.openwaters.signalk
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -21,11 +27,15 @@ import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
 import io.openwaters.signalk.pages.UnitPresetForm
+import io.openwaters.signalk.pages.PresetFile
+import io.openwaters.signalk.pages.PresetImport
+import io.openwaters.signalk.pages.presetText
 import io.openwaters.signalk.pages.UnitPresetsList
 import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.UnitPresetRead
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -94,6 +104,155 @@ class UnitPresetsPageTest {
         answer.completeExceptionally(ServerError(500, "Disk full"))
         compose.onNodeWithText("Couldn’t change the default. Disk full").assertIsDisplayed()
         compose.onNode(hasText("Default") and hasText("Nautical (Metric)")).assertIsDisplayed()
+    }
+
+    private val feet = """{"name":"Feet","categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}}}"""
+    private var chosen = 0
+
+    /** Shows the list as it is when a file has been chosen. [boat] is asked for its presets each time they are read. */
+    private fun showImporting(file: PresetFile?, boat: () -> JsonElement = { list }) = show {
+        val scope = rememberCoroutineScope()
+        val import = remember { PresetImport(scope, { boat() }) { id, preset -> sent += "$id $preset"; answer.await() } }
+        LaunchedEffect(Unit) { if (file != null) import.take(file) }
+        UnitPresetsList(choice, emptyMap(), null, {}, {}, import, onChoose = { chosen++ }) {}
+    }
+
+    @Test fun importingAsksForAFile() {
+        showImporting(null)
+        compose.onNodeWithText("From a file exported here or on another boat.").performScrollTo().assertIsDisplayed()
+        touch("Import a preset")
+        assertEquals(1, chosen)
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun aFileThatIsNoPresetIsNotSent() {
+        showImporting(PresetFile("feet.json", "<html>"))
+        compose.onNodeWithText("Couldn’t import it. This file isn’t a unit preset.").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun aNewPresetFromAFileIsSavedUnderItsFilesName() {
+        answer.complete(Unit)
+        showImporting(PresetFile("feet.json", feet))
+        compose.waitForIdle()
+        assertEquals(listOf("""feet {"name":"Feet","categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}},"version":"1.0.0"}"""), sent)
+        compose.onNodeWithText("Replace", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun aFileNamedAfterOneOfTheBoatsOwnAsksBeforeItReplacesIt() {
+        answer.complete(Unit)
+        showImporting(PresetFile("ours.json", feet))
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        compose.onNodeWithText("Anyone who uses it will see the units from the file.").assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+        touch("Replace")
+        compose.waitForIdle()
+        assertEquals(1, sent.size)
+        assert(sent.single().startsWith("ours "))
+    }
+
+    @Test fun cancellingLeavesThePresetAsItWas() {
+        showImporting(PresetFile("ours.json", feet))
+        touch("Cancel")
+        compose.onNodeWithText("Replace Our own?").assertDoesNotExist()
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun aFileThatCouldNotBeReadIsNotCalledSomethingElse() {
+        showImporting(PresetFile("feet.json", null))
+        compose.onNodeWithText("Couldn’t import it.").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun replacingGoesByThePresetsAsTheyAreWhenItIsAgreed() {
+        answer.complete(Unit)
+        var now = list
+        showImporting(PresetFile("ours.json", feet)) { now }
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        // Another admin names a preset as the file's is named.
+        now = json("""{"builtIn":[],"custom":[{"name":"ours","displayName":"Our own"},{"name":"theirs","displayName":"Feet"}]}""")
+        touch("Replace")
+        compose.waitForIdle()
+        assert(sent.single().contains(""""name":"Feet 2"""")) { sent }
+    }
+
+    @Test fun aYesToOnePresetIsNotAYesToAnother() {
+        answer.complete(Unit)
+        var now = json("""{"builtIn":[],"custom":[{"name":"Ours","displayName":"Our own"}]}""")
+        showImporting(PresetFile("ours.json", feet)) { now }
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        // Another admin makes the preset the file is named after exactly.
+        now = json("""{"builtIn":[],"custom":[{"name":"Ours","displayName":"Our own"},{"name":"ours","displayName":"Theirs"}]}""")
+        touch("Replace")
+        compose.onNodeWithText("Replace Theirs?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+        touch("Replace")
+        compose.waitForIdle()
+        assert(sent.single().startsWith("ours ")) { sent }
+    }
+
+    @Test fun anImportGoesOnWhileTheListIsAway() {
+        // Coming back from the system's screen for a file, the boat is read again and the list is gone meanwhile.
+        var isListed by mutableStateOf(false)
+        lateinit var import: PresetImport
+        show {
+            val scope = rememberCoroutineScope()
+            import = remember { PresetImport(scope, { list }) { id, preset -> sent += "$id $preset"; answer.await() } }
+            if (isListed) UnitPresetsList(choice, emptyMap(), null, {}, {}, import) {}
+        }
+        compose.runOnIdle { import.take(PresetFile("ours.json", feet)) }
+        compose.waitForIdle()
+        isListed = true
+        compose.onNodeWithText("Replace Our own?").assertIsDisplayed()
+        touch("Replace")
+        answer.completeExceptionally(ServerError(500, "Disk full"))
+        compose.onNodeWithText("Couldn’t import it. Disk full").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun theDefaultWaitsWhileAFileIsSaved() {
+        showImporting(PresetFile("feet.json", feet))
+        compose.waitForIdle()
+        assertEquals(1, sent.size)
+        touch("Default")
+        compose.onNode(isDialog()).assertDoesNotExist()
+        answer.complete(Unit)
+        compose.waitForIdle()
+        touch("Default")
+        compose.onNode(isDialog()).assertIsDisplayed()
+    }
+
+    @Test fun aFilesTextIsReadAsABrowserReadsIt() {
+        fun read(text: String, most: Int = 100) = text.toByteArray().inputStream().presetText(most)
+        assertEquals("{}", read("\uFEFF{}"))
+        assertEquals("é".repeat(50), read("é".repeat(50)))
+        // Too long in bytes, though its start alone would pass in letters.
+        assertEquals("", read("é".repeat(50) + "!"))
+        assertEquals("", read("x".repeat(101)))
+        assertEquals("", read(""))
+    }
+
+    @Test fun nothingIsImportedWithoutTheBoatsList() {
+        showImporting(PresetFile("ours.json", feet)) { throw ServerError(500, "Disk full") }
+        compose.onNodeWithText("Couldn’t import it. Disk full").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun anImportThatFailsSaysSo() {
+        answer.completeExceptionally(ServerError(500, "Disk full"))
+        showImporting(PresetFile("feet.json", feet))
+        compose.onNodeWithText("Couldn’t import it. Disk full").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun anyPresetCanBeExported() {
+        var exported = 0
+        show {
+            UnitPresetForm("nautical-metric", UnitPresetRead(builtIn, list, definitions, "nautical-metric"), {}, { _, _ -> }, {}, onExport = { exported++ }, exportProblem = "Couldn’t save the file")
+        }
+        compose.onNodeWithText("Couldn’t save the file").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Delete preset").assertDoesNotExist()
+        touch("Export")
+        assertEquals(1, exported)
     }
 
     @Test fun whatAChangeLeftUndoneIsSaid() {

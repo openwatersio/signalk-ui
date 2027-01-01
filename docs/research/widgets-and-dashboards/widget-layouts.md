@@ -1,8 +1,8 @@
 # Layouts for composing a widget
 
-Research and a design for how a widget is put together from parts, for the format in [widgets.md](../specs/widgets.md). It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
+Research and a design for how a widget is put together from parts, for the format in [widgets.md](../../specs/widgets.md). It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
 
-Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is the design that follows from the [decisions](#decisions). None of it is built, and [widgets.md](../specs/widgets.md) doesn't have it yet. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [12-widget-platforms.md](12-widget-platforms.md) and isn't repeated here.
+Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is the design that follows from the [decisions](#decisions). None of it is built, and [widgets.md](../../specs/widgets.md) doesn't have it yet. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [Widget platforms](widget-platforms.md) and isn't repeated here.
 
 ## Summary
 
@@ -14,7 +14,7 @@ Researched 2026-12-28, in this repository, in official documentation and in sour
 - **Two new kinds of field:** `compass`, a scale that turns with the heading, and `pointer`, a mark at an angle. With `gauge` and `number`, which exist, they make a wind instrument, a steering compass and Victron's rings.
 - **The ten built-in widgets don't change.** Their files, their 55 contract cases and how they look stay as they are.
 - **An older host has something to fall back to.** The parts are a list in order of importance, so one that doesn't know a layout can lay out the values in it as `default`.
-- **The compass is the first widget to build with it,** since it needs both new kinds of field and is one of the instruments the spec leaves [open](../specs/widgets.md#open-decisions).
+- **The compass is the first widget to build with it,** since it needs both new kinds of field and is one of the instruments the spec leaves [open](../../specs/widgets.md#open-decisions).
 
 ![The slots of the stacked layout: a number in the center, a compass around it, a pointer outside that, and a place beside the circle](widget-layouts/stacked-slots.svg)
 
@@ -22,7 +22,7 @@ Researched 2026-12-28, in this repository, in official documentation and in sour
 
 Read on `main`, except where a pull request is named.
 
-- **A widget is a flat list of fields,** most important first. [`layOut`](../../src/widgets/fields.ts) turns the list, a size, what the boat doesn't report and what is in an alarm zone into a tree of parts, and each host draws the parts.
+- **A widget is a flat list of fields,** most important first. [`layOut`](../../../src/widgets/fields.ts) turns the list, a size, what the boat doesn't report and what is in an alarm zone into a tree of parts, and each host draws the parts.
 - **One arrangement exists.** The main field leads, one to four others follow by size, and numbers with no main one among them are equals.
 - **A `gauge` is one arc.** It is 7 wide at a radius of 40 in a box of 100, with alarm zones as a thin band outside it. An angle is a dot on an arc of its own size. Only the main field is drawn as a gauge, and any other is a number.
 - **The spec expects this step.** It says the first thing to loosen "is a hint such as "side by side", still laid out by the host". A named layout is that hint.
@@ -74,7 +74,7 @@ No host can load a definition from outside yet, so nobody has met this.
 
 ### Garmin Connect IQ
 
-- **`SimpleDataField` is a label and a value** that the system lays out. [12-widget-platforms.md](12-widget-platforms.md#8-formats-drawn-natively-by-several-clients) has the details.
+- **`SimpleDataField` is a label and a value** that the system lays out. [Widget platforms](widget-platforms.md#8-formats-drawn-natively-by-several-clients) has the details.
 - **`DataField` is a view the app draws,** with "a significant amount of flexibility regarding the way the information is displayed". It can ask which of its edges the screen hides ([DataField](https://developer.garmin.com/connect-iq/api-docs/Toybox/WatchUi/DataField.html)).
 
 ### Dashboards and card formats
@@ -97,7 +97,7 @@ No host can load a definition from outside yet, so nobody has met this.
 
 - **Victron's rings are one fixed layout.** Each arc starts at the top and runs 270°. Each ring inward is smaller by the same step, and the words are in the open quarter, one beside the start of each arc ([CircularMultiGauge.qml](https://github.com/victronenergy/gui-v2/blob/main/components/CircularMultiGauge.qml)). The center shows full details only when there is one ring ([BriefPage_Landscape.qml](https://github.com/victronenergy/gui-v2/blob/main/pages/BriefPage_Landscape.qml)). The owner chooses up to four levels and what is in the center ([Cerbo GX manual](https://www.victronenergy.com/media/pg/Cerbo_GX/en/the-user-interface.html)).
 - **Raymarine's navigation page is one dial** with heading, course, tide, apparent and true wind, and rudder. "The navigation dial cannot be removed or hidden", and only the rudder bar can be left out ([navigation page](https://docs.raymarine.com/81406/en-US/latest/NavigationPage-C4F64734.html)).
-- **B&G's SailSteer** puts heading, course, wind, laylines, bearing, rudder and tide in one panel, with a few data fields the owner chooses. [05-marine-displays.md](05-marine-displays.md) has the source.
+- **B&G's SailSteer** puts heading, course, wind, laylines, bearing, rudder and tide in one panel, with a few data fields the owner chooses. [Marine displays](../comparable-products/marine-displays.md) has the source.
 - **KIP's Windsteer** is one widget with nine paths and a switch for each part: course, waypoint, drift, laylines, wind sectors, and true and apparent wind ([source](https://github.com/SK-Addons/Kip/blob/master/src/app/widgets/widget-windsteer/widget-windsteer.component.ts)).
 
 **Inference:** on every one of these the circular instruments share one structure, and it is always closed. The owner turns parts on and off, and can't add one the maker left out.
@@ -220,7 +220,7 @@ What it gives:
 - **Several widgets can become one.** Someone picks a few on a dashboard and groups them, then moves, copies or shares them together. Ungrouping puts them back.
 - **A plugin can ship a whole panel** in the same format as one widget.
 - **One drawing path in each app.** What draws a part draws it in a tile, in a group and on a phone's home screen.
-- **Touching a group's name can open it larger,** as a page of its own with the same parts. That is the spec's [`expand`](../specs/widgets.md#tapping) with nothing new to write.
+- **Touching a group's name can open it larger,** as a page of its own with the same parts. That is the spec's [`expand`](../../specs/widgets.md#tapping) with nothing new to write.
 
 ### New vocabulary
 
@@ -243,7 +243,7 @@ This is all of it. Everything else in the examples exists in the spec.
 
 | Layout | Slot | Takes | How many |
 | --- | --- | --- | --- |
-| `default` | The main field, then the rest | Any value | As in the [spec](../specs/widgets.md#layout-belongs-to-the-host) |
+| `default` | The main field, then the rest | Any value | As in the [spec](../../specs/widgets.md#layout-belongs-to-the-host) |
 | `stacked` | `center` | `number`, `text`, `state` | One |
 | | `ring` | `gauge`, `level`, `compass`, `pointer` | By size |
 | | `beside` | `number`, `text`, `state` | By size |
@@ -305,7 +305,7 @@ At `2x1` the circle is about 60 points across. A number inside it would be about
 
 ![A panel of switches at 1x1, 2x1 and 2x2, light and Night](widget-layouts/equal.svg)
 
-This is the spec's [panel](../specs/widgets.md#panels), with its rules: every part has the same room, none is left out, and one the boat doesn't report keeps its place with a dash. It is also the layout that widgets and groups go in.
+This is the spec's [panel](../../specs/widgets.md#panels), with its rules: every part has the same room, none is left out, and one the boat doesn't report keeps its place with a dash. It is also the layout that widgets and groups go in.
 
 ![Three tanks and a column of switches in one tile, as a row at 4x2 and two by two at 4x4, light and Night](widget-layouts/nested.svg)
 
@@ -554,7 +554,7 @@ New: `layout`. `graph` and `span` are in the spec, and are built in [#197](https
 
 ### By hand
 
-This is the spec's ["New widget"](../specs/widgets.md#making-one-by-hand) with one step in front.
+This is the spec's ["New widget"](../../specs/widgets.md#making-one-by-hand) with one step in front.
 
 A group can also start from a dashboard: pick a few widgets there and group them. The tile takes their place, and "New widget" isn't needed.
 
@@ -568,7 +568,7 @@ Changing the arrangement later keeps the parts. What is saved is the same defini
 
 ### From a plugin
 
-A plugin ships the same JSON, whichever way its definitions reach the host. The design needs nothing from that decision: no code, no file beside the definition, and nothing that depends on the host asking the plugin. Fields filled by a plugin's [`content`](../specs/widgets.md#content-from-a-plugin) work in any slot. A `compass` and a `pointer` take a plain `value` in radians there.
+A plugin ships the same JSON, whichever way its definitions reach the host. The design needs nothing from that decision: no code, no file beside the definition, and nothing that depends on the host asking the plugin. Fields filled by a plugin's [`content`](../../specs/widgets.md#content-from-a-plugin) work in any slot. A `compass` and a `pointer` take a plain `value` in radians there.
 
 ## 8. What each host builds
 
@@ -587,7 +587,7 @@ A plugin ships the same JSON, whichever way its definitions reach the host. The 
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
-| **Rings, compass and pointers** | One SVG with a `viewBox` of 100, extending `arc` and `pointAt` in [Body.tsx](../../src/widgets/Body.tsx) | `Path` in a `ZStack`, as the gauge in #209 | `Canvas` with [`drawArc`](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/drawscope/DrawScope), as in #211. Its 0 is at 3 o'clock, so angles are less 90° |
+| **Rings, compass and pointers** | One SVG with a `viewBox` of 100, extending `arc` and `pointAt` in [Body.tsx](../../../src/widgets/Body.tsx) | `Path` in a `ZStack`, as the gauge in #209 | `Canvas` with [`drawArc`](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/drawscope/DrawScope), as in #211. Its 0 is at 3 o'clock, so angles are less 90° |
 | **Turning** | A `transform` on a group | `rotationEffect`, or angles worked out | [`rotate`](https://developer.android.com/develop/ui/compose/graphics/draw/overview) in the drawing |
 | **Center and words** | HTML over the SVG, as the gauge's number is | `Text` over the paths | `Text` over the canvas |
 | **Screen reader** | The SVG is hidden, and the text is read | The same. A SwiftUI [`Canvas`](https://developer.apple.com/documentation/swiftui/canvas) "doesn't offer interactivity or accessibility for individual elements" | The same |
@@ -658,10 +658,10 @@ They check places, angles and shares, and not how a mark looks.
 ## 10. Alternatives
 
 - **A flat list of fields in every widget,** with no groups. It is less to build, and an older host can always draw the list. It can't put tanks and switches in one tile, a person can't group what is on a dashboard, and a dashboard stays a second format.
-- **Containers with rows, columns, weights and alignment,** as in SwiftUI, or the host's own [tree](../specs/widgets.md#a-tree-of-primitives) opened to authors. It says anything, and makes every author responsible for every size. It has no answer when a value is missing, or for which part to drop at `1x1`. Nesting only named layouts keeps those with the host.
+- **Containers with rows, columns, weights and alignment,** as in SwiftUI, or the host's own [tree](../../specs/widgets.md#a-tree-of-primitives) opened to authors. It says anything, and makes every author responsible for every size. It has no answer when a value is missing, or for which part to drop at `1x1`. Nesting only named layouts keeps those with the host.
 - **`grid` inside a tile,** so that a person places the parts of a group freely. It would do what `equal` can't, at the cost of a second editor inside the first and places that suit one size of tile.
 - **One compass instrument with parts turned on,** as KIP and Raymarine have. It is quicker for the first compass. Each new part is then a new option in every host, a plugin can't add a mark of its own, and Victron's rings need a second instrument. The parts proposed here are the same drawing code, cut where a person would cut it.
-- **Angles, radii and layers written by the author,** as in the Watch Face Format or Home Assistant's picture elements. It gives the most freedom, for one size of tile. The same instrument would look different in every plugin, which goes against the first goal in the spec. A [`drawing`](../specs/widgets.md#drawings) field is already the way out for a shape nobody else has.
+- **Angles, radii and layers written by the author,** as in the Watch Face Format or Home Assistant's picture elements. It gives the most freedom, for one size of tile. The same instrument would look different in every plugin, which goes against the first goal in the spec. A [`drawing`](../../specs/widgets.md#drawings) field is already the way out for a shape nobody else has.
 
 ## 11. Build order
 

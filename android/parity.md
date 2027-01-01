@@ -12,7 +12,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `apps/:id` | An open web app | Behind. Apps open signed in, under a bar with Back, the app's name and a menu with the other places and Reload. An alarm on any boat shows in a bar above. One can save a file, be given one or a picture someone takes for it, and fill the screen with a video or anything else. None can have the device's location or print |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
-| `preferences` | Preferences | Behind. The boat's page has the choice of units, with the boat's default, and Settings has the colors. A choice that isn't saved says why under it. No sounds to choose, and no photo |
+| `preferences` | Preferences | Behind. Only the background of Home is missing. The boat's page has the choice of units, with the boat's default, and Settings has the colors. A choice that isn't saved says why under it. Sound is different on purpose: the phone's own volume sets how loud an alert is, and a second volume could leave an alarm silent |
 | `notifications` | Notifications | Behind. Silences, acknowledges and clears alarms and answers requests for access. Shows what Signal K itself needs, and opens the web UI's page for it. A plugin's problem can be dismissed on a page of its own. Everything is one list without headings: the boat's, then access requests, then Signal K's own, with a restart that is waiting first of those. This device's own request for access comes after it, in a group of its own |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
@@ -21,8 +21,10 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | Address | Page | State |
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users and Devices are the app's own pages, and the rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/photos` | The boat's photos | Behind |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages, and the rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Behind |
+| `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Done |
 | `settings/users/new` | A new user | Done. The form is a full screen with Close and Save, and a mistake shows under its field |
@@ -38,13 +40,13 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Done. The form is a full screen with Close and Save. A source is put in order by the handle at the end of its row, as on the web, and TalkBack moves it with the row’s Move up and Move down actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Behind |
-| `settings/connections` | Connections | Behind |
-| `settings/connections/new` | A new connection | Behind |
-| `settings/connections/:id` | One connection | Behind |
-| `settings/connections/:id/devices/:device` | A device on a connection | Behind |
+| `settings/connections` | Connections | Done |
+| `settings/connections/new` | A new connection | Behind. Opens in the web UI, already signed in |
+| `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings open in the web UI |
+| `settings/connections/:id/devices/:device` | A device on a connection | Done. What it sends is on a page of its own. A name given here doesn't show in Data yet |
 | `settings/history` | History | Behind |
-| `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. Only the web imports a preset from a file |
-| `settings/units/:id` | One set of units | Behind. An admin changes or deletes a preset in a full screen, and one of the server's own is saved as a new preset. Only the web exports one to a file |
+| `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. A preset is imported from a file through the system's own screen |
+| `settings/units/:id` | One set of units | Behind. An admin changes or deletes a preset in a full screen, and one of the server's own is saved as a new preset. Any preset is exported to a file |
 
 ## Plugins
 
