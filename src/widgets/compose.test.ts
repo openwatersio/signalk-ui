@@ -170,7 +170,7 @@ describe('compose, in every tile Home has', () => {
             }
           else {
             const rows = new Set(drawn.map(({ y }) => y.toFixed(2)))
-            expect(rows.size, at).toBe(drawn.length === 4 && box.width < 192 ? 2 : 1)
+            expect(rows.size, at).toBe(drawn.length === 4 && box.width < 200 ? 2 : 1)
           }
         }
     }
@@ -201,6 +201,44 @@ describe('compose, in every tile Home has', () => {
         const { bar } = compose(WIDGETS[name]!, size, box)
         if (bar && !bar.isUpright) expect([bar.x, bar.width]).toEqual([0, box.width])
       }
+  })
+})
+
+describe('compose, with long values', () => {
+  const LONG = value('-1234.567', 'A')
+
+  it('draws the lines of a graph however long its number is', () => {
+    for (const size of Object.keys(RANGES) as Size[])
+      for (const box of boxes(size))
+        for (const text of ['101325', '-1234567.8']) {
+          const drawn = compose({ lead: { ...value(text, 'Pa'), show: 'graph' }, rest: [] }, size, box)
+          const at = `${text} in ${box.width}x${box.height}`
+          expect(drawn.graph?.height, at).toBeGreaterThan(12)
+          expect(drawn.graph!.width, at).toBeGreaterThan(40)
+        }
+  })
+
+  it('draws every one of the values that are alike', () => {
+    for (const size of Object.keys(RANGES) as Size[])
+      for (const box of boxes(size)) {
+        const content = { rest: [value('14.4', 'V'), LONG] }
+        const drawn = compose(content, size, box)
+        expect(drawn.rest.filter(Boolean)).toHaveLength(2)
+        for (const { is, left, right } of edgesOf(drawn, content)) {
+          expect(left, `${is} in ${box.width}x${box.height}`).toBeGreaterThan(-1)
+          expect(right, `${is} in ${box.width}x${box.height}`).toBeLessThan(box.width + 1)
+        }
+      }
+  })
+
+  it('keeps a row a row as its values grow to four digits', () => {
+    for (let width = 200; width < 540; width += 4) {
+      const { rest } = compose(level(VOLTS, value('-78.1', 'A'), value('-1000', 'W'), CELSIUS), '2x2', {
+        width,
+        height: 400
+      })
+      expect(new Set(rest.map((each) => each?.y)).size, `${width}`).toBe(1)
+    }
   })
 })
 

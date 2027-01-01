@@ -183,6 +183,21 @@ describe('a charger', () => {
       screen.getByText('10')
     })
 
+    it('keeps the decimals of one reading while an alarm puts another in its neighbor’s place', () => {
+      const show = (voltage: number, kelvin: number) => (
+        <Widget
+          item={{ type: 'widget', id: 'c', widget: 'charger', root: at, size: '2x1' }}
+          context={contextOf({ ...VOLTAGE, value: voltage }, CURRENT, { ...HOT, value: kelvin })}
+        />
+      )
+      const { rerender } = render(show(9.75, 300))
+      rerender(show(10, 300))
+      screen.getByText('10.00')
+      rerender(show(10, 370))
+      screen.getByText('370')
+      screen.getByText('10.00')
+    })
+
     it('never rounds away a small reading, or fills up a large one past six digits, for its decimals', () => {
       const { rerender } = render(number(12.4))
       rerender(number(0.0000001))

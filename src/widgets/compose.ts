@@ -89,7 +89,7 @@ const LABELED: readonly Value[] = ['Voltage', 'Current', 'Battery', 'Temperature
 /** How many readings each size has besides a main one. */
 const COUNT: Record<Size, number> = { '1x1': 1, '1x2': 1, '2x1': 2, '2x2': 4 }
 /** How wide a body is that has four readings in one row. */
-const ROW = 192
+const ROW = 200
 /** The smallest main number beside other readings. */
 const LEAST = 23
 
@@ -150,7 +150,7 @@ function row(values: readonly Value[], main: number, width: number) {
         const isLast = index % across === across - 1 || index === length - 1
         return (
           (index % across > 0 || reach <= centers[index]!) &&
-          (isLast ? reach <= width - centers[index]! : reach + 6 + halves[index + 1]!.reach <= pitch)
+          (isLast ? reach <= width - centers[index]! : reach + 4 + halves[index + 1]!.reach <= pitch)
         )
       })
       if (!fits) continue
@@ -323,48 +323,41 @@ function asManyAsFit<T>(
   }
 }
 
-/** Numbers that matter alike, each as large as a main one: side by side in a wide tile, and under each other elsewhere. */
-function alike(values: readonly Value[], tile: Tile): Composition {
-  const { width, height, top, isWide } = tile
-  const drawn = asManyAsFit(
-    values,
-    values.length,
-    (shown, isNone) => {
-      if (isNone) return []
-      const across = !isWide ? 1 : shown.length === 4 ? 2 : shown.length
-      const down = Math.ceil(shown.length / across)
-      const hasLabels = shown.some(({ label }) => label)
-      const measure = (size: number) => {
-        const [unitSize, small] = [mainUnit(size), word(size)]
-        const digits = most(shown.map((value) => Math.max(USUAL * size, before(value, size))))
-        const units = most(shown.map((value) => after(value, size, unitSize)))
-        const labels = most(shown.map((value) => labelWidth(value, small)))
-        const under = hasLabels ? near(size) + small * CAP : 0
-        const between = Math.max(9, size * 0.4)
-        return { unitSize, small, digits, units, labels, under, between, each: size * CAP + under }
+/**
+ * Numbers that matter alike, each as large as a main one: side by side in a wide tile, and under each other elsewhere.
+ * All of them are drawn, however small they have to be.
+ */
+function alike(values: readonly Value[], { width, height, top, isWide, main }: Tile): Composition {
+  const across = !isWide ? 1 : values.length === 4 ? 2 : values.length
+  const down = Math.ceil(values.length / across)
+  const hasLabels = values.some(({ label }) => label)
+  const measure = (size: number) => {
+    const [unitSize, small] = [Math.min(mainUnit(size), size), Math.min(word(size), size)]
+    const digits = most(values.map((value) => Math.max(USUAL * size, before(value, size))))
+    const units = most(values.map((value) => after(value, size, unitSize)))
+    const labels = most(values.map((value) => labelWidth(value, small)))
+    const under = hasLabels ? near(size) + small * CAP : 0
+    const between = Math.max(Math.min(9, size), size * 0.4)
+    return { unitSize, small, digits, units, labels, under, between, each: size * CAP + under }
+  }
+  const fits = (size: number) => {
+    const { digits, units, labels, between, each } = measure(size)
+    const own = Math.max(digits + units, labels)
+    return own * across + size * 0.7 * (across - 1) <= width && each * down + between * (down - 1) <= height
+  }
+  const size = largest(1, main, fits) ?? 1
+  const { unitSize, small, digits, units, under, between, each } = measure(size)
+  const first = top + (height - each * down - between * (down - 1)) / 2 + size * CAP
+  return {
+    rest: values.map((value, index): Figure => {
+      const center = (width * ((index % across) * 2 + 1)) / (across * 2)
+      const y = first + Math.floor(index / across) * (each + between)
+      return {
+        ...figureAt(value, size, unitSize, center - (digits + units) / 2 + digits, y),
+        ...(value.label && { label: { x: center, y: y + under, size: small, isCentered: true } })
       }
-      const fits = (size: number) => {
-        const { digits, units, labels, between, each } = measure(size)
-        const own = Math.max(digits + units, labels)
-        return own * across + size * 0.7 * (across - 1) <= width && each * down + between * (down - 1) <= height
-      }
-      // The last one is drawn however small it has to be.
-      const size = largest(shown.length > 1 ? 12 : 1, tile.main, fits)
-      if (!size) return shown.length > 1 ? undefined : []
-      const { unitSize, small, digits, units, under, between, each } = measure(size)
-      const first = top + (height - each * down - between * (down - 1)) / 2 + size * CAP
-      return shown.map((value, index): Figure => {
-        const center = (width * ((index % across) * 2 + 1)) / (across * 2)
-        const y = first + Math.floor(index / across) * (each + between)
-        return {
-          ...figureAt(value, size, unitSize, center - (digits + units) / 2 + digits, y),
-          ...(value.label && { label: { x: center, y: y + under, size: small, isCentered: true } })
-        }
-      })
-    },
-    (figures) => figures
-  )
-  return { rest: drawn?.rest ?? [] }
+    })
+  }
 }
 
 /** One number that is plainly larger than the rest, with its bar, dial or graph. */
@@ -392,14 +385,20 @@ function ledBy(lead: Lead, values: readonly Value[], size: Size, tile: Tile): Co
 
 type Placed = Omit<Composition, 'rest'> & { rest: Figure[] }
 
-/** Only the number, as large as fits: what is left where nothing else does. */
+/** Only the number, as large as fits, and the lines of a graph: what is left where nothing else does. */
 function alone(lead: Lead, { width, height, top }: Tile): Placed {
+  const isGraph = lead.show === 'graph'
+  const room = isGraph ? height * 0.35 : height
   const fits = (size: number) =>
-    before(lead, size) + after(lead, size, Math.min(12, size)) <= width && size * CAP <= height * 0.9
+    before(lead, size) + after(lead, size, Math.min(12, size)) <= width && size * CAP <= room * 0.9
   const size = largest(1, height, fits) ?? 1
   const unitSize = Math.min(12, size)
   const end = (width - before(lead, size) - after(lead, size, unitSize)) / 2 + before(lead, size)
-  return { lead: figureAt(lead, size, unitSize, end, top + (height + size * CAP) / 2), rest: [] }
+  return {
+    lead: figureAt(lead, size, unitSize, end, top + (room + size * CAP) / 2),
+    rest: [],
+    ...(isGraph && { graph: { x: 0, y: top + room, width, height: height - room - 2 } })
+  }
 }
 
 function place(lead: Lead, rest: readonly Value[], main: number, tile: Tile, least: number): Placed | undefined {

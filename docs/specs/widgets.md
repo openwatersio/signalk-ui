@@ -196,7 +196,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 | Size | Shows |
 | --- | --- |
-| `1x1`, `1x2` | The main field and one more. In a `1x2` a level stands upright over its number |
+| `1x1`, `1x2` | The main field and one more. In a tall one, such as a `1x2`, a level stands upright over its number |
 | `2x1` | The main field and two more |
 | `4x1`, `1x4` | A strip: the main field, and as many more as fit along it |
 | `2x2` | The main field large, and up to four more |
@@ -206,13 +206,13 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own, except the built-in ones, which [do for now](#versions).
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
 - **Numbers with no main one among them are equals,** as a charger's voltage and current are. Each is as large as a main number, side by side where the tile is wide, each centered in its part, and under each other elsewhere, with their digits ending on one line. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`.
-- **The tile decides the sizes.** The main number's size follows from the tile's width and height, and not from the widget, so two widgets in tiles of one shape match. A number that is longer than its tile is wide is smaller, and so is one in a dial, which is a little over a quarter of the dial's width. A number alone in its tile is a third larger.
-- **A tile is stacked or wide.** One that is at least 1.6 times as wide as it is tall, measured inside, is wide.
+- **The tile decides the sizes.** The main number's size follows from the tile's width and height, and not from the widget, so two widgets in tiles of one shape match. A number that is longer than its tile is wide is smaller, and so is one in a dial, which is a little over a quarter of the dial's width. A number alone in its tile is about a third larger.
+- **A tile is stacked or wide.** One that is more than 1.6 times as wide as it is tall is wide, if it is at least 140 px wide. Both are measured inside, without the name.
 - **Stacked, the main field is on top and centered,** with its bar, dial or graph. The other fields are a row under it, each centered in an equal part of the tile's width, with its label under it. Where a tile is too narrow for four across, they are in two rows of two.
 - **Wide, the main field is at the left edge and the others are a stack at the right edge.** Their digits end on one line and their units start on one. Labels are before them, or under each where the tile is too narrow for that. Two fill the main number's height, with the second standing on its line. A bar runs the full width under both. A graph has the place of the stack.
-- **A bar always reaches both sides of the tile,** except in a `1x2`, where it stands up.
+- **A bar always reaches both sides of the tile,** except in a tile with one other field that is more than 1.4 times as tall as it is wide, and 130 px tall, where it stands up.
 - **A dial has its unit under its number,** and the numbers at the ends of its range where it is large enough to read them.
-- **The other fields share one text size,** about a third of the main number's, and at least 14 px where that fits. In a row it is also held to what four across leave room for. Where a tile is too short for all of them, the last is left out, and the ones in an alarm zone are left out last.
+- **The other fields share one text size,** about a third of the main number's, and at least 14 px where that fits. In a row it is also held to what four across leave room for. Where a tile is too short for all of them, the last is left out, and the ones in an alarm zone are left out last. Equals are all drawn, and so are a graph's lines.
 - **Numbers keep their place as they change.** Each has the room of the longest it has been in the last minute, and its digits end at a fixed place in it. For a large number that room is at most one digit more than it has now. A number also keeps the most decimals it had in that minute, and zero has no sign. In a row, one that gains a digit moves none of the others. The [design guidelines](../design/README.md#numbers-that-change) have the reasons.
 - **Gaps follow from the main number,** and are measured from the digits.
 - **A unit grows with its number.** After a main number it is a little under half its size, and after another a quarter of the main one's, as a label is. None is smaller than 12 px, except in a tile too small for that. The name stays 12 px.
@@ -547,7 +547,7 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit after it | `value`, `align`. In `figures`, also `label` |
+| `value` | A number in `figures` | `value`, `label` |
 | `figures` | A widget's numbers, with the bar, dial or graph of the first, placed together by [compose.ts](../../src/widgets/compose.ts) | `show` of `number`, `level`, `gauge` or `graph` for the first number, or `alike` when none is the main one, and `children`, each a `value`. For a graph, also what `graph` has, and `hasKeys` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |

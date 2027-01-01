@@ -80,7 +80,7 @@
       }
     },
     "preview": {
-      "description": "A sample value for each field, and for the whole a field is part of, for the picture in the list.",
+      "description": "A sample value for each field, for the picture in the list.",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/sample"

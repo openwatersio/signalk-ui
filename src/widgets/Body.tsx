@@ -129,42 +129,6 @@ export const USUAL = numberWidth('−88.8')
 const NUMBER = 'font-semibold tracking-tight whitespace-nowrap tabular-nums leading-none'
 const SMALL = 'font-medium whitespace-nowrap leading-none'
 
-const JUSTIFY = { start: 'justify-start', center: 'justify-center', end: 'justify-end' }
-
-/** A number by itself, with its unit after it, as large as fits the room the part has. */
-function Lone({ part, drawing }: { part: Part; drawing: Drawing }) {
-  const given = slotOf(part, drawing)
-  const of = `${drawing.size} ${given?.format ?? ''}`
-  const [slot] = useDecimals(given ? [given] : [], of)
-  const [held] = useLately([slot ? roomOf(slot) : 0], of, SPARE + MINUS)
-  if (!slot) return null
-  const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
-  // Anything up to four digits is sized alike.
-  const width = Math.max(held!, 4 * DIGIT)
-  const unit = slot.unit ? numberWidth(slot.unit) / 2 : 0
-  return (
-    // The box is measured, so the number is sized to the room this part has and not to the whole tile.
-    <span
-      style={{ ...room(part), containerType: 'size' }}
-      className={cn('flex min-h-0 min-w-0 items-center self-stretch', JUSTIFY[align])}
-    >
-      <span
-        style={{
-          fontSize: `min(${slot.unit ? 72 : 88}cqw / ${width}, (88cqw - 0.25rem) / ${width + unit}, 72cqh)`,
-          color: isOff(slot.state) ? COLORS[slot.state] : undefined
-        }}
-        className="flex flex-none items-baseline gap-1 leading-none whitespace-nowrap"
-      >
-        {/* Its digits end in one place in the room it lately needed. */}
-        <Digits slot={slot} style={{ minWidth: `${held}em` }} className="text-end" />
-        {slot.unit && (
-          <span className={cn(SMALL, 'text-[length:max(0.75rem,0.5em)] text-muted-foreground')}>{slot.unit}</span>
-        )}
-      </span>
-    </span>
-  )
-}
-
 function Digits({ slot, style, className }: { slot: SlotData; style?: CSSProperties; className?: string }) {
   return (
     <span data-number style={style} className={cn(NUMBER, className)}>
@@ -229,12 +193,10 @@ function Figures({ part, drawing }: { part: Part; drawing: Drawing }) {
       .sort()
       .map((name) => slots[name]?.format ?? '')
   ].join('\n')
-  // Decimals are a reading's own, so another in its place doesn't get them.
-  const slotsRead = useDecimals(
-    shown.map(({ slot }) => slot),
-    [size, ...shown.map(({ slot }) => slot.format)].join('\n')
-  )
-  const read = shown.map((each, index) => ({ ...each, slot: slotsRead[index]! }))
+  // Of every slot, so one keeps its decimals when an alarm changes which others show.
+  const all = Object.values(slots).filter((slot) => !!slot)
+  const withDecimals = useDecimals(all, of)
+  const read = shown.map((each) => ({ ...each, slot: withDecimals[all.indexOf(each.slot)]! }))
   const main = part.show === 'alike' ? undefined : read[0]
   const widths = read.map(({ slot }) => numberWidth(slot.text.replace(/^-/, '')))
   const spared = useLately(widths, of, SPARE)
@@ -501,7 +463,6 @@ function graphOf(part: Part, { slots, absent, options, size }: Drawing) {
 
 const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
-  value: (part, drawing) => <Lone part={part} drawing={drawing} />,
   figures: (part, drawing) => <Figures part={part} drawing={drawing} />,
   label,
   icon,

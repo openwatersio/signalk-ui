@@ -116,7 +116,7 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 ### Smaller costs
 
 - **Glass over a page that moves.** The blur behind the menu and buttons is drawn again when what is under it changes. Over a dashboard at rest the photo adds 4 and the glass 1.6.
-- **Text fitted to its tile is measured on every draw.** A name or a line with several wordings is tried in the page until one fits, each time its text changes: 18 layouts and about 180 style passes a second on 24 widgets, 1 to 2 points.
+- **A name fitted to its tile is measured on every draw.** One with several wordings is tried in the page until one fits, each time its text changes. A widget's numbers are not: where they go is worked out from the widths of the font's characters in [metrics.ts](../src/widgets/metrics.ts), which takes under 0.2 ms a widget. A page of 24 widgets is laid out about twice a second and has about 35 style passes.
 - **One value draws all of Home again.** Every 500 ms the whole page renders: 3 commits and about 1,150 component renders a second with 24 widgets, closed menus and dialogs among them. It costs well under 1% of a core here. A slow tablet may tell another story, and none was measured.
 
 ### Not a cause
