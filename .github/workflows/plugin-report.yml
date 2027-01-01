@@ -1,0 +1,104 @@
+# Runs the settings of published plugins through the settings form. See scripts/plugin-report/README.md.
+name: Plugin report
+
+on:
+  workflow_dispatch:
+  # Once a week on main, which is how a new version of what the form is built from gets checked. Nothing waits on the
+  # result: it is the run's summary, for whoever opens the run.
+  schedule:
+    - cron: '23 9 * * 1'
+  # Only changes to the form and to the report start it, so other pull requests don't.
+  pull_request:
+    paths:
+      - src/settings/**
+      - scripts/plugin-report/**
+      - test/plugin-schemas/**
+      - .github/workflows/plugin-report.yml
+
+permissions: {}
+
+concurrency:
+  group: plugin-report-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The plugins' code runs here, so the job can read the repository and nothing more.
+    permissions:
+      contents: read
+    steps:
+      # Plugins are other people's code, and it runs on GitHub's machines only. A runner of our own could carry the
+      # same label.
+      - name: Stop on a runner of our own
+        if: runner.environment != 'github-hosted'
+        run: |
+          echo "::error::The plugin report runs on GitHub-hosted runners only."
+          exit 1
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - run: npm ci
+
+      # In a container that has the work folder and nothing else of the runner: not its environment, its tokens or the
+      # checkout. The plugins' code runs in there.
+      - name: Read each plugin's schema from a server
+        run: |
+          mkdir -p "$RUNNER_TEMP/sandbox"
+          chmod 777 "$RUNNER_TEMP/sandbox"
+          docker run --rm --user node --cap-drop ALL --security-opt no-new-privileges --env CI=1 \
+            --volume "$PWD/scripts/plugin-report:/tool:ro" --volume "$RUNNER_TEMP/sandbox:/work" \
+            "$NODE_IMAGE" node /tool/schemas.mjs /work
+          # The container has exited, so nothing can add a link after this. Later steps read only the copy, which the
+          # container never had.
+          sudo find "$RUNNER_TEMP/sandbox" ! -type f ! -type d -delete
+          mkdir "$RUNNER_TEMP/plugins"
+          cp -r --no-preserve=all "$RUNNER_TEMP/sandbox/schemas" "$RUNNER_TEMP/sandbox/status.json" \
+            "$RUNNER_TEMP/sandbox/server.log" "$RUNNER_TEMP/plugins/"
+        env:
+          # node:24-bookworm-slim
+          NODE_IMAGE: node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+
+      - name: Make stored settings
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugins/cases"
+          # No schema at all is a result the report can state.
+          shopt -s nullglob
+          for schema in "$RUNNER_TEMP"/plugins/schemas/*.json; do
+            # A plugin's pattern can keep a regular expression busy without end. The report says which had no settings made.
+            timeout 60 node scripts/plugin-report/stored.mjs "$schema" "$RUNNER_TEMP/plugins/cases/$(basename "$schema")" ||
+              echo "::warning::No stored settings made for $(basename "$schema")"
+          done
+
+      - name: Open them in the form
+        run: npx vitest run src/settings/pluginSchemas.test.tsx --testTimeout=120000 --passWithNoTests
+        env:
+          PLUGIN_SCHEMAS_DIR: ${{ runner.temp }}/plugins/cases
+          PLUGIN_SCHEMAS_OUT: ${{ runner.temp }}/plugins/results.json
+
+      # Runs when the form's test failed too, and says what wasn't checked. Without the schemas there is nothing to report.
+      - name: Report
+        if: always()
+        shell: bash
+        run: node scripts/plugin-report/report.mjs "$RUNNER_TEMP/plugins" | tee "$RUNNER_TEMP/plugins/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: plugin-report
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/plugins/report.md
+            ${{ runner.temp }}/plugins/report.json
+            ${{ runner.temp }}/plugins/status.json
+            ${{ runner.temp }}/plugins/results.json
+            ${{ runner.temp }}/plugins/server.log
