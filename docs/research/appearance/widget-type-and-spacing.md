@@ -11,30 +11,30 @@ How should a widget set its numbers and words, so that they are balanced and hol
 ## Summary
 
 - **A widget is judged while its numbers change.** In a battery recording the current changed width 6.5 times a minute and sign 4.8 times. Volts, coolant and oil pressure never changed width.
-- **Left and centered numbers slide each time the width changes.** Over 5.4 minutes a battery's numbers slid 74 times with either one, and none with their digits ending at a fixed line. With room kept for a minute for the longest a number has been, they slid 6 times.
+- **Left and centered numbers slide each time the width changes.** Over 5.4 minutes a battery's numbers slid 74 times with either one, and none with their digits ending at a fixed line. With room kept for a minute for the longest a number has been, they slid 7 times. Those numbers are its current and its power.
 - **The problems at rest have two causes.** Each part of a widget is centered in a share of the tile, and each number is as large as its own share allows. Nothing sizes or places one part by another.
 - **Instruments give the lead about twice the height of the rest:** mostly 1.6 to 2.2 times, where one number clearly leads. Labels sit 0.1 to 0.4 of a digit's height from their number.
 - **No layout that fills a tile with the largest numbers that fit stays consistent.** [What follows](#what-follows) has the rules that do.
 
 ## How the values change
 
-Read once a second from sample files in [canboat](https://github.com/canboat/canboat/tree/master/samples) and [Signal K's server](https://github.com/SignalK/signalk-server/tree/master/samples). Each row is one recording of up to 5.4 minutes from one boat. The count is how often a number's digits moved sideways in a minute, without counting a change of the digits themselves.
+Read once a second from sample files in [canboat](https://github.com/canboat/canboat/tree/9b9a9ae135649e9e75f165968d7df2cbd6689d84/samples) and [Signal K's server](https://github.com/SignalK/signalk-server/tree/054b5fe443444d59dcb6e1bc8c019a5120eccc24/samples). Each row is one recording of up to 5.4 minutes from one boat. The count is how often a number's digits moved sideways in a minute, without counting a change of the digits themselves. The last two columns center the room that a number keeps for a minute: for one more digit than it has now, or for the longest it has been.
 
-| Value | Range | Left | Centered | Right | Centered in held room |
-| --- | --- | --- | --- | --- | --- |
-| Battery current | -15.3 to 23.8 A | 6.4 | 6.4 | 0 | 0.6 |
-| Battery power, volts times current | -413 to 643 W | 7.2 | 7.2 | 0 | 3.5 |
-| True wind speed | 2.0 to 15.1 kn | 7.0 | 7.0 | 0 | 0.2 |
-| Heel, as a signed number | Both sides of zero | 11.7 | 11.7 | 0 | 0.6 |
-| Engine speed | 786 to 3176 rpm | 2.2 | 2.2 | 0 | 0 |
-| Battery volts | 27.0 V throughout | 0 | 0 | 0 | 0 |
-| Coolant | 76 to 83 °C | 0 | 0 | 0 | 0 |
-| Oil pressure | 1.9 to 4.5 bar | 0 | 0 | 0 | 0 |
+| Value | Range | Left | Centered | Right | Room for one more digit | Room for the longest |
+| --- | --- | --- | --- | --- | --- | --- |
+| Battery current | -15.3 to 23.8 A | 6.4 | 6.4 | 0 | 0.6 | 0.6 |
+| Battery power, volts times current | -413 to 643 W | 7.2 | 7.2 | 0 | 3.5 | 0.7 |
+| True wind speed | 2.0 to 15.1 kn | 7.0 | 7.0 | 0 | 0.2 | 0.2 |
+| Heel, as a signed number | Both sides of zero | 11.7 | 11.7 | 0 | 0.6 | 0.6 |
+| Engine speed | 786 to 3176 rpm | 2.2 | 2.2 | 0 | 0 | 0 |
+| Battery volts | 27.0 V throughout | 0 | 0 | 0 | 0 | 0 |
+| Coolant | 76 to 83 °C | 0 | 0 | 0 | 0 | 0 |
+| Oil pressure | 1.9 to 4.5 bar | 0 | 0 | 0 | 0 | 0 |
 
 - **There are two kinds of value.** Current, power, wind and heel pass zero or ten all the time. Volts, temperatures and pressures keep their width, and any alignment holds them still.
 - **Left moves the most.** A minus sign or a digit is added at the left, so every digit after it moves a whole digit's width. Centered moves half as far, as often.
-- **Room matters more than alignment alone.** Power is the worst case for held room, because it goes from one digit to three and room is kept for only one more digit than is showing. Two would hold it stiller, and push a short number further to the side.
-- **Fast changes can't be read.** [MIL-STD-1472H](https://cvgstrategy.com/wp-content/uploads/2023/04/MIL-STD-1472G.pdf), 5.17.22.1.1.1: "Values that the user must reliably read shall not be updated more often than once per second." [NUREG-0700](https://www.osti.gov/servlets/purl/1644018), 1.3.5-6, says the same of digits that change rapidly. How often a widget updates wasn't looked at.
+- **Room matters more than alignment alone.** Power goes from one digit to three, so room for one more digit isn't enough and it still slides 3.5 times a minute. Room for the longest stops nearly all of that, and leaves a short number further to the side.
+- **Fast changes can't be read.** [MIL-STD-1472H](https://cvgstrategy.com/wp-content/uploads/2023/04/MIL-STD-1472G.pdf) (edition H, though the file is named G), 5.17.22.1.1.1: "Values that the user must reliably read shall not be updated more often than once per second." [NUREG-0700](https://www.osti.gov/servlets/purl/1644018), 1.3.5-6, says the same of digits that change rapidly. How often a widget updates wasn't looked at.
 
 ![The battery and wind speed at three moments, aligned four ways](widget-type-and-spacing/in-motion.png)
 
@@ -57,7 +57,7 @@ Two things in [units.ts](../../../src/data/units.ts) add to the movement:
 
 The books align numbers so that a column can be compared. A battery's volts and watts aren't compared. **Inference:** in a widget the reason for a fixed right edge is that digits stay where the eye left them, and the reason to center is balance. The two can be had together, by centering the room and not the number.
 
-Products differ. [OpenBridge](https://github.com/Ocean-Industries-Concept-Lab/openbridge-webcomponents) aligns right, keeps room for a set number of digits, and keeps a place for the sign so that the width doesn't change across zero. [Victron](https://github.com/victronenergy/gui-v2) centers the number with its unit and keeps no room, so its numbers slide.
+Products differ. [OpenBridge](https://github.com/Ocean-Industries-Concept-Lab/openbridge-webcomponents/tree/9a1eef0a3c8528d8b8205e940e1ba6df2cdc23e9) aligns right, keeps room for a set number of digits, and keeps a place for the sign so that the width doesn't change across zero. [Victron](https://github.com/victronenergy/gui-v2/tree/567ce00beeb0ad5f7c7d88b6f5f880b7e7697edf) centers the number with its unit and keeps no room, so its numbers slide.
 
 ## What is wrong now
 
@@ -134,8 +134,8 @@ Ratios compare the height of digits, except Victron's, which are font sizes. A g
 | [Garmin GPSMAP, Mercury page](https://www8.garmin.com/manuals/webhelp/gpsmap8400-8600/EN-US/GUID-64E4F5B6-0525-48F1-B6F0-E46364A7D343.html), measured | 2.1 | Unit below | 0.21 to 0.44 | Speed and both rpm share a baseline |
 | [Raymarine Axiom, race timer](https://backend.seatronic.no/media/productattach/l/i/lighthouse_4__v4.10.149__advanced_operation_instructions_81406__rev_26___en____compressed_5.pdf), measured | 2.2, then 2 again | Above | 0.15 to 0.3 | Different sizes don't share one |
 | [Mercury VesselView](https://www.boat-fuel-economy.com/vesselview-502-702-703-903-manual.pdf), measured | 1.8 | Above, unit below | 0.33 | Both rpm share a baseline |
-| [Victron GUI](https://github.com/victronenergy/gui-v2/blob/main/themes/typography/SevenInch.json), source | 2.0 to 4.6 | Above | Not measured | A unit shares its value's baseline |
-| [OpenBridge](https://github.com/Ocean-Industries-Concept-Lab/openbridge-webcomponents), source | 2.0, and 1.5 when small | Below, or beside | At least 0.33 | Shared baseline |
+| [Victron GUI](https://github.com/victronenergy/gui-v2/blob/567ce00beeb0ad5f7c7d88b6f5f880b7e7697edf/themes/typography/SevenInch.json), source | 2.0 to 4.6 | Above | Not measured | A unit shares its value's baseline |
+| [OpenBridge](https://github.com/Ocean-Industries-Concept-Lab/openbridge-webcomponents/tree/9a1eef0a3c8528d8b8205e940e1ba6df2cdc23e9), source | 2.0, and 1.5 when small | Below, or beside | At least 0.33 | Shared baseline |
 | [Garmin G1000 NXi](https://static.garmin.com/pumac/190-02177-02_a.pdf), measured | 1.5 | Above a gauge, beside a number | 0.36 | A label and its number share a baseline |
 | [Audi's cluster](https://www.autoweek.com/news/technology/a1691036/should-you-get-virtual-cockpit-your-next-audi-or-volkswagen/), measured in a photo | 2.0 | Unit below | 0.38 | The rest share a baseline |
 
@@ -168,7 +168,7 @@ No standard was found that says which lines numbers of different sizes should sh
 
 Roboto Flex's digits are 0.711 of the font size high. At a line height of 1 there is 0.131 of the size blank above them and 0.158 below, which is 13 and 15 px for a 96 px number.
 
-`text-box: trim-both cap alphabetic` removes it. It works in [Chrome 133, Safari 18.2 and Firefox 154](https://github.com/mdn/browser-compat-data/blob/main/css/properties/text-box-trim.json) and later, and not in Firefox's long-term release, 153. A line height of 0.711 does nearly the same in every browser, and leaves the digits 0.014 of their size high: 1 px at 96. **Inference:** the line height is the better choice here, since boats have old browsers.
+`text-box: trim-both cap alphabetic` removes it. It works in [Chrome 133, Safari 18.2 and Firefox 154](https://github.com/mdn/browser-compat-data/blob/a8477a5e43a6698bdf91fae979d3b23c7a0631ab/css/properties/text-box-trim.json) and later, and not in Firefox's long-term release, 153. A line height of 0.711 does nearly the same in every browser, and leaves the digits 0.014 of their size high: 1 px at 96. **Inference:** the line height is the better choice here, since boats have old browsers.
 
 ## What follows
 
@@ -193,7 +193,7 @@ The [widget spec](../../specs/widgets.md#layout-belongs-to-the-host) has the lay
 
 - **Which layout is read faster.** No study was found on the size of the main number to the rest, or on how far a label may be.
 - **A lead with four readings** is in none of the software measured, so the size of the others beside it is an inference.
-- **Manual pictures may be redrawn.** The i70s's look it. Audi's cluster was measured in a photo taken at an angle.
+- **Manual pictures may be redrawn and not photographed.** The pictures of the i70s seem to be. Audi's cluster was measured in a photo taken at an angle.
 - **Maretron's** site refused the request. Its manual says a value is centered with its title on top and its units at the lower right.
 - **Not looked at:** B&G Zeus's data bar, Garmin G3X, Boeing's engine page and Tesla.
 - **ISO 15008,** on text in cars, wasn't read.
