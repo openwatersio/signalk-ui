@@ -1,8 +1,10 @@
 # The settings of the 100 most used plugins, through the form
 
-Research for [Plugins](../../features/plugins.md). It asks how well the form this UI makes from a plugin's schema handles the schemas plugins really have: whether it draws them, and whether saving keeps what was stored.
+How well does the form this UI makes from a plugin's schema handle the schemas plugins really have: does it draw them, and does saving keep what was stored?
 
-Surveyed 2026-12-30, against `main` of that day and the stock admin UI on the `master` branch of signalk-server, which uses RJSF 5.24. No plugin was installed or run. Every schema was read from the plugin's published source.
+- **Examined:** the published source of the 100 most used plugins, and every schema in it put through the form in a test, on 2026-12-30. No plugin was installed or run.
+- **Versions:** this UI's `main` of that day, with RJSF 6, and the stock admin UI on the `master` branch of signalk-server, which uses RJSF 5.24
+- **Informs:** [Plugins](../../features/plugins.md) and [server issues](../../server-issues.md)
 
 ## Summary
 
@@ -14,7 +16,7 @@ Of the 100 plugins, 15 declare no settings. The form handled 62 of the other 85 
 | A setting with `default: null` was filled in as `null` | 4 | RJSF 5 takes a default of `null` as no default. RJSF 6 fills it in. For three plugins that saved headings as settings, and for one it left a number that could never be saved. |
 | A menu showed "Unsupported field" | 3 | TypeBox writes a menu as `anyOf` constants with no `type`. RJSF 5 draws a picker for it. RJSF 6 has no field for it. |
 
-One plugin, signalk-watch-schedule, is in two rows. The form handles all three since this survey, and [its tests](../../../src/settings/SettingsForm.test.tsx) have a case for each, cut down from the schema that showed it.
+One plugin, signalk-watch-schedule, is in two rows. All three are fixed, and [the form's tests](../../../src/settings/SettingsForm.test.tsx) have a case for each, cut down from the schema that showed it.
 
 Nothing else was found:
 

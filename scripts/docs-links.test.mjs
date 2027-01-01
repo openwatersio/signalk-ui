@@ -69,8 +69,28 @@ it('names no research after the order it was done in', () => {
   expect(research().filter((file) => /\/\d/.test(file))).toEqual([])
 })
 
+const index = `${RESEARCH}/README.md`
+const notes = research().filter((file) => isPage(file) && file !== index)
+
 it('lists every research note in the index', () => {
-  const index = `${RESEARCH}/README.md`
   const listed = new Set(linksIn(index).map((link) => path.posix.join(RESEARCH, link.split('#')[0])))
-  expect(research().filter((file) => isPage(file) && file !== index && !listed.has(file))).toEqual([])
+  expect(notes.filter((note) => !listed.has(note))).toEqual([])
+})
+
+/** The lines a note has under its question, in order, each with something after its name. */
+const HEADER = /^- \*\*Examined:\*\* (\S.*)\n- \*\*Versions:\*\* \S.*\n- \*\*Informs:\*\* \S/m
+
+it('starts every research note with what was examined, at which versions, and what it informs', () => {
+  expect(notes.filter((note) => !HEADER.test(textOf(note).split(/^## /m)[0]))).toEqual([])
+})
+
+it('gives each research note the same dates in the index as in the note', () => {
+  const rows = textOf(index).split('\n')
+  const differ = notes.filter((note) => {
+    const row = rows.find((row) => row.includes(`(${path.posix.relative(RESEARCH, note)})`)) ?? ''
+    const dates = row.match(/\d{4}-\d{2}-\d{2}/g) ?? []
+    const examined = HEADER.exec(textOf(note))?.[1].match(/\d{4}-\d{2}-\d{2}/g) ?? []
+    return dates.join() !== [...new Set(examined)].sort().join()
+  })
+  expect(differ).toEqual([])
 })

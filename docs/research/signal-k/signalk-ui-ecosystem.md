@@ -1,6 +1,12 @@
 # Signal K UI ecosystem: extensible UIs, extension mechanisms and app census
 
-Snapshot date for all statistics: 2026-12-20, unless a figure carries its own date. Sources are the demo server (signalk-server 2.38.0, anonymous read-only), the app store listing (760 packages), published npm tarballs, and GitHub. Statements marked **Inference** are judgments; everything else was read in source, returned by an API, or seen on screen. Screenshots are in [signalk-ui-ecosystem/](signalk-ui-ecosystem/).
+What do KIP, Skip, Freeboard-SK and the other Signal K apps do, and how can each be extended?
+
+- **Examined:** the demo server, read-only and anonymous, the app store's listing of 760 packages, published npm tarballs, and GitHub, on 2026-12-20. A figure from another day carries its own date.
+- **Versions:** signalk-server 2.38.0 on the demo. Each app's version is in [its table](#1-deep-dives).
+- **Informs:** [what plugins shouldn't have to build](../../philosophy.md), [server issues](../../server-issues.md) and the comparison of apps in the [README](../../../README.md)
+
+Statements marked **Inference** are judgments. Everything else was read in source, returned by an API, or seen on screen. Screenshots are in [signalk-ui-ecosystem/](signalk-ui-ecosystem/).
 
 ## Summary
 
