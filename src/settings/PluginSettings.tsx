@@ -27,6 +27,7 @@ export function PluginSettings({ plugin }: { plugin: ServerPlugin }) {
           isSaving={save.isPending}
           isFirstTime={isFirstTime}
           canSearch
+          isPlugin
           onSave={(configuration) =>
             save.mutate(
               { ...plugin.data, configuration, ...(isFirstTime && { enabled: true }) },

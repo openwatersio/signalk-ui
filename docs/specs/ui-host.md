@@ -42,7 +42,7 @@ This is what a plugin shouldn't have to build. The reasons and the evidence for 
 | **Placing things** | Has the list to add from, the grid, moving, removing and saving | A name, a description and an icon | [Home](home.md) |
 | **Choosing what to show** | Asks which battery, path or source, and keeps the answer | What kind of device or value it is about | [Widgets](widgets.md#a-widget-on-a-dashboard) |
 | **Live data** | Holds one connection for everything on screen, and follows source priorities | Paths | [Widgets](widgets.md#values-and-units) |
-| **Old and missing data** | Shows that a value has gone quiet, that the boat can't be reached, and when it is back | Nothing | [Widgets](widgets.md#values-and-units), [research](../research/13-disconnected-clients.md) |
+| **Old and missing data** | Shows that a value has gone quiet, that the boat can't be reached, and when it is back | Nothing | [Widgets](widgets.md#values-and-units), [research](../research/alarms-and-connection/disconnected-clients.md) |
 | **Alarm colors** | Marks a value that is in an alarm zone, never by color alone | Zones in the metadata | [Widgets](widgets.md#alarm-colors) |
 | **Notifications** | Has the list, the banner and the sound, and tries harder when nobody answers | The notification | [Notifications](notifications.md) |
 | **Controls** | Draws the switch, asks first where that is needed, shows a write that is waiting or failed, and turns it off for someone who can't write | The path or address, and what to ask | [Widgets](widgets.md#controls) |
@@ -189,7 +189,7 @@ A plugin can offer something to do about a notification, as an [action](https://
 
 A plugin's settings are for the boat, and only admins see them. They stay in the plugin's `schema` and `uiSchema`, where every plugin has them today, and not in the manifest, which everyone aboard can read.
 
-44 packages replace the generated form with a screen of their own. A [survey of all of them](../research/10-plugin-settings-screens.md) found that 37 wouldn't need to if a form could say more. Three additions would be used the most, and go in `uiSchema`:
+44 packages replace the generated form with a screen of their own. A [survey of all of them](../research/plugins-and-settings/plugin-settings-screens.md) found that 37 wouldn't need to if a form could say more. Three additions would be used the most, and go in `uiSchema`:
 
 ```json
 {
@@ -300,7 +300,7 @@ Every host, whatever it has:
 | Part | State |
 | --- | --- |
 | **Manifests** | Not read |
-| **Widgets** | The format is built for our own ten. A plugin can't add one |
+| **Widgets** | The format is built for our own eleven. A plugin can't add one |
 | **Notifications** | The list, banner, sound and answers are built. Actions are not |
 | **Settings** | Forms from a plugin's schema are built. The additions are not. A plugin's own settings screen is still loaded where it ships one |
 | **Preferences** | Not built |
@@ -312,7 +312,7 @@ Every host, whatever it has:
 An order that proves each step before the next:
 
 1. **Read the manifests and draw a plugin's widget,** with only paths and the fields that are built. That tests the manifest and nothing else.
-2. **Move `signalk-tides` over.** It has a frame widget today. Its curve needs `graph` fields and [content](widgets.md#content-from-a-plugin).
+2. **Move `signalk-tides` over.** It has a frame widget today. Its curve needs a `graph` fed by [content](widgets.md#content-from-a-plugin), and a graph is drawn only from paths today.
 3. **Status, actions and choices** in settings, with one plugin that has a screen of its own today.
 4. **Colors for pages in frames.**
 5. **Actions on notifications.**

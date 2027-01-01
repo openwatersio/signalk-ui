@@ -1,0 +1,2138 @@
+{
+  "about": "How a unit preset is shown, named, saved and deleted, which the web UI and both apps do alike because the server keeps what any of them saves. The web UI and both apps run this file as it is, with no copy. `ids` has the name someone gave a preset and the IDs `taken`, and the ID it is saved under. `names` has a name as `typed` for the preset `id`, or for a new one when that is empty, and whether another preset in `list` has it. `shown` has a `preset`, the server's unit `definitions` when they are known, and each kind of value that shows, in order: its `category`, its `title`, the `units` to choose from as `[unit, label]`, and whether it `hasDecimals` to choose. `saves` has a `preset`, the name `typed` and a `change` to some kinds, where null takes a setting away, and what is sent: under the preset's own `id`, or for one made `from` a built-in preset, under a new one. `deletes` has the preset `id`, the default `boat` when it is known, and what the question says it does. `files` has the `text` of a file and whether it is a preset. `imports` has a `file`'s name, the `preset` in it and the `list` of presets, and where it goes: the `id`, whether it `replaces` one of the boat's own, and the `preset` as it is saved.",
+  "ids": [
+    {
+      "name": "letters, digits and hyphens from a name",
+      "displayName": "Nautical (Metric) copy",
+      "taken": [],
+      "expected": "nautical-metric-copy"
+    },
+    {
+      "name": "a letter with no plain form becomes a hyphen",
+      "displayName": "Bjørn’s – feet!",
+      "taken": [],
+      "expected": "bj-rn-s-feet"
+    },
+    {
+      "name": "accents go",
+      "displayName": "Cafés Über",
+      "taken": [],
+      "expected": "cafes-uber"
+    },
+    {
+      "name": "a name of no letters",
+      "displayName": "°°°",
+      "taken": [],
+      "expected": "preset"
+    },
+    {
+      "name": "one in use gets a number",
+      "displayName": "Metric",
+      "taken": ["metric"],
+      "expected": "metric-2"
+    },
+    {
+      "name": "and the next number",
+      "displayName": "Metric",
+      "taken": ["metric", "metric-2"],
+      "expected": "metric-3"
+    },
+    {
+      "name": "in use in other case",
+      "displayName": "Metric",
+      "taken": ["METRIC"],
+      "expected": "metric-2"
+    },
+    {
+      "name": "no longer than 64",
+      "displayName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "taken": [],
+      "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "a number within 64",
+      "displayName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "taken": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-2"
+    },
+    {
+      "name": "no hyphen before the number",
+      "displayName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+      "taken": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b"],
+      "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-2"
+    },
+    {
+      "name": "a compatibility letter comes apart",
+      "displayName": "ﬁn ①",
+      "taken": [],
+      "expected": "fin-1"
+    }
+  ],
+  "names": [
+    {
+      "name": "another preset’s name",
+      "typed": "Imperial (US)",
+      "id": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "its own name",
+      "typed": "Aurora’s units",
+      "id": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "spaces around it don’t make it new",
+      "typed": "  Nautical (Metric) ",
+      "id": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a preset without a name goes by its ID",
+      "typed": "bare",
+      "id": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "case makes it another name",
+      "typed": "imperial (us)",
+      "id": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "a new preset has no name of its own",
+      "typed": "Aurora’s units",
+      "id": "",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a name nobody has",
+      "typed": "Winter",
+      "id": "",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": false
+    }
+  ],
+  "shown": [
+    {
+      "name": "the kinds with a choice, most familiar first",
+      "preset": {
+        "version": "1.0.0",
+        "name": "Aurora’s units",
+        "description": "For the summer.",
+        "date": "2026-01-01",
+        "categories": {
+          "temperature": {
+            "baseUnit": "K",
+            "targetUnit": "C",
+            "displayFormat": "0.0"
+          },
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          },
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "ft",
+            "displayFormat": "0"
+          },
+          "time": {
+            "baseUnit": "s",
+            "targetUnit": "duration-verbose",
+            "displayFormat": "DD HH:MM"
+          },
+          "percentage": {
+            "baseUnit": "ratio",
+            "targetUnit": "ratio"
+          },
+          "voltage": {
+            "baseUnit": "V",
+            "targetUnit": "V"
+          },
+          "windChill": {
+            "baseUnit": "K",
+            "targetUnit": "F"
+          },
+          "air": {
+            "baseUnit": "K",
+            "targetUnit": "C"
+          },
+          "broken": {
+            "targetUnit": "m"
+          }
+        }
+      },
+      "definitions": {
+        "m/s": {
+          "longName": "meters per second",
+          "conversions": {
+            "kn": {
+              "formula": "value * 1.94384",
+              "symbol": "kn",
+              "longName": "knots"
+            },
+            "km/h": {
+              "formula": "value * 3.6",
+              "symbol": "km/h",
+              "longName": "kilometers per hour"
+            },
+            "m/s": {
+              "formula": "value",
+              "symbol": "m/s",
+              "longName": "meters per second"
+            }
+          }
+        },
+        "m": {
+          "longName": "meters",
+          "conversions": {
+            "ft": {
+              "formula": "value * 3.28084",
+              "symbol": "ft",
+              "longName": "feet"
+            },
+            "fathom": {
+              "formula": "value * 0.546807",
+              "symbol": "fathom"
+            }
+          }
+        },
+        "K": {
+          "conversions": {
+            "C": {
+              "formula": "value - 273.15",
+              "symbol": "°C",
+              "longName": "Celsius"
+            },
+            "F": {
+              "formula": "(value - 273.15) * 9/5 + 32",
+              "symbol": "°F",
+              "longName": "Fahrenheit"
+            }
+          }
+        },
+        "s": {
+          "longName": "seconds",
+          "conversions": {
+            "duration-verbose": {
+              "formula": "value",
+              "symbol": "duration-verbose",
+              "longName": "1 d 2 h 3 min"
+            },
+            "min": {
+              "formula": "value / 60",
+              "symbol": "min",
+              "longName": "minutes"
+            }
+          }
+        },
+        "ratio": {
+          "conversions": {
+            "ratio": {
+              "formula": "value",
+              "symbol": ""
+            }
+          }
+        },
+        "V": {
+          "longName": "volts",
+          "conversions": {}
+        }
+      },
+      "expected": [
+        {
+          "category": "speed",
+          "title": "Speed",
+          "units": [
+            ["kn", "knots (kn)"],
+            ["km/h", "kilometers per hour (km/h)"],
+            ["m/s", "meters per second (m/s)"]
+          ],
+          "hasDecimals": true
+        },
+        {
+          "category": "depth",
+          "title": "Depth",
+          "units": [
+            ["m", "meters (m)"],
+            ["ft", "feet (ft)"],
+            ["fathom", "fathom"]
+          ],
+          "hasDecimals": true
+        },
+        {
+          "category": "temperature",
+          "title": "Temperature",
+          "units": [
+            ["K", "K"],
+            ["C", "Celsius (°C)"],
+            ["F", "Fahrenheit (°F)"]
+          ],
+          "hasDecimals": true
+        },
+        {
+          "category": "time",
+          "title": "Duration",
+          "units": [
+            ["s", "seconds (s)"],
+            ["duration-verbose", "1 d 2 h 3 min (duration-verbose)"],
+            ["min", "minutes (min)"]
+          ],
+          "hasDecimals": false
+        },
+        {
+          "category": "air",
+          "title": "Air",
+          "units": [
+            ["K", "K"],
+            ["C", "Celsius (°C)"],
+            ["F", "Fahrenheit (°F)"]
+          ],
+          "hasDecimals": true
+        },
+        {
+          "category": "windChill",
+          "title": "Wind Chill",
+          "units": [
+            ["K", "K"],
+            ["C", "Celsius (°C)"],
+            ["F", "Fahrenheit (°F)"]
+          ],
+          "hasDecimals": true
+        }
+      ]
+    },
+    {
+      "name": "every kind before the units are known",
+      "preset": {
+        "categories": {
+          "voltage": {
+            "baseUnit": "V",
+            "targetUnit": "V"
+          },
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          }
+        }
+      },
+      "expected": [
+        {
+          "category": "speed",
+          "title": "Speed",
+          "units": [
+            ["m/s", "m/s"],
+            ["kn", "kn"]
+          ],
+          "hasDecimals": true
+        },
+        {
+          "category": "voltage",
+          "title": "Voltage",
+          "units": [["V", "V"]],
+          "hasDecimals": true
+        }
+      ]
+    },
+    {
+      "name": "a unit from another boat stays a choice",
+      "preset": {
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "cubit",
+            "displayFormat": "0.000"
+          }
+        }
+      },
+      "definitions": {
+        "m/s": {
+          "longName": "meters per second",
+          "conversions": {
+            "kn": {
+              "formula": "value * 1.94384",
+              "symbol": "kn",
+              "longName": "knots"
+            },
+            "km/h": {
+              "formula": "value * 3.6",
+              "symbol": "km/h",
+              "longName": "kilometers per hour"
+            },
+            "m/s": {
+              "formula": "value",
+              "symbol": "m/s",
+              "longName": "meters per second"
+            }
+          }
+        },
+        "m": {
+          "longName": "meters",
+          "conversions": {
+            "ft": {
+              "formula": "value * 3.28084",
+              "symbol": "ft",
+              "longName": "feet"
+            },
+            "fathom": {
+              "formula": "value * 0.546807",
+              "symbol": "fathom"
+            }
+          }
+        },
+        "K": {
+          "conversions": {
+            "C": {
+              "formula": "value - 273.15",
+              "symbol": "°C",
+              "longName": "Celsius"
+            },
+            "F": {
+              "formula": "(value - 273.15) * 9/5 + 32",
+              "symbol": "°F",
+              "longName": "Fahrenheit"
+            }
+          }
+        },
+        "s": {
+          "longName": "seconds",
+          "conversions": {
+            "duration-verbose": {
+              "formula": "value",
+              "symbol": "duration-verbose",
+              "longName": "1 d 2 h 3 min"
+            },
+            "min": {
+              "formula": "value / 60",
+              "symbol": "min",
+              "longName": "minutes"
+            }
+          }
+        },
+        "ratio": {
+          "conversions": {
+            "ratio": {
+              "formula": "value",
+              "symbol": ""
+            }
+          }
+        },
+        "V": {
+          "longName": "volts",
+          "conversions": {}
+        }
+      },
+      "expected": [
+        {
+          "category": "depth",
+          "title": "Depth",
+          "units": [
+            ["m", "meters (m)"],
+            ["ft", "feet (ft)"],
+            ["fathom", "fathom"],
+            ["cubit", "cubit"]
+          ],
+          "hasDecimals": true
+        }
+      ]
+    },
+    {
+      "name": "a preset without kinds",
+      "preset": {
+        "name": "Empty"
+      },
+      "definitions": {
+        "m/s": {
+          "longName": "meters per second",
+          "conversions": {
+            "kn": {
+              "formula": "value * 1.94384",
+              "symbol": "kn",
+              "longName": "knots"
+            },
+            "km/h": {
+              "formula": "value * 3.6",
+              "symbol": "km/h",
+              "longName": "kilometers per hour"
+            },
+            "m/s": {
+              "formula": "value",
+              "symbol": "m/s",
+              "longName": "meters per second"
+            }
+          }
+        },
+        "m": {
+          "longName": "meters",
+          "conversions": {
+            "ft": {
+              "formula": "value * 3.28084",
+              "symbol": "ft",
+              "longName": "feet"
+            },
+            "fathom": {
+              "formula": "value * 0.546807",
+              "symbol": "fathom"
+            }
+          }
+        },
+        "K": {
+          "conversions": {
+            "C": {
+              "formula": "value - 273.15",
+              "symbol": "°C",
+              "longName": "Celsius"
+            },
+            "F": {
+              "formula": "(value - 273.15) * 9/5 + 32",
+              "symbol": "°F",
+              "longName": "Fahrenheit"
+            }
+          }
+        },
+        "s": {
+          "longName": "seconds",
+          "conversions": {
+            "duration-verbose": {
+              "formula": "value",
+              "symbol": "duration-verbose",
+              "longName": "1 d 2 h 3 min"
+            },
+            "min": {
+              "formula": "value / 60",
+              "symbol": "min",
+              "longName": "minutes"
+            }
+          }
+        },
+        "ratio": {
+          "conversions": {
+            "ratio": {
+              "formula": "value",
+              "symbol": ""
+            }
+          }
+        },
+        "V": {
+          "longName": "volts",
+          "conversions": {}
+        }
+      },
+      "expected": []
+    }
+  ],
+  "saves": [
+    {
+      "name": "a new name and unit, and the rest kept",
+      "id": "aurora",
+      "preset": {
+        "version": "1.0.0",
+        "name": "Aurora’s units",
+        "description": "For the summer.",
+        "date": "2026-01-01",
+        "categories": {
+          "temperature": {
+            "baseUnit": "K",
+            "targetUnit": "C",
+            "displayFormat": "0.0"
+          },
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          },
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "ft",
+            "displayFormat": "0"
+          },
+          "time": {
+            "baseUnit": "s",
+            "targetUnit": "duration-verbose",
+            "displayFormat": "DD HH:MM"
+          },
+          "percentage": {
+            "baseUnit": "ratio",
+            "targetUnit": "ratio"
+          },
+          "voltage": {
+            "baseUnit": "V",
+            "targetUnit": "V"
+          },
+          "windChill": {
+            "baseUnit": "K",
+            "targetUnit": "F"
+          },
+          "air": {
+            "baseUnit": "K",
+            "targetUnit": "C"
+          },
+          "broken": {
+            "targetUnit": "m"
+          }
+        }
+      },
+      "typed": " Aurora in winter ",
+      "change": {
+        "depth": {
+          "targetUnit": "fathom"
+        },
+        "speed": {
+          "displayFormat": "0.00"
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": {
+        "id": "aurora",
+        "preset": {
+          "version": "1.0.0",
+          "name": "Aurora in winter",
+          "description": "For the summer.",
+          "date": "2026-01-01",
+          "categories": {
+            "temperature": {
+              "baseUnit": "K",
+              "targetUnit": "C",
+              "displayFormat": "0.0"
+            },
+            "speed": {
+              "baseUnit": "m/s",
+              "targetUnit": "kn",
+              "displayFormat": "0.00"
+            },
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "fathom",
+              "displayFormat": "0"
+            },
+            "time": {
+              "baseUnit": "s",
+              "targetUnit": "duration-verbose",
+              "displayFormat": "DD HH:MM"
+            },
+            "percentage": {
+              "baseUnit": "ratio",
+              "targetUnit": "ratio"
+            },
+            "voltage": {
+              "baseUnit": "V",
+              "targetUnit": "V"
+            },
+            "windChill": {
+              "baseUnit": "K",
+              "targetUnit": "F"
+            },
+            "air": {
+              "baseUnit": "K",
+              "targetUnit": "C"
+            },
+            "broken": {
+              "targetUnit": "m"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "decimal places back to automatic",
+      "id": "aurora",
+      "preset": {
+        "version": "1.0.0",
+        "name": "Aurora’s units",
+        "description": "For the summer.",
+        "date": "2026-01-01",
+        "categories": {
+          "temperature": {
+            "baseUnit": "K",
+            "targetUnit": "C",
+            "displayFormat": "0.0"
+          },
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          },
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "ft",
+            "displayFormat": "0"
+          },
+          "time": {
+            "baseUnit": "s",
+            "targetUnit": "duration-verbose",
+            "displayFormat": "DD HH:MM"
+          },
+          "percentage": {
+            "baseUnit": "ratio",
+            "targetUnit": "ratio"
+          },
+          "voltage": {
+            "baseUnit": "V",
+            "targetUnit": "V"
+          },
+          "windChill": {
+            "baseUnit": "K",
+            "targetUnit": "F"
+          },
+          "air": {
+            "baseUnit": "K",
+            "targetUnit": "C"
+          },
+          "broken": {
+            "targetUnit": "m"
+          }
+        }
+      },
+      "typed": "Aurora’s units",
+      "change": {
+        "temperature": {
+          "displayFormat": null
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": {
+        "id": "aurora",
+        "preset": {
+          "version": "1.0.0",
+          "name": "Aurora’s units",
+          "description": "For the summer.",
+          "date": "2026-01-01",
+          "categories": {
+            "temperature": {
+              "baseUnit": "K",
+              "targetUnit": "C"
+            },
+            "speed": {
+              "baseUnit": "m/s",
+              "targetUnit": "kn"
+            },
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "ft",
+              "displayFormat": "0"
+            },
+            "time": {
+              "baseUnit": "s",
+              "targetUnit": "duration-verbose",
+              "displayFormat": "DD HH:MM"
+            },
+            "percentage": {
+              "baseUnit": "ratio",
+              "targetUnit": "ratio"
+            },
+            "voltage": {
+              "baseUnit": "V",
+              "targetUnit": "V"
+            },
+            "windChill": {
+              "baseUnit": "K",
+              "targetUnit": "F"
+            },
+            "air": {
+              "baseUnit": "K",
+              "targetUnit": "C"
+            },
+            "broken": {
+              "targetUnit": "m"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a preset without a version gets one",
+      "id": "bare",
+      "preset": {
+        "name": "bare",
+        "categories": {
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          }
+        }
+      },
+      "typed": "Bare",
+      "change": {},
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": {
+        "id": "bare",
+        "preset": {
+          "name": "Bare",
+          "categories": {
+            "speed": {
+              "baseUnit": "m/s",
+              "targetUnit": "kn"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a built-in one becomes a new preset",
+      "from": "Nautical (Metric)",
+      "preset": {
+        "version": "2.0.0",
+        "name": "Nautical (Metric)",
+        "description": "Knots and meters.",
+        "categories": {
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          },
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "m"
+          }
+        }
+      },
+      "typed": " Aurora’s units 2 ",
+      "change": {
+        "depth": {
+          "targetUnit": "ft"
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": {
+        "id": "aurora-s-units-2",
+        "preset": {
+          "version": "2.0.0",
+          "name": "Aurora’s units 2",
+          "description": "Started from Nautical (Metric).",
+          "categories": {
+            "speed": {
+              "baseUnit": "m/s",
+              "targetUnit": "kn"
+            },
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "ft"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a new preset named as an ID in use",
+      "from": "Imperial (US)",
+      "preset": {
+        "name": "Imperial (US)",
+        "categories": {
+          "speed": {
+            "baseUnit": "m/s",
+            "targetUnit": "kn"
+          }
+        }
+      },
+      "typed": "Aurora",
+      "change": {
+        "speed": {
+          "targetUnit": "km/h"
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": {
+        "id": "aurora-2",
+        "preset": {
+          "name": "Aurora",
+          "categories": {
+            "speed": {
+              "baseUnit": "m/s",
+              "targetUnit": "km/h"
+            }
+          },
+          "version": "1.0.0",
+          "description": "Started from Imperial (US)."
+        }
+      }
+    }
+  ],
+  "deletes": [
+    {
+      "name": "one that isn’t the default",
+      "id": "aurora",
+      "boat": "nautical-metric",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": "Anyone who chose it goes back to the default."
+    },
+    {
+      "name": "the default",
+      "id": "aurora",
+      "boat": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": "It’s the default, so Nautical (Metric) becomes the default. Anyone who chose it goes back to the default too."
+    },
+    {
+      "name": "the default, with no name for the one that takes over",
+      "id": "aurora",
+      "boat": "aurora",
+      "list": {
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": "It’s the default, so nautical-metric becomes the default. Anyone who chose it goes back to the default too."
+    },
+    {
+      "name": "before the default is known",
+      "id": "aurora",
+      "list": {
+        "builtIn": [
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          },
+          {
+            "name": "imperial-us",
+            "displayName": "Imperial (US)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "aurora",
+            "displayName": "Aurora’s units"
+          },
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "expected": "Anyone who chose it goes back to the default."
+    }
+  ],
+  "files": [
+    {
+      "name": "a preset as it is exported",
+      "text": "{\n  \"version\": \"1.0.0\",\n  \"name\": \"Feet\",\n  \"categories\": {\n    \"depth\": {\n      \"baseUnit\": \"m\",\n      \"targetUnit\": \"foot\"\n    }\n  }\n}",
+      "expected": true
+    },
+    {
+      "name": "a preset with only a name and its units",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": true
+    },
+    {
+      "name": "text that is not JSON",
+      "text": "<html>Sign in</html>",
+      "expected": false
+    },
+    {
+      "name": "a list",
+      "text": "[]",
+      "expected": false
+    },
+    {
+      "name": "nothing",
+      "text": "null",
+      "expected": false
+    },
+    {
+      "name": "no name",
+      "text": "{\"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a name that is only spaces",
+      "text": "{\"name\": \"  \", \"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a name that is not text",
+      "text": "{\"name\": 3, \"categories\": {\"depth\": {\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "no kinds of value",
+      "text": "{\"name\": \"Feet\", \"categories\": {}}",
+      "expected": false
+    },
+    {
+      "name": "kinds given as a list",
+      "text": "{\"name\": \"Feet\", \"categories\": [{\"baseUnit\": \"m\", \"targetUnit\": \"foot\"}]}",
+      "expected": false
+    },
+    {
+      "name": "a kind without the unit it is stored in",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a kind without a unit to show it in",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": \"m\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a kind that is not an object",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": \"foot\"}}",
+      "expected": false
+    },
+    {
+      "name": "a unit that is not text",
+      "text": "{\"name\": \"Feet\", \"categories\": {\"depth\": {\"baseUnit\": 1, \"targetUnit\": \"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a word without quotes",
+      "text": "{\"name\":\"Feet\",\"version\":wrong,\"categories\":{\"depth\":{\"baseUnit\":\"m\",\"targetUnit\":\"foot\"}}}",
+      "expected": false
+    },
+    {
+      "name": "a number JSON has no such spelling for",
+      "text": "{\"name\":\"Feet\",\"extra\":01,\"categories\":{\"depth\":{\"baseUnit\":\"m\",\"targetUnit\":\"foot\"}}}",
+      "expected": false
+    }
+  ],
+  "imports": [
+    {
+      "name": "replaces the custom preset the file is named after",
+      "file": "feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name that is no ID gets one nothing has",
+      "file": "feet!.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet-2",
+        "replaces": false,
+        "preset": {
+          "name": "Feet 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a built-in preset’s file gets an ID and a name of its own",
+      "file": "nautical-metric.json",
+      "preset": {
+        "name": "Nautical (Metric)",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "nautical-metric-2",
+        "replaces": false,
+        "preset": {
+          "name": "Nautical (Metric) 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "replaces a custom preset whatever the case of its file’s name",
+      "file": "Feet.JSON",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "finds the server’s own spelling of an ID",
+      "file": "boat_feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "Boat_Feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "keeps an ID exported from a preset the server named",
+      "file": "My_Units.json",
+      "preset": {
+        "name": "Mine",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "My_Units",
+        "replaces": false,
+        "preset": {
+          "name": "Mine",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "makes any other file name into an ID the server accepts",
+      "file": "My units!.json",
+      "preset": {
+        "name": "Mine",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "my-units",
+        "replaces": false,
+        "preset": {
+          "name": "Mine",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "prefers the custom preset whose ID matches exactly",
+      "file": "feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [],
+        "custom": [
+          {
+            "name": "Feet",
+            "displayName": "Big feet"
+          },
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file with no name goes by the preset’s name",
+      "file": ".json",
+      "preset": {
+        "name": "Summer units",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "summer-units",
+        "replaces": false,
+        "preset": {
+          "name": "Summer units",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a name another preset has gets a number",
+      "file": "summer.json",
+      "preset": {
+        "name": "Metric System",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "summer",
+        "replaces": false,
+        "preset": {
+          "name": "Metric System 2",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "keeps its own name when it replaces the preset that has it",
+      "file": "feet.json",
+      "preset": {
+        "name": " Feet ",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": true,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "keeps the version a file has",
+      "file": "winter.json",
+      "preset": {
+        "name": "Winter",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        },
+        "version": "2.0.0"
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "winter",
+        "replaces": false,
+        "preset": {
+          "name": "Winter",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "2.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file named after a built-in preset in another case",
+      "file": "METRIC.json",
+      "preset": {
+        "name": "Mine",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "metric-2",
+        "replaces": false,
+        "preset": {
+          "name": "Mine",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name too long for an ID",
+      "file": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.json",
+      "preset": {
+        "name": "Long",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "replaces": false,
+        "preset": {
+          "name": "Long",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a boat with no list of its own presets",
+      "file": "feet.json",
+      "preset": {
+        "name": "Feet",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          }
+        ]
+      },
+      "expected": {
+        "id": "feet",
+        "replaces": false,
+        "preset": {
+          "name": "Feet",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file with nothing for its version",
+      "file": "winter.json",
+      "preset": {
+        "name": "Winter",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        },
+        "version": null
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "winter",
+        "replaces": false,
+        "preset": {
+          "name": "Winter",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name as long as an ID can be",
+      "file": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.json",
+      "preset": {
+        "name": "Long",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "replaces": false,
+        "preset": {
+          "name": "Long",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a file name one letter too long for an ID",
+      "file": "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY.json",
+      "preset": {
+        "name": "Long",
+        "categories": {
+          "depth": {
+            "baseUnit": "m",
+            "targetUnit": "foot"
+          }
+        }
+      },
+      "list": {
+        "builtIn": [
+          {
+            "name": "metric",
+            "displayName": "Metric System"
+          },
+          {
+            "name": "nautical-metric",
+            "displayName": "Nautical (Metric)"
+          }
+        ],
+        "custom": [
+          {
+            "name": "feet",
+            "displayName": "Feet"
+          },
+          {
+            "name": "Boat_Feet",
+            "displayName": "Boat feet"
+          }
+        ]
+      },
+      "expected": {
+        "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "replaces": false,
+        "preset": {
+          "name": "Long",
+          "categories": {
+            "depth": {
+              "baseUnit": "m",
+              "targetUnit": "foot"
+            }
+          },
+          "version": "1.0.0"
+        }
+      }
+    }
+  ]
+}

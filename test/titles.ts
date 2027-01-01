@@ -7,6 +7,7 @@
 export const TITLES: Record<string, { address: string; name?: string; title?: string | RegExp; signedOut?: boolean }> =
   {
     '': { address: '#/' },
+    'dashboard/:name': { address: '#/dashboard/home' },
     'apps/:id': { address: '#/apps/%40signalk%2Ffreeboard-sk', name: 'Freeboard-SK' },
     notifications: { address: '#/notifications', name: 'Notifications' },
     plugins: { address: '#/plugins', name: 'Plugins' },

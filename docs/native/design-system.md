@@ -131,7 +131,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and unit | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's name and the words beside its readings | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's unit | The same, and larger with a large number: half the number's size after it, a quarter under it, as is a line of words under it as far as its width fits | 12 pt, as the name | 12 sp, as the name |
 | A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
@@ -173,17 +174,17 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
-This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, is in [the main menu's spec](../specs/navigation.md).
+The menu follows [the main menu's spec](../specs/navigation.md): the dashboards someone made on the web, then Data, Notifications and Settings.
 
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
 | **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
-| **Android** | `NavigationBar` | `NavigationRail`, wide when there is room, through `NavigationSuiteScaffold` |
+| **Android** | `NavigationBar` through `NavigationSuiteScaffold`, with a More of ours that opens a sheet | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items today are Home, Data, Notifications and Settings, for everyone. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items are the dashboards, Data, Notifications and Settings, for everyone. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -302,10 +303,10 @@ The five levels are the web's. Each platform already has its own idea of urgency
 | **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |
 
 - **Title, then what's wrong, then the boat.** "Anchor dragging", "42 m from the anchor, limit 30 m", "Aurora". The boat's name shows only with more than one server.
-- **Touching an alert opens that alarm's page.** The page has what's wrong, the value as it is now, how long it has lasted, and its answers in words: a full-width Acknowledge, with Silence under it. A heading for several, or an alert about a lost connection, opens Notifications.
+- **Touching an alert opens that alarm's page.** The page has what's wrong, the value as it is now, how long it has lasted, and its answers in words: a full-width Acknowledge, with Silence under it. Once it is acknowledged, Clear is where Acknowledge was, where Signal K allows it. A heading for several, or an alert about a lost connection, opens Notifications.
 - **An alarm has two answers, both for everyone.** Acknowledge says that someone has seen it. Silence stops its sound on every device, and it stays in view as "Alarm · silenced" until someone acknowledges it or it ends. Both go to Signal K, and the phone keeps no timer or state of its own. Silence has a bell with a slash.
 - **Silence is there only while it does something.** Signal K refuses to silence an emergency, and an alert only chimes once, so each has only Acknowledge. So does one that is already silenced.
-- **The answers are in three places:** the alarm's page, a swipe on its row in Notifications, and Android's full-screen alarm. A swipe only shows the buttons and never sends an answer by itself. If an answer doesn't reach the boat, the reason shows beside the buttons, which stay. The full-screen alarm shows over a locked phone, so whoever holds it can answer without unlocking it.
+- **The answers are in three places:** the alarm's page, a swipe on its row in Notifications, and Android's full-screen alarm. A swipe only shows the buttons and never sends an answer by itself. Clear is the exception: a long swipe clears a notification that was acknowledged, since it can't be a touch meant for something else. On Android that is a swipe that ends past half the row when the one finger lifts, and where large text puts the buttons under the words a swipe only shows them. On an iPhone it is the full swipe of any list. If an answer doesn't reach the boat, the reason shows beside the buttons, which stay. The full-screen alarm shows over a locked phone, so whoever holds it can answer without unlocking it.
 - **A problem with a plugin that can be dismissed has a page too,** laid out as an alarm's: what is wrong, a link to the web UI's page for it, and Dismiss at the bottom. A swipe on its row does the same.
 - **Volume down quiets one phone.** Android does it for any alert that is sounding, locked or not, and leaves the volume as it was. The app doesn't hear of it, so the alert can sound again when it gets louder, when its words change, or when its turn comes after another. On the full-screen alarm the app does get the key, and there it's the same as Stop the sound here: the phone stays quiet until the boat raises the level. On an iPhone an alert's sound plays once and is over in a moment, so there's nothing to stop, and iOS doesn't tell an app about the key.
 - **Someone who isn't signed in is only told.** They have nothing to answer, so an alarm is one notification at the level Shown. It doesn't repeat, get louder or fill the screen, and it sounds again only when the boat raises the level. That goes for an emergency too. Touching it opens the value it's about. A phone that lost its sign-in without anyone signing out keeps its alarms, since someone counts on them.
@@ -383,6 +384,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Remove | `Trash2` | `trash` | `delete` |
 | Units | None | None | `straighten` |
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
+| Put in order | `GripVertical` | The list's own handle | `drag_handle` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
 | To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |
@@ -391,6 +393,11 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Electrical | `Zap` | `bolt` | `bolt` |
 | Tanks | `Fuel` | `fuelpump` | `local_gas_station` |
 | Boat | `Sailboat` | `sailboat` | `sailing` |
+| A dashboard without an icon | `LayoutDashboard` | `square.grid.2x2` | `dashboard` |
+| A dashboard's wind, map, gauge, battery, droplet | `Wind`, `Map`, `Gauge`, `BatteryMedium`, `Droplet` | `wind`, `map`, `gauge.with.needle`, `battery.50percent`, `drop` | `air`, `map`, `speed`, `battery_4_bar`, `water_drop` |
+| A dashboard's engine, thermometer, cloud | `Cog`, `Thermometer`, `Cloud` | `engine.combustion`, `thermometer.medium`, `cloud` | Lucide's drawing, `device_thermostat`, `cloud` |
+| A dashboard's lightbulb, fish, wrench, star | `Lightbulb`, `Fish`, `Wrench`, `Star` | `lightbulb`, `fish`, `wrench`, `star` | `lightbulb`, Lucide's drawing, `build`, `star` |
+| A dashboard's anchor | `Anchor` | Lucide's drawing | `anchor` |
 
 Something with no good match, such as a ship's wheel, uses Lucide's drawing as a custom symbol. The names are checked against each library when the icon goes in.
 

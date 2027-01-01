@@ -4,7 +4,7 @@
 
 A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and each app gets them with the files in `contract/settings` when it is pinned to a web commit.
 
-[src/settings/binding.ts](../../src/settings/binding.ts) is the web's reading of a file. The reasons for the format are in [the research](../research/17-settings-and-plugin-config.md#the-server-describing-its-own-settings).
+[src/settings/binding.ts](../../src/settings/binding.ts) is the web's reading of a file. The reasons for the format are in [the research](../research/plugins-and-settings/settings-and-plugin-config.md#the-server-describing-its-own-settings).
 
 ## The page
 
@@ -42,6 +42,8 @@ A group can have `x-others`, a pointer. Each value kept there that no setting is
 ## Reading and saving
 
 A number shows as a number even when the server keeps it as text. Text that is empty shows as nothing, except for a setting with a `default`, where it shows as it is so that the default doesn't take its place.
+
+A setting with no value starts as its `default`, and as nothing when it has none. A list starts empty, and a setting whose schema allows one value with `const` starts as that value. A menu is no exception: its first choice is no default, so it shows "Not set" until someone chooses, and nothing is sent for it. A required menu has to be chosen before the form saves. This is the rule for these files. A plugin's settings fill in as the stock admin UI fills them, where a menu written as `oneOf` starts at its first choice.
 
 What is sent starts as the page's `save.with`. Each part of the server's answer named in `save.keep` goes into it, where an empty pointer is the whole answer, and each part named in `save.drop` comes out. Then each setting's value goes in at its `x-at`:
 

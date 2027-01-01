@@ -142,6 +142,8 @@ export function DataPage() {
   const isOther = context !== SELF
   const [search, setSearch] = useSearchParams()
   const find = search.get('q') ?? ''
+  // The rows can take a moment to catch up. Links go by `find`, so one tapped meanwhile keeps the search. A value's
+  // settings go by `query`, since the new search may hide the value and then they couldn't open.
   const query = useDeferredValue(find)
   const source = search.get('source') ?? undefined
   const data = usePausableData(context)
@@ -232,9 +234,9 @@ export function DataPage() {
       ? LIST_ADDRESS
       : // The search and source belong to the vessel being shown.
         column.context === context && !isList
-        ? dataPath(column.path, query, source, context)
+        ? dataPath(column.path, find, source, context)
         : dataPath(column.path, '', undefined, column.context)
-  const back = isEditing ? dataPath(at, query, source) : parent && pathOf(parent)
+  const back = isEditing ? dataPath(at, find, source) : parent && pathOf(parent)
   // On a phone the search is at the top, and also further down while it's narrowing what you see.
   const showSearch = sideBySide || !at || !!find || !!source
   const position = useMemo(() => asPosition(own.find((i) => i.path === 'navigation.position')?.value), [own])
@@ -242,7 +244,8 @@ export function DataPage() {
   const hasOthers = isOther || isList || (matching > 0 && !source)
 
   const close = (saved: boolean) =>
-    void navigate(dataPath(at, query, source), { replace: true, state: saved ? SAVED : undefined })
+    void navigate(dataPath(at, find, source), { replace: true, state: saved ? SAVED : undefined })
+  // Drawn at once, so that the links have it too.
   const filter = (changes: { q?: string; source?: string }) =>
     setSearch(
       (current) => {
@@ -255,7 +258,7 @@ export function DataPage() {
         next.delete('limit')
         return next
       },
-      { replace: true }
+      { replace: true, flushSync: true }
     )
 
   // Naming the source on every row says nothing when there's only one, but a whole connection has several.
@@ -312,7 +315,7 @@ export function DataPage() {
           all={all}
           notifications={notified}
           source={source}
-          query={query}
+          query={find}
           isPending={isPending}
           isNew={data.isNew(value!)}
           named={sideBySide}
@@ -365,7 +368,7 @@ export function DataPage() {
         {isTop && hasOthers && (
           <Card>
             <Row
-              to={`${LIST_ADDRESS}${query && isCurrent ? `?${new URLSearchParams({ q: query })}` : ''}`}
+              to={`${LIST_ADDRESS}${find && isCurrent ? `?${new URLSearchParams({ q: find })}` : ''}`}
               current={sideBySide && next?.kind === 'vessels'}
               media={<LevelIcon icon={Ship} />}
               title="Other vessels"

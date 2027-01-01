@@ -298,7 +298,8 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
         description: 'Records what it receives, in Settings › Data logs.',
         default: false
       },
-      type: { type: 'string', title: 'Type', oneOf: types }
+      // A new connection starts as the first type, and each type as its first method, which the menus show.
+      type: { type: 'string', title: 'Type', default: types[0]!.const, oneOf: types }
     },
     dependencies: {
       type: {
@@ -309,6 +310,7 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
               kind: {
                 type: 'string',
                 title: 'Connection method',
+                default: Object.keys(t.kinds)[0],
                 oneOf: Object.entries(t.kinds).map(([k, kind]) => ({ const: k, title: kind.title }))
               }
             },

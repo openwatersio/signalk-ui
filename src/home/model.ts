@@ -18,9 +18,11 @@ export interface App {
 
 interface Placed {
   /**
-   * Its top left column and row, and its width and height, in the cells of home/places. Missing until its dashboard is
-   * arranged on a screen that shows it as it was arranged. Read it through `readPlace`.
+   * Its top left column and row, and its width and height, on each grid in home/places, by the grid's id. Missing until
+   * its dashboard is arranged on a screen that shows it as it was arranged. Read it through `placeIn`.
    */
+  places?: unknown
+  /** Where versions 0.3 and older saved it, on a grid of 24 by 16. Read it through `olderPlaceOf`. */
   place?: unknown
 }
 
@@ -89,7 +91,7 @@ export const newId = () =>
  * or hold something else. Read them through `pageIds` and `pageName` in home/layout, and `PageIcon` in home/PageIcon.
  */
 export interface LayoutPage {
-  /** Unique among the pages, and what the address holds. A page saved before pages had ids has none. */
+  /** Unique among the pages, and what `?page=` holds in an address from an earlier version. A page saved before pages had ids has none. */
   id?: string
   name?: string
   /** One of the names in `PAGE_ICONS`. */

@@ -31,6 +31,11 @@ test('saves the boat, and keeps what was left empty empty', async ({ page }) => 
   const vessel = await (await page.request.get('/skServer/vessel')).json()
   expect(vessel).toMatchObject({ name: 'Wren', mmsi: '366123456', length: 11.6 })
   expect(vessel.draft).toBeUndefined()
+  // Nobody chose a menu, so none of its choices was saved.
+  await expect(page.getByRole('combobox', { name: 'Ship type' })).toContainText('Not set')
+  await expect(page.getByRole('combobox', { name: 'Hull' })).toContainText('Not set')
+  expect(vessel.aisShipType).toBeUndefined()
+  expect(vessel.hullType).toBeUndefined()
   // Home is headed by the boat's name.
   await page.getByRole('link', { name: 'Home' }).click()
   await expect(page.getByRole('heading', { name: 'Wren' })).toBeVisible()
@@ -667,7 +672,7 @@ test('puts sources in order', async ({ page }) => {
         {
           id: 'gps1+gps2',
           matchedSavedId: null,
-          sources: ['gps1.GP', 'gps2.GP'],
+          sources: ['gps1.GP', 'gps2.GP', 'gps3.GP'],
           paths: ['navigation.position', 'navigation.speedOverGround']
         }
       ]
@@ -682,12 +687,68 @@ test('puts sources in order', async ({ page }) => {
   await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Source priority/ }).click()
   const group = page.getByRole('region', { name: 'Position and Speed over ground' })
-  await group.getByRole('button', { name: 'Move gps2.GP up' }).click()
+  await expect(group.getByRole('switch', { name: 'Enabled' })).toBeChecked()
+  const handle = (source: string) => group.getByRole('button', { name: `Move ${source}` })
+  const order = () =>
+    group.getByRole('button', { name: /^Move / }).evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))
+  const inOrder = (...sources: number[]) => expect.poll(order).toEqual(sources.map((n) => `Move gps${n}.GP`))
+  // Its menu is for those who can't drag.
+  await handle('gps1.GP').click()
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await handle('gps2.GP').click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await inOrder(2, 1, 3)
+  await expect(handle('gps2.GP')).toBeFocused()
+  // A key that has nowhere to move it changes nothing.
+  await page.keyboard.press('ArrowUp')
+  await expect(saveButton(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await inOrder(1, 2, 3)
+  await handle('gps1.GP').focus()
+  await page.keyboard.press('ArrowUp')
+  await handle('gps3.GP').focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(saveButton(page)).toHaveCount(0)
+  // The focus goes along, up and down.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await inOrder(3, 1, 2)
+  await expect(handle('gps3.GP')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await inOrder(1, 3, 2)
+  await expect(handle('gps3.GP')).toBeFocused()
+  await handle('gps2.GP').focus()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await inOrder(2, 1, 3)
+  await handle('gps3.GP').focus()
+  await page.keyboard.press('ArrowUp')
+  await inOrder(2, 3, 1)
+  const from = (await handle('gps2.GP').boundingBox())!
+  const to = (await handle('gps1.GP').boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + 4, { steps: 8 })
+  await page.mouse.up()
+  await inOrder(3, 1, 2)
+  // Letting go of it doesn't open its menu.
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  // The drag takes any click in the 50 ms after it, sooner than a person could make one.
+  await page.waitForTimeout(100)
+  // Its menu still opens from the keyboard.
+  await handle('gps2.GP').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu', { name: 'Move gps2.GP' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(handle('gps2.GP')).toBeFocused()
   await page.getByLabel('Delay (seconds)').fill('30')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(saveButton(page)).toHaveCount(0)
   expect(sent).toEqual({
-    groups: [{ id: 'gps1+gps2', sources: ['gps2.GP', 'gps1.GP'] }],
+    groups: [{ id: 'gps1+gps2', sources: ['gps3.GP', 'gps1.GP', 'gps2.GP'] }],
     overrides: {},
     defaults: { fallbackMs: 30_000 }
   })

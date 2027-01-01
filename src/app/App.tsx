@@ -82,7 +82,10 @@ export const router = createHashRouter([
         errorElement: <ErrorPage />,
         children: [
           // An error on a page leaves the menu working.
+          // The same page side by side, so React keeps it from one dashboard to another, and with it what runs there and
+          // what is being edited.
           { index: true, element: <HomePage />, errorElement: IN_PAGE },
+          { path: 'dashboard/:name', element: <HomePage />, errorElement: IN_PAGE },
           { path: 'apps/:id', element: <AppPage />, errorElement: IN_PAGE },
           { path: 'notifications', element: <NotificationsPage />, errorElement: IN_PAGE },
           {
