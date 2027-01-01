@@ -48,7 +48,12 @@ it('skips both apps for the cases that reach them as a copy', () => {
 })
 
 it('tests an app when what runs its tests changes', () => {
-  for (const file of ['scripts/server.mjs', 'scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml'])
+  for (const file of [
+    'scripts/server.mjs',
+    'test/signalk-server/package.json',
+    'scripts/ci-mac/find.sh',
+    '.github/workflows/ios-app.yml'
+  ])
     expect(affects(file), file).toEqual(['ios'])
   for (const file of ['.github/workflows/native.yml', 'scripts/affects-native.sh', 'mise.toml'])
     expect(affects(file), file).toEqual(['ios', 'android'])

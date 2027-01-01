@@ -70,7 +70,7 @@ npm run server   # a local Signal K server with sample data, at http://localhost
 npm run dev      # this UI with live reload, at http://localhost:5173/ui/
 ```
 
-Run the last two in separate terminals, and sign in as `admin` with the password `admin`. The first `npm run server` installs the latest Signal K server into `.signalk/`.
+Run the last two in separate terminals, and sign in as `admin` with the password `admin`. `npm run server` installs the Signal K server in [test/signalk-server](test/signalk-server/package.json) into `.signalk/`, and installs it again when that version changes. CI tests with the same one. Dependabot looks for a new release every weekday and opens a pull request for it. A test that fails there shows what the release breaks.
 
 Each worktree needs its own `npm install`. To read the server's source, download the version you need instead of looking for a copy: `npm pack signalk-server@2.38.2` puts it in the current folder as a `.tgz` file. Before relying on one of the server's defaults, check its [main branch](https://github.com/SignalK/signalk-server) too, where it may have changed since.
 
