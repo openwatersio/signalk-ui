@@ -26,6 +26,11 @@
 - [Settings pages as files](specs/settings-forms.md): the format that seven pages of settings are written in, for the web and both apps to read. Built on the web
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as reaching a phone that is asleep
 
+## Proposals
+
+- [Dashboards in the main menu](proposals/navigation.md): the drawings behind [the main menu](specs/navigation.md)
+- [UI host](proposals/ui-host.md): what an app that shows plugins does for them, and how a plugin says what it has. Whether widgets are declared in `plotterExtensions` is open and undecided
+
 ## Native apps
 
 - [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
