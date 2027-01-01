@@ -45,29 +45,29 @@ Each page is opened in a window of 1440 by 800 at twice the density, left for 10
 
 ## What the pages cost
 
-Percent of one core in Chromium, on `main` at 5ccf7cf9 on 2026-12-31, signed in as an admin with a plugin saying how it is doing each second. One run each, made one after the other.
+Percent of one core in Chromium, on `main` at 7f4a5da9 on 2027-01-01, signed in as an admin with a plugin saying how it is doing each second. One run each, made one after the other.
 
 | Page | CPU | Main thread busy | Layouts a second | Messages a second |
 | --- | --- | --- | --- | --- |
-| Home as a new boat gets it: photo, starter widgets, apps | 12.8 | 3.1% | 2 | 399 |
-| Home, 24 widgets, photo background | 24.7 | 4.0% | 18 | 395 |
-| Home, 24 widgets, no background | 18.6 | 4.4% | 18 | 396 |
-| Home, one Number widget | 12.0 | 2.7% | 2 | 396 |
-| Home, no widgets | 10.2 | 2.0% | 2 | 397 |
-| Home, three graphs and three numbers | 11.9 | 2.9% | 2 | 396 |
-| Data | 11.9 | 2.7% | 2 | 428 |
-| One value's page | 12.8 | 3.1% | 2 | 427 |
-| Notifications | 2.2 | 0.5% | 0 | 2 |
-| Settings | 2.1 | 0.4% | 0 | 2 |
-| Plugins | 2.4 | 0.6% | 0 | 2 |
-| Plugins, Add | 3.1 | 1.1% | 0 | 2 |
-| Plugins, everything in the store | 7.0 | 4.2% | 0 | 2 |
-| Stock admin UI, Data Browser | 24.7 | 13.5% | 3 | 454 |
-| Stock admin UI, dashboard | 7.4 | 1.4% | 8 | 2 |
+| Home as a new boat gets it: photo, starter widgets, apps | 7.6 | 2.3% | 2 | 60 |
+| Home, 24 widgets, photo background | 23.8 | 4.2% | 18 | 191 |
+| Home, 24 widgets, no background | 17.7 | 4.8% | 18 | 191 |
+| Home, one Number widget | 5.2 | 1.5% | 2 | 37 |
+| Home, no widgets | 4.3 | 1.1% | 2 | 37 |
+| Home, three graphs and three numbers | 4.0 | 1.2% | 2 | 99 |
+| Data | 11.2 | 2.8% | 2 | 427 |
+| One value's page | 14.1 | 3.5% | 2 | 429 |
+| Notifications | 2.4 | 0.5% | 0 | 2 |
+| Settings | 2.5 | 0.6% | 0 | 2 |
+| Plugins | 3.3 | 0.8% | 0 | 2 |
+| Plugins, Add | 3.6 | 1.2% | 0 | 2 |
+| Plugins, everything in the store | 8.2 | 5.0% | 0 | 2 |
+| Stock admin UI, Data Browser | 27.6 | 15.1% | 3 | 451 |
+| Stock admin UI, dashboard | 7.4 | 1.5% | 8 | 2 |
 
-The 24 widgets are 8 numbers, 4 gauges, 4 batteries, 4 tanks, 2 engines and 2 levels. Ten of them have a bar, and something on that dashboard is moving 41% of the time. No page was held up for 50 ms or more.
+The 24 widgets are 8 numbers, 4 gauges, 4 batteries, 4 tanks, 2 engines and 2 levels. Ten of them have a bar, and something on that dashboard is moving 42% of the time. The list of everything in the store was held up for 50 ms a few times in the 30 seconds. No other page was.
 
-In WebKit, measured before the bar's fill was changed to move: Home as a new boat gets it 14.5, Home with no widgets 6.4, Data 28.8 with the photo and 15.0 without, Settings 0.7.
+In WebKit, Home with 24 widgets and the photo measured 16.8 on a build with both changes to Home in it. The other WebKit figures are of a Home that was sent every value: as a new boat gets it 14.5, with no widgets 6.4. Data measured 28.8 with the photo and 15.0 without, and Settings 0.7.
 
 ## What costs, and what doesn't
 
@@ -83,24 +83,31 @@ A bar's fill is as long as its track and is moved into it in 200 ms. A [browser 
 
 ### Every value, every update
 
-A page that subscribes to everything on the own vessel is sent one message for each value each time it is reported, whatever it shows. A Home with no widgets costs about 10 that way, and 1.5 with the stream cut off. Applying the messages takes the page's JavaScript under 1% of a core. The rest is the browser receiving them and handing them to the page.
+A page that subscribes to everything on the own vessel is sent one message for each value each time it is reported, whatever it shows. A Home with no widgets that is sent everything costs about 10, and 1.5 with the stream cut off. Applying the messages takes the page's JavaScript under 1% of a core. The rest is the browser receiving them and handing them to the page.
 
-Asking only for the paths on the page, through a relay that rewrote the subscription:
+Home asks for the paths of the dashboard in view and the three values in the line under the boat's name. A page names what it shows with `useBoatData(context, paths)`, and [connection.ts](../src/server/connection.ts) asks the server for those alone. Data, a value's page and Sources show everything and ask for everything.
 
-| Home | Messages a second | CPU |
-| --- | --- | --- |
-| No widgets | 1 | 1.8 |
-| One Number | 16 | 5.7 |
-| One Number, at most one message every 500 ms for a path | 3 | 3.3 |
-| 24 widgets, at most one every 500 ms, with nothing easing | 95 | 10.3 |
+| Home | Messages a second, everything | Only its paths | CPU, everything | Only its paths |
+| --- | --- | --- | --- | --- |
+| As a new boat gets it | 364 | 50 | 12.1 | 7.1 |
+| No widgets | 364 | 31 | 10.5 | 4.6 |
+| One Number | 364 | 31 | 10.4 | 5.0 |
+| Three graphs and three numbers | 364 | 67 | 12.3 | 7.6 |
+| 24 widgets, no background | 364 | 172 | 17.4 | 17.2 |
+| 24 widgets, photo background | 364 | 172 | 22.5 | 24.1 |
+| 24 widgets, photo background, WebKit | 364 | 172 | 20.5 | 16.8 |
 
-The relay costs something too, so the page alone would be lower.
+With many widgets on one dashboard little is saved in Chromium: drawing them is what costs there. The messages an empty Home still gets are speed and course for the line under the boat's name.
+
+A [browser test](../test/e2e/cost.spec.ts) holds that Home is sent what the dashboard in view shows, each path asked for once, and nothing for a value it doesn't show.
+
+Every reading is still sent as it comes. The server can send at most one for a path every half second, which took an empty Home to 3.4 and the 24 widgets in WebKit to 12.1, but each of its two ways to do that can lose a reading. [The notes on the platform](research/03-platform-constraints.md) say how.
 
 ### Work repeated for every status
 
 The server tells every page each time a plugin or a connection says how it is doing, and a plugin that reports a count does that every second. Making the list of every plugin again for each one, the store's 800 packages included, took 100 to 120 ms of the main thread in one piece on this machine, on every page an admin has open, and cost 10 to 13. On a Windows laptop in Chrome someone measured 350 to 440 ms each and 66% of a core on Data.
 
-[`usePlugins`](../src/plugins/usePlugins.ts) makes the list once for everything on the page, and a status changes only the plugins that have one. Someone who isn't an admin has no list of plugins and pays nothing.
+[`usePlugins`](../src/plugins/usePlugins.ts) makes the list once for everything on the page, and a status changes only the plugins that have one. Someone who isn't an admin has no list of plugins and pays nothing. A [browser test](../test/e2e/cost.spec.ts) sends a plugin's status ten times and allows two of them to hold the page up for 50 ms or more.
 
 ### A photo blurred again and again
 
@@ -122,12 +129,13 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 
 In the order of what each would save:
 
-1. **Home asks for every value of the boat.** It should ask only for the paths its dashboard shows. Data goes on asking for everything, since it shows everything.
-2. **The stream goes on while the page is hidden.** Nothing stops when a tab goes to the background, apart from the alarm sounds. Drawing stops in a hidden tab, so the cost should be near that of a Home with no widgets, but that is reasoning: the browsers would not report a page as hidden on a machine with no screen, and it wasn't measured.
-3. **The photo is blurred by a filter** where a picture blurred once would do.
-4. **Fitted text is measured on every draw** where once for each text and width would do.
-5. **All of Home renders for one value** where only the tiles whose values changed need to.
-6. **The pages that list the store do some work for each status.** Add costs about 3 with statuses and 2 without, and the list of everything in the store about 7 and 2. Neither holds the page up.
+1. **The stream goes on while the page is hidden.** Nothing stops when a tab goes to the background, apart from the alarm sounds. Drawing stops in a hidden tab, so the cost should be near that of a Home with no widgets, but that is reasoning: the browsers would not report a page as hidden on a machine with no screen, and it wasn't measured.
+2. **The photo is blurred by a filter** where a picture blurred once would do.
+3. **Fitted text is measured on every draw** where once for each text and width would do.
+4. **All of Home renders for one value** where only the tiles whose values changed need to.
+5. **The pages that list the store do some work for each status.** Add costs about 3 with statuses and 2 without, and the list of everything in the store about 7 and 2. The whole list is now and then held up for 50 ms.
+6. **Paths of a dashboard looked at earlier keep coming** until Home is left, because the server can't end one subscription alone.
+7. **The iOS and Android apps ask for every value**, whatever the screen shows.
 
 ## What isn't known
 
@@ -135,6 +143,6 @@ Safari itself, Firefox, a phone, a tablet, a Raspberry Pi and a slow computer ha
 
 ## Keeping it down
 
-- **A test holds a count, never CPU.** A limit on CPU time would fail at random, given the factor of two between identical runs. A browser test feeds a page a fixed stream and holds what doesn't vary: layouts a second, whether anything is still moving, messages received against paths shown, React commits a second, and how many of ten statuses hold the page up for 50 ms or more.
+- **A test holds a count, never CPU.** A limit on CPU time would fail at random, given the factor of two between identical runs. [test/e2e/cost.spec.ts](../test/e2e/cost.spec.ts) feeds a page a fixed stream and holds what doesn't vary: layouts a second, whether anything is still moving, what is sent against the paths shown, React commits a second, and how many of ten statuses hold the page up for 50 ms or more.
 - **A change meant to make a page cheaper says what it measured.** Run `npm run perf` on the pages it touches before and after, one run after the other, and put both in the pull request with the count that moved.
 - **This document changes with the code.** A change that moves a figure in [What the pages cost](#what-the-pages-cost) measures it again. One that deals with something under [What costs more than it should](#what-costs-more-than-it-should) moves it up to [What costs, and what doesn't](#what-costs-and-what-doesnt), with the figures and the test that holds it. A cost found along the way is added to the list.
