@@ -1,12 +1,14 @@
 # One Settings for the server, plugins and preferences
 
-Research for [Settings](../../features/settings.md) and [where things live](../../structure.md). It reviews three ideas, and says what was decided and what comes first:
+How could plugins be reached from Settings, and where does a preference belong? It reviews three ideas, and says what was decided and what comes first:
 
 1. Plugin configuration moves into Settings, beside the server's own settings.
 2. A plugin can declare a setting as a user preference instead of a server setting. This UI's own preferences, such as Appearance, Units, Sound and the Home background, are declared the same way.
 3. The server describes its settings with the same schema that plugins use.
 
-Researched 2026-12-28. "This UI" is what was on `main` on 2026-12-29. The server is Signal K 2.38.2 unless another version is named. Everything said about code was read in the file that is linked or named. Nothing was run for this note.
+- **Examined:** the code that is linked or named, and other platforms' documentation, on 2026-12-28 and 2026-12-29. Nothing was run.
+- **Versions:** "this UI" is what was on `main` on 2026-12-29. The server is Signal K 2.38.2 unless another version is named.
+- **Informs:** [Settings](../../features/settings.md), [the spec for settings forms](../../specs/settings-forms.md) and [where things live](../../structure.md)
 
 ## Summary
 

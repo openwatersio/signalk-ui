@@ -314,3 +314,71 @@ test('takes what a plugin says each second without holding the page up', async (
   // Making the list of every plugin again for each one takes the page a tenth of a second or more on a fast computer.
   expect(long.length).toBeLessThanOrEqual(2)
 })
+
+test('asks an app for no frames while its dashboard is out of view, and keeps it running', async ({ page }) => {
+  // An app that draws all the time, as a chart does, and again when something arrives.
+  await page.route('**/@signalk/freeboard-sk/', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<p>Chart</p><script>
+        window.counts = { frames: 0, ticks: 0, asked: 0 }
+        const draw = () => { counts.frames++; requestAnimationFrame(draw) }
+        draw()
+        setInterval(() => { counts.ticks++; requestAnimationFrame(() => counts.asked++) }, 50)
+      </script>`
+    })
+  )
+  const saved = await admin.post(`${APP_DATA}/user/${HOME}/pages`, {
+    data: [
+      { name: 'Chart', items: [{ type: 'frame', id: 'chart', app: '@signalk/freeboard-sk' }] },
+      { id: 'there', name: 'There', items: [number('there', THERE)] }
+    ]
+  })
+  expect(saved.ok()).toBe(true)
+  await page.goto('./')
+  const app = page.locator('iframe[title="Freeboard-SK"]')
+  await expect(page.frameLocator('iframe[title="Freeboard-SK"]').getByText('Chart')).toBeVisible()
+  const look = () =>
+    app.evaluate((frame: HTMLIFrameElement) => {
+      const { counts, innerWidth, innerHeight } = frame.contentWindow as unknown as Window & {
+        counts: { frames: number; ticks: number; asked: number }
+      }
+      return { ...counts, size: [innerWidth, innerHeight] }
+    })
+  /** What it did in a second. */
+  const second = async () => {
+    const from = await look()
+    await page.waitForTimeout(1000)
+    const to = await look()
+    return { frames: to.frames - from.frames, ticks: to.ticks - from.ticks, asked: to.asked - from.asked }
+  }
+  const { size } = await look()
+  const shown = await second()
+  expect(shown.frames).toBeGreaterThan(5)
+  expect(shown.asked).toBeGreaterThan(5)
+
+  const places = page.getByRole('navigation', { name: 'Main' })
+  await places.getByRole('link', { name: 'There' }).click()
+  await expect(app).toBeHidden()
+  // On the iframe itself. On the box around it, Chrome goes on asking some apps, Binnacle and Skip among them.
+  await expect(app).toHaveCSS('content-visibility', 'hidden')
+  // Past a frame that was already on its way.
+  await page.waitForTimeout(200)
+  const away = await second()
+  expect(away.frames).toBe(0)
+  expect(away.asked).toBe(0)
+  expect(away.ticks).toBeGreaterThan(5)
+  expect((await look()).size).toEqual(size)
+
+  // It is the same page when it comes back, so it goes on counting. Its loop draws again, and so does what it asks for
+  // when something arrives.
+  const before = await look()
+  await places.getByRole('link', { name: 'Chart' }).click()
+  await expect(app).toBeVisible()
+  // Past what it asked for while it was away, which is all given at once.
+  await page.waitForTimeout(200)
+  const back = await second()
+  expect(back.frames).toBeGreaterThan(5)
+  expect(back.asked).toBeGreaterThan(5)
+  expect((await look()).ticks).toBeGreaterThan(before.ticks)
+})

@@ -1,6 +1,12 @@
 # Marine displays and onboard systems
 
-Research input for the Signal K UI. Facts are dated 2026-12-20 unless stated. "Source fact" means stated in a cited document. "Inference" means my reading of the evidence. Section 11 lists what could not be verified. Screenshots are credited in section 12. They are other companies' images, so they are not in this repository.
+How do Navico, Garmin, Raymarine, Furuno, Victron and OpenBridge lay out their screens, settings and alarms, and which of them can show a Signal K web UI?
+
+- **Examined:** makers' manuals and pages, source code, reviews and forums, on 2026-12-20 unless a fact carries its own date
+- **Versions:** named beside each fact, since they differ by maker and display
+- **Informs:** [the Home spec](../../specs/home.md)
+
+"Source fact" means stated in a cited document. "Inference" means my reading of the evidence. Section 11 lists what could not be verified. Screenshots are credited in section 12. They are other companies' images, so they are not in this repository.
 
 ## 1. Summary
 

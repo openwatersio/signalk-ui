@@ -1,15 +1,19 @@
 # Dashboard templates: research and proposal
 
-Researched on 2026-12-27, for signalk-ui. A template is a ready-made dashboard. The code and specs say "preset".
+What ready-made dashboards do marine displays ship, and what belongs on one for each situation? A template is a ready-made dashboard. The code and specs say "preset".
 
-**How to read the claims.** "Read" means it was read in a manual, in source, in the Signal K schema or on the boat. "Inferred" marks a judgment. Template names are placeholders: each is the plain word for the activity. "The boat" and "this boat" are [one cruising boat](#the-boat-that-was-read), read over its Signal K server.
+- **Examined:** makers' manuals and source, the Signal K schema, and [one cruising boat](#the-boat-that-was-read) over its Signal K server, on 2026-12-27. Where sun, moon and battery power come from was read by 2026-12-28.
+- **Versions:** signalk-server 2.37.0 on the boat, and this UI at `263e3b5d`. The commits of the branches with the Switch and the Graph weren't recorded.
+- **Informs:** [the widget spec's open decisions](../../specs/widgets.md#open-decisions)
+
+**How to read the claims.** "Read" means it was read in a manual, in source, in the Signal K schema or on the boat. "Inferred" marks a judgment. Template names are placeholders: each is the plain word for the activity. "The boat" and "this boat" are the one that was read.
 
 ## Summary
 
 - **15 templates**, one for each situation. A boat is offered only those it has data for.
 - **The makers agree on the shape.** One large instrument or number, three to nine smaller ones around it, and a separate page for each activity. Raymarine loads a different set of pages for sailing, cruising and fishing.
 - **One new instrument matters most:** a compass that carries heading, course, wind, target and current. Every maker whose sailing pages were read builds them around one.
-- **Four templates need no new kind of widget** once templates can place things: Docking, Tanks and a plainer Home, and a smaller Fishing when the Graph is merged.
+- **Four templates need no new kind of widget** once templates can place things: Docking, Tanks and a plainer Home, and a smaller Fishing, which uses the Graph.
 - **On this boat today** Home, Underway, Docking, Fishing, Power and Tanks have nearly all their data. Engines and Start line have none. Sailing, Racing and Weather each miss one thing that matters: true wind, polars, a barometer.
 
 ### Order to build
@@ -26,12 +30,11 @@ Inferred, from what each needs and how many boats have the data.
 
 ## What exists today
 
-Read on `origin/main` at `263e3b5d`, and on two branches.
+Read at `263e3b5d`, and on the branches that added the Switch and the Graph.
 
-- **Widgets on `main`:** Number, Level, Gauge, Battery, Tank, Engine, Solar charger, Charger, Alternator. An app is an icon or a pane.
-- **On `bkeepers/switch-widget`:** Switch.
-- **On `bkeepers/graph-widget`:** Graph, and the Switch. Neither branch is merged.
-- **Fields:** a widget on `main` can show `number`, `level` and `gauge`. The spec also names `graph`, `state`, `text`, `light`, `switch`, `slider`, `choice`, `button` and `drawing`.
+- **Widgets at `263e3b5d`:** Number, Level, Gauge, Battery, Tank, Engine, Solar charger, Charger, Alternator. An app is an icon or a pane.
+- **Widgets on the branches:** Switch and Graph.
+- **Fields:** a widget at `263e3b5d` can show `number`, `level` and `gauge`. The spec also names `graph`, `state`, `text`, `light`, `switch`, `slider`, `choice`, `button` and `drawing`.
 - **Grid:** 24 by 16, smallest widget three by three, a pane at least six by five. A phone has four columns and sizes from `1x1` to `2x2`. A dashboard with a pane fills a phone with it and puts the rest in a panel.
 
 | Template today | Has | There at first |

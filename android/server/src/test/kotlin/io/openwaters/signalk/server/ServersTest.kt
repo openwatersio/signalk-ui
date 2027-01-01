@@ -1157,6 +1157,34 @@ class ServersTest {
         assertEquals("km/h · m", session.units.value.samples["metric"])
     }
 
+    private suspend fun Session.seesSamples() = withTimeout(10.seconds) { units.first { it.samples == mapOf("metric" to "km/h · m") } }
+
+    @Test fun readsWhatThePresetsLookLikeWhenABoatThatLeftIsBack() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        val definitions = boat.instead.getValue("$unitsApi/definitions")
+        boat.instead["$unitsApi/definitions"] = { boat.json("Starting", 503) }
+        session.loadUnitSamples()
+        assertEquals(emptyMap<String, String>(), session.units.value.samples)
+        boat.instead["$unitsApi/definitions"] = definitions
+        boat.socket!!.close(1001, null)
+        session.seesSamples()
+    }
+
+    @Test fun readsWhatThePresetsLookLikeWhenAskedWhileTheBoatIsAway() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        session.stop()
+        session.loadUnitSamples()
+        assertEquals(emptyMap<String, String>(), session.units.value.samples)
+        session.start()
+        session.seesSamples()
+    }
+
     @Test fun readsTheUnitsNowAndThenWhileTheBoatSaysMuch() = runBlocking<Unit> {
         val boat = boat()
         boat.haveUnits()

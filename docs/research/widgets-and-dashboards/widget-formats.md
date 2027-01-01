@@ -1,8 +1,12 @@
 # Widgets: existing formats, other platforms and ways to make custom ones
 
-Research for the widget format in [widgets.md](../../specs/widgets.md). It covers how the Signal K dashboards define widgets, how other dashboard platforms and the phone operating systems do it, which open specifications exist, and how people could make their own widgets without an iframe or arbitrary JavaScript.
+How do other apps and platforms define a widget? It covers the Signal K dashboards, other dashboard platforms and the phone operating systems, which open specifications exist, and how people could make their own widgets without an iframe or arbitrary JavaScript.
 
-Researched 2026-12-22. Versions read: KIP 4.8.5 and its 5.0.0-alpha.1 branches, Skip 1.6.1 (main), Freeboard-SK 3.6.0, signalk-server 2.38.0. Everything about those four was read in source or on GitHub; none was run. The other platforms were read in their official documentation and source, linked inline. Statements marked **Inference** are judgments. [Section 7](#7-not-verified) lists what could not be checked.
+- **Examined:** source code, GitHub and official documentation, linked inline, on 2026-12-22. What it says about Home Assistant, KIP's options and who hosts Plotter Extensions was checked again on 2026-12-26. None of the Signal K apps was run.
+- **Versions:** KIP 4.8.5 and its 5.0.0-alpha.1 branches, Skip 1.6.1 (main), Freeboard-SK 3.6.0 and signalk-server 2.38.0
+- **Informs:** [the widget spec](../../specs/widgets.md)
+
+Statements marked **Inference** are judgments. [Section 7](#7-not-verified) lists what could not be checked.
 
 The apps themselves, their audiences and the wider extension mechanisms are in [Signal K UI ecosystem](../signal-k/signalk-ui-ecosystem.md). Home Assistant as a product is in [Comparable platforms](../comparable-products/comparable-platforms.md). This document is only about widgets.
 

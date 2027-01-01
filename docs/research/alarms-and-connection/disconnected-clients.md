@@ -1,10 +1,14 @@
 # Disconnected clients: what happens when Signal K can't be reached
 
-Research for one strategy that the web UI and the iPhone and Android apps can share when they lose Signal K, or open without it. It asks what the server does about connections, what the standard admin UI, other apps and plugins do, what comparable products do, and what our three clients do today. It covers two cases: a connection that drops while someone is using it, and opening the app when the boat's server can't be reached. [Sections 8 to 12](#8-telling-the-reasons-apart) are a proposal for a decision, and nothing in them is built.
+What happens when Signal K can't be reached, here and in other apps? It asks what the server does about connections, what the standard admin UI, other apps and plugins do, what comparable products do, and what our three clients do. It covers two cases: a connection that drops while someone is using it, and opening the app when the boat's server can't be reached.
 
-Two issues already hold parts of this. [Issue 203](https://github.com/openwatersio/signalk-ui/issues/203) asks the apps to say why a boat can't be reached, and [issue 202](https://github.com/openwatersio/signalk-ui/issues/202) asks for a secure way to reach it from ashore. This note is about the rules both of them fit into: which states there are, what stays on screen, and what a remote route has to look like to the rest of the app.
+- **Examined:** source code, package files and official documentation, linked inline, on 2026-12-27. What our phone apps do on a drop was read again on 2026-12-30. Nothing was run.
+- **Versions:** Signal K server 2.38.2, and this repository at `d5750c4b`, with the rows that say so at 0.3.1. Otherwise the commit or version in a link. A link to a documentation page is what its publisher said on 2026-12-27.
+- **Informs:** [the widget spec](../../specs/widgets.md#open-decisions), [issue 203](https://github.com/openwatersio/signalk-ui/issues/203), on saying why a boat can't be reached, and [issue 202](https://github.com/openwatersio/signalk-ui/issues/202), on a secure way to reach it from ashore
 
-Researched 2026-12-27, from source code, package files and official documentation, linked inline. Nothing was run. A link with a commit or a version in it is the code that was read. A link to a documentation page is what its publisher says, as it stood that day. For apps with no public source, only the documentation was read. Signal K server is 2.38.2, the release of that day, and this repository is at `d5750c4b`. A sentence marked **Inference** is a judgment of this note's. [Section 13](#13-not-verified) lists what could not be checked, and [section 14](#14-how-this-was-searched) says how packages were found.
+[Sections 8 to 12](#8-telling-the-reasons-apart) are a proposal for a decision: the rules both issues fit into, which are the states there are, what stays on screen, and what a remote route has to look like to the rest of the app. None of it was built on 2026-12-27.
+
+For apps with no public source, only the documentation was read. A sentence marked **Inference** is a judgment of this note's. [Section 13](#13-not-verified) lists what could not be checked, and [section 14](#14-how-this-was-searched) says how packages were found.
 
 [Notifications](notifications.md) covers alarms in more depth, and [Platform constraints](../signal-k/platform-constraints.md) covers what a page served over plain HTTP can't do.
 
@@ -359,32 +363,32 @@ Phase 1 comes first because an old depth that looks live is the one problem here
 8. **What the cloud service is.** A relay that can't read, as proposed, or a copy, or both? And is it the same service as the relay for alerts?
 9. **Turning on the server's own check for old values.** Suggest it to admins now, or wait until Signal K turns it on?
 
-### Already on the board
+### Known gaps
 
-The [project board](https://github.com/orgs/openwatersio/projects/7) has these as known gaps. They were checked against `d5750c4b` by reading the code and docs, except where the table says otherwise.
+These come from the [project board](https://github.com/orgs/openwatersio/projects/7). They were checked against `d5750c4b` by reading the code and docs, except where the table says otherwise.
 
-| On the board | Today | Covered by |
+| Gap | A gap at `d5750c4b`? | Covered by |
 | --- | --- | --- |
-| The switch widget still writes while the live connection is down | Still so, on the web. In the phone apps a switch can be touched, and nothing is sent | Phase 1: switches are off unless live |
-| With Signal K out of reach, neither silencing nor acknowledging works | Still so, and can't work, since both are for everyone | Phase 1: Stop on this device |
-| If Signal K goes away during an alarm, the device keeps sounding | Still so, on purpose | Phase 1, decision 4 |
-| While live data is off, "Can't reach Signal K" stays up even though settings and plugins work | Still so | A state of its own |
-| A proxy's page in place of the sign-in check shows "Can't reach Signal K" | Still so | Phase 2: the web's three causes |
-| A reading the server dropped stays in Data until Data is read again | Still so while connected | In part: its age shows |
+| The switch widget still writes while the live connection is down | On the web. In the phone apps a switch can be touched, and nothing is sent | Phase 1: switches are off unless live |
+| With Signal K out of reach, neither silencing nor acknowledging works | Yes, and they can't work, since both are for everyone | Phase 1: Stop on this device |
+| If Signal K goes away during an alarm, the device keeps sounding | Yes, on purpose | Phase 1, decision 4 |
+| While live data is off, "Can't reach Signal K" stays up even though settings and plugins work | Yes | A state of its own |
+| A proxy's page in place of the sign-in check shows "Can't reach Signal K" | Yes | Phase 2: the web's three causes |
+| A reading the server dropped stays in Data until Data is read again | Yes, while connected | In part: its age shows |
 | A reading the boat stopped sending keeps its place in a widget | Not checked | In part: a value past its limit can give up its place |
-| If data can't be read again after returning to Data, old values stay and Pause stays off without saying why | Still so | Phase 1: they are marked old, which is why Pause is off |
-| While an access request waits, Notifications doesn't also say the boat can't be reached | Still so on the page. The bar says it | Phase 1: Notifications says so whenever alarms can't be heard |
-| A screen that needs sign-in shows no alarms once signed out, and doesn't say so | Still so | Phase 1: the Needs you state says so |
-| iOS drops the connection about half a minute after the app leaves the screen | Still so | Not solved here. Alerts aboard in the plan |
-| Alarms someone closed come back when the app restarts or reconnects | After a restart of the app, still so. After a reconnect they stay closed unless their time changed | Not covered |
-| After a dropped connection or a clock change, an alarm can get louder late or early | Narrower now. The [spec](../../specs/notifications.md#limits) lists the cases left | Not covered |
+| If data can't be read again after returning to Data, old values stay and Pause stays off without saying why | Yes | Phase 1: they are marked old, which is why Pause is off |
+| While an access request waits, Notifications doesn't also say the boat can't be reached | Yes, on the page. The bar says it | Phase 1: Notifications says so whenever alarms can't be heard |
+| A screen that needs sign-in shows no alarms once signed out, and doesn't say so | Yes | Phase 1: the Needs you state says so |
+| iOS drops the connection about half a minute after the app leaves the screen | Yes | Not solved here. Alerts aboard in the plan |
+| Alarms someone closed come back when the app restarts or reconnects | After a restart of the app, yes. After a reconnect they stay closed unless their time changed | Not covered |
+| After a dropped connection or a clock change, an alarm can get louder late or early | In fewer cases. The [spec](../../specs/notifications.md#limits) lists them | Not covered |
 | An unreachable demo keeps saying so in the list until opened again | On the iPhone only | Not covered |
-| "Signal K is back" still pops up after a restart | The words are gone from the web UI and both apps | Can be closed |
-| Two addresses for one boat keep separate sound settings, so it can sound twice | Still so, on the web | Not covered. A remote address on the web makes it more common |
+| "Signal K is back" still pops up after a restart | No. The words are in neither the web UI nor the apps | Nothing to do |
+| Two addresses for one boat keep separate sound settings, so it can sound twice | Yes, on the web | Not covered. A remote address on the web makes it more common |
 | Alerts away from the boat, and Notifications while the web UI is closed | Not built | Phase 5 |
 | Fold the community's discussion of held writes into our proposal | Open | Fits rule 5: a lost connection can't send the release, so [the equipment has to stop by itself](../../specs/widgets.md#what-a-button-does) |
 
-### Not on the board yet
+### What else the proposal needs
 
 1. The web notices a silent connection, by asking over the live connection.
 2. Values on Home and in Data fade and show their age when the boat is lost, on all three.
