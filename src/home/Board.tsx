@@ -31,7 +31,6 @@ import {
   step,
   stretch,
   stretched,
-  UPRIGHT,
   type Grid,
   type Edges,
   type Place,
@@ -89,8 +88,8 @@ interface BoardProps {
   children: ReactNode
 }
 
-/** What a row needs to be read, in rem, with a screenful of them still fitting a small tablet. */
-const leastOn = (grid: Grid) => (grid.id === UPRIGHT.id ? 5.25 : 6)
+/** What a row needs to be read, in rem, with a screenful of them still fitting a small tablet held either way. */
+const LEAST_ROW = 6
 
 /**
  * The grid of a dashboard, where each thing has a place. It is the same element with and without `arranging`, since an
@@ -154,7 +153,7 @@ export function Board({ arranging, box: given, least, className, children }: Boa
         <div
           ref={box}
           data-board={arranging && ''}
-          style={grid && { minHeight: `${rows * (least ?? leastOn(grid))}rem` }}
+          style={grid && { minHeight: `${rows * (least ?? LEAST_ROW)}rem` }}
           className={cn('relative', className)}
         >
           {doing && (

@@ -63,7 +63,9 @@ test('one an older version saved fills the screen as it did', async ({ page }) =
     box(widgets(page).nth(0)),
     box(widgets(page).nth(1))
   ])
-  expect(pane.width / all.width).toBeCloseTo(5 / 8, 1)
+  // Five columns of eight, less the space around it.
+  expect(pane.width / all.width).toBeGreaterThan(0.6)
+  expect(pane.width / all.width).toBeLessThan(0.63)
   expect(one.x + one.width).toBeGreaterThan(all.x + all.width - 12)
   expect(two.y).toBeGreaterThan(one.y + one.height)
 })
