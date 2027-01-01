@@ -61,32 +61,88 @@ export function useFitting(wordings: readonly string[], keepsEnd = false) {
   return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', cut }
 }
 
-/** How long a number keeps the size of a longer one it has just been, in milliseconds. */
-export const HOLD = 30_000
+/** How long a number keeps the room of a longer one it has just been, in milliseconds. */
+export const HOLD = 60_000
 
 /**
- * The room to size a number for: its own, or that of a longer one it has been within the hold. A value that hovers
- * where it gains a digit then stays one size. `of` says what the number is of, and another one starts afresh.
+ * The most each of several numbers has been within the hold, such as how wide a value was. A value that hovers where
+ * it gains a digit then stays where it is. One that is more than `spare` above what it is now is passed over. `of`
+ * says what the numbers are of, and others start afresh.
  */
-export function useHeld(width: number, of: string) {
-  const [held, setHeld] = useState({ width, of })
-  // Room for a longer number is given at once, since it has to fit.
-  if (held.of !== of || width > held.width) setHeld({ width, of })
-  const room = held.of === of ? Math.max(width, held.width) : width
-  const latest = useRef(width)
-  /** The longest it has been since the hold began. */
-  const longest = useRef(width)
+export function useLately(now: readonly number[], of: string, spare = Infinity): number[] {
+  const afresh = () => ({ of, each: now.map((value) => [value]) })
+  const [seen, setSeen] = useState(afresh)
+  const isSame = seen.of === of && seen.each.length === now.length
+  const isNew = !isSame || now.some((value, index) => !seen.each[index]!.includes(value))
+  // More room is given at once, since a number has to fit.
+  const current = !isNew
+    ? seen
+    : isSame
+      ? {
+          of,
+          each: seen.each.map((values, index) => (values.includes(now[index]!) ? values : [...values, now[index]!]))
+        }
+      : afresh()
+  if (isNew) setSeen(current)
+
+  // One for each amount it no longer is, counted from when it last was.
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   useEffect(() => {
-    latest.current = width
-    longest.current = Math.max(longest.current, width)
+    current.each.forEach((values, index) => {
+      for (const value of values) {
+        const key = [of, index, value].join('\n')
+        const timer = timers.current.get(key)
+        if (value === now[index]) {
+          clearTimeout(timer)
+          timers.current.delete(key)
+        } else if (!timer)
+          timers.current.set(
+            key,
+            setTimeout(() => {
+              timers.current.delete(key)
+              setSeen((last) =>
+                last.of === of
+                  ? {
+                      of,
+                      each: last.each.map((all, at) => (at === index ? all.filter((other) => other !== value) : all))
+                    }
+                  : last
+              )
+            }, HOLD)
+          )
+      }
+    })
   })
-  const isShorter = width < room
   useEffect(() => {
-    if (!isShorter) return
-    longest.current = latest.current
-    // Counted from when it last was that long. A length in between that it has had since is held in its turn.
-    const timer = setTimeout(() => setHeld({ width: longest.current, of }), HOLD)
-    return () => clearTimeout(timer)
-  }, [isShorter, room, of])
-  return room
+    const all = timers.current
+    return () => {
+      for (const timer of all.values()) clearTimeout(timer)
+      all.clear()
+    }
+  }, [])
+  return now.map((value, index) => Math.max(...current.each[index]!.filter((each) => each <= value + spare)))
+}
+
+/**
+ * How large an element is inside, and again whenever that changes. Until it has been measured, or where nothing is
+ * laid out, it is `usual`.
+ */
+export function useBox(usual: { width: number; height: number }) {
+  const [element, ref] = useState<HTMLElement | null>(null)
+  const [box, setBox] = useState<{ width: number; height: number }>()
+  useLayoutEffect(() => {
+    if (!element) return
+    const keep = (width: number, height: number) => {
+      if (width > 0 && height > 0)
+        setBox((last) => (last?.width === width && last.height === height ? last : { width, height }))
+    }
+    keep(element.clientWidth, element.clientHeight)
+    if (typeof ResizeObserver === 'undefined') return
+    const watching = new ResizeObserver(([entry]) => {
+      if (entry) keep(entry.contentRect.width, entry.contentRect.height)
+    })
+    watching.observe(element)
+    return () => watching.disconnect()
+  }, [element])
+  return { ref, box: box ?? usual }
 }
