@@ -645,7 +645,16 @@ final class AppTests: XCTestCase {
         // It goes to a file, and the file comes back over it after a question.
         labeled(named).tap()
         reach(app.buttons["Export"]).tap()
-        finishSaving()
+        // The system's screen for where a file goes has its own button, apart from the sheet's "Save" under it.
+        let keep = see(app.buttons["DOCPicker.actionButton"])
+        picture("5 Exporting", after: 1)
+        // It ignores a touch while it is still arriving.
+        for _ in 0..<5 where keep.exists {
+            keep.tap()
+            if keep.waitForNonExistence(timeout: 5 * patience) { break }
+        }
+        XCTAssertFalse(keep.exists, "Still saving")
+        XCTAssertFalse(says("Couldn’t save the file").exists)
         app.navigationBars.buttons["Cancel"].tap()
         // The boat's copy changes, so the file coming back shows.
         var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
@@ -663,7 +672,7 @@ final class AppTests: XCTestCase {
         see(app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", id)).firstMatch).tap()
         see(says("Replace \(named)?"))
         see(says("Anyone who uses it will see the units from the file."))
-        picture("5 Replacing with a file", after: 1)
+        picture("6 Replacing with a file", after: 1)
         app.buttons["Replace"].tap()
         XCTAssertTrue(says("Replace \(named)?").waitForNonExistence(timeout: 15 * patience), "The question is still up")
         var imported = try await speed()
@@ -680,7 +689,7 @@ final class AppTests: XCTestCase {
         reach(app.buttons["Delete preset"]).tap()
         see(says("Delete \(named)?"))
         see(says("Anyone who chose it goes back to the default."))
-        picture("6 Deleting", after: 1)
+        picture("7 Deleting", after: 1)
         app.buttons["Delete"].tap()
         XCTAssertTrue(labeled(named).waitForNonExistence(timeout: 15 * patience), "It is still listed")
         let after = try? await admin("GET", "\(presets)/\(id)")
@@ -1830,11 +1839,6 @@ final class AppTests: XCTestCase {
         let save = see(app.cells.matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch)
         picture("1 Saving \(name)", after: 1)
         save.tap()
-        finishSaving()
-    }
-
-    /// In the system's screen for where a file goes, which opens on a folder.
-    @MainActor private func finishSaving() {
         let done = see(app.navigationBars.buttons["Save"])
         let cancel = see(app.buttons["DOCPicker.dismissButton"])
         // It ignores a touch while it is still arriving.
