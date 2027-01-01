@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,10 +11,12 @@ const SETS = ['never set up', 'empty', 'filled in', 'from an older version']
 const schema = { type: 'object', properties: { interval: { type: 'number' } } }
 
 /** One plugin as the steps before the report leave it: its status, its schema, its cases and the form's results. */
-const plugin = (name, { status = 'read', why, results = {}, hasCases = true } = {}) => ({
+const plugin = (name, { status = 'read', why, results = {}, hasCases = true, accepted = SETS } = {}) => ({
   name,
   entry: { name, version: '1.0.0', status, ...(why ? { why } : {}) },
   hasCases,
+  // The sets of made-up settings that the plugin's own schema accepts.
+  stored: SETS.map((set) => ({ name: set, valid: accepted.includes(set) })),
   results: SETS.map((stored) => ({ package: name, stored, saved: {}, ...results[stored] }))
 })
 
@@ -32,22 +34,27 @@ function report(plugins, ...flags) {
     'results.json',
     plugins.flatMap(({ entry, results }) => (entry.status === 'read' ? results : []))
   )
-  for (const { name, entry, hasCases } of plugins) {
+  for (const { name, entry, hasCases, stored } of plugins) {
     if (entry.status !== 'read') continue
     write(`schemas/${name}.json`, { package: name, version: entry.version, schema })
-    if (hasCases) write(`cases/${name}.json`, { package: name, schema, stored: [] })
+    if (hasCases) write(`cases/${name}.json`, { package: name, schema, stored })
   }
-  const { status, stdout } = spawnSync(process.execPath, [script, work, ...flags], { encoding: 'utf8' })
-  return { status, stdout }
+  try {
+    const { status, stdout } = spawnSync(process.execPath, [script, work, ...flags], { encoding: 'utf8' })
+    return { status, stdout }
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 }
 
 const fine = plugin('fine-plugin')
-const inPart = plugin('part-plugin', {
-  results: { 'from an older version': { saved: undefined, refused: ['root_name-error: Required'] } }
-})
+const older = 'from an older version'
+const refusal = { [older]: { saved: undefined, refused: ['root_name-error: Required'] } }
+// Its older settings lack what the schema requires, so the schema rejects them as the form does.
+const inPart = plugin('part-plugin', { results: refusal, accepted: SETS.filter((set) => set !== older) })
 const wrong = plugin('wrong-plugin', { results: { 'filled in': { removed: ['.interval'] } } })
 
-it('succeeds with --fail when every plugin is fine, checked in part or has no settings', () => {
+it('succeeds with --fail when every plugin is fine or checked in part', () => {
   const { status, stdout } = report([fine, inPart], '--fail')
   expect(status).toBe(0)
   expect(stdout).toContain('1 checked in part, 1 fine.')
@@ -60,6 +67,11 @@ it.each([
     'not checked',
     plugin('unmade-plugin', { hasCases: false }),
     'unmade-plugin 1.0.0 is not checked: no stored settings'
+  ],
+  [
+    'wrong, by refusing settings its schema accepts',
+    plugin('strict-plugin', { results: refusal }),
+    'strict-plugin 1.0.0 is wrong: from an older version: refuses settings the schema accepts: root_name-error: Required'
   ],
   [
     'not loaded',
@@ -82,4 +94,9 @@ it('only reports without --fail, whatever it finds', () => {
   const { status, stdout } = report([fine, wrong])
   expect(status).toBe(0)
   expect(stdout).toContain('wrong-plugin 1.0.0 is wrong')
+})
+
+it('fails with --fail when there is no plugin to report on', () => {
+  expect(report([], '--fail').status).toBe(1)
+  expect(report([]).status).toBe(0)
 })

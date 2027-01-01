@@ -75,6 +75,17 @@ function row(entry) {
   // A set the form refuses is never saved, so what saving would do to it goes unseen. The made-up settings can be ones
   // the schema rejects, so a refusal alone is no fault, and it is said.
   const refused = cases.filter((result) => result.refused)
+  // Made-up settings that the plugin's own schema accepts are ones the form has to take.
+  const accepted = made.stored.filter((set) => set.valid).map((set) => set.name)
+  const unexplained = refused.filter((result) => !NEW.includes(result.stored) && accepted.includes(result.stored))
+  if (unexplained.length)
+    return {
+      ...entry,
+      result: 'wrong',
+      notes: unexplained.map(
+        (result) => `${result.stored}: refuses settings the schema accepts: ${result.refused.join('; ')}`
+      )
+    }
   const said = refused.map((result) => `${result.stored} not saved: ${result.refused.join('; ')}`)
   const isWhole = !refused.some((result) => result.stored === 'filled in' || result.stored === 'from an older version')
   return { ...entry, result: isWhole ? 'fine' : 'checked in part', notes: said }
@@ -83,8 +94,11 @@ function row(entry) {
 const rows = status.map(row)
 fs.writeFileSync(path.join(work, 'report.json'), JSON.stringify(rows, null, 1))
 
-/** Results that someone has to look at. A plugin checked in part had its made-up settings refused, which is no fault. */
-const FAULTS = ['wrong', 'not checked', 'not loaded', 'not installed']
+/**
+ * Results nobody has to look at. Anything else is a fault, so a result this list has never heard of is one too. A plugin
+ * checked in part had made-up settings refused that its own schema rejects as well.
+ */
+const PASSES = ['fine', 'checked in part', 'no settings']
 const kinds = ['wrong', 'not checked', 'checked in part', 'not loaded', 'not installed', 'fine', 'no settings']
 const count = (result) => rows.filter((entry) => entry.result === result).length
 const cell = (text) => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ').slice(0, 600)
@@ -95,7 +109,7 @@ console.log(
     .map((kind) => `${count(kind)} ${kind}`)
     .join(', ')}.\n`
 )
-const faulty = rows.filter((entry) => FAULTS.includes(entry.result))
+const faulty = rows.filter((entry) => !PASSES.includes(entry.result))
 if (faulty.length) {
   // First on the page, since it is what whoever chases a failed run reads.
   console.log('### Needs a look\n')
@@ -111,5 +125,10 @@ for (const entry of rows.toSorted((a, b) => kinds.indexOf(a.result) - kinds.inde
 
 if (failsOnFaults && faulty.length) {
   console.error(`${faulty.length} of ${rows.length} plugins need a look.`)
+  process.exitCode = 1
+}
+// A report of nothing checked nothing.
+if (failsOnFaults && !rows.length) {
+  console.error('No plugin was reported on.')
   process.exitCode = 1
 }

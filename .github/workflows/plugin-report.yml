@@ -18,7 +18,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: plugin-report-${{ github.ref }}
+  # The weekly run has a group of its own, so a run started by hand on main can't cancel it.
+  group: plugin-report-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
