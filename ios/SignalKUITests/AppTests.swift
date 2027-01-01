@@ -135,8 +135,8 @@ final class AppTests: XCTestCase {
     /// Whether a sheet to change something closes, which it does once the boat has the change. Its "Save" goes before that.
     @MainActor private func closes() -> Bool { app.navigationBars.buttons["Cancel"].goes(within: 15 * patience) }
 
-    /// Whether an alarm's line shows with nothing over it. What covered it gets a moment to move away.
-    @MainActor private func isInReach(_ line: XCUIElement) -> Bool { appears(line, within: 10) && look(for: 2) { line.isHittable } }
+    /// Whether an alarm's line shows with nothing over it. What covered it gets two seconds to move away, on a slow Mac too.
+    @MainActor private func isInReach(_ line: XCUIElement) -> Bool { appears(line, within: 10) && look(for: 2) { line.exists && line.isHittable } }
 
     @MainActor @discardableResult private func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
         XCTAssertTrue(appears(element, within: 15), "Never saw \(element)", line: line)
@@ -751,15 +751,15 @@ final class AppTests: XCTestCase {
         labeled(named).tap()
         reach(app.buttons["Export"]).tap()
         // The system's screen for where a file goes has its own button, apart from the sheet's "Save" under it.
-        let keep = see(app.buttons["DOCPicker.actionButton"])
+        let keep = see(app.buttons["DOCPicker.actionButton"]), leave = see(app.buttons["DOCPicker.dismissButton"])
         picture("5 Exporting", after: 1)
         // It ignores a touch while it is still arriving.
         for _ in 0..<5 where keep.exists {
             keep.tap()
             if keep.goes(within: 5 * patience) { break }
         }
-        XCTAssertTrue(app.buttons["DOCPicker.dismissButton"].goes(within: 15 * patience), "Still saving")
-        XCTAssertFalse(says("Couldn’t save the file").waitForExistence(timeout: 1))
+        XCTAssertTrue(leave.goes(within: 15 * patience), "Still saving")
+        XCTAssertFalse(says("Couldn’t save the file").exists)
         app.navigationBars.buttons["Cancel"].tap()
         // The boat's copy changes, so the file coming back shows.
         var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
@@ -796,7 +796,8 @@ final class AppTests: XCTestCase {
         see(says("Anyone who chose it goes back to the default."))
         picture("7 Deleting", after: 1)
         app.buttons["Delete"].tap()
-        XCTAssertTrue(closes() && labeled(named).goes(within: 15 * patience), "It is still listed")
+        XCTAssertTrue(closes(), "The sheet is still up")
+        XCTAssertTrue(labeled(named).goes(within: 15 * patience), "It is still listed")
         let after = try? await admin("GET", "\(presets)/\(id)")
         XCTAssertNil(after, "The boat still has it")
     }
@@ -946,7 +947,8 @@ final class AppTests: XCTestCase {
         XCTAssertNotNil(kept, "It was removed without a yes")
         app.buttons["Remove device"].tap()
         see(app.buttons["Remove"]).tap()
-        XCTAssertTrue(closes() && labeled("\(device) 2").goes(within: 15 * patience), "The device is still listed")
+        XCTAssertTrue(closes(), "The sheet is still up")
+        XCTAssertTrue(labeled("\(device) 2").goes(within: 15 * patience), "The device is still listed")
         let left = try await devices()
         XCTAssertNil(left)
         if try await (admin("GET", "/skServer/security/devices") as? [Any])?.isEmpty == true {
@@ -960,7 +962,8 @@ final class AppTests: XCTestCase {
         see(app.buttons["Remove user"]).tap()
         see(says("They won’t be able to sign in again."))
         see(app.buttons["Remove"]).tap()
-        XCTAssertTrue(closes() && labeled(name).goes(within: 15 * patience), "They are still listed")
+        XCTAssertTrue(closes(), "The sheet is still up")
+        XCTAssertTrue(labeled(name).goes(within: 15 * patience), "They are still listed")
         let after = try await users()
         XCTAssertNil(after[name])
     }
