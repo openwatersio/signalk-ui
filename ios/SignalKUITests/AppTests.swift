@@ -333,9 +333,11 @@ final class AppTests: XCTestCase {
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
             try await raise("mob", "emergency", "")
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && folder.exists, "The question covers the alarm")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience), "The question covers the alarm")
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
+            // The web UI covers its own page during an emergency.
+            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
