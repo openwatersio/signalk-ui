@@ -51,7 +51,6 @@ struct SchemaFormRows: View {
                         TextField(field.title, text: text, prompt: Text(""))
                     }
                 }
-                .multilineTextAlignment(.trailing)
                 // An empty prompt would leave the field without a name.
                 .accessibilityLabel(field.title)
                 .textInputAutocapitalization(.never)
@@ -92,11 +91,13 @@ private struct EntryRow<Entry: View, Under: View>: View {
     @ViewBuilder let entry: Entry
     @ViewBuilder let under: Under
     @FocusState private var isTyping: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             LabeledContent {
-                entry.focused($isTyping)
+                // At the largest text sizes the system puts the field under its name, where it starts at the leading end.
+                entry.multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing).focused($isTyping)
             } label: {
                 // The field says the name to a screen reader.
                 Text(title).accessibilityHidden(true)
@@ -118,7 +119,6 @@ private struct NumberField: View {
 
     var body: some View {
         TextField(title, text: $text, prompt: Text(""))
-            .multilineTextAlignment(.trailing)
             // The pads for numbers have no minus.
             .keyboardType(canBeNegative ? .numbersAndPunctuation : isWhole ? .numberPad : .decimalPad)
             .accessibilityLabel(title)
