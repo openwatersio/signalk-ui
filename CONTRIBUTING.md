@@ -227,6 +227,7 @@ What to look for in this project, besides what any review covers:
 - **The way back from a web app's page.** Where a phone app loads a web app's page again, follow it from a page someone reached later, and from an address with a part after #, as well as from the first page. Try it after a form that failed, one still on its way and one that was answered.
 - **Where else a schema says it.** Where code reads one keyword of a plugin's schema, such as `required`, `type` or `default`, check the other places JSON Schema lets the same thing be said: inside `allOf`, `anyOf`, `oneOf` and `if`/`then`/`else`, and by `const` or `enum` in place of `type`.
 - **A case that can't occur.** Before reporting an unusual path, ID or name, check that the specification and the server allow it, as [Fixes](#fixes) says. Report code written for one that they don't.
+- **What is refused.** Where code decides whose requests go through, such as the preview passing a request on to Signal K, look for a test of the request that must be refused as well as of the one let through.
 
 ## Releases
 
