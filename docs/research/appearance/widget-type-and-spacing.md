@@ -11,7 +11,7 @@ How should a widget set its numbers and words, so that they are balanced and hol
 ## Summary
 
 - **A widget is judged while its numbers change.** In a battery recording the current changed width 6.5 times a minute and sign 4.8 times. Volts, coolant and oil pressure never changed width.
-- **Left and centered numbers slide each time the width changes.** Over 5.4 minutes a battery's numbers slid 74 times with either one, and none with their digits ending at a fixed line. With room kept for a minute for the longest a number has been, a centered number slid 6 times.
+- **Left and centered numbers slide each time the width changes.** Over 5.4 minutes a battery's numbers slid 74 times with either one, and none with their digits ending at a fixed line. With room kept for a minute for the longest a number has been, they slid 6 times.
 - **The problems at rest have two causes.** Each part of a widget is centered in a share of the tile, and each number is as large as its own share allows. Nothing sizes or places one part by another.
 - **Instruments give the lead about twice the height of the rest:** mostly 1.6 to 2.2 times, where one number clearly leads. Labels sit 0.1 to 0.4 of a digit's height from their number.
 - **No layout that fills a tile with the largest numbers that fit stays consistent.** [What follows](#what-follows) has the rules that do.
@@ -174,10 +174,10 @@ Roboto Flex's digits are 0.711 of the font size high. At a line height of 1 ther
 
 Sizing each number to fill the room it has is what makes the layouts differ. A longer value, a word or a bar changes the room, so two widgets in the same tile end up with other sizes, and with their readings arranged another way. These rules come from drawing all the built-in widgets at every size a tile has, and comparing them side by side:
 
-- **The tile decides, and not the widget.** One size for the main number, one place for the other readings and one number of them follow from a tile's width and height. Two widgets in tiles of one shape then match.
+- **The tile decides, and not the widget.** One size for the main number, one place for the other readings and how many of them there are follow from a tile's width and height. Two widgets in tiles of one shape then match.
 - **Everything else is a share of the main number.** The others are about a third of its size, and labels and units a quarter. With two in a wide tile, a third lets their two lines fill the main number's height.
-- **Digits end on one line and units start on one,** in a place that holds still. The minus sign hangs outside.
-- **The others are one column everywhere.** A row of them fits only at a smaller size, and a tile of three and one of four then differ.
+- **Stacked, the other readings are a row, and in a wide tile they are a stack.** One rule for every widget matters more than which of the two it is. Mixing them by widget is what looks wrong beside each other.
+- **Digits end on one line and units start on one** in a stack. In a row each reading keeps its own center, so one that gains a digit moves no other.
 - **A label is there when the unit doesn't say what a value is,** and then on every reading of the widget.
 
 The [widget spec](../../specs/widgets.md#layout-belongs-to-the-host) has the layouts and the sizes.
