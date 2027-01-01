@@ -194,9 +194,4 @@ extension Session {
         unitPresetChanges.defaultChanged()
     }
 }
-
-private extension String {
-    /// Itself as one part of an address, whatever it holds.
-    var asPathPart: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? self }
-}
 #endif

@@ -552,6 +552,90 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    @Test func managesConnectionsAsTheyAreByNow() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        await session.loadConnections()
+        #expect(session.connections.list.value == nil)
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let admin = try await admin()
+        // Nothing sends to it.
+        let id = "test \(UUID().uuidString.prefix(6))", path = "/skServer/providers"
+        let made = try JSON.parse(#"{"id":"\#(id)","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"udp","port":"41999","kept":[1.5,{"a":null}]}}"#)
+        _ = try await admin.json(path, method: "POST", body: made)
+        func there() async throws -> JSON? { try await admin.json(path).array?.first { $0["id"]?.string == id } }
+        let before = try #require(try await there())
+        await session.loadConnections()
+        func shown() -> BoatConnection? { session.connections.list.value?.first { $0.id == id } }
+        #expect(shown()?.isEnabled == true)
+
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears that nothing comes in") { shown().map(session.health)?.isProblem == true }
+        keeping.cancel()
+        await keeping.value
+        #expect(session.connections.rates.isEmpty, "Nobody was there to hear another number")
+
+        // Someone else changes its port, which enabling and disabling it leaves alone.
+        var changed = try #require(before.object), options = try #require(before["options"]?.object)
+        options["port"] = "41998"
+        (changed["options"], changed["originalId"]) = (.object(options), .string(id))
+        _ = try await admin.json("\(path)/\(id.asPathPart)", method: "PUT", body: .object(changed))
+        try await session.setEnabled(false, connection: id)
+        #expect(shown()?.isEnabled == false)
+        let after = try await there()
+        #expect(after?["enabled"] == false)
+        #expect(after?["options"] == .object(options))
+        try await session.setEnabled(true, connection: id)
+        #expect(try await there()?["enabled"] == true)
+
+        try await session.name(" Mast ", source: "\(id).GP")
+        #expect(session.connections.sources.title(of: "\(id).GP") == "Mast")
+        #expect(try await admin.json("/skServer/sourceAliases")["\(id).GP"] == "Mast")
+        try await session.name("", source: "\(id).GP")
+        #expect(session.connections.sources.title(of: "\(id).GP") == "GPS")
+        #expect(try await admin.json("/skServer/sourceAliases")["\(id).GP"] == nil)
+
+        try await session.removeConnection(id)
+        #expect(shown() == nil)
+        #expect(try await there() == nil)
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.setEnabled(true, connection: id) }
+        session.signOut()
+        #expect(session.connections.list.value == nil)
+        session.stop()
+    }
+
+    /// A list that can't be read says why, and one that was read before stays.
+    @Test func saysWhyThereAreNoConnections() async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer(path, with: "<html>")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        await session.loadConnections()
+        guard case .failed("The server answered with something else.") = session.connections.list else {
+            Issue.record("It says nothing")
+            return
+        }
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183"},{"id":"by hand","editable":false}]"#)
+        await session.loadConnections()
+        way.answer(path, with: #"{"message":"Disk full"}"#, status: 500)
+        await session.loadConnections()
+        #expect(session.connections.list.value?.map(\.id) == ["gps", "by hand"])
+        // A save that fails leaves it as it was, and says why.
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183"},{"id":"by hand","editable":false}]"#)
+        way.answer("\(path)/gps", with: #"{"message":"Disk full"}"#, status: 500)
+        await #expect(throws: ServerError(status: 500, message: "Disk full")) { try await session.setEnabled(false, connection: "gps") }
+        #expect(session.connections.list.value?.first?.isEnabled == true)
+        // One set up by hand has more than the server says, which a save would lose.
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.setEnabled(false, connection: "by hand") }
+        #expect(!way.asked.contains { $0.hasPrefix("PUT") && $0.contains("hand") })
+        session.stop()
+    }
+
     /// The server gives the answer to whichever asked first, so a no goes to both.
     @Test func approvesNoneOfTwoWithTheSameName() async throws {
         let session = try await session()
