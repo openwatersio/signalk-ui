@@ -25,6 +25,7 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 | --- | --- | --- |
 | [Dashboard templates](widgets-and-dashboards/dashboard-templates.md) | What ready-made dashboards do marine displays ship, and what belongs on one for each situation? | 2026-12-27 to 2026-12-28 |
 | [Gauge ranges](widgets-and-dashboards/gauge-ranges.md) | Where does each default range come from, and which values have no honest one? | 2026-12-22 to 2026-12-24 |
+| [What the dashboards in KIP, Skip and Freeboard-SK do](widgets-and-dashboards/signal-k-dashboards.md) | What can their widgets do, what is around them, and how does Freeboard-SK behave in a frame? | 2026-12-24 to 2027-01-01 |
 | [Widget formats](widgets-and-dashboards/widget-formats.md) | How do other apps and platforms define a widget? | 2026-12-22 to 2026-12-26 |
 | [Widget layouts](widgets-and-dashboards/widget-layouts.md) | How could a widget be put together from parts? | 2026-12-28 |
 | [Widget platforms](widgets-and-dashboards/widget-platforms.md) | How do Home Assistant, Grafana and others let people build widgets, and which reach native apps? | 2026-12-26 to 2026-12-30 |
