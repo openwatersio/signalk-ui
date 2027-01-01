@@ -34,7 +34,7 @@ Read once a second from sample files in [canboat](https://github.com/canboat/can
 - **There are two kinds of value.** Current, power, wind and heel pass zero or ten all the time. Volts, temperatures and pressures keep their width, and any alignment holds them still.
 - **Left moves the most.** A minus sign or a digit is added at the left, so every digit after it moves a whole digit's width. Centered moves half as far, as often.
 - **Room matters more than alignment alone.** Power goes from one digit to three, so room for one more digit isn't enough and it still slides 3.5 times a minute. Room for the longest stops nearly all of that, and leaves a short number further to the side.
-- **Fast changes can't be read.** [MIL-STD-1472H](https://cvgstrategy.com/wp-content/uploads/2023/04/MIL-STD-1472G.pdf) (edition H, though the file is named G), 5.17.22.1.1.1: "Values that the user must reliably read shall not be updated more often than once per second." [NUREG-0700](https://www.osti.gov/servlets/purl/1644018), 1.3.5-6, says the same of digits that change rapidly. How often a widget updates wasn't looked at.
+- **Fast changes can't be read.** [MIL-STD-1472H](https://cvgstrategy.com/wp-content/uploads/2023/04/MIL-STD-1472G.pdf) (edition H, though the file is named G), 5.17.22.1.1.1: "Values that the user must reliably read shall not be updated more often than once per second." [NUREG-0700](https://www.osti.gov/servlets/purl/1644018), 1.3.5-6, says the same of digits that change rapidly. How often our widgets update wasn't measured.
 
 ![The battery and wind speed at three moments, aligned four ways](widget-type-and-spacing/in-motion.png)
 
@@ -57,7 +57,23 @@ Two things in [units.ts](../../../src/data/units.ts) add to the movement:
 
 The books align numbers so that a column can be compared. A battery's volts and watts aren't compared. **Inference:** in a widget the reason for a fixed right edge is that digits stay where the eye left them, and the reason to center is balance. The two can be had together, by centering the room and not the number.
 
-Products differ. [OpenBridge](https://github.com/Ocean-Industries-Concept-Lab/openbridge-webcomponents/tree/9a1eef0a3c8528d8b8205e940e1ba6df2cdc23e9) aligns right, keeps room for a set number of digits, and keeps a place for the sign so that the width doesn't change across zero. [Victron](https://github.com/victronenergy/gui-v2/tree/567ce00beeb0ad5f7c7d88b6f5f880b7e7697edf) centers the number with its unit and keeps no room, so its numbers slide.
+### What products do when a number changes
+
+| Product | Where the number is | What moves when it gains a digit or a sign |
+| --- | --- | --- |
+| [OpenBridge](https://github.com/Ocean-Industries-Concept-Lab/openbridge-webcomponents/blob/9a1eef0a3c8528d8b8205e940e1ba6df2cdc23e9/packages/openbridge-webcomponents/src/building-blocks/readout-block/readout-block.ts) | Against the right, with room for a set number of digits and a place for the sign | Nothing, when both are set |
+| [Victron](https://github.com/victronenergy/gui-v2/blob/567ce00beeb0ad5f7c7d88b6f5f880b7e7697edf/components/QuantityLabel.qml#L31-L46) | Centered together with its unit | The number and its unit |
+| [Victron's battery](https://github.com/victronenergy/gui-v2/blob/567ce00beeb0ad5f7c7d88b6f5f880b7e7697edf/components/widgets/BatteryWidget.qml#L299-L332) | Volts at the left edge, amps centered, watts at the right edge | The side that is away from the edge. The type gets smaller when the three don't fit |
+| [KIP](https://github.com/SK-Addons/Kip/blob/2a9f586f9b273061d0e1b760812c995c7e93e4d8/src/app/widgets/widget-numeric/widget-numeric.component.ts#L332-L347) | Centered, with the unit at the bottom right | The number, and [its size](https://github.com/SK-Addons/Kip/blob/2a9f586f9b273061d0e1b760812c995c7e93e4d8/src/app/core/services/canvas.service.ts#L465), which is fitted to each new text |
+
+Victron keeps a value from [flickering between W and kW](https://github.com/victronenergy/gui-v2/blob/567ce00beeb0ad5f7c7d88b6f5f880b7e7697edf/src/units.cpp#L315-L326): it changes to the larger unit at 10,000, and back at 9,000.
+
+### How often a number should change
+
+- **To be read:** at most once a second, as above. **To see which way it is going:** "three to four times per second" (MIL-STD-1472H, 5.17.22.1.1.2).
+- **Movement has to match the trend.** When digits change or scroll there should be no "confusing motion effects such that the apparent motion does not match the actual trend" ([FAA AC 25-11B](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_25-11B.pdf), 5.7.2.1). It also leaves out leading zeros, which rules them out as a way to keep a number's room.
+- **A glance needs more than digits.** Digits alone "should not be used in place of analog formats" for an engine value that a pilot watches "with a quick glance" ([FAA AC 23.1311-1C](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_23_1311-1C.pdf), 9.4).
+- **Instruments let the owner smooth a value.** B&G's [H5000](https://productimageserver.com/literature/ownersManual/84018OM.pdf) has a damping of 0 to 9 seconds for each of heading, wind, speed, course, heel, trim and tide. It can also relax by itself while a value changes fast. Damping is apart from how often the display updates.
 
 ## What is wrong now
 
