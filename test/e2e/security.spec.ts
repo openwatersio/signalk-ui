@@ -111,6 +111,14 @@ test('turns security off, and back on with the same people', async ({ page, brow
       await expect(theirs.getByRole('alert')).toHaveText('Invalid username or password')
       expect((await login())?.securityWasEnabled).toBe(false)
     }
+    // Another site can't change a boat without security through the page's own address: its request goes on as its own,
+    // and Signal K refuses it.
+    const elsewhere = await stranger.request.post('/skServer/enableSecurity', {
+      headers: { origin: 'http://elsewhere.example' },
+      data: { restore: true, username: 'admin', password: 'wrong' }
+    })
+    expect(elsewhere.status()).toBe(403)
+    expect(await elsewhere.text()).toBe('Cross-origin requests require security or an allowed origin')
     await stranger.close()
 
     await page.getByRole('button', { name: 'Start over with a new admin' }).click()
