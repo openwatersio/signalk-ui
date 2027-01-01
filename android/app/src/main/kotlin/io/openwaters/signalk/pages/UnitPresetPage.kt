@@ -1,5 +1,7 @@
 package io.openwaters.signalk.pages
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -9,9 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -29,6 +33,9 @@ import io.openwaters.signalk.server.deleteUnitPreset
 import io.openwaters.signalk.server.saveNewUnitPreset
 import io.openwaters.signalk.server.saveUnitPreset
 import io.openwaters.signalk.server.unitPreset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
@@ -57,10 +64,34 @@ fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
         }
     }
     val read = page
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var exportProblem by rememberSaveable { mutableStateOf<String?>(null) }
+    // The preset as the boat has it goes to a file, through the system's own screen for where.
+    val saver = rememberLauncherForActivityResult(CreateDocument("application/json")) { place ->
+        val preset = read?.preset
+        // The app can be started again while the system's screen is up, and come back before the boat has said what the preset holds.
+        if (place != null && preset == null) exportProblem = "Couldn’t save the file"
+        if (place != null && preset != null) scope.launch {
+            val isSaved = withContext(Dispatchers.IO) {
+                try {
+                    // Some places keep the end of a longer file that was there unless they are told to cut it.
+                    context.contentResolver.openOutputStream(place, "wt")?.use { it.write(UnitPresets.fileText(preset).toByteArray()) } != null
+                } catch (_: IOException) {
+                    false
+                } catch (_: RuntimeException) {
+                    // Whatever the app that holds the file throws comes through as it is.
+                    false
+                }
+            }
+            if (!isSaved) exportProblem = "Couldn’t save the file"
+        }
+    }
     when {
         read != null -> UnitPresetForm(
             id, read, onBack, onSave = { saveAs, preset -> if (saveAs == null) session.saveNewUnitPreset(preset) else session.saveUnitPreset(saveAs, preset) },
             onDelete = { session.deleteUnitPreset(id) }, onDefault = session::defaultUnits,
+            onExport = { exportProblem = null; saver.launch("$id.json") }, exportProblem = exportProblem,
         )
         failure != null -> ClosablePage(id, onBack) { Message("Couldn’t load the preset", failure, it) { TextButton({ failure = null; tries++ }) { Text("Try again") } } }
         else -> ClosablePage(id, onBack) { Loading(it) }
@@ -72,11 +103,13 @@ private val KeptJson = Saver<JsonObject, String>({ it.toString() }, { Json.parse
 /**
  * @param onSave takes the ID to save under, or none for a preset made from one of the server's own, which gets a new one.
  * @param onDefault asks the boat for its default, which another admin may have changed since the form opened.
+ * @param onExport saves the preset as the boat has it to a file.
+ * @param exportProblem what went wrong with that.
  */
 @Composable
 internal fun UnitPresetForm(
     id: String, page: UnitPresetRead, onBack: () -> Unit, onSave: suspend (id: String?, preset: JsonObject) -> Unit, onDelete: suspend () -> Unit,
-    onDefault: suspend () -> String? = { page.boat },
+    onDefault: suspend () -> String? = { page.boat }, onExport: (() -> Unit)? = null, exportProblem: String? = null,
 ) {
     val preset = page.preset ?: return ClosablePage(id, onBack) { Message("There’s no such preset", "It may have been deleted.", it) }
     val isCustom = page.isCustom(id)
@@ -101,6 +134,7 @@ internal fun UnitPresetForm(
             problem = if (name.isBlank()) "Give it a name" else if (UnitPresets.isTaken(name, id.takeIf { isCustom }, page.list)) "Another preset has this name" else null
             problem == null
         },
+        otherProblem = exportProblem, more = onExport?.let { "Export" to it },
         removal = if (!isCustom) null else Removal(
             "Delete preset", "Delete $title?", UnitPresets.whatDeletingDoes(id, page.boat, page.list), "Couldn’t delete it.", confirm = "Delete", remove = onDelete,
             textNow = { UnitPresets.whatDeletingDoes(id, onDefault(), page.list) },
