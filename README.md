@@ -80,7 +80,7 @@ The [background](docs/features/home.md#background) can be plain, a photo you cho
 
 Signal K has strong opinions about how instruments connect to each other, and almost none about how they connect to people. Its interface is called "admin", and the first page shows deltas per second, not the depth or the state of the batteries.
 
-Without a home for people, every big app tries to become one, and each builds its own widgets, alerts, settings and night mode. The web apps on Signal K's demo server have [15 page backgrounds, 17 font stacks and seven ways](docs/research/02-signalk-ui-ecosystem.md) of treating someone who isn't signed in.
+Without a home for people, every big app tries to become one, and each builds its own widgets, alerts, settings and night mode. The web apps on Signal K's demo server have [15 page backgrounds, 17 font stacks and seven ways](docs/research/signal-k/signalk-ui-ecosystem.md) of treating someone who isn't signed in.
 
 We think it should work like this:
 

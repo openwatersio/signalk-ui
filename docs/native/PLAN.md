@@ -170,7 +170,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 
 ### App review
 
-- Apple wants more than a repackaged website, and allows web apps shown inside an app under conditions. The core screens are native for this reason too. The rules are in [platform constraints](../research/03-platform-constraints.md#native-app-and-store-rules).
+- Apple wants more than a repackaged website, and allows web apps shown inside an app under conditions. The core screens are native for this reason too. The rules are in [platform constraints](../research/signal-k/platform-constraints.md#native-app-and-store-rules).
 - Reviewers have no boat. Each app has a sample boat, which is also the way to try it without a server.
 
 ## Staying in step
