@@ -11,7 +11,7 @@ Runs the settings of published plugins through the settings form and says which 
 
 It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, when a pull request changes the form in `src/settings` or the report, once a week on `main`, and when started by hand. A change to what the form is built from, such as a new version of RJSF, is checked by the weekly run and not on its pull request. The table is the run's summary, and the results are its artifact. The schemas are not kept: they belong to the plugins' authors.
 
-Nothing waits on the result and nobody is told of it. A run succeeds whatever the table says, so a plugin that comes out wrong in the weekly run is seen only by whoever opens that run in the Actions tab.
+The weekly run fails when a plugin is wrong, not checked, not loaded or not installed, so it shows as a failed run on `main`. Its summary starts with those plugins and what was found. A plugin checked in part doesn't fail it. On a pull request, and when started by hand, the run succeeds whatever the table says and only reports.
 
 Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. The job stops on any runner that isn't GitHub-hosted. Don't run it on your own machine.
 

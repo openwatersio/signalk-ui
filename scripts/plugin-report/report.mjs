@@ -1,13 +1,17 @@
 // Writes the plugin report: for each plugin plugins.json pins, whether the form handled its settings.
 //
-// usage: node scripts/plugin-report/report.mjs <work dir>
+// usage: node scripts/plugin-report/report.mjs <work dir> [--fail]
 //
 // Reads <work dir>/status.json and schemas/ from schemas.mjs, cases/ from stored.mjs and results.json from the form's
 // test. Prints the report as Markdown and writes <work dir>/report.json.
+//
+// With --fail it exits with 1 when a plugin is wrong or couldn't be checked, which is how the weekly run shows up as
+// failed. The report is written either way.
 import fs from 'node:fs'
 import path from 'node:path'
 
 const work = process.argv[2]
+const failsOnFaults = process.argv.includes('--fail', 3)
 const read = (name) => JSON.parse(fs.readFileSync(path.join(work, name), 'utf8'))
 const maybe = (name) => (fs.existsSync(path.join(work, name)) ? read(name) : undefined)
 const status = read('status.json')
@@ -79,6 +83,8 @@ function row(entry) {
 const rows = status.map(row)
 fs.writeFileSync(path.join(work, 'report.json'), JSON.stringify(rows, null, 1))
 
+/** Results that someone has to look at. A plugin checked in part had its made-up settings refused, which is no fault. */
+const FAULTS = ['wrong', 'not checked', 'not loaded', 'not installed']
 const kinds = ['wrong', 'not checked', 'checked in part', 'not loaded', 'not installed', 'fine', 'no settings']
 const count = (result) => rows.filter((entry) => entry.result === result).length
 const cell = (text) => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ').slice(0, 600)
@@ -89,6 +95,21 @@ console.log(
     .map((kind) => `${count(kind)} ${kind}`)
     .join(', ')}.\n`
 )
+const faulty = rows.filter((entry) => FAULTS.includes(entry.result))
+if (faulty.length) {
+  // First on the page, since it is what whoever chases a failed run reads.
+  console.log('### Needs a look\n')
+  for (const entry of faulty)
+    console.log(
+      `- ${entry.name} ${entry.version} is ${entry.result}: ${cell(entry.notes.join(' · ')) || 'no reason given'}`
+    )
+  console.log('')
+}
 console.log('| Plugin | Version | Result | What |\n| --- | --- | --- | --- |')
 for (const entry of rows.toSorted((a, b) => kinds.indexOf(a.result) - kinds.indexOf(b.result)))
   console.log(`| ${entry.name} | ${entry.version} | ${entry.result} | ${cell(entry.notes.join(' · '))} |`)
+
+if (failsOnFaults && faulty.length) {
+  console.error(`${faulty.length} of ${rows.length} plugins need a look.`)
+  process.exitCode = 1
+}
