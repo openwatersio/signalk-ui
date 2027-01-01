@@ -44,11 +44,10 @@ export function together(parts) {
 
 function join(suite, count) {
   const folders = Array.from({ length: count }, (_, index) => globSync(`test-logs/parts/*-${index + 1}`)[0])
-  const run = together(
-    folders.map(
-      (folder) => folder && existsSync(`${folder}/run.json`) && JSON.parse(readFileSync(`${folder}/run.json`, 'utf8'))
-    )
+  const parts = folders.map(
+    (folder) => folder && existsSync(`${folder}/run.json`) && JSON.parse(readFileSync(`${folder}/run.json`, 'utf8'))
   )
+  const run = together(parts)
   if (!run) return console.log('No part left a log.')
   mkdirSync(`test-logs/${suite}`, { recursive: true })
   writeFileSync(`test-logs/${suite}/run.json`, `${JSON.stringify(run, null, 2)}\n`)
@@ -58,7 +57,7 @@ function join(suite, count) {
     )
     writeFileSync(`test-logs/${suite}/${file}`, lines.map((line) => `${line}\n`).join(''))
   }
-  console.log(`${run.result}, with ${run.tests} tests from ${folders.filter(Boolean).length} of ${count} parts`)
+  console.log(`${run.result}, with ${run.tests} tests from ${parts.filter(Boolean).length} of ${count} parts`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) join(process.argv[2], Number(process.argv[3]))

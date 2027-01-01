@@ -121,6 +121,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # An upload of nothing leaves the log of an earlier try in place, which would then pass for this one's.
+      - if: always()
+        run: mkdir -p test-logs/browser && echo "$GITHUB_RUN_ATTEMPT" > test-logs/browser/attempt
+
       # However the run ends, so that one stopped at its time limit can be looked into.
       - if: always()
         uses: actions/upload-artifact@v7.0.2
