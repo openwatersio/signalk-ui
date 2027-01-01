@@ -116,19 +116,8 @@ private struct SourcePriorityForm: View {
                 }
             }
             Section("Switching") {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Delay (seconds)")
-                            Text("Before using the next source").font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        .accessibilityHidden(true)
-                        Spacer()
-                        TextField("", text: $delay)
-                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 88).focused($isTypingDelay)
-                            .accessibilityLabel("Delay (seconds)").accessibilityHint(delayProblem ?? "Before using the next source")
-                    }
-                    if let delayProblem { Problem(delayProblem).font(.subheadline) }
+                FieldRow("Delay (seconds)", help: "Before using the next source", problem: delayProblem) { isTypingDelay = true } field: {
+                    TextField("", text: $delay).keyboardType(.decimalPad).focused($isTypingDelay)
                 }
                 let overrides = Priorities.overrides(of: order.saved)
                 if overrides > 0 {
