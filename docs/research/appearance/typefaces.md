@@ -1,5 +1,11 @@
 # Widget typeface candidates
 
+Which fonts suit numbers read from across a cockpit?
+
+- **Examined:** font files, licenses and rendered samples, and what instrument makers publish. The day wasn't recorded. The note was written on 2026-12-28.
+- **Versions:** the Google Fonts source files. Their versions weren't recorded.
+- **Informs:** [the widget spec](../../specs/widgets.md#layout-belongs-to-the-host)
+
 **Decided on 2026-12-28: Roboto Flex, for widgets on the web, iOS and Android.** It is bundled as two fixed weights, medium and semibold, at its default width and optical size. [The widget spec](../../specs/widgets.md#layout-belongs-to-the-host) has the rule.
 
 The rest is the comparison behind that choice, made while widgets were set in Barlow. It ranks Roboto Condensed first and Roboto Flex second. The shapes are in [specimen.html](typefaces/specimen.html).

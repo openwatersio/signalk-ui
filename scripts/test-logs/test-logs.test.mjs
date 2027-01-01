@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { changes } from './compare.mjs'
 import { follow } from './follow.mjs'
 import { testsIn } from './gradle.mjs'
+import { together } from './join.mjs'
 import { ALL, Log } from './log.mjs'
 import Reporter from './playwright.mjs'
 import { computer, processes, seconds, Usage } from './usage.mjs'
@@ -200,6 +201,45 @@ it('reads the tests in a report from Gradle', () => {
   ])
 })
 
+it('joins what the machines that shared a run did', () => {
+  const part = (began, result, seconds, processor, cpu, machine) => ({
+    began,
+    result,
+    seconds,
+    tests: 5,
+    machine: { processor },
+    cpu,
+    peakMemory: { machine }
+  })
+  const first = part('10:02', 'passed', 60, 'Intel', { browser: 5 }, 300)
+  const second = part('10:00', 'failed', 90, 'AMD', { browser: 7, tests: 1 }, 200)
+  expect(together([first, second])).toEqual({
+    began: '10:00',
+    parts: 2,
+    result: 'failed',
+    seconds: 90,
+    tests: 10,
+    machine: { processor: 'Intel, AMD' },
+    cpu: { browser: 12, tests: 1 },
+    peakMemory: { machine: 300 }
+  })
+})
+
+it('calls a run unfinished when a part of it left no log, or was stopped', () => {
+  const machine = { processor: 'AMD' }
+  const passed = { began: '10:00', result: 'passed', seconds: 60, tests: 5, machine }
+  expect(together([passed, passed])).toMatchObject({ result: 'passed', seconds: 60 })
+  expect(together([passed, undefined])).toMatchObject({ result: 'unfinished', seconds: undefined, tests: 5 })
+  expect(together([{ began: '10:01', result: 'unfinished', machine }, passed])).toMatchObject({
+    result: 'unfinished',
+    seconds: undefined,
+    cpu: undefined
+  })
+  const failed = { ...passed, result: 'failed' }
+  expect(together([passed, failed, { ...passed, result: 'timedout' }]).result).toBe('timedout')
+  expect(together([undefined, undefined])).toBeUndefined()
+})
+
 it('reads the tests that xcodebuild says have ended', () => {
   const line = (rest) => `Test Case '-[SignalKUITests.AppTests testTwoBoats]' ${rest}`
   expect(testIn(line('passed (30.212 seconds).'))).toEqual({
@@ -223,7 +263,9 @@ it('passes on how a command ended, and each line it wrote', async () => {
 })
 
 it('stops a command that takes too long, and ends even when what it started keeps its output open', () => {
-  const inner = `require('node:child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'ignore'] }); setInterval(() => {}, 1000)`
+  const pid = path.join(mkdtempSync(path.join(tmpdir(), 'test-logs-')), 'pid')
+  const inner = `const { pid } = require('node:child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'ignore'] })
+    require('node:fs').writeFileSync(${JSON.stringify(pid)}, String(pid)); setInterval(() => {}, 1000)`
   const outer = `import { follow } from './scripts/test-logs/follow.mjs'
     const { result } = await follow(process.execPath, ['-e', ${JSON.stringify(inner)}], { minutes: 0.5 / 60, onLine() {} })
     console.error(result)`
@@ -236,8 +278,11 @@ it('stops a command that takes too long, and ends even when what it started keep
     encoding: 'utf8',
     timeout: 14_000
   })
+  const took = Date.now() - began
+  // Fails if it has ended, and then it didn't keep the output open.
+  process.kill(Number(readFileSync(pid, 'utf8')))
   expect(stderr).toBe('timedout\n')
-  expect(Date.now() - began).toBeLessThan(12_000)
+  expect(took).toBeLessThan(12_000)
 }, 15_000)
 
 it('leaves out what a machine is when told to', () => {

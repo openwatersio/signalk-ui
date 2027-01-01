@@ -54,6 +54,7 @@ jobs:
       result: ${{ steps.result.outputs.result }}
     env:
       SIGNALK_TEST_SERVERS: http://localhost:3710,http://localhost:3720
+      SIGNALK_TEST_SECURE_SERVER: https://localhost:3713
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -66,7 +67,7 @@ jobs:
       - name: Say when the tests have to be done
         run: |
           # Our Macs take this file from main, whatever the commit they test.
-          if [ ! -e scripts/start-simulator.sh ]; then
+          if [ ! -e scripts/secure-proxy.mjs ]; then
             echo "::error::This commit is older than the job that tests it. Merge main into the branch, and into the one it is for."
             exit 1
           fi
@@ -74,6 +75,10 @@ jobs:
           echo "TEST_LOGS_UNTIL=$(($(date +%s) + (MINUTES - 8) * 60))" >> "$GITHUB_ENV"
         env:
           MINUTES: ${{ inputs.ours && 60 || 90 }}
+
+      # The app opens some of its pages.
+      - name: Build the web UI for the servers
+        run: npm ci --ignore-scripts && npm run build
 
       - name: Start two Signal K servers
         run: |
@@ -88,10 +93,14 @@ jobs:
             cat "$RUNNER_TEMP/$port.log"
             exit 1
           done
+          # Without the web UI, the tests would open the standard admin UI and pass.
+          curl -fsS --max-time 5 http://localhost:3710/ui/ > /dev/null
+          node scripts/secure-proxy.mjs "${SIGNALK_TEST_SECURE_SERVER##*:}" 3710 &
+          curl -fsSk --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$SIGNALK_TEST_SECURE_SERVER/signalk" > /dev/null
 
       # Tests that find no servers are skipped, which would pass without testing anything.
       - shell: bash
-        run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log"
+        run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log" && grep -q 'Test believesOnlyTheCertificateItWasToldTo() passed' "$RUNNER_TEMP/core.log"
 
       # After the servers and the core tests, which take several times longer beside a simulator that is starting, and before
       # the app's build, which slows down the simulator.
@@ -125,6 +134,36 @@ jobs:
       - run: >-
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SignalK.xcresult"
           | jq -e '.passedTests > 0 and .skippedTests == 0'
+
+      # What the tests took pictures of, whether or not they passed, for pull requests to show. A folder for each test.
+      - name: Export the pictures
+        id: pictures
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        # Named, it fails when any part of the pipe does.
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          xcrun xcresulttool export attachments --path SignalK.xcresult --output-path attachments > /dev/null
+          jq -r '.[] | (.testIdentifier | split("/") | last | rtrimstr("()")) as $test | .attachments[]
+            | select(.exportedFileName | endswith(".png"))
+            | [.exportedFileName, $test, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]{36}"; ""))] | @tsv' \
+            attachments/manifest.json | while IFS=$'\t' read -r file test name; do
+            mkdir -p "pictures/$test"
+            to="pictures/$test/${name//\//-}"
+            if [ -e "$to" ]; then to="${to%.png} $file"; fi
+            cp "attachments/$file" "$to"
+          done
+
+      - if: ${{ !cancelled() && steps.pictures.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-pictures
+          path: ${{ runner.temp }}/pictures/
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
 
       - if: failure()
         uses: actions/upload-artifact@v7.0.2

@@ -333,9 +333,11 @@ final class AppTests: XCTestCase {
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
             try await raise("mob", "emergency", "")
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience) && folder.exists, "The question covers the alarm")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience), "The question covers the alarm")
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
+            // The web UI covers its own page during an emergency.
+            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -544,7 +546,11 @@ final class AppTests: XCTestCase {
         openBoat()
         see(says("Nautical (Metric)"))
         picture("1 The boat", after: 1)
+        // Opened as the boat goes, it fills in when the boat is back.
+        way.isOpen = false
         says("Preferred units").tap()
+        see(says("Metric System"))
+        way.isOpen = true
         see(says("km/h · m · °C · mbar"))
         picture("2 Units")
         says("Metric System").tap()
