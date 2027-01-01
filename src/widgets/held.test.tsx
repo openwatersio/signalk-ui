@@ -83,6 +83,23 @@ describe('the room a number is sized for', () => {
     expect(result.current).toEqual([2, 2])
   })
 
+  it('never has less room than a number needs, however many numbers there are from one moment to the next', () => {
+    const { result, rerender } = renderHook((props: { widths: number[] }) => useLately(props.widths, 'Both'), {
+      initialProps: { widths: [3, 1] }
+    })
+    const steps = [[2, 3], [2], [3], [2, 1], [3, 2], [1], [2, 3]]
+    for (let round = 0; round < 60; round++)
+      for (const widths of steps) {
+        rerender({ widths })
+        pass((HOLD / 7) * ((round % 5) + 1))
+        expect(result.current).toHaveLength(widths.length)
+        widths.forEach((width, index) => {
+          expect(result.current[index]).toBeGreaterThanOrEqual(width)
+          expect(result.current[index]).toBeLessThanOrEqual(3)
+        })
+      }
+  })
+
   it('starts afresh for another value', () => {
     const { result, rerender } = held(3)
     rerender({ width: 2, of: 'Voltage V' })
