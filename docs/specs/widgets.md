@@ -484,7 +484,7 @@ A plugin ships its definitions as data, with any drawings they use, and the host
 - **A definition that breaks the format isn't offered,** and its plugin's page says why.
 - **Another Signal K app can draw the same definitions.** Nothing a plugin provides should need this UI.
 
-Where a plugin declares its widgets is not settled. These are the ways there are:
+Where a plugin declares its widgets is not settled. These are the ways there are. The [UI host proposal](../proposals/ui-host.md#widgets) shows how the last would look, with the definition as a property of the widget's entry, and doesn't settle it:
 
 | Way | For | Against |
 | --- | --- | --- |
@@ -617,7 +617,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 | Whether fields alone look good enough for the built-in widgets | Part of the layout decision | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md) |
 | Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md), [dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md) |
 | Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md) |
-| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are | [Widgets](../research/widgets-and-dashboards/widget-formats.md), [widget platforms](../research/widgets-and-dashboards/widget-platforms.md) |
+| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are, and the [UI host proposal](../proposals/ui-host.md#widgets) shows how one would look | [Widgets](../research/widgets-and-dashboards/widget-formats.md), [widget platforms](../research/widgets-and-dashboards/widget-platforms.md) |
 | Whether a plugin may answer with a drawing, or only with a series | Proposed: both, as in [Ways to draw a curve](#ways-to-draw-a-curve) | [Widgets](../research/widgets-and-dashboards/widget-formats.md) |
 | Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled | [Widget platforms](../research/widgets-and-dashboards/widget-platforms.md), [issue 91](https://github.com/openwatersio/signalk-ui/issues/91) |
 | How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does | |

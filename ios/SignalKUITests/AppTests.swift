@@ -544,7 +544,11 @@ final class AppTests: XCTestCase {
         openBoat()
         see(says("Nautical (Metric)"))
         picture("1 The boat", after: 1)
+        // Opened as the boat goes, it fills in when the boat is back.
+        way.isOpen = false
         says("Preferred units").tap()
+        see(says("Metric System"))
+        way.isOpen = true
         see(says("km/h · m · °C · mbar"))
         picture("2 Units")
         says("Metric System").tap()
@@ -569,6 +573,87 @@ final class AppTests: XCTestCase {
         picture("5 Not saved", after: 1)
         goBack()
         see(says("Metric System"))
+    }
+
+    /// An admin sees how each connection is doing, disables and removes one, and names a device.
+    @MainActor func testConnections() async throws {
+        let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"
+        let before = try await admin("GET", names) as? [String: Any]
+        nonisolated(unsafe) let kept = try XCTUnwrap(before)
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            try await boat.admin("PUT", names, kept)
+            if let left = try await boat.admin("GET", list) as? [[String: Any]], left.contains(where: { $0["id"] as? String == id }) {
+                try await boat.admin("DELETE", "\(list)/\(id)")
+            }
+        }
+        // Nothing sends to this one.
+        try await admin("POST", list, ["id": id, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": "41999"]])
+        func isEnabled() async throws -> Bool? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["enabled"] as? Bool
+        }
+        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        let way = try await Way(to: servers[1])
+        way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        declineToSave()
+        go(to: "Settings")
+        openBoat()
+        let connections = labeled("Connections")
+        see(app.staticTexts["Signed in as admin"])
+        for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+        connections.tap()
+        let row = see(labeled(id))
+        XCTAssertTrue(wait(within: 15) { row.label.contains("No data coming in") }, row.label)
+        picture("1 Connections", after: 1)
+
+        row.tap()
+        let toggle = see(app.switches["Enabled"].firstMatch)
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { self.app.staticTexts["Disabled"].exists }, "It doesn’t say so")
+        let isOn = try await isEnabled()
+        XCTAssertEqual(isOn, false)
+        picture("2 Disabled", after: 1)
+        goBack()
+        XCTAssertTrue(wait(within: 15) { row.label.contains("Disabled") }, row.label)
+        row.tap()
+        see(app.buttons["Remove connection"]).tap()
+        // At Night the app draws the question itself.
+        see(app.staticTexts["Remove \(id)?"])
+        picture("3 Before removing", after: 1)
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15 * patience))
+        let after = try await isEnabled()
+        XCTAssertNil(after)
+
+        see(labeled("nmea0183-sample-data")).tap()
+        let device = see(labeled("GPS"))
+        picture("4 One connection", after: 1)
+        device.tap()
+        XCTAssertTrue(wait(within: 15) { self.labeled("Data, ").exists })
+        picture("5 A device", after: 1)
+        app.buttons["Rename"].tap()
+        let name = see(app.textFields["Name"].firstMatch)
+        name.tap()
+        name.typeText("Bow GPS")
+        picture("6 Naming it", after: 1)
+        // It misses a touch while the keyboard is still raising the sheet.
+        let save = app.navigationBars.buttons["Save"]
+        for _ in 0..<5 where save.exists {
+            save.tap()
+            _ = save.waitForNonExistence(timeout: 5 * patience)
+        }
+        see(app.navigationBars["Bow GPS"])
+        labeled("Data, ").tap()
+        see(app.navigationBars["Data"])
+        picture("7 What it sends", after: 1)
+        app.collectionViews.buttons.firstMatch.tap()
+        see(app.staticTexts["Raw data"])
     }
 
     /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.

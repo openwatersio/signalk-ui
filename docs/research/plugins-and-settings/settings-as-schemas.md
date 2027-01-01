@@ -1,8 +1,12 @@
 # Settings pages as schemas
 
-Which pages of [Settings](../../features/settings.md) can be a schema that the web, iOS and Android all draw, why the others can't, and what would have to change. It goes with [One Settings](settings-and-plugin-config.md), which has the plan.
+Which pages of Settings can be a schema that the web, iOS and Android all draw, why the others can't, and what would have to change?
 
-Researched 2026-12-30, by reading this UI's pages and schemas in version 0.3.1. What the server does is from this UI's requests and [server issues](../../server-issues.md). Nothing was run for this note.
+- **Examined:** this UI's pages and schemas, on 2026-12-30, and how it reorders a list, on 2026-12-31. What the server does is from this UI's requests and [server issues](../../server-issues.md). Nothing was run.
+- **Versions:** this UI 0.3.1, and its `main` of 2026-12-31 for reordering a list
+- **Informs:** [the spec for settings forms](../../specs/settings-forms.md) and [Settings](../../features/settings.md)
+
+The plan is in [One Settings](settings-and-plugin-config.md).
 
 ## Summary
 

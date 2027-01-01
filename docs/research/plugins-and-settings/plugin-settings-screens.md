@@ -1,8 +1,12 @@
 # Plugin settings screens: why plugins write their own
 
-Research for [what a plugin shouldn't have to build](../../philosophy.md#a-settings-screen). A Signal K plugin can replace the form the server makes from its schema with a screen of its own. This document asks why the plugins that do so bothered, and whether a form made from a schema could have done the job.
+Why do plugins write their own settings screens, and could a form made from a schema have done the job? A Signal K plugin can replace the form the server makes from its schema with a screen of its own.
 
-Researched 2026-12-22. All 44 npm packages with the keyword `signalk-plugin-configurator` were read in source, from the repository's default branch or the published package. None was run, and no panel was compared with its plugin's schema field by field. Whether a declared form could cover a panel is a judgment from reading it, not something tried.
+- **Examined:** the source of all 44 npm packages with the keyword `signalk-plugin-configurator`, on 2026-12-22. None was run, and no panel was compared with its plugin's schema field by field.
+- **Versions:** each repository's default branch or the published package, as it was that day
+- **Informs:** [what a plugin shouldn't have to build](../../philosophy.md#a-settings-screen)
+
+Whether a declared form could cover a panel is a judgment from reading it, not something tried.
 
 ## Summary
 
