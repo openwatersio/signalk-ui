@@ -180,10 +180,10 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
 
         private fun rank(path: String) = ORDER.indexOf(path).let { if (it < 0) ORDER.size else it }
 
-        internal fun groupName(group: String) = GROUPS[group] ?: pathName(group)
+        fun groupName(group: String) = GROUPS[group] ?: pathName(group)
 
         /** The first part of a path. Paths at the top, such as name and mmsi, describe the boat. */
-        internal fun groupOf(path: String) = path.substringBefore('.', missingDelimiterValue = "design")
+        fun groupOf(path: String) = path.substringBefore('.', missingDelimiterValue = "design")
 
         /** A level's name: Data at the top, a group's name, or the last part of its path in words. */
         fun levelName(path: String) = when {

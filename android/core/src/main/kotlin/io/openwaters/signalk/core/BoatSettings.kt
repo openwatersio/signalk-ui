@@ -15,7 +15,7 @@ object BoatSettings {
     fun groups(isSecure: Boolean, version: String?): List<Group> {
         fun page(title: String, name: String) = Page(title, "/settings/$name")
         return listOf(
-            Group(null, listOf(page("Boat", "boat"), page("GPS antennas", "antennas"))),
+            Group(null, listOfNotNull(page("Boat", "boat"), page("GPS antennas", "antennas"), page("Home background", "background").takeIf { isSecure })),
             Group("People and devices", listOfNotNull(
                 page("Users", "users").takeIf { isSecure }, page("Devices", "devices").takeIf { isSecure }, page("Security", "security"),
             )),
