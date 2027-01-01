@@ -1,13 +1,16 @@
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { changes } from './compare.mjs'
+import { follow } from './follow.mjs'
 import { testsIn } from './gradle.mjs'
 import { together } from './join.mjs'
-import { Log } from './log.mjs'
+import { ALL, Log } from './log.mjs'
 import Reporter from './playwright.mjs'
-import { processes, seconds, Usage } from './usage.mjs'
+import { computer, processes, seconds, Usage } from './usage.mjs'
+import { testIn } from './xcode.mjs'
 
 const MB = 1024 ** 2
 const KINDS = [
@@ -23,6 +26,8 @@ const one = (pid, parent, command, own, { ended = 0, memory = 10 * MB } = {}) =>
   memory,
   command
 })
+
+afterEach(() => vi.unstubAllEnvs())
 
 it('finds this process, with the time and memory it has used', async () => {
   const found = (await processes()).find(({ pid }) => pid === process.pid)
@@ -157,14 +162,18 @@ it('writes a line for each test and each second, with nothing about what ran', a
     const until = Date.now() + 300
     while (Date.now() < until);
     log.test({ title: 'a | b', result: 'passed', seconds: 0.3, steps: [] }, began)
+    log.test({ title: 'alone', result: 'passed', seconds: 0.3 }, began, ALL)
     await log.end('passed', 'Unit tests', path.join(folder, 'summary.md'))
   } finally {
     process.chdir(before)
   }
   const read = (file) => readFileSync(path.join(folder, file), 'utf8')
   const lines = (file) => read(file).trimEnd().split('\n').map(JSON.parse)
-  expect(JSON.parse(read('test-logs/unit/run.json'))).toMatchObject({ result: 'passed', tests: 1, workers: 1 })
-  expect(lines('test-logs/unit/tests.jsonl')).toMatchObject([{ title: 'a | b', seconds: 0.3 }])
+  expect(JSON.parse(read('test-logs/unit/run.json'))).toMatchObject({ result: 'passed', tests: 2, workers: 1 })
+  const [first, alone] = lines('test-logs/unit/tests.jsonl')
+  expect(first).toEqual({ title: 'a | b', result: 'passed', seconds: 0.3, start: first.start, steps: [] })
+  expect(alone.cpu.tests).toBeGreaterThan(0.1)
+  expect(alone.memory).toBeGreaterThan(100)
   const resources = lines('test-logs/unit/resources.jsonl')
   expect(Object.keys(resources[0])).toEqual(['time', 'cpu', 'memory', 'machine'])
   expect(resources.at(-1).cpu.tests).toBeGreaterThan(0.1)
@@ -229,6 +238,51 @@ it('calls a run unfinished when a part of it left no log, or was stopped', () =>
   const failed = { ...passed, result: 'failed' }
   expect(together([passed, failed, { ...passed, result: 'timedout' }]).result).toBe('timedout')
   expect(together([undefined, undefined])).toBeUndefined()
+})
+
+it('reads the tests that xcodebuild says have ended', () => {
+  const line = (rest) => `Test Case '-[SignalKUITests.AppTests testTwoBoats]' ${rest}`
+  expect(testIn(line('passed (30.212 seconds).'))).toEqual({
+    title: 'testTwoBoats',
+    file: 'AppTests',
+    result: 'passed',
+    seconds: 30.212
+  })
+  expect(testIn(line('failed (2.000 seconds).'))).toMatchObject({ result: 'failed' })
+  expect(testIn(line('started.'))).toBeUndefined()
+  expect(testIn("Test Suite 'AppTests' passed at 2026-12-27 12:40:35.028.")).toBeUndefined()
+})
+
+it('passes on how a command ended, and each line it wrote', async () => {
+  const lines = []
+  const node = (code, onLine) => follow(process.execPath, ['-e', code], { minutes: 1, onLine })
+  expect(await node('console.log("a\\nb")', (line) => lines.push(line))).toEqual({ code: 0, result: 'passed' })
+  expect(lines).toEqual(['a', 'b'])
+  expect(await node('process.exit(3)')).toEqual({ code: 3, result: 'failed' })
+  expect(await follow('./no-such-command', [], { minutes: 1 })).toEqual({ code: 1, result: 'failed' })
+})
+
+it('stops a command that takes too long, and ends even when what it started keeps its output open', () => {
+  const inner = `require('node:child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'ignore'] }); setInterval(() => {}, 1000)`
+  const outer = `import { follow } from './scripts/test-logs/follow.mjs'
+    const { result } = await follow(process.execPath, ['-e', ${JSON.stringify(inner)}], { minutes: 0.5 / 60, onLine() {} })
+    console.error(result)`
+  const began = Date.now()
+  const env = { ...process.env, CI: 'true' }
+  // The one that stays has the output of this one too, so only the time and the errors are looked at.
+  const { stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', outer], {
+    env,
+    stdio: ['ignore', 'ignore', 'pipe'],
+    encoding: 'utf8',
+    timeout: 14_000
+  })
+  expect(stderr).toBe('timedout\n')
+  expect(Date.now() - began).toBeLessThan(12_000)
+}, 15_000)
+
+it('leaves out what a machine is when told to', () => {
+  vi.stubEnv('TEST_LOGS_MACHINE', 'one of ours')
+  expect(computer()).toEqual({ processor: 'one of ours' })
 })
 
 it('finds the tests that became slower by more than a slow machine explains', () => {

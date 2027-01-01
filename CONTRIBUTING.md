@@ -56,7 +56,7 @@ Names, descriptions and categories for well-known plugins come from [src/plugins
 - [specs](docs/specs) says what something should do, and how much of it is built.
 - [native](docs/native) has the plan for the iOS and Android apps, and how the design becomes native.
 - [proposals](docs/proposals) are put forward for a decision. Each is a snapshot of when it was written, and isn't kept up to date. What was decided is in the specs.
-- [research](docs/research) is what we found out before deciding. It is a snapshot from its date, and isn't kept up to date.
+- [research](docs/research) is a library of what we found out, by subject. Each note is true as of the date of its evidence, and is corrected when new evidence disproves it. Its [README](docs/research/README.md) lists the notes and has the rules for writing one.
 
 Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
 
@@ -88,6 +88,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
 | `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
+| `npm run perf`                          | Measures what each page costs the browser while a busy boat streams to it, on a server of its own. [scripts/perf.mjs](scripts/perf.mjs) lists the pages and options                                              |
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
 | `npm run server -- --no-security`       | Runs the local server with security disabled                                                                                                                                                                     |
 
@@ -101,19 +102,19 @@ Each checkout runs the browser tests on its own ports, so test runs in different
 
 ### How long the tests take
 
-CI writes what each run of the browser tests and the Android tests took. So does `npm run test:e2e` on your computer, and Gradle when you start it with `node scripts/test-logs/gradle.mjs` and the tasks to run. CI splits the browser tests over three machines, which run at the same time. On GitHub, the run's page shows the total, the most memory and the slowest tests of each. [join.mjs](scripts/test-logs/join.mjs) then makes one log of the three, in which each line has its `part`, and its times count from that part's start. The full logs are attached to the run as `test-logs-browser` and `test-logs-android`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
+CI writes what each run of the browser, Android and iPhone tests took. So does `npm run test:e2e` on your computer, Gradle when you start it with `node scripts/test-logs/gradle.mjs` and the tasks to run, and `xcodebuild` when you put `node scripts/test-logs/xcode.mjs` in its place. CI splits the browser tests over three machines, which run at the same time. On GitHub, the run's page shows the total, the most memory and the slowest tests, for each of the three. [join.mjs](scripts/test-logs/join.mjs) then makes one log of them, in which each line has its `part`, and its times count from that part's start. The full logs are attached to the run as `test-logs-browser`, `test-logs-android` and `test-logs-ios`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
 
 - `run.json` has the result, the time, the machine, and the processor time and memory of each kind of process.
-- `tests.jsonl` has a line for each test. A browser test's line also has each of its steps, and what its worker's server, browser and test process used while it ran.
+- `tests.jsonl` has a line for each test. A browser test's line also has each of its steps, and what its worker's server, browser and test process used while it ran. An iPhone test's has what every kind of process used, and the most memory in use on the whole machine.
 - `resources.jsonl` has a line for each second, with what each kind of process used.
 
-`npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` for the Android tests, or `-- --runs 30` to look further back.
+`npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` or `-- ios` for the apps' tests, or `-- --runs 30` to look further back.
 
-The Android log only has the tests that ran. Gradle skips those whose code hasn't changed since they last passed, so a run can have none.
+The iPhone log has the tests in the simulator, not those of the app's Swift package. The Android log only has the tests that ran. Gradle skips those whose code hasn't changed since they last passed, so a run can have none.
 
-The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is. The whole machine's doesn't have that problem, but on a Mac it includes what macOS only keeps to be quicker. Also on a Mac, the time of a process that starts and ends within a second can be missed.
+The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is, and the simulator's much larger. The whole machine's doesn't have that problem, but on a Mac it includes what macOS only keeps to be quicker. Also on a Mac, the time of a process that starts and ends within a second can be missed.
 
-Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them.
+Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them. Set `TEST_LOGS_MACHINE` to have them say that in place of what the machine is, as they do on [our Mac](docs/native/ci-mac.md).
 
 ### Widget gallery
 
@@ -125,7 +126,7 @@ The address holds what is shown: `?widget=battery&look=night` is one widget in t
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in three others that each take a third of the tests. The first builds and tests as the [Signal K plugin registry](https://github.com/SignalK/signalk-plugin-registry) does for a release's score: with no network, nothing under `/home` to write to, and 60 seconds for all the unit tests. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. On `main`, the iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs-on-main). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
+CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in three others that each take a third of the tests. The first builds and tests as the [Signal K plugin registry](https://github.com/SignalK/signalk-plugin-registry) does for a release's score: with no network, nothing under `/home` to write to, and 60 seconds for all the unit tests. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. A change to the cases in [test/contract/saved](test/contract/README.md#what-the-web-saves) runs both apps' core tests, which the workflow itself decides. The iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 
@@ -178,7 +179,7 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 - Read a value's metadata through `withDefaults`, so every screen has the same defaults.
 - A `displayFormat` applies to its `targetUnit` only. It replaces the one decimal Signal K's own presets give every angle, and the server marks what is stored for the value in `displayUnits.override`.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
-- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/11-gauge-ranges.md](docs/research/11-gauge-ranges.md). Don't estimate one.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/widgets-and-dashboards/gauge-ranges.md](docs/research/widgets-and-dashboards/gauge-ranges.md). Don't estimate one.
 - Run `npm run tokens` after changing it. The native apps learn from it which angles have a side.
 - Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
@@ -189,6 +190,10 @@ Paths already in the code are not an example to follow.
 ### Design
 
 A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
+
+### Performance
+
+[docs/performance.md](docs/performance.md) says what the project holds a page's cost to, and how to measure it. A change meant to make a page cheaper, or one that adds motion, a subscription or work for each message from the boat, runs `npm run perf` on the pages it touches before and after and says in the description what it measured. Keep that document's figures and its list of what costs too much in step with the change.
 
 ### Screenshots
 
@@ -218,8 +223,9 @@ Each feature has a page in [docs/features](docs/features) that says what it does
 
 What to look for in this project, besides what any review covers:
 
-- **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, nothing may be sent.
+- **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, and is the kind of answer that was asked for and not a page from a proxy, nothing may be sent.
 - **The way back from a web app's page.** Where a phone app loads a web app's page again, follow it from a page someone reached later, and from an address with a part after #, as well as from the first page. Try it after a form that failed, one still on its way and one that was answered.
+- **Where else a schema says it.** Where code reads one keyword of a plugin's schema, such as `required`, `type` or `default`, check the other places JSON Schema lets the same thing be said: inside `allOf`, `anyOf`, `oneOf` and `if`/`then`/`else`, and by `const` or `enum` in place of `type`.
 - **A case that can't occur.** Before reporting an unusual path, ID or name, check that the specification and the server allow it, as [Fixes](#fixes) says. Report code written for one that they don't.
 
 ## Releases

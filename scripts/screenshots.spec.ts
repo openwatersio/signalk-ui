@@ -77,10 +77,10 @@ const PAGES = [
     name: 'Electrical',
     icon: 'battery',
     items: [
-      { ...device('battery', 'electrical.batteries.house', '2x1'), place: [0, 0, 12, 8] },
-      { ...device('battery', 'electrical.batteries.starter', '2x1'), place: [12, 0, 12, 8] },
-      { ...device('solar-charger', 'electrical.solar.1', '2x1'), place: [0, 8, 12, 8] },
-      { ...device('charger', 'electrical.chargers.shore', '2x1'), place: [12, 8, 12, 8] }
+      { ...device('battery', 'electrical.batteries.house', '2x1'), places: { '9x6': [0, 0, 5, 3] } },
+      { ...device('battery', 'electrical.batteries.starter', '2x1'), places: { '9x6': [5, 0, 4, 3] } },
+      { ...device('solar-charger', 'electrical.solar.1', '2x1'), places: { '9x6': [0, 3, 5, 3] } },
+      { ...device('charger', 'electrical.chargers.shore', '2x1'), places: { '9x6': [5, 3, 4, 3] } }
     ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
   },
   {
@@ -221,7 +221,7 @@ test('Home: apps and widgets', async ({ page }) => {
 
 test('Home: a page for the electrics', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 740 })
-  await open(page, 'dark', './#/?page=electrical')
+  await open(page, 'dark', './#/dashboard/electrical')
   await expect(page.getByText('House bank')).toBeVisible()
   await shoot(page, 'home-electrical')
 })
@@ -231,19 +231,25 @@ const UNDERWAY_PAGE = {
   name: 'Underway',
   icon: 'sailboat',
   items: [
-    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk' },
+    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '9x6': [0, 0, 6, 6] } },
     ...[
       'navigation.speedOverGround',
       'environment.depth.belowTransducer',
       'environment.wind.speedApparent',
       'navigation.courseOverGroundTrue'
-    ].map((path) => ({ ...number(path), id: `underway:${path}`, size: '2x1' }))
+    ].map((path, index) => ({
+      ...number(path),
+      id: `underway:${path}`,
+      size: '2x1',
+      // As its template places them.
+      places: { '9x6': [6, [0, 2, 4, 5][index], 3, index < 2 ? 2 : 1] }
+    }))
   ]
 }
 /** The chart draws its map from the internet, some time after it has loaded. */
 const underway = async (page: Page, look: Look, items: object[] = UNDERWAY_PAGE.items) => {
   await save({ pages: [PAGES[0], { ...UNDERWAY_PAGE, items }], background: { kind: 'none' } })
-  await open(page, look, './#/?page=underway')
+  await open(page, look, './#/dashboard/underway')
   await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('fb-map-toolbar').first()).toBeAttached()
   await page.waitForTimeout(5000)
 }
@@ -260,18 +266,18 @@ test('Home: several apps beside widgets', async ({ page }) => {
   const more = ['@mxtommy/kip', '@signalk/instrumentpanel'].map((app) => ({ type: 'frame', id: `pane:${app}`, app }))
   // Arranged by hand: a large chart, two smaller apps down the side, and the readings along the bottom.
   const places = [
-    [0, 0, 15, 12],
-    [15, 0, 9, 8],
-    [15, 8, 9, 8],
-    [0, 12, 4, 4],
-    [4, 12, 4, 4],
-    [8, 12, 4, 4],
-    [12, 12, 3, 4]
+    [0, 0, 6, 5],
+    [6, 0, 3, 3],
+    [6, 3, 3, 3],
+    [0, 5, 2, 1],
+    [2, 5, 2, 1],
+    [4, 5, 1, 1],
+    [5, 5, 1, 1]
   ]
   await underway(
     page,
     'dark',
-    [chart!, ...more, ...readings].map((item, index) => ({ ...item, place: places[index] }))
+    [chart!, ...more, ...readings].map((item, index) => ({ ...item, places: { '9x6': places[index] } }))
   )
   // It opens with what is new in it.
   await page.frameLocator('iframe[title="Instrument Panel"]').getByRole('button', { name: 'Close' }).first().click()

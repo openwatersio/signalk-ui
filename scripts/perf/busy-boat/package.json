@@ -1,0 +1,11 @@
+{
+  "name": "signalk-perf-busy-boat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A busy boat for measuring what the UI costs. It is installed only on the server that `npm run perf` starts.",
+  "main": "index.cjs",
+  "keywords": [
+    "signalk-node-server-plugin"
+  ],
+  "signalk-plugin-enabled-by-default": true
+}

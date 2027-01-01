@@ -49,14 +49,16 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** A dashboard's place in the menu, which is the one way to it. */
 const place = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true })
 /** Every place in the menu that shows, in order. */
-const places = (page: Page) => menu(page).locator('a:visible, button:visible:not([aria-label="Main menu"])')
+const places = (page: Page) => menu(page).locator('a:visible, button:visible')
 const naming = (page: Page) => page.locator('main').getByRole('textbox', { name: 'Dashboard name' })
 /** The dashboards, in the menu's order. */
 const dashboards = (page: Page) =>
   menu(page)
     .locator('a')
     .evaluateAll((all) =>
-      all.filter((each) => /#\/(\?|$)/.test((each as HTMLAnchorElement).href)).map((each) => each.textContent)
+      all
+        .filter((each) => /#\/(dashboard\/|\?|$)/.test((each as HTMLAnchorElement).href))
+        .map((each) => each.textContent)
     )
 const choose = async (page: Page, name: string) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
@@ -153,7 +155,7 @@ test('each dashboard has an address to save, and Back returns to the one before'
   await expect(page).toHaveTitle('Sailing · Signal K')
   await expect(tile(page, 'KIP')).toBeVisible()
   await expect(tile(page, 'Freeboard-SK')).toHaveCount(0)
-  await expect(page).toHaveURL(/#\/\?page=sail$/)
+  await expect(page).toHaveURL(/#\/dashboard\/sailing$/)
   await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
   await expect(place(page, 'Home')).not.toHaveAttribute('aria-current')
   await page.reload()
@@ -175,7 +177,7 @@ test('each dashboard has an address to save, and Back returns to the one before'
 
 test('an app opened from a dashboard leaves that dashboard marked in the menu', async ({ page }) => {
   await seed(TWO)
-  await page.goto('./#/?page=sail')
+  await page.goto('./#/dashboard/sailing')
   await tile(page, 'KIP').getByRole('link').click()
   await expect(page).toHaveURL(/#\/apps\//)
   await expect(menu(page).locator('[aria-current]')).toHaveText('Sailing')
@@ -199,12 +201,12 @@ test('going to a dashboard and arranging them keep the rest of the address', asy
   await seed(TWO)
   await page.goto('./#/?sky=storm')
   await place(page, 'Sailing').click()
-  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
+  await expect(page).toHaveURL(/#\/dashboard\/sailing\?sky=storm$/)
   await edit(page)
   await choose(page, 'Move earlier')
-  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
+  await expect(page).toHaveURL(/#\/dashboard\/sailing\?sky=storm$/)
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
+  await expect(page).toHaveURL(/#\/dashboard\/sailing\?sky=storm$/)
   await place(page, 'Home').click()
   await expect(page).toHaveURL(/#\/\?sky=storm$/)
 })
@@ -222,7 +224,7 @@ test('Back closes settings that were open for the dashboard it leaves', async ({
   await expect(page.getByRole('dialog', { name: 'Widget settings' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('dialog', { name: 'Widget settings' })).toHaveCount(0)
-  await expect(page).not.toHaveURL(/page=/)
+  await expect(page).not.toHaveURL(/dashboard/)
 })
 
 test('what is changed while saving for everyone is still answering stays', async ({ page }) => {
@@ -265,11 +267,11 @@ test('Back isn’t undone by a save for everyone that is answered after it', asy
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
   await page.goBack()
-  await expect(page).not.toHaveURL(/page=/)
+  await expect(page).not.toHaveURL(/dashboard/)
   answer()
   await expect(naming(page)).toHaveCount(0)
   await page.waitForTimeout(300)
-  await expect(page).not.toHaveURL(/page=/)
+  await expect(page).not.toHaveURL(/dashboard/)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
 })
 
@@ -296,13 +298,13 @@ test('neither a swipe nor an arrow key leaves a dashboard', async ({ page }) => 
   await page.mouse.wheel(400, 0)
   await page.waitForTimeout(300)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  await expect(page).not.toHaveURL(/page=/)
+  await expect(page).not.toHaveURL(/dashboard/)
 })
 
 test('a dashboard starts at its top, and coming back returns to where it was scrolled', async ({ page }) => {
   await seed(TWO)
   await page.setViewportSize({ width: 1180, height: 220 })
-  await page.goto('./#/?page=sail')
+  await page.goto('./#/dashboard/sailing')
   await expect(tile(page, 'KIP')).toBeVisible()
   const main = page.locator('main')
   const top = () => main.evaluate((element) => element.scrollTop)
@@ -327,8 +329,94 @@ test('a dashboard starts at its top, and coming back returns to where it was scr
 
 test('an address for a dashboard that is gone shows the first', async ({ page }) => {
   await seed(TWO)
-  await page.goto('./#/?page=nope')
-  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  for (const address of ['./#/?page=nope', './#/dashboard/nope']) {
+    await page.goto(address)
+    await page.reload()
+    await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+    await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
+  }
+})
+
+test('an address by an id becomes the one by name, and Back goes past it', async ({ page }) => {
+  await seed(TWO)
+  for (const [address, now] of [
+    // As versions 0.1.0 to 0.3.1 have it.
+    ['./#/?page=sail', /#\/dashboard\/sailing$/],
+    ['./#/?sky=storm&page=sail', /#\/dashboard\/sailing\?sky=storm$/],
+    ['./#/dashboard/sail', /#\/dashboard\/sailing$/]
+  ] as const) {
+    await page.goto('./#/data')
+    await expect(page.getByRole('heading', { level: 1, name: 'Data' })).toBeVisible()
+    await page.goto(address)
+    await expect(tile(page, 'KIP')).toBeVisible()
+    await expect(page).toHaveURL(now)
+    await expect(page).toHaveTitle('Sailing · Signal K')
+    await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+    await page.goBack()
+    await expect(page.getByRole('heading', { level: 1, name: 'Data' })).toBeVisible()
+  }
+})
+
+test('a new name is in the address once it is done, and Back still finds the dashboard', async ({ page }) => {
+  await seed([...TWO, { id: 'other', name: 'Tanks', items: [PANEL] }])
+  await page.goto('./')
+  await place(page, 'Sailing').click()
+  await place(page, 'Tanks').click()
+  await expect(page).toHaveURL(/#\/dashboard\/tanks$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/dashboard\/sailing$/)
+  await place(page, 'Tanks').click()
+  await place(page, 'Sailing').click()
+  await edit(page)
+  await naming(page).fill('Météo')
+  await expect(place(page, 'Météo')).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/#\/dashboard\/sailing$/)
+  await done(page)
+  await expect(page).toHaveURL(/#\/dashboard\/meteo$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/dashboard\/tanks$/)
+  // This entry has the name it had then.
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/dashboard\/meteo$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Météo' })).toBeVisible()
+})
+
+test('an address with the first dashboard’s name keeps it through editing, and one without stays without', async ({
+  page
+}) => {
+  await seed(TWO)
+  await page.goto('./#/dashboard/home')
+  await edit(page)
+  await naming(page).fill('Saloon')
+  await done(page)
+  await expect(page).toHaveURL(/#\/dashboard\/saloon$/)
+  await place(page, 'Saloon').click()
+  await expect(page).toHaveURL(/#\/$/)
+  await edit(page)
+  await choose(page, 'Move later')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page).toHaveURL(/#\/$/)
+})
+
+test('an address by an id stays while other dashboards stand in for the boat’s', async ({ page }) => {
+  const saved = await admin.post(`${APP_DATA}/global/${HOME}/pages`, {
+    data: [{ items: [FREEBOARD] }, { id: 'mine', name: 'Underway', items: [KIP] }]
+  })
+  expect(saved.ok()).toBe(true)
+  let isFailing = true
+  await page.route(`**${APP_DATA}/global/**`, (route) =>
+    isFailing ? route.fulfill({ status: 500 }) : route.fallback()
+  )
+  // The dashboards of a boat nobody has arranged have one with this id.
+  await page.goto('./#/?page=underway')
+  await expect(place(page, 'Underway')).toHaveAttribute('aria-current', 'page')
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/#\/\?page=underway$/)
+  isFailing = false
+  await page.reload()
+  await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
+  await expect(place(page, 'Underway')).toBeVisible()
+  await expect(page).toHaveURL(/#\/\?page=underway$/)
 })
 
 test('adds a dashboard, names it where its name shows, and keeps it once it is done', async ({ page }) => {
@@ -350,7 +438,7 @@ test('adds a dashboard, names it where its name shows, and keeps it once it is d
   const { pages } = await stored()
   expect(pages[0]).toMatchObject({ id: 'home', items: [FREEBOARD, PANEL] })
   expect(pages[1]).toMatchObject({ name: 'Engine room', icon: 'engine', items: [] })
-  await expect(page).toHaveURL(new RegExp(`page=${pages[1].id}$`))
+  await expect(page).toHaveURL(/#\/dashboard\/engine-room$/)
 
   // Something is carried to it, and the menu still leads to it while Home is being edited.
   await place(page, 'Home').click()
@@ -376,7 +464,7 @@ test('Home is renamed, moved and removed like any other, and saved links still l
   // The one that was showing still is.
   await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
   await done(page)
-  await expect(page).toHaveURL(/#\/\?page=home$/)
+  await expect(page).toHaveURL(/#\/dashboard\/home$/)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
   expect((await stored()).pages).toMatchObject([
     { id: 'sail', name: 'Sailing' },
@@ -506,7 +594,7 @@ test('on a phone a dashboard is dragged from More to the bar, and back', async (
 
 test('Cancel leaves the dashboards as they were, and Escape loses nothing that was changed', async ({ page }) => {
   await seed(TWO)
-  await page.goto('./#/?page=sail')
+  await page.goto('./#/dashboard/sailing')
   await edit(page)
   await page.keyboard.press('Escape')
   await expect(naming(page)).toHaveCount(0)
@@ -529,7 +617,7 @@ test('Cancel leaves the dashboards as they were, and Escape loses nothing that w
 
 test('one that was added and isn’t kept leads back to where it started', async ({ page }) => {
   await seed(TWO)
-  await page.goto('./#/?page=sail')
+  await page.goto('./#/dashboard/sailing')
   await edit(page)
   await addEmpty(page)
   await choose(page, 'Remove dashboard')
@@ -550,7 +638,7 @@ test('one that was added and isn’t kept leads back to where it started', async
 
 test('adding one from an empty dashboard starts editing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
-  await page.goto('./#/?page=e')
+  await page.goto('./#/dashboard/empty')
   await addEmpty(page)
   await expect(naming(page)).toHaveValue('Dashboard 3')
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -570,7 +658,7 @@ test('on a slow device, a dashboard that was added is named and not the one befo
       else send()
     }
   })
-  await page.goto('./#/?page=e')
+  await page.goto('./#/dashboard/empty')
   const focused = await page.evaluateHandle(() => {
     const names: string[] = []
     addEventListener('focusin', ({ target }) => {
@@ -592,7 +680,7 @@ test('on a slow device, a dashboard that was added is named and not the one befo
 test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {
   await seed(TWO)
   await page.setViewportSize({ width: 1180, height: 230 })
-  await page.goto('./#/?page=sail')
+  await page.goto('./#/dashboard/sailing')
   await expect(tile(page, 'KIP')).toBeVisible()
   const small = page.locator('[data-slot="bar-title"]')
   const main = page.locator('main')
@@ -613,7 +701,7 @@ test('the name has room at every size, and the page under it doesn’t move', as
     [1280, 800]
   ] as const) {
     await page.setViewportSize({ width, height })
-    for (const address of ['./#/', './#/?page=sail']) {
+    for (const address of ['./#/', './#/dashboard/sailing']) {
       await page.goto(address)
       const icon = tile(page, 'Freeboard-SK').locator('img, svg').first()
       // What the boat is doing shows under its name once its data has come.

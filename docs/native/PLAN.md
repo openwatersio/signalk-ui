@@ -170,7 +170,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 
 ### App review
 
-- Apple wants more than a repackaged website, and allows web apps shown inside an app under conditions. The core screens are native for this reason too. The rules are in [platform constraints](../research/03-platform-constraints.md#native-app-and-store-rules).
+- Apple wants more than a repackaged website, and allows web apps shown inside an app under conditions. The core screens are native for this reason too. The rules are in [platform constraints](../research/signal-k/platform-constraints.md#native-app-and-store-rules).
 - Reviewers have no boat. Each app has a sample boat, which is also the way to try it without a server.
 
 ## Staying in step
@@ -193,7 +193,7 @@ The web's unit tests hold most of these cases already, written in TypeScript. Mo
 
 Each app has two files:
 
-- **`upstream.lock.json`** names the web commit the app matches. `contract/` beside it is a copy of the tokens, the built-in widgets and the contract cases from that commit, so an app builds without the web's tools.
+- **`upstream.lock.json`** names the web commit the app matches. `contract/` beside it is a copy of the tokens, the built-in widgets and the contract cases from that commit, so an app builds without the web's tools. Its core tests also read [test/contract/saved](../../test/contract/saved), the cases about what the web saves, where they are.
 - **`parity.md`** has a row for each page and behavior, with one of four states: **done**, **behind**, **different on purpose** with the reason, or **web only** with the reason.
 
 `node scripts/native.mjs pin ios <commit>` moves a pin, and `npm run tokens` then writes that app's colors. The pin moves only in a pull request that brings the app up to that commit. So the pin always answers "how far behind is it?" Moving it brings in the new tokens and cases, and CI checks that the copy is what the pinned commit holds.
@@ -243,7 +243,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **The first layout to try has a fixed number of columns:** groups such as Electrical, then everything in the chosen group under headings such as "House battery", then the value. A group with hundreds of values is the risk, so it is compared with one closer to the web's columns.
 - **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.
 - **Data comes before Notifications** because a notification opens the value it's about.
-- **Widgets come in three steps.** Home shows them among the apps in four columns. Both apps draw every kind from the same definitions as the web. Next come [dashboards](../specs/home.md#dashboards), as places in [the main menu](../specs/navigation.md), and arranging them. Widgets on the phone's own home screen follow.
+- **Widgets come in three steps.** Home shows them among the apps in four columns. Both apps draw every kind from the same definitions as the web. Each of the [dashboards](../specs/home.md#dashboards) is a place in [the main menu](../specs/navigation.md). Next comes arranging them. Widgets on the phone's own home screen follow.
 - **Testers get a build each night** from stage 2 on, as [releasing.md](releasing.md) says, so each layout and alert is tried on real phones as it is built.
 - **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), and both apps run the same cases. The web's sounds and the settings for them are described in [Notifications](../features/notifications.md#sound).
 - **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.

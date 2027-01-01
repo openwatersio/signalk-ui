@@ -6,14 +6,19 @@ import { useActiveUnits } from './unitPresets'
 import { formatNumber } from './units'
 import { SELF } from './vessels'
 
-/** A vessel's data, your own unless it says otherwise. Reading it starts live updates; they stop when no page is reading. */
-export function useBoatData(context = SELF) {
+/**
+ * A vessel's data, your own unless it says otherwise. Reading it starts live updates; they stop when no page is reading.
+ * A page that shows only some values names their `paths`, and only those are kept current. The rest of `items` is as
+ * the server had it when the whole was last read, which is every half minute, so that is how soon a value the boat
+ * starts to report is found. `isCurrent` is then about those paths alone.
+ */
+export function useBoatData(context = SELF, paths?: readonly string[]) {
   const query = queries.vesselData(context)
   const tree = useQuery({ ...query, queryFn: () => connection.feed(context).loadFrom(query.read) })
   useEffect(() => {
     if (tree.data) connection.feed(context).load(tree.data)
   }, [context, tree.data])
-  const { data: items, isCurrent } = useLiveData(context)
+  const { data: items, isCurrent } = useLiveData(context, paths)
   return {
     items,
     name: tree.data?.name,
@@ -28,6 +33,12 @@ export function useBoatData(context = SELF) {
     refetch: tree.refetch
   }
 }
+
+/**
+ * Keeps these paths of your own boat current while the page shows them, or all of them when none are named. Says
+ * whether they are what the server says now.
+ */
+export const useFollowing = (paths?: readonly string[]) => useLiveData(SELF, paths).isCurrent
 
 /** Turns meters into the unit you see distances in, once it's known. */
 export function useDistance() {

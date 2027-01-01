@@ -17,11 +17,16 @@ const SCREENS = {
   // The narrowest that has four columns, which are smaller here than on a narrower phone with three.
   phone: { name: 'Phone', width: 360, grid: 360 - 2 * 4 }
 }
+/** Tablet tiles drawn larger, as on a dashboard with few widgets. */
+const LARGER = [
+  { id: 'twice', name: 'Tablet, twice the size', scale: 2 },
+  { id: 'four', name: 'Tablet, four times the size', scale: 4 }
+]
 type Screen = keyof typeof SCREENS
 const SCREEN_IDS = Object.keys(SCREENS) as Screen[]
 
 type Boxes = Record<string, { width: number; height: number }>
-const boxOf = (screen: Screen, size: Size) => `${screen} ${size}`
+const boxOf = (screen: string, size: Size) => `${screen} ${size}`
 
 /** Home's own grid at each screen's width, out of sight, measured for how large a tile of each size comes out. */
 function Measure({ onMeasure }: { onMeasure: (boxes: Boxes) => void }) {
@@ -134,9 +139,29 @@ function Choices({ label, choices }: ChoicesProps) {
 }
 
 function Type({ type, boxes, states }: { type: WidgetType; boxes: Boxes; states: State[] }) {
-  const columns = SCREEN_IDS.flatMap((screen) =>
-    type.sizes.map((size, index) => ({ screen, size, box: boxes[boxOf(screen, size)], isFirst: index === 0 }))
-  )
+  // One size is enough at four times: the widest that is one row high, which keeps the page short.
+  const largest = (['2x1', '1x1'] as const).filter((size) => type.sizes.includes(size)).slice(0, 1)
+  const scaled = (box: Boxes[string] | undefined, scale: number) =>
+    box && { width: box.width * scale, height: box.height * scale }
+  const columns = [
+    ...SCREEN_IDS.flatMap((screen) =>
+      type.sizes.map((size, index) => ({
+        screen: screen as string,
+        size,
+        box: boxes[boxOf(screen, size)],
+        isFirst: index === 0
+      }))
+    ),
+    ...LARGER.flatMap(({ id, scale }) =>
+      // The largest are shown at one size only, one row tall, so that the page stays short enough to take a picture of.
+      (scale > 2 ? largest : type.sizes).map((size, index) => ({
+        screen: id,
+        size,
+        box: scaled(boxes[boxOf('tablet', size)], scale),
+        isFirst: index === 0
+      }))
+    )
+  ]
   const between = (isFirst: boolean) => (isFirst ? 'pl-8' : 'pl-3')
   return (
     // Its own space on every side, so a picture of it has an edge.
@@ -151,6 +176,16 @@ function Type({ type, boxes, states }: { type: WidgetType; boxes: Boxes; states:
             {SCREEN_IDS.map((screen) => (
               <th key={screen} scope="colgroup" colSpan={type.sizes.length} className="pt-2 pl-8 font-semibold">
                 {SCREENS[screen].name}, {SCREENS[screen].width} wide
+              </th>
+            ))}
+            {LARGER.map(({ id, name, scale }) => (
+              <th
+                key={id}
+                scope="colgroup"
+                colSpan={scale > 2 ? largest.length : type.sizes.length}
+                className="pt-2 pl-8 font-semibold"
+              >
+                {name}
               </th>
             ))}
           </tr>

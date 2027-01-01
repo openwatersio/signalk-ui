@@ -200,8 +200,8 @@ export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPa
 export function moveTo(pages: LayoutPage[], id: string, to: number, from: number): LayoutPage[] {
   const found = pages[from]?.items.find((each) => each.id === id)
   if (!found || !pages[to] || to === from) return pages
-  // Its place was on the page it leaves.
-  const { place: _, ...item } = found
+  // Its places were on the page it leaves.
+  const { place: _, places: __, ...item } = found
   if (item.type === 'frame' && (!canShow(pages, to, { isPane: true }) || isOn(pages, id, to))) return pages
   const rest = remove(pages, id, from)
   if (isOn(rest, id, to)) return rest
@@ -213,7 +213,7 @@ export function moveTo(pages: LayoutPage[], id: string, to: number, from: number
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
 
 /**
- * What the address calls each page, in order. A page saved without an id, or with one another page already has, is
+ * What each page is known by, in order. A page saved without an id, or with one another page already has, is
  * called by where it is.
  */
 export function pageIds(pages: LayoutPage[]): string[] {
@@ -230,6 +230,9 @@ export function pageIds(pages: LayoutPage[]): string[] {
     return made
   })
 }
+
+/** Whether someone named a page, or what made it did. */
+export const hasName = (page: LayoutPage) => text(page.name) !== undefined
 
 /** What a page is called. The first is Home until someone names it. */
 export const pageName = (page: LayoutPage | undefined, index: number) =>

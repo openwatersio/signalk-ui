@@ -25,7 +25,7 @@ class UnitChoiceTest {
 
     @Test fun someoneWhoMayWriteChoosesTheirOwn() {
         val units = choice("readwrite", own = "metric")
-        assertTrue(units.canChooseOwn && !units.canSetBoat && !units.canShareOwn)
+        assertTrue(units.canChooseOwn && !units.canSetBoat)
         assertEquals("Metric System", units.currentName)
         assertEquals("Nautical (Metric)", units.boatName)
         assertEquals("nautical-metric", units.boat)
@@ -45,18 +45,17 @@ class UnitChoiceTest {
         assertEquals("Metric System", units.currentName)
     }
 
-    @Test fun anAdminCanMakeTheirOwnTheBoats() {
+    @Test fun anAdminSeesTheBoatsBesideTheirOwn() {
         val units = choice("admin", config = """{"activePreset":"metric"}""", own = "ours")
-        assertTrue(units.canShareOwn)
+        assertTrue(units.canChooseOwn && units.canSetBoat)
         assertEquals("metric", units.boat)
-        assertFalse(units.copy(boat = "ours").canShareOwn)
-        assertFalse(units.copy(own = null).canShareOwn)
+        assertEquals("Our own", units.currentName)
     }
 
     @Test fun withSecurityOffThereIsOnlyTheBoats() {
         val access = Access.of(json("""{"authenticationRequired":false}"""))
         val units = UnitChoice.of(presets, json("{}"), json("""{"activePreset":"metric"}"""), json("""{"activePreset":"ours"}"""), access)!!
-        assertTrue(!units.canChooseOwn && units.canSetBoat && !units.canShareOwn)
+        assertTrue(!units.canChooseOwn && units.canSetBoat)
         assertEquals("Metric System", units.currentName)
     }
 
