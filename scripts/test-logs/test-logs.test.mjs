@@ -223,7 +223,9 @@ it('passes on how a command ended, and each line it wrote', async () => {
 })
 
 it('stops a command that takes too long, and ends even when what it started keeps its output open', () => {
-  const inner = `require('node:child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'ignore'] }); setInterval(() => {}, 1000)`
+  const pid = path.join(mkdtempSync(path.join(tmpdir(), 'test-logs-')), 'pid')
+  const inner = `const { pid } = require('node:child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'ignore'] })
+    require('node:fs').writeFileSync(${JSON.stringify(pid)}, String(pid)); setInterval(() => {}, 1000)`
   const outer = `import { follow } from './scripts/test-logs/follow.mjs'
     const { result } = await follow(process.execPath, ['-e', ${JSON.stringify(inner)}], { minutes: 0.5 / 60, onLine() {} })
     console.error(result)`
@@ -236,8 +238,11 @@ it('stops a command that takes too long, and ends even when what it started keep
     encoding: 'utf8',
     timeout: 14_000
   })
+  const took = Date.now() - began
+  // Fails if it has ended, and then it didn't keep the output open.
+  process.kill(Number(readFileSync(pid, 'utf8')))
   expect(stderr).toBe('timedout\n')
-  expect(Date.now() - began).toBeLessThan(12_000)
+  expect(took).toBeLessThan(12_000)
 }, 15_000)
 
 it('leaves out what a machine is when told to', () => {
