@@ -1,0 +1,37 @@
+name: Tab trial
+on:
+  push:
+    branches: [bkeepers/native-tab-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the trial
+        shell: bash
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .key as $k | .value[] | select(.name == "iPhone 18 Pro") | {udid, k: $k}] | sort_by(.k) | last.udid')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" > /dev/null
+          xcodebuild build-for-testing -quiet -project ios/SignalK.xcodeproj -scheme SignalK -destination "id=$id" -derivedDataPath "$RUNNER_TEMP/dd"
+          mkdir -p "$RUNNER_TEMP/out"
+          failed=0
+          for test in testSwiftUIDrag testOurDrag testSystemEdit; do
+            xcrun simctl io "$id" recordVideo --codec h264 --force "$RUNNER_TEMP/out/$test.mp4" & video=$!
+            xcodebuild test-without-building -project ios/SignalK.xcodeproj -scheme SignalK -destination "id=$id" -derivedDataPath "$RUNNER_TEMP/dd" \
+              -only-testing:SignalKUITests/TabTrialTests/$test -resultBundlePath "$RUNNER_TEMP/$test.xcresult" 2>&1 | tee "$RUNNER_TEMP/out/$test.log" | grep -E 'TRIAL|error|passed|failed' || true
+            [ "${PIPESTATUS[0]}" = 0 ] || failed=1
+            kill -INT $video; wait $video || true
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$test.xcresult" --output-path "$RUNNER_TEMP/out/$test" > /dev/null || true
+          done
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tab-trial
+          path: ${{ runner.temp }}/out/
+          retention-days: 7

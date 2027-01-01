@@ -10,11 +10,11 @@ struct SignalKApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainView()
+            if let way = UserDefaults.standard.string(forKey: "tabTrial") { TabTrial(way: way) } else { MainView()
                 .themed()
                 .modifier(Alerting())
                 .environment(servers)
-                .environment(alerts)
+                .environment(alerts) }
         }
         .onChange(of: phase, initial: true) {
             switch phase {
