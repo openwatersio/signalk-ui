@@ -15,14 +15,12 @@ export interface FieldsCase {
   main?: string
 }
 
-/** Parts that hold the lesser fields. Whatever is drawn outside them is the main one. */
-const LESSER = new Set(['readings', 'equals', 'portion'])
-
+/** The first value drawn, unless it is one of several that are all alike. */
 function mainOf(part: unknown): string | undefined {
   if (!part || typeof part !== 'object') return undefined
-  const { is, value, children } = part as { is?: string; value?: unknown; children?: unknown[] }
-  if (is && LESSER.has(is)) return undefined
-  if (is !== 'stack' && typeof value === 'string') return value
+  const { show, value, children } = part as { show?: string; value?: unknown; children?: unknown[] }
+  if (show === 'alike') return undefined
+  if (typeof value === 'string') return value
   for (const child of children ?? []) {
     const found = mainOf(child)
     if (found) return found

@@ -2385,7 +2385,7 @@
         "tanks": {
           "fuel": {
             "0": {
-              "capacity": {
+              "currentVolume": {
                 "value": 0.2,
                 "meta": {
                   "units": "m3"
@@ -2415,10 +2415,9 @@
         "size": "1x2",
         "title": "Fuel tank",
         "short": "Fuel",
-        "word": "Capacity",
         "text": "0.2",
         "unit": "m3",
-        "opens": "tanks.fuel.0.capacity"
+        "opens": "tanks.fuel.0.currentVolume"
       }
     },
     {

@@ -1,0 +1,370 @@
+{
+  "package": "everything",
+  "schema": {
+    "title": "Everything a plugin's settings were found to need",
+    "required": ["interval", "notDescribed"],
+    "properties": {
+      "send": {
+        "type": "string",
+        "title": "What to send",
+        "enum": ["nav", "nav+env", "all"],
+        "enumNames": ["Navigation", "Navigation and weather", "Everything"],
+        "default": "nav"
+      },
+      "sections": {
+        "type": "array",
+        "title": "Sections to show",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": ["tanks", "batteries", "engine"],
+          "enumNames": ["Tanks", "Batteries", "Engine"]
+        },
+        "default": ["tanks"]
+      },
+      "channel": {
+        "title": "Release channel",
+        "anyOf": [
+          {
+            "const": "stable",
+            "title": "Stable"
+          },
+          {
+            "const": "beta",
+            "title": "Beta"
+          }
+        ],
+        "default": "stable"
+      },
+      "checks": {
+        "type": "object",
+        "title": "Paths this plugin needs",
+        "properties": {
+          "position": {
+            "type": "null",
+            "title": "navigation.position",
+            "default": null
+          },
+          "depth": {
+            "type": "null",
+            "title": "environment.depth.belowKeel",
+            "default": null
+          }
+        }
+      },
+      "about": {
+        "type": "null",
+        "title": "Alarms",
+        "description": "A heading with no default."
+      },
+      "days": {
+        "type": "number",
+        "title": "Days to keep",
+        "default": null
+      },
+      "interval": {
+        "type": "number",
+        "title": "Seconds between reports",
+        "default": 60,
+        "minimum": 1
+      },
+      "device": {
+        "type": "string",
+        "title": "Device",
+        "enum": [],
+        "enumNames": []
+      },
+      "radio": {
+        "type": "string",
+        "title": "Radio",
+        "oneOf": []
+      },
+      "alarm": {
+        "type": "object",
+        "title": "Alarm",
+        "required": ["radius"],
+        "properties": {
+          "radius": {
+            "type": "number",
+            "title": "Radius",
+            "default": 30
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "enum": ["warn", "alarm", "emergency"],
+            "default": "alarm"
+          },
+          "sound": {
+            "type": "boolean",
+            "title": "Sound",
+            "default": true
+          }
+        }
+      },
+      "hosts": {
+        "type": "array",
+        "title": "Hosts to check",
+        "default": [
+          {
+            "host": "example.com"
+          }
+        ],
+        "items": {
+          "type": "object",
+          "required": ["host"],
+          "properties": {
+            "host": {
+              "type": "string",
+              "title": "Host"
+            },
+            "negate": {
+              "type": "boolean",
+              "title": "Expect no answer",
+              "default": false
+            },
+            "ports": {
+              "type": "array",
+              "title": "Ports",
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "banner": {
+        "type": "string",
+        "title": "Banner",
+        "format": "textarea"
+      },
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": ["simple", "full"],
+        "default": "simple"
+      }
+    },
+    "dependencies": {
+      "mode": {
+        "oneOf": [
+          {
+            "properties": {
+              "mode": {
+                "enum": ["simple"]
+              }
+            }
+          },
+          {
+            "properties": {
+              "mode": {
+                "enum": ["full"]
+              },
+              "detail": {
+                "type": "string",
+                "title": "Detail",
+                "enum": ["hourly", "daily"],
+                "enumNames": ["Every hour", "Every day"],
+                "default": "daily"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "uiSchema": {
+    "ui:order": ["send", "sections", "*"],
+    "sections": {
+      "ui:widget": "checkboxes"
+    },
+    "banner": {
+      "ui:widget": "textarea"
+    }
+  },
+  "stored": [
+    {
+      "name": "never set up",
+      "saved": {
+        "send": "nav",
+        "sections": ["tanks"],
+        "channel": "stable",
+        "interval": 60,
+        "alarm": {
+          "radius": 30,
+          "state": "alarm",
+          "sound": true
+        },
+        "hosts": [
+          {
+            "host": "example.com",
+            "negate": false,
+            "ports": []
+          }
+        ],
+        "mode": "simple"
+      }
+    },
+    {
+      "name": "empty",
+      "configuration": {},
+      "saved": {
+        "send": "nav",
+        "sections": ["tanks"],
+        "channel": "stable",
+        "interval": 60,
+        "alarm": {
+          "radius": 30,
+          "state": "alarm",
+          "sound": true
+        },
+        "hosts": [
+          {
+            "host": "example.com",
+            "negate": false,
+            "ports": []
+          }
+        ],
+        "mode": "simple"
+      }
+    },
+    {
+      "name": "filled in",
+      "configuration": {
+        "send": "all",
+        "sections": ["tanks", "batteries"],
+        "channel": "beta",
+        "checks": {
+          "position": null,
+          "depth": null
+        },
+        "about": null,
+        "days": 7,
+        "interval": 61,
+        "device": "device 1",
+        "radio": "radio 1",
+        "alarm": {
+          "radius": 31,
+          "state": "emergency",
+          "sound": false
+        },
+        "hosts": [
+          {
+            "host": "host 1",
+            "negate": true,
+            "ports": [7, 8]
+          },
+          {
+            "host": "host 1",
+            "negate": true,
+            "ports": [7, 8]
+          }
+        ],
+        "banner": "banner 1",
+        "mode": "full",
+        "detail": "hourly"
+      },
+      "saved": {
+        "send": "all",
+        "sections": ["tanks", "batteries"],
+        "channel": "beta",
+        "checks": {
+          "position": null,
+          "depth": null
+        },
+        "about": null,
+        "days": 7,
+        "interval": 61,
+        "device": "device 1",
+        "radio": "radio 1",
+        "alarm": {
+          "radius": 31,
+          "state": "emergency",
+          "sound": false
+        },
+        "hosts": [
+          {
+            "host": "host 1",
+            "negate": true,
+            "ports": [7, 8]
+          },
+          {
+            "host": "host 1",
+            "negate": true,
+            "ports": [7, 8]
+          }
+        ],
+        "banner": "banner 1",
+        "mode": "full",
+        "detail": "hourly"
+      }
+    },
+    {
+      "name": "from an older version",
+      "configuration": {
+        "send": "all",
+        "sections": ["tanks", "batteries"],
+        "checks": {
+          "position": null,
+          "depth": null,
+          "removedSetting": "kept from an older version"
+        },
+        "about": null,
+        "interval": 61,
+        "device": "device 1",
+        "alarm": {
+          "radius": 31,
+          "state": "emergency",
+          "removedSetting": "kept from an older version"
+        },
+        "hosts": [
+          {
+            "host": "host 1",
+            "negate": true
+          },
+          {
+            "host": "host 1",
+            "negate": true
+          }
+        ],
+        "mode": "full",
+        "detail": "hourly",
+        "removedSetting": "kept from an older version"
+      },
+      "saved": {
+        "send": "all",
+        "sections": ["tanks", "batteries"],
+        "channel": "stable",
+        "checks": {
+          "position": null,
+          "depth": null,
+          "removedSetting": "kept from an older version"
+        },
+        "about": null,
+        "interval": 61,
+        "device": "device 1",
+        "alarm": {
+          "radius": 31,
+          "state": "emergency",
+          "sound": true,
+          "removedSetting": "kept from an older version"
+        },
+        "hosts": [
+          {
+            "host": "host 1",
+            "negate": true,
+            "ports": []
+          },
+          {
+            "host": "host 1",
+            "negate": true,
+            "ports": []
+          }
+        ],
+        "mode": "full",
+        "detail": "hourly",
+        "removedSetting": "kept from an older version"
+      }
+    }
+  ]
+}

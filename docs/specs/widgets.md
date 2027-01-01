@@ -95,10 +95,9 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `id` | Unique in the widget |
 | `show` | How it is shown. See below |
 | `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll`. Left out, the person picks it |
-| `of` | For a `number` that is part of something, the path of the whole, such as a tank's `capacity` |
 | `title` | Its name, where the path's own won't do |
-| `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is. On a main field drawn as a bar or a dial, only a screen reader says it |
-| `main` | The one thing to see at a glance. One field at most. When none says so, numbers [matter alike](#layout-belongs-to-the-host), and a widget with any other kind of field, or one with `of`, leads with its first |
+| `label` | What the value is, such as "Oil", shown with it. It is for where the unit doesn't say, as with two voltages. When one field of a widget needs a label, all but a main one have one. On a main field drawn as a bar or a dial, only a screen reader says it |
+| `main` | The one thing to see at a glance. One field at most. When none says so, numbers [matter alike](#layout-belongs-to-the-host), and a widget with any other kind of field leads with its first |
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
 | `required` | Without it the widget shows as not set up |
@@ -107,7 +106,7 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 
 | `show` | Is | Needs |
 | --- | --- | --- |
-| `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
+| `number` | The value as text, with its unit | Any value |
 | `level` | A bar that fills, in the color of the alarm zone its value is in | A range. Without one it is only the number, since an empty bar would read as an empty tank |
 | `gauge` | A dial, in the color of the alarm zone its value is in, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | Lines over time, past or to come. See [Graphs](#graphs) | A path, or a series |
@@ -197,8 +196,8 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 | Size | Shows |
 | --- | --- |
-| `1x1` | The main field and one more. Alone, a level has its bar, and a part of a whole is there only while it is in an alarm zone |
-| `2x1`, `1x2` | The main field, and two more. In a `1x2` a level stands upright over its number |
+| `1x1`, `1x2` | The main field and one more. In a tall one, such as a `1x2`, a level stands upright over its number |
+| `2x1` | The main field and two more |
 | `4x1`, `1x4` | A strip: the main field, and as many more as fit along it |
 | `2x2` | The main field large, and up to four more |
 | `4x2`, `4x4` | A graph at full width, or more fields |
@@ -206,11 +205,20 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own, except the built-in ones, which [do for now](#versions).
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
-- **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
-- **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
-- **A unit grows with its number.** After a number it is half the number's size, and under one a quarter. So is the whole line under a number, such as "L of 200 L" or a word with a unit, as far as its width fits. It is never smaller than 12 px, so in a tile of ordinary size it is as small as the name, and in a large one it can be read from as far as the value. A number gives up room to a unit after it that needs more than a 12 px one had. The name and the word beside a reading stay 12 px. The iOS and Android apps draw every unit at 12.
+- **Numbers with no main one among them are equals,** as a charger's voltage and current are. Each is as large as a main number, side by side where the tile is wide, each centered in its part, and under each other elsewhere, with their digits ending on one line. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`.
+- **The tile decides the sizes.** The main number's size follows from the tile's width and height, and not from the widget, so two widgets in tiles of one shape match. A number that is longer than its tile is wide is smaller, and so is one in a dial, which is a little over a quarter of the dial's width. A number alone in its tile is about a third larger.
+- **A tile is stacked or wide.** One that is more than 1.6 times as wide as it is tall is wide, if it is at least 140 px wide. Both are measured inside, without the name.
+- **Stacked, the main field is on top and centered,** with its bar, dial or graph. The other fields are a row under it, each centered in an equal part of the tile's width, with its label under it. Where a tile is too narrow for four across, they are in two rows of two.
+- **Wide, the main field is at the left edge and the others are a stack at the right edge.** Their digits end on one line and their units start on one. Labels are before them, or under each where the tile is too narrow for that. Two fill the main number's height, with the second standing on its line. A bar runs the full width under both. A graph has the place of the stack.
+- **A bar always reaches both sides of the tile,** except at a size that has room for one other field, in a tile that is more than 1.4 times as tall as it is wide, and 130 px tall, where it stands up.
+- **A dial has its unit under its number,** and the numbers at the ends of its range where it is large enough to read them.
+- **The other fields share one text size,** about a third of the main number's, and at least 14 px where that fits. In a row it is also held to what four across leave room for. Where a tile is too short for all of them, the last is left out, and the ones in an alarm zone are left out last. Equals are all drawn, and so are a graph's lines.
+- **Numbers keep their place as they change.** Each has the room of the longest it has been in the last minute, and its digits end at a fixed place in it. For a large number that room is at most one digit more than it has now. A number also keeps the most decimals it had in that minute, and zero has no sign. In a row, one that gains a digit moves none of the others. The [design guidelines](../design/README.md#numbers-that-change) have the reasons.
+- **Gaps follow from the main number,** and are measured from the digits.
+- **A unit grows with its number.** After a main number it is a little under half its size, and after another a quarter of the main one's, as a label is. None is smaller than 12 px, except in a tile too small for that. The name stays 12 px.
+- **The iOS and Android apps don't follow these layouts yet.** They size each number to the room it has, draw every unit at 12 px, put a word beside its number, and hold a number's size for half a minute. A tank there also has its capacity.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
-- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/appearance/typefaces.md) compares it with others. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
+- **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/appearance/typefaces.md) compares it with others. Digits are tabular, so one that changes doesn't move the others. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
@@ -463,7 +471,7 @@ What is made is a definition in the format above. A battery built by hand is the
 | `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |
-| `paths` | What the person chose for a field, by the field's id, or for a whole by the path in `of`: `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
+| `paths` | What the person chose for a field, by the field's id: `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
 | `options` | What else the person changed: `label` and `name`, `decimals`, `color`, and `tap` |
 
 - **Only choices are saved.** Defaults stay with the definition, so a better default reaches every widget that never changed it.
@@ -539,19 +547,15 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and for a unit that is `below`, `label`, a word before it, and `of`, the slot of the whole |
-| `readings` | Several values in numbers of one size, each after its word, or over it in a narrow tile | `columns` of 1 or 2, and `children` that each have a `value`, and can have a `label` and an `align` |
-| `equals` | Several values side by side in numbers of one size, each centered over its word and unit | `columns` of 1 or 2, and `children` like those of `readings` |
-| `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
+| `value` | A number in `figures` | `value`, `label` |
+| `figures` | A widget's numbers, with the bar, dial or graph of the first, placed together by [compose.ts](../../src/widgets/compose.ts) | `show` of `number`, `level`, `gauge` or `graph` for the first number, or `alike` when none is the main one, and `children`, each a `value`. For a graph, also what `graph` has, and `hasKeys` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
-| `bar` | A level, in the color of the zone it is in | `value`, `direction` |
-| `gauge` | An arc that fills to the value, in the color of the zone it is in | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 | `graph` | A slot's past as a line, with other slots' on the same axis | `value`, `lines`, `span`, `direction` |
 | `keys` | A piece of each further line of a graph, with its name and its number | `value`, `lines` |
 
-In a stack, a `stack`, `value`, `readings`, `equals`, `bar`, `gauge`, `switch` or `graph` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `figures`, `switch` or `graph` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 
@@ -603,7 +607,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 ## Later
 
-- **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/widgets-and-dashboards/widget-formats.md) has how each of them saves a dashboard.
+- **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/widgets-and-dashboards/widget-formats.md) has how each of them saves a dashboard, and [what their dashboards do](../research/widgets-and-dashboards/signal-k-dashboards.md#bringing-a-dashboard-over) has what would come across.
 - **Widgets that are web pages in a frame,** such as today's [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets. They are a last resort, for what is still missing once fields, content and drawings are built. Each one is a web page to run on the device showing it, needs a web view in the iOS and Android apps, and can't be on a phone's home screen.
 - **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
 - **A choice of typeface for widgets,** in Settings.
