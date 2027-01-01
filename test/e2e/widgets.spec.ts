@@ -720,7 +720,7 @@ test('leaves a dial’s range out where it is too small to read, and keeps a lon
   }
 })
 
-for (const width of [320, 390, 412, 430])
+for (const width of [320, 360, 390, 412, 430])
   test(`keeps every number readable and inside its tile on a phone ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await report(page, {
@@ -775,7 +775,9 @@ for (const width of [320, 390, 412, 430])
       all.map((number) => {
         const inside = number.getBoundingClientRect()
         const tile = number.closest('[data-widget]')!.getBoundingClientRect()
-        const word = number.closest('[data-widget]')!.querySelector('.absolute.truncate')
+        const words = [...number.parentElement!.querySelectorAll('[data-word], [data-unit]')].map((each) =>
+          each.getBoundingClientRect()
+        )
         return {
           text: number.textContent,
           size: parseFloat(getComputedStyle(number).fontSize),
@@ -784,7 +786,7 @@ for (const width of [320, 390, 412, 430])
             inside.left >= tile.left &&
             inside.right <= tile.right &&
             inside.bottom <= tile.bottom,
-          isCut: !!word && word.scrollWidth > word.clientWidth
+          isCut: words.some(({ left, right, bottom }) => left < tile.left || right > tile.right || bottom > tile.bottom)
         }
       })
     )
@@ -796,8 +798,10 @@ for (const width of [320, 390, 412, 430])
         expect(sizes).toHaveLength(2)
         expect(sizes[0]).toBeCloseTo(sizes[1]!, 1)
       }
+    // Four columns are the narrowest a tile gets, where a number this long and its unit don't both fit at 12.
+    const smallest = width === 360 ? 11 : 12
     for (const { text, size, fits, isCut } of numbers) {
-      expect(size, `${text}`).toBeGreaterThanOrEqual(12)
+      expect(size, `${text}`).toBeGreaterThanOrEqual(smallest)
       expect(fits, `${text}`).toBe(true)
       expect(isCut, `${text}`).toBe(false)
     }
@@ -853,7 +857,7 @@ for (const width of [320, 360, 390, 412, 430])
       await expect(tanks.getByText('of 20000 L', { exact: true })).toBeVisible()
     }
 
-    const drawn = await page.locator('[data-widget] :is(.tabular-nums, .truncate)').evaluateAll((all) =>
+    const drawn = await page.locator('[data-widget] :is(.tabular-nums, .truncate, [data-word])').evaluateAll((all) =>
       all.map((each) => {
         const inside = each.getBoundingClientRect()
         const tile = each.closest('[data-widget]')!.getBoundingClientRect()

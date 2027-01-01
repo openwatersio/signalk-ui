@@ -24,6 +24,14 @@ describe('layOut', () => {
       })
   })
 
+  it('keeps the numbers a switch has with it', () => {
+    const fields: Field[] = [
+      { id: 'pump', show: 'switch', main: true },
+      { id: 'current', show: 'number', path: 'current' }
+    ]
+    expect(slotsIn(layOut(fields, '2x1', all))).toEqual(['pump', 'current'])
+  })
+
   it('puts the main field first, then as many of the rest as there is room for, in their order', () => {
     expect(slotsIn(layOut(FIELDS, '1x1', all))).toEqual(['charge', 'voltage'])
     expect(slotsIn(layOut(FIELDS, '2x1', all))).toEqual(['charge', 'voltage', 'current'])

@@ -122,16 +122,16 @@ function stack(part: Part, drawing: Drawing) {
   )
 }
 
+/** A number as it is drawn, with a minus sign and not a hyphen. */
+const written = (text: string) => text.replace(/^-/, '−')
 /** How wide a number is drawn, or the widest it gets, as a share of its size. */
 export const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>) =>
-  numberWidth(widest) + (side === undefined ? 0 : CHEVRONS)
+  numberWidth(written(widest)) + (side === undefined ? 0 : CHEVRONS)
 /** About how wide a word or a unit is, set small, with the gap beside it. In rem, as the text is. */
 export const smallWidth = (text: string, gap: number) => (text ? text.length * DIGIT * 0.75 + gap : 0)
 /** Numbers up to this wide are sized alike, so one that gains a digit or a sign doesn't change the size of them all. */
-export const USUAL = numberWidth('-88.8')
+export const USUAL = numberWidth('−88.8')
 
-/** A number as it is drawn, with a minus sign as wide as a digit. */
-const written = (text: string) => text.replace(/^-/, '−')
 const NUMBER = 'font-semibold tracking-tight whitespace-nowrap tabular-nums leading-none'
 const SMALL = 'font-medium whitespace-nowrap leading-none'
 
@@ -139,8 +139,10 @@ const JUSTIFY = { start: 'justify-start', center: 'justify-center', end: 'justif
 
 /** A number by itself, with its unit after it, as large as fits the room the part has. */
 function Lone({ part, drawing }: { part: Part; drawing: Drawing }) {
-  const slot = slotOf(part, drawing)
-  const [held] = useLately([slot ? roomOf(slot) : 0], `${drawing.size} ${slot?.format ?? ''}`)
+  const given = slotOf(part, drawing)
+  const of = `${drawing.size} ${given?.format ?? ''}`
+  const [slot] = useDecimals(given ? [given] : [], of)
+  const [held] = useLately([slot ? roomOf(slot) : 0], of, SPARE + MINUS)
   if (!slot) return null
   const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
   // Anything up to four digits is sized alike.
@@ -159,7 +161,8 @@ function Lone({ part, drawing }: { part: Part; drawing: Drawing }) {
         }}
         className="flex flex-none items-baseline gap-1 leading-none whitespace-nowrap"
       >
-        <Digits slot={slot} />
+        {/* Its digits end in one place in the room it lately needed. */}
+        <Digits slot={slot} style={{ minWidth: `${held}em` }} className="text-end" />
         {slot.unit && (
           <span className={cn(SMALL, 'text-[length:max(0.75rem,0.5em)] text-muted-foreground')}>{slot.unit}</span>
         )}
@@ -184,7 +187,26 @@ const USUAL_BOXES: Record<Size, { width: number; height: number }> = {
   '2x2': { width: 220, height: 223 }
 }
 
-const decimalsIn = (text: string) => /^-?\d+\.(\d+)/.exec(text)?.[1]?.length ?? 0
+/** The digits before a number's point, and after it. Not for one with an exponent, which has no decimals to add to. */
+function digitsOf(text: string) {
+  const [, whole = '', decimals = ''] = /^-?(\d+)(?:\.(\d+))?(?![\d.e])/.exec(text) ?? []
+  return { whole: whole.length, decimals: decimals.length }
+}
+/** The most digits a number is filled up to. A value that nobody chose decimals for is read to as many. */
+const DIGITS = 6
+
+/** Numbers with the most decimals each has lately had, so one that has no set number of them doesn't gain and lose them. */
+function useDecimals(slots: readonly SlotData[], of: string): SlotData[] {
+  const lately = useLately(
+    slots.map(({ text }) => digitsOf(text).decimals),
+    of
+  )
+  return slots.map((slot, index) => {
+    const { whole, decimals } = digitsOf(slot.text)
+    const wanted = Math.min(lately[index]!, DIGITS - whole)
+    return whole && wanted > decimals && slot.value !== undefined ? { ...slot, ...slot.read(wanted) } : slot
+  })
+}
 
 interface Shown {
   part: Part
@@ -235,19 +257,12 @@ function Figures({ part, drawing }: { part: Part; drawing: Drawing }) {
       .sort()
       .map((name) => slots[name]?.format ?? '')
   ].join('\n')
-  // One that has no set number of decimals keeps the most it has lately had. They are its own, so another reading in
-  // its place doesn't get them.
-  const decimals = useLately(
-    shown.map(({ slot }) => decimalsIn(slot.text)),
+  // Decimals are a reading's own, so another in its place doesn't get them.
+  const slotsRead = useDecimals(
+    shown.map(({ slot }) => slot),
     [size, ...shown.map(({ slot }) => slot.format)].join('\n')
   )
-  const read = shown.map(({ slot, ...rest }, index) => ({
-    ...rest,
-    slot:
-      decimals[index]! > decimalsIn(slot.text) && slot.value !== undefined
-        ? { ...slot, ...slot.read(decimals[index]) }
-        : slot
-  }))
+  const read = shown.map((each, index) => ({ ...each, slot: slotsRead[index]! }))
   const rooms = useLately(
     read.map(({ slot }) => numberWidth(slot.text.replace(/^-/, ''))),
     of,

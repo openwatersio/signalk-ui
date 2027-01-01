@@ -182,6 +182,15 @@ describe('a charger', () => {
       screen.getByText('10')
     })
 
+    it('never rounds away a small reading, or fills up a large one past six digits, for its decimals', () => {
+      const { rerender } = render(number(12.4))
+      rerender(number(0.0000001))
+      screen.getByText('1e-7')
+      rerender(number(0.00000123456))
+      rerender(number(12.8))
+      screen.getByText('12.8000')
+    })
+
     it('starts afresh in a tile of another size', () => {
       const { rerender, unmount } = render(number(-1112.4, '1x1'))
       rerender(number(-812.4, '2x1'))

@@ -52,7 +52,7 @@ describe('compose', () => {
     expect(rest[0]!.unit!.x).toBeCloseTo(rest[1]!.unit!.x)
   })
 
-  it('has the same space over, between and under what is in a tile', () => {
+  it('has the same space over what is in a tile and between it', () => {
     const { lead, bar } = compose(battery(VOLTS, AMPS), '2x1', BOXES['2x1'])
     // From the line the name stands on, to the end of the body less what it has past the last line.
     const gaps = [topOf(lead!) + 10.5, bar!.y - lead!.y]
@@ -127,6 +127,31 @@ describe('compose', () => {
     const beside = compose(alike, '2x1', BOXES['2x1']).rest
     expect(beside[0]!.y).toBeCloseTo(beside[1]!.y)
     for (const drawn of [under, beside]) expect(drawn[0]!.size).toBe(drawn[1]!.size)
+  })
+
+  it('keeps them so beside a long main number on a phone', () => {
+    const phone = { width: 60, height: 75 }
+    const long = { ...battery(VOLTS), lead: { ...battery().lead!, ...value('100.0%') } }
+    const { lead, rest } = compose(long, '1x1', phone)
+    expect(rest[0]!.size).toBeLessThanOrEqual((lead!.size * 2) / 3 + 0.1)
+    expect(rest[0]!.size).toBeGreaterThanOrEqual(12)
+  })
+
+  it('makes a long word smaller, and not the number over it', () => {
+    const phone = { width: 60, height: 75 }
+    const { lead } = compose(
+      { lead: { ...value('124.0', undefined, 'gal of 20000 L'), show: 'number' }, rest: [], lines: [] },
+      '1x1',
+      phone
+    )
+    expect(lead!.size).toBeGreaterThan(18)
+    expect(wordWidth('gal of 20000 L') * lead!.word!.size).toBeLessThanOrEqual(60.01)
+  })
+
+  it('has a word within half a digit’s height of its number', () => {
+    for (const size of ['2x1', '2x2'] as const)
+      for (const { y, size: each, word } of compose(engine(COOLANT, OIL), size, BOXES[size]).rest)
+        expect(word!.y - word!.size * CAP - y).toBeLessThanOrEqual(each * CAP * 0.5 + 0.01)
   })
 
   it('puts them under each other in a square tile, however large', () => {

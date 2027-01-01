@@ -131,8 +131,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and the words beside its readings | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
-| A widget's unit | The same, and larger with a large number: half the number's size after it, a quarter under it, as is a line of words under it as far as its width fits | 12 pt, as the name | 12 sp, as the name |
+| A widget's name and the words of its readings | 12 px Roboto Flex medium, muted. A word is under its reading, and half its size where that is larger | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's unit | The same, and larger with a large number: half the number's size after it, and a third in a dial | 12 pt, as the name | 12 sp, as the name |
 | A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |

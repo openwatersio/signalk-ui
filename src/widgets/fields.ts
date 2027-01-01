@@ -154,7 +154,6 @@ export function layOut(
   const main = reported.find((field) => field.main) ?? reported[0]
   if (!main) return undefined
   if (main.show === 'graph') return graphed(main, size, absent, direction)
-  if (main.show === 'switch') return column(1, { is: 'switch', value: main.id, grow: 1 })
   const wholes = new Set(fields.flatMap(({ of }) => of ?? []))
   const portions = new Set([...wholes, ...fields.filter(({ of }) => of).map(({ id }) => id)])
   const severityOf = ({ id, of }: Field) => Math.max(severity(id), of ? severity(of) : 0)
@@ -177,6 +176,8 @@ export function layOut(
   const rest = mostSerious(others, ROOM[size])
   const numbers = rest.filter(({ id }) => !portions.has(id))
   const lines = rest.filter(({ id }) => portions.has(id))
+  if (main.show === 'switch')
+    return column(1, { is: 'switch', value: main.id, grow: 1 }, ...(numbers.length ? [figures('alike', numbers)] : []))
   return figures(
     main.show,
     [main, ...numbers],

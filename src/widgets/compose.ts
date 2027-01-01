@@ -14,6 +14,8 @@ export interface Value {
   unit?: string
   /** What it is, right under it. */
   word?: string
+  /** The largest its word can be, where there is little room for it. */
+  wordLimit?: number
 }
 
 export interface Content {
@@ -86,8 +88,11 @@ const small = (size: number, share = HALF) => Math.max(SMALLEST, size * share)
 const unitGap = (size: number) => Math.max(3, size * 0.09)
 const unitWidth = (unit: string | undefined, size: number, share = HALF) =>
   unit ? unitGap(size) + wordWidth(unit) * small(size, share) : 0
-/** From the line a number stands on to the line its word stands on. */
-const wordDrop = (size: number) => size * CAP * 0.42 + 2 + small(size) * CAP
+/** From the line a number stands on to the line its word stands on. The space between is at most half a digit's height. */
+const wordDrop = (size: number) => Math.min(size * CAP * 0.42 + 2, size * CAP * 0.5) + small(size) * CAP
+/** How large the others are beside a main number: a share of it, and as large as can be read well while that is no more than two thirds of it. */
+const lesser = (lead: number, share: number) =>
+  Math.max(lead * share, Math.min(READABLE, Math.max(SMALLEST, (lead * 2) / 3)))
 const heightOf = (values: readonly Value[], size: number) =>
   size * CAP + (values.some(({ word }) => word) ? wordDrop(size) : 0)
 
@@ -149,7 +154,14 @@ function centersOf(rows: Value[][], count: number, left: number, width: number, 
 }
 
 /** The rest in rows, in the first number of columns that they can be read in, as large as fits. */
-function gridOf(values: readonly Value[], left: number, width: number, limit: number, columns: number[]): Grid {
+function gridOf(
+  values: readonly Value[],
+  left: number,
+  width: number,
+  limit: number,
+  columns: number[],
+  readable = Math.min(READABLE, limit)
+): Grid {
   const counts = [...new Set(columns.map((count) => Math.min(count, values.length)))]
   const rowsOf = (count: number) =>
     Array.from({ length: Math.ceil(values.length / count) }, (_, row) => values.slice(row * count, (row + 1) * count))
@@ -157,24 +169,33 @@ function gridOf(values: readonly Value[], left: number, width: number, limit: nu
     for (const signs of [2, 1, 0]) {
       const rows = rowsOf(count)
       const fits = (size: number) => !!centersOf(rows, count, left, width, size, signs)
-      if (!fits(READABLE)) continue
-      const size = largest(Math.max(READABLE, limit), fits, READABLE)
+      if (!fits(readable)) continue
+      const size = largest(limit, fits, readable)
       return { size, rows, centers: centersOf(rows, count, left, width, size, signs)! }
     }
-  // Too long to be read at a good size, and still whole.
+  // Too long to be read at a good size, and still whole. A word that is too long gets smaller by itself.
   const count = counts.at(-1)!
   const rows = rowsOf(count)
-  const size = largest(READABLE, (each) => !!centersOf(rows, count, left, width, each, 0), 6)
+  const wordless = rows.map((row) => row.map((value) => ({ ...value, word: undefined })))
+  const size = largest(readable, (each) => !!centersOf(wordless, count, left, width, each, 0), 6)
   const even = rows[0]!.map((_, column) => left + (width * (column + 0.5)) / count)
-  return { size, rows, centers: centersOf(rows, count, left, width, size, 0) ?? even }
+  const fitted = rows.map((row) =>
+    row.map((value) => ({ ...value, wordLimit: (width / count - 4) / wordWidth(value.word || '0') }))
+  )
+  return { size, rows: fitted, centers: centersOf(wordless, count, left, width, size, 0) ?? even }
 }
 
 /** A number whose digits end at `x` and stand on `y`, with its unit after it. */
 function figure(x: number, y: number, size: number, { unit }: Value, share = HALF): Figure {
   return { x, y, size, ...(unit && { unit: { x: x + unitGap(size), y, size: small(size, share), isCentered: false } }) }
 }
-const withWord = (drawn: Figure, { word }: Value, center: number, y = drawn.y + wordDrop(drawn.size)): Figure =>
-  word ? { ...drawn, word: { x: center, y, size: small(drawn.size) } } : drawn
+const withWord = (drawn: Figure, { word, wordLimit = Infinity }: Value, center: number): Figure =>
+  word
+    ? {
+        ...drawn,
+        word: { x: center, y: drawn.y + wordDrop(drawn.size), size: Math.min(small(drawn.size), wordLimit) }
+      }
+    : drawn
 
 const rowGap = ({ size }: Grid, share: number) => size * CAP * share
 const gridHeight = (grid: Grid, share: number) =>
@@ -224,9 +245,11 @@ export function compose(content: Content, size: Size, body: { width: number; hei
   return grown(placed) as Composition
 }
 
-function place({ lead, rest, lines }: Content, given: Size, width: number, height: number): Composition {
+function place({ lead: main, rest, lines }: Content, given: Size, width: number, height: number): Composition {
   // A large tile that is much wider than it is tall is arranged as a wide one, with as many numbers as a large one.
   const size = given === '2x2' && width > height * 1.6 ? '2x1' : given
+  // A long word under the main number gets smaller before the number does.
+  const lead = main && { ...main, wordLimit: width / wordWidth(main.word || '0') }
   const top = -ABOVE
   const bottom = height - BELOW
   const room = bottom - top
@@ -321,9 +344,10 @@ function place({ lead, rest, lines }: Content, given: Size, width: number, heigh
   })
   const isNarrow = size === '1x1' || size === '1x2'
   const leadRoom = Math.max(roomOf(lead), lead.show === 'level' ? LEVEL : USUAL)
+  // A word is no wider than the tile, down to the smallest it is drawn. After that it is the word that gives way.
+  const isWordWideEnough = (each: number) => small(each) <= Math.max(SMALLEST, lead.wordLimit)
   const isWideEnough = (each: number) =>
-    leadRoom * each + unitWidth(lead.unit, each) <= width * (width > 90 ? 0.86 : 1) &&
-    wordWidth(lead.word ?? '') * small(each) <= width
+    leadRoom * each + unitWidth(lead.unit, each) <= width * (width > 90 ? 0.86 : 1) && isWordWideEnough(each)
   /** The largest lead that leaves the others their room, with a gap over each part. */
   const leadBeside = (others: number, count: number) =>
     largest(
@@ -372,7 +396,7 @@ function place({ lead, rest, lines }: Content, given: Size, width: number, heigh
         400,
         (s) =>
           Math.max(roomOf(lead), USUAL) * s + unitWidth(lead.unit, s, share) <= width * (isNarrow ? 1 : 0.86) &&
-          wordWidth(lead.word ?? '') * small(s) <= width &&
+          isWordWideEnough(s) &&
           leadHeight(s) <= Math.max(SMALLEST, (tile - 32) * (lead.word ? 0.75 : 0.62)),
         6
       )
@@ -390,7 +414,7 @@ function place({ lead, rest, lines }: Content, given: Size, width: number, heigh
   if (isNarrow) {
     const columns = [1]
     const share = size === '1x1' ? 0.6 : HALF
-    const gridFor = (each: number) => gridOf(rest, 0, width, Math.max(READABLE, each * share), columns)
+    const gridFor = (each: number) => gridOf(rest, 0, width, lesser(each, share), columns)
     const lineRoom = lines.length * SMALLEST * CAP
     const each = largest(
       400,
@@ -407,7 +431,7 @@ function place({ lead, rest, lines }: Content, given: Size, width: number, heigh
   if (size === '2x1' && !hasWords && rest.length <= 2) {
     const others = (isLevel ? barHeight : 0) + lines.length * SMALLEST * CAP
     const count = 1 + (isLevel ? 1 : 0) + lines.length
-    const besideOf = (s: number) => Math.max(READABLE, s * 0.4)
+    const besideOf = (s: number) => lesser(s, 0.4)
     const needed = (values: readonly Value[], s: number) =>
       Math.max(USUAL, ...values.map(roomOf)) * s + most(values.map(({ unit }) => unitWidth(unit, s)))
     const each = largest(
@@ -453,7 +477,7 @@ function place({ lead, rest, lines }: Content, given: Size, width: number, heigh
   const limit = size === '2x1' ? 400 : ((tile - 32) * (hasWords && rest.length < 4 ? 0.46 : 0.42)) / CAP
   const others = (isLevel ? barHeight : 0) + lines.length * SMALLEST * CAP
   const count = 2 + (isLevel ? 1 : 0) + lines.length
-  const gridFor = (each: number) => gridOf(rest, 0, width, Math.max(READABLE, each * HALF), columns)
+  const gridFor = (each: number) => gridOf(rest, 0, width, lesser(each, HALF), columns)
   const each = largest(
     limit,
     (s) =>
