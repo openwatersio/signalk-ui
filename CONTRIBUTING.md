@@ -56,7 +56,7 @@ Names, descriptions and categories for well-known plugins come from [src/plugins
 - [specs](docs/specs) says what something should do, and how much of it is built.
 - [native](docs/native) has the plan for the iOS and Android apps, and how the design becomes native.
 - [proposals](docs/proposals) are put forward for a decision. Each is a snapshot of when it was written, and isn't kept up to date. What was decided is in the specs.
-- [research](docs/research) is what we found out before deciding. It is a snapshot from its date, and isn't kept up to date.
+- [research](docs/research) is a library of what we found out, by subject. Each note is true as of the date of its evidence, and is corrected when new evidence disproves it. Its [README](docs/research/README.md) lists the notes and has the rules for writing one.
 
 Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
 
@@ -178,7 +178,7 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 - Read a value's metadata through `withDefaults`, so every screen has the same defaults.
 - A `displayFormat` applies to its `targetUnit` only. It replaces the one decimal Signal K's own presets give every angle, and the server marks what is stored for the value in `displayUnits.override`.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
-- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/11-gauge-ranges.md](docs/research/11-gauge-ranges.md). Don't estimate one.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/widgets-and-dashboards/gauge-ranges.md](docs/research/widgets-and-dashboards/gauge-ranges.md). Don't estimate one.
 - Run `npm run tokens` after changing it. The native apps learn from it which angles have a side.
 - Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
