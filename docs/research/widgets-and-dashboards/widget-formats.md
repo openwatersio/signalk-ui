@@ -1,10 +1,10 @@
 # Widgets: existing formats, other platforms and ways to make custom ones
 
-Research for the widget format in [widgets.md](../specs/widgets.md). It covers how the Signal K dashboards define widgets, how other dashboard platforms and the phone operating systems do it, which open specifications exist, and how people could make their own widgets without an iframe or arbitrary JavaScript.
+Research for the widget format in [widgets.md](../../specs/widgets.md). It covers how the Signal K dashboards define widgets, how other dashboard platforms and the phone operating systems do it, which open specifications exist, and how people could make their own widgets without an iframe or arbitrary JavaScript.
 
 Researched 2026-12-22. Versions read: KIP 4.8.5 and its 5.0.0-alpha.1 branches, Skip 1.6.1 (main), Freeboard-SK 3.6.0, signalk-server 2.38.0. Everything about those four was read in source or on GitHub; none was run. The other platforms were read in their official documentation and source, linked inline. Statements marked **Inference** are judgments. [Section 7](#7-not-verified) lists what could not be checked.
 
-The apps themselves, their audiences and the wider extension mechanisms are in [02-signalk-ui-ecosystem.md](02-signalk-ui-ecosystem.md). Home Assistant as a product is in [04-comparable-platforms.md](04-comparable-platforms.md). This document is only about widgets.
+The apps themselves, their audiences and the wider extension mechanisms are in [Signal K UI ecosystem](../signal-k/signalk-ui-ecosystem.md). Home Assistant as a product is in [Comparable platforms](../comparable-products/comparable-platforms.md). This document is only about widgets.
 
 ## Summary
 
@@ -63,7 +63,7 @@ A stored widget, from the demo configuration:
 - **Metadata.** `displayName` and `displayScale` are copied from Signal K metadata when a path is picked, then frozen. Zones are read live. The alarm color comes from notifications for the path, not from comparing the value to zones.
 - **Color** is a token (`contrast`, `blue`, `green`, `pink`, `orange`, `purple`, `yellow`, `grey`), not a hex value.
 - **Dashboards** are an ordered array, addressed by index. There are no per-device layouts; the documentation suggests a Signal K user per device.
-- **Version 5** renames the node wrapper (`selector` to `component`, `input` to `props`), writes to a new file version 13 and leaves the old file alone, and removes the per-widget timeout. `{type, uuid, config}` is unchanged. On its `modern-ui` branch each widget declares its paths and options as data, in `PATHS` and `OPTIONS`, and the options dialog is built from them. [12-widget-platforms.md](12-widget-platforms.md#signal-k-apps) has an example.
+- **Version 5** renames the node wrapper (`selector` to `component`, `input` to `props`), writes to a new file version 13 and leaves the old file alone, and removes the per-widget timeout. `{type, uuid, config}` is unchanged. On its `modern-ui` branch each widget declares its paths and options as data, in `PATHS` and `OPTIONS`, and the options dialog is built from them. [Widget platforms](widget-platforms.md#signal-k-apps) has an example.
 - **Extension.** No runtime mechanism. A closed pull request, [#1072](https://github.com/SK-Addons/Kip/pull/1072), generated a machine-readable catalog; its `bindingKind` of `paths-record`, `paths-array`, `datachart` or `none` is a useful classification. Widget options are being reworked in [#1269](https://github.com/SK-Addons/Kip/issues/1269), which has each widget declare its options for a dialog built from them, and [#1357](https://github.com/SK-Addons/Kip/issues/1357), which redesigns that dialog. How KIP stores and manages whole configurations is a separate rework, in [#1267](https://github.com/SK-Addons/Kip/issues/1267) and [#1268](https://github.com/SK-Addons/Kip/issues/1268).
 - **License.** MIT, with an added sentence that the repository may not be used to train AI models without permission.
 
@@ -319,7 +319,7 @@ All inference.
 - Whether the server maintainers would welcome a Plotter Extensions host that isn't a chartplotter. The API's author does, and says so in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91).
 - The cost of iframes or of twenty live SVG tiles on an old tablet. Nothing was measured.
 - The 28 Plotter Extensions packages one by one.
-- How complete each card is in Home Assistant's iOS native renderer, which is for TestFlight only and doesn't draw custom cards. Its Android app shows dashboards in a web view, and no native renderer for it was found ([widget platforms](12-widget-platforms.md#native-clients)).
+- How complete each card is in Home Assistant's iOS native renderer, which is for TestFlight only and doesn't draw custom cards. Its Android app shows dashboards in a web view, and no native renderer for it was found ([widget platforms](widget-platforms.md#native-clients)).
 - The text of ISA-101 and of NMEA OneNet, neither of which is public.
 - Per-element SVG bindings in Ignition Perspective.
 - Swift implementations of CEL and MessageFormat 2 beyond a search.

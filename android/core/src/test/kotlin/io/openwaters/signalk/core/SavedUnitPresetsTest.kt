@@ -27,6 +27,10 @@ class SavedUnitPresetsTest(private val list: String, private val name: String, p
             ))
         })
         "saves" -> sent()
+        "files" -> JsonPrimitive(UnitPresets.fromFile(case["text"].string!!) != null)
+        "imports" -> UnitPresets.importTarget(case["file"].string!!, case["preset"] as JsonObject, case["list"]).let {
+            JsonObject(mapOf("id" to JsonPrimitive(it.id), "replaces" to JsonPrimitive(it.replaces), "preset" to it.preset))
+        }
         else -> JsonPrimitive(UnitPresets.whatDeletingDoes(case["id"].string!!, case["boat"].string, case["list"]))
     })
 
@@ -46,7 +50,7 @@ class SavedUnitPresetsTest(private val list: String, private val name: String, p
 
     companion object {
         private val file get() = Json.parseToJsonElement(File(System.getProperty("saved"), "unit-presets.json").readText())
-        private val lists = listOf("ids", "names", "shown", "saves", "deletes")
+        private val lists = listOf("ids", "names", "shown", "saves", "deletes", "files", "imports")
 
         @JvmStatic @Parameterized.Parameters(name = "{0}: {1}")
         fun cases(): List<Array<Any>> = lists.flatMap { list ->
@@ -56,6 +60,14 @@ class SavedUnitPresetsTest(private val list: String, private val name: String, p
 
     /** A new list fails here until something runs it. */
     class Whole {
+        @Test fun `a file nested too far to read is no preset`() {
+            fun file(depth: Int) = """{"name":"Feet","extra":${"[".repeat(depth)}${"]".repeat(depth)},"categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}}}"""
+            assertTrue(UnitPresets.fromFile(file(200)) != null)
+            assertEquals(null, UnitPresets.fromFile(file(20_000)))
+            // A bracket in a name is not a list.
+            assertTrue(UnitPresets.fromFile(file(1).replace("Feet", "[".repeat(300) + "\\\"")) != null)
+        }
+
         @Test fun `every list is run`() {
             assertEquals(setOf("about") + lists, file.fields.keys)
             assertTrue(file["about"] is JsonPrimitive)

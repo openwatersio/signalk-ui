@@ -348,16 +348,22 @@ const isPreset = (value: unknown): value is Preset & { name: string } => {
   )
 }
 
-/** Reads a preset someone has saved to a file, such as one exported from another boat. */
-export async function readPresetFile(file: File) {
+/** The preset in a file's text, or nothing when the text isn't one. */
+export function presetIn(text: string) {
   let value: unknown
   try {
-    value = JSON.parse(await file.text())
+    value = JSON.parse(text)
   } catch {
-    throw new Error('This file isn’t a unit preset.')
+    return undefined
   }
-  if (!isPreset(value)) throw new Error('This file isn’t a unit preset.')
-  return value
+  return isPreset(value) ? value : undefined
+}
+
+/** Reads a preset someone has saved to a file, such as one exported from another boat. */
+export async function readPresetFile(file: File) {
+  const preset = presetIn(await file.text())
+  if (!preset) throw new Error('This file isn’t a unit preset.')
+  return preset
 }
 
 /** How long a download needs its file to stay, since some browsers start it after the click returns. */

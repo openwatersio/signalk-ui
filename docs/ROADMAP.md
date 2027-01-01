@@ -65,7 +65,7 @@ The design is in [navigation.md](specs/navigation.md). The web comes first, then
 
 ### Parity
 
-The [parity table](research/01-admin-ui.md#parity), row by row, with every "must" first. It covers what the stock admin UI does, so it leaves out new work such as Notifications.
+The [parity table](research/signal-k/admin-ui.md#parity), row by row, with every "must" first. It covers what the stock admin UI does, so it leaves out new work such as Notifications.
 
 | Feature | Level | State |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ Open and save the settings of the 100 most relevant plugins unchanged, and compa
 
 ## Stage 2: Full admin
 
-Everything else in [structure.md](structure.md). The "must" rows of the [parity table](research/01-admin-ui.md#parity) come first, so everyday jobs can be done in one place.
+Everything else in [structure.md](structure.md). The "must" rows of the [parity table](research/signal-k/admin-ui.md#parity) come first, so everyday jobs can be done in one place.
 
 ## Stage 3: The boat
 
