@@ -44,7 +44,7 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 | [Plugin settings screens](plugins-and-settings/plugin-settings-screens.md) | Why do plugins write their own settings screens, and what would a declared form need? | 2026-12-22 |
 | [Plugin settings survey](plugins-and-settings/plugin-settings-survey.md) | What does our form get wrong in the settings of the 100 most used plugins? | 2026-12-30 |
 | [One Settings](plugins-and-settings/settings-and-plugin-config.md) | How could plugins be reached from Settings, and where does a preference belong? | 2026-12-28 to 2026-12-29 |
-| [Settings pages as schemas](plugins-and-settings/settings-as-schemas.md) | Which settings pages can the web and native apps draw from one file, and why can't the others? | 2026-12-30 to 2026-12-31 |
+| [Settings pages as schemas](plugins-and-settings/settings-as-schemas.md) | Which settings pages can the web and native apps draw from one file, and what stops the others? | 2026-12-30 to 2026-12-31 |
 
 ## Appearance
 

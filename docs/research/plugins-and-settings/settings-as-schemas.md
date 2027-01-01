@@ -1,6 +1,6 @@
 # Settings pages as schemas
 
-Which pages of Settings can be a schema that the web, iOS and Android all draw, why can't the others, and what would have to change?
+Which pages of Settings can be a schema that the web, iOS and Android all draw, why the others can't, and what would have to change?
 
 - **Examined:** this UI's pages and schemas, on 2026-12-30, and how it reorders a list, on 2026-12-31. What the server does is from this UI's requests and [server issues](../../server-issues.md). Nothing was run.
 - **Versions:** this UI 0.3.1, and its `main` of 2026-12-31 for reordering a list
