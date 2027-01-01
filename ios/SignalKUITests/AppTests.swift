@@ -182,14 +182,22 @@ final class AppTests: XCTestCase {
         button?.tap()
     }
 
-    /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving.
+    /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving,
+    /// which takes about a second and doesn't show.
     @MainActor private func declineToSave() {
         let button = app.buttons["Not Now"]
         guard appears(button, within: 6) else { return }
+        Thread.sleep(forTimeInterval: 1)
         for _ in 0..<5 where button.exists {
             button.tap()
             _ = button.goes(within: 2)
         }
+        seeThrough()
+    }
+
+    /// A screen of the system's is gone to a test while it still slides away, and until it has, nothing in the app can be touched.
+    @MainActor private func seeThrough(_ line: UInt = #line) {
+        XCTAssertTrue(wait(within: 10) { app.buttons.allElementsBoundByIndex.contains(where: \.isHittable) }, "The app is still covered", line: line)
     }
 
     /// The first button whose label starts this way. A row reads out its title and second line as one.
@@ -231,7 +239,7 @@ final class AppTests: XCTestCase {
                 allow.tap()
                 _ = allow.goes(within: 2)
             }
-            return test.isEnabled
+            return test.isEnabled && test.isHittable
         }
         XCTAssertTrue(isOn, "Alerts are not on")
     }
@@ -759,6 +767,7 @@ final class AppTests: XCTestCase {
             if keep.goes(within: 5 * patience) { break }
         }
         XCTAssertTrue(leave.goes(within: 15 * patience), "Still saving")
+        seeThrough()
         XCTAssertFalse(says("Couldn’t save the file").exists)
         app.navigationBars.buttons["Cancel"].tap()
         // The boat's copy changes, so the file coming back shows.
@@ -1964,6 +1973,7 @@ final class AppTests: XCTestCase {
         }
         // A spinner has taken the place of "Save". That can come back for a moment, and a touch fails as the screen goes.
         XCTAssertTrue(cancel.goes(within: 15 * patience), "Still saving")
+        seeThrough()
     }
 
     @MainActor func testTwoBoats() {
