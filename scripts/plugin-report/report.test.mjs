@@ -92,6 +92,11 @@ it.each([
     'not installed',
     plugin('other-plugin', { status: 'not installed', why: 'npm offers another hash' }),
     'other-plugin 1.0.0 is not installed: npm offers another hash'
+  ],
+  [
+    'something the report has no name for',
+    plugin('odd-plugin', { status: 'timed out', why: 'the server never answered' }),
+    'odd-plugin 1.0.0 is timed out: the server never answered'
   ]
 ])('fails with --fail when a plugin is %s, and names it first', (_, faulty, line) => {
   const { status, stdout } = report([fine, faulty], '--fail')
