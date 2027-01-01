@@ -46,8 +46,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -681,6 +681,8 @@ class AnsweringTest {
 
     /** A dashboard takes the place in the menu that Data had, under a finger that is already down. */
     private fun touchDataWhileADashboardArrives(vararg names: String) {
+        // Or what it read first could still come after what is read below.
+        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
         assertFalse(isThere("Passage"))
         button("Data").performTouchInput { down(center) }
         dashboards(*names)
