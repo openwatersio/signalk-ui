@@ -100,7 +100,9 @@ interface FramePageProps {
 /**
  * One app frame. Hidden, it keeps the size it had. An app that was given no room at all could come back changed, as a
  * chart does in another place. Nor is it drawn, or the browser would go on asking it for every frame, which keeps a chart as
- * busy as in view. Its stream, timers and sounds go on. Chrome stops asking only when that is set on the iframe itself.
+ * busy as in view. Its stream and timers go on. A sound of its own may not be heard: the CSS Containment draft has a
+ * browser silence media in a frame hidden this way. Notifications sound from this page, which is not hidden. The style is
+ * on the iframe itself, since on the box around it Chrome goes on asking some apps, Binnacle and Skip among them.
  */
 function Frame({
   id,

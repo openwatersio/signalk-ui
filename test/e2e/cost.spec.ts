@@ -321,10 +321,10 @@ test('asks an app for no frames while its dashboard is out of view, and keeps it
     route.fulfill({
       contentType: 'text/html',
       body: `<p>Chart</p><script>
-        window.counts = { frames: 0, ticks: 0 }
+        window.counts = { frames: 0, ticks: 0, asked: 0 }
         const draw = () => { counts.frames++; requestAnimationFrame(draw) }
         draw()
-        setInterval(() => { counts.ticks++; requestAnimationFrame(() => counts.frames++) }, 50)
+        setInterval(() => { counts.ticks++; requestAnimationFrame(() => counts.asked++) }, 50)
       </script>`
     })
   )
@@ -341,7 +341,7 @@ test('asks an app for no frames while its dashboard is out of view, and keeps it
   const look = () =>
     app.evaluate((frame: HTMLIFrameElement) => {
       const { counts, innerWidth, innerHeight } = frame.contentWindow as unknown as Window & {
-        counts: { frames: number; ticks: number }
+        counts: { frames: number; ticks: number; asked: number }
       }
       return { ...counts, size: [innerWidth, innerHeight] }
     })
@@ -350,27 +350,35 @@ test('asks an app for no frames while its dashboard is out of view, and keeps it
     const from = await look()
     await page.waitForTimeout(1000)
     const to = await look()
-    return { frames: to.frames - from.frames, ticks: to.ticks - from.ticks }
+    return { frames: to.frames - from.frames, ticks: to.ticks - from.ticks, asked: to.asked - from.asked }
   }
   const { size } = await look()
-  expect((await second()).frames).toBeGreaterThan(5)
+  const shown = await second()
+  expect(shown.frames).toBeGreaterThan(5)
+  expect(shown.asked).toBeGreaterThan(5)
 
   const places = page.getByRole('navigation', { name: 'Main' })
   await places.getByRole('link', { name: 'There' }).click()
   await expect(app).toBeHidden()
-  // Set on what holds the iframe, it stopped this app, but not Binnacle or Skip.
+  // On the iframe itself. On the box around it, Chrome goes on asking some apps, Binnacle and Skip among them.
   await expect(app).toHaveCSS('content-visibility', 'hidden')
   // Past a frame that was already on its way.
   await page.waitForTimeout(200)
   const away = await second()
   expect(away.frames).toBe(0)
+  expect(away.asked).toBe(0)
   expect(away.ticks).toBeGreaterThan(5)
   expect((await look()).size).toEqual(size)
 
-  // It is the same page when it comes back, so it goes on counting, and it draws again.
+  // It is the same page when it comes back, so it goes on counting. Its loop draws again, and so does what it asks for
+  // when something arrives.
   const before = await look()
   await places.getByRole('link', { name: 'Chart' }).click()
   await expect(app).toBeVisible()
-  expect((await second()).frames).toBeGreaterThan(5)
+  // Past what it asked for while it was away, which is all given at once.
+  await page.waitForTimeout(200)
+  const back = await second()
+  expect(back.frames).toBeGreaterThan(5)
+  expect(back.asked).toBeGreaterThan(5)
   expect((await look()).ticks).toBeGreaterThan(before.ticks)
 })
