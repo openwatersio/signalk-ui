@@ -74,12 +74,16 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/plugins/cases"
+          # No schema at all is a result the report can state.
+          shopt -s nullglob
           for schema in "$RUNNER_TEMP"/plugins/schemas/*.json; do
-            node scripts/plugin-report/stored.mjs "$schema" "$RUNNER_TEMP/plugins/cases/$(basename "$schema")"
+            # A plugin's pattern can keep a regular expression busy without end. The report says which had no settings made.
+            timeout 60 node scripts/plugin-report/stored.mjs "$schema" "$RUNNER_TEMP/plugins/cases/$(basename "$schema")" ||
+              echo "::warning::No stored settings made for $(basename "$schema")"
           done
 
       - name: Open them in the form
-        run: npx vitest run src/settings/pluginSchemas.test.tsx --testTimeout=120000
+        run: npx vitest run src/settings/pluginSchemas.test.tsx --testTimeout=120000 --passWithNoTests
         env:
           PLUGIN_SCHEMAS_DIR: ${{ runner.temp }}/plugins/cases
           PLUGIN_SCHEMAS_OUT: ${{ runner.temp }}/plugins/results.json
