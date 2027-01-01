@@ -2,8 +2,8 @@
 
 What ready-made dashboards do marine displays ship, and what belongs on one for each situation? A template is a ready-made dashboard. The code and specs say "preset".
 
-- **Examined:** makers' manuals and source, the Signal K schema, and [one cruising boat](#the-boat-that-was-read) over its Signal K server, on 2026-12-27
-- **Versions:** signalk-server 2.37.0 on the boat, and this UI at `263e3b5d`
+- **Examined:** makers' manuals and source, the Signal K schema, and [one cruising boat](#the-boat-that-was-read) over its Signal K server, on 2026-12-27. Where sun, moon and battery power come from was read by 2026-12-28.
+- **Versions:** signalk-server 2.37.0 on the boat, and this UI at `263e3b5d`. The commits of the branches with the Switch and the Graph weren't recorded.
 - **Informs:** [the widget spec's open decisions](../../specs/widgets.md#open-decisions)
 
 **How to read the claims.** "Read" means it was read in a manual, in source, in the Signal K schema or on the boat. "Inferred" marks a judgment. Template names are placeholders: each is the plain word for the activity. "The boat" and "this boat" are the one that was read.

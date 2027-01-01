@@ -1,6 +1,6 @@
 # Comparable platforms
 
-How do platforms close to this project arrange their UI, settings and extensions? Each is a web-first, later native, "operating system" UI with extension points, for the people who install and configure a system and the people who simply use it. Home Assistant is covered in depth. Homey, openHAB, Homebridge, Umbrel and CasaOS, Grafana, VS Code, Shopify admin, and Apple CarPlay and Android Car App Library templates are covered shorter, each for one lesson.
+How do platforms close to this project arrange their UI, settings and extensions? This project is a web-first, later native, "operating system" UI with extension points, serving both the people who install and configure a system and the people who simply use it. Home Assistant is covered in depth. Homey, openHAB, Homebridge, Umbrel and CasaOS, Grafana, VS Code, Shopify admin, and Apple CarPlay and Android Car App Library templates are covered shorter, each for one lesson.
 
 - **Examined:** live public demos, official images, documentation and source, on 2026-12-20. What it says about Home Assistant's native dashboards, and about Grafana's mobile app, was checked again on 2026-12-26.
 - **Versions:** no single one. Home Assistant (HA) moves fast, and several facts below changed in 2026, so each carries its release or date.

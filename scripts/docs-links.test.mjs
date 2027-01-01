@@ -21,6 +21,7 @@ const pages = ['README.md', 'CONTRIBUTING.md', ...filesIn('docs').filter(isPage)
 /** A page without its comments and blocks of code, where a # isn't a heading and a link isn't one. */
 const textOf = (file) =>
   readFileSync(path.join(root, file), 'utf8')
+    .replaceAll('\r\n', '\n')
     .replace(/<!--[^]*?-->/g, '')
     .replace(/^ *(```+|~~~+)[^]*?^ *\1/gm, '')
 
@@ -77,20 +78,26 @@ it('lists every research note in the index', () => {
   expect(notes.filter((note) => !listed.has(note))).toEqual([])
 })
 
-/** The lines a note has under its question, in order, each with something after its name. */
-const HEADER = /^- \*\*Examined:\*\* (\S.*)\n- \*\*Versions:\*\* \S.*\n- \*\*Informs:\*\* \S/m
+/** A note's title, its question, and the three lines under it. */
+const HEADER = /^# \S.*\n\n(?!- )\S[^]*?\n\n- \*\*Examined:\*\* (\S.*)\n- \*\*Versions:\*\* \S.*\n- \*\*Informs:\*\* \S/
+const headerOf = (note) => HEADER.exec(textOf(note).split(/^## /m)[0])
 
-it('starts every research note with what was examined, at which versions, and what it informs', () => {
-  expect(notes.filter((note) => !HEADER.test(textOf(note).split(/^## /m)[0]))).toEqual([])
+it('starts every research note with its question, what was examined, at which versions, and what it informs', () => {
+  expect(notes.filter((note) => !headerOf(note))).toEqual([])
 })
 
-it('gives each research note the same dates in the index as in the note', () => {
+/** The first and last day a text names. */
+function daysIn(text = '') {
+  const days = (text.match(/\d{4}-\d{2}-\d{2}/g) ?? []).sort()
+  return [days[0], days.at(-1)].join()
+}
+
+it('dates each research note, the same in the index as in the note', () => {
   const rows = textOf(index).split('\n')
   const differ = notes.filter((note) => {
-    const row = rows.find((row) => row.includes(`(${path.posix.relative(RESEARCH, note)})`)) ?? ''
-    const dates = row.match(/\d{4}-\d{2}-\d{2}/g) ?? []
-    const examined = HEADER.exec(textOf(note))?.[1].match(/\d{4}-\d{2}-\d{2}/g) ?? []
-    return dates.join() !== [...new Set(examined)].sort().join()
+    const row = rows.find((row) => row.includes(`(${path.posix.relative(RESEARCH, note)})`))
+    const examined = daysIn(headerOf(note)?.[1])
+    return examined === ',' || examined !== daysIn(row)
   })
   expect(differ).toEqual([])
 })

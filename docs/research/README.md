@@ -8,8 +8,8 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
-| [Signal K's admin UI](signal-k/admin-ui.md) | What does the stock admin UI do, page by page, and what can a new one add? | 2026-12-20 |
-| [Platform constraints](signal-k/platform-constraints.md) | What can a plugin do on a released server? | 2026-12-20 to 2026-12-31 |
+| [Signal K's admin UI](signal-k/admin-ui.md) | What does the stock admin UI do, page by page, and what can a new one add? | by 2026-12-20 |
+| [Platform constraints](signal-k/platform-constraints.md) | What can a plugin do on a released server? | by 2026-12-20, some by 2026-12-31 |
 | [Signal K UI ecosystem](signal-k/signalk-ui-ecosystem.md) | What do KIP, Skip, Freeboard-SK and the other apps do, and how can each be extended? | 2026-12-20 |
 
 ## Comparable products
@@ -23,7 +23,7 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
-| [Dashboard templates](widgets-and-dashboards/dashboard-templates.md) | What ready-made dashboards do marine displays ship, and what belongs on one for each situation? | 2026-12-27 |
+| [Dashboard templates](widgets-and-dashboards/dashboard-templates.md) | What ready-made dashboards do marine displays ship, and what belongs on one for each situation? | 2026-12-27 to 2026-12-28 |
 | [Gauge ranges](widgets-and-dashboards/gauge-ranges.md) | Where does each default range come from, and which values have no honest one? | 2026-12-22 to 2026-12-24 |
 | [Widget formats](widgets-and-dashboards/widget-formats.md) | How do other apps and platforms define a widget? | 2026-12-22 to 2026-12-26 |
 | [Widget layouts](widgets-and-dashboards/widget-layouts.md) | How could a widget be put together from parts? | 2026-12-28 |
@@ -44,14 +44,14 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 | [Plugin settings screens](plugins-and-settings/plugin-settings-screens.md) | Why do plugins write their own settings screens, and what would a declared form need? | 2026-12-22 |
 | [Plugin settings survey](plugins-and-settings/plugin-settings-survey.md) | What does our form get wrong in the settings of the 100 most used plugins? | 2026-12-30 |
 | [One Settings](plugins-and-settings/settings-and-plugin-config.md) | How could plugins be reached from Settings, and where does a preference belong? | 2026-12-28 to 2026-12-29 |
-| [Settings pages as schemas](plugins-and-settings/settings-as-schemas.md) | Which settings pages can the web and native apps draw from one file, and why can't the others? | 2026-12-30 |
+| [Settings pages as schemas](plugins-and-settings/settings-as-schemas.md) | Which settings pages can the web and native apps draw from one file, and why can't the others? | 2026-12-30 to 2026-12-31 |
 
 ## Appearance
 
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
 | [Design systems](appearance/design-systems.md) | Which component libraries and design references suit this UI? | 2026-12-20 |
-| [Typefaces](appearance/typefaces.md) | Which fonts suit numbers read from across a cockpit? | 2026-12-28 |
+| [Typefaces](appearance/typefaces.md) | Which fonts suit numbers read from across a cockpit? | by 2026-12-28 |
 
 ## Writing a note
 

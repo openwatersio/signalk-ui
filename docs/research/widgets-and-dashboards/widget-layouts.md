@@ -6,7 +6,7 @@ How could a widget be put together from parts? It asks how widgets nest in one a
 - **Versions:** this UI's `main` of that day, and the pull requests named in [section 1](#1-what-exists-here). For other products, the page or file that is linked.
 - **Informs:** [the widget spec's open decisions](../../specs/widgets.md#open-decisions)
 
-Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a design that follows from the [decisions](#decisions). [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [Widget platforms](widget-platforms.md) and isn't repeated here.
+Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a design that follows from the [decisions](#decisions), and none of it was built on 2026-12-28. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [Widget platforms](widget-platforms.md) and isn't repeated here.
 
 ## Summary
 

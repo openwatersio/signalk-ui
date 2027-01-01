@@ -6,7 +6,7 @@ What happens when Signal K can't be reached, here and in other apps? It asks wha
 - **Versions:** Signal K server 2.38.2, and this repository at `d5750c4b`, with the rows that say so at 0.3.1. Otherwise the commit or version in a link. A link to a documentation page is what its publisher said on 2026-12-27.
 - **Informs:** [the widget spec](../../specs/widgets.md#open-decisions), [issue 203](https://github.com/openwatersio/signalk-ui/issues/203), on saying why a boat can't be reached, and [issue 202](https://github.com/openwatersio/signalk-ui/issues/202), on a secure way to reach it from ashore
 
-[Sections 8 to 12](#8-telling-the-reasons-apart) are a proposal for a decision: the rules both issues fit into, which are the states there are, what stays on screen, and what a remote route has to look like to the rest of the app.
+[Sections 8 to 12](#8-telling-the-reasons-apart) are a proposal for a decision: the rules both issues fit into, which are the states there are, what stays on screen, and what a remote route has to look like to the rest of the app. None of it was built on 2026-12-27.
 
 For apps with no public source, only the documentation was read. A sentence marked **Inference** is a judgment of this note's. [Section 13](#13-not-verified) lists what could not be checked, and [section 14](#14-how-this-was-searched) says how packages were found.
 
@@ -367,7 +367,7 @@ Phase 1 comes first because an old depth that looks live is the one problem here
 
 These come from the [project board](https://github.com/orgs/openwatersio/projects/7). They were checked against `d5750c4b` by reading the code and docs, except where the table says otherwise.
 
-| Gap | When checked | Covered by |
+| Gap | A gap at `d5750c4b`? | Covered by |
 | --- | --- | --- |
 | The switch widget still writes while the live connection is down | On the web. In the phone apps a switch can be touched, and nothing is sent | Phase 1: switches are off unless live |
 | With Signal K out of reach, neither silencing nor acknowledging works | Yes, and they can't work, since both are for everyone | Phase 1: Stop on this device |
