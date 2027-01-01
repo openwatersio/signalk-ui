@@ -34,7 +34,7 @@ A push to `main` or to a pull request tests the iOS app if the change touches so
 
 A run on `main` lists the merges that changed those files since the last pass on record. If the iOS tests don't pass, the error names them, because any of them can be the cause.
 
-A run started by hand, one started again with all its jobs, and the nightly always test the app. The tests also use the Mac's own Xcode, which the record says nothing about. A problem there shows up the next time the app is tested.
+A run started by hand, one started again with all its jobs, and the nightly always test the app. The tests also use the Mac's own Xcode and the web UI as it is at that commit, which the record says nothing about. The app opens a few pages of the web UI, and the browser tests cover those. A problem there shows up the next time the app is tested.
 
 ## Keeping strangers' code out
 
