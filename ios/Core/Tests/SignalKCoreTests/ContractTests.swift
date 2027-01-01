@@ -13,6 +13,7 @@ import Testing
         "notifications": ["read", "apply", "order", "names", "limits"],
         "home": ["apps", "shown", "starters", "grid", "widgets"],
         "housekeeping": ["failing", "over", "notices", "restart"],
+        "connections": ["titles", "health", "devices", "details", "data"],
         "settings": ["groups"],
         "servers": ["addresses", "access"]
     ]
@@ -418,6 +419,44 @@ import Testing
 
     @Test(arguments: Case.all("housekeeping", "restart")) func restart(_ c: Case) {
         #expect(housekeeping(c).waitingForRestart == c.expected.string)
+    }
+}
+
+@Suite struct ConnectionsContract {
+    @Test(arguments: Case.all("connections", "titles")) func titles(_ c: Case) throws {
+        let connection = try #require(BoatConnection(object(["id": "a", "type": c["type"], "options": object(["type": c["kind"]])])))
+        #expect(connection.kind == c.expected.string)
+    }
+
+    @Test(arguments: Case.all("connections", "health")) func health(_ c: Case) throws {
+        var housekeeping = Housekeeping()
+        if let statuses = c["statuses"] { housekeeping.hear(event: object(["type": "PROVIDERSTATUS", "data": statuses])) }
+        let health = housekeeping.health(of: try #require(BoatConnection(c["connection"]!)), rate: c["rate"]?.number)
+        #expect(object(["text": .string(health.text), "isProblem": .bool(health.isProblem)]) == c.expected)
+    }
+
+    @Test(arguments: Case.all("connections", "devices")) func devices(_ c: Case) {
+        let names = Dictionary(uniqueKeysWithValues: c["aliases"]!.object!.entries.map { ($0.key, $0.value.string!) })
+        let sources = Sources(tree: c["tree"], names: names)
+        var readings = JSON.Object()
+        for source in c.paths("sources") { readings[source] = object(["value": .number(1)]) }
+        let values = object(["value": .number(1), "values": .object(readings)])
+        let rows = BoatData(tree: object(["a": object(["b": values])])).sources(on: c.string("connection")).map {
+            object(["source": .string($0), "title": .string(sources.title(of: $0)), "line": sources.line(of: $0).map(JSON.string) ?? .null])
+        }
+        #expect(JSON.array(rows) == c.expected)
+    }
+
+    @Test(arguments: Case.all("connections", "details")) func details(_ c: Case) {
+        let rows = Sources(tree: c["tree"]).details(of: c.string("source")).map { JSON.array([.string($0.title), .string($0.value)]) }
+        #expect(JSON.array(rows) == c.expected)
+    }
+
+    @Test(arguments: Case.all("connections", "data")) func data(_ c: Case) {
+        let rows = BoatData(tree: c["boat"]!).reported(by: c.string("source")).map {
+            object(["path": .string($0.path), "value": $0.value, "source": JSON($0.source)])
+        }
+        #expect(JSON.array(rows) == c.expected)
     }
 }
 

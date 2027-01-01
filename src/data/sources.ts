@@ -134,3 +134,21 @@ export function deviceLine(ref: string, aliases: Record<string, string> = {}, in
     undefined
   )
 }
+
+/** What to call a source among its connection's devices. One with no device goes by its given name or its ID. */
+export const sourceTitle = (ref: string, aliases: Record<string, string> = {}, info?: DeviceInfo) =>
+  deviceOf(ref) ? deviceName(ref, aliases, info) : (aliases[ref] ?? ref)
+
+/** What the server knows about a device, as rows. */
+export function deviceDetails(info?: DeviceInfo) {
+  const n2k = info?.n2k
+  const all: [string, string | number | undefined][] = [
+    ['Manufacturer', n2k?.manufacturerCode],
+    ['Model', n2k?.modelId],
+    ['Instance', n2k?.deviceInstance],
+    ['Serial number', n2k?.modelSerialCode],
+    ['Software version', n2k?.softwareVersionCode],
+    ['Talker ID', info?.talker]
+  ]
+  return all.flatMap(([title, value]) => (value === undefined || value === '' ? [] : [[title, String(value)] as const]))
+}

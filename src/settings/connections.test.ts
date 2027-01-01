@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import validator from '@rjsf/validator-ajv8'
-import type { Connection } from '@/server/types'
-import { connectionSchema, describeFound, foundForm, notAdded, toForm, toServer, typeTitle } from './connections'
+import contract from '../../test/contract/connections.json'
+import type { Connection, Status } from '@/server/types'
+import {
+  connectionSchema,
+  describeFound,
+  foundForm,
+  healthOf,
+  notAdded,
+  toForm,
+  toServer,
+  typeTitle
+} from './connections'
 
 const nmea: Connection = {
   id: 'plotter',
@@ -13,6 +23,14 @@ const nmea: Connection = {
 }
 
 describe('connections', () => {
+  it.each(contract.titles)('says that $type with $kind is $expected', ({ type, kind, expected }) => {
+    expect(typeTitle({ type, options: kind ? { type: kind } : undefined })).toBe(expected)
+  })
+
+  it.each(contract.health)('$name', ({ connection, statuses, rate, expected }) => {
+    expect(healthOf(connection as Connection, statuses as Status[] | undefined, rate)).toEqual(expected)
+  })
+
   it('reads ports and speeds that were saved as text', () => {
     const typed = { ...nmea, options: { ...nmea.options, port: '10110', baudrate: '' } }
     expect(toForm(typed)).toMatchObject({ port: 10110, baudrate: undefined })

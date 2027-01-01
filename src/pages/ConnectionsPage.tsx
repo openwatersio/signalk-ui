@@ -19,10 +19,10 @@ import {
   describeFound,
   explainErrors,
   foundForm,
+  healthOf,
   notAdded,
   toForm,
   toServer,
-  typeTitle,
   type ConnectionForm
 } from '@/settings/connections'
 import { useNames } from '@/lib/address'
@@ -36,14 +36,9 @@ const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 const NEW = '/settings/connections/new'
 const pathOf = (id: string) => `/settings/connections/${encodeURIComponent(id)}`
 
-/** How a connection is doing, from what the server last said about it and how much it's sending. */
-function useHealth(c: Connection): { text: string; isProblem: boolean } {
-  const status = useQuery(queries.statuses).data?.find((s) => s.statusType === 'provider' && s.id === c.id)
-  const rate = useQuery(queries.statistics).data?.providerStatistics?.[c.id]?.deltaRate
-  if (c.enabled === false) return { text: 'Disabled', isProblem: false }
-  if (status?.type === 'error') return { text: status.message, isProblem: true }
-  const flow = rate === undefined ? undefined : rate ? `${Math.round(rate)} updates a second` : 'No data coming in'
-  return { text: [flow, status?.message].filter(Boolean).join(' · ') || typeTitle(c), isProblem: rate === 0 }
+function useHealth(c: Connection) {
+  const statuses = useQuery(queries.statuses).data
+  return healthOf(c, statuses, useQuery(queries.statistics).data?.providerStatistics?.[c.id]?.deltaRate)
 }
 
 export function ConnectionsPage() {
