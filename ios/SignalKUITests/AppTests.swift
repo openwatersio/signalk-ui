@@ -813,7 +813,8 @@ final class AppTests: XCTestCase {
             see(app.buttons[page]).tap()
         }
         func type(_ words: String, in field: XCUIElement) {
-            see(field).tap()
+            // At its trailing end, where what it holds ends: a touch before that would type in front of it.
+            see(field).coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
             field.typeText(words)
         }
         func choose(_ permission: String) {
