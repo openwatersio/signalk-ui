@@ -1,10 +1,14 @@
 # Widget platforms: how other dashboards implement their widgets
 
-Research for the widget format in [widgets.md](../../specs/widgets.md) and the discussion of a shared format in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91). It asks how Home Assistant, Grafana and similar platforms build widgets underneath: what a widget is technically, how third parties add one, how it binds to data, how its settings are edited, how it is sized and themed, whether it reaches native apps and phone home screens, and what each platform's maintainers say went well or badly.
+How do Home Assistant, Grafana and similar platforms build widgets underneath? It asks what a widget is technically, how third parties add one, how it binds to data, how its settings are edited, how it is sized and themed, whether it reaches native apps and phone home screens, and what each platform's maintainers say went well or badly.
 
-Researched 2026-12-26, from official documentation, source code and maintainers' own posts, linked inline. A link to source code with a commit in it is the version read. A link to a branch, such as `main` or `develop`, was read as that branch stood on that date, and the file may have changed since. Nothing was run. A sentence marked **Inference** is a judgment of this note's, and so is all of [section 11](#11-what-this-means-for-signalk-ui). [Section 12](#12-not-verified) lists what could not be checked.
+- **Examined:** official documentation, source code and maintainers' own posts, linked inline, on 2026-12-26. Signal K's proposal for readings that expire was read by 2026-12-30. Nothing was run.
+- **Versions:** the commit in a link to source code. A link to a branch, such as `main` or `develop`, was read as that branch stood on 2026-12-26.
+- **Informs:** [the widget spec](../../specs/widgets.md), and the discussion of a shared format in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91)
 
-[Widget formats](widget-formats.md) surveys the formats themselves and the open specifications, and [Comparable platforms](../comparable-products/comparable-platforms.md) covers Home Assistant as a product. This note goes under those: the mechanics, and the costs each platform has recorded.
+A sentence marked **Inference** is a judgment of this note's, and so is all of [section 11](#11-what-this-means-for-signalk-ui). [Section 12](#12-not-verified) lists what could not be checked.
+
+This note covers the mechanics, and the costs each platform has recorded. The formats themselves and the open specifications are in [Widget formats](widget-formats.md), and Home Assistant as a product is in [Comparable platforms](../comparable-products/comparable-platforms.md).
 
 ## Summary
 

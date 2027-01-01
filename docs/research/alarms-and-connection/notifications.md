@@ -1,6 +1,12 @@
 # Notifications
 
-Research input for [notifications.md](../../specs/notifications.md). It says "alert" for any of them, as most of its sources do. Facts are dated 2026-12-21 and come from reading source and documents; nothing was run. "Inference" marks my reading of the evidence. The released server is 2.38.2.
+What does Signal K do with notifications, and how do ships, aircraft and hospitals handle theirs? It says "alert" for any of them, as most of its sources do.
+
+- **Examined:** source code and documents, on 2026-12-21. How a notification is cleared was read again on 2026-12-30. Nothing was run.
+- **Versions:** signalk-server 2.38.2, the released one. The versions of Freeboard-SK, Skip and Alert Center are beside what they do. KIP's wasn't recorded.
+- **Informs:** [the notifications spec](../../specs/notifications.md)
+
+"Inference" marks my reading of the evidence.
 
 ## Summary
 
