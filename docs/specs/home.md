@@ -4,7 +4,7 @@
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
-It works like the home screen on a phone or tablet, with apps and widgets on dashboards. Home is the first dashboard, and someone can add more, such as Sailing or Electrical. Each is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
+It works like the home screen on a phone or tablet, with apps and widgets on dashboards. Home is the first dashboard, and someone can add more, such as Sailing or Electrical. Each is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/comparable-products/marine-displays.md) shows the kind of screens it should be able to display.
 
 The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
 
@@ -192,6 +192,7 @@ An app can be shown in place on a dashboard, running, beside widgets: a chart, a
 - **Up to four fit on a dashboard,** such as two side by side with a third across the bottom. Each is a whole web page, so an old tablet may struggle with more than two.
 - **The same app can be on a dashboard twice,** such as a chart zoomed in and one zoomed out. Whether each keeps its own settings is up to the app.
 - **A frame loads when its dashboard is first shown,** and keeps running while Home is open, so coming back to a chart is instant.
+- **A frame out of view draws nothing.** Its stream and timers go on, so it is up to date when it comes back, but the browser asks it for no frames. That holds for a frame on another dashboard and for one that no longer fits after a phone is turned. A sound the app itself plays may not be heard while it is out of view. Notifications sound from the UI, not from the app.
 - **It is trusted as an open app is.** See [Opening an app](#opening-an-app).
 - **On iOS and Android it is a web view,** as an app opened from Home is there.
 - **An app that is gone** leaves its place, with its name and what happened.
@@ -222,7 +223,7 @@ A layout is a set of dashboards. Everyone starts with one, and every screen they
 - **A new layout starts as a copy** of the one showing, or from the [templates](#templates). They have nothing to do with each other after that.
 - **They are made and chosen in the dashboard's menu,** under "Layout". Nobody sees more than that until they want a second one.
 - **An admin can save one for everyone,** by name. A screen where nobody is signed in can show any of the boat's layouts, so a display at the mast needs no account of its own.
-- **The address can name one,** as `?layout=` and its id, beside `?page=`. A display that opens on a fixed address then always shows the same thing, whatever was chosen on it. An address for a layout that is gone shows the usual one and says so.
+- **The address can name one,** as `?layout=` and its id, beside the dashboard. A display that opens on a fixed address then always shows the same thing, whatever was chosen on it. An address for a layout that is gone shows the usual one and says so.
 - **Removing a layout** says which it is and asks first. A screen that was showing it goes back to the person's first.
 
 | Way to suit a screen | For | Against |
@@ -258,7 +259,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 - **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
 - **The first is headed by [the boat's name](#the-header),** with the time and what the boat is doing, unless an app is shown on it, which needs the height. Every other is headed by its own name. The first is called Home and has a house for its icon until someone changes them.
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
-- **The address holds the dashboard,** as `?page=` and the dashboard's id, so a link to it can be saved, shared or set as what a helm display opens on. The link stays good when the dashboard is renamed or moved. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
+- **The address holds the dashboard,** by [its name](navigation.md#dashboards), as in `/dashboard/sailing`, so a link to it can be saved, shared or set as what a helm display opens on. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
 - **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu.
 - **The background photo stays put** behind every dashboard.
 
@@ -274,7 +275,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### What is saved
 
-A layout has an `id`, a `name` and a list of dashboards. The list is called `pages`, as the address has `?page=`, because released versions save and open them by those names. This is a dashboard:
+A layout has an `id`, a `name` and a list of dashboards. The list is called `pages` because released versions save it by that name. This is a dashboard:
 
 ```json
 {
@@ -354,7 +355,7 @@ In the order they'd likely be built:
 
 1. **Equipment fitted later.** Offering it on the dashboard it belongs to ("New battery found. Add it?"), or a [group that repeats a widget](widgets.md#later) for each device it finds.
 2. **Changing another screen's dashboard,** such as the mast display's from the cockpit. Each screen's [name](#this-screen) is what it would be picked by.
-3. **More templates,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/05-marine-displays.md).
+3. **More templates,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/comparable-products/marine-displays.md).
 4. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
 5. **A dashboard that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a dashboard say which path and value bring it up.
 

@@ -45,7 +45,7 @@ const dashboardsOf = (pages: LayoutPage[], found: App[]) => {
 const LISTS = ['dashboards', 'saves', 'places', 'bar'] as const
 
 it('runs every file and list about what the web saves', () => {
-  expect(readdirSync(FOLDER).filter((name) => !name.startsWith('.'))).toEqual(['dashboards.json'])
+  expect(readdirSync(FOLDER).filter((name) => !name.startsWith('.'))).toEqual(['dashboards.json', 'unit-presets.json'])
   expect(Object.keys(contract)).toEqual(['about', ...LISTS])
   for (const list of LISTS) expect(contract[list].length, list).toBeGreaterThan(0)
 })

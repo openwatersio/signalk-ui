@@ -1159,3 +1159,74 @@ test('keeps a long line under a large number whole', async ({ page }) => {
   expect(isCut).toBe(false)
   expect(size).toBeGreaterThanOrEqual(12)
 })
+
+test("moves a level's fill without laying the page out, and lets it rest before the next reading", async ({ page }) => {
+  const LEVEL = 'tanks.fuel.9.currentLevel'
+  const level = { value: 0.25, $source: 'test', timestamp: new Date().toISOString(), meta: { units: 'ratio' } }
+  await report(page, { tanks: { fuel: { 9: { currentLevel: level } } } })
+  // The boat's stream is this test's, so the level changes when the test says.
+  let stream: WebSocketRoute | undefined
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    stream = socket
+  })
+  const tank = { type: 'widget', widget: 'tank', root: 'tanks.fuel.9' }
+  await seed('user', [
+    { ...tank, id: 'flat', size: '2x1' },
+    { ...tank, id: 'tall', size: '1x2' }
+  ])
+  // Someone who asked for less motion gets none, which says nothing about how it moves for everyone else.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const tracks = tileOf(page, 'tank').getByRole('presentation')
+  await expect(tracks).toHaveCount(2)
+  /** How much of each track its fill covers from where a level starts, along the track and across it. */
+  const filled = () =>
+    tracks.evaluateAll((all) =>
+      all.map((track) => {
+        const [whole, part] = [track.getBoundingClientRect(), track.firstElementChild!.getBoundingClientRect()]
+        const [across, up] = [(part.right - whole.left) / whole.width, (whole.bottom - part.top) / whole.height]
+        const isTall = whole.height > whole.width
+        return {
+          isTall,
+          along: isTall ? up : across,
+          // The fill is as long as its track, so the rest of it is only out of sight while the track cuts it off.
+          isCut: getComputedStyle(track).overflow === 'hidden',
+          covers: isTall ? across : up
+        }
+      })
+    )
+  const before = await filled()
+  expect(before.map(({ isTall }) => isTall).sort()).toEqual([false, true])
+  for (const { along, covers, isCut } of before) {
+    expect(along).toBeCloseTo(0.25, 1)
+    expect(covers).toBeCloseTo(1, 1)
+    expect(isCut).toBe(true)
+  }
+  // Every easing of a fill. The browser reports one however few frames it drew. It also reports an end after no time when
+  // it moves the start of one that has just begun a little later (active to before, in the CSS Transitions
+  // specification), and the same one then goes on.
+  await tracks.evaluateAll((all) => {
+    const moved: [string, number][] = ((window as unknown as { moved: [string, number][] }).moved = [])
+    for (const track of all)
+      track.firstElementChild!.addEventListener('transitionend', (given) => {
+        const event = given as TransitionEvent
+        if (event.propertyName === 'translate' && event.elapsedTime === 0) return
+        moved.push([event.propertyName, event.elapsedTime])
+      })
+  })
+  const moved = () => page.evaluate(() => (window as unknown as { moved: [string, number][] }).moved)
+  stream!.send(
+    JSON.stringify({
+      context: 'vessels.self',
+      updates: [{ $source: 'test', timestamp: new Date().toISOString(), values: [{ path: LEVEL, value: 0.75 }] }]
+    })
+  )
+  await expect.poll(async () => (await moved()).length).toBe(2)
+  for (const [property, seconds] of await moved()) {
+    // A size that eases is laid out again for every frame, on every tile with a level.
+    expect(property).toBe('translate')
+    // Live data draws twice a second, so anything longer is still moving when the next reading comes.
+    expect(seconds).toBeLessThan(0.5)
+  }
+  for (const { along } of await filled()) expect(along).toBeCloseTo(0.75, 1)
+})

@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,8 +88,13 @@ internal fun ClosablePage(title: String, onClose: () -> Unit, actions: @Composab
  *
  * @param title what the dialog asks, with [text] under it.
  * @param failure what comes before the reason when it didn't work.
+ * @param confirm the words on the button that goes ahead.
+ * @param textNow asks the boat what the dialog says, where [text] can be out of date. The dialog opens once it has answered.
  */
-internal class Removal(val label: String, val title: String, val text: String, val failure: String, val canRemove: Boolean = true, val remove: suspend () -> Unit)
+internal class Removal(
+    val label: String, val title: String, val text: String, val failure: String, val canRemove: Boolean = true, val remove: suspend () -> Unit, val confirm: String = "Remove",
+    val textNow: (suspend () -> String)? = null,
+)
 
 /**
  * Several fields that are sent together. It closes once they are, and asks before changes are lost.
@@ -96,11 +102,14 @@ internal class Removal(val label: String, val title: String, val text: String, v
  * @param action the words on the button that sends it.
  * @param failure what comes before the reason when it wasn't sent.
  * @param isValid is asked when someone sends it, and shows what is wrong under the fields.
+ * @param otherProblem what went wrong with something on the page that isn't sent with the rest.
+ * @param more something else to do with what the form is about, by its name, first in the menu.
  */
 @Composable
 internal fun FormPage(
     title: String, action: String, failure: String, isChanged: Boolean, onBack: () -> Unit, onSend: suspend () -> Unit,
-    isValid: () -> Boolean = { true }, removal: Removal? = null, fields: @Composable ColumnScope.() -> Unit,
+    isValid: () -> Boolean = { true }, removal: Removal? = null, otherProblem: String? = null, more: Pair<String, () -> Unit>? = null,
+    fields: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -108,6 +117,8 @@ internal fun FormPage(
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     var isLeaving by rememberSaveable { mutableStateOf(false) }
     var isRemoving by rememberSaveable { mutableStateOf(false) }
+    var isChecking by remember { mutableStateOf(false) }
+    var removalText by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun run(failure: String, what: suspend () -> Unit) {
         if (isBusy) return
@@ -126,15 +137,39 @@ internal fun FormPage(
         }
     }
 
+    val problems = listOfNotNull(problem, otherProblem)
+    val scroll = rememberScrollState()
+    // They are at the top, which can be out of sight on a long form.
+    LaunchedEffect(problems) { if (problems.isNotEmpty()) scroll.animateScrollTo(0) }
     // What is on its way goes on without this page, so there is nothing to lose.
     val asks = isChanged && !isBusy
     BackHandler(asks) { isLeaving = true }
     ClosablePage(title, onClose = { if (asks) isLeaving = true else onBack() }, actions = {
-        TextButton({ if (isValid()) run(failure, onSend) }, enabled = !isBusy) { Text(action) }
-        if (removal != null) More(removal, enabled = !isBusy) { isRemoving = true }
+        TextButton({ if (isValid()) run(failure, onSend) }, enabled = !isBusy && !isChecking) { Text(action) }
+        if (removal != null || more != null) More(more, removal, enabled = !isBusy && !isChecking) {
+            val textNow = removal?.textNow
+            if (removal == null) Unit
+            else if (textNow == null) isRemoving = true
+            else {
+                // Only a question is on its way, so leaving still asks about what was changed.
+                isChecking = true
+                problem = null
+                scope.launch {
+                    try {
+                        removalText = textNow()
+                        // Someone who asked to leave in the meantime is answering that.
+                        isRemoving = !isLeaving
+                    } catch (error: IOException) {
+                        problem = "${removal.failure} ${error.words}"
+                    } finally {
+                        isChecking = false
+                    }
+                }
+            }
+        }
     }) { modifier ->
         Column(
-            modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+            modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp)
                 .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH)
                 // What is being sent is what was in the fields, so they take nothing more until it has an answer.
                 .pointerInput(isBusy) {
@@ -143,16 +178,16 @@ internal fun FormPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Above the fields, where a keyboard doesn't cover it.
-            problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
+            for (one in problems) Text(one, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
             fields()
         }
     }
     if (isLeaving) Ask("Leave without saving?", "Your changes to these settings will be lost.", "Leave", "Keep editing", onClose = { isLeaving = false }, onBack)
-    if (isRemoving && removal != null) Ask(removal.title, removal.text, "Remove", "Cancel", onClose = { isRemoving = false }) { run(removal.failure, removal.remove) }
+    if (isRemoving && removal != null) Ask(removal.title, removalText ?: removal.text, removal.confirm, "Cancel", onClose = { isRemoving = false }) { run(removal.failure, removal.remove) }
 }
 
 @Composable
-private fun Ask(title: String, text: String, yes: String, no: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+internal fun Ask(title: String, text: String, yes: String, no: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
     onDismissRequest = onClose,
     title = { Text(title) },
     text = { Text(text) },
@@ -161,11 +196,12 @@ private fun Ask(title: String, text: String, yes: String, no: String, onClose: (
 )
 
 @Composable
-private fun More(removal: Removal, enabled: Boolean, onRemove: () -> Unit) = Box {
+private fun More(more: Pair<String, () -> Unit>?, removal: Removal?, enabled: Boolean, onRemove: () -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }, enabled = enabled) { Icon(painterResource(R.drawable.ic_more), "More") }
     DropdownMenu(isOpen, { isOpen = false }) {
-        DropdownMenuItem({ Text(removal.label) }, { isOpen = false; onRemove() }, enabled = removal.canRemove)
+        if (more != null) DropdownMenuItem({ Text(more.first) }, { isOpen = false; more.second() })
+        if (removal != null) DropdownMenuItem({ Text(removal.label) }, { isOpen = false; onRemove() }, enabled = removal.canRemove)
     }
 }
 

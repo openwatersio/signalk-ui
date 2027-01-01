@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
 import { useBoatData, useNow } from '@/data/useBoatData'
-import { status } from './readings'
+import { status, STATUS_PATHS } from './readings'
+
+const NOTHING: string[] = []
 
 /** The boat's name, or nothing on a server that hasn't been given one. */
 export function useBoatName() {
-  const { name } = useBoatData()
+  // The name is in the whole that is read once, so nothing has to be kept current for it.
+  const { name } = useBoatData(undefined, NOTHING)
   return typeof name === 'string' && name ? name : undefined
 }
 
@@ -14,7 +17,7 @@ export function useBoatName() {
  */
 export function Header({ heading }: { /** In place of the boat's name. */ heading?: ReactNode }) {
   const name = useBoatName()
-  const { items } = useBoatData()
+  const { items } = useBoatData(undefined, STATUS_PATHS)
   // The clock shows minutes.
   const now = useNow(10_000)
   const doing = status(items)

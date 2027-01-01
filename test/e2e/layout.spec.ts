@@ -163,7 +163,7 @@ test('a preset’s units fit their rows, whatever the width', async ({ page }) =
   const flow = page.getByRole('combobox', { name: 'Flow unit' })
   const name = page.getByText('Temperature', { exact: true })
   const right = async (menu: string) => {
-    const box = (await page.getByRole('combobox', { name: menu }).boundingBox())!
+    const box = (await page.getByRole('combobox', { name: menu, exact: true }).boundingBox())!
     return box.x + box.width
   }
   // The last two are either side of where the menus move beside the name.

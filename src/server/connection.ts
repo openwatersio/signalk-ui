@@ -56,6 +56,11 @@ const DATA_REDRAW_MS = 500
 const LIST_REDRAW_MS = 2000
 /** How often to drop vessels that have gone silent, for when nothing else is heard to redraw the list. */
 const FORGET_EVERY_MS = 60_000
+/**
+ * How often a vessel's whole tree is read again while only some of its paths are kept current. It is how a value the
+ * boat starts to report is found, and how the rest stays no older than this.
+ */
+const REREAD_MS = 30_000
 /** Names the question whose answer says that the server has sent every notification it had. */
 const ALL_NOTIFIED = 'all-notified'
 
@@ -82,6 +87,12 @@ class Live<T> {
       this.readers--
       this.onReaders()
     }
+  }
+
+  /** Hears of changes without asking for anything to be kept current. */
+  listen(notify: () => void) {
+    this.listeners.add(notify)
+    return () => void this.listeners.delete(notify)
   }
 
   /** All of it has come from this connection since it was last asked for. */
@@ -117,6 +128,11 @@ class Live<T> {
   }
 }
 
+/** Every path of a vessel, or of the list, where a page needs them all. */
+const ALL = 'all'
+/** What the colors go by, which is followed on every page. */
+const CONDITIONS: ReadonlySet<string> = new Set(Object.values(CONDITION_PATHS))
+
 /** One vessel's data. */
 class Feed {
   private items = new Map<string, Item>()
@@ -130,12 +146,43 @@ class Feed {
   /** What has come while the tree is being read, and when. The tree can be older than it. */
   private since?: [Delta, number][]
   readonly live: Live<readonly Item[]>
+  /** The paths each reader that doesn't need everything shows. */
+  private some = new Map<object, readonly string[]>()
 
   constructor(
     readonly context: string,
-    onReaders: () => void
+    private onReaders: () => void
   ) {
     this.live = new Live<readonly Item[]>([], () => [...this.items.values()], onReaders)
+  }
+
+  /**
+   * Reads it for a page that shows only these paths, which are all that is kept current for it. The rest is as the
+   * server's tree had it when it was last read, which is every `REREAD_MS`.
+   */
+  reading(paths: readonly string[]) {
+    return (notify: () => void) => {
+      const reader = {}
+      this.some.set(reader, paths)
+      const stop = this.live.listen(notify)
+      this.onReaders()
+      return () => {
+        stop()
+        // After whoever reads next has said so: a page that shows other paths than before stops reading and starts
+        // again, and with nothing read in between everything would end and start over.
+        queueMicrotask(() => {
+          this.some.delete(reader)
+          this.onReaders()
+        })
+      }
+    }
+  }
+
+  /** What has to be kept current: everything, these paths, or nothing while no page reads it. */
+  get wanted(): typeof ALL | readonly string[] | undefined {
+    if (this.live.readers) return ALL
+    if (!this.some.size) return undefined
+    return [...new Set([...this.some.values()].flat())].sort()
   }
 
   /** What the last person could see isn't for the next one. */
@@ -186,6 +233,31 @@ class Feed {
       if (this.since === since) this.load(tree)
       return tree
     } finally {
+      if (this.since === since) this.since = undefined
+    }
+  }
+
+  /**
+   * Reads the whole tree again beside what is kept current. It gives way to any other read of the tree, which brings
+   * the same, and is dropped when `isWanted` no longer holds once it is here. Answers with the tree only when it was
+   * loaded.
+   */
+  async rereadFrom(read: () => Promise<Record<string, unknown>>, isWanted: () => boolean) {
+    if (this.since) return undefined
+    const since: [Delta, number][] = []
+    this.since = since
+    let limit: ReturnType<typeof setTimeout> | undefined
+    try {
+      // One that never answers would keep every later one from starting, and every change waiting for it.
+      const late = new Promise<never>((_, reject) => {
+        limit = setTimeout(() => reject(new Error('The tree took too long.')), ATTEMPT_LIMIT_MS)
+      })
+      const tree = await Promise.race([read(), late])
+      if (this.since !== since || !isWanted()) return undefined
+      this.load(tree)
+      return tree
+    } finally {
+      clearTimeout(limit)
       if (this.since === since) this.since = undefined
     }
   }
@@ -248,8 +320,10 @@ class Connection {
   /** How far the boat's clock was ahead of this device's when the connection opened, in ms. */
   boatAhead = 0
   private feeds = new Map<string, Feed>()
-  /** What this connection has asked to follow: contexts, and the list. */
-  private followed = new Set<string>()
+  /** What this connection has asked to follow, by context or the list: everything, or some paths. */
+  private followed = new Map<string, typeof ALL | Set<string>>()
+  /** The vessels whose tree is read again now and then, because only some of their paths are kept current. */
+  private rereading = new Map<string, ReturnType<typeof setInterval>>()
   private listed = new Map<string, Vessel>()
   private forgetting?: ReturnType<typeof setInterval>
   private settling?: ReturnType<typeof setTimeout>
@@ -269,6 +343,11 @@ class Connection {
   conditions?: Conditions
   /** The connection that is sending changes to them. */
   private followsConditions?: WebSocket
+  /**
+   * The changes to them that came while they were being read. A page may follow one of them already, and its change can
+   * come after the server answered the read and before the answer is here, which is older.
+   */
+  private conditionsSince?: Delta[]
   private notified: ReadonlyMap<string, BoatNotification> = new Map()
   /** What on the boat needs someone, kept current whenever connected, whatever page is showing. */
   notifications: readonly BoatNotification[] = []
@@ -295,6 +374,7 @@ class Connection {
     this.open()
     return () => {
       clearTimeout(this.retry)
+      for (const context of this.rereading.keys()) this.stopRereading(context)
       const socket = this.socket
       this.socket = undefined
       socket?.close()
@@ -474,6 +554,12 @@ class Connection {
     const isSelf = !delta.context || delta.context === SELF || delta.context === this.self
     const context = isSelf ? SELF : delta.context!
     if (isSelf) {
+      // Only theirs: a page that follows everything gets hundreds of others in the time a read takes.
+      if (
+        this.conditionsSince &&
+        delta.updates?.some((update) => update.values?.some(({ path }) => CONDITIONS.has(path)))
+      )
+        this.conditionsSince.push(delta)
       const conditions = this.conditions && readConditions(this.conditions, delta)
       if (conditions !== this.conditions) {
         this.conditions = conditions
@@ -527,9 +613,11 @@ class Connection {
    * Reads each one, then asks for changes. The server sends nothing for a value it doesn't have, so only reading them
    * tells a boat that doesn't say from one that hasn't answered yet.
    */
-  private async askForConditions(socket: WebSocket) {
+  private async askForConditions(socket: WebSocket, isSecond = false) {
     const isCurrent = () => this.socket === socket && this.state === 'open'
     if (!isCurrent()) return
+    const since: Delta[] = []
+    this.conditionsSince = since
     const read = await Promise.all(
       Object.entries(CONDITION_PATHS).map(async ([key, path]) => {
         try {
@@ -543,25 +631,33 @@ class Connection {
         }
       })
     )
+    if (this.conditionsSince === since) this.conditionsSince = undefined
     if (!isCurrent()) return
     // An answer that didn't come says nothing about the boat, so the colors stay as they are until one does.
     if (read.includes(undefined)) {
-      setTimeout(() => void this.askForConditions(socket), RETRY_MS)
+      setTimeout(() => void this.askForConditions(socket, isSecond), RETRY_MS)
       return
     }
-    this.conditions = Object.assign({}, this.conditions, ...read) as Conditions
+    const answered = Object.assign({}, this.conditions, ...read) as Conditions
+    this.conditions = since.reduce(readConditions, answered)
     this.notify()
-    this.followsConditions = socket
-    this.subscribeToConditions()
+    if (this.followsConditions !== socket) {
+      this.followsConditions = socket
+      this.subscribeToConditions()
+    }
+    // What came meanwhile is most likely newer than the answer, but needn't be: what a subscription starts with is
+    // each source's last value, in an order of the server's own. Only another read says which it is.
+    // By what they say: a display's mode can be an object, which is a new one each time it comes.
+    // Once, which settles the order. Sources that keep saying different things would have it asked without end.
+    if (!isSecond && JSON.stringify(this.conditions) !== JSON.stringify(answered))
+      void this.askForConditions(socket, true)
   }
 
   private subscribeToConditions() {
-    this.socket?.send(
-      JSON.stringify({
-        context: SELF,
-        subscribe: Object.values(CONDITION_PATHS).map((path) => ({ path, policy: 'instant' }))
-      })
-    )
+    // A path a page already follows would come twice.
+    const paths = [...CONDITIONS].filter((path) => !this.follows(SELF, [path]))
+    if (!paths.length) return
+    this.socket?.send(JSON.stringify({ context: SELF, subscribe: paths.map((path) => ({ path, policy: 'instant' })) }))
   }
 
   private subscribeToNotifications() {
@@ -589,43 +685,108 @@ class Connection {
         if (this.vessels.data) this.vessels.redraw()
       }, FORGET_EVERY_MS)
     if (this.state !== 'open') return
-    const wanted = [...this.feeds.values()].filter((feed) => feed.live.readers).map((feed) => feed.context)
-    if (this.vessels.readers) wanted.push(LIST)
-    if (!wanted.length && this.followed.size) {
+    const wanted = new Map<string, typeof ALL | readonly string[]>()
+    for (const feed of this.feeds.values()) if (feed.wanted) wanted.set(feed.context, feed.wanted)
+    if (this.vessels.readers) wanted.set(LIST, ALL)
+    const had = new Map(this.followed)
+    // Asking for everything on top of some paths would send those twice, and the server can't end the wider one alone.
+    const startsOver = [...wanted].some(([name, paths]) => had.has(name) && (had.get(name) === ALL) !== (paths === ALL))
+    if ((!wanted.size && had.size) || startsOver) {
       // The only unsubscribe the server accepts for data. Anything else ends the connection.
       this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
-      this.unfollow()
+      if (startsOver) {
+        // What is still wanted is asked for again below. The rest is no longer kept current.
+        for (const name of had.keys()) {
+          if (wanted.has(name)) continue
+          if (name === LIST) this.vessels.dropped()
+          else this.feeds.get(name)?.unfollow()
+        }
+        this.followed = new Map()
+      } else this.unfollow()
       // It ends every subscription, so the one the colors rely on starts again.
       if (this.followsConditions === this.socket) this.subscribeToConditions()
       this.subscribeToNotifications()
     }
-    for (const name of wanted) {
-      if (this.followed.has(name)) continue
-      this.followed.add(name)
-      const paths = name === LIST ? LISTED_PATHS : ['*']
-      this.socket?.send(
-        JSON.stringify({
-          context: name === LIST ? '*' : name,
-          // Every update, as it happens. A period would resend old values, which hides a source that has stopped, and a
-          // minimum period applies to the whole stream, which drops most paths.
-          subscribe: paths.map((path) => ({ path, policy: 'instant' }))
-        })
-      )
+    for (const [name, paths] of wanted) {
+      const followed = this.followed.get(name)
+      if (followed === ALL) continue
+      const missing = paths === ALL ? [] : paths.filter((path) => !followed?.has(path))
+      if (followed && !missing.length) continue
+      this.followed.set(name, paths === ALL ? ALL : new Set([...(followed ?? []), ...missing]))
+      // Every update, as it happens. The server's ways to send fewer each lose something: a minimum period drops the
+      // last reading of a burst, and a fixed period drops a reading that comes just before a change to its metadata.
+      const rows = (
+        paths === ALL ? (name === LIST ? LISTED_PATHS : ['*']) : missing.filter((path) => !this.isCondition(name, path))
+      ).map((path) => ({ path, policy: 'instant' }))
+      if (rows.length) this.socket?.send(JSON.stringify({ context: name === LIST ? '*' : name, subscribe: rows }))
       if (name === LIST) {
+        // What starts over is sent again by the server, to the list that is here.
+        if (had.has(LIST)) continue
         this.listed = new Map()
         // Soon even if nothing comes, because the server says nothing when there are no others.
         this.settling = setTimeout(() => this.vessels.arrived(), DATA_REDRAW_MS)
-      } else {
-        this.feeds.get(name)!.isFollowed = true
-        // A tree from the last time it was followed can hold values the server has let go of, and changes don't say so.
-        // One being read now is new enough.
-        void this.client?.invalidateQueries({ queryKey: queries.vesselData(name).queryKey }, { cancelRefetch: false })
+        continue
       }
+      // Fewer paths than before were all current already.
+      if (had.get(name) === ALL) continue
+      const feed = this.feeds.get(name)!
+      feed.isFollowed = true
+      // More than before: what was not kept current is as old as the tree it came from, until the tree is read again.
+      feed.live.dropped()
+      // A tree from the last time it was followed can hold values the server has let go of, and changes don't say so.
+      // One being read now is new enough.
+      void this.client?.invalidateQueries({ queryKey: queries.vesselData(name).queryKey }, { cancelRefetch: false })
+    }
+    for (const feed of this.feeds.values()) {
+      const isPart = Array.isArray(wanted.get(feed.context))
+      const timer = this.rereading.get(feed.context)
+      if (isPart && !timer)
+        this.rereading.set(
+          feed.context,
+          setInterval(() => void this.reread(feed), REREAD_MS)
+        )
+      else if (!isPart && timer) this.stopRereading(feed.context)
     }
   }
 
+  /** Whether the subscription the colors rely on already sends this path of your own boat. */
+  private isCondition(context: string, path: string) {
+    return context === SELF && this.followsConditions === this.socket && CONDITIONS.has(path)
+  }
+
+  /** Whether the server has been asked to keep these paths of a vessel current. */
+  follows(context: string, paths: readonly string[]) {
+    const followed = this.followed.get(context)
+    return followed === ALL || (!!followed && paths.every((path) => followed.has(path)))
+  }
+
+  /**
+   * Reads a vessel's whole tree again, for the pages that keep only some of its paths current. Not as a query's fetch,
+   * which would say the data is being read anew: what a page shows stays current throughout.
+   */
+  private async reread(feed: Feed) {
+    const query = queries.vesselData(feed.context)
+    const { socket } = this
+    // An answer for whoever was signed in when it was asked isn't for the next person, and one that comes after
+    // everything was asked for is older than what is here.
+    const isWanted = () => this.socket === socket && this.rereading.has(feed.context)
+    try {
+      const tree = await feed.rereadFrom(query.read, isWanted)
+      // Pages get the tree they read from the query. One that was removed belonged to whoever signed out.
+      if (tree && this.client?.getQueryState(query.queryKey)) this.client.setQueryData(query.queryKey, tree)
+    } catch {
+      // The next one may get through. With the server away, the connection says so.
+    }
+  }
+
+  private stopRereading(context: string) {
+    clearInterval(this.rereading.get(context))
+    this.rereading.delete(context)
+  }
+
   private unfollow() {
-    this.followed = new Set()
+    this.followed = new Map()
+    for (const context of this.rereading.keys()) this.stopRereading(context)
     clearTimeout(this.settling)
     this.vessels.dropped()
     for (const feed of this.feeds.values()) feed.unfollow()
@@ -652,7 +813,22 @@ const useLive = <T>(live: Live<T>) => ({
   data: useSyncExternalStore(live.read, () => live.data),
   isCurrent: useSyncExternalStore(live.read, () => live.isCurrent)
 })
-export const useLiveData = (context: string) => useLive(connection.feed(context).live)
+/**
+ * A vessel's data, all of it kept current, or only `paths` for a page that shows no more than those. An empty list
+ * keeps nothing current. `isCurrent` is about what was asked for: with `paths`, it says nothing of the rest.
+ */
+export function useLiveData(context: string, paths?: readonly string[]) {
+  const feed = connection.feed(context)
+  // As text, so a list that is made again with the same paths in it reads on.
+  const asked = paths && [...new Set(paths)].sort().join('\n')
+  const [read, isCurrent] = useMemo(() => {
+    if (asked === undefined) return [feed.live.read, () => feed.live.isCurrent]
+    const list = asked ? asked.split('\n') : []
+    // Paths that are new to a page are asked for after it is drawn with them, and are as old as the tree until then.
+    return [feed.reading(list), () => feed.live.isCurrent && connection.follows(context, list)]
+  }, [feed, context, asked])
+  return { data: useSyncExternalStore(read, () => feed.live.data), isCurrent: useSyncExternalStore(read, isCurrent) }
+}
 /** Everything Signal K hears besides your own boat. The data is undefined until it has answered. */
 export const useVessels = () => useLive(connection.vessels)
 export const useConnectionOpens = () => useSyncExternalStore(connection.subscribe, () => connection.opens)

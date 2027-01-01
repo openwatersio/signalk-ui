@@ -63,15 +63,15 @@ class UnitsPageTest {
         compose.onNodeWithText("Default").assertIsSelected()
     }
 
-    @Test fun anAdminMakesTheirOwnTheDefault() {
-        choice = choice.copy(own = "metric")
-        answer.complete(Unit)
-        show()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Make Metric System the default"))
-        compose.onNodeWithText("Make Metric System the default").performClick()
-        compose.waitForIdle()
-        assertEquals(listOf("boat metric"), saved)
-        compose.onNodeWithText("Make Metric System the default").assertDoesNotExist()
+    @Test fun onlyAnAdminGetsToTheBoatsPresets() {
+        var opened = 0
+        var isAdmin by mutableStateOf(true)
+        compose.setContent { SignalKTheme(Look.LIGHT) { UnitsList(choice.copy(canSetBoat = isAdmin), emptyMap(), {}, {}, {}, onManage = { opened++ }) } }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Manage units…"))
+        compose.onNodeWithText("Manage units…").performClick()
+        assertEquals(1, opened)
+        isAdmin = false
+        compose.onNodeWithText("Manage units…").assertDoesNotExist()
     }
 
     @Test fun withSecurityOffAChoiceIsTheBoats() {

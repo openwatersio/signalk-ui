@@ -84,7 +84,11 @@ import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
+import io.openwaters.signalk.pages.ConnectionPage
+import io.openwaters.signalk.pages.ConnectionsPage
 import io.openwaters.signalk.pages.DataPage
+import io.openwaters.signalk.pages.DeviceDataPage
+import io.openwaters.signalk.pages.DevicePage
 import io.openwaters.signalk.pages.FullScreen
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.JoinPage
@@ -98,6 +102,9 @@ import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.pages.SourcePriorityPage
+import io.openwaters.signalk.pages.UnitPresetPage
+import io.openwaters.signalk.pages.UnitPresetsPage
 import io.openwaters.signalk.pages.UnitsPage
 import io.openwaters.signalk.pages.UserPage
 import io.openwaters.signalk.pages.UsersPage
@@ -406,11 +413,18 @@ private fun Destination(
             navigator.chooseAgain(servers.open.value?.id)
         }.takeIf { screen.how == Joining.ADDED })
         Screen.Alerts -> AlertsPage(alerts, back)
-        Screen.Units -> UnitsPage(session, back)
+        Screen.Units -> UnitsPage(session, back, navigator::open)
+        Screen.UnitPresets -> UnitPresetsPage(session, leave, navigator::open)
+        is Screen.UnitPreset -> UnitPresetPage(session, screen.id, leave)
         Screen.Users -> UsersPage(session, leave, navigator::open)
         Screen.NewUser -> NewUserPage(session, leave, navigator::open)
         is Screen.User -> UserPage(session, screen.id, leave, navigator::open)
         Screen.AccessDevices -> AccessDevicesPage(session, leave, navigator::open)
         is Screen.AccessDevice -> AccessDevicePage(session, screen.id, leave, navigator::open)
+        Screen.SourcePriority -> SourcePriorityPage(session, leave, navigator::open)
+        Screen.Connections -> ConnectionsPage(session, back, navigator::open)
+        is Screen.Connection -> ConnectionPage(session, screen.id, back, navigator::open)
+        is Screen.Device -> DevicePage(session, screen.source, back) { navigator.open(Screen.DeviceData(screen.source)) }
+        is Screen.DeviceData -> DeviceDataPage(session, screen.source, back, openData)
     }
 }

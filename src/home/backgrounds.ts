@@ -5,6 +5,7 @@ import type { Look } from '@/app/look'
 import { isInPhoneApp } from '@/app/phoneApp'
 import { useLook } from '@/app/theme'
 import { useNow } from '@/data/useBoatData'
+import { isDashboard } from './dashboards'
 import type { Background } from './layout'
 import { useLayout } from './useLayout'
 
@@ -424,7 +425,7 @@ export function useBackground(isShown: boolean): Shown | undefined {
   const look = useLook()
   // `?sky=storm&light=night&sea=heavy` and the like on a dashboard show a scene whatever it is outside, to try one out.
   // In Settings `setting` is the one to go to.
-  const isDashboard = useLocation().pathname === '/'
+  const isOnDashboard = isDashboard(useLocation().pathname)
   const [asked] = useSearchParams()
   const now = useNow(TEN_MINUTES)
   const skips = useSyncExternalStore(watch, () => skipped)
@@ -450,7 +451,7 @@ export function useBackground(isShown: boolean): Shown | undefined {
   if (!isShown || look === 'night' || !photos?.length || isUnknown) return undefined
   const isOffline = lastFailed > 0 && now - lastFailed < RETRY_MS
   const conditions: Record<string, string | undefined> = conditionsFor(known ?? {}, now)
-  for (const axis of AXES) conditions[axis] = (isDashboard && asked.get(axis)) || conditions[axis]
+  for (const axis of AXES) conditions[axis] = (isOnDashboard && asked.get(axis)) || conditions[axis]
   const found = photoFor(
     photos.filter(
       (each) => !lost.some((one) => one.id === each.id && one.until > now) && !(isOffline && failed.includes(each.id))

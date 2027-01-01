@@ -2,7 +2,7 @@
 
 **Status: the page, the first version of the banner and the sound are built, and the rest is a proposal.** What works today is in [features/notifications.md](../features/notifications.md).
 
-The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
+The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [Notifications](../research/alarms-and-connection/notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
 
 ## Why
 
@@ -310,7 +310,7 @@ A plugin can attach to notifications of a kind:
 - **Actions.** Freeboard-SK's Next point and Stop on arrival, End MOB, Locate.
 - **A place to open.** "Show on chart" on an anchor alarm opens Freeboard-SK there, and a marker on the chart can open the notification.
 
-How a plugin declares these is open. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
+How a plugin declares these is open. The [UI host proposal](../proposals/ui-host.md#notifications) proposes a way for actions, and has none yet for opening another app at a place. The answer should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
 
 ### What it has to match
 
