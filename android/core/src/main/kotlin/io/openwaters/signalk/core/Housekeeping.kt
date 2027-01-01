@@ -26,7 +26,7 @@ data class Housekeeping private constructor(
     private val store: Store?,
     /** The store was asked and couldn't say, so nothing waits for its answer. */
     private val isStoreMissing: Boolean,
-    private val statuses: List<Status>?,
+    internal val statuses: List<Status>?,
     private val history: History?,
     /** What admins have dismissed, by the names their notices go by. */
     val dismissed: Set<String>?,
@@ -280,6 +280,7 @@ data class Housekeeping private constructor(
     internal data class Status(
         val id: String,
         val isPlugin: Boolean,
+        val isConnection: Boolean,
         val isError: Boolean,
         val message: String?,
         /** The error before what it says now. */
@@ -287,8 +288,8 @@ data class Housekeeping private constructor(
     ) {
         companion object {
             fun from(status: JsonElement): Status? = Status(
-                status["id"].string ?: return null, status["statusType"].string == "plugin", status["type"].string == "error",
-                status["message"].string, status["lastError"].string,
+                status["id"].string ?: return null, status["statusType"].string == "plugin", status["statusType"].string == "provider",
+                status["type"].string == "error", status["message"].string, status["lastError"].string,
             )
         }
     }
@@ -316,12 +317,12 @@ data class Housekeeping private constructor(
         /** "A", "A and B" or "A, B, and C", as the web lists them. */
         fun listNames(names: List<String>) =
             if (names.size < 3) names.joinToString(" and ") else names.dropLast(1).joinToString(", ") + ", and " + names.last()
-
-        /** As the web writes it in an address. */
-        fun webPart(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20").replace("%21", "!").replace("%27", "'")
-            .replace("%28", "(").replace("%29", ")").replace("%7E", "~")
     }
 }
+
+/** As the web writes it in an address. */
+internal fun webPart(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20").replace("%21", "!").replace("%27", "'")
+    .replace("%28", "(").replace("%29", ")").replace("%7E", "~")
 
 /**
  * Which plugins have failed for long enough to tell someone. The server doesn't say when a failure began, so both that and how

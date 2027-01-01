@@ -101,7 +101,7 @@ With many widgets on one dashboard little is saved in Chromium: drawing them is 
 
 A [browser test](../test/e2e/cost.spec.ts) holds that Home is sent what the dashboard in view shows, each path asked for once, and nothing for a value it doesn't show.
 
-Every reading is still sent as it comes. The server can send at most one for a path every half second, which took an empty Home to 3.4 and the 24 widgets in WebKit to 12.1, but each of its two ways to do that can lose a reading. [The notes on the platform](research/03-platform-constraints.md) say how.
+Every reading is still sent as it comes. The server can send at most one for a path every half second, which took an empty Home to 3.4 and the 24 widgets in WebKit to 12.1, but each of its two ways to do that can lose a reading. [The notes on the platform](research/signal-k/platform-constraints.md) say how.
 
 ### Work repeated for every status
 

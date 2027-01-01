@@ -1202,12 +1202,15 @@ test("moves a level's fill without laying the page out, and lets it rest before 
     expect(covers).toBeCloseTo(1, 1)
     expect(isCut).toBe(true)
   }
-  // Every easing of a fill. The browser reports one however few frames it drew.
+  // Every easing of a fill. The browser reports one however few frames it drew. It also reports an end after no time when
+  // it moves the start of one that has just begun a little later (active to before, in the CSS Transitions
+  // specification), and the same one then goes on.
   await tracks.evaluateAll((all) => {
     const moved: [string, number][] = ((window as unknown as { moved: [string, number][] }).moved = [])
     for (const track of all)
       track.firstElementChild!.addEventListener('transitionend', (given) => {
         const event = given as TransitionEvent
+        if (event.propertyName === 'translate' && event.elapsedTime === 0) return
         moved.push([event.propertyName, event.elapsedTime])
       })
   })
@@ -1223,7 +1226,6 @@ test("moves a level's fill without laying the page out, and lets it rest before 
     // A size that eases is laid out again for every frame, on every tile with a level.
     expect(property).toBe('translate')
     // Live data draws twice a second, so anything longer is still moving when the next reading comes.
-    expect(seconds).toBeGreaterThan(0)
     expect(seconds).toBeLessThan(0.5)
   }
   for (const { along } of await filled()) expect(along).toBeCloseTo(0.75, 1)

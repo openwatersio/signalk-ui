@@ -1,10 +1,10 @@
 # Widget platforms: how other dashboards implement their widgets
 
-Research for the widget format in [widgets.md](../specs/widgets.md) and the discussion of a shared format in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91). It asks how Home Assistant, Grafana and similar platforms build widgets underneath: what a widget is technically, how third parties add one, how it binds to data, how its settings are edited, how it is sized and themed, whether it reaches native apps and phone home screens, and what each platform's maintainers say went well or badly.
+Research for the widget format in [widgets.md](../../specs/widgets.md) and the discussion of a shared format in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91). It asks how Home Assistant, Grafana and similar platforms build widgets underneath: what a widget is technically, how third parties add one, how it binds to data, how its settings are edited, how it is sized and themed, whether it reaches native apps and phone home screens, and what each platform's maintainers say went well or badly.
 
 Researched 2026-12-26, from official documentation, source code and maintainers' own posts, linked inline. A link to source code with a commit in it is the version read. A link to a branch, such as `main` or `develop`, was read as that branch stood on that date, and the file may have changed since. Nothing was run. A sentence marked **Inference** is a judgment of this note's, and so is all of [section 11](#11-what-this-means-for-signalk-ui). [Section 12](#12-not-verified) lists what could not be checked.
 
-[06-widgets.md](06-widgets.md) surveys the formats themselves and the open specifications, and [04-comparable-platforms.md](04-comparable-platforms.md) covers Home Assistant as a product. This note goes under those: the mechanics, and the costs each platform has recorded.
+[Widget formats](widget-formats.md) surveys the formats themselves and the open specifications, and [Comparable platforms](../comparable-products/comparable-platforms.md) covers Home Assistant as a product. This note goes under those: the mechanics, and the costs each platform has recorded.
 
 ## Summary
 
@@ -241,7 +241,7 @@ Included as three more code-widget systems, each of which records what a change 
 
 ## 7. Phone and watch systems
 
-Included because they are the hosts a home-screen widget has to satisfy. [06-widgets.md](06-widgets.md#3-phone-and-watch-operating-systems) has the basics. These are the mechanics that bear on a definition drawn there.
+Included because they are the hosts a home-screen widget has to satisfy. [Widget formats](widget-formats.md#3-phone-and-watch-operating-systems) has the basics. These are the mechanics that bear on a definition drawn there.
 
 - **WidgetKit archives views, and runs nothing while a widget shows.** "the system can't run your code or update data bindings at the time it renders your widget" ([interactivity](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities)).
 - **The only values that change by themselves are derived from time:** dates, timers and timed progress ([dynamic dates](https://developer.apple.com/documentation/widgetkit/displaying-dynamic-dates)).
@@ -357,7 +357,7 @@ All of this section is inference.
 
 - **Only definitions from a closed list reached more than one kind of client:** Home Assistant's built-in cards, openHAB sitemaps, Datadog's widgets and CZone's switch pages. In each, third parties can't add a new kind of widget. They compose the kinds there are, or bind them to their own data.
 - **Third-party code is drawn natively only where it is written for one host.** gui-v2's plugins are QML and run everywhere because the host is one Qt program everywhere. A WilhelmSK gauge is Swift, for that app alone. Neither could be drawn by a second host in another toolkit. Home Assistant's native renderer, which is a second host, leaves custom cards out on every surface.
-- **The format in [widgets.md](../specs/widgets.md) is on the side that has worked.** Its nearest relatives are openHAB sitemaps for the closed list and metadata from the item, Datadog for one definition on web, phone and home screen, and Garmin's simple data field for a host that owns layout.
+- **The format in [widgets.md](../../specs/widgets.md) is on the side that has worked.** Its nearest relatives are openHAB sitemaps for the closed list and metadata from the item, Datadog for one definition on web, phone and home screen, and Garmin's simple data field for a host that owns layout.
 
 ### What the declarative platforms accepted
 
@@ -369,7 +369,7 @@ All of this section is inference.
 
 ### Where this bears on open decisions
 
-These name the decisions in [widgets.md](../specs/widgets.md#open-decisions) and [home.md](../specs/home.md#open-decisions) that the findings touch. They don't settle any.
+These name the decisions in [widgets.md](../../specs/widgets.md#open-decisions) and [home.md](../../specs/home.md#open-decisions) that the findings touch. They don't settle any.
 
 | Decision | What was found |
 | --- | --- |

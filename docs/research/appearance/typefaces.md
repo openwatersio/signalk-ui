@@ -1,8 +1,8 @@
 # Widget typeface candidates
 
-**Decided on 2026-12-28: Roboto Flex, for widgets on the web, iOS and Android.** It is bundled as two fixed weights, medium and semibold, at its default width and optical size. [The widget spec](../specs/widgets.md#layout-belongs-to-the-host) has the rule.
+**Decided on 2026-12-28: Roboto Flex, for widgets on the web, iOS and Android.** It is bundled as two fixed weights, medium and semibold, at its default width and optical size. [The widget spec](../../specs/widgets.md#layout-belongs-to-the-host) has the rule.
 
-The rest is the comparison behind that choice, made while widgets were set in Barlow. It ranks Roboto Condensed first and Roboto Flex second. The shapes are in [typeface-specimen.html](typeface-specimen.html).
+The rest is the comparison behind that choice, made while widgets were set in Barlow. It ranks Roboto Condensed first and Roboto Flex second. The shapes are in [specimen.html](typefaces/specimen.html).
 
 ## Recommendation
 
@@ -53,10 +53,10 @@ In every row but Barlow Condensed the 0 is narrower than the capital O. All have
 
 ## Putting a font in the three apps
 
-- **Tabular figures.** SwiftUI's `monospacedDigit()` switches them on when the font has them and [leaves the font unchanged when it doesn't](https://developer.apple.com/documentation/swiftui/font/monospaceddigit()). Compose uses `fontFeatureSettings = "tnum"`. The widget code already uses both ([WidgetBody.swift](../../ios/SignalK/WidgetBody.swift), [Parts.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/Parts.kt)). A font that is tabular by default needs neither.
+- **Tabular figures.** SwiftUI's `monospacedDigit()` switches them on when the font has them and [leaves the font unchanged when it doesn't](https://developer.apple.com/documentation/swiftui/font/monospaceddigit()). Compose uses `fontFeatureSettings = "tnum"`. The widget code already uses both ([WidgetBody.swift](../../../ios/SignalK/WidgetBody.swift), [Parts.kt](../../../android/app/src/main/kotlin/io/openwaters/signalk/Parts.kt)). A font that is tabular by default needs neither.
 - **Variable files.** Compose supports them on [Android 8 and up](https://developer.android.com/develop/ui/compose/text/fonts), and the app's minimum is API 26. Bundling two static instances (medium and semibold), as for Barlow, is likely the simpler and smaller choice.
 - **Licenses.** Cutting instances or subsets changes the font. Under the license, a font with a Reserved Font Name (Source, Plex) must then be renamed.
-- **Sizing code.** The web ([Body.tsx](../../src/widgets/Body.tsx)), iOS ([WidgetBody.swift](../../ios/SignalK/WidgetBody.swift)) and Android ([WidgetBody.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/pages/WidgetBody.kt)) each hardcode the font's character widths. A new font needs new numbers in all three. The digit advances are: Barlow 0.54 em, Roboto Condensed 0.50, Roboto Flex 0.56, Hanken 0.56, Inter 0.65.
+- **Sizing code.** The web ([Body.tsx](../../../src/widgets/Body.tsx)), iOS ([WidgetBody.swift](../../../ios/SignalK/WidgetBody.swift)) and Android ([WidgetBody.kt](../../../android/app/src/main/kotlin/io/openwaters/signalk/pages/WidgetBody.kt)) each hardcode the font's character widths. A new font needs new numbers in all three. The digit advances are: Barlow 0.54 em, Roboto Condensed 0.50, Roboto Flex 0.56, Hanken 0.56, Inter 0.65.
 - **A custom 1 is possible.** The license allows editing a glyph, so Inter could get a footless tabular 1. This is an inference. I did not try it, and it means keeping a patched font.
 
 ## What instrument makers use

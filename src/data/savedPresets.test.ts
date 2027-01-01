@@ -6,8 +6,10 @@ import {
   changedPreset,
   copiedPreset,
   hasDecimals,
+  importTarget,
   isNameTaken,
   presetId,
+  presetIn,
   shownCategories,
   unitChoices,
   whatDeletingDoes,
@@ -17,7 +19,7 @@ import {
 import type { UnitDefinition, UnitPreference } from '@/server/types'
 
 const FILE = new URL('../../test/contract/saved/unit-presets.json', import.meta.url)
-const LISTS = ['ids', 'names', 'shown', 'saves', 'deletes'] as const
+const LISTS = ['ids', 'names', 'shown', 'saves', 'deletes', 'files', 'imports'] as const
 
 type Case = { name: string; expected?: unknown }
 const check = (each: Case, got: unknown) => {
@@ -87,5 +89,18 @@ describe('what saving a preset sends', () => {
 describe('what deleting a preset does', () => {
   it.each(contract.deletes as unknown as (Case & { id: string; boat?: string; list: PresetList })[])('$name', (each) =>
     check(each, whatDeletingDoes(each.id, each.boat, each.list))
+  )
+})
+
+describe('a file that is a unit preset', () => {
+  it.each(contract.files as Case[] as (Case & { text: string })[])('$name', (each) =>
+    check(each, presetIn(each.text) !== undefined)
+  )
+})
+
+describe('where a preset from a file goes', () => {
+  type Import = Case & { file: string; preset: Preset & { name: string }; list: PresetList }
+  it.each(contract.imports as unknown as Import[])('$name', (each) =>
+    check(each, importTarget(each.file, each.preset, each.list))
   )
 })

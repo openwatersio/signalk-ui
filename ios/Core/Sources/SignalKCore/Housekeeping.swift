@@ -21,7 +21,7 @@ public struct Housekeeping: Sendable, Equatable {
     private var listed: [Listed]?
     private var webapps: [String: Webapp]?
     private var store: Store?
-    private var statuses: [Status]?
+    private(set) var statuses: [Status]?
     private var history: History?
     /// What admins have dismissed, by the names their notices go by.
     public private(set) var dismissed: Set<String>?
@@ -354,6 +354,7 @@ public struct Housekeeping: Sendable, Equatable {
     struct Status: Equatable {
         let id: String
         let isPlugin: Bool
+        let isConnection: Bool
         let isError: Bool
         let message: String?
         /// The error before what it says now.
@@ -363,6 +364,7 @@ public struct Housekeeping: Sendable, Equatable {
             guard let id = status["id"]?.string else { return nil }
             self.id = id
             isPlugin = status["statusType"]?.string == "plugin"
+            isConnection = status["statusType"]?.string == "provider"
             isError = status["type"]?.string == "error"
             message = status["message"]?.string
             lastError = status["lastError"]?.string

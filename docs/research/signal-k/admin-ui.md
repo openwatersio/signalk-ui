@@ -61,7 +61,7 @@ The header holds the logo, a sidebar toggle, Restart (logged-in admins only) and
 
 `containers/Full/Full.tsx` declares **36 routes: 28 render a page and 8 redirect**. One of the 28, `/serverConfiguration/connections/:providerId`, renders the same component as `/data/connections/:providerId`, which leaves **27 distinct pages**. All 36 `<Route>` elements were checked against the sidebar and the table below.
 
-`src/routes.ts` lists only `/`, `/dashboard` and `/webapps` and nothing imports it. An unknown URL renders an empty page inside the frame ([screenshot](screenshots/admin-ui/unknown-route.png)).
+`src/routes.ts` lists only `/`, `/dashboard` and `/webapps` and nothing imports it. An unknown URL renders an empty page inside the frame ([screenshot](admin-ui/unknown-route.png)).
 
 | Route (after `/admin/#`) | Page | In nav | Access |
 | --- | --- | --- | --- |
@@ -108,18 +108,18 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Dashboard
 
-![Dashboard on a fresh install](screenshots/admin-ui/firstrun-dashboard.png)
+![Dashboard on a fresh install](admin-ui/firstrun-dashboard.png)
 
 - **Where:** Dashboard, `/dashboard`. Also the landing page for everyone.
 - **Jobs:** see whether data flows (admin); find a failing connection or plugin (admin).
 - **Controls:** throughput, path count, WebSocket client count, uptime; activity bars per connection and plugin; a status table with last error; a list of WebSocket clients. Names link to configuration.
 - **Data:** WebSocket statistics and provider status; `S/websocketClients`.
-- **States:** a disconnected server replaces everything with "Not connected to the server" ([screenshot](screenshots/admin-ui/server-disconnected.png)).
+- **States:** a disconnected server replaces everything with "Not connected to the server" ([screenshot](admin-ui/server-disconnected.png)).
 - **Ideas:** Lead with the state of the boat: position, wind, depth, battery and alarms. The headline number today is server throughput. Show a connection's health with the connection, in plain words. Today it is in the status table, as text such as `connect ECONNREFUSED 127.0.0.1:1457`. Let a plugin's status carry its own severity, so an alarm it reports stands out.
 
 ### Webapps
 
-![Webapps on the demo server](screenshots/admin-ui/demo-webapps.png)
+![Webapps on the demo server](admin-ui/demo-webapps.png)
 
 - **Where:** Webapps, `/webapps`.
 - **Jobs:** open an app (crew, admin); arrange apps (crew).
@@ -129,7 +129,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Embedded webapp
 
-![An embedded app, with the restart banner over its tab bar](screenshots/admin-ui/embedded-app.png)
+![An embedded app, with the restart banner over its tab bar](admin-ui/embedded-app.png)
 
 - **Where:** `/e/:moduleId`, reached from a Webapps card.
 - **Jobs:** use an app without leaving the shell.
@@ -139,7 +139,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Data Browser
 
-![Data Browser](screenshots/admin-ui/data-browser.png)
+![Data Browser](admin-ui/data-browser.png)
 
 - **Where:** Data > Browser, `/data/browser`.
 - **Jobs:** see whether a value exists, what it is and where it comes from (admin); check a reading (crew).
@@ -150,7 +150,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Metadata
 
-![Editing metadata and zones](screenshots/admin-ui/metadata-edit.png)
+![Editing metadata and zones](admin-ui/metadata-edit.png)
 
 - **Where:** Data > Metadata, `/data/meta`.
 - **Jobs:** set a display name, units category, timeout and alarm zones for a path (admin).
@@ -159,7 +159,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Connections
 
-![Connections](screenshots/admin-ui/data-connections.png)
+![Connections](admin-ui/data-connections.png)
 
 - **Where:** Data > Connections, `/data/connections/:providerId`.
 - **Jobs:** add, edit, disable or delete a data source (admin).
@@ -169,7 +169,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### NMEA Discovery
 
-![NMEA Discovery](screenshots/admin-ui/data-nmea-discovery.png)
+![NMEA Discovery](admin-ui/data-nmea-discovery.png)
 
 - **Where:** Data > NMEA Discovery, `/data/sources`. The server documentation calls it Source Discovery.
 - **Jobs:** see every device on the bus; spot instance conflicts; change a device or data instance; remove a stale source (admin).
@@ -178,7 +178,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Priorities
 
-![Source priorities](screenshots/admin-ui/priorities-expanded.png)
+![Source priorities](admin-ui/priorities-expanded.png)
 
 - **Where:** Data > Priorities, `/data/priorities`.
 - **Jobs:** choose which source wins when several report the same value (admin).
@@ -188,7 +188,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Preferences
 
-![Preferences](screenshots/admin-ui/data-preferences.png)
+![Preferences](admin-ui/data-preferences.png)
 
 - **Where:** Data > Preferences, `/data/preferences`.
 - **Jobs:** set GNSS antenna offsets (admin); choose units (both).
@@ -197,7 +197,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Fiddler
 
-![Fiddler](screenshots/admin-ui/data-fiddler.png)
+![Fiddler](admin-ui/data-fiddler.png)
 
 - **Where:** Data > Fiddler, `/data/fiddler`.
 - **Jobs:** paste NMEA or Signal K input, see how the server decodes it, and optionally send it (developer).
@@ -206,7 +206,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### BLE Manager
 
-![BLE Manager on the demo server](screenshots/admin-ui/demo-ble-manager.png)
+![BLE Manager on the demo server](admin-ui/demo-ble-manager.png)
 
 - **Where:** Data > BLE Manager, `/data/blemanager`.
 - **Jobs:** check Bluetooth gateways, the plugins that consume them and the devices heard (admin).
@@ -215,20 +215,20 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Store
 
-![Store](screenshots/admin-ui/apps-store.png)
+![Store](admin-ui/apps-store.png)
 
 - **Where:** Apps & Plugins > Store, `/apps/store`, with detail at `/apps/store/plugin/:name`.
 - **Jobs:** find, judge, install, update and remove plugins and webapps (admin).
 - **Controls:** All, Installed, Updates, and pending tabs; 13 category chips plus All; sort; grid or list; search. The detail page has Install with versions, README, Changelog and Indicators tabs, a screenshot viewer, dependencies, and companion suggestions. Dialogs cover versions, removal with an option to delete data, and the install log.
 - **Data:** `S/appstore/available`, `S/appstore/plugin/:name`, install, install-with-deps, remove, datasize and installLog routes. The Versions dialog fetches registry.npmjs.org straight from the browser, so it depends on the tablet having internet rather than the server.
 - **States:** "OFFLINE" badge when the registry can't be reached. The installed list is then unavailable too ([#1771](https://github.com/SignalK/signalk-server/issues/1771)).
-- **Ideas:** With about 760 packages, the catalog has outgrown a single list. Readable names, a search that takes words in any order ("derived data" as well as "derived-data", [screenshot](screenshots/admin-ui/store-search-two-words.png)) and a recommended starting set would help people choose ([#2036](https://github.com/SignalK/signalk-server/issues/2036)).
+- **Ideas:** With about 760 packages, the catalog has outgrown a single list. Readable names, a search that takes words in any order ("derived data" as well as "derived-data", [screenshot](admin-ui/store-search-two-words.png)) and a recommended starting set would help people choose ([#2036](https://github.com/SignalK/signalk-server/issues/2036)).
 
-![Store detail](screenshots/admin-ui/apps-store-detail.png)
+![Store detail](admin-ui/apps-store-detail.png)
 
 ### Plugin Configuration
 
-![Plugin configuration](screenshots/admin-ui/apps-configuration.png)
+![Plugin configuration](admin-ui/apps-configuration.png)
 
 - **Where:** Apps & Plugins > Configuration, `/apps/configuration/:pluginid`.
 - **Jobs:** enable, disable and configure a plugin; choose the default history provider (admin).
@@ -238,7 +238,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Server Settings
 
-![Server settings](screenshots/admin-ui/server-settings.png)
+![Server settings](admin-ui/server-settings.png)
 
 - **Where:** Server > Settings, `/serverConfiguration/settings`.
 - **Jobs:** describe the vessel; turn server features on or off; enable Bluetooth; download data logs (admin).
@@ -247,7 +247,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Server Logs
 
-![Server logs](screenshots/admin-ui/server-logs.png)
+![Server logs](admin-ui/server-logs.png)
 
 - **Where:** Server > Server Logs, `/serverConfiguration/log`.
 - **Jobs:** watch the log; turn on debug output; download or clear logs (admin).
@@ -256,7 +256,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Update
 
-![Update](screenshots/admin-ui/server-update.png)
+![Update](admin-ui/server-update.png)
 
 - **Where:** Server > Update, `/serverConfiguration/update`.
 - **Jobs:** update the server (admin).
@@ -266,7 +266,7 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Backup/Restore
 
-![Backup and restore](screenshots/admin-ui/server-backup.png)
+![Backup and restore](admin-ui/server-backup.png)
 
 - **Where:** Server > Backup/Restore, `/serverConfiguration/backuprestore`.
 - **Jobs:** download a backup, optionally with plugins; restore one (admin).
@@ -275,19 +275,19 @@ It also opens one WebSocket, `/signalk/v1/stream?serverevents=all&subscribe=none
 
 ### Security pages
 
-![Security settings](screenshots/admin-ui/security-settings.png)
+![Security settings](admin-ui/security-settings.png)
 
 - **Where:** Security > Settings, Users, Devices, Access Requests. Also `/login` and `/register`.
 - **Jobs:** enable or disable security; allow anonymous reading; set up single sign-on; manage people; approve and revoke devices (admin); sign in or ask for an account (crew).
 - **Data:** `S/enableSecurity`, `S/disableSecurity`, `S/security/config`, `S/security/oidc`, `S/security/users`, `S/security/devices`, `S/security/access/requests/:id/:status`, `/signalk/v1/access/requests`, `/signalk/v1/auth/login`.
 - **States:** before security is on, Settings and Users show the form that creates the first admin. Devices and Access Requests drop out of the menu when requests are turned off.
-- **Ideas:** Show people and devices by name, with a device's type and when it was last seen, and more control over tokens ([#1861](https://github.com/SignalK/signalk-server/issues/1861), [#1993](https://github.com/SignalK/signalk-server/issues/1993)). Screens: [users](screenshots/admin-ui/security-users.png), [add user](screenshots/admin-ui/security-users-add.png), [devices](screenshots/admin-ui/security-devices.png), [device](screenshots/admin-ui/security-device-detail.png), [requests](screenshots/admin-ui/security-access-requests.png), [OIDC](screenshots/admin-ui/security-settings-oidc.png), [disable dialog](screenshots/admin-ui/security-disable-modal.png), [register](screenshots/admin-ui/register.png).
+- **Ideas:** Show people and devices by name, with a device's type and when it was last seen, and more control over tokens ([#1861](https://github.com/SignalK/signalk-server/issues/1861), [#1993](https://github.com/SignalK/signalk-server/issues/1993)). Screens: [users](admin-ui/security-users.png), [add user](admin-ui/security-users-add.png), [devices](admin-ui/security-devices.png), [device](admin-ui/security-device-detail.png), [requests](admin-ui/security-access-requests.png), [OIDC](admin-ui/security-settings-oidc.png), [disable dialog](admin-ui/security-disable-modal.png), [register](admin-ui/register.png).
 
 ### Reference pages
 
-- **Documentation**, `/documentation/*`: the server docs in an iframe, with the sidebar hidden ([screenshot](screenshots/admin-ui/documentation.png)).
-- **Path Reference**, `/documentation/paths`: searchable list of Signal K paths from `S/paths` ([screenshot](screenshots/admin-ui/path-reference.png)).
-- **AsyncApi**, `/asyncapi`, and **OpenApi**, external: API references ([screenshot](screenshots/admin-ui/asyncapi.png)).
+- **Documentation**, `/documentation/*`: the server docs in an iframe, with the sidebar hidden ([screenshot](admin-ui/documentation.png)).
+- **Path Reference**, `/documentation/paths`: searchable list of Signal K paths from `S/paths` ([screenshot](admin-ui/path-reference.png)).
+- **AsyncApi**, `/asyncapi`, and **OpenApi**, external: API references ([screenshot](admin-ui/asyncapi.png)).
 
 These could sit together as developer tools, with each page linking to the part of the documentation that explains it.
 
@@ -295,7 +295,7 @@ These could sit together as developer tools, with each page linking to the part 
 
 - Native browser `alert()` and `confirm()`: about 31 calls, covering restart, server update, errors and even success ("Vessel changed").
 - React dialogs: disable security, store versions, store removal, install log, screenshot viewer.
-- [Restart required banner](screenshots/admin-ui/restart-required-banner.png), [server restarting](screenshots/admin-ui/server-restarting.png), [login error](screenshots/admin-ui/login-error.png).
+- [Restart required banner](admin-ui/restart-required-banner.png), [server restarting](admin-ui/server-restarting.png), [login error](admin-ui/login-error.png).
 
 ## Jobs and how many steps they take
 
@@ -327,9 +327,9 @@ Steps count clicks and form submissions from the Dashboard, assuming the user al
 
 Each aim comes from walking through a job in the stock UI, with what was observed there.
 
-**1. Show the real state of things.** A connection, sensor or add-on that needs attention says so where people are looking, in plain words. In the test, a refused connection was reported on the Dashboard while Connections showed it as enabled ([screenshot](screenshots/admin-ui/connections-after-apply.png)). A wind sensor that had been silent for 40 seconds still showed its last value ([screenshot](screenshots/admin-ui/diagnose-stopped-sensor.png)), because "Enforce Data Timeouts" is off by default. On a boat, people act on these.
+**1. Show the real state of things.** A connection, sensor or add-on that needs attention says so where people are looking, in plain words. In the test, a refused connection was reported on the Dashboard while Connections showed it as enabled ([screenshot](admin-ui/connections-after-apply.png)). A wind sensor that had been silent for 40 seconds still showed its last value ([screenshot](admin-ui/diagnose-stopped-sensor.png)), because "Enforce Data Timeouts" is off by default. On a boat, people act on these.
 
-**2. Give captain and crew a home.** The first screen shows the boat: its readings, its alarms and its apps. Signing in as crew opens the same Dashboard an administrator gets ([screenshot](screenshots/admin-ui/crew-first-screen.png)). An app opens inside the UI, with a way back.
+**2. Give captain and crew a home.** The first screen shows the boat: its readings, its alarms and its apps. Signing in as crew opens the same Dashboard an administrator gets ([screenshot](admin-ui/crew-first-screen.png)). An app opens inside the UI, with a way back.
 
 **3. Make restarts easy.** Every change that needs a restart says so in the same place, on every device, with a button that does it. Today the button is for signed-in admins, and turning on security or installing an add-on can call for a restart when nobody is signed in. The server needs to remember that a restart is due for this to work everywhere. Related: [#545](https://github.com/SignalK/signalk-server/issues/545), [#1615](https://github.com/SignalK/signalk-server/issues/1615), [#2589](https://github.com/SignalK/signalk-server/issues/2589).
 
@@ -339,7 +339,7 @@ Each aim comes from walking through a job in the stock UI, with what was observe
 
 **6. Use one word for one thing** ([#608](https://github.com/SignalK/signalk-server/issues/608)). For example, the UI says connection throughout, where connection, provider and source are all in use, and add-on, where app, webapp, addon, plugin and package are.
 
-**7. Do a job in one place.** Installing, setting up and turning on an add-on takes about nine steps over three or four pages. It can be one page. Errors show next to their field, and long forms can be searched: one add-on has 241 fields ([screenshot](screenshots/admin-ui/plugin-config-long.png)).
+**7. Do a job in one place.** Installing, setting up and turning on an add-on takes about nine steps over three or four pages. It can be one page. Errors show next to their field, and long forms can be searched: one add-on has 241 fields ([screenshot](admin-ui/plugin-config-long.png)).
 
 **8. Help people choose between sources.** The priority engine is capable, with timed fallback and overrides for each path. Showing each source's product name and live value lets someone see which reading is right.
 
@@ -349,7 +349,7 @@ Each aim comes from walking through a job in the stock UI, with what was observe
 
 **11. Stay light on a Raspberry Pi.** Ask the server only for what a page shows. The catalog, 1.6 to 1.7 MB of JSON, is requested on every page load today, and people report stalls on a Pi 4 ([#3463](https://github.com/SignalK/signalk-server/issues/3463), [PR #3466](https://github.com/SignalK/signalk-server/pull/3466), [#3295](https://github.com/SignalK/signalk-server/issues/3295)).
 
-**12. Scale to a well-equipped boat.** Long lists can be searched and filtered, and what needs attention comes first. The demo's Dashboard has 34 status rows ([screenshot](screenshots/admin-ui/demo-dashboard-full.png)).
+**12. Scale to a well-equipped boat.** Long lists can be searched and filtered, and what needs attention comes first. The demo's Dashboard has 34 status rows ([screenshot](admin-ui/demo-dashboard-full.png)).
 
 **13. Confirm what can't be undone,** the same way everywhere, as removing a plugin already does.
 
@@ -435,4 +435,4 @@ The Device Manager proposal (#2508) and the store rewrite (#3334) overlap with t
 - Admin pages on a server with many add-ons. The demo was viewed anonymously, so only its read-only pages were seen.
 - User research. These ideas come from walk-throughs and issue reports, not from watching boat owners.
 
-All screenshots are in [screenshots/admin-ui](screenshots/admin-ui/). Desktop is 1440 by 900, tablet 1180 by 820 (`tablet-` prefix) and phone 390 by 844 (`phone-` prefix). `demo-` marks the public demo server. The duplicate `nmea0183-sample-data` row in some Connections screenshots is an artifact of the test setup.
+All screenshots are in [admin-ui](admin-ui/). Desktop is 1440 by 900, tablet 1180 by 820 (`tablet-` prefix) and phone 390 by 844 (`phone-` prefix). `demo-` marks the public demo server. The duplicate `nmea0183-sample-data` row in some Connections screenshots is an artifact of the test setup.

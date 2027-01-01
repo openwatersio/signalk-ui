@@ -1,8 +1,8 @@
 # Settings pages as schemas
 
-Which pages of [Settings](../features/settings.md) can be a schema that the web, iOS and Android all draw, why the others can't, and what would have to change. It goes with [One Settings](17-settings-and-plugin-config.md), which has the plan.
+Which pages of [Settings](../../features/settings.md) can be a schema that the web, iOS and Android all draw, why the others can't, and what would have to change. It goes with [One Settings](settings-and-plugin-config.md), which has the plan.
 
-Researched 2026-12-30, by reading this UI's pages and schemas in version 0.3.1. What the server does is from this UI's requests and [server issues](../server-issues.md). Nothing was run for this note.
+Researched 2026-12-30, by reading this UI's pages and schemas in version 0.3.1. What the server does is from this UI's requests and [server issues](../../server-issues.md). Nothing was run for this note.
 
 ## Summary
 
@@ -19,7 +19,7 @@ Researched 2026-12-30, by reading this UI's pages and schemas in version 0.3.1. 
 
 ## Page by page
 
-"Has a schema" says how much of the page is a JSON Schema in [src/settings](../../src/settings) today. The binding every page needs isn't repeated in each row.
+"Has a schema" says how much of the page is a JSON Schema in [src/settings](../../../src/settings) today. The binding every page needs isn't repeated in each row.
 
 | Page | Has a schema | Why it can't be data as it is | What would have to change |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Researched 2026-12-30, by reading this UI's pages and schemas in version 0.3.1. 
 | **Access to another Signal K server** | None | It asks another server for access, waits for its answer and keeps a secret | Nothing reasonable |
 | **One unit preset** | None | The units to choose from depend on the kind of value. Changing a built-in preset makes a copy | Nothing reasonable |
 
-Two pages have no settings of their own. The boat's page is a menu with signing in, the version and restarting. The first page of Settings holds what belongs to a person or a device, which [One Settings](17-settings-and-plugin-config.md#deferred-preferences-as-data) defers.
+Two pages have no settings of their own. The boat's page is a menu with signing in, the version and restarting. The first page of Settings holds what belongs to a person or a device, which [One Settings](settings-and-plugin-config.md#deferred-preferences-as-data) defers.
 
 ## What to add to the format
 
@@ -71,7 +71,7 @@ The form library this UI uses has an option for this. In `uiSchema`, [`orderable
 { "sources": { "ui:options": { "orderable": true } } }
 ```
 
-- **Plugins' forms get it too.** They use the same option, and the web draws a drag handle for it ([templates.tsx](../../src/settings/templates.tsx)), which reaches every plugin with a list.
+- **Plugins' forms get it too.** They use the same option, and the web draws a drag handle for it ([templates.tsx](../../../src/settings/templates.tsx)), which reaches every plugin with a list.
 - **A list whose order means nothing says `false`.** GPS antennas is one.
 - **The native forms read the same option.** Since it is on by default, a list without it has a handle.
 - **Dragging can't be the only way.** Someone using a keyboard or a screen reader needs another way to move an item.
@@ -80,16 +80,16 @@ The form library this UI uses has an option for this. In `uiSchema`, [`orderable
 
 ### Source priority
 
-An array in order can draw each group. The rest can't be described: the page joins `/skServer/priorities`, `/skServer/reconciledGroups` and `/skServer/sourceAliases`, and `prioritiesToServer` in [data.ts](../../src/settings/data.ts) decides which groups to save, so that one Signal K found by itself keeps working as it does. The server would need one list of groups, with the names of their sources, where each group is saved alone. Until then each platform needs code for it.
+An array in order can draw each group. The rest can't be described: the page joins `/skServer/priorities`, `/skServer/reconciledGroups` and `/skServer/sourceAliases`, and `prioritiesToServer` in [data.ts](../../../src/settings/data.ts) decides which groups to save, so that one Signal K found by itself keeps working as it does. The server would need one list of groups, with the names of their sources, where each group is saved alone. Until then each platform needs code for it.
 
 ### Saving a connection
 
-The form for a connection is the largest schema here. What it sends is decided in [connections.ts](../../src/settings/connections.ts): the defaults that aren't on the form, what to keep when the way it connects changes, and an exception for a gateway without an address. Each platform would need the same rules. They could go if the server [filled in the defaults](../server-issues.md#a-connections-defaults-are-in-the-admin-ui) itself and kept what a changed connection still needs. [Enabling a connection without sending all of it](../server-issues.md#a-connection-can-only-be-saved-whole) would make the switch in the list safer.
+The form for a connection is the largest schema here. What it sends is decided in [connections.ts](../../../src/settings/connections.ts): the defaults that aren't on the form, what to keep when the way it connects changes, and an exception for a gateway without an address. Each platform would need the same rules. They could go if the server [filled in the defaults](../../server-issues.md#a-connections-defaults-are-in-the-admin-ui) itself and kept what a changed connection still needs. [Enabling a connection without sending all of it](../../server-issues.md#a-connection-can-only-be-saved-whole) would make the switch in the list safer.
 
 ### What only makes it easier
 
-- **Restarts.** The server [doesn't say which settings wait for one](../server-issues.md#nothing-says-that-saved-settings-wait-for-a-restart), except for GPS antennas. A keyword in the schema does without it.
-- **Users and devices.** Before each change, this UI checks that security isn't waiting to be disabled, since saving then [stops the server from answering](../server-issues.md#changing-anything-about-security-after-disabling-it-stops-the-server). That check stays in code until the server refuses such a change itself.
+- **Restarts.** The server [doesn't say which settings wait for one](../../server-issues.md#nothing-says-that-saved-settings-wait-for-a-restart), except for GPS antennas. A keyword in the schema does without it.
+- **Users and devices.** Before each change, this UI checks that security isn't waiting to be disabled, since saving then [stops the server from answering](../../server-issues.md#changing-anything-about-security-after-disabling-it-stops-the-server). That check stays in code until the server refuses such a change itself.
 - **The only admin.** The server lets someone remove the last admin. The rule against it is this UI's own.
 
 ## Not verified
