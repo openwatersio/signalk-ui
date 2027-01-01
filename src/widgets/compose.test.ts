@@ -218,12 +218,25 @@ describe('compose, with long values', () => {
         }
   })
 
+  it('says which line is which in a graph however long its number is', () => {
+    for (const size of ['1x2', '2x1', '2x2'] as Size[])
+      for (const box of boxes(size)) {
+        const lead = { ...value('-1234567.8', 'hPa'), show: 'graph' as const, keys: 2 }
+        const { graph, keys } = compose({ lead, rest: [] }, size, box)
+        const at = `${size} in ${box.width}x${box.height}`
+        if (box.height >= 75) expect(keys, at).toBeDefined()
+        expect(graph!.height, at).toBeGreaterThan(8)
+        expect(graph!.y + graph!.height, at).toBeLessThanOrEqual(box.height + 1)
+      }
+  })
+
   it('draws every one of the values that are alike', () => {
     for (const size of Object.keys(RANGES) as Size[])
       for (const box of boxes(size)) {
         const content = { rest: [value('14.4', 'V'), LONG] }
         const drawn = compose(content, size, box)
         expect(drawn.rest.filter(Boolean)).toHaveLength(2)
+        expect(Math.min(...drawn.rest.map((each) => each!.size)), `${box.width}x${box.height}`).toBeGreaterThan(7)
         for (const { is, left, right } of edgesOf(drawn, content)) {
           expect(left, `${is} in ${box.width}x${box.height}`).toBeGreaterThan(-1)
           expect(right, `${is} in ${box.width}x${box.height}`).toBeLessThan(box.width + 1)

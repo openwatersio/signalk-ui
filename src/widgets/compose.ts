@@ -385,7 +385,7 @@ function ledBy(lead: Lead, values: readonly Value[], size: Size, tile: Tile): Co
 
 type Placed = Omit<Composition, 'rest'> & { rest: Figure[] }
 
-/** Only the number, as large as fits, and the lines of a graph: what is left where nothing else does. */
+/** Only the number, as large as fits, and a graph's lines and what each of them is: what is left where nothing else does. */
 function alone(lead: Lead, { width, height, top }: Tile): Placed {
   const isGraph = lead.show === 'graph'
   const room = isGraph ? height * 0.35 : height
@@ -394,10 +394,15 @@ function alone(lead: Lead, { width, height, top }: Tile): Placed {
   const size = largest(1, height, fits) ?? 1
   const unitSize = Math.min(12, size)
   const end = (width - before(lead, size) - after(lead, size, unitSize)) / 2 + before(lead, size)
+  const needed = lead.keys ? lead.keys * KEY.height + (lead.keys - 1) * KEY.gap : 0
+  // The lines come before what they are in a tile too short for both.
+  const keys = height - room - needed >= 16 ? needed : 0
+  const from = top + room + (keys && keys + KEY.gap)
   return {
     lead: figureAt(lead, size, unitSize, end, top + (room + size * CAP) / 2),
     rest: [],
-    ...(isGraph && { graph: { x: 0, y: top + room, width, height: height - room - 2 } })
+    ...(isGraph && { graph: { x: 0, y: from, width, height: top + height - 2 - from } }),
+    ...(keys && { keys: { x: 0, y: top + room, width, height: keys } })
   }
 }
 
