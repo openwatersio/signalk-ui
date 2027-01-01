@@ -77,14 +77,20 @@ function row(entry) {
   const refused = cases.filter((result) => result.refused)
   // The form's test says whether the schema accepts the settings as the form fills them in. Those it has to save. A
   // refusal the schema agrees with comes from the made-up settings or from the plugin's own defaults.
+  const unjudged = refused.filter((result) => typeof result.accepts !== 'boolean')
+  if (unjudged.length)
+    return {
+      ...entry,
+      result: 'not checked',
+      notes: [`no word on whether the schema accepts: ${unjudged.map((result) => result.stored).join(', ')}`]
+    }
   const unexplained = refused.filter((result) => !NEW.includes(result.stored) && result.accepts)
   if (unexplained.length)
     return {
       ...entry,
       result: 'wrong',
       notes: unexplained.map(
-        (result) =>
-          `${result.stored}: refuses settings the schema accepts: ${result.refused.join('; ') || 'no reason shown'}`
+        (result) => `${result.stored}: refuses settings the schema accepts: ${result.refused.join('; ')}`
       )
     }
   const said = refused.map((result) => `${result.stored} not saved: ${result.refused.join('; ')}`)

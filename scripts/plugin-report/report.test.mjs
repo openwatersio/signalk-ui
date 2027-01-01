@@ -79,6 +79,11 @@ it.each([
     'strict-plugin 1.0.0 is wrong: from an older version: refuses settings the schema accepts: root_name-error: Required'
   ],
   [
+    'not checked, with nothing said on whether its schema accepts what was refused',
+    plugin('unjudged-plugin', { results: { [older]: { ...refusal[older], accepts: undefined } } }),
+    'unjudged-plugin 1.0.0 is not checked: no word on whether the schema accepts: from an older version'
+  ],
+  [
     'not loaded',
     plugin('absent-plugin', { status: 'not loaded', why: 'the server did not list it' }),
     'absent-plugin 1.0.0 is not loaded: the server did not list it'
