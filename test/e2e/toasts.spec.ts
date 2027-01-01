@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page, type WebSocketRoute } from '../fixtures'
 import { report } from '../report'
 import { SERVER_URL } from '../ports'
 import { askToRestart } from '../account'
@@ -23,16 +23,40 @@ const takeover = (page: Page) => page.locator('[data-takeover]')
 const inMenu = (page: Page) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
 
-/** Opens a page, and waits until it takes whatever comes next as new. */
+/** The answer to a question src/server/connection.ts asks once the server has sent the notifications the boat has. */
+const isAnswer = (message: string | Buffer) => String(message).includes('"all-notified"')
+/** Pages that have had it on the connection they have now. */
+const answered = new WeakSet<Page>()
+/** Pages that hear the boat through `between`. */
+const relayed = new WeakSet<Page>()
+
+/** Stands between a page and the boat. `pass` is for what the boat says, which otherwise goes on as it is. */
+const between = (
+  page: Page,
+  onOpen: (socket: WebSocketRoute, server: WebSocketRoute) => void,
+  pass = (message: string | Buffer, send: (message: string | Buffer) => void) => send(message)
+) => {
+  relayed.add(page)
+  return page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    answered.delete(page)
+    const server = socket.connectToServer()
+    const send = (message: string | Buffer) => {
+      socket.send(message)
+      if (isAnswer(message)) answered.add(page)
+    }
+    server.onMessage((message) => pass(message, send))
+    onOpen(socket, server)
+  })
+}
+
+/** Opens a page, and waits until it takes whatever comes next from the boat as new. It can still be asking about plugins. */
 async function open(page: Page, address = './#/data') {
-  let hasSocket = false
-  let hasBoat = false
   page.on('websocket', (socket) => {
-    if (!socket.url().includes('/signalk/v1/stream')) return
-    hasSocket = true
-    // The answer to a question src/server/connection.ts asks once the server has sent the notifications the boat has.
+    // With `between`, this is what reaches the test. The page has it once it has been passed on.
+    if (relayed.has(page) || !socket.url().includes('serverevents=')) return
+    answered.delete(page)
     socket.on('framereceived', ({ payload }) => {
-      if (String(payload).includes('"all-notified"')) hasBoat = true
+      if (isAnswer(payload)) answered.add(page)
     })
   })
   await page.goto(address)
@@ -40,9 +64,7 @@ async function open(page: Page, address = './#/data') {
   // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
   // seconds, and the page a while longer to take it in.
   await page.waitForLoadState('networkidle')
-  // A socket that the test answers for itself isn't seen here, so its page gets a fixed time.
-  if (hasSocket) await expect.poll(() => hasBoat, 'The boat’s notifications have come').toBe(true)
-  else await page.waitForTimeout(1500)
+  await expect.poll(() => answered.has(page), 'The boat’s notifications have come').toBe(true)
   await settle(page)
 }
 
@@ -419,8 +441,7 @@ test('that page doesn’t name an alarm that the boat hides from visitors', asyn
 
 test('what was there before the connection dropped isn’t news when it is back', async ({ page }) => {
   let drop = () => {}
-  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-    const server = socket.connectToServer()
+  await between(page, (socket, server) => {
     drop = () => {
       void socket.close()
       void server.close()
@@ -468,8 +489,7 @@ test('someone asking for access reaches admins alone', async ({ page, browser, p
 
 test('an update that needs a restart says so on every page, below no toast', async ({ page }) => {
   let send: (message: object) => void = () => {}
-  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-    socket.connectToServer()
+  await between(page, (socket) => {
     send = (message) => socket.send(JSON.stringify(message))
   })
   let said = {}
@@ -531,14 +551,16 @@ test.describe('a failing plugin', () => {
         )
       })
     })
-    await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-      const server = socket.connectToServer()
-      server.onMessage((message) => {
+    await between(
+      page,
+      (socket) => {
+        tell = () => socket.send(statuses())
+      },
+      (message, send) => {
         const said = JSON.parse(String(message)) as { type?: string }
-        socket.send(said.type === 'PROVIDERSTATUS' ? statuses() : message)
-      })
-      tell = () => socket.send(statuses())
-    })
+        send(said.type === 'PROVIDERSTATUS' ? statuses() : message)
+      }
+    )
     /** Changes what the server says of it, and has it say so at once instead of within five seconds. */
     return async (next: typeof now) => {
       now = next
@@ -549,8 +571,15 @@ test.describe('a failing plugin', () => {
   const row = (page: Page) => page.getByRole('main').getByRole('link', { name: /has a problem/ })
 
   test('is announced once it has failed for a minute', async ({ page }) => {
-    const say = await pretend(page, { type: 'status', message: 'Started' })
-    await open(page)
+    const works = { type: 'status', message: 'Started' }
+    const say = await pretend(page, works)
+    // A failure that is there when the page first knows of these isn't news, and `open` can settle before it asks.
+    const lists = ['**/skServer/plugins', '**/skServer/webapps', `**${DISMISSED}`].map(async (list) =>
+      (await page.waitForResponse(list)).finished()
+    )
+    await Promise.all([open(page), ...lists])
+    // It has to be seen working first, too.
+    await say(works)
     await say({ type: 'error', message: 'No route to host' })
     await page.clock.fastForward(MINUTE / 2)
     await expect(toasts(page).getByRole('group')).toHaveCount(0)
@@ -600,8 +629,7 @@ test.describe('a failing plugin', () => {
 
   test('that couldn’t be installed is listed at once, and again when another try fails', async ({ page }) => {
     let send: (message: object) => void = () => {}
-    await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-      socket.connectToServer()
+    await between(page, (socket) => {
       send = (message) => socket.send(JSON.stringify(message))
     })
     const store = page.waitForResponse('**/skServer/appstore/available/')
@@ -875,19 +903,21 @@ test('what took over the screen before the connection dropped doesn’t speak fo
 }) => {
   let drop = () => {}
   let holds = false
-  let answer = () => {}
-  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-    const server = socket.connectToServer()
-    server.onMessage((message) => {
+  let answer: (() => void) | undefined
+  await between(
+    page,
+    (socket, server) => {
+      drop = () => {
+        void socket.close()
+        void server.close()
+      }
+    },
+    (message, send) => {
       // What says that everything has been sent.
-      if (holds && String(message).includes('requestId')) answer = () => socket.send(message)
-      else socket.send(message)
-    })
-    drop = () => {
-      void socket.close()
-      void server.close()
+      if (holds && isAnswer(message)) answer = () => send(message)
+      else send(message)
     }
-  })
+  )
   await open(page)
   await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
   await expect(takeover(page)).toBeVisible()
@@ -897,7 +927,8 @@ test('what took over the screen before the connection dropped doesn’t speak fo
   const bar = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await expect(bar).toContainText('Alarm')
   await expect(takeover(page)).toHaveCount(0)
-  answer()
+  await expect.poll(() => !!answer, 'The boat has answered').toBe(true)
+  answer!()
   await expect(bar).toBeVisible()
   await expect(takeover(page)).toHaveCount(0)
 })
@@ -984,7 +1015,7 @@ test('an alarm keeps an open sheet where it was for a touch on its way', async (
   await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
   const sheet = page.getByRole('dialog', { name: 'Add', exact: true })
   await expect(sheet).toBeVisible()
-  // As soon as the bar is there, and again once it takes touches: what is at each point down the top of the sheet.
+  // As soon as the bar is there: what is at each point down the top of the sheet. From then on, the gap in every frame.
   await page.evaluate(() => {
     const isOutside = () => {
       const { x, y, width } = document.querySelector('[role=dialog]')!.getBoundingClientRect()
@@ -999,14 +1030,26 @@ test('an alarm keeps an open sheet where it was for a touch on its way', async (
       seeing.disconnect()
       const moved = document.querySelector('[role=dialog]')!.getBoundingClientRect().y - top
       document.body.dataset.first = `${moved} ${isOutside()}`
+      let most = -Infinity
+      const measure = () => {
+        const bar = document.querySelector('[data-alert-bar]')!.getBoundingClientRect()
+        const gap = document.querySelector('[role=dialog]')!.getBoundingClientRect().y - bar.bottom
+        most = Math.max(most, gap)
+        Object.assign(document.body.dataset, { now: gap, most })
+        requestAnimationFrame(measure)
+      }
+      measure()
     }).observe(document.body, { childList: true, subtree: true })
   })
   await says({ [FAST]: DRAGGING })
   await expect(page.locator('body')).toHaveAttribute('data-first', '0 false')
   await expect(page.locator('[data-takes-touches]')).toBeAttached()
-  // No gap to touch between them.
-  const [bar, box] = [(await toasts(page).getByRole('group').boundingBox())!, (await sheet.boundingBox())!]
-  expect(Math.abs(box.y - bar.y - bar.height)).toBeLessThan(1)
+  // The sheet moves down to the bar's end from behind it, and never leaves a gap between them to touch.
+  const gap = (which: 'now' | 'most') => page.evaluate((which) => Number(document.body.dataset[which]), which)
+  await expect.poll(() => gap('now')).toBeGreaterThan(-1)
+  await page.waitForTimeout(200)
+  expect(await gap('now')).toBeGreaterThan(-1)
+  expect(await gap('most')).toBeLessThan(1)
 })
 
 test('one that is replaced at once takes the touch meant for it', async ({ page }) => {

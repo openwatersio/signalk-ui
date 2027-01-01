@@ -1,10 +1,16 @@
 package io.openwaters.signalk.pages
 
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,13 +35,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +80,7 @@ import io.openwaters.signalk.standing
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Sends an answer for everyone, and says why when it couldn't. A yes needs no word: the boat tells every device. */
@@ -86,37 +97,43 @@ class Answering(private val session: Session, private val scope: CoroutineScope)
     fun problem(answers: List<Answer>) = failed?.takeIf { it.first in answers }?.second
 
     fun send(notification: BoatNotification, answer: Answer) {
+        scope.launch { give(notification, answer) }
+    }
+
+    /** Sends it, and comes back once the boat has answered. */
+    suspend fun give(notification: BoatNotification, answer: Answer) {
         if (sending != null) return
         sending = answer
         failed = null
-        scope.launch {
-            try {
-                session.answer(notification, answer)
-            } catch (error: IOException) {
-                hasFailed = true
-                failed = answer to "Couldn’t ${answer.label.lowercase()} it. ${whyNot(error)}"
-            } finally {
-                sending = null
-            }
+        try {
+            session.answer(notification, answer)
+        } catch (error: IOException) {
+            hasFailed = true
+            failed = answer to "Couldn’t ${answer.label.lowercase()} it. ${whyNot(error)}"
+        } finally {
+            sending = null
         }
     }
+}
 
-    private fun whyNot(error: IOException) = when ((error as? ServerError)?.status) {
+/** Why the boat didn't take an answer. */
+fun whyNot(error: IOException) = when ((error as? ServerError)?.status) {
         401, 403 -> "You don’t have permission to answer notifications."
         400, 404 -> "It may have ended, or been answered somewhere else."
         null -> "Can’t reach Signal K."
         else -> error.message.orEmpty()
-    }
 }
 
 val Answer.label get() = when (this) {
     Answer.ACKNOWLEDGE -> "Acknowledge"
     Answer.SILENCE -> "Silence"
+    Answer.CLEAR -> "Clear"
 }
 
 private val Answer.icon get() = when (this) {
     Answer.ACKNOWLEDGE -> R.drawable.ic_check
     Answer.SILENCE -> R.drawable.ic_silence
+    Answer.CLEAR -> R.drawable.ic_close
 }
 
 @Composable
@@ -149,7 +166,17 @@ fun AlarmPage(session: Session, key: String, onBack: () -> Unit, onData: (String
                     Text(it, Modifier.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                 }
                 // Each keeps its room once it has been touched, or everything above would jump.
-                Box(Modifier.hiddenUnless(Answer.ACKNOWLEDGE in answers)) {
+                if (Answer.CLEAR in answers) {
+                    // It takes the place of Acknowledge, so it takes no press at first. A second touch meant for Acknowledge would end it for everyone.
+                    var takesIt by remember(notification.acknowledgedAt) { mutableStateOf(false) }
+                    LaunchedEffect(notification.acknowledgedAt) {
+                        delay(CLEAR_WAITS)
+                        takesIt = true
+                    }
+                    FilledTonalButton({ if (takesIt) answering.send(notification, Answer.CLEAR) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = answering.sending == null) {
+                        Text(Answer.CLEAR.label)
+                    }
+                } else Box(Modifier.hiddenUnless(Answer.ACKNOWLEDGE in answers)) {
                     MainButton(Answer.ACKNOWLEDGE.label, { if (Answer.ACKNOWLEDGE in answers) answering.send(notification, Answer.ACKNOWLEDGE) }, answering.sending == Answer.ACKNOWLEDGE, enabled = answering.sending == null)
                 }
                 if (canSound) Box(Modifier.hiddenUnless(Answer.SILENCE in answers)) {
@@ -170,7 +197,10 @@ private fun Modifier.hiddenUnless(isOffered: Boolean) = if (isOffered) this else
 fun SilenceButton(onClick: () -> Unit, isBusy: Boolean) =
     FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !isBusy) { Text(Answer.SILENCE.label) }
 
-private enum class Side { CLOSED, OPEN }
+/** How long Clear takes no press after it appears, in milliseconds. */
+private const val CLEAR_WAITS = 1000L
+
+private enum class Side { CLOSED, OPEN, WHOLE }
 
 /** Something a swipe on a row offers. */
 class SwipeAction(val label: String, val icon: Int, val isMain: Boolean, val onClick: () -> Unit)
@@ -179,14 +209,33 @@ class SwipeAction(val label: String, val icon: Int, val isMain: Boolean, val onC
  * A row that a swipe answers too. The swipe only shows the buttons, since an answer is for everyone.
  *
  * @param answers what can be said to it. A row without any stays where it is.
+ * @param onClear clears it, for one where that is the only answer. A swipe past half the row does so, since it can't be a touch
+ * meant for something else.
  */
 @Composable
-fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, row: @Composable () -> Unit) =
-    Swipeable(answers.map { SwipeAction(it.label, it.icon, isMain = it == Answer.ACKNOWLEDGE) { onAnswer(it) } }, row)
+fun Answerable(
+    notification: BoatNotification, answers: List<Answer>, onAnswer: (Answer) -> Unit, onClear: suspend () -> Unit, row: @Composable () -> Unit,
+) {
+    val isCleared = answers == listOf(Answer.CLEAR)
+    // A swipe is for the one it began on. Another at the same path, or the same one at another level or acknowledged again,
+    // starts closed.
+    key(notification.id, notification.level, notification.acknowledgedAt, isCleared) {
+        Swipeable(
+            answers.map { SwipeAction(it.label, it.icon, isMain = it == Answer.ACKNOWLEDGE) { onAnswer(it) } },
+            onWhole = onClear.takeIf { isCleared },
+            row = row,
+        )
+    }
+}
 
-/** A row with something to do about it behind a swipe, which only shows the buttons. The row stays whole beside them. */
+/**
+ * A row with something to do about it behind a swipe, which only shows the buttons. The row stays whole beside them.
+ *
+ * @param onWhole what a swipe does that ends past half the row with the one finger lifted. The row stays aside until it is done.
+ * Where the buttons go under the words, a swipe only shows them.
+ */
 @Composable
-fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
+fun Swipeable(actions: List<SwipeAction>, onWhole: (suspend () -> Unit)? = null, row: @Composable () -> Unit) {
     val state = remember { AnchoredDraggableState(Side.CLOSED) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -202,7 +251,61 @@ fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
         state.updateAnchors(DraggableAnchors {
             Side.CLOSED at 0f
             Side.OPEN at with(density) { -room.toPx() }
+            if (onWhole != null && whole != Dp.Unspecified && !isUnder) Side.WHOLE at with(density) { -whole.toPx() }
         })
+    }
+    // The system can take a touch away, and a second finger makes it something else. Neither is a swipe that was finished.
+    val finger = remember { object { var isLifted = false; var isMeant = false } }
+    val whenWhole by rememberUpdatedState(onWhole)
+    LaunchedEffect(state.settledValue) {
+        if (state.settledValue != Side.WHOLE) return@LaunchedEffect
+        val isMeant = finger.isMeant
+        finger.isMeant = false
+        if (isMeant) whenWhole?.invoke()
+        state.animateTo(Side.CLOSED)
+    }
+    val settle = AnchoredDraggableDefaults.flingBehavior(state)
+    val fast = with(density) { FAST.toPx() }
+    val byPlace = remember(settle, fast) {
+        object : TargetedFlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
+                val anchors = state.anchors
+                if (!anchors.hasPositionFor(Side.WHOLE)) return with(settle) { performFling(initialVelocity, onRemainingDistanceUpdated) }
+                val from = state.requireOffset()
+                val open = anchors.positionOf(Side.OPEN)
+                val all = anchors.positionOf(Side.WHOLE)
+                // How fast the finger went doesn't count towards the whole of it, only how far.
+                finger.isMeant = finger.isLifted && from <= all / 2
+                val to = when {
+                    finger.isMeant -> all
+                    initialVelocity <= -fast -> open
+                    initialVelocity >= fast -> 0f
+                    else -> if (from <= open / 2) open else 0f
+                }
+                var last = from
+                animate(from, to) { value, _ ->
+                    scrollBy(value - last)
+                    last = value
+                    onRemainingDistanceUpdated(to - value)
+                }
+                return 0f
+            }
+        }
+    }
+    val lifts = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            finger.isLifted = false
+            var isAlone = true
+            var isTaken: Boolean
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1) isAlone = false
+                // A touch that is taken away ends as one that something else already used.
+                isTaken = event.changes.any { it.isConsumed }
+            } while (event.changes.any { it.pressed })
+            finger.isLifted = isAlone && !isTaken
+        }
     }
     // Answered somewhere else, it has nothing to show any more.
     LaunchedEffect(actions.isEmpty()) { if (actions.isEmpty()) state.animateTo(Side.CLOSED) }
@@ -212,7 +315,8 @@ fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
     }
     val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        if (actions.isEmpty()) Modifier else Modifier.onSizeChanged { whole = with(density) { it.width.toDp() } }.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
+        if (actions.isEmpty()) Modifier else Modifier.onSizeChanged { whole = with(density) { it.width.toDp() } }.then(if (onWhole == null) Modifier else lifts)
+            .anchoredDraggable(state, isMirrored, Orientation.Horizontal, flingBehavior = if (onWhole == null) settle else byPlace)
             .semantics(mergeDescendants = true) { customActions = actions.map { CustomAccessibilityAction(it.label) { choose(it); true } } },
     ) {
         val moved = state.offset.takeIf { !it.isNaN() } ?: 0f
@@ -238,7 +342,9 @@ fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
         if (moved < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) {
                 // The main one is at the edge, as on an alarm's page it is the filled one.
-                for (one in actions.reversed()) button(one, Modifier.width(width).fillMaxHeight())
+                // One that a whole swipe does grows with the swipe.
+                val aside = with(density) { (-moved).toDp() } - BUTTON_GAP
+                for (one in actions.reversed()) button(one, Modifier.width(if (onWhole == null) width else maxOf(width, aside)).fillMaxHeight())
             }
         }
         // Narrower instead of moved, so its words wrap and can all be read.
@@ -255,3 +361,4 @@ private val NARROW_BUTTON = 96.dp
 private val BUTTON_GAP = 4.dp
 private val LEAST_WORDS = 140.dp
 private val TOUCH_HEIGHT = 48.dp
+private val FAST = 125.dp

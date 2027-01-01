@@ -16,6 +16,7 @@ import {
   isSetUp,
   newWidget,
   optionsOf,
+  pathsOf,
   readWidget,
   sampleOf,
   shareOf,
@@ -624,5 +625,63 @@ describe('devices', () => {
       slotData({ path: 'electrical.batteries.starter.voltage' }, context)
     ])
       expect(other.format).not.toBe(volts.format)
+  })
+})
+
+describe('pathsOf', () => {
+  /** A boat's data that notes which paths were looked up. */
+  const watched = () => {
+    const looked = new Set<string>()
+    const byPath = new Map<string, Item>()
+    const get = byPath.get.bind(byPath)
+    const has = byPath.has.bind(byPath)
+    byPath.get = (path) => (looked.add(path), get(path))
+    byPath.has = (path) => (looked.add(path), has(path))
+    return { looked, context: { byPath } satisfies Context }
+  }
+
+  it.each(TYPES)('names every path a $id widget reads, so each one is asked for', (type) => {
+    const slots = Object.keys(type.slots)
+    const widgets: WidgetItem[] = [
+      {
+        type: 'widget',
+        id: 'chosen',
+        widget: type.id,
+        paths: Object.fromEntries(slots.map((slot) => [slot, { path: `chosen.${slot}` }]))
+      },
+      ...(type.device ? [{ type: 'widget' as const, id: 'device', widget: type.id, root: 'some.device.0' }] : [])
+    ]
+    for (const widget of widgets) {
+      const named = pathsOf(widget, type)
+      // With nothing reported, and with every path reporting, since some are only read beside another's value.
+      for (const reported of [[], named]) {
+        const { looked, context } = watched()
+        for (const path of reported) context.byPath.set(path, item(path, 1, { units: 'V' }))
+        readWidget(widget, type, context)
+        expect(looked.size).toBeGreaterThan(0)
+        expect([...looked].filter((path) => !named.includes(path))).toEqual([])
+      }
+    }
+  })
+
+  it('leaves out what the widget doesn’t draw: a slot its type no longer has, and a name where no device is shown', () => {
+    const number = typeOf('number')!
+    const widget: WidgetItem = {
+      type: 'widget',
+      id: 'w',
+      widget: 'number',
+      root: 'some.device.0',
+      paths: { value: { path: 'a.b' }, gone: { path: 'c.d' } }
+    }
+    expect(pathsOf(widget, number)).toEqual(['a.b'])
+  })
+
+  it('has nothing for a widget of a type this version doesn’t know, which draws no value', () => {
+    const widget: WidgetItem = { type: 'widget', id: 'w', widget: 'from-later', paths: { value: { path: 'a.b' } } }
+    expect(pathsOf(widget, undefined)).toEqual([])
+  })
+
+  it('has nothing for a widget nobody has set up', () => {
+    expect(pathsOf(newWidget(typeOf('number')!), typeOf('number'))).toEqual([])
   })
 })

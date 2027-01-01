@@ -10,6 +10,8 @@ const slot = (more: Partial<SlotData>): SlotData => ({
   name: '',
   state: 'normal',
   isStale: false,
+  isNow: true,
+  textFor: String,
   shown: String,
   read: () => ({ text: '—' }),
   ...more
