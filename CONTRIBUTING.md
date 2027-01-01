@@ -88,6 +88,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
 | `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
+| `npm run perf`                          | Measures what each page costs the browser while a busy boat streams to it, on a server of its own. [scripts/perf.mjs](scripts/perf.mjs) lists the pages and options                                              |
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
 | `npm run server -- --no-security`       | Runs the local server with security disabled                                                                                                                                                                     |
 
@@ -189,6 +190,10 @@ Paths already in the code are not an example to follow.
 ### Design
 
 A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
+
+### Performance
+
+[docs/performance.md](docs/performance.md) says what the project holds a page's cost to, and how to measure it. A change meant to make a page cheaper, or one that adds motion, a subscription or work for each message from the boat, runs `npm run perf` on the pages it touches before and after and says in the description what it measured. Keep that document's figures and its list of what costs too much in step with the change.
 
 ### Screenshots
 
