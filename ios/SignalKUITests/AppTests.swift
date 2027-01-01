@@ -1340,10 +1340,18 @@ final class AppTests: XCTestCase {
         // In this order, one that comes in between is not taken for one from before.
         let signedIn = way.signedIn("GET /probe")
         let asked = way.count("GET /probe")
-        // WebKit gives a page behind another tab little time on a busy Mac, so it can be a while before it asks again.
-        let end = Date(timeIntervalSinceNow: 10 * patience)
-        while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
-        XCTAssertGreaterThan(way.count("GET /probe"), asked, "The app stopped asking, so this shows nothing")
+        func asksAgain() async throws -> Bool {
+            let end = Date(timeIntervalSinceNow: 10 * patience)
+            while way.count("GET /probe") == asked, Date() < end { try await Task.sleep(for: .seconds(0.5)) }
+            return way.count("GET /probe") > asked
+        }
+        if try await !asksAgain() {
+            // WebKit can give a page behind another tab no time at all on a busy Mac, but it does once the page shows.
+            // Nobody has checked the address by then either.
+            XCTContext.runActivity(named: "The page got no time behind the other tab") { _ in go(to: "Home") }
+            let asks = try await asksAgain()
+            XCTAssertTrue(asks, "The app stopped asking, so this shows nothing")
+        }
         try await Task.sleep(for: .seconds(5))
         XCTAssertEqual(way.signedIn("GET /probe"), signedIn, "The sign-in still goes to an address nobody has checked")
     }
