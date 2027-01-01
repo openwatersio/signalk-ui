@@ -5,7 +5,8 @@ import type { RJSFSchema, UiSchema } from '@rjsf/utils'
 import { Component, type ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, expect, it, vi } from 'vitest'
-import { startingConfiguration } from './defaults'
+import validator from '@rjsf/validator-ajv8'
+import { asObject, startingConfiguration, withDefaults } from './defaults'
 import SettingsForm from './SettingsForm'
 
 /*
@@ -159,6 +160,10 @@ it.each(cases)('%s', async (_, fixture, stored) => {
   // Whether the app itself takes a new plugin's settings as ready to save, which is what turning it on asks.
   if (stored.configuration === undefined || JSON.stringify(stored.configuration) === '{}')
     result.isReady = startingConfiguration(fixture.schema).isComplete
+  // What the form checks on save is the stored settings with the plugin's defaults filled in. Where the schema accepts
+  // that, the form has to save it.
+  const schema = asObject(fixture.schema)
+  result.accepts = validator.isValid(schema, withDefaults(schema, stored.configuration, true), schema)
   results.push(result)
   const element = document.getElementById('settings')
   if (thrown || !element) {

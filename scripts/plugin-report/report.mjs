@@ -75,15 +75,16 @@ function row(entry) {
   // A set the form refuses is never saved, so what saving would do to it goes unseen. The made-up settings can be ones
   // the schema rejects, so a refusal alone is no fault, and it is said.
   const refused = cases.filter((result) => result.refused)
-  // Made-up settings that the plugin's own schema accepts are ones the form has to take.
-  const accepted = made.stored.filter((set) => set.valid).map((set) => set.name)
-  const unexplained = refused.filter((result) => !NEW.includes(result.stored) && accepted.includes(result.stored))
+  // The form's test says whether the schema accepts the settings as the form fills them in. Those it has to save. A
+  // refusal the schema agrees with comes from the made-up settings or from the plugin's own defaults.
+  const unexplained = refused.filter((result) => !NEW.includes(result.stored) && result.accepts)
   if (unexplained.length)
     return {
       ...entry,
       result: 'wrong',
       notes: unexplained.map(
-        (result) => `${result.stored}: refuses settings the schema accepts: ${result.refused.join('; ')}`
+        (result) =>
+          `${result.stored}: refuses settings the schema accepts: ${result.refused.join('; ') || 'no reason shown'}`
       )
     }
   const said = refused.map((result) => `${result.stored} not saved: ${result.refused.join('; ')}`)
@@ -96,7 +97,7 @@ fs.writeFileSync(path.join(work, 'report.json'), JSON.stringify(rows, null, 1))
 
 /**
  * Results nobody has to look at. Anything else is a fault, so a result this list has never heard of is one too. A plugin
- * checked in part had made-up settings refused that its own schema rejects as well.
+ * checked in part had made-up settings refused that its own schema doesn't accept either.
  */
 const PASSES = ['fine', 'checked in part', 'no settings']
 const kinds = ['wrong', 'not checked', 'checked in part', 'not loaded', 'not installed', 'fine', 'no settings']

@@ -15,9 +15,14 @@ const plugin = (name, { status = 'read', why, results = {}, hasCases = true, acc
   name,
   entry: { name, version: '1.0.0', status, ...(why ? { why } : {}) },
   hasCases,
-  // The sets of made-up settings that the plugin's own schema accepts.
-  stored: SETS.map((set) => ({ name: set, valid: accepted.includes(set) })),
-  results: SETS.map((stored) => ({ package: name, stored, saved: {}, ...results[stored] }))
+  // `accepts` says whether the schema takes a set as the form fills it in.
+  results: SETS.map((stored) => ({
+    package: name,
+    stored,
+    saved: {},
+    accepts: accepted.includes(stored),
+    ...results[stored]
+  }))
 })
 
 /** Runs the report over these plugins, and gives what it printed and how it ended. */
@@ -34,10 +39,10 @@ function report(plugins, ...flags) {
     'results.json',
     plugins.flatMap(({ entry, results }) => (entry.status === 'read' ? results : []))
   )
-  for (const { name, entry, hasCases, stored } of plugins) {
+  for (const { name, entry, hasCases } of plugins) {
     if (entry.status !== 'read') continue
     write(`schemas/${name}.json`, { package: name, version: entry.version, schema })
-    if (hasCases) write(`cases/${name}.json`, { package: name, schema, stored })
+    if (hasCases) write(`cases/${name}.json`, { package: name, schema, stored: [] })
   }
   try {
     const { status, stdout } = spawnSync(process.execPath, [script, work, ...flags], { encoding: 'utf8' })
@@ -50,7 +55,7 @@ function report(plugins, ...flags) {
 const fine = plugin('fine-plugin')
 const older = 'from an older version'
 const refusal = { [older]: { saved: undefined, refused: ['root_name-error: Required'] } }
-// Its older settings lack what the schema requires, so the schema rejects them as the form does.
+// Its older settings lack what the schema requires, so the schema doesn't accept them either.
 const inPart = plugin('part-plugin', { results: refusal, accepted: SETS.filter((set) => set !== older) })
 const wrong = plugin('wrong-plugin', { results: { 'filled in': { removed: ['.interval'] } } })
 
