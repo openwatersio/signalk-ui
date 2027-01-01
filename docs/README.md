@@ -5,6 +5,7 @@
 - [Design guidelines](design/README.md): the rules a screen is checked against
 - [Contributing](../CONTRIBUTING.md): the process for building and contributing to this project
 - [Roadmap](ROADMAP.md): the stages, what is done and what comes next
+- [Performance](performance.md): what the project holds to, how a page's cost is measured, what the pages cost and what costs more than it should
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, with the evidence for each
 
 ## Features
