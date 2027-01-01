@@ -81,7 +81,7 @@ export interface FrameShown {
 }
 
 interface FramePageProps {
-  /** Hidden, the apps keep running, so coming back to them is instant. */
+  /** Hidden, the apps keep running but draw nothing, so coming back to them is instant. */
   isShown: boolean
   /** In the order they are arranged in. */
   frames: FrameShown[]
@@ -99,7 +99,8 @@ interface FramePageProps {
 
 /**
  * One app frame. Hidden, it keeps the size it had. An app that was given no room at all could come back changed, as a
- * chart does in another place.
+ * chart does in another place. Nor is it drawn, or the browser would go on asking it for every frame, which keeps a chart as
+ * busy as in view. Its stream, timers and sounds go on. Chrome stops asking only when that is set on the iframe itself.
  */
 function Frame({
   id,
@@ -136,7 +137,11 @@ function Frame({
       className={cn(
         isPlaced && AROUND_EACH,
         isSetIn && LINES,
-        isShown ? (isPlaced ? className : 'absolute inset-0') : 'invisible absolute'
+        isShown
+          ? isPlaced
+            ? className
+            : 'absolute inset-0'
+          : 'invisible absolute [&_iframe]:[content-visibility:hidden]'
       )}
     >
       <div
