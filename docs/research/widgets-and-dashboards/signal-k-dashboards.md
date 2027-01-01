@@ -54,7 +54,7 @@ Skip's list, by what each one needs from a host. KIP's is the same without Sea H
 - **Autopilot.** The [Autopilot Head](https://github.com/halos-org/skip/blob/df5a4f3656072c8b196b936eb200b0e28810610f/src/app/widgets/widget-autopilot/widget-autopilot.component.ts#L1000-L1020) uses `PUT` for the first autopilot API, and `POST`, `PUT` and `DELETE` for the second. Which buttons there are depends on the mode. Tacking and going to the next waypoint ask for [a second press of the same key](https://github.com/halos-org/skip/blob/df5a4f3656072c8b196b936eb200b0e28810610f/src/app/widgets/widget-autopilot/widget-autopilot.component.ts#L1114-L1134).
 - **Graph.** [Its options](https://github.com/halos-org/skip/blob/df5a4f3656072c8b196b936eb200b0e28810610f/src/app/widgets/widget-data-graph/widget-data-graph.component.ts#L84-L113) are the average, lowest and highest lines, a fixed or suggested scale, starting at zero, upside down for depth, and standing upright.
 - **Battery banks.** [Totals are worked out in the browser](https://github.com/halos-org/skip/blob/df5a4f3656072c8b196b936eb200b0e28810610f/src/app/widgets/widget-bms/widget-bms.component.ts#L607-L655). Batteries in parallel add up their current and average their time remaining. In series the current is averaged and the shortest time counts.
-- **History on hold.** In Skip, holding a widget that has a number [opens its graph](https://github.com/halos-org/skip/blob/df5a4f3656072c8b196b936eb200b0e28810610f/src/app/core/components/widget-host2/widget-host2.component.ts#L383-L427), with nothing to set up.
+- **History on hold.** In Skip, holding a widget that has a number [opens its graph](https://github.com/halos-org/skip/blob/df5a4f3656072c8b196b936eb200b0e28810610f/src/app/core/components/widget-host2/widget-host2.component.ts#L383-L427), with nothing to set up. It shows 15 minutes, or 1, 8 or 24 hours.
 
 ### What happens to an old value
 
@@ -165,7 +165,8 @@ Widgets from extensions are web pages. They can show in any frame, as long as th
 ## Where the projects are heading
 
 - **Skip agreed to widgets from plugins** that draw themselves, in [issue 744](https://github.com/halos-org/skip/issues/744). [Signal K UI ecosystem](../signal-k/signalk-ui-ecosystem.md#skip) has the details.
-- **Freeboard-SK has a pull request for more of a dashboard,** [a side panel with pages of widgets](https://github.com/SignalK/freeboard-sk/pull/1416).
+- **Freeboard-SK is adding to its dashboard side.** A button opens [a side panel with pages of widgets](https://github.com/SignalK/freeboard-sk/pull/1416), merged on 2026-12-01, where its Instruments panel used to open. [A second chart beside the first](https://github.com/SignalK/freeboard-sk/pull/1025) was merged on 2026-10-16.
+- **KIP is planning one way to show an old value,** the same in every widget, from the server's own detection of stale data. [Its plan](https://github.com/SK-Addons/Kip/issues/1279) grays the widget and says how long ago it last had data.
 - **A Signal K maintainer suggested dashboards made of webapps.** On a request about KIP's chart, tkurki asked whether ["window manager" functionality](https://github.com/SK-Addons/Kip/issues/1039#issuecomment-4180184889) should be part of the admin UI: "Like a dashboard, but the widgets are webapps i guess."
 
 ## Not checked
@@ -174,5 +175,4 @@ Widgets from extensions are web pages. They can show in any frame, as long as th
 - No real person's dashboards were read. The counts are from Skip's default pages.
 - Skip was read more closely than KIP. The insides of AIS Radar, Video, Racesteer, the start line picture and the electrical widgets were only skimmed, and so were Freeboard-SK's radar controls, dialogs and settings.
 - Skip writes to `self.skip.remote` and its repository has nothing that answers. A separate package may.
-- Whether the issues and pull requests linked here have moved on since 2026-12-24.
 - How many people use Freeboard-SK's extension widgets, and how any of the three does on an old tablet.
