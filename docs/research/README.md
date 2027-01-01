@@ -9,14 +9,14 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
 | [Signal K's admin UI](signal-k/admin-ui.md) | What does the stock admin UI do, page by page, and what can a new one add? | 2026-12-20 |
-| [Platform constraints](signal-k/platform-constraints.md) | What can a plugin do on a released server? | 2026-12-20 |
+| [Platform constraints](signal-k/platform-constraints.md) | What can a plugin do on a released server? | 2026-12-20 to 2026-12-31 |
 | [Signal K UI ecosystem](signal-k/signalk-ui-ecosystem.md) | What do KIP, Skip, Freeboard-SK and the other apps do, and how can each be extended? | 2026-12-20 |
 
 ## Comparable products
 
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
-| [Comparable platforms](comparable-products/comparable-platforms.md) | How do Home Assistant and other extensible platforms arrange their UI, settings and add-ons? | 2026-12-20 |
+| [Comparable platforms](comparable-products/comparable-platforms.md) | How do Home Assistant and other extensible platforms arrange their UI, settings and add-ons? | 2026-12-20 to 2026-12-26 |
 | [Marine displays](comparable-products/marine-displays.md) | How do Navico, Garmin, Raymarine, Victron and OpenBridge lay out their screens and alarms? | 2026-12-20 |
 
 ## Widgets and dashboards
@@ -25,7 +25,7 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 | --- | --- | --- |
 | [Dashboard templates](widgets-and-dashboards/dashboard-templates.md) | What ready-made dashboards do marine displays ship, and what belongs on one for each situation? | 2026-12-27 |
 | [Gauge ranges](widgets-and-dashboards/gauge-ranges.md) | Where does each default range come from, and which values have no honest one? | 2026-12-24 |
-| [Widget formats](widgets-and-dashboards/widget-formats.md) | How do other apps and platforms define a widget? | 2026-12-22 |
+| [Widget formats](widgets-and-dashboards/widget-formats.md) | How do other apps and platforms define a widget? | 2026-12-22 to 2026-12-26 |
 | [Widget layouts](widgets-and-dashboards/widget-layouts.md) | How could a widget be put together from parts? | 2026-12-28 |
 | [Widget platforms](widgets-and-dashboards/widget-platforms.md) | How do Home Assistant, Grafana and others let people build widgets, and which reach native apps? | 2026-12-26 |
 
@@ -33,8 +33,8 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
-| [Disconnected clients](alarms-and-connection/disconnected-clients.md) | What happens when Signal K can't be reached, here and in other apps? | 2026-12-27 |
-| [Notifications](alarms-and-connection/notifications.md) | What does Signal K do with notifications, and how do ships, aircraft and hospitals handle theirs? | 2026-12-21 |
+| [Disconnected clients](alarms-and-connection/disconnected-clients.md) | What happens when Signal K can't be reached, here and in other apps? | 2026-12-27 to 2026-12-30 |
+| [Notifications](alarms-and-connection/notifications.md) | What does Signal K do with notifications, and how do ships, aircraft and hospitals handle theirs? | 2026-12-21 to 2026-12-30 |
 
 ## Plugins and settings
 
@@ -58,9 +58,9 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 1. Name the note for its subject, in lowercase words with dashes and without a number, date, version or status. Put it in its subject's folder. If a note on that subject exists, add to it.
 2. Start with the question it answers, what was examined, when and at which versions, and which docs it informs. Mark what is inferred and what wasn't verified.
 3. Write what was found and what follows from it. Put a design in [proposals](../proposals), a decision in the spec or feature page it changes, and the order of work in the [roadmap](../ROADMAP.md).
-4. Put pictures and data in a folder with the note's own name, beside it.
+4. Put pictures and data in a folder with the note's own name, beside it. Keep manuals and product images we can't redistribute in a folder named `local` inside that one. Git ignores it.
 5. Link to other notes by title, for what they cover. Don't say which came first.
-6. When new research disproves a note, correct that note in the same pull request and date the new evidence. Leave no "previously" behind.
+6. When new research disproves a note, correct that note in the same pull request and date the new evidence, here too. Leave no "previously" behind.
 7. A deferred decision is a row in the spec's open decisions with a link to the note, and the note links back to the spec.
 8. Add the note to the list above, in alphabetical order by filename.
 

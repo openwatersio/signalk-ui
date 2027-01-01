@@ -12,11 +12,17 @@ const filesIn = (folder) =>
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
 
+/** What git ignores there isn't ours to name. */
+const research = () => filesIn(RESEARCH).filter((file) => !file.includes('/local/'))
+
 const isPage = (file) => file.endsWith('.md')
 const pages = ['README.md', 'CONTRIBUTING.md', ...filesIn('docs').filter(isPage)]
 
-/** A page without its blocks of code, where a # isn't a heading and a link isn't one. */
-const textOf = (file) => readFileSync(path.join(root, file), 'utf8').replace(/^ *(```+|~~~+)[^]*?^ *\1/gm, '')
+/** A page without its comments and blocks of code, where a # isn't a heading and a link isn't one. */
+const textOf = (file) =>
+  readFileSync(path.join(root, file), 'utf8')
+    .replace(/<!--[^]*?-->/g, '')
+    .replace(/^ *(```+|~~~+)[^]*?^ *\1/gm, '')
 
 /** What GitHub calls each heading in an address. One used again gets a number. */
 function headingsIn(file) {
@@ -43,14 +49,14 @@ const linksIn = (file) =>
       .matchAll(/\]\((?:<([^>\n]+)>|([^)\s]+))|\b(?:src|href)="([^"]+)"|^\[[^\]]+\]: +(\S+)/gm)
   ]
     .map(([, ...found]) => found.find(Boolean))
-    .filter((link) => !/^([a-z][a-z+.-]*:|\/)/i.test(link))
+    .filter((link) => !/^([a-z][a-z+.-]*:|\/\/)/i.test(link))
 
 it('has no broken links between docs', () => {
   const broken = pages.flatMap((page) =>
     linksIn(page)
       .filter((link) => {
         const [file, heading] = link.split('#').map(decodeURIComponent)
-        const target = file ? path.posix.join(path.posix.dirname(page), file) : page
+        const target = file ? path.posix.join(file.startsWith('/') ? '' : path.posix.dirname(page), file) : page
         if (!existsSync(path.join(root, target))) return true
         return !!heading && isPage(target) && !headingsIn(target).has(heading)
       })
@@ -60,11 +66,11 @@ it('has no broken links between docs', () => {
 })
 
 it('names no research after the order it was done in', () => {
-  expect(filesIn(RESEARCH).filter((file) => /\/\d/.test(file))).toEqual([])
+  expect(research().filter((file) => /\/\d/.test(file))).toEqual([])
 })
 
 it('lists every research note in the index', () => {
   const index = `${RESEARCH}/README.md`
-  const listed = new Set(linksIn(index).map((link) => path.posix.join(RESEARCH, link)))
-  expect(filesIn(RESEARCH).filter((file) => isPage(file) && file !== index && !listed.has(file))).toEqual([])
+  const listed = new Set(linksIn(index).map((link) => path.posix.join(RESEARCH, link.split('#')[0])))
+  expect(research().filter((file) => isPage(file) && file !== index && !listed.has(file))).toEqual([])
 })
