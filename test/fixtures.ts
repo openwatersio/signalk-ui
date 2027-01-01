@@ -22,6 +22,18 @@ export const test = base.extend<{ photos: void }>({
   photos: [
     async ({ context }, use) => {
       await stubPhotos(context)
+      if (process.env.EXTRA_TRY?.includes('catalog'))
+        await context.route('**/skServer/appstore/available/', (route) =>
+          route.fulfill({ json: { available: [], installed: [], updates: [], installing: [], categories: [], storeAvailable: true, canUpdateServer: false, isInDocker: false } })
+        )
+      if (process.env.EXTRA_TRY?.includes('blur'))
+        await context.addInitScript(() =>
+          addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style')
+            style.textContent = '*,*::before,*::after{backdrop-filter:none!important}'
+            document.head.append(style)
+          })
+        )
       await use()
     },
     { auto: true }
