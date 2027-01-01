@@ -91,7 +91,7 @@ export const newId = () =>
  * or hold something else. Read them through `pageIds` and `pageName` in home/layout, and `PageIcon` in home/PageIcon.
  */
 export interface LayoutPage {
-  /** Unique among the pages, and what the address holds. A page saved before pages had ids has none. */
+  /** Unique among the pages, and what `?page=` holds in an address from an earlier version. A page saved before pages had ids has none. */
   id?: string
   name?: string
   /** One of the names in `PAGE_ICONS`. */

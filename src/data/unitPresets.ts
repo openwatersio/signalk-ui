@@ -298,6 +298,39 @@ export function importTarget(fileName: string, preset: Preset & { name: string }
 /** Another preset's name, which a preset can't share. */
 export const isNameTaken = (name: string, id: string, list: PresetList) => namesIn(list, id).includes(name.trim())
 
+/** The categories worth showing: the ones with more than one unit to choose from. */
+export function shownCategories(preset: Preset, definitions?: Record<string, UnitDefinition>) {
+  return Object.entries(preset.categories ?? {})
+    .filter(([, p]) => p.baseUnit && (!definitions || unitChoices(p.baseUnit, definitions).length > 1))
+    .sort(([a], [b]) => byFamiliarity(a, b))
+}
+
+/** Whether a category's format is a number of decimal places. Another, such as a time layout, stays as it is. */
+export const hasDecimals = (preference: UnitPreference) =>
+  !preference.displayFormat || DECIMALS.includes(preference.displayFormat)
+
+/** A custom preset with a new name and units. Whatever else it holds stays. */
+export const changedPreset = (preset: Preset, name: string, categories: Record<string, UnitPreference>): Preset => ({
+  ...preset,
+  version: preset.version ?? '1.0.0',
+  name,
+  categories
+})
+
+/** A new preset made from one that can't change, which `title` names. */
+export const copiedPreset = (
+  preset: Preset,
+  title: string,
+  name: string,
+  categories: Record<string, UnitPreference>
+): Preset => ({ ...changedPreset(preset, name, categories), description: `Started from ${title}.` })
+
+/** What deleting a preset does to the people who use it, for the question that asks first. */
+export const whatDeletingDoes = (id: string, boat: string | undefined, list?: PresetList) =>
+  boat === id
+    ? `It’s the default, so ${list?.builtIn?.find((p) => p.name === DEFAULT_PRESET)?.displayName ?? DEFAULT_PRESET} becomes the default. Anyone who chose it goes back to the default too.`
+    : 'Anyone who chose it goes back to the default.'
+
 /** The server refuses a preset without these, and a category without a stored unit and a unit to show it in. */
 const isPreset = (value: unknown): value is Preset & { name: string } => {
   if (!value || typeof value !== 'object') return false

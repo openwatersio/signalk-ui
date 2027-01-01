@@ -823,6 +823,23 @@ class ServersTest {
         val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
         assertNull(home.error)
         assertEquals(listOf("dock", "kip"), home.home!!.items(null).map { it.id })
+        // Its dashboards may still be there, and the next read says.
+        assertEquals(true, home.isPartial)
+        boat.instead.clear()
+        session.reloadHome()
+        assertEquals(false, session.home.value.isPartial)
+    }
+
+    @Test fun keepsTheBoatsArrangementWhenALaterReadFails() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.home.first { !it.isLoading } }
+        assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
+        boat.instead["/signalk/v1/applicationData/global/signalk-ui/1.0.0"] = { boat.json("", 500) }
+        session.reloadHome()
+        assertNull(session.home.value.error)
+        assertEquals(false, session.home.value.isPartial)
+        assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
     @Test fun opensSettingsWithoutHome() = runBlocking<Unit> {

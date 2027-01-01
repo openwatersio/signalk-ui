@@ -2,8 +2,12 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// What someone arranged for the boat, its numbers among its apps, with the boat's name as the title.
+/// One of the dashboards someone arranged for the boat, its numbers among its apps. The first is titled with the boat's name,
+/// and every other one with its own.
 struct HomeView: View {
+    /// Which dashboard, by its id. Until the boat's are known there is only the first.
+    let dashboard: String?
+    let isFirst: Bool
     @Environment(Session.self) private var session
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
@@ -23,7 +27,8 @@ struct HomeView: View {
                     }
                 } else if isSearching {
                     found
-                } else if let items, !items.isEmpty {
+                } else if let items, !items.isEmpty || !isFirst {
+                    // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
                     grid(items)
                 } else {
                     ContentUnavailableView(
@@ -33,7 +38,7 @@ struct HomeView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-            .modifier(BoatTitle())
+            .modifier(BoatTitle(name: isFirst ? nil : name))
             // Home can leave apps out, and this is how to reach those.
             .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
@@ -50,6 +55,7 @@ struct HomeView: View {
     }
 
     private var readsData: Bool { session.home.value?.readsData == true }
+    private var name: String? { session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name }
     private var hasFailed: Bool { if case .failed = session.home { true } else { false } }
 
     /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
@@ -57,7 +63,8 @@ struct HomeView: View {
     private var items: [Home.Item]? {
         guard let home = session.home.value else { return nil }
         if case .waiting = session.data, !home.isArranged { return nil }
-        return home.items(session.data.value)
+        let all = home.dashboards(session.data.value)
+        return (all.first { $0.id == dashboard } ?? all.first)?.items
     }
 
     @ViewBuilder private var found: some View {
@@ -135,10 +142,12 @@ private struct BoatTitle: ViewModifier {
     @Environment(Servers.self) private var servers
     @Environment(\.isNight) private var isNight
     @State private var isEditing = false
+    /// A dashboard's own name, for every one but the first.
+    let name: String?
 
     func body(content: Content) -> some View {
         content
-            .navigationTitle(session.server.name)
+            .navigationTitle(name ?? session.server.name)
             .toolbar {
                 if servers.sessions.count > 1 {
                     ToolbarItem(placement: .primaryAction) {

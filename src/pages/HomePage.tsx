@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
@@ -14,7 +14,7 @@ import {
   User,
   Users
 } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Loading, Message } from '@/components/Message'
@@ -53,7 +53,16 @@ import {
   shownOn
 } from '@/home/layout'
 import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
-import { dashboardPath, homePath, useSharedDashboards } from '@/home/dashboards'
+import {
+  askedBy,
+  dashboardAt,
+  dashboardLink,
+  dashboardPlaces,
+  isDashboard,
+  ownLink,
+  useSharedDashboards,
+  type DashboardLink
+} from '@/home/dashboards'
 import { Naming } from '@/home/Naming'
 import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
@@ -71,10 +80,11 @@ import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
 import { PluginIcon } from '@/plugins/PluginIcon'
 import { nameOf } from '@/plugins/model'
-import { useBoatData } from '@/data/useBoatData'
+import { useBoatData, useFollowing } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
 import { AddWidget } from '@/widgets/AddWidget'
-import { newWidget, type Context } from '@/widgets/slots'
+import { typeOf } from '@/widgets/catalog'
+import { newWidget, pathsOf, type Context } from '@/widgets/slots'
 import { WidgetSettings } from '@/widgets/WidgetSettings'
 
 /** How far a dashboard without panes goes into the page's margins. */
@@ -84,12 +94,15 @@ const TO_EDGE = {
   loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
 }
 
+const NOTHING: string[] = []
+
 export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const isPhotoComing = useIsPhotoComing()
   const boat = useBoatName()
-  const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
+  // What is kept current is named below, once the dashboards are known.
+  const { items, isRead, isFresh, error: unread, refetch } = useBoatData(undefined, NOTHING)
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
   useEffect(() => void refetch({ cancelRefetch: false }), [refetch])
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
@@ -108,10 +121,6 @@ export function HomePage() {
   // The same for a widget that shows an app.
   const [appSetting, setAppSetting] = useState<AppSetting>()
   const definitions = useQuery(queries.unitDefinitions).data
-  const context = useMemo<Context>(
-    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions }),
-    [items, definitions]
-  )
   const { saveForBoat } = layout
   const chart = useMemo(() => chartFor(apps.data ?? [], layout.lastUsed), [apps.data, layout.lastUsed])
   const saved = useMemo(
@@ -123,20 +132,51 @@ export function HomePage() {
   )
   const pages = draft ?? saved
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
-  const [params] = useSearchParams()
-  const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
-  const pageId = pageIds(pages)[current]
+  const location = useLocation()
+  const places = useMemo(() => dashboardPlaces(pages), [pages])
+  const asked = askedBy(location)
+  const at = dashboardAt(places, asked)
+  const current = Math.max(0, at)
+  const pageId = places[current]?.id
+  // What the dashboard in view shows is kept current. Which widgets a dashboard has follows the boat's whole tree,
+  // which is read again every half minute.
+  const widgets = pages[current]?.items
+  const shown = useMemo(
+    () => (widgets ?? []).flatMap((item) => (item.type === 'widget' ? pathsOf(item, typeOf(item.widget)) : [])),
+    [widgets]
+  )
+  // Choosing a value or a dashboard to add draws every one the boat has, with what it reads now.
+  const isCurrent = useFollowing(isAdding || isAddingPage || setting ? undefined : shown)
+  const context = useMemo<Context>(
+    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions, isCurrent }),
+    [items, definitions, isCurrent]
+  )
   const navigate = useNavigate()
+  const go = useCallback(
+    ({ to, state }: DashboardLink, replace = false) => void navigate(to, { state, replace }),
+    [navigate]
+  )
   // Back can lead to another dashboard before a save is answered.
-  const address = useRef(params)
-  useLayoutEffect(() => void (address.current = params), [params])
+  const address = useRef(location)
+  useLayoutEffect(() => void (address.current = location), [location])
+  const paramsNow = () => new URLSearchParams(address.current.search)
   /** Goes to a dashboard of `among`, which is the dashboards as they are about to be. */
-  const show = (index: number, among: Pages[]) => void navigate(dashboardPath(pageIds(among)[index]!, index, params))
+  const show = (index: number, among: Pages[]) => go(dashboardLink(dashboardPlaces(among), index, paramsNow()))
   // The menu has the dashboards on every page. While this one is open it shows them as they are being changed.
   const { setShown, setFound, setArrange } = useSharedDashboards()
   const isListed = !layout.isPending && !layout.error && !!apps.data && (!layout.isDefault || isRead)
   useLayoutEffect(() => setShown(isListed ? pages : undefined), [setShown, isListed, pages])
   useLayoutEffect(() => () => setShown(undefined), [setShown])
+  // An address by an id becomes the one by name, and one by the name it had here before becomes the one by its new
+  // name. While editing, a name can still change.
+  const isNamed = asked.name !== undefined || asked.id !== undefined
+  // Other dashboards can stand in for ones that couldn't be read, and be known by the same ids.
+  const isSure = isListed && !layout.isUnsure && (!layout.isDefault || (isFresh && !unread))
+  const named = isSure && !draft && isNamed ? places[at] : undefined
+  const isOwn = !named || (asked.name === named.address && asked.known === named.id)
+  useEffect(() => {
+    if (named && !isOwn) go(ownLink(named, new URLSearchParams(address.current.search)), true)
+  }, [named, isOwn, go])
   useEffect(() => {
     if (isListed && layout.isDefault && !unread) setFound(saved)
   }, [setFound, isListed, layout.isDefault, unread, saved])
@@ -162,7 +202,7 @@ export function HomePage() {
   const isUpright = useIsUpright(box)
   const grid = isUpright ? UPRIGHT : WIDE
   // Compared with what editing started from. What's saved can change underneath, from another device.
-  const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string }>()
+  const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string; isNamed: boolean }>()
   const isChanged = !!draft && draft !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -189,17 +229,17 @@ export function HomePage() {
   const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isKnown
   const edit = () => {
     if (!isReady) return
-    // Every page gets an id to be known by, so one keeps its address when the pages are moved around. Giving them
+    // Every page gets an id to be known by, so one is still known when the pages are moved around. Giving them
     // isn't a change by itself.
     const ids = pageIds(saved)
     const identified = saved.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
-    setFrom({ pages: identified, saved: layout.pages, on: pageId })
+    setFrom({ pages: identified, saved: layout.pages, on: pageId, isNamed })
     setDraft(identified)
     return identified
   }
   /** Shows a dashboard of `among` in place of the one that is showing, from its top. */
   const open = (index: number, among: Pages[]) => {
-    void navigate(dashboardPath(pageIds(among)[index] ?? '', index, address.current), { replace: true })
+    go(dashboardLink(dashboardPlaces(among), index, paramsNow()), true)
     box.current?.closest('main')?.scrollTo({ top: 0 })
   }
   /**
@@ -207,11 +247,12 @@ export function HomePage() {
    * editing started on shows again.
    */
   const settle = (among: Pages[]) => {
-    const now = address.current
-    const ids = pageIds(among)
-    const at = ids.indexOf(now.get('page') ?? ids[0] ?? '')
-    if (at < 0) return open(Math.max(0, ids.indexOf(from?.on ?? '')), among)
-    void navigate(dashboardPath(ids[at]!, at, now), { replace: true })
+    const now = dashboardPlaces(among)
+    const at = dashboardAt(now, askedBy(address.current))
+    if (at < 0) return open(Math.max(0, pageIds(among).indexOf(from?.on ?? '')), among)
+    // Moving the dashboards names the first one in the address, which had no name if the editing started at `/`.
+    const keepsName = from?.isNamed && now[at]!.id === from.on
+    go(keepsName ? ownLink(now[at]!, paramsNow()) : dashboardLink(now, at, paramsNow()), true)
   }
   /** Orders the dashboards, or removes one. */
   const changeDashboards = (next: Pages[]) => {
@@ -219,7 +260,7 @@ export function HomePage() {
     const at = pageIds(next).indexOf(pageId ?? '')
     if (at < 0) return open(Math.max(0, pageIds(next).indexOf(from?.on ?? '')), next)
     // Named in the address even when it is the first, so it stays the one that shows wherever it is moved.
-    if (pageId) void navigate(homePath(address.current, pageId), { replace: true })
+    go(ownLink(dashboardPlaces(next)[at]!, paramsNow()), true)
   }
   // The menu calls it later, when the dashboards can have changed.
   const move = useRef<(id: string, to: string) => void>(undefined)
@@ -258,11 +299,12 @@ export function HomePage() {
     setDraft(undefined)
     if (!from) return
     const [ids, before] = [pageIds(made), pageIds(from.pages)]
-    const [shown, started] = [address.current.get('page') ?? '', ids.indexOf(from.on ?? '')]
+    const shown = dashboardAt(dashboardPlaces(made), askedBy(address.current))
+    const started = ids.indexOf(from.on ?? '')
     // Back leads from one that was added to where the editing started.
-    if (ids.includes(shown) && !before.includes(shown) && started >= 0) {
+    if (shown >= 0 && !before.includes(ids[shown]!) && started >= 0) {
       open(started, made)
-      show(ids.indexOf(shown), made)
+      show(shown, made)
     } else settle(made)
   }
   const toSave = (next: Pages[]) => (from ? pagesToSave(next, from.pages, from.saved) : next)
@@ -583,7 +625,7 @@ export function HomePage() {
                   </div>
                 )}
                 {/* Going to another dashboard takes the changes along. */}
-                <LeaveGuard when={isChanged} stays={(next) => next.pathname === '/'}>
+                <LeaveGuard when={isChanged} stays={(next) => isDashboard(next.pathname)}>
                   Your changes to the dashboards will be lost.
                 </LeaveGuard>
                 <Launcher

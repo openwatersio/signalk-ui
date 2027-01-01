@@ -20,6 +20,8 @@ The ones at the top matter most.
 | **A sign-in page with only a password** | A phone is used by one person, and typing a password on it is the slow way in | One page after a boat is added: Request access, Sign in with a password, or Continue without signing in | Offer the same three on the sign-in page, with the same words, so a tablet at the helm needs no password either |
 | **A bar on every page for a restart** | A phone has the menu, the page's title and perhaps a lost connection's bar already, and there is no slim bar left that a thumb can touch | The first row in Notifications, which counts on its badge on every page | Nothing, unless the bar proves easy to miss there too |
 | **No sign of a request that is waiting** | The app can be closed for hours before an admin answers | A row in Notifications that opens the request, where someone can cancel it | Show the browser's own request there too, once the web can send one |
+| **Two dropdowns in one row,** such as a preset's unit and its decimal places for each kind of value | A phone's row has room for one control, and at large text not for that | A field for each, named as the web names them for a screen reader: "Speed unit" and "Speed decimal places" | Stack the two under the kind's name when the window is narrow or the text is large |
+| **A name asked for after saving,** in a dialog over the page, when a built-in preset is saved as a new one | The form is a sheet on iOS, which doesn't open one sheet over another | "Name" is a field of the form, empty, and saving without one says "Give it a name". A new name alone is enough to save | Ask for the name in the form too, which also lets someone copy a preset before changing it |
 
 ## Worth settling once for all three
 
@@ -32,6 +34,7 @@ The ones at the top matter most.
 | **Finding an app** in a launcher over Home | Both platforms have their own search | Search on Home, over every installed app | Keep the name "Find an app", and treat the launcher as search and not as a place |
 | **A bar for a lost connection across the top** | iOS has a place for this above the tab bar, where it doesn't move the page | iOS uses that place. Android uses a bar at the top | Nothing for the connection. Decide whether an alarm on another boat deserves the same bar or a louder one |
 | **Components named after how they look:** `Card`, `Disclosure`, `Select`, a toast | Each platform draws them differently, so the name hides what is meant | A grouped list, a row that expands, a menu or a list, a message in place | Describe each by what it's for in [the component table](design-system.md#components): choose one, tell, ask, show more |
+| **A sentence of help under a field,** such as "Leave it empty to keep the current one." | A phone's form is a short list, and a sentence under every field doubles its length | Only the line that says what a permission allows, and the reason something can't be changed | Which help a form needs to be filled in, and which only describes the field |
 | **Links inside a sentence of help** | Too small to touch, and neither platform's list footer is made for it | Plain text | Give the destination a row of its own |
 
 ## Fine as they are
@@ -44,6 +47,9 @@ These rules look different on each platform and mean the same, so nothing has to
 | One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
+| A form is on its page, with a bar at the bottom to save it | A sheet with Cancel and Save, which closes once it is saved | A full screen with Close and Save, which closes once it is saved |
+| A list is put in order by a handle in each row, which opens a menu with "Move up" and "Move down" | Each row has the list's drag handle, which VoiceOver moves with its own actions | Each row has a drag handle, and "Move up" and "Move down" for a screen reader |
+| Removing what a page is about is in its "…" menu | A red button at the end of the sheet, which has no such menu | The same menu, in the bar |
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
 | Leaving a form with changes asks first | Cancel takes the place of Back while there are changes, and asks | Close and Back both ask |
@@ -52,6 +58,8 @@ These rules look different on each platform and mean the same, so nothing has to
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
+| More on a phone opens upward from its button, with what comes next in the menu nearest to the button | The system's own More page, from the top down | A sheet, from the top down in the menu's order: the rest of the dashboards, a line, then Data and Settings. A sheet doesn't grow out of the button |
+| A dashboard's icon is one of sixteen drawings | The system's symbol with the same meaning, and the web's drawing for the anchor, which it lacks | Material's symbol with the same meaning, and the web's drawing for the engine and the fish, which it lacks |
 | Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
 
 ## Where iOS and Android differ from each other
