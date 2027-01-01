@@ -11,7 +11,7 @@ Runs the settings of published plugins through the settings form and says which 
 
 It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, when a pull request changes the form, what it is built from or the report, and when started by hand. The table is the run's summary, and the results are its artifact. The schemas are not kept: they belong to the plugins' authors.
 
-Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. Don't run it on your own machine.
+Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. The job stops on any runner that isn't GitHub-hosted. Don't run it on your own machine.
 
 The server and each plugin are checked against their pinned hash before they are installed, after, and once more before the server starts, by the hash npm recorded for each, and the run stops if one differs. What they depend on is not pinned: npm resolves it on each run.
 

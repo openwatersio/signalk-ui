@@ -33,6 +33,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Plugins are other people's code, and it runs on GitHub's machines only. A runner of our own could carry the
+      # same label.
+      - name: Stop on a runner of our own
+        if: runner.environment != 'github-hosted'
+        run: |
+          echo "::error::The plugin report runs on GitHub-hosted runners only."
+          exit 1
+
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
