@@ -9,7 +9,9 @@ Runs the settings of published plugins through the settings form and says which 
 3. [The form's test](../../src/settings/pluginSchemas.test.tsx) opens each of those in the form and records what it did and what saving would send.
 4. [report.mjs](report.mjs) writes the table.
 
-It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, when a pull request changes the form, what it is built from or the report, and when started by hand. The table is the run's summary, and the results are its artifact. The schemas are not kept: they belong to the plugins' authors.
+It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, when a pull request changes the form in `src/settings` or the report, once a week on `main`, and when started by hand. A change to what the form is built from, such as a new version of RJSF, is checked by the weekly run and not on its pull request. The table is the run's summary, and the results are its artifact. The schemas are not kept: they belong to the plugins' authors.
+
+Nothing waits on the result and nobody is told of it. A run succeeds whatever the table says, so a plugin that comes out wrong in the weekly run is seen only by whoever opens that run in the Actions tab.
 
 Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. The job stops on any runner that isn't GitHub-hosted. Don't run it on your own machine.
 

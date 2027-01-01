@@ -3,19 +3,16 @@ name: Plugin report
 
 on:
   workflow_dispatch:
+  # Once a week on main, which is how a new version of what the form is built from gets checked. Nothing waits on the
+  # result: it is the run's summary, for whoever opens the run.
+  schedule:
+    - cron: '23 9 * * 1'
+  # Only changes to the form and to the report start it, so other pull requests don't.
   pull_request:
     paths:
-      - scripts/plugin-report/**
       - src/settings/**
-      - src/components/**
-      - src/lib/**
-      - src/test/**
+      - scripts/plugin-report/**
       - test/plugin-schemas/**
-      - package.json
-      - package-lock.json
-      - vite.config.ts
-      - tsconfig*.json
-      - mise.toml
       - .github/workflows/plugin-report.yml
 
 permissions: {}
