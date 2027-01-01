@@ -142,6 +142,8 @@ public final class Session: Identifiable {
     /// The same for the choice of units, which saving one changes too.
     @ObservationIgnored private var unitReads = 0
     @ObservationIgnored private var sampleReads = 0
+    /// Whether a page has shown them, so they are read again each time the boat is back.
+    @ObservationIgnored private var wantsUnitSamples = false
     @ObservationIgnored private var readingUnits: Task<Void, Never>?
     /// The same for what was dismissed, which dismissing changes too.
     @ObservationIgnored private var dismissalReads = 0
@@ -410,7 +412,11 @@ public final class Session: Identifiable {
             if !Task.isCancelled, self.socket === socket { isCatchingUp = false }
         }
         Task { await loadHome() }
-        Task { await loadUnits() }
+        Task {
+            await loadUnits()
+            // A page that asked while the boat was away, or as it went, got nothing.
+            if wantsUnitSamples { await loadUnitSamples() }
+        }
         while self.socket === socket, !Task.isCancelled {
             guard let message = try await socket.next() else { continue }
             if message["updates"] != nil { receive(Delta(message)) }
@@ -562,6 +568,7 @@ public final class Session: Identifiable {
 
     /// Reads what each preset's units look like.
     public func loadUnitSamples() async {
+        wantsUnitSamples = true
         guard let link, let presets = units?.presets else { return }
         sampleReads += 1
         let read = sampleReads

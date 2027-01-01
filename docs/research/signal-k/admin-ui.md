@@ -1,6 +1,10 @@
 # Signal K's admin UI, and what a new one can add
 
-This is an inventory of `@signalk/server-admin-ui`, the interface bundled with Signal K Server, and the ideas it gives for a UI that serves two audiences: owners, installers and engineers who administer the system ("admin" below), and captain and crew who use apps and data ("crew").
+What does Signal K's own admin UI do, page by page, and what can a new one add? It is an inventory of `@signalk/server-admin-ui`, the interface bundled with Signal K Server, and the ideas it gives for a UI that serves two audiences: owners, installers and engineers who administer the system ("admin" below), and captain and crew who use apps and data ("crew").
+
+- **Examined:** a running server, the public demo viewed anonymously, and the source. The day wasn't recorded. The note was written on 2026-12-20.
+- **Versions:** Signal K Server 2.38.2 with admin UI 2.38.0, the demo's admin UI 2.38.0, and the source on upstream `master`, slightly ahead of 2.38.0
+- **Informs:** [the roadmap](../../ROADMAP.md#parity), which tracks the [parity table](#parity)
 
 The short version: the stock UI has 27 distinct pages, and nearly all of them are for administrators. It covers a great deal, often in depth, and years of work by the community is behind it. This UI builds on that work. It aims to arrange the same capabilities around what people are trying to do, make the state of the boat clear at a glance, and give captain and crew a home of their own.
 
@@ -423,7 +427,7 @@ Issues were read through GitHub and match what was seen here. All are open unles
 
 The server repository has Discussions turned off. The [SignalK/signalk discussions](https://github.com/SignalK/signalk/discussions) include recurring questions on starting KIP automatically, signing in, two sources for pressure, and updates asking for a sudo password. Only the titles were skimmed.
 
-The Device Manager proposal (#2508) and the store rewrite (#3334) overlap with this project and are worth reading, and discussing with their authors, before design starts.
+The Device Manager proposal (#2508) and the store rewrite (#3334) overlap with this project and are worth reading, and discussing with their authors.
 
 ## What could not be checked
 

@@ -1,8 +1,12 @@
 # Layouts for composing a widget
 
-Research and a design for how a widget is put together from parts, for the format in [widgets.md](../../specs/widgets.md). It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
+How could a widget be put together from parts? It asks how widgets nest in one another, which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
 
-Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is the design that follows from the [decisions](#decisions). None of it is built, and [widgets.md](../../specs/widgets.md) doesn't have it yet. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [Widget platforms](widget-platforms.md) and isn't repeated here.
+- **Examined:** this repository, official documentation and source code, on 2026-12-28. Nothing was run.
+- **Versions:** this UI's `main` of that day, and the pull requests named in [section 1](#1-what-exists-here). For other products, the page or file that is linked.
+- **Informs:** [the widget spec's open decisions](../../specs/widgets.md#open-decisions)
+
+Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a design that follows from the [decisions](#decisions), and none of it was built on 2026-12-28. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [Widget platforms](widget-platforms.md) and isn't repeated here.
 
 ## Summary
 
@@ -20,7 +24,7 @@ Researched 2026-12-28, in this repository, in official documentation and in sour
 
 ## 1. What exists here
 
-Read on `main`, except where a pull request is named.
+Read on `main` on 2026-12-28, except where a pull request is named.
 
 - **A widget is a flat list of fields,** most important first. [`layOut`](../../../src/widgets/fields.ts) turns the list, a size, what the boat doesn't report and what is in an alarm zone into a tree of parts, and each host draws the parts.
 - **One arrangement exists.** The main field leads, one to four others follow by size, and numbers with no main one among them are equals.
@@ -28,7 +32,7 @@ Read on `main`, except where a pull request is named.
 - **The spec expects this step.** It says the first thing to loosen "is a hint such as "side by side", still laid out by the host". A named layout is that hint.
 - **The spec has a panel that isn't built:** `"equal": true`, where every field has the same room and none is left out.
 - **Phones have sizes up to `2x2`.** The spec names `4x2` and `4x4`, and no host has them yet.
-- **Three things are in open pull requests:** the graph ([#197](https://github.com/openwatersio/signalk-ui/pull/197)), and drawing every widget on [iOS](https://github.com/openwatersio/signalk-ui/pull/209) and [Android](https://github.com/openwatersio/signalk-ui/pull/211). Both native ones draw a gauge with their toolkit's own arcs.
+- **Three things were read in their pull requests:** the graph ([#197](https://github.com/openwatersio/signalk-ui/pull/197)), and drawing every widget on [iOS](https://github.com/openwatersio/signalk-ui/pull/209) and [Android](https://github.com/openwatersio/signalk-ui/pull/211). Both native ones draw a gauge with their toolkit's own arcs.
 
 What a host does today with a field it doesn't know matters for [compatibility](#9-versions-and-compatibility), and the hosts differ:
 
