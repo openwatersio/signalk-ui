@@ -207,6 +207,7 @@ export function FramePage({
         <Board
           box={box}
           arranging={isShown ? arranging : undefined}
+          // Less than beside no app, so a chart doesn't scroll on the shortest screen that has places, 480 px.
           least={4.7}
           className={cn(
             'min-w-0',
