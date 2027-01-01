@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react'
-import { EDGE_PX } from '@/app/menuFold'
 
+/** How far from the screen's edge a swipe is the browser's or the device's own, which goes back. */
+const EDGE_PX = 24
 /** How far a finger goes before it is a swipe, and no longer a tap or a scroll. */
 const STARTS_PX = 10
 /** How wide the button is that a short swipe leaves in view. */

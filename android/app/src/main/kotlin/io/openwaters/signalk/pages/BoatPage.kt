@@ -18,6 +18,7 @@ import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
+import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.BoatSettings
 import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.group
@@ -110,7 +111,16 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
         val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
         val rows = first + settings.pages
         group(rows, settings.title) { page, index ->
-            val open = { onOpen(Screen.Web(page.address)) }
+            val open = {
+                onOpen(when (page.address) {
+                    "/settings/users" -> Screen.Users
+                    "/settings/devices" -> Screen.AccessDevices
+                    "/settings/priority" -> Screen.SourcePriority
+                    "/settings/units" -> Screen.UnitPresets
+                    BoatConnection.LIST_PAGE -> Screen.Connections
+                    else -> Screen.Web(page.address)
+                })
+            }
             when (page) {
                 VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
                 RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)

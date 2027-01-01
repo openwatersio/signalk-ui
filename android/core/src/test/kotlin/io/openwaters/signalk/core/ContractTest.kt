@@ -48,6 +48,30 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(conditions(c["expected"]), end)
                 },
             ),
+            "connections" to mapOf(
+                "titles" to { c ->
+                    assertEquals(c["expected"].string, BoatConnection.from(obj("id" to JsonPrimitive("a"), "type" to c["type"], "options" to obj("type" to c["kind"])))!!.kind)
+                },
+                "health" to { c ->
+                    val house = c["statuses"]?.let { Housekeeping().hear(obj("type" to "PROVIDERSTATUS", "data" to it)) } ?: Housekeeping()
+                    val health = house.healthOf(BoatConnection.from(c["connection"]!!)!!, c["rate"].number)
+                    assertEquals(c["expected"], obj("text" to health.text, "isProblem" to JsonPrimitive(health.isProblem)))
+                },
+                "devices" to { c ->
+                    val names = Sources(c["tree"], c["aliases"].fields.mapValues { it.value.string!! })
+                    val values = JsonObject(c["sources"].array.associate { it.string!! to obj("value" to JsonPrimitive(1)) })
+                    val heard = BoatData.from(obj("a" to obj("b" to obj("value" to JsonPrimitive(1), "values" to values)))).sourcesOn(c["connection"].string!!)
+                    assertEquals(c["expected"], JsonArray(heard.map { obj("source" to it, "title" to names.titleOf(it), "line" to JsonPrimitive(names.lineOf(it))) }))
+                },
+                "details" to { c ->
+                    val details = Sources(c["tree"]).detailsOf(c["source"].string!!)
+                    assertEquals(c["expected"], JsonArray(details.map { (title, value) -> JsonArray(listOf(JsonPrimitive(title), JsonPrimitive(value))) }))
+                },
+                "data" to { c ->
+                    val found = BoatData.from(c["boat"]!!).reportedBy(c["source"].string!!)
+                    assertEquals(c["expected"], JsonArray(found.map { obj("path" to it.path, "value" to it.value, "source" to it.source) }))
+                },
+            ),
             "data" to mapOf(
                 "flatten" to { c ->
                     val items = BoatData.flatten(c["tree"]!!)
@@ -300,7 +324,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
             "path" to n.path, "source" to n.source, "id" to n.id, "level" to n.level.name.lowercase(),
             "message" to n.message, "timestamp" to n.timestamp, "createdAt" to n.createdAt, "hasSound" to n.hasSound,
             "isSilenced" to n.isSilenced, "isAcknowledged" to n.isAcknowledged, "acknowledgedAt" to n.acknowledgedAt,
-            "canSilence" to n.canSilence, "canAcknowledge" to n.canAcknowledge,
+            "canSilence" to n.canSilence, "canAcknowledge" to n.canAcknowledge, "canClear" to n.canClear,
         )
 
         /** Checks the fields the expected value has, and passes over any others the actual value has. */

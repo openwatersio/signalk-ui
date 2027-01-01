@@ -792,6 +792,23 @@ class ServersTest {
         val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
         assertNull(home.error)
         assertEquals(listOf("dock", "kip"), home.home!!.items(null).map { it.id })
+        // Its dashboards may still be there, and the next read says.
+        assertEquals(true, home.isPartial)
+        boat.instead.clear()
+        session.reloadHome()
+        assertEquals(false, session.home.value.isPartial)
+    }
+
+    @Test fun keepsTheBoatsArrangementWhenALaterReadFails() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.home.first { !it.isLoading } }
+        assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
+        boat.instead["/signalk/v1/applicationData/global/signalk-ui/1.0.0"] = { boat.json("", 500) }
+        session.reloadHome()
+        assertNull(session.home.value.error)
+        assertEquals(false, session.home.value.isPartial)
+        assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
     @Test fun opensSettingsWithoutHome() = runBlocking<Unit> {
@@ -1107,6 +1124,34 @@ class ServersTest {
         session.loadUnitSamples()
         assertEquals(before.choice, session.units.value.choice)
         assertEquals("km/h · m", session.units.value.samples["metric"])
+    }
+
+    private suspend fun Session.seesSamples() = withTimeout(10.seconds) { units.first { it.samples == mapOf("metric" to "km/h · m") } }
+
+    @Test fun readsWhatThePresetsLookLikeWhenABoatThatLeftIsBack() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        val definitions = boat.instead.getValue("$unitsApi/definitions")
+        boat.instead["$unitsApi/definitions"] = { boat.json("Starting", 503) }
+        session.loadUnitSamples()
+        assertEquals(emptyMap<String, String>(), session.units.value.samples)
+        boat.instead["$unitsApi/definitions"] = definitions
+        boat.socket!!.close(1001, null)
+        session.seesSamples()
+    }
+
+    @Test fun readsWhatThePresetsLookLikeWhenAskedWhileTheBoatIsAway() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        session.stop()
+        session.loadUnitSamples()
+        assertEquals(emptyMap<String, String>(), session.units.value.samples)
+        session.start()
+        session.seesSamples()
     }
 
     @Test fun readsTheUnitsNowAndThenWhileTheBoatSaysMuch() = runBlocking<Unit> {

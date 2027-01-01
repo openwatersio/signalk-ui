@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import type { Item } from './model'
-import { connectionOf, connectionsOf, deviceLine, deviceName, deviceOf, fromSource, sourceAt } from './sources'
+import contract from '../../test/contract/connections.json'
+import { flatten, type Item } from './model'
+import {
+  connectionOf,
+  connectionsOf,
+  deviceDetails,
+  deviceInfo,
+  deviceLine,
+  deviceName,
+  deviceOf,
+  fromSource,
+  sourceAt,
+  sourceTitle,
+  type SourcesTree
+} from './sources'
 
 const item = (path: string, values: Item['values'], $source = Object.keys(values)[0]): Item => ({
   path,
@@ -10,6 +23,27 @@ const item = (path: string, values: Item['values'], $source = Object.keys(values
 })
 
 describe('sources', () => {
+  it.each(contract.devices)('$name', ({ sources, connection, aliases, tree, expected }) => {
+    const known = (tree ?? undefined) as SourcesTree | undefined
+    const names = aliases as Record<string, string>
+    const heard = connectionsOf([item('a.b', Object.fromEntries(sources.map((ref) => [ref, { value: 1 }])))])
+    const rows = (heard.get(connection) ?? []).map((ref) => ({
+      source: ref,
+      title: sourceTitle(ref, names, deviceInfo(known, ref)),
+      line: deviceLine(ref, names, deviceInfo(known, ref)) ?? null
+    }))
+    expect(rows).toEqual(expected)
+  })
+
+  it.each(contract.details)('$name', ({ source, tree, expected }) => {
+    expect(deviceDetails(deviceInfo(tree as unknown as SourcesTree, source))).toEqual(expected)
+  })
+
+  it.each(contract.data)('$name', ({ boat, source, expected }) => {
+    const found = fromSource(flatten(boat), source).map((i) => ({ path: i.path, value: i.value, source: i.$source }))
+    expect(found.sort((a, b) => a.path.localeCompare(b.path))).toEqual(expected)
+  })
+
   it('splits a reference into its connection and device', () => {
     expect(connectionOf('venus.com.victronenergy.tank.23')).toBe('venus')
     expect(deviceOf('venus.com.victronenergy.tank.23')).toBe('com.victronenergy.tank.23')

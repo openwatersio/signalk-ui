@@ -32,6 +32,8 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     public let acknowledgedAt: String?
     public let canSilence: Bool
     public let canAcknowledge: Bool
+    /// Whether someone can end it here. Signal K allows that only for one raised through its notifications API.
+    public let canClear: Bool
 
     /// Tells it from every other one on this boat.
     public var id: String { Self.key(path, source) }
@@ -76,6 +78,8 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         let isOpen = serverID != nil && !isAcknowledged
         canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && (level == .warn || level == .alarm)
         canAcknowledge = isOpen && status?["canAcknowledge"]?.bool == true
+        // Clearing can't be undone, so one that still waits for someone has to be acknowledged first.
+        canClear = serverID != nil && status?["canClear"]?.bool == true && isAcknowledged
     }
 
     /// The names Signal K sets aside for emergencies, in words.

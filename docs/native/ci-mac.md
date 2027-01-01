@@ -1,6 +1,6 @@
 # Running iOS jobs on our own Mac
 
-GitHub often has no Mac free, and the alarm tests fail on the ones it has, so iOS jobs go to a Mac of ours. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs test what ours may not: pull requests from forks and bots, those that change [ios-app.yml](../../.github/workflows/ios-app.yml), and runs started by hand on another branch. They also take an upload that ours doesn't.
+GitHub often has no Mac free, and the ones it has are several times slower, so iOS jobs go to a Mac of ours. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs test what ours may not: pull requests from forks and bots, those that change [ios-app.yml](../../.github/workflows/ios-app.yml), and runs started by hand on another branch. They also take an upload that ours doesn't.
 
 [ci-mac.mjs](../../scripts/ci-mac/ci-mac.mjs) is the program that does it, and needs nothing but Node.js, [Tart](https://tart.run) and [Softnet](https://github.com/cirruslabs/softnet).
 
@@ -17,7 +17,7 @@ If our Mac runs low on memory during a test job, the program stops the job, and 
 
 If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
 
-The alarm tests fail on GitHub's Macs with "Alerts are not on". Why isn't known yet; the push service in the simulator there keeps reconnecting, which may be the reason. So a test run there can fail with nothing wrong in the app, which is why GitHub's Macs don't take over for ours. They can once those tests pass there.
+The simulator on GitHub's Macs can take 20 minutes to be ready for notifications while other work keeps the Mac busy. [start-simulator.sh](../../scripts/start-simulator.sh) starts it before the app's build and waits for that, or the alarm tests fail with "Alerts are not on".
 
 A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.
 
@@ -25,16 +25,16 @@ There is one gap. If our Mac goes away between answering and getting the job, wh
 
 One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop. Its log then says which programs used the most, how much each used when the virtual Mac started, and the folder each runs in.
 
-## What runs on main
+## What runs
 
-A push to `main` tests the iOS app if it changes something those tests read, which [affects-native.sh](../../scripts/affects-native.sh) decides. There are two exceptions, and [ios-runs.mjs](../../scripts/ios-runs.mjs) finds both:
+A push to `main` or to a pull request tests the iOS app if the change touches something those tests read, which [affects-native.sh](../../scripts/affects-native.sh) decides. There are two exceptions, and [ios-runs.mjs](../../scripts/ios-runs.mjs) finds both:
 
-- **The same files have passed.** A run whose iOS tests pass leaves a record named after those files and our plugin's, which the test servers load. It is an artifact that lasts a week. A push with exactly the same files doesn't test them again. That is most often a pull request that was up to date when it was merged. The run says so, and links to the one that passed. Records from forks don't count. A run started again leaves none, and neither does a pull request into a branch other than `main`.
-- **A newer push tests the app.** The [Older iOS runs workflow](../../.github/workflows/older-ios-runs.yml) stops the runs of older commits that are still in line for a Mac, once the newer run is in line too and their other jobs have passed. They show as cancelled. One that has been given to a Mac, ours or GitHub's, goes on, and so does one in which something failed.
+- **The same files have passed.** A run whose iOS tests pass leaves a record named after those files and our plugin's, which the test servers load. It is an artifact that lasts a week. A push with exactly the same files doesn't test them again. That is most often a pull request that was up to date when it was merged, or one that got a push that changes nothing for the app after its tests had passed. The run says so, and links to the one that passed. Records from forks don't count. A run started again leaves none. A pull request into a branch other than `main` leaves none either, and is always tested.
+- **A newer push tests the app.** A push to a pull request stops the run of the one before, even on a Mac. On `main`, the [Older iOS runs workflow](../../.github/workflows/older-ios-runs.yml) stops the runs of older commits that are still in line for a Mac, once the newer run is in line too and their other jobs have passed. They show as cancelled. One that has been given to a Mac, ours or GitHub's, goes on, and so does one in which something failed.
 
 A run on `main` lists the merges that changed those files since the last pass on record. If the iOS tests don't pass, the error names them, because any of them can be the cause.
 
-A run started by hand, one started again with all its jobs, and the nightly always test the app. The tests also use the newest Signal K server and the Mac's own Xcode, which the record says nothing about. A problem there shows up the next time the app is tested.
+A run started by hand, one started again with all its jobs, and the nightly always test the app. The tests also use the newest Signal K server, the Mac's own Xcode and the web UI as it is at that commit, which the record says nothing about. The app opens a few pages of the web UI, and the browser tests cover those. A problem there shows up the next time the app is tested.
 
 ## Keeping strangers' code out
 

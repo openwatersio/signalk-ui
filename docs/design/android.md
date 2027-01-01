@@ -25,13 +25,13 @@ A rule marked **ours** is our own choice where Google gives none.
 ## Moving around
 
 - Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are the dashboards, then Data, Notifications and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fourth is Notifications and the fifth on a phone is More, which opens a sheet with the rest.
-- The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines)
+- The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines) **Ours:** in the rail the dashboards and Data scroll by themselves, with Notifications and Settings always in sight at the foot.
 - The open place has a filled icon, and the others are outlined. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - Touching the open place again scrolls to the top. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** it also goes back to that place's first page.
 - Home is the start. Back from another place returns there, and Back on Home leaves the app. [Android](https://developer.android.com/guide/navigation/principles#fixed_start_destination)
 - Inside the app, the arrow in the bar and the Back gesture lead to the same page. Only Back can leave the app, so Home has no arrow. [Android](https://developer.android.com/guide/navigation/principles) **Ours:** in an open web app, Back goes through its own pages first, and the arrow closes it.
-- Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks)
-- Swiping never moves between places in the menu, and a dashboard is one. The app has no dashboards besides Home yet. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks) **Ours:** the dashboards share one, so going to another dashboard closes what was open on the last, and Back from any of them leads to the first.
+- Swiping never moves between places in the menu, and a dashboard is one. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - **Ours:** An open web app has the whole screen under its bar. The bar's "⋮" menu has the other places. The boat's settings are pages of the web UI, and keep the menu.
 - An arrow goes back to the page before. An X closes something that opened over the page. [Material](https://m3.material.io/components/dialogs/guidelines)
 

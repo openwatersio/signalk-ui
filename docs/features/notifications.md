@@ -100,7 +100,7 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. One that ended is listed only on a device that was connected while it was raised, until the page is reloaded or someone signs in or out.
 - One that ended after someone changed its limit can show Signal K's own message for the limit, with the value's path and in its stored unit.
-- The phone apps have no Clear yet, and don't list what ended.
+- The phone apps don't list what ended.
 - With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
 - With a dialog open, an alarm's bar can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.

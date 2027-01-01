@@ -7,10 +7,12 @@ import {
   buildPlugins,
   hasProblem,
   hasUpdate,
+  listPlugins,
   needsAttention,
   nameFromPackage,
   shorten,
-  withoutPrefix
+  withoutPrefix,
+  withStatuses
 } from './model'
 
 const only = (sources: Parameters<typeof buildPlugins>[0]) => buildPlugins(sources)[0]!
@@ -94,6 +96,18 @@ describe('buildPlugins', () => {
   it('calls installing over an installed version an update', () => {
     const sources = { plugins: [plugin('a')], store: store({ installing: [entry('a', { isInstalling: true })] }) }
     expect(only(sources).change).toEqual({ step: 'working', kind: 'update' })
+  })
+
+  it('changes only the plugins that have a new status', () => {
+    const list = listPlugins({ plugins: [plugin('a'), plugin('b', { statusMessage: 'Started' })] })
+    const [a, b] = withStatuses(list, [
+      { id: 'a', message: 'No GPS', type: 'error', statusType: 'plugin' },
+      // A connection can have a plugin's ID.
+      { id: 'b', message: 'Connected', statusType: 'provider' }
+    ])
+    expect(a!.installed?.status).toMatchObject({ message: 'No GPS' })
+    expect(list[0]!.installed?.status).toBeUndefined()
+    expect(b).toBe(list[1])
   })
 
   it('prefers the live status over the one fetched with the plugin', () => {

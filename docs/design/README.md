@@ -14,8 +14,12 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Show the thing
 
-- **Nothing is told by color alone.** At night every color is a red, and some people never tell red from amber. An alert, a warning, an alarm and an emergency each have a shape, the same one in Notifications, on a widget and on a value in the panel of a phone. A thing with several values has one mark, in its corner, for the most serious of them. A mark takes its room from words and never from a number, so the number doesn't shrink or move to make way for it. A screen reader says the level in words.
+- **Nothing is told by color alone.** At night every color is a red, and some people never tell red from amber. An alert, a warning, an alarm and an emergency each have a shape, the same one in Notifications, on a widget and on a value in the panel of a phone. A thing with several values has one mark, in its corner, for the most serious of them. A mark takes its room from words and never from a number, so the number doesn't shrink or move to make way for it. A screen reader says the level in words. The lines of a graph are solid, dashed and dotted.
+- **One thing leads, and the rest is quiet beside it.** Of several lines on a graph, the one that matters is solid, heavy and in color, and the others are thin and gray. How far a value ranged is a shade around its line, not more lines.
+- **A drawing of readings is smooth.** It has no more points than the room it has can show, and a curve joins them that never goes past a reading. A line broken into steps or jags shows how often something was read, and not how it changed.
+- **A direction on the boat keeps its side.** What is to port is drawn on the left and what is to starboard on the right, which decides which way a drawing runs.
 - **A limit shows when it is crossed, and not before.** A current value in an alarm zone takes the zone's color, and so does the bar or dial that shows it. While all is well, neither says where the zones are. Someone who wants to know sooner moves the limit, so a mark that is always there is noise.
+- **What a number needs to be read grows with it.** A unit is part of its value, so where a number is drawn large its unit is large enough to read from the same distance. A name or a word that only says what the thing is may stay small.
 - **A choice between things that look different is made from pictures of them.** Someone picking a widget, a size, a background or a layout sees each option drawn as it will appear, with real or sample content. Words alone are for choices that have no look, such as a unit.
 - **A picture of a choice shows what sets it apart.** Two options that share an icon are told apart by where the thing goes and how much room it takes, so an app that fills part of a dashboard is drawn as a pane among its others. The mark on the chosen one goes around its picture, and every name sits in the same place under its own.
 - **A preview stays in view while its settings change.** What is being configured is pinned above the form that configures it, and follows every change as it is made.
@@ -23,10 +27,29 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Use of space
 
-- **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page.
+- **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page. This is for rows, as in settings. A reading on an instrument has its label [touching it](#numbers-that-change).
 - **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
+- **Things people arrange line up by themselves.** The steps they move and resize by are as large as the smallest thing, so nothing can sit slightly off from what is beside it.
+- **A screen of things people arrange is filled, and shapes stay close.** What they arranged fills the screen with no empty margin beside it, on every screen. A widget's shape may change a little from one to another, never from square to tall and narrow: a screen held upright turns the grid and keeps the shapes.
 - **A list that grows goes after what stays the same.** On a page of groups, one whose length depends on the boat comes after the groups that are always the same few rows, so those stay where people learned to find them. The installed plugins are the last group on the boat's page in Settings, where a new boat already has a dozen. A single action that ends the page, such as Restart Signal K, stays last.
 - **Where people arrange things themselves, they decide the layout.** The app suggests a starting point and never a fixed arrangement. Nothing they didn't touch moves, except to make way, and no space is held for something that isn't there.
+
+## Numbers that change
+
+A reading is never at rest: it gains a digit, passes zero, goes missing and comes back, while someone looks at it from across the cabin.
+
+- **Judge a number while it changes.** Every layout is tried with values that pass zero, gain a digit and go missing before it is called right. A picture of one moment isn't enough.
+- **Digits stay where they are.** A number that goes back and forth between lengths, or passes zero, doesn't move the digits it keeps. It makes room once, the first time it needs more, and then holds it for a minute. Its digits end at a fixed line and its unit starts right after. Repeated numbers are never aligned left.
+- **What is centered is the room, not the number.** The room fits the longest the number has been in the last minute. For a large number that is up to one digit more than it has now, or a short one would look off center. A steady number fills its room and is centered. In a stack of numbers the digits end on one line and the units start on one.
+- **A value keeps its decimals.** They don't change as it passes 10 or 100, and nothing on an instrument reads as negative zero.
+- **The space decides the sizes, and not what is in it.** The main number's size follows from the shape of its tile, and everything else is a share of that: other numbers about a third, labels and units after them a quarter, the gaps and the bar too. Tiles of one shape next to each other then match, whatever they show. Sizing each number to fill what is left is what makes a grid look uneven.
+- **Stacked, the other numbers are a row. Wide, they are a stack.** Under a main number they are side by side across the tile. Beside one they are one under the other. Every widget does the same, however many numbers it has.
+- **Space is shared out, and never collects around one part.** What is in a tile is centered in it as one group. The gaps in it follow from the main number, and are measured from the digits and not from the box around them.
+- **Numbers side by side stand on one line,** whatever their sizes. Two stacked beside a larger one fill its height: the top of the first meets its top, and the second stands on its line.
+- **A label touches its value.** In a row it is centered right under it, no further than half the height of the digits. In a stack it is before it on the same line. Either way it is nearer than anything else is.
+- **A unit that says what a number is needs no label.** In a battery, 12.8 V can only be the voltage. A label is for two values that share a unit, such as a solar charger's battery and panel. Then every value there has one, so none looks like it was forgotten.
+
+[Type, spacing and alignment inside a widget](../research/appearance/widget-type-and-spacing.md) has the measurements behind these.
 
 ## Repeated things match
 
@@ -35,11 +58,12 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
 - **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
 - **Things a person could confuse show what tells them apart.** Boats go by their names, and only two that share a name show their addresses. Detail that tells nothing apart is noise.
-- **The same value keeps its size as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular. Where a number does outgrow that, it gets smaller at once, so it is never wider than its place, and stays smaller for half a minute after it is short again, so a value near where it gains a digit holds one size. Numbers sized together are held together. Growing back is eased and never a jump, except for someone who asked for less motion.
+- **The same value keeps its size and its place as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular. Where a number does outgrow that, it gets smaller at once, so it is never wider than its place, and stays smaller for a minute after it is a digit shorter again, so a value near where it gains a digit holds one size. Numbers sized together are held together. Growing back is eased and never a jump, except for someone who asked for less motion.
+- **Motion that follows live data comes to rest between readings.** A bar that eases to a new level arrives before live data is next drawn, and it moves without changing the size of anything, so the page around it is not laid out again for every frame. Motion that never rests keeps the device drawing sixty times a second, which a laptop shows as heat and a boat pays for from its battery.
 - **Things that matter equally are the same size.** Numbers side by side share one size, the largest that fits all of them, so a longer word or unit beside one doesn't make it look less important. Only the thing meant to be seen first is larger.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
 - **A label is plainly nearer what it names than anything else.** Between two columns of labels and values, the gap is wide enough that no label looks like it belongs to the value before it.
-- **Words on one line stand on one line.** A label, its number and its unit share a baseline, whatever their sizes. Where they don't fit on one line, the label and unit go under the number together.
+- **Words on one line stand on one line.** A number and its unit share a baseline, whatever their sizes, and so do a label and a value in a row.
 - **Space is as even as the things it separates.** Things side by side have the same gap between every two of them. Nothing touches the edge of the screen, the menu, or the thing beside it, unless everything does: with no space at all, corners are square and a thin line is what separates. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot. What is in a box is as far from its bottom as from its top, so an optional part that isn't there, such as a line under a title, takes its gap with it.
 
 ## Words
@@ -90,6 +114,7 @@ Check every button, menu item, field and page name against these.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
 - **Never ignore what Signal K has stored for a value.** Its unit, decimals, range, name and limits are someone's choice, so every screen follows them. Our own defaults fill only what nobody has set. The one thing that wins over stored metadata is a setting someone made on one widget, for that widget. The one exception is an emergency, which sounds even where its sound is disabled, as the [notifications spec](../specs/notifications.md#where-each-priority-starts) says.
 - **A part of a value has the unit people prefer for its kind.** The drift of a current is a speed, so it is in knots for someone who sees speeds in knots. Signal K gives a part only the unit it is stored in, and that is shown where nothing says another.
+- **A form saves only what someone chose.** A menu with nothing stored and no default shows "Not set", and saving sends nothing for it. Its first choice is not an answer. A plugin's settings are the exception: they fill in as the stock admin UI fills them, so a plugin gets the same settings from either.
 - **A choice someone can also answer in their own words is one field.** It opens the same list, and typing in it writes over the choice. A "Custom" option that adds a second field is one answer in two places.
 - **Say only what someone can act on.** A field isn't marked as required. One that is left empty says what to enter, under the field, when someone leaves it or saves the form, and a screen reader is told that it's required from the start.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
@@ -168,6 +193,7 @@ Check every button, menu item, field and page name against these.
 
 - **Text is readable over whatever is behind it.** A surface that opens over other content, such as a menu over a form or a form over a photo, is opaque enough that nothing behind shows through its words.
 - **A photo behind words to read is blurred and darkened.** It is sharp only behind a dashboard, where it is part of what is shown. Small text can be read over the brightest photo there is.
+- **Glass only where something passes behind it.** A blur is worked out again for every frame in which something under it changes, and is slow on a device without a graphics chip. What has only a blurred photo behind it has no glass of its own, and a photo fades in with its blur inside the fade.
 - **Every part can be seen in every look.** A thing is checked in the light, dark and night looks, and over the background photo in each, before it ships. Over the photo the page's own color is clear, so nothing is drawn in that color alone, such as the thumb of a switch.
 - **A control answers a touch at once.** It moves when it is touched and shows that it is still waiting by being fainter, with no outline or mark of its own for that. If the change doesn't happen it goes back and says why.
 - **What is on is Signal K's blue, with a light thumb,** in every look that has a light color, as a phone's own switch is.

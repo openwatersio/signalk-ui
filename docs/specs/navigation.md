@@ -1,10 +1,10 @@
 # The main menu
 
-**Status: built on the web. The phone apps have Settings, Notifications and [the bar over an open app](#an-open-app).** Their menu today is Home, Data, Notifications and Settings, without the dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web. The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
-Drawings of every part, on each kind of screen, are in the [navigation proposal](../proposals/navigation.md). What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
+What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
 
 ## What is in it
 
@@ -28,8 +28,7 @@ A side menu or a rail with more places than the screen has height for scrolls, a
 | --- | --- |
 | **Phone, web and Android** | A bar along the bottom |
 | **iPhone** | The system's tab bar |
-| **Tablet, web** | Down the left, as icons with small names on an upright tablet |
-| **Laptop, web** | Down the left, with icons and names |
+| **Tablet and laptop, web** | Down the left, as [icons with small names](#the-side-menu) |
 | **iPad** | The system's bar, as a sidebar or across the top. Its own button changes between them |
 | **Android tablet** | A rail at the side |
 
@@ -48,19 +47,15 @@ From three dashboards up, Data is in More. The dashboards a [template](home.md#t
 
 On the web, More opens a menu above the bar. On an iPhone it is the system's own page. On Android it is a sheet, which is ours to build.
 
-### Folding the side menu
+### The side menu
 
-On the web, the side menu folds to icons with small names, the form it has beside an open app. A screen under 1024 px wide, such as most upright tablets, always has that form.
-
-- **A button at the head of the menu** folds and opens it. It is beside the logo, and in its place while the menu is folded. It is there on a touch screen too, since nothing shows that a swipe is possible, and one can fail on a wet screen. A screen reader hears "Main menu", and whether it is expanded.
-- **A finger on the menu** folds it by going left and opens it by going right. It counts once it has gone 40 px, mostly sideways. Going up or down scrolls a long menu.
-- **At the screen's edge** a swipe is the browser's or the device's own, which goes back. One that starts within 24 px of it does nothing here.
-- **While dashboards are arranged,** a finger on one drags it. The rest of the menu still folds.
-- **The screen remembers one choice,** whatever page is open and whoever uses it, so it is kept on the device. Opening an app doesn't change it. Beside an open app and on those narrower screens there is no button, and a swipe does nothing.
+On the web, the side menu is icons with small names on every screen wider than a phone, and beside an open app. A tablet has it on the left and not across the top, where a bar has room for about six places and the other dashboards would be out of sight. It has one width, so a dashboard has the same room whatever is open. A long name is cut short, and hovering shows all of it.
 
 ## Editing the dashboards
 
-"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows, and there is no screen that lists them. It is the same on every size of screen.
+"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows. It is the same on every size of screen.
+
+There is no screen that lists the dashboards. A list would change them away from where they are, and be one more screen to learn. A dashboard's place in the menu doesn't open its name, icon and removal either: on a phone with a full bar, only the dashboard that is showing could be changed that way, and an iPhone's own bar can't do it.
 
 | To | While editing |
 | --- | --- |
@@ -80,9 +75,11 @@ On the web, the side menu folds to icons with small names, the form it has besid
 
 ## Notifications
 
-Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon where the menu is a phone's bar or icons, and at the end of its row in the full side menu.
+Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
 
-That is its one place on every page. A message over the page can lead there too. On a phone its tab [always shows](#five-places-on-a-phone), except under [an open app](#an-open-app), whose "…" menu has Notifications with its number. An alarm shows over the app by itself.
+That is its one place on every page, and no bell is beside a page's buttons. The menu is where someone looks for the main parts of the app, and a place in it stays put when the page changes, while a page's buttons differ from page to page. On a phone this costs the bar one dashboard.
+
+A message over the page can lead there too. On a phone its tab [always shows](#five-places-on-a-phone), except under [an open app](#an-open-app), whose "…" menu has Notifications with its number. An alarm shows over the app by itself.
 
 ## An open app
 
@@ -96,7 +93,7 @@ Back leads to the page before the app, whatever was done inside it, or to Home w
 
 The rest of the screen is the app's:
 
-- **On a wide screen of the web,** the menu stays beside it, folded to icons.
+- **On a wide screen of the web,** the menu stays beside it.
 - **On a phone, upright or on its side,** nothing is under it or beside it, on the web and in both phone apps. A chart needs the height more than someone looking at it needs the tabs, which would take 11% of it on an iPhone. The phone apps do the same on a tablet.
 - **The other places are in "…",** two touches away: Data, Plugins for admins on the web, Notifications and Settings. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
 - **Coming back** to the place the app was opened from finds the app still open on iOS and Android. On Android it loads again.
@@ -108,7 +105,7 @@ The rest of the screen is the app's:
 
 ## Settings
 
-Settings is in the menu for everyone. Its first row is the boat, and the rest belongs to this person and this device. There is no Account.
+Settings is in the menu for everyone. Its first row is the boat, and the rest belongs to this person and this device. There is no Account, and the person has no place of their own in the menu: who is signed in is on [the boat's page](#the-boats-page).
 
 | Row | Leads to | Where |
 | --- | --- | --- |
@@ -148,5 +145,26 @@ No address stops working.
 | Any other page under `/settings/` | The page of that setting, for admins. Its Back leads to the boat's page |
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/` | The first dashboard |
-| `/?page=` and a dashboard's id | That dashboard, so a link to it can be saved or shared. It keeps working when the dashboard is renamed or moved, and opens the first one when it is gone. The address says `page` because released versions do |
+| `/dashboard/` and a dashboard's name | That dashboard, so a link to it can be saved or shared. The first has one too, which stays its own wherever it is moved. See [Dashboards](#dashboards) |
+| `/dashboard/` and a dashboard's id | That dashboard, unless another goes by that name. The address becomes the one by name |
+| `/?page=` and a dashboard's id | The same, since that address was in releases. No name counts there |
+| `/dashboard/` or `/?page=` and anything else | The first dashboard |
 | `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |
+
+### Dashboards
+
+A dashboard's address is what the menu calls it, in lower case, with a hyphen for whatever isn't a letter or a number.
+
+| Name | Address |
+| --- | --- |
+| Sailing | `/dashboard/sailing` |
+| Météo & Vagues | `/dashboard/meteo-vagues`. Latin letters lose their accents |
+| Skipper's view | `/dashboard/skippers-view`. An apostrophe leaves no hyphen |
+| セーリング | `/dashboard/セーリング`. Other scripts keep their letters |
+| ⛵ | `/dashboard/` and its id, as no letter or number is left |
+| None | `/dashboard/home` for the first, and the id for any other, since what the menu calls it goes by its place |
+| Sailing, twice | `/dashboard/sailing-4226de74`: each has its id added. A number would lead to the other one once they are moved. `/dashboard/sailing` opens the first of them |
+
+- **Renaming a dashboard changes its address,** at the latest when the editing is done, and not while someone types. An address by the former name opens the first dashboard, as any unknown one does, unless it is also an id. Back still leads to the dashboard, because the browser's history keeps its id.
+- **`/?page=` and an id always opens the same dashboard,** whatever any of them is called. It suits a display that starts at a fixed address.
+- **When an address changes by itself, Back goes past the old one.** Whatever else is in the address stays, such as `?sky=storm`.

@@ -17,18 +17,21 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
-  byFamiliarity,
   categoryName,
   DECIMALS,
-  DEFAULT_PRESET,
+  changedPreset,
+  copiedPreset,
   exportPreset,
+  hasDecimals,
   isNameTaken,
   presetId,
+  shownCategories,
   unitChoices,
   unitQueries,
   useDeletePreset,
   useSavePreset,
   useUnitChoice,
+  whatDeletingDoes,
   type PresetList,
   type Preset
 } from '@/data/unitPresets'
@@ -132,22 +135,10 @@ export function PresetPage() {
         }
         onClose={() => setIsDeleting(false)}
       >
-        {boat === id
-          ? `It’s the default, so ${nameOf(DEFAULT_PRESET, list)} becomes the default. Anyone who chose it goes back to the default too.`
-          : 'Anyone who chose it goes back to the default.'}
+        {whatDeletingDoes(id, boat, list)}
       </Confirm>
     </Page>
   )
-}
-
-const nameOf = (id: string, list?: { builtIn?: { name: string; displayName?: string }[] }) =>
-  list?.builtIn?.find((p) => p.name === id)?.displayName ?? id
-
-/** The categories worth showing: the ones with more than one unit to choose from. */
-function shownCategories(preset: Preset, definitions?: Record<string, UnitDefinition>) {
-  return Object.entries(preset.categories ?? {})
-    .filter(([, p]) => p.baseUnit && (!definitions || unitChoices(p.baseUnit, definitions).length > 1))
-    .sort(([a], [b]) => byFamiliarity(a, b))
 }
 
 const unitLabel = (p: UnitPreference, definitions?: Record<string, UnitDefinition>) =>
@@ -229,7 +220,7 @@ export function Editor({
         const submitted = { name: name.trim(), categories }
         const before = preset
         save.mutate(
-          { id, preset: { ...preset, version: preset.version ?? '1.0.0', name: submitted.name, categories } },
+          { id, preset: changedPreset(preset, submitted.name, categories) },
           {
             onSuccess: (warning) => {
               // Another save may have landed after this one, and then the form shows that. A refetch that failed
@@ -305,16 +296,7 @@ function CopyEditor({
       all.map((p) => p.name)
     )
     save.mutate(
-      {
-        id,
-        preset: {
-          ...preset,
-          version: preset.version ?? '1.0.0',
-          name: newName,
-          categories,
-          description: `Started from ${title}.`
-        }
-      },
+      { id, preset: copiedPreset(preset, title, newName, categories) },
       {
         onSuccess: (warning) => {
           sayUnfinished(`Saved ${newName}`, warning)
@@ -444,8 +426,6 @@ function UnitRow({
   onChange: (next: Partial<UnitPreference>) => void
 }) {
   const label = categoryName(category)
-  // A format other than decimal places, such as a time layout, stays as it is.
-  const hasDecimals = !preference.displayFormat || DECIMALS.includes(preference.displayFormat)
   return (
     <div className="relative flex flex-col gap-2 px-4 py-3 not-last:after:absolute not-last:after:right-0 not-last:after:bottom-0 not-last:after:left-4 not-last:after:h-px not-last:after:bg-border @xl:flex-row @xl:items-center">
       <span className="min-w-0 flex-1 text-base leading-snug font-medium">{label}</span>
@@ -458,7 +438,7 @@ function UnitRow({
           options={unitChoices(preference.baseUnit!, definitions, preference.targetUnit)}
           onChange={(targetUnit) => onChange({ targetUnit })}
         />
-        {hasDecimals && (
+        {hasDecimals(preference) && (
           <Choice
             label={`${label} decimal places`}
             className="w-32 flex-none"

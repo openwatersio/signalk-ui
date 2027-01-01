@@ -43,12 +43,19 @@ it('tests an app when a text file that its tests or its build read changes', () 
   expect(affects('android/contract/starter-set.md')).toEqual(['android'])
 })
 
+it('skips both apps for the cases that reach them as a copy', () => {
+  expect(affects('test/contract/home.json', 'src/home/layout.ts')).toEqual([])
+})
+
 it('tests an app when what runs its tests changes', () => {
   for (const file of ['scripts/server.mjs', 'scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml'])
     expect(affects(file), file).toEqual(['ios'])
   for (const file of ['.github/workflows/native.yml', 'scripts/affects-native.sh', 'mise.toml'])
     expect(affects(file), file).toEqual(['ios', 'android'])
   expect(affects('scripts/test-logs/gradle.mjs')).toEqual(['android'])
+  for (const file of ['scripts/test-logs/xcode.mjs', 'scripts/start-simulator.sh', 'scripts/secure-proxy.mjs'])
+    expect(affects(file), file).toEqual(['ios'])
+  expect(affects('scripts/test-logs/log.mjs')).toEqual(['ios', 'android'])
 })
 
 it('is not fooled by a similar name, or by an empty list', () => {

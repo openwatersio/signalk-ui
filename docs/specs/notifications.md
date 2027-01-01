@@ -2,7 +2,7 @@
 
 **Status: the page, the first version of the banner and the sound are built, and the rest is a proposal.** What works today is in [features/notifications.md](../features/notifications.md).
 
-The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
+The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [Notifications](../research/alarms-and-connection/notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
 
 ## Why
 
@@ -143,6 +143,7 @@ Three answers, all for everyone.
 - **With a mouse, Clear is an x on the row.** It is named "Clear", and looks like Silence and Acknowledge. On the value's page the notification has the x on every device.
 - **On a touch screen a row is swiped away.** A finger going left moves it aside. A short swipe leaves a Clear button in view, and one past half the row clears it when the finger lifts. Going back before that, or touching anything else, puts it back. A swipe that starts within 24 px of the screen's edge is the browser's or the device's own. Only a row that can be cleared moves. The x is out of sight there and comes into view when a keyboard reaches it, and a screen reader finds it as on any device. A laptop with a touch screen has both.
 - **Clear all is in the list's More menu,** which is there only while something can be cleared. It clears every one that was acknowledged and that Signal K allows, and leaves the rest. Signal K has no call for that, so each is checked and cleared by itself. When some are refused the others still go, and one message says how many couldn't be cleared. One that has already ended isn't counted.
+- **In the phone apps a swipe shows Clear,** and a long swipe clears the notification. Before it clears, each app asks Signal K as the web UI does, and also checks that what it last heard is still acknowledged. Clear all is in a More menu at the top of Notifications, and an alarm's page has Clear where Acknowledge was, which takes no press in the second after it appears. A refusal shows on the row, or under the list for Clear all.
 - **An emergency starts with only Acknowledge,** because Signal K refuses to silence one.
 - **An alert starts with only Acknowledge,** because it chimes once. So does a notification that makes no sound, or is already silenced.
 - **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can disable all sound for their own device in Settings.
@@ -258,7 +259,7 @@ Notifications is a page of its own. It has a place in the main menu, which a pho
 | **Access requests** | People and devices requesting access, answered in place | Admins |
 | **Signal K's own** | Updates, failing plugins, and a history plugin that isn't keeping history | Admins |
 
-The kinds have no headings, because each row says what it is. One about the boat has the icon and name of its priority. An access request has a person or a device, what it wants, and Approve and Deny. Signal K's own have the icon their toast has: an arrow for an update, a puzzle piece for a plugin with a problem, and a clock for history. The phone apps still group them under headings.
+The kinds have no headings, because each row says what it is. One about the boat has the icon and name of its priority. An access request has a person or a device, what it wants, and Approve and Deny. Signal K's own have the icon their toast has: an arrow for an update, a puzzle piece for a plugin with a problem, and a clock for history. The phone apps have the same kinds in the same order, without headings. In the phone apps, a request opens a page with its answers, a restart that is waiting is the first of Signal K's own, and the device's own request for access comes after the list.
 
 An access request is Shown until someone answers it, and Signal K's own are Shown once when they arrive. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
@@ -315,7 +316,7 @@ A plugin can attach to notifications of a kind:
 - **Actions.** Freeboard-SK's Next point and Stop on arrival, End MOB, Locate.
 - **A place to open.** "Show on chart" on an anchor alarm opens Freeboard-SK there, and a marker on the chart can open the notification.
 
-How a plugin declares these is open. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
+How a plugin declares these is open. The [UI host proposal](../proposals/ui-host.md#notifications) proposes a way for actions, and has none yet for opening another app at a place. The answer should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
 
 ### What it has to match
 
@@ -386,7 +387,6 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **Clear can meet a notification that has just got worse.** Signal K clears one that nobody has acknowledged, so the UI asks for its state right before, and clears it only if it is still the one that was acknowledged. A change in the moment between the two is still cleared.
 - **A row can still move under a finger** when another device answers or a notification arrives or ends, and a press meant for something else can then clear it. The x waits only after it appears and after an answer on its own device.
 - **Two notifications raised through the API at one path show as one,** the later, because Signal K keeps one value for a path and source. Clearing it takes the row away while the other is still active in the server. So does the end of the earlier one, though the later still waits for someone.
-- **The phone apps have no Clear yet.** One that was acknowledged stays listed there until it ends or someone clears it in the web UI.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.

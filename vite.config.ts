@@ -84,7 +84,14 @@ export default defineConfig(({ command, mode }) => {
               // A server on HTTPS marks its login cookie Secure, which the browser drops on http://localhost.
               if (cookies) res.headers['set-cookie'] = cookies.map((c) => ownCookie(c.replace(/;\s*secure/i, '')))
             })
-            proxy.on('proxyReq', (req) => serverCookies(req))
+            proxy.on('proxyReq', (req, from) => {
+              serverCookies(req)
+              // A server without security refuses a change from a page at another address, and the pages here are at
+              // the preview's. Only their requests go on as the server's own, so one from another site is still refused.
+              const { origin, host } = from.headers
+              if (origin && host && new Set([`http://${host}`, `https://${host}`]).has(origin))
+                req.setHeader('origin', new URL(server).origin)
+            })
             proxy.on('proxyReqWs', (req) => serverCookies(req))
           }
         }

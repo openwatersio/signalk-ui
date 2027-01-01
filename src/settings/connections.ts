@@ -1,5 +1,5 @@
 import type { RJSFSchema } from '@rjsf/utils'
-import type { Connection } from '@/server/types'
+import type { Connection, Status } from '@/server/types'
 import { isWebSocket } from './remoteAccess'
 import { explain } from './schema'
 
@@ -167,6 +167,15 @@ export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
   return [type?.title ?? c.type, kind?.title].filter(Boolean).join(' · ')
 }
 
+/** How a connection is doing, from what the server last said about it and how many updates a second it sends. */
+export function healthOf(c: Connection, statuses: Status[] | undefined, rate: number | undefined) {
+  const status = statuses?.find((s) => s.statusType === 'provider' && s.id === c.id)
+  if (c.enabled === false) return { text: 'Disabled', isProblem: false }
+  if (status?.type === 'error') return { text: status.message, isProblem: true }
+  const flow = rate === undefined ? undefined : rate ? `${Math.round(rate)} updates a second` : 'No data coming in'
+  return { text: [flow, status?.message].filter(Boolean).join(' · ') || typeTitle(c), isProblem: rate === 0 }
+}
+
 /** What another gateway can send, by the names canboat gives them. */
 const FORMATS = [
   { const: 'candump3', title: 'candump3' },
@@ -298,7 +307,8 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
         description: 'Records what it receives, in Settings › Data logs.',
         default: false
       },
-      type: { type: 'string', title: 'Type', oneOf: types }
+      // A new connection starts as the first type, and each type as its first method, which the menus show.
+      type: { type: 'string', title: 'Type', default: types[0]!.const, oneOf: types }
     },
     dependencies: {
       type: {
@@ -309,6 +319,7 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
               kind: {
                 type: 'string',
                 title: 'Connection method',
+                default: Object.keys(t.kinds)[0],
                 oneOf: Object.entries(t.kinds).map(([k, kind]) => ({ const: k, title: kind.title }))
               }
             },

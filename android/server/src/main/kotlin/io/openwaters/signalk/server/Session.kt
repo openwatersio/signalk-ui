@@ -124,7 +124,11 @@ data class SessionState(
     /** What someone here can say to it. The server refuses an answer from anyone who may only look. */
     fun answersTo(notification: BoatNotification): List<Answer> = if (access?.canWrite != true || notification.id == null) emptyList() else listOfNotNull(
         Answer.ACKNOWLEDGE.takeIf { notification.canAcknowledge }, Answer.SILENCE.takeIf { notification.canSilence },
+        Answer.CLEAR.takeIf { notification.canClear },
     )
+
+    /** Those someone here can clear: acknowledged, and Signal K allows it. */
+    val clearable get() = notifications.ordered.filter { Answer.CLEAR in answersTo(it) }
 
     /**
      * Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing out
@@ -148,6 +152,8 @@ enum class Answer {
     ACKNOWLEDGE,
     /** Its sound stops on every device, and it goes on asking for someone. */
     SILENCE,
+    /** It ends for every device. Only for one that was acknowledged, where Signal K allows it. */
+    CLEAR,
 }
 
 /** How a sign-in ended. */
@@ -210,6 +216,8 @@ data class HomeState(
     val serverVersion: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** Whether what the boat arranged for everyone has never been read, so [home] may lack dashboards that are there. */
+    val isPartial: Boolean = false,
 ) {
     val installed get() = home?.installed.orEmpty()
 }
@@ -223,7 +231,7 @@ data class HomeState(
 class Session(
     saved: SavedServer,
     private val clients: Clients,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     private val onSave: () -> Unit,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -246,8 +254,15 @@ class Session(
     /** Follows what Signal K itself needs while anyone collects it, for an admin. What it last said stays after that. */
     val housekeeping: StateFlow<HousekeepingState> = _housekeeping.asStateFlow()
 
+    internal val connectionsNow = MutableStateFlow(ConnectionsState())
+    /** How instruments reach Signal K, for an admin. Read once something shows it. */
+    val connections: StateFlow<ConnectionsState> = connectionsNow.asStateFlow()
+    /** Count the times each was asked for, since only the last answer is current. */
+    internal var connectionReads = 0
+    internal var sourceNameReads = 0
+
     /** Everything below is only touched here, one step at a time. */
-    private val line = dispatcher.limitedParallelism(1)
+    internal val line = dispatcher.limitedParallelism(1)
     private var running: Job? = null
     @Volatile private var isWanted = false
     private var stream: Stream? = null
@@ -403,8 +418,15 @@ class Session(
                 launch { askForConditions(http, stream) }
                 launch { loadHome(http, login) }
                 launch { readName(http) }
-                launch { readUnits(http) }
-                if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else _housekeeping.value = HousekeepingState()
+                launch {
+                    readUnits(http)
+                    // A page that asked while the boat was away, or as it went, got nothing.
+                    if (wantsUnitSamples) readUnitSamples(http)
+                }
+                if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else {
+                    _housekeeping.value = HousekeepingState()
+                    connectionsNow.value = ConnectionsState()
+                }
                 launch {
                     while (true) {
                         readRequestsNow(http)
@@ -535,6 +557,8 @@ class Session(
     /** Counts the times the choice was asked for or changed, since only the last answer is current. */
     private var unitReads = 0
     private var sampleReads = 0
+    /** Whether a page has shown them, so they are read again each time the boat is back. */
+    private var wantsUnitSamples = false
     private var readingUnits: Job? = null
 
     /** Without every answer the last one stays, since a guess could name the wrong units. */
@@ -576,6 +600,7 @@ class Session(
 
     /** Reads what each preset's units look like. */
     suspend fun loadUnitSamples() = withContext(line) {
+        wantsUnitSamples = true
         val url = state.value.url ?: return@withContext
         listening?.launch { readUnitSamples(http(url)) }?.join()
     }
@@ -670,7 +695,43 @@ class Session(
     suspend fun answer(notification: BoatNotification, answer: Answer) {
         val id = notification.id ?: return
         // It goes on when whoever answered has left the page.
-        scope.async(line) { reachable().ask("/signalk/v2/api/notifications/${part(id)}/${answer.name.lowercase()}", method = "POST") }.await()
+        val path = "/signalk/v2/api/notifications/${part(id)}"
+        scope.async(line) {
+            val http = reachable()
+            if (answer != Answer.CLEAR) return@async http.ask("$path/${answer.name.lowercase()}", method = "POST").let {}
+            // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
+            // worse, and that someone acknowledged that too, which has a time of its own.
+            val now = try {
+                http.ask(path)["value"]
+            } catch (error: ServerError) {
+                if (error.status == 404) return@async
+                throw error
+            }
+            // It has ended, which is what was asked for.
+            if (now["state"].string == "normal") return@async
+            val status = now["status"]
+            // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
+            // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
+            val heardNow = heard.ordered.find { it.id == id }
+            val isSame = status["acknowledged"].bool == true && status["acknowledgedAt"].string == notification.acknowledgedAt &&
+                heardNow?.canClear == true && heardNow.acknowledgedAt == notification.acknowledgedAt
+            if (!isSame) throw ServerError(400, "It has changed since it was acknowledged")
+            http.ask(path, method = "DELETE")
+        }.await()
+    }
+
+    /** Clears each of them, and tells why for each it couldn't. The server has no way to ask for all at once. */
+    suspend fun clear(all: List<BoatNotification>): List<IOException> = coroutineScope {
+        all.map { one ->
+            async {
+                try {
+                    answer(one, Answer.CLEAR)
+                    null
+                } catch (error: IOException) {
+                    error
+                }
+            }
+        }.awaitAll().filterNotNull()
     }
 
     suspend fun answer(request: AccessRequest, approves: Boolean, permission: Permission, expiration: Expiration) {
@@ -732,9 +793,9 @@ class Session(
 
     private fun hasEnded() = ServerError(404, "It has ended, or was answered somewhere else.")
 
-    private fun isStill(before: Int, http: Http) = era == before && state.value.url == http.url
+    internal fun isStill(before: Int, http: Http) = era == before && state.value.url == http.url
 
-    private fun checkStill(before: Int, http: Http) {
+    internal fun checkStill(before: Int, http: Http) {
         if (!isStill(before, http)) throw IOException("The connection has changed.")
     }
 
@@ -743,7 +804,20 @@ class Session(
         scope.launch(line) { state.value.url?.let { readRequestsNow(http(it)) } }
     }
 
-    private fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
+    internal fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
+
+    /**
+     * Asks the boat one thing after another at the address in use, for what only a page keeps. It gives up when the address changes
+     * on the way, and goes on when whoever asked has left the page.
+     */
+    internal suspend fun <T> ask(what: suspend (ask: Ask) -> T): T = scope.async(line) {
+        val http = reachable()
+        val before = era
+        what { path, body, method ->
+            checkStill(before, http)
+            http.ask(path, body, method)
+        }
+    }.await()
 
     /** The server announces an answer a moment before it takes the request off its list. */
     private fun readRequestsSoon() {
@@ -774,7 +848,7 @@ class Session(
         }
     }
 
-    private fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+    internal fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     private suspend fun readName(http: Http) {
         val name = try {
@@ -892,12 +966,15 @@ class Session(
                 // The server keeps none with security off, and only someone who may write has one of their own.
                 val isSecure = login["authenticationRequired"].bool == true
                 val boat = async {
-                    // Without it, there is still every app to open.
-                    try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { null }
+                    // Without it the last one read keeps showing, and before any there is still every app to open.
+                    try { Result.success(if (isSecure) arrangement(http, "global") else null) } catch (error: IOException) { Result.failure(error) }
                 }
                 val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
-                val home = Home.of(BoatApp.from(webapps.await()), own.await(), boat.await())
-                _home.update { it.copy(home = home, isLoading = false, error = null) }
+                val read = boat.await()
+                val kept = boatHome
+                val home = Home.of(BoatApp.from(webapps.await()), own.await(), if (read.isSuccess) read.getOrNull() else kept?.value)
+                if (read.isSuccess) boatHome = Kept(read.getOrNull())
+                _home.update { it.copy(home = home, isLoading = false, error = null, isPartial = read.isFailure && kept == null) }
             }
         } catch (error: IOException) {
             _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
@@ -918,6 +995,11 @@ class Session(
         }
         _home.update { it.copy(hasWebUI = hasWebUI, serverVersion = version) }
     }
+
+    /** What the boat arranged for everyone when it was last read, which can be nothing. */
+    private class Kept(val value: JsonElement?)
+
+    private var boatHome: Kept? = null
 
     private suspend fun arrangement(http: Http, whose: String) = http.ask("/signalk/v1/applicationData/$whose/signalk-ui/1.0.0")["home"]
 
@@ -948,6 +1030,9 @@ class Session(
                     hearHousekeeping(http)
                 } catch (_: IOException) {
                     // It is tried again soon, and the boat's own connection says whether Signal K is there.
+                } finally {
+                    // Nobody says how many there are now.
+                    connectionsNow.update { it.copy(rates = emptyMap()) }
                 }
                 delay(RETRY_MS.milliseconds)
             }
@@ -987,6 +1072,7 @@ class Session(
             }
             for (message in stream.messages) {
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
+                else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
                     keepHouse { it.hear(message) }
@@ -1233,7 +1319,8 @@ class Session(
     }
 
     /** Counts the times that who is let in here changed. An answer to a request made before the last one is too late. */
-    @Volatile private var era = 0
+    @Volatile internal var era = 0
+        private set
 
     private fun signedIn(token: String, user: String, url: String) {
         era++
@@ -1259,9 +1346,13 @@ class Session(
         sampleReads++
         _units.value = UnitsState()
         _home.value = HomeState()
+        boatHome = null
         waitingForReturn?.cancel()
         dismissalReads++
         _housekeeping.value = HousekeepingState()
+        connectionReads++
+        sourceNameReads++
+        connectionsNow.value = ConnectionsState()
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
     }
 

@@ -57,6 +57,15 @@ These would help other clients the most:
 - **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
 - **Status:** not reported upstream.
 
+## Source priorities can only be saved whole
+
+- **Where:** `src/serverroutes.ts`, `PUT /skServer/priorities`. It replaces every group, every value's own order and the defaults with what it is sent, and doesn't check what the sender last read.
+- **What happens:** changing one group's order or the delay means sending all of it. A client that sends an older copy undoes whatever another admin saved since, such as a value's own order set in the standard admin UI. `GET /skServer/reconciledGroups` also lists a saved group with the sources that turned up since it was saved, so a client that sends back what it shows puts those in the saved order.
+- **Evidence:** read in the 2.38.2 server's `dist/serverroutes.js` and `dist/deltacache.js`.
+- **In this UI:** the native apps read the priorities again right before they save, change only the groups someone edited, and send every other saved group back as it was saved. A change that lands between that read and the save is still lost, and so is someone else's change to a group that was also edited here, whenever it was made.
+- **What would need to change:** a save that is refused when the priorities have changed since they were read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
@@ -76,6 +85,35 @@ These would help other clients the most:
 - **What happens:** the only unsubscribe it accepts ends every subscription, and any other closes the connection.
 - **In this UI:** a vessel's updates go on until no page is reading any data.
 - **Status:** fixed by [#3288](https://github.com/SignalK/signalk-server/pull/3288), which isn't released yet.
+
+## A subscription that sends fewer updates can leave out the last reading
+
+- **Where:** `src/subscriptionmanager.ts`, `handleSubscribeRow()`.
+- **What happens:**
+  - **With `minPeriod`:** the row goes through `debounceImmediate`, which passes the first reading and drops what follows within the period. When a value changes several times and then holds, the subscriber keeps one of the earlier readings until the value changes again. A switch turned on and off within the period can stay shown as on.
+  - **With `policy: 'fixed'` and a `period`:** the row keeps the newest of what came in the period for each context, source and path, and a change to a path's metadata counts as one of those. A reading followed within the period by metadata for the same path from the same source is dropped, and so is metadata followed by a reading.
+- **Evidence:** tried on 2.38.2. Readings 1, 2 and 3 sent 100 ms apart under `minPeriod: 500` arrived as 1 alone, and nothing more in the next three seconds. Under `policy: 'fixed', period: 500` they arrived as 3, half a second later, but a reading of 11 followed at once by metadata from the same connection arrived as the metadata alone. Under `policy: 'instant'` both arrived.
+- **In this UI:** every subscription is `instant`. Home asks only for the paths of the dashboard in view, which is where its saving comes from.
+- **What would need to change:** with `minPeriod`, the newest reading held back would be sent when the period ends. With a fixed period, metadata and readings would be kept apart.
+- **Status:** not reported upstream.
+
+## A path asked for twice is sent twice
+
+- **Where:** `src/subscriptionmanager.ts`. Each subscribe message adds listeners, and nothing looks for one the connection already has.
+- **What happens:** a second subscribe for a path the connection already follows doubles every delta for it. Together with [one subscription can't be ended alone](#one-subscription-cant-be-ended-alone), a client that changes what it follows has to remember each path it asked for, or end everything and start over.
+- **Evidence:** tried on 2.38.2. One path at `period: 500` came 4 times a second from its two sources, and 8 times after the same row was sent again.
+- **In this UI:** the connection keeps the paths it has asked for and asks only for new ones. Paths Home no longer shows keep coming until Home is left or a sheet that lists every value is opened.
+- **What would need to change:** a row equal to one the connection has would replace it.
+- **Status:** not reported upstream.
+
+## New paths are announced by their metadata alone
+
+- **Where:** `src/subscriptionmanager.ts`, the `announceNewPaths` part of `subscribe()`. It takes the first thing sent for a new path, which is its metadata when a plugin sends that before the first reading.
+- **What happens:** a subscriber that asked to hear of new paths gets the metadata of such a path and never a reading, so it can't tell that the path now has a value.
+- **Evidence:** tried on 2.38.2. Metadata for a new path, then a reading of 12.5 a third of a second later, arrived as the metadata alone.
+- **In this UI:** `announceNewPaths` isn't used. While a page keeps only some paths current, the boat's whole tree is read again every half minute, which is how a value the boat starts to report is found.
+- **What would need to change:** the announcement would be the first reading.
+- **Status:** not reported upstream.
 
 ## Many unit symbols are the unit's name
 
@@ -325,6 +363,24 @@ These would help other clients the most:
 - **Evidence:** reproduced on 2.38.2 with a `description` of 7. `GET /skServer/security/devices` gives back the number.
 - **In this UI:** a description that isn't text is left out, and the device goes by its ID, in Devices and in Notifications.
 - **What would need to change:** refuse a request whose `description` isn't text.
+- **Status:** not reported upstream.
+
+## A device's name can't be taken away
+
+- **Where:** `src/tokensecurity.ts`, `updateDevice`. It changes the `description` only when the new one isn't empty.
+- **What happens:** an admin who empties a device's name and saves gets "Device updated", and the device keeps its name.
+- **Evidence:** 2.38.2's own code, and the same lines on its main branch.
+- **In this UI:** saving an empty name changes nothing, on the web and in the native apps. A device can be given another name, and never none.
+- **What would need to change:** take an empty `description` as no description.
+- **Status:** not reported upstream.
+
+## A removed device keeps the stream it has open
+
+- **Where:** `src/tokensecurity.ts`, `deleteDevice` and `verifyWS`. Removing a device takes it off the list and closes nothing. An open stream is checked again only once more than 60 seconds have passed since its last check.
+- **What happens:** a device that is removed while it is connected keeps receiving the boat's data for up to a minute.
+- **Evidence:** 2.38.2's own code.
+- **In this UI:** the question before removing a device says "It loses access right away", on the web and in the native apps. That is true of every new request and connection, and not of a stream that is already open.
+- **What would need to change:** close a device's streams when it is removed.
 - **Status:** not reported upstream.
 
 ## Application data doesn't exist with security disabled
@@ -694,6 +750,22 @@ These would help other clients the most:
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
+## A notification that ended unanswered can't be found afterwards
+
+- **Where:** in 2.38.2, `src/api/notifications/alarm.ts:112-134`, `syncFromNotificationUpdate()`, and `:266-275`, `clear()`; `src/api/notifications/notificationManager.ts:297-315`, `clean()`; `src/zones.ts:150-185`, `getNotificationDelta()`; and `src/deltacache.ts:281`, which keeps the last value of each path and source.
+- **What happens:** an alarm that ends before anyone acknowledges it leaves nothing that says so. A device that was asleep while the anchor dragged for ten minutes can't learn of it from Signal K.
+  - **Kept in memory:** the path at `state: normal`, with the time it ended, its ID and its `status`. A new subscriber gets it. `status.acknowledged` stays true for one that was acknowledged.
+  - **Lost:** its level and when it was raised. Its words go too unless whatever ends it sends them again: a limit's become "Value is within normal range". One raised through the API keeps its words.
+  - **In the API:** `GET /signalk/v2/api/notifications` lists it until `clean()` removes it, one to two minutes after it ended.
+  - **On disk:** nothing by default, and a restart forgets all of it.
+- **It looks like one that never was.** A value with limits sends the same `state: normal`, not acknowledged, the first time it is read, though it was never past them. So a client that lists every `normal` nobody acknowledged would list values that were fine all along, without a level or a message.
+- **Evidence:** tried on 2.38.2 with an alarm sent in a delta, one from a limit and one raised through the API. After they ended, a new subscriber got each as `normal`, two minutes later the `GET` was empty, and after a restart both were. A speed first read within its limit after that restart gave the same value, but for its ID and time, as the one whose alarm had ended. In 2.28.0 `clean()` is the same, and ending an alarm there keeps `acknowledged` too, from reading the code.
+- **In this UI:** on the web, a device [lists what it saw end](features/notifications.md) before anyone acknowledged it, for itself alone and until its page is reloaded. One that was asleep or disconnected the whole time lists nothing, and neither do the phone apps. A server plugin could keep a record for every device, since it sees each notification as it is raised.
+- **On a boat today:** the [Alert Center](research/signal-k/signalk-ui-ecosystem.md#alert-center) plugin keeps a history of its own.
+- **What would need to change:** the least is to keep the last level, message and raised time in the value when a notification goes to `normal` without having been acknowledged, and for `clean()` to leave such a one for a day or until someone acknowledges it. Every client could then show the same list, and one acknowledgment would clear it for all. That is in memory, so a restart would still lose it. It hasn't been tried.
+- **Upstream:** the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439), open) has a state for this, `rtn-unacknowledged`, kept until someone acknowledges it and across restarts, and a history. It is for `alerts.*`, and nothing found in it carries `notifications.*` over, which is where limits, NMEA 2000 and today's plugins raise theirs. Its [data model](https://github.com/SignalK/signalk-server/issues/1857) and [plan](https://github.com/SignalK/signalk-server/issues/2993) are open too. [#2856](https://github.com/SignalK/signalk-server/issues/2856) asked for the same of notifications themselves, "retained until acknowledged", and was closed in favor of [#2868](https://github.com/SignalK/signalk-server/issues/2868), under which a notification needs no answer.
+- **Status:** the smaller change isn't reported upstream.
+
 ## A notification raised through the API outlives the app that raised it
 
 - **Where:** `src/api/notifications/notificationManager.ts`, `raise()` and `clean()`.
@@ -701,6 +773,15 @@ These would help other clients the most:
 - **Evidence:** a collision alarm from signalk-binnacle 0.24.3 was still active on a 2.37.0 server a day later, long after the other vessel had passed ([signalk-binnacle#107](https://github.com/NearlCrews/signalk-binnacle/issues/107)). That nothing else ends one is from reading 2.38.2.
 - **In this UI:** one that was acknowledged has Clear when `status.canClear` is true. On 2.38.2 the server sets it for one raised through the API, and answers 400 to a clear of one that came in a delta.
 - **What would need to change:** let whoever raises a notification say how long it lasts without being renewed, and end it after that.
+- **Status:** not reported upstream.
+
+## A notification that got worse can be cleared, and keeps the time it was acknowledged
+
+- **Where:** `src/api/notifications/notificationManager.ts`, `update()` and `clear()`.
+- **What happens:** `DELETE /signalk/v2/api/notifications/{id}` ends a notification at any level, whether or not anyone acknowledged it. When `PUT` raises its state, `update()` sets `status.acknowledged` back to false and leaves `status.acknowledgedAt` as it was. A client that clears what someone acknowledged can't tell from the time alone that the acknowledgement is for an earlier state.
+- **Evidence:** a test on a clean 2.38.2 server: acknowledge one, raise it to an emergency with `PUT`, and `GET` shows `acknowledged: false` with the earlier `acknowledgedAt`. `DELETE` then answers 200.
+- **In this UI:** the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
+- **What would need to change:** refuse to clear one that isn't acknowledged, or take the acknowledgement that the clear is for, and remove `acknowledgedAt` when the acknowledgement is reset.
 - **Status:** not reported upstream.
 
 ## A screen that isn't signed in can't silence an alarm
@@ -718,6 +799,15 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2. The refusal was reproduced on a running 2.38.2 server, and the list was not.
 - **In this UI:** the preset is in the list under Units, and its page says what the server said. Nothing more is built for it, since only a file put there by hand gets such a name.
 - **What would need to change:** the list would leave out what can't be read, or say that it can't.
+- **Status:** not reported upstream.
+
+## The standard admin UI saves headings as settings
+
+- **Where:** the plugin configuration form in `packages/server-admin-ui`, which draws a setting of type `null` with RJSF's own field for it. Plugins use such a setting as a heading or a status row.
+- **What happens:** the field sets itself to `null` when the form opens. Each one does so from the settings as they were, so only one of them lasts. Saving then stores that heading in the plugin's settings, and one more of them each time the form is saved again. A plugin with six headings has six settings it never declared a value for, after six saves.
+- **Evidence:** the schemas of five published plugins, drawn with RJSF 5.24.13 set up as `PluginConfigurationForm.tsx` sets it up, in the [survey of plugin settings](research/plugins-and-settings/plugin-settings-survey.md). Not yet seen on a running server.
+- **What would need to change:** a field for type `null` that draws the title and stores nothing unless the schema requires the setting.
+- **In this UI:** a heading is added only where the schema requires it. One that is already stored is kept.
 - **Status:** not reported upstream.
 
 ## A setting that was saved can't be cleared

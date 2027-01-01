@@ -8,7 +8,8 @@ it.each(TYPES.map((type) => [type.id, type] as const))('draws a value in the %s 
   const { container } = render(<Gallery only={id} filter={(state) => state.id === 'normal'} />)
   expect(screen.queryByRole('alert')).toBeNull()
   const tiles = [...container.querySelectorAll('[data-tile]')]
-  expect(tiles).toHaveLength(2 * type.sizes.length)
+  // On a tablet, on a phone and at twice the size, then one of them at four times the size.
+  expect(tiles).toHaveLength(3 * type.sizes.length + (type.sizes.some((size) => size.endsWith('x1')) ? 1 : 0))
   // A switch has a word where the others have a number.
   for (const tile of tiles) expect(tile.textContent).toMatch(id === 'switch' ? /On$/ : /\d/)
 })

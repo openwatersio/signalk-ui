@@ -23,22 +23,29 @@ export function arrangementFor(width: number, height: number): Arrangement {
 }
 
 /** The arrangement for the room beside the menu, which `box` is in. */
-export function useArrangement(box: RefObject<HTMLElement | null>) {
+export const useArrangement = (box: RefObject<HTMLElement | null>) => useRoom(box, arrangementFor)
+
+const isTaller = (width: number, height: number) => height > width
+/** Whether the room beside the menu is taller than it is wide. */
+export const useIsUpright = (box: RefObject<HTMLElement | null>) => useRoom(box, isTaller)
+
+/** What `of` says of the room beside the menu. It has to be the same function each time. */
+function useRoom<T>(box: RefObject<HTMLElement | null>, of: (width: number, height: number) => T) {
   // The first one counts, since every app it has room for starts. The menu can take enough of the window to change it.
-  const [arrangement, setArrangement] = useState(() => {
+  const [found, setFound] = useState(() => {
     const main = document.querySelector('main')
-    return main ? arrangementFor(main.clientWidth, main.clientHeight) : arrangementFor(innerWidth, innerHeight)
+    return main ? of(main.clientWidth, main.clientHeight) : of(innerWidth, innerHeight)
   })
   useLayoutEffect(() => {
     const main = box.current?.closest('main')
     if (!main) return
-    const measure = () => setArrangement(arrangementFor(main.clientWidth, main.clientHeight))
+    const measure = () => setFound(of(main.clientWidth, main.clientHeight))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(main)
     return () => observer.disconnect()
-  }, [box])
-  return arrangement
+  }, [box, of])
+  return found
 }
 
 /** The grid of what is beside the frame on a phone. In quarters even while there are fewer, so adding one resizes none. */
@@ -74,7 +81,7 @@ export interface FrameShown {
 }
 
 interface FramePageProps {
-  /** Hidden, the apps keep running, so coming back to them is instant. */
+  /** Hidden, the apps keep running but draw nothing, so coming back to them is instant. */
   isShown: boolean
   /** In the order they are arranged in. */
   frames: FrameShown[]
@@ -92,7 +99,10 @@ interface FramePageProps {
 
 /**
  * One app frame. Hidden, it keeps the size it had. An app that was given no room at all could come back changed, as a
- * chart does in another place.
+ * chart does in another place. Nor is it drawn, or the browser would go on asking it for every frame, which keeps a chart as
+ * busy as in view. Its stream and timers go on. A sound of its own may not be heard: the CSS Containment draft has a
+ * browser silence media in a frame hidden this way. Notifications sound from this page, which is not hidden. The style is
+ * on the iframe itself, since on the box around it Chrome goes on asking some apps, Binnacle and Skip among them.
  */
 function Frame({
   id,
@@ -129,7 +139,11 @@ function Frame({
       className={cn(
         isPlaced && AROUND_EACH,
         isSetIn && LINES,
-        isShown ? (isPlaced ? className : 'absolute inset-0') : 'invisible absolute'
+        isShown
+          ? isPlaced
+            ? className
+            : 'absolute inset-0'
+          : 'invisible absolute [&_iframe]:[content-visibility:hidden]'
       )}
     >
       <div
@@ -193,7 +207,7 @@ export function FramePage({
         <Board
           box={box}
           arranging={isShown ? arranging : undefined}
-          least={1.75}
+          least={4.7}
           className={cn(
             'min-w-0',
             isPlaced && 'flex-1 shrink-0',
