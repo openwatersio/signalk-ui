@@ -42,9 +42,8 @@ struct SchemaFormRows: View {
                 under(field)
             }
         case .text(let isSecret):
-            VStack(alignment: .leading, spacing: 4) {
-                Text(field.title)
-                let text = Binding { value(of: field)?.string ?? "" } set: { set($0.isEmpty ? nil : .string($0), field) }
+            let text = Binding { value(of: field)?.string ?? "" } set: { set($0.isEmpty ? nil : .string($0), field) }
+            EntryRow(title: field.title) {
                 Group {
                     if isSecret {
                         SecureField(field.title, text: text, prompt: Text(""))
@@ -52,21 +51,18 @@ struct SchemaFormRows: View {
                         TextField(field.title, text: text, prompt: Text(""))
                     }
                 }
+                .multilineTextAlignment(.trailing)
                 // An empty prompt would leave the field without a name.
                 .accessibilityLabel(field.title)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .padding(8)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 8))
+            } under: {
                 under(field)
             }
         case .number(let isWhole):
-            VStack(alignment: .leading, spacing: 2) {
-                LabeledContent {
-                    NumberField(title: field.title, isWhole: isWhole, canBeNegative: field.canBeNegative, value: Binding { value(of: field) } set: { set($0, field) })
-                } label: {
-                    Text(field.title)
-                }
+            EntryRow(title: field.title) {
+                NumberField(title: field.title, isWhole: isWhole, canBeNegative: field.canBeNegative, value: Binding { value(of: field) } set: { set($0, field) })
+            } under: {
                 under(field)
             }
         }
@@ -86,6 +82,29 @@ struct SchemaFormRows: View {
             Text(field.title)
             under(field)
         }
+    }
+}
+
+/// One row for something typed: its name at the leading end and what is typed at the trailing end, as the system's own
+/// settings have it. The system puts the field under the name when the text is large.
+private struct EntryRow<Entry: View, Under: View>: View {
+    let title: String
+    @ViewBuilder let entry: Entry
+    @ViewBuilder let under: Under
+    @FocusState private var isTyping: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            LabeledContent {
+                entry.focused($isTyping)
+            } label: {
+                // The field says the name to a screen reader.
+                Text(title).accessibilityHidden(true)
+            }
+            under
+        }
+        .contentShape(.rect)
+        .onTapGesture { isTyping = true }
     }
 }
 
