@@ -16,8 +16,8 @@ const TEMPLATE = `${HOME}/template`
 /** Where the packages are that every server starts with: this plugin, those Signal K comes with, and Signal K itself. */
 const STARTS_WITH = [
   `${TEMPLATE}/config/node_modules`,
-  '.signalk/server/lib/node_modules/signalk-server/node_modules',
-  '.signalk/server/lib/node_modules'
+  '.signalk/server/node_modules/signalk-server/node_modules',
+  '.signalk/server/node_modules'
 ]
 
 /** Outside `test-results`, which CI uploads when a test fails. */

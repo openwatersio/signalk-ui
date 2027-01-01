@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": {
+    "signalk-server": "2.39.0"
+  }
+}

@@ -248,7 +248,7 @@ jobs:
       LEAVES_RECORD: ${{ github.run_attempt == '1' && (!github.base_ref || github.base_ref == 'main') }}
     steps:
       # Named after the files that passed, so that no other run tests them again. It counts for a week, because the tests
-      # also use the newest Signal K server, which isn't among the files. A run started again leaves none, and
+      # also use the Mac's own Xcode, which isn't among the files. A run started again leaves none, and
       # neither does a pull request into another branch, because our Mac can use another ios-app.yml than the one among
       # their files.
       - if: env.IOS == 'success' && needs.changes.outputs.ios-files && env.LEAVES_RECORD == 'true'
