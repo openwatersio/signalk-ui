@@ -74,9 +74,6 @@ public struct UnitChoice: Sendable, Equatable {
 
     public func name(of id: String) -> String { presets.first { $0.id == id }?.name ?? id }
 
-    /// Whether an admin has units that not everyone gets.
-    public var canShareOwn: Bool { canChooseOwn && canSetBoat && own != nil && own != boat }
-
     /// The same after someone chose their own, or with none the boat's.
     public func choosing(own preset: String?) -> UnitChoice {
         var changed = self

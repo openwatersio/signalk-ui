@@ -20,7 +20,8 @@ describe('a battery that reports only its charge', () => {
   it('has a bar', () => {
     draw({ path: CHARGE, value: 0.82, meta: { units: 'ratio' } })
     const fill = screen.getByRole('presentation').firstElementChild as HTMLElement
-    expect(fill.style.width).toBe('82%')
+    // All but 18% of it is in the track.
+    expect(fill.style.translate).toBe('-18%')
   })
 
   it('has no bar without a range, since an empty one would read as an empty battery', () => {
@@ -116,8 +117,10 @@ describe('a charger', () => {
       const { unmount } = charger(size, VOLTAGE, CURRENT)
       // The size reads the room, so both are what sets it.
       const sizeOf = (text: string) => {
-        const { fontSize } = screen.getByText(text).style
-        return fontSize && `${fontSize} ${screen.getByText(text).style.getPropertyValue('--figure-room')}`
+        const { fontSize } = screen.getByText(text).parentElement!.style
+        return (
+          fontSize && `${fontSize} ${screen.getByText(text).parentElement!.style.getPropertyValue('--figure-room')}`
+        )
       }
       expect(sizeOf('14.4')).not.toBe('')
       expect(sizeOf('14.4')).toBe(sizeOf('-112.4'))
@@ -128,7 +131,7 @@ describe('a charger', () => {
   describe('held', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())
-    const roomOf = (text: string) => screen.getByText(text).style.getPropertyValue('--figure-room')
+    const roomOf = (text: string) => screen.getByText(text).parentElement!.style.getPropertyValue('--figure-room')
 
     it('keeps the room of a longer number when an alarm puts a shorter one in its place', () => {
       for (const size of ['1x1', '2x1'] as const) {
@@ -350,6 +353,6 @@ describe('a tank', () => {
     const wrong = liters('capacity', 0.2, { zones: [{ lower: 0.19, state: 'alarm' }] })
     render(<Widget item={tank} context={contextOf(volume, wrong)} />)
     expect(screen.getByText('of 200 L').style.color).toBe('var(--destructive)')
-    expect(screen.getByText('124').style.color).not.toBe('var(--destructive)')
+    expect(screen.getByText('124').parentElement!.style.color).not.toBe('var(--destructive)')
   })
 })

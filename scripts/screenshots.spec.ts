@@ -221,7 +221,7 @@ test('Home: apps and widgets', async ({ page }) => {
 
 test('Home: a page for the electrics', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 740 })
-  await open(page, 'dark', './#/?page=electrical')
+  await open(page, 'dark', './#/dashboard/electrical')
   await expect(page.getByText('House bank')).toBeVisible()
   await shoot(page, 'home-electrical')
 })
@@ -249,7 +249,7 @@ const UNDERWAY_PAGE = {
 /** The chart draws its map from the internet, some time after it has loaded. */
 const underway = async (page: Page, look: Look, items: object[] = UNDERWAY_PAGE.items) => {
   await save({ pages: [PAGES[0], { ...UNDERWAY_PAGE, items }], background: { kind: 'none' } })
-  await open(page, look, './#/?page=underway')
+  await open(page, look, './#/dashboard/underway')
   await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('fb-map-toolbar').first()).toBeAttached()
   await page.waitForTimeout(5000)
 }

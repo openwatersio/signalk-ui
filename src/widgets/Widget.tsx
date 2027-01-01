@@ -8,6 +8,7 @@ import { layOut } from './fields'
 import { useFitting } from './fit'
 import {
   choiceFor,
+  directionOf,
   optionsOf,
   readWidget,
   saidOf,
@@ -24,7 +25,9 @@ import type { WidgetType } from './types'
 function bodyOf(item: WidgetItem, type: WidgetType | undefined, { absent, slots }: Reading) {
   const size = sizeOf(item, type)
   if (!type?.fields) return partFor(type?.body, size)
-  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state))
+  const graph = type.fields.find(({ show }) => show === 'graph')
+  const direction = directionOf(item, size, graph && slots[graph.id]?.isSided)
+  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state), direction)
 }
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */
@@ -39,6 +42,12 @@ export function describe(item: WidgetItem, context: Context) {
   const has = (slot: string) => !reading.absent.has(slot) && !!reading.slots[slot] && said(reading.slots[slot])
   const values = Object.entries(reading.slots).flatMap(([slot, data]) => {
     if (!has(slot)) return []
+    const line = type.slots[slot]?.with
+    if (line) {
+      // A line of the graph's own value says nothing more about now, and any other is a value of its own.
+      if (data.path === reading.slots[line]?.path && data.source === reading.slots[line]?.source) return []
+      return [`${data.name} ${saidOf(data)}`]
+    }
     const field = type.fields?.find(({ id }) => id === slot)
     const part = type.fields?.find(({ of }) => of === slot)
     // A whole is said with its part. Without one it says what it is.

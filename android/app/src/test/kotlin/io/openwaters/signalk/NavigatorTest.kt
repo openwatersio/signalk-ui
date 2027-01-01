@@ -4,7 +4,9 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.settingsScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigatorTest {
@@ -40,6 +42,34 @@ class NavigatorTest {
         assertEquals(Screen.Form("features"), settingsScreen("/settings/features"))
         assertEquals(Screen.Web("/settings/security"), settingsScreen("/settings/security"))
         assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
+    }
+
+    @Test fun backFromADashboardLeadsToTheFirst() {
+        val navigator = Navigator()
+        navigator.goToDashboard("sailing")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("sailing")), navigator.behind)
+        navigator.open(Screen.App("kip"))
+        navigator.go(Place.DATA)
+        navigator.goToDashboard("sailing")
+        assertEquals("It keeps its pages until it is touched again", Screen.App("kip"), navigator.current)
+        navigator.goToDashboard("sailing")
+        assertEquals(Screen.Dashboard("sailing"), navigator.current)
+        navigator.go(Place.DATA)
+        navigator.back()
+        assertEquals("Back from another place leads to the first", listOf<Screen>(Screen.Home), navigator.behind)
+        assertNull(navigator.dashboard)
+    }
+
+    @Test fun anotherDashboardClosesWhatWasOpenOnTheLast() {
+        val navigator = Navigator()
+        navigator.goToDashboard("sailing")
+        navigator.open(Screen.App("kip"))
+        navigator.goToDashboard("tanks")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("tanks")), navigator.behind)
+        val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(navigator) }!!)!!
+        assertEquals("tanks", restored.dashboard)
+        restored.go(Place.HOME)
+        assertEquals(listOf<Screen>(Screen.Home), restored.behind)
     }
 
     @Test fun aPlaceKeepsItsPagesUntilItIsTouchedAgain() {
@@ -101,6 +131,19 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
 
+    /** A release can be put back over a later one that kept a page it doesn't have. */
+    @Test fun startsAtHomeAfterAPageItDoesNotHave() {
+        val kept = listOf("HOME", "aurora ", "HOME home", "HOME chart 4", "DATA data ", "NOTIFICATIONS notifications", "SETTINGS settings")
+        assertNull(Navigator.Saver.restore(kept))
+    }
+
+    @Test fun aDashboardThatIsGoneLeavesTheFirst() {
+        val navigator = Navigator().apply { show("aurora"); goToDashboard("sailing"); open(Screen.App("a")) }
+        navigator.leaveDashboard()
+        assertEquals(listOf(Screen.Home, Screen.App("a")), navigator.behind)
+        assertNull(navigator.dashboard)
+    }
+
     @Test fun leavingTheWaysInClosesThem() {
         val navigator = Navigator().apply { show("aurora"); go(Place.SETTINGS); open(Screen.Join(Joining.ASKED)) }
         navigator.go(Place.HOME)
@@ -128,5 +171,21 @@ class NavigatorTest {
         assertEquals(inData.behind, restored.behind)
         restored.go(Place.DATA)
         assertEquals(Screen.Data("navigation.speedOverGround"), restored.current)
+    }
+
+    @Test fun theBoatsSettingsComeBackAsTheyWere() {
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
+            assertEquals(screen, Screen.at(screen.address))
+    }
+
+    /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
+    @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"))) {
+            assertTrue(form.isFullScreen)
+            assertFalse(form.saysWhenLost)
+        }
+        assertFalse(Screen.Users.saysWhenLost)
+        assertTrue(Screen.StandardAdmin.saysWhenLost)
+        assertTrue(Screen.AddServer.saysWhenLost)
     }
 }

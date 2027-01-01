@@ -5,6 +5,10 @@ import SwiftUI
 /// Where a row of Settings leads.
 enum SettingsStep: Hashable {
     case boat, boats, units, appearance, alerts
+    /// The boat's sets of units, for an admin.
+    case unitPresets
+    /// Who can sign in to the boat, and the displays and apps an admin let in.
+    case users, accessDevices
     /// The boat's settings, on the boat.
     case web(WebApp)
     /// A page of the boat's settings that is a file, by its name.
@@ -13,7 +17,7 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .web, .form: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .web, .form: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -54,8 +58,11 @@ struct SettingsView: View {
                 case .boat: BoatView()
                 case .boats: ServersView()
                 case .units: UnitsView()
+                case .unitPresets: UnitPresetsView()
                 case .appearance: AppearanceView()
                 case .alerts: AlertsView()
+                case .users: UsersView()
+                case .accessDevices: AccessDevicesView()
                 case .web(let app): WebAppView(app: app)
                 case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
                 }
@@ -89,6 +96,8 @@ private struct BoatView: View {
     @Environment(\.joining) @Binding private var joining
     /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
     @State private var signingOut: Session?
+    @State private var isOrderingSources = false
+    @State private var isOpeningAdmin = false
 
     var body: some View {
         List {
@@ -127,6 +136,8 @@ private struct BoatView: View {
         .navigationTitle(session.server.name)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: session.link?.address) { await session.loadUnits() }
+        .sheet(isPresented: $isOrderingSources) { SourcePriorityView { isOpeningAdmin = true }.themed() }
+        .navigationDestination(isPresented: $isOpeningAdmin) { WebAppView(app: .standardAdmin) }
         .confirm(
             "Sign out of \(signingOut?.server.name ?? "")?",
             isPresented: Binding { signingOut != nil } set: { if !$0 { signingOut = nil } },
@@ -151,10 +162,25 @@ private struct BoatView: View {
         }
     }
 
-    private func row(_ address: String, label: () -> some View) -> some View {
-        let form = SettingsFormPage.name(at: address).map(SettingsStep.form)
-        return NavigationLink(value: form ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+    @ViewBuilder private func row(_ address: String, label: () -> some View) -> some View {
+        if address == "/settings/priority" {
+            // A form is a sheet, and its row looks like the ones that open a page.
+            Button { isOrderingSources = true } label: {
+                HStack {
+                    label().foregroundStyle(Color.primary)
+                    Spacer()
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: Self.own[address] ?? SettingsFormPage.name(at: address).map(SettingsStep.form) ?? .web(.page(address, named: "Settings", hasWebUI: true)), label: label)
+        }
     }
+
+    /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets]
 }
 
 struct AppearanceView: View {
@@ -189,8 +215,6 @@ struct UnitsView: View {
         /// The boat's, whatever they are.
         case standard
         case preset(String)
-        /// Making someone's own units the boat's.
-        case sharing
     }
 
     var body: some View {
@@ -204,14 +228,8 @@ struct UnitsView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
-                if units.canShareOwn, let own = units.own {
-                    Section {
-                        Button("Make \(units.name(of: own)) the default") { save(.sharing, units) }
-                        if let problem, problem.at == .sharing { Text(problem.why).foregroundStyle(.wrong) }
-                    } footer: {
-                        Text("Replaces \(units.boatName ?? "") for anyone who hasn’t chosen their own units.")
-                    }
-                }
+                // Changing what everyone shares happens on a page of its own.
+                if units.canSetBoat { Section { NavigationLink("Manage units…", value: SettingsStep.unitPresets) } }
             }
         }
         .disabled(saving != nil)
@@ -233,7 +251,7 @@ struct UnitsView: View {
     }
 
     private func picked(_ units: UnitChoice) -> Choice? {
-        if let saving, saving != .sharing { return saving }
+        if let saving { return saving }
         return units.canChooseOwn ? units.own.map(Choice.preset) ?? .standard : units.boat.map(Choice.preset)
     }
 
@@ -246,8 +264,7 @@ struct UnitsView: View {
                 switch choice {
                 case .standard: try await session.chooseUnits(nil)
                 case .preset(let id) where units.canChooseOwn: try await session.chooseUnits(id)
-                case .preset(let id): try await session.setBoatUnits(id)
-                case .sharing: if let own = units.own { try await session.setBoatUnits(own) }
+                case .preset(let id): try await session.setDefaultUnits(id)
                 }
             } catch {
                 let why = "Couldn’t change units. \((error as? ServerError)?.message ?? "Can’t reach the server.")"

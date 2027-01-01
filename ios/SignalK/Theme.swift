@@ -110,10 +110,10 @@ extension View {
 
     /// Asks before something that can't be undone, or that others notice. At night a sheet of ours asks, because the system's has white text.
     func confirm(
-        _ title: String, isPresented: Binding<Bool>, message: String = "", action: String, cancel: String = "Cancel",
-        role: ButtonRole? = .destructive, perform: @escaping () -> Void
+        _ title: String, isPresented: Binding<Bool>, message: String = "", action: String, role: ButtonRole? = .destructive,
+        cancel: String = "Cancel", perform: @escaping () -> Void
     ) -> some View {
-        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, cancel: cancel, role: role, perform: perform))
+        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, role: role, cancel: cancel, perform: perform))
     }
 
     /// Says something that has to be read, in the same way.
@@ -127,8 +127,8 @@ private struct Confirm: ViewModifier {
     @Binding var isPresented: Bool
     let message: String
     var action: String?
-    var cancel = "Cancel"
     var role: ButtonRole?
+    var cancel = "Cancel"
     var perform: () -> Void = {}
     private var close: String { action == nil ? "Close" : cancel }
     @Environment(\.isNight) private var isNight
