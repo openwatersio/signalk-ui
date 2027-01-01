@@ -48,6 +48,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
+| A row that opens a page can also have a switch | The switch is on the page, and the row says "Disabled". One row does one thing there | The switch ends the row, after a line that sets it apart |
 | A form is on its page, with a bar at the bottom to save it | A sheet with Cancel and Save, which closes once it is saved | A full screen with Close and Save, which closes once it is saved |
 | A list is put in order by a handle in each row, which opens a menu with "Move up" and "Move down" | Each row has the list's drag handle, which VoiceOver moves with its own actions | Each row has a drag handle, and "Move up" and "Move down" for a screen reader |
 | Removing what a page is about is in its "…" menu | A red button at the end of the sheet, which has no such menu | The same menu, in the bar |
