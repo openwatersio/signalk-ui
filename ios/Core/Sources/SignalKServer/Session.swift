@@ -101,6 +101,11 @@ public final class Session: Identifiable {
     public private(set) var housekeepingError: String?
     /// Why each notice that someone dismissed is still there, by its ID.
     public private(set) var undismissed: [String: String] = [:]
+    /// How instruments reach Signal K, for an admin. Read once something shows it.
+    public internal(set) var connections = Connections()
+    /// Counts the times each was asked for, since only the last answer is current.
+    @ObservationIgnored var connectionReads = 0
+    @ObservationIgnored var sourceNameReads = 0
     /// How the restart someone asked for is going, until Signal K is back.
     public private(set) var serverRestart: Restart?
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
@@ -137,6 +142,8 @@ public final class Session: Identifiable {
     /// The same for the choice of units, which saving one changes too.
     @ObservationIgnored private var unitReads = 0
     @ObservationIgnored private var sampleReads = 0
+    /// Whether a page has shown them, so they are read again each time the boat is back.
+    @ObservationIgnored private var wantsUnitSamples = false
     @ObservationIgnored private var readingUnits: Task<Void, Never>?
     /// The same for what was dismissed, which dismissing changes too.
     @ObservationIgnored private var dismissalReads = 0
@@ -405,7 +412,11 @@ public final class Session: Identifiable {
             if !Task.isCancelled, self.socket === socket { isCatchingUp = false }
         }
         Task { await loadHome() }
-        Task { await loadUnits() }
+        Task {
+            await loadUnits()
+            // A page that asked while the boat was away, or as it went, got nothing.
+            if wantsUnitSamples { await loadUnitSamples() }
+        }
         while self.socket === socket, !Task.isCancelled {
             guard let message = try await socket.next() else { continue }
             if message["updates"] != nil { receive(Delta(message)) }
@@ -557,6 +568,7 @@ public final class Session: Identifiable {
 
     /// Reads what each preset's units look like.
     public func loadUnitSamples() async {
+        wantsUnitSamples = true
         guard let link, let presets = units?.presets else { return }
         sampleReads += 1
         let read = sampleReads
@@ -800,7 +812,7 @@ public final class Session: Identifiable {
 
     private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")
 
-    private func reachable() throws -> Connection {
+    func reachable() throws -> Connection {
         guard let link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         return link
     }
@@ -973,12 +985,16 @@ public final class Session: Identifiable {
             for task in [reading, recalling] { task.cancel() }
             for task in [checking, looking] { task.cancel() }
             socket.cancel(with: .goingAway, reason: nil)
+            // Nobody says how many there are now.
+            connections.rates = [:]
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
+                } else if message["type"]?.string == "SERVERSTATISTICS" {
+                    if self.link === link { connections.hear(statistics: message["data"]) }
                 } else {
                     if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
                     keepHouse(link) { $0.hear(event: message) }
@@ -1029,6 +1045,8 @@ public final class Session: Identifiable {
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
+        (connectionReads, sourceNameReads) = (connectionReads + 1, sourceNameReads + 1)
+        connections = Connections()
     }
 
     /// Asks again what is installed, such as after it couldn't be read.
@@ -1346,7 +1364,7 @@ public final class Session: Identifiable {
     }
 }
 
-private extension String {
+extension String {
     /// Itself as one part of an address, whatever it holds.
     var asPathPart: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? self }
 }

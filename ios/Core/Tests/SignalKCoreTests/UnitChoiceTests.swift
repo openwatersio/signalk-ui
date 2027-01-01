@@ -20,7 +20,7 @@ import Testing
 
     @Test func someoneWhoMayWriteChoosesTheirOwn() throws {
         let units = try choice("readwrite", own: "metric")
-        #expect(units.canChooseOwn && !units.canSetBoat && !units.canShareOwn)
+        #expect(units.canChooseOwn && !units.canSetBoat)
         #expect(units.currentName == "Metric System" && units.boatName == "Nautical (Metric)" && units.boat == "nautical-metric")
         #expect(units.choosing(own: nil).currentName == "Nautical (Metric)")
     }
@@ -36,18 +36,18 @@ import Testing
         #expect(!units.canChange && units.currentName == "Metric System")
     }
 
-    @Test func anAdminCanMakeTheirOwnTheBoats() throws {
+    @Test func anAdminSeesTheBoatsBesideTheirOwn() throws {
         let units = try choice("admin", config: .object(["activePreset": "metric"]), own: "ours")
-        #expect(units.canShareOwn && units.boat == "metric")
-        #expect(!units.choosing(boat: "ours").canShareOwn)
-        #expect(!units.choosing(own: nil).canShareOwn)
+        #expect(units.canChooseOwn && units.canSetBoat && units.boat == "metric")
+        #expect(units.choosing(boat: "ours").boat == "ours")
+        #expect(units.choosing(own: nil).currentName == "Metric System")
     }
 
     @Test func withSecurityOffThereIsOnlyTheBoats() throws {
         let units = try #require(UnitChoice(
             presets: presets, active: .object([:]), config: .object(["activePreset": "metric"]), own: .object(["activePreset": "ours"]),
             access: Access(.object(["authenticationRequired": false]))))
-        #expect(!units.canChooseOwn && units.canSetBoat && !units.canShareOwn && units.currentName == "Metric System")
+        #expect(!units.canChooseOwn && units.canSetBoat && units.currentName == "Metric System")
     }
 
     @Test func oneThatWasDeletedCountsAsNone() throws { #expect(try choice("readwrite", own: "gone").own == nil) }

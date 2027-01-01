@@ -49,11 +49,7 @@ export function describe(item: WidgetItem, context: Context) {
       return [`${data.name} ${saidOf(data)}`]
     }
     const field = type.fields?.find(({ id }) => id === slot)
-    const part = type.fields?.find(({ of }) => of === slot)
-    // A whole is said with its part. Without one it says what it is.
-    if (part && has(part.id)) return []
-    const whole = field?.of && has(field.of) && `of ${saidOf(reading.slots[field.of]!)}`
-    return [[part ? type.slots[slot]?.title : field?.label, saidOf(data), whole].filter(Boolean).join(' ')]
+    return [[field?.label, saidOf(data)].filter(Boolean).join(' ')]
   })
   // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
   const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))

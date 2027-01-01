@@ -663,10 +663,60 @@ it('keeps the error with its own item when a list changes', async () => {
   await user.click(screen.getAllByLabelText('Host')[0]!)
   await user.tab()
   expect(screen.getAllByRole('alert')).toHaveLength(1)
-  await user.click(screen.getByRole('button', { name: 'Move Item 1 down' }))
+  await user.click(screen.getByRole('button', { name: 'Move Item 1' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Move down' }))
   expect(screen.getByRole('alert').id).toBe('root_ports_1_host-error')
   await user.click(screen.getByRole('button', { name: 'Remove Item 2' }))
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('moves an item of a list with the arrow keys, and keeps the focus on its handle', async () => {
+  const { user, onSave } = show(
+    { type: 'object', properties: { hosts: { type: 'array', items: { type: 'string' } } } },
+    { hosts: ['a', 'b', 'c'] }
+  )
+  const hosts = () => screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)
+  screen.getByRole('button', { name: 'Move Item 3' }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(hosts()).toEqual(['a', 'c', 'b'])
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Item 2' }))
+  await user.keyboard('{ArrowUp}{ArrowUp}')
+  expect(hosts()).toEqual(['c', 'a', 'b'])
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Item 1' }))
+  await user.keyboard('{ArrowDown}')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ hosts: ['a', 'c', 'b'] })
+})
+
+it('doesn’t move an item into the fixed part of a list', async () => {
+  const { user } = show(
+    {
+      type: 'object',
+      properties: { hosts: { type: 'array', items: [{ type: 'string' }], additionalItems: { type: 'string' } } }
+    },
+    { hosts: ['x', 'a', 'b'] }
+  )
+  const hosts = () => screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)
+  screen.getByRole('button', { name: 'Move Item 2' }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(hosts()).toEqual(['x', 'a', 'b'])
+  await user.keyboard('{Enter}')
+  expect((await screen.findByRole('menuitem', { name: 'Move up' })).getAttribute('aria-disabled')).toBe('true')
+})
+
+it('has no handle on a list of one, or on one that can’t be put in order', () => {
+  show(
+    {
+      type: 'object',
+      properties: {
+        one: { type: 'array', items: { type: 'string' } },
+        fixed: { type: 'array', items: { type: 'string' } }
+      }
+    },
+    { one: ['a'], fixed: ['b', 'c'] },
+    { uiSchema: { fixed: { 'ui:options': { orderable: false } } } }
+  )
+  expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull()
 })
 
 it('says so for a setting with a dot in its name', async () => {
@@ -703,7 +753,7 @@ it('waits for the mouse to come up before the page gets longer', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
 
-// The schemas below are parts of real plugins' schemas, named in docs/research/19-plugin-settings-survey.md.
+// The schemas below are parts of real plugins' schemas, named in docs/research/plugins-and-settings/plugin-settings-survey.md.
 
 it('names a menu’s choices as the plugin does in enumNames', async () => {
   // signalk-cloud

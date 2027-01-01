@@ -1,5 +1,5 @@
-import { CAP, CHEVRONS, DIGIT, MINUS, numberWidth, wordWidth } from './metrics'
 import type { Size } from '@/home/model'
+import { CAP, CHEVRONS, DIGIT, MINUS, numberWidth, wordWidth } from './metrics'
 
 /** A number to place, with widths as a share of its size. */
 export interface Value {
@@ -12,18 +12,24 @@ export interface Value {
   /** The widest it gets, for a value with a known limit. */
   widest?: number
   unit?: string
-  /** What it is, right under it. */
-  word?: string
-  /** The largest its word can be, where there is little room for it. */
-  wordLimit?: number
+  /** What it is, where its unit doesn't say. */
+  label?: string
+  /** How serious its state is. The least serious is left out first where there is no room for all. */
+  severity?: number
+}
+
+export interface Lead extends Value {
+  show: 'number' | 'level' | 'gauge' | 'graph'
+  hasScale?: boolean
+  isAngle?: boolean
+  /** For a graph, how many other lines have their names and numbers with it. */
+  keys?: number
 }
 
 export interface Content {
   /** The one that is larger than the rest. Without one they are all alike. */
-  lead?: Value & { show: 'number' | 'level' | 'gauge'; hasScale?: boolean; isAngle?: boolean }
+  lead?: Lead
   rest: readonly Value[]
-  /** The longest form of each line of words under the numbers. */
-  lines: readonly string[]
 }
 
 /** Where a number is, in pixels from the top left of the widget's body. */
@@ -34,8 +40,8 @@ export interface Figure {
   size: number
   /** Where its unit starts or, for one under its number, where it is centered. */
   unit?: { x: number; y: number; size: number; isCentered: boolean }
-  /** Centered on `x`. */
-  word?: { x: number; y: number; size: number }
+  /** Where its label starts or, for one under its number, where it is centered. */
+  label?: { x: number; y: number; size: number; isCentered: boolean }
 }
 
 export interface Box {
@@ -47,36 +53,61 @@ export interface Box {
 
 export interface Composition {
   lead?: Figure
-  rest: Figure[]
-  lines: { y: number; size: number }[]
+  /** One for each of the rest, and none for one there is no room for. */
+  rest: (Figure | undefined)[]
   bar?: Box & { isUpright: boolean }
-  /** `ends` is the size of the numbers at the ends of its range, when there is room for them. */
-  dial?: { x: number; y: number; size: number; ends?: number }
+  /** `size` is how far it is across. `ends` is where the numbers at the ends of its range stand, when they are drawn. */
+  dial?: { x: number; y: number; size: number; ends?: { y: number; size: number } }
+  graph?: Box
+  keys?: Box
 }
 
-/** The smallest a word is drawn, and a reading where there is a choice. */
-const SMALLEST = 12
-const READABLE = 14
-/** What the rest are drawn at beside the lead, as a share of it. */
-const HALF = 0.5
-/** The body starts this far below the line the widget's name stands on, and ends this much past the last line in it. */
-const ABOVE = 10.5
-const BELOW = 2
-/** The tile around the body: its name and its own edges. */
-const AROUND = 41
-/** A number as short as this is sized as if it were this long, so one that gains a digit rarely changes size. */
+// Every size follows from the main number's, and that follows from the tile, so two widgets in tiles of one shape match.
+const other = (main: number, least = 14) => Math.max(least, main * 0.36)
+const word = (main: number) => Math.max(12, main * 0.26)
+/** The unit right after a main number. */
+const mainUnit = (main: number) => Math.max(12, main * 0.45)
+/** From a number's foot to the top of what is right under it, and belongs to it. */
+const near = (size: number) => Math.max(4, size * 0.16)
+/** From a main number, or its bar, to the readings under it. */
+const apart = (main: number) => Math.max(11, main * 0.5)
+const barHeight = (main: number) => Math.max(9, main * 0.24)
+const barGap = (main: number) => Math.max(9, main * 0.34)
+const unitGap = (size: number) => Math.max(3, size * 0.09)
+/** The line of a graph's key, and the space between two. */
+const KEY = { height: 15, gap: 2 }
+
+/** A number as short as this has the room of one this long, so it doesn't move what is beside it as it gains a digit. */
 const USUAL = numberWidth('88.8')
-/** The same for a level, which is most often a percentage. */
-const LEVEL = numberWidth('88%')
+/** What a tile's main number is sized for: a level that is full, and readings with a label each. */
+const FULL: Value = { room: numberWidth('100%') }
+const LABELED: readonly Value[] = ['Voltage', 'Current', 'Battery', 'Temperature'].map((label) => ({
+  room: USUAL,
+  unit: 'V',
+  label
+}))
+/** How many readings each size has besides a main one. */
+const COUNT: Record<Size, number> = { '1x1': 1, '1x2': 1, '2x1': 2, '2x2': 4 }
+/** How wide a body is that has four readings in one row. */
+const ROW = 192
+/** The smallest main number beside other readings. */
+const LEAST = 23
 
-const sum = (numbers: readonly number[]) => numbers.reduce((a, b) => a + b, 0)
 const most = (numbers: readonly number[]) => Math.max(0, ...numbers)
+const sides = ({ isSided }: Value) => (isSided ? CHEVRONS / 2 : 0)
+/** How wide a number gets, from its sign or chevron to the end of its digits. */
+const before = (value: Value, size: number) =>
+  (Math.max(value.room, value.widest ?? 0) + (value.isSigned ? MINUS : 0) + sides(value)) * size
+const unitWidth = ({ unit }: Value, size: number, unitSize: number) =>
+  unit ? unitGap(size) + wordWidth(unit) * unitSize : 0
+const after = (value: Value, size: number, unitSize: number) => sides(value) * size + unitWidth(value, size, unitSize)
+const labelWidth = ({ label }: Value, size: number) => (label ? wordWidth(label) * size : 0)
 
-/** The largest size that fits, where every smaller one does too. */
-function largest(limit: number, fits: (size: number) => boolean, least = 1) {
-  if (fits(limit)) return limit
-  let [low, high] = [least, limit]
-  while (high - low > 0.1) {
+/** The largest size from one to another that fits, where every smaller one does too. */
+function largest(least: number, limit: number, fits: (size: number) => boolean) {
+  if (!fits(least)) return undefined
+  let [low, high] = [least, Math.max(least, limit)]
+  while (high - low > 0.25) {
     const middle = (low + high) / 2
     if (fits(middle)) low = middle
     else high = middle
@@ -84,519 +115,457 @@ function largest(limit: number, fits: (size: number) => boolean, least = 1) {
   return low
 }
 
-const small = (size: number, share = HALF) => Math.max(SMALLEST, size * share)
-const unitGap = (size: number) => Math.max(3, size * 0.09)
-const unitWidth = (unit: string | undefined, size: number, share = HALF) =>
-  unit ? unitGap(size) + wordWidth(unit) * small(size, share) : 0
-/** From the line a number stands on to the line its word stands on. The space between is at most half a digit's height. */
-const wordDrop = (size: number) => Math.min(size * CAP * 0.42 + 2, size * CAP * 0.5) + small(size) * CAP
-/** How large the others are beside a main number: a share of it, and as large as can be read well while that is no more than two thirds of it. */
-const lesser = (lead: number, share: number) =>
-  Math.max(lead * share, Math.min(READABLE, Math.max(SMALLEST, (lead * 2) / 3)))
-const heightOf = (values: readonly Value[], size: number) =>
-  size * CAP + (values.some(({ word }) => word) ? wordDrop(size) : 0)
+/** A number whose digits end at `x`, with its unit after them. */
+const figureAt = (value: Value, size: number, unitSize: number, x: number, y: number): Figure => ({
+  x,
+  y,
+  size,
+  ...(value.unit && { unit: { x: x + unitGap(size), y, size: unitSize, isCentered: false } })
+})
 
-const sidesOf = ({ isSided }: Value) => (isSided ? CHEVRONS : 0)
-/** The room to size a number for, with its sign or its chevrons. */
-const roomOf = (value: Value) => Math.max(value.room + (value.isSigned ? MINUS : 0), value.widest ?? 0) + sidesOf(value)
-
-/** Numbers under each other: their digits end on one line, their units start on one, and together they are centered. */
-const blockWidth = (values: readonly Value[], size: number, share?: number) =>
-  most(values.map((value) => value.room + sidesOf(value) / 2)) * size +
-  most(values.map(({ unit, ...value }) => unitWidth(unit, size, share) + (sidesOf(value) / 2) * size))
-const endOf = (center: number, values: readonly Value[], size: number, share?: number) =>
-  center - blockWidth(values, size, share) / 2 + most(values.map((value) => value.room + sidesOf(value) / 2)) * size
-
-/** Moves a number no further than it takes to have its sign and its unit between two edges. */
-function held(end: number, value: Value, size: number, left: number, right: number, share?: number) {
-  const before = roomOf(value) * size - (sidesOf(value) / 2) * size
-  const after = unitWidth(value.unit, size, share) + (sidesOf(value) / 2) * size
-  return Math.max(left + before, Math.min(right - after, end))
-}
-
-/** How wide a column has to be for its numbers and words, with `signs` of room for a sign to come. */
-const columnWidth = (values: readonly Value[], size: number, signs: number) =>
-  Math.max(
-    Math.max(signs ? USUAL : 0, ...values.map(({ room, widest = 0 }) => Math.max(room, widest))) * size +
-      most(values.map(({ unit }) => unitWidth(unit, size))) +
-      // The numbers are centered without their sign, so it takes its room on both sides.
-      (signs > 1 || values.some(({ isSigned }) => isSigned) ? 2 * MINUS * size * 0.8 : 0) +
-      most(values.map(sidesOf)) * size,
-    ...values.map(({ word }) => (word ? wordWidth(word) * small(size) : 0))
-  )
-
-interface Grid {
-  size: number
-  rows: Value[][]
-  centers: number[]
-}
-
-/** The middle of each column: of equal columns where they fit, or else of ones as wide as what is in them. */
-function centersOf(rows: Value[][], count: number, left: number, width: number, size: number, signs: number) {
-  const needs = Array.from({ length: count }, (_, column) =>
-    columnWidth(
-      rows.flatMap((row) => row[column] ?? []),
-      size,
-      signs
-    )
-  )
-  const gap = Math.max(8, size * 0.45)
-  if (needs.every((need) => need <= (width - (count - 1) * gap) / count))
-    return needs.map((_, column) => left + (width * (column + 0.5)) / count)
-  const space = (width - sum(needs)) / count
-  if (space < (size <= READABLE ? 4 : gap)) return undefined
-  let at = left + space / 2
-  return needs.map((need) => {
-    const center = at + need / 2
-    at += need + space
-    return center
-  })
-}
-
-/** The rest in rows, in the first number of columns that they can be read in, as large as fits. */
-function gridOf(
-  values: readonly Value[],
-  left: number,
-  width: number,
-  limit: number,
-  columns: number[],
-  readable = Math.min(READABLE, limit)
-): Grid {
-  const counts = [...new Set(columns.map((count) => Math.min(count, values.length)))]
-  const rowsOf = (count: number) =>
-    Array.from({ length: Math.ceil(values.length / count) }, (_, row) => values.slice(row * count, (row + 1) * count))
-  for (const count of counts)
-    for (const signs of [2, 1, 0]) {
-      const rows = rowsOf(count)
-      const fits = (size: number) => !!centersOf(rows, count, left, width, size, signs)
-      if (!fits(readable)) continue
-      const size = largest(limit, fits, readable)
-      return { size, rows, centers: centersOf(rows, count, left, width, size, signs)! }
-    }
-  // Too long to be read at a good size, and still whole. A word that is too long gets smaller by itself.
-  const count = counts.at(-1)!
-  const rows = rowsOf(count)
-  const wordless = rows.map((row) => row.map((value) => ({ ...value, word: undefined })))
-  const size = largest(readable, (each) => !!centersOf(wordless, count, left, width, each, 0), 6)
-  const even = rows[0]!.map((_, column) => left + (width * (column + 0.5)) / count)
-  const fitted = rows.map((row) =>
-    row.map((value) => ({ ...value, wordLimit: (width / count - 4) / wordWidth(value.word || '0') }))
-  )
-  return { size, rows: fitted, centers: centersOf(wordless, count, left, width, size, 0) ?? even }
-}
-
-/** A number whose digits end at `x` and stand on `y`, with its unit after it. */
-function figure(x: number, y: number, size: number, { unit }: Value, share = HALF): Figure {
-  return { x, y, size, ...(unit && { unit: { x: x + unitGap(size), y, size: small(size, share), isCentered: false } }) }
-}
-const withWord = (drawn: Figure, { word, wordLimit = Infinity }: Value, center: number): Figure =>
-  word
-    ? {
-        ...drawn,
-        word: { x: center, y: drawn.y + wordDrop(drawn.size), size: Math.min(small(drawn.size), wordLimit) }
+/**
+ * Readings under a main number: a row, each centered in an equal part of it with its label under it. Four are in two
+ * rows where the tile is too narrow for one. Each keeps its center, so one that gains a digit moves no other.
+ */
+function row(values: readonly Value[], main: number, width: number) {
+  const { length } = values
+  const hasLabels = values.some(({ label }) => label)
+  // By the tile and not by how many there are, so widgets in tiles of one shape match.
+  const part = length > 1 ? width / 4 : width
+  const small = Math.max(12, Math.min(word(main), part * 0.24))
+  const from = Math.max(14, Math.min(other(main), part * 0.27))
+  const wanted = length === 4 && width < ROW ? 2 : length
+  for (const across of wanted > 2 ? [wanted, 2] : [wanted])
+    for (let size = from; size >= 12; size--) {
+      const pitch = width / across
+      const centers = values.map((_, index) => pitch * ((index % across) + 0.5))
+      const halves = values.map((value) => {
+        // With its sign, or the spaces between them would differ.
+        const number = before(value, size)
+        const half = (number + after(value, size, small)) / 2
+        const reach = Math.max(half, labelWidth(value, small) / 2)
+        return { end: number - half, reach }
+      })
+      const fits = halves.every(({ reach }, index) => {
+        const isLast = index % across === across - 1 || index === length - 1
+        return (
+          (index % across > 0 || reach <= centers[index]!) &&
+          (isLast ? reach <= width - centers[index]! : reach + 6 + halves[index + 1]!.reach <= pitch)
+        )
+      })
+      if (!fits) continue
+      const cap = size * CAP
+      const each = cap + (hasLabels ? near(size) + small * CAP : 0)
+      const step = each + Math.max(9, size * 0.7)
+      return {
+        size,
+        height: step * (Math.ceil(length / across) - 1) + each,
+        draw: (y: number) =>
+          values.map((value, index): Figure => {
+            const [center, line] = [centers[index]!, y + cap + Math.floor(index / across) * step]
+            return {
+              ...figureAt(value, size, small, center + halves[index]!.end, line),
+              ...(value.label && {
+                label: { x: center, y: line + near(size) + small * CAP, size: small, isCentered: true }
+              })
+            }
+          })
       }
-    : drawn
-
-const rowGap = ({ size }: Grid, share: number) => size * CAP * share
-const gridHeight = (grid: Grid, share: number) =>
-  sum(grid.rows.map((row) => heightOf(row, grid.size))) + (grid.rows.length - 1) * rowGap(grid, share)
-
-function drawGrid(grid: Grid, top: number, left: number, width: number, share: number): Figure[] {
-  const { size, rows, centers } = grid
-  const full = rows.filter((row) => row.length === centers.length)
-  let y = top
-  return rows.flatMap((row) => {
-    const base = y + size * CAP
-    y += heightOf(row, size) + rowGap(grid, share)
-    // A row of its own that isn't full is centered in the tile.
-    const isShort = row.length < centers.length
-    return row.map((value, column) => {
-      const center = isShort ? left + (width * (column + 0.5)) / row.length : centers[column]!
-      const inColumn = isShort ? [value] : full.map((each) => each[column]!)
-      // All of a column moves together, so its digits still end on one line.
-      const end = inColumn.reduce((at, each) => held(at, each, size, left, left + width), endOf(center, inColumn, size))
-      return withWord(figure(end, base, size, value), value, center)
-    })
-  })
-}
-
-interface Item {
-  height: number
-  draw: (top: number) => void
+    }
+  return undefined
 }
 
 /**
- * Places what a widget shows, in a body of a size in pixels. Numbers are sized and placed for how long they lately
- * were, so they stay where they are as they change. See "Numbers that change" in docs/design/README.md.
- *
- * `scale` is how much larger than usual the person's text is.
+ * Readings beside a main number, one under the other: their digits end on one line and their units start on one, with
+ * their labels in a column before them or, in a narrow tile, each under its number.
  */
-export function compose(content: Content, size: Size, body: { width: number; height: number }, scale = 1): Composition {
-  const placed = place(content, size, body.width / scale, body.height / scale)
-  if (scale === 1) return placed
-  const grown = (value: unknown): unknown =>
-    typeof value === 'number'
-      ? value * scale
-      : Array.isArray(value)
-        ? value.map(grown)
-        : value && typeof value === 'object'
-          ? Object.fromEntries(Object.entries(value).map(([key, each]) => [key, grown(each)]))
-          : value
-  return grown(placed) as Composition
-}
-
-function place({ lead: main, rest, lines }: Content, given: Size, width: number, height: number): Composition {
-  // A large tile that is much wider than it is tall is arranged as a wide one, with as many numbers as a large one.
-  const size = given === '2x2' && width > height * 1.6 ? '2x1' : given
-  // A long word under the main number gets smaller before the number does.
-  const lead = main && { ...main, wordLimit: width / wordWidth(main.word || '0') }
-  const top = -ABOVE
-  const bottom = height - BELOW
-  const room = bottom - top
-  const tile = height + AROUND
-  const middle = width / 2
-  const out: Composition = { rest: [], lines: [] }
-
-  /** Draws things under each other with the same space over each, down to the bottom. */
-  const stack = (items: Item[]) => {
-    const spare = Math.max(0, room - sum(items.map((item) => item.height)))
-    // One thing alone is in the middle.
-    const gap = spare / (items.length === 1 ? 2 : items.length)
-    let y = top
-    for (const item of items) {
-      y += gap
-      item.draw(y)
-      y += item.height
-    }
-  }
-  const lineItems = (limit: number): Item[] =>
-    lines.map((line, index) => {
-      const lineSize = Math.max(SMALLEST, Math.min(limit, width / wordWidth(line)))
-      return {
-        height: lineSize * CAP,
-        draw: (y) => (out.lines[index] = { y: y + lineSize * CAP, size: lineSize })
-      }
-    })
-  const gridItem = (grid: Grid, share = 0.95): Item => ({
-    height: gridHeight(grid, share),
-    draw: (y) => (out.rest = drawGrid(grid, y, 0, width, share))
-  })
-
-  if (!lead) {
-    const isWide = size === '2x1' && width > height * 1.6
-    const columns = isWide ? [rest.length] : size === '2x2' && rest.length > 2 ? [2] : [1]
-    const count = Math.ceil(rest.length / columns[0]!)
-    const tallest = (each: number) =>
-      count * heightOf(rest, each) + count * Math.max(10, each * CAP * (count > 1 ? 0.25 : 0.55)) <= room
-    const limit = largest(400, tallest)
-    // Beside each other they are far enough apart to be told from one long number.
-    const alike = gridOf(rest, 0, width, limit, columns)
-    const across = Math.max(1, columns[0]!)
-    const wide = (each: number) =>
-      Math.max(USUAL, ...rest.map(roomOf)) * each + most(rest.map(({ unit }) => unitWidth(unit, each))) <=
-      width / across - (across > 1 ? Math.max(8, each * 0.45) : 0)
-    const fitting = largest(limit, wide, 6)
-    const even = Array.from({ length: across }, (_, column) => (width * (column + 0.5)) / across)
-    const grid = { ...alike, size: fitting, centers: even }
-    if (count === 1) {
-      const block = heightOf(rest, fitting)
-      out.rest = drawGrid(grid, top + (room - block) / 2, 0, width, 0)
-    } else {
-      const rows = grid.rows.map((row, index): Item => {
+function column(values: readonly Value[], main: number, isNarrow: boolean, isPair: boolean, least?: number) {
+  const hasLabels = values.some(({ label }) => label)
+  const isBeside = !hasLabels || !isNarrow
+  const [size, small] = [other(main, least), word(main)]
+  const digits = most(values.map((value) => Math.max(hasLabels || isPair ? USUAL * size : 0, before(value, size))))
+  const units = most(values.map((value) => after(value, size, small)))
+  const labels = most(values.map((value) => labelWidth(value, small)))
+  const gap = hasLabels ? Math.max(8, size * 0.55) : 0
+  const [cap, smallCap] = [size * CAP, small * CAP]
+  const each = isBeside ? cap : cap + near(size) + smallCap
+  const step = !isBeside
+    ? each + Math.max(9, size * 0.6)
+    : // Two beside a main number are as tall as it, where they have room between them.
+      isPair
+      ? Math.max(main * CAP - cap, size * 1.25)
+      : size * 1.55
+  const width = isBeside ? labels + gap + digits + units : Math.max(labels, digits + units)
+  return {
+    width,
+    /** From the top of the first to the line the last stands on, and to the end of what is under that. */
+    last: step * (values.length - 1) + cap,
+    height: step * (values.length - 1) + each,
+    draw: (x: number, y: number) =>
+      values.map((value, index): Figure => {
+        const line = y + cap + index * step
+        const end = isBeside ? x + labels + gap + digits : x + (width - digits - units) / 2 + digits
         return {
-          height: heightOf(row, fitting),
-          draw: (y) => {
-            const drawn = drawGrid(grid, 0, 0, width, 0)
-            const start = index * across
-            const from = drawn[start]!.y - fitting * CAP
-            for (let at = start; at < start + row.length; at++) out.rest[at] = moved(drawn[at]!, y - from)
-          }
+          ...figureAt(value, size, small, end, line),
+          ...(value.label && {
+            label: isBeside
+              ? { x, y: line, size: small, isCentered: false }
+              : { x: x + width / 2, y: line + near(size) + smallCap, size: small, isCentered: true }
+          })
         }
       })
-      stack(rows)
-    }
-    return out
-  }
-
-  if (lead.show === 'gauge' && !(size === '1x1' && rest.length)) return placeDial(lead)
-
-  const isLevel = lead.show === 'level' && !!lead.hasScale && !(size === '1x1' && rest.length)
-  const barHeight = Math.max(12, tile * 0.045)
-  const bar: Item = {
-    height: barHeight,
-    draw: (y) => (out.bar = { x: 0, y, width, height: barHeight, isUpright: false })
-  }
-  const leadHeight = (each: number) => heightOf([lead], each)
-  const leadItem = (each: number, center = middle, share = HALF): Item => ({
-    height: leadHeight(each),
-    draw: (y) =>
-      (out.lead = withWord(
-        figure(
-          held(endOf(center, [lead], each, share), lead, each, 0, width, share),
-          y + each * CAP,
-          each,
-          lead,
-          share
-        ),
-        lead,
-        center
-      ))
-  })
-  const isNarrow = size === '1x1' || size === '1x2'
-  const leadRoom = Math.max(roomOf(lead), lead.show === 'level' ? LEVEL : USUAL)
-  // A word is no wider than the tile, down to the smallest it is drawn. After that it is the word that gives way.
-  const isWordWideEnough = (each: number) => small(each) <= Math.max(SMALLEST, lead.wordLimit)
-  const isWideEnough = (each: number) =>
-    leadRoom * each + unitWidth(lead.unit, each) <= width * (width > 90 ? 0.86 : 1) && isWordWideEnough(each)
-  /** The largest lead that leaves the others their room, with a gap over each part. */
-  const leadBeside = (others: number, count: number) =>
-    largest(
-      400,
-      (each) => isWideEnough(each) && leadHeight(each) + others + count * Math.max(10, each * CAP * 0.25) <= room,
-      6
-    )
-
-  if (size === '1x2' && isLevel) {
-    const close = Math.max(10, tile * 0.035)
-    const gridFor = (each: number) => (rest.length ? gridOf(rest, 0, width, each * HALF, [1]) : undefined)
-    const under = (each: number) => {
-      const grid = gridFor(each)
-      return leadHeight(each) + (grid ? close + gridHeight(grid, 0.6) : 0) + lines.length * (close + each * 0.3 * CAP)
-    }
-    // The level keeps a good part of the height, since how full it is says the most.
-    const number = largest(
-      400,
-      (each) => leadRoom * each + unitWidth(lead.unit, each) <= width * 0.9 && under(each) <= room * 0.6,
-      6
-    )
-    const grid = gridFor(number)
-    let y = bottom
-    const texts = lineItems(number * 0.3)
-    for (const text of [...texts].reverse()) {
-      y -= text.height
-      text.draw(y)
-      y -= close
-    }
-    if (grid) {
-      const readings = gridItem(grid, 0.6)
-      y -= readings.height
-      readings.draw(y)
-      y -= close
-    }
-    leadItem(number).draw(y - leadHeight(number))
-    y -= leadHeight(number) + Math.max(12, tile * 0.045)
-    out.bar = { x: middle - width / 6, y: 0, width: width / 3, height: Math.max(0, y), isUpright: true }
-    return out
-  }
-
-  if (!rest.length) {
-    if (!isLevel && !lines.length) {
-      const share = size === '1x1' ? 0.36 : HALF
-      const each = largest(
-        400,
-        (s) =>
-          Math.max(roomOf(lead), USUAL) * s + unitWidth(lead.unit, s, share) <= width * (isNarrow ? 1 : 0.86) &&
-          isWordWideEnough(s) &&
-          leadHeight(s) <= Math.max(SMALLEST, (tile - 32) * (lead.word ? 0.75 : 0.62)),
-        6
-      )
-      leadItem(each, middle, share).draw(top + (room - leadHeight(each)) / 2)
-      return out
-    }
-    const count = lines.length + (isLevel ? 1 : 0)
-    const each = leadBeside((isLevel ? barHeight : 0) + lines.length * Math.max(9, tile * 0.06), count + 1)
-    const number = lines.length ? each * 0.86 : each
-    stack([leadItem(number), ...(isLevel ? [bar] : []), ...lineItems(number * 0.25)])
-    return out
-  }
-
-  const hasWords = rest.some(({ word }) => word)
-  if (isNarrow) {
-    const columns = [1]
-    const share = size === '1x1' ? 0.6 : HALF
-    const gridFor = (each: number) => gridOf(rest, 0, width, lesser(each, share), columns)
-    const lineRoom = lines.length * SMALLEST * CAP
-    const each = largest(
-      400,
-      (s) =>
-        isWideEnough(s) &&
-        leadHeight(s) + gridHeight(gridFor(s), 0.6) + lineRoom + (2 + lines.length) * Math.max(10, s * CAP * 0.25) <=
-          room,
-      SMALLEST
-    )
-    stack([leadItem(each), gridItem(gridFor(each), 0.6), ...lineItems(SMALLEST)])
-    return out
-  }
-
-  if (size === '2x1' && !hasWords && rest.length <= 2) {
-    const others = (isLevel ? barHeight : 0) + lines.length * SMALLEST * CAP
-    const count = 1 + (isLevel ? 1 : 0) + lines.length
-    const besideOf = (s: number) => lesser(s, 0.4)
-    const needed = (values: readonly Value[], s: number) =>
-      Math.max(USUAL, ...values.map(roomOf)) * s + most(values.map(({ unit }) => unitWidth(unit, s)))
-    const each = largest(
-      400,
-      (s) =>
-        leadHeight(s) + others + count * Math.max(10, s * CAP * 0.25) <= room &&
-        leadRoom * s + unitWidth(lead.unit, s) + needed(rest, besideOf(s)) + Math.max(12, s * 0.3) <= width,
-      SMALLEST
-    )
-    // Very long readings get smaller before they touch the lead.
-    const beside = largest(
-      besideOf(each),
-      (s) => leadRoom * each + unitWidth(lead.unit, each) + needed(rest, s) + 8 <= width,
-      6
-    )
-    const signs = rest.some(({ isSigned }) => isSigned) ? MINUS * beside : 0
-    const [first, second] = [blockWidth([lead], each), blockWidth(rest, beside)]
-    const gap = (width + 20 - first - second - signs) / 3
-    const main = leadItem(each, gap - 10 + first / 2)
-    const end = endOf(width + 10 - gap - second / 2, rest, beside)
-    stack([
-      {
-        height: main.height,
-        draw: (y) => {
-          main.draw(y)
-          // The first meets the lead's top and the last stands on its line, unless that is too near to tell them apart.
-          const apart = rest.length > 1 ? Math.max(each * CAP, beside * CAP * 2.4) : each * CAP
-          const base = y + (each * CAP + apart) / 2
-          out.rest = rest.map((value, index) =>
-            figure(end, index === rest.length - 1 ? base : base - apart + beside * CAP, beside, value)
-          )
-        }
-      },
-      ...(isLevel ? [bar] : []),
-      ...lineItems(SMALLEST)
-    ])
-    return out
-  }
-
-  // The lead, its bar, and the rest in rows under it.
-  const columns =
-    size === '2x1' ? [rest.length, 2] : !hasWords ? [2] : rest.length === 4 ? (width >= 280 ? [4, 2] : [2]) : [3, 2]
-  const limit = size === '2x1' ? 400 : ((tile - 32) * (hasWords && rest.length < 4 ? 0.46 : 0.42)) / CAP
-  const others = (isLevel ? barHeight : 0) + lines.length * SMALLEST * CAP
-  const count = 2 + (isLevel ? 1 : 0) + lines.length
-  const gridFor = (each: number) => gridOf(rest, 0, width, lesser(each, HALF), columns)
-  const each = largest(
-    limit,
-    (s) =>
-      isWideEnough(s) &&
-      leadHeight(s) + gridHeight(gridFor(s), 0.95) + others + count * Math.max(8, s * CAP * 0.25) <= room,
-    SMALLEST
-  )
-  stack([leadItem(each), ...(isLevel ? [bar] : []), gridItem(gridFor(each)), ...lineItems(each * 0.25)])
-  return out
-
-  function moved(drawn: Figure, by: number): Figure {
-    return {
-      ...drawn,
-      y: drawn.y + by,
-      ...(drawn.unit && { unit: { ...drawn.unit, y: drawn.unit.y + by } }),
-      ...(drawn.word && { word: { ...drawn.word, y: drawn.word.y + by } })
-    }
-  }
-
-  function placeDial(main: NonNullable<Content['lead']>): Composition {
-    // An open dial ends above the bottom of its circle. An angle's can be the whole of one.
-    const tall = main.isAngle ? 1 : 0.92
-    // The digits are in the middle of the dial, so a sign takes its room on both sides.
-    const needed =
-      Math.max(main.widest ?? 0, main.room + (main.isSigned ? 2 * MINUS : 0), numberWidth('888') * 1.2) + sidesOf(main)
-    const numberSize = (dial: number) => {
-      const inRing = Math.min((dial * (main.isAngle ? 0.66 : 0.6)) / needed, dial * 0.3)
-      // A long number in a small tile comes closer to the ring instead of being too small to read.
-      return Math.max(inRing, Math.min(SMALLEST, (dial * 0.72) / needed))
-    }
-    const drawDial = (center: number, y: number, dial: number) => {
-      const s = numberSize(dial)
-      const unitSize = Math.max(dial < 70 ? 10 : SMALLEST, s * 0.32)
-      const gap = s * CAP * 0.38
-      const block = s * CAP + (main.unit ? gap + unitSize * CAP : 0)
-      const base = y + dial / 2 - block / 2 + s * CAP
-      out.dial = {
-        x: center - dial / 2,
-        y,
-        size: dial,
-        ...(!main.isAngle && dial >= 104 && { ends: Math.max(11, dial * 0.07) })
-      }
-      out.lead = {
-        x: center + (main.room * s) / 2,
-        y: base,
-        size: s,
-        ...(main.unit && { unit: { x: center, y: base + gap + unitSize * CAP, size: unitSize, isCentered: true } })
-      }
-    }
-    const textItems = lineItems(SMALLEST)
-    const textRoom = sum(textItems.map((item) => item.height + 8))
-    const drawTexts = () => {
-      let y = bottom - textRoom + 8
-      for (const item of textItems) {
-        item.draw(y)
-        y += item.height + 8
-      }
-    }
-    const from = -1
-    if (!rest.length) {
-      const dial = Math.max(1, Math.min(width, (bottom - from - textRoom) / tall))
-      drawDial(middle, from + (bottom - from - textRoom - dial * tall) / 2, dial)
-      drawTexts()
-      return out
-    }
-    if (size === '2x1') {
-      const dial = Math.max(1, Math.min((bottom - from - textRoom) / tall, width * 0.56))
-      const center = dial / 2 - dial * 0.05
-      drawDial(center, from + (bottom - from - textRoom - dial * tall) / 2, dial)
-      const left = center + dial * 0.45
-      const across = width - left
-      const high = bottom - from - textRoom
-      const s = largest(
-        Math.max(READABLE, numberSize(dial) * HALF),
-        (each) =>
-          Math.max(...rest.map((value) => columnWidth([value], each, 0))) <= across &&
-          rest.length * heightOf(rest, each) * 1.3 <= high,
-        6
-      )
-      const each = heightOf(rest, s)
-      const gap = Math.min(each * 0.6, (high - rest.length * each) / Math.max(1, rest.length))
-      let y = from + high / 2 - (rest.length * each + (rest.length - 1) * gap) / 2
-      const right = left + across / 2
-      out.rest = rest.map((value) => {
-        const drawn = withWord(figure(endOf(right, rest, s), y + s * CAP, s, value), value, right)
-        y += each + gap
-        return drawn
-      })
-      drawTexts()
-      return out
-    }
-    // The dial is as large as the readings under it leave, and its number is at least twice theirs.
-    const columnsUnder = isNarrowTile() ? [1] : rest.length === 4 ? (width >= 280 ? [4, 2] : [2]) : [3, 2]
-    const share = isNarrowTile() ? 0.6 : 1.1
-    const under = (each: number) => {
-      const grid = gridOf(rest, 0, width, each, columnsUnder)
-      const high = gridHeight(grid, share)
-      const least = Math.max(14, tile * 0.05)
-      const left = bottom - from - textRoom - high - least
-      return { grid, high, dial: Math.max(1, Math.min(width, left / tall)), spare: 0, least }
-    }
-    let each = 60
-    let next = under(each)
-    while (next.grid.size > READABLE && next.grid.size > numberSize(next.dial) * HALF) {
-      each = Math.max(READABLE, Math.min(each, next.grid.size) - 0.5)
-      next = under(each)
-    }
-    const { grid, high, dial, least } = next
-    const spare = Math.max(0, (bottom - from - textRoom - high - least - dial * tall) / 3)
-    drawDial(middle, from + spare, dial)
-    out.rest = drawGrid(grid, bottom - textRoom - high - spare, 0, width, share)
-    drawTexts()
-    return out
-  }
-
-  function isNarrowTile() {
-    return size === '1x1' || size === '1x2'
   }
 }
 
-/** One more digit than a number has is the most room it keeps, so a short one is never far from the middle. */
+interface Tile {
+  width: number
+  height: number
+  top: number
+  /** Readings are beside the main number, and not under it. */
+  isWide: boolean
+  /** A level stands up. */
+  isTall: boolean
+  /** Readings beside the main number have their labels under them. */
+  isNarrow: boolean
+  /** The size of the main number, and how many labeled readings fit besides it. */
+  main: number
+  count: number
+}
+
+/** What a tile's own shape decides, whatever widget is in it. */
+function tileOf(size: Size, { width, height: given }: { width: number; height: number }): Tile {
+  // A short tile has its numbers a little nearer its name.
+  const isShort = given < 59
+  const top = isShort ? -3 : 0
+  const height = Math.max(1, given - top + (isShort ? 1 : -1))
+  const isWide = width >= 140 && width > height * 1.6
+  const isTall = COUNT[size] === 1 && height > 130 && height > width * 1.4
+  const isNarrow = width < 180
+  const fits = (main: number, count: number) => {
+    const cap = main * CAP
+    const bar = barGap(main) + barHeight(main)
+    const lead = before(FULL, main)
+    if (isWide) {
+      const readings = count
+        ? column(LABELED.slice(0, count), main, isNarrow, count < 3)
+        : { width: 0, height: 0, last: 0 }
+      const body = Math.max(cap, readings.last) + readings.height - readings.last
+      return lead + Math.max(14, main * 0.38) + readings.width <= width && body + bar <= height
+    }
+    const readings = row(LABELED.slice(0, count), main, width)
+    if (!readings) return false
+    const under = count ? apart(main) + readings.height : 0
+    if (isTall) return lead <= width && cap + under <= height * (height < 160 ? 0.44 : 0.34)
+    return (
+      lead <= width * (width < 120 ? 1 : 0.8) &&
+      cap + bar + under <= height * (height < 100 ? 1 : 0.95) &&
+      (height < 60 || cap <= height * 0.27)
+    )
+  }
+  for (let count = COUNT[size]; count > 0; count--) {
+    const main = largest(LEAST, height, (each) => fits(each, count))
+    if (main) return { width, height, top, isWide, isTall, isNarrow, main, count }
+  }
+  const main = largest(1, height, (each) => fits(each, 0)) ?? 1
+  return { width, height, top, isWide, isTall, isNarrow, main, count: 0 }
+}
+
+/**
+ * Where a widget's numbers go, and the bar, dial or graph of the main one. The tile decides the arrangement and the
+ * sizes, and the widget only what there is to arrange. `scale` is how much larger than usual someone has their text.
+ * See "Layout belongs to the host" in docs/specs/widgets.md.
+ */
+export function compose(
+  content: Content,
+  size: Size,
+  { width, height }: { width: number; height: number },
+  scale = 1
+): Composition {
+  const tile = tileOf(size, { width: width / scale, height: height / scale })
+  return scaled(content.lead ? ledBy(content.lead, content.rest, size, tile) : alike(content.rest, tile), scale)
+}
+
+/** Every length in a composition, times `scale`. */
+function scaled<T>(placed: T, scale: number): T {
+  if (scale === 1) return placed
+  if (typeof placed === 'number') return (placed * scale) as T
+  if (Array.isArray(placed)) return placed.map((each) => scaled(each as unknown, scale)) as T
+  if (!placed || typeof placed !== 'object') return placed
+  return Object.fromEntries(Object.entries(placed).map(([name, each]) => [name, scaled(each as unknown, scale)])) as T
+}
+
+/** The places in a list without the last of its least serious values. */
+function withoutLeast(values: readonly Value[], kept: readonly number[]) {
+  const least = Math.min(...kept.map((index) => values[index]!.severity ?? 0))
+  const left = kept.findLast((index) => (values[index]!.severity ?? 0) === least)
+  return kept.filter((index) => index !== left)
+}
+
+/** Draws as many of the values as there is room for, and says where each is by its place in the list. */
+function asManyAsFit<T>(
+  values: readonly Value[],
+  most: number,
+  draw: (shown: readonly Value[], isLast: boolean) => T | undefined,
+  rest: (drawn: T) => Figure[]
+) {
+  let kept = values.map((_, index) => index)
+  while (kept.length > most) kept = withoutLeast(values, kept)
+  for (; ; kept = withoutLeast(values, kept)) {
+    const drawn = draw(
+      kept.map((index) => values[index]!),
+      kept.length === 0
+    )
+    if (drawn) {
+      const figures = rest(drawn)
+      return { drawn, rest: values.map((_, index) => figures[kept.indexOf(index)]) }
+    }
+    if (!kept.length) return undefined
+  }
+}
+
+/** Numbers that matter alike, each as large as a main one: side by side in a wide tile, and under each other elsewhere. */
+function alike(values: readonly Value[], tile: Tile): Composition {
+  const { width, height, top, isWide } = tile
+  const drawn = asManyAsFit(
+    values,
+    values.length,
+    (shown, isNone) => {
+      if (isNone) return []
+      const across = !isWide ? 1 : shown.length === 4 ? 2 : shown.length
+      const down = Math.ceil(shown.length / across)
+      const hasLabels = shown.some(({ label }) => label)
+      const measure = (size: number) => {
+        const [unitSize, small] = [mainUnit(size), word(size)]
+        const digits = most(shown.map((value) => Math.max(USUAL * size, before(value, size))))
+        const units = most(shown.map((value) => after(value, size, unitSize)))
+        const labels = most(shown.map((value) => labelWidth(value, small)))
+        const under = hasLabels ? near(size) + small * CAP : 0
+        const between = Math.max(9, size * 0.4)
+        return { unitSize, small, digits, units, labels, under, between, each: size * CAP + under }
+      }
+      const fits = (size: number) => {
+        const { digits, units, labels, between, each } = measure(size)
+        const own = Math.max(digits + units, labels)
+        return own * across + size * 0.7 * (across - 1) <= width && each * down + between * (down - 1) <= height
+      }
+      // The last one is drawn however small it has to be.
+      const size = largest(shown.length > 1 ? 12 : 1, tile.main, fits)
+      if (!size) return shown.length > 1 ? undefined : []
+      const { unitSize, small, digits, units, under, between, each } = measure(size)
+      const first = top + (height - each * down - between * (down - 1)) / 2 + size * CAP
+      return shown.map((value, index): Figure => {
+        const center = (width * ((index % across) * 2 + 1)) / (across * 2)
+        const y = first + Math.floor(index / across) * (each + between)
+        return {
+          ...figureAt(value, size, unitSize, center - (digits + units) / 2 + digits, y),
+          ...(value.label && { label: { x: center, y: y + under, size: small, isCentered: true } })
+        }
+      })
+    },
+    (figures) => figures
+  )
+  return { rest: drawn?.rest ?? [] }
+}
+
+/** One number that is plainly larger than the rest, with its bar, dial or graph. */
+function ledBy(lead: Lead, values: readonly Value[], size: Size, tile: Tile): Composition {
+  const hasLabels = values.some(({ label }) => label)
+  // A main number that is longer than the tile is wide gets smaller. One that fits hardly does, to keep a reading.
+  const fitting = Math.min(1, tile.width / (before(lead, tile.main) + after(lead, tile.main, mainUnit(tile.main))))
+  const smallest = Math.max(14, tile.main * fitting * 0.75)
+  // Without labels, readings fit where labeled ones don't.
+  const drawn = asManyAsFit(
+    values,
+    hasLabels ? tile.count : COUNT[size],
+    (rest, isAlone) => {
+      for (const least of isAlone ? [14] : [14, 12])
+        for (let main = tile.main; main >= (isAlone ? 14 : smallest); main--) {
+          const placed = place(lead, rest, main, tile, least)
+          if (placed) return placed
+        }
+      return isAlone ? alone(lead, tile) : undefined
+    },
+    (placed) => placed.rest
+  )
+  return { ...drawn!.drawn, rest: drawn!.rest }
+}
+
+type Placed = Omit<Composition, 'rest'> & { rest: Figure[] }
+
+/** Only the number, as large as fits: what is left where nothing else does. */
+function alone(lead: Lead, { width, height, top }: Tile): Placed {
+  const fits = (size: number) =>
+    before(lead, size) + after(lead, size, Math.min(12, size)) <= width && size * CAP <= height * 0.9
+  const size = largest(1, height, fits) ?? 1
+  const unitSize = Math.min(12, size)
+  const end = (width - before(lead, size) - after(lead, size, unitSize)) / 2 + before(lead, size)
+  return { lead: figureAt(lead, size, unitSize, end, top + (height + size * CAP) / 2), rest: [] }
+}
+
+function place(lead: Lead, rest: readonly Value[], main: number, tile: Tile, least: number): Placed | undefined {
+  const { width, height, top, isWide, isTall, isNarrow } = tile
+  const middle = top + height / 2
+  const cap = main * CAP
+  const isLevel = lead.show === 'level' && lead.hasScale
+  const isGauge = lead.show === 'gauge' && (lead.hasScale || lead.isAngle)
+  const label = lead.show === 'number' ? lead.label : undefined
+  // What is under the number and belongs to it.
+  const tail = label ? near(main) + word(main) * CAP : 0
+  const widthAt = (size: number) =>
+    Math.max(before(lead, size) + after(lead, size, mainUnit(size)), label ? labelWidth(lead, word(size)) : 0)
+  const own = widthAt(main)
+
+  /** The number, with the room of its digits and its unit centered, and its sign held inside the tile. */
+  const centered = (center: number, y: number, size = main): Figure => {
+    const unitSize = mainUnit(size)
+    const [digits, rest] = [(lead.room + sides(lead)) * size, after(lead, size, unitSize)]
+    const end = Math.max(before(lead, size), Math.min(width - rest, center + (digits - rest) / 2))
+    return {
+      ...figureAt(lead, size, unitSize, end, y),
+      ...(label && { label: { x: center, y: y + near(size) + word(size) * CAP, size: word(size), isCentered: true } })
+    }
+  }
+  /** The number against the left edge. */
+  const first = (y: number) => {
+    const narrow = before(lead, main) + after(lead, main, mainUnit(main))
+    const end = (own - narrow) / 2 + before(lead, main)
+    return {
+      ...figureAt(lead, main, mainUnit(main), end, y),
+      ...(label && { label: { x: own / 2, y: y + tail, size: word(main), isCentered: true } })
+    }
+  }
+
+  if (lead.show === 'graph') {
+    const keys = lead.keys ? lead.keys * KEY.height + (lead.keys - 1) * KEY.gap : 0
+    const under = keys ? near(main) + 2 + keys : 0
+    if (isWide) {
+      const side = Math.max(own, keys ? width * 0.38 : 0)
+      if (own > width * 0.52 || cap + under > height) return
+      const y = middle - (cap + under) / 2 + cap
+      const from = side + Math.max(12, main * 0.3)
+      return {
+        lead: first(y),
+        rest: [],
+        graph: { x: from, y: top + 2, width: width - from, height: height - 4 },
+        ...(keys && { keys: { x: 0, y: y + under - keys, width: side, height: keys } })
+      }
+    }
+    if (own > width || cap > height * 0.42) return
+    const y = top + Math.max(2, main * 0.14) + cap
+    const from = y + under + barGap(main)
+    return {
+      lead: centered(width / 2, y),
+      rest: [],
+      graph: { x: 0, y: from, width, height: top + height - 2 - from },
+      ...(keys && { keys: { x: 0, y: y + under - keys, width, height: keys } })
+    }
+  }
+
+  if (!rest.length && !isLevel && !isGauge) {
+    // The only thing to see, so it is a step larger.
+    const size = Math.min(main * 1.3, (main * width * 0.94) / own, (height * 0.5) / CAP)
+    if (size < 14) return
+    const under = label ? near(size) + word(size) * CAP : 0
+    return { lead: centered(width / 2, middle - (size * CAP + under) / 2 + size * CAP, size), rest: [] }
+  }
+
+  /** A dial as large as a box, its number and unit in the middle of it. */
+  const dialIn = (x: number, y: number, across: number, down: number) => {
+    const share = lead.isAngle ? 1 : 0.87
+    const full = Math.min(across, down / share)
+    const ends = !lead.isAngle && full >= 110 ? 13 : 0
+    // Smaller by what its range takes under it, and no wider than it was.
+    const ring = Math.min(across, (down - ends) / share)
+    if (ring < 50) return undefined
+    const from = y + (down - ring * share - ends) / 2
+    const room = Math.max(lead.room, lead.widest ?? 0) + 2 * sides(lead) + (lead.isSigned ? 2 * MINUS : 0)
+    const size = Math.min(ring * 0.28, (ring * 0.68) / room)
+    const [unitSize, center] = [mainUnit(size), x + across / 2]
+    const all = size * CAP + (lead.unit ? near(size) + 1 + unitSize * CAP : 0)
+    const line = from + ring / 2 - all / 2 + size * CAP
+    return {
+      size,
+      height: ring * share + ends,
+      // The ring is this much of the picture it is drawn in.
+      dial: {
+        x: center - ring / 2 / RING,
+        y: from - (1 - RING) * (ring / 2 / RING),
+        size: ring / RING,
+        ...(ends && { ends: { y: from + ring * share + ends, size: 12 } })
+      },
+      lead: {
+        x: center + (lead.room * size) / 2,
+        y: line,
+        size,
+        ...(lead.unit && {
+          unit: { x: center, y: line + near(size) + 1 + unitSize * CAP, size: unitSize, isCentered: true }
+        })
+      }
+    }
+  }
+  /** What is with a dial is plainly smaller than the number in it. */
+  const isPlain = (size: number, inDial: number) => size <= Math.max(14, inDial * 0.62)
+
+  if (isWide && rest.length) {
+    const isPair = rest.length < 3
+    const readings = column(rest, main, isNarrow, isPair, least)
+    const right = width - readings.width
+    if (isGauge) {
+      const room = right - Math.max(12, main * 0.3)
+      const drawn = dialIn(0, top, Math.min(room, height / (lead.isAngle ? 1 : 0.87)), height)
+      if (!drawn || !isPlain(other(main, least), drawn.size) || readings.height > height) return
+      return { dial: drawn.dial, lead: drawn.lead, rest: readings.draw(right, middle - readings.height / 2) }
+    }
+    // Two stand with the last on the main number's line. More are taller than it, and it is level with their middle.
+    const over = isPair ? Math.max(readings.last, cap) : Math.max(readings.height / 2 + cap / 2, cap)
+    const body = over + Math.max(tail, isPair ? readings.height - readings.last : readings.height / 2 - cap / 2)
+    const whole = body + (isLevel ? barGap(main) + barHeight(main) : 0)
+    if (own + Math.max(12, main * 0.3) > right || whole > height) return
+    const y = middle - whole / 2
+    return {
+      lead: first(y + over),
+      rest: readings.draw(right, isPair ? y + over - readings.last : y + over - cap / 2 - readings.height / 2),
+      ...(isLevel && { bar: { x: 0, y: y + body + barGap(main), width, height: barHeight(main), isUpright: false } })
+    }
+  }
+
+  const readings = rest.length ? row(rest, main, width) : undefined
+  if (rest.length && !readings) return
+  const gap = readings ? apart(main) : 0
+  const under = readings ? gap + readings.height : 0
+  if (isGauge) {
+    const drawn = dialIn(0, top, width, height - under)
+    if (!drawn || (readings && !isPlain(readings.size, drawn.size))) return
+    // The dial and the readings are centered together.
+    const from = top + (height - under + drawn.height) / 2 + gap
+    return { dial: drawn.dial, lead: drawn.lead, rest: readings?.draw(from) ?? [] }
+  }
+  if (own > width) return
+  if (isLevel && isTall) {
+    const space = barGap(main) * 1.2
+    const across = Math.min(width * 0.42, 56)
+    const long = height - cap - space - under
+    return {
+      bar: { x: (width - across) / 2, y: top, width: across, height: long, isUpright: true },
+      lead: centered(width / 2, top + long + space + cap),
+      rest: readings?.draw(top + height - readings.height) ?? []
+    }
+  }
+  const bar = isLevel ? barGap(main) + barHeight(main) : 0
+  const whole = cap + tail + bar + under
+  if (whole > height) return
+  const y = middle - whole / 2
+  return {
+    lead: centered(width / 2, y + cap),
+    ...(isLevel && {
+      bar: { x: 0, y: y + cap + barGap(main), width, height: barHeight(main), isUpright: false }
+    }),
+    rest: readings?.draw(y + whole - readings.height) ?? []
+  }
+}
+
+/** How much of the picture of a dial its ring is across. */
+const RING = 0.87
+
+/** How much longer a number may lately have been, and still have that room: a digit, and a little. */
 export const SPARE = DIGIT * 1.1

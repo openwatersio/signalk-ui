@@ -459,6 +459,38 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         admin.stop()
     }
 
+    @Test func readsAndSavesTheSourcePriority() async throws {
+        let admin = try await signedInAdmin()
+        let saved = try await admin.priorities()
+        let groups = try await admin.sourceGroups()
+        _ = await admin.sourceNames()
+        let longer = Priorities.delay(of: saved) + 6_000
+        let result = await Task { @MainActor in
+            try await admin.save(priorities: Priorities.toServer(saved: saved, groups: groups, changed: [], delay: longer))
+            let now = try await admin.priorities()
+            #expect(Priorities.delay(of: now) == longer)
+            #expect(now["groups"] == saved["groups"], "A group nobody put in order isn’t saved")
+            #expect(now["overrides"] == saved["overrides"])
+        }.result
+        await #expect(throws: Never.self) { try await admin.save(priorities: saved) }
+        try result.get()
+        #expect(try await admin.priorities() == saved)
+        admin.stop()
+    }
+
+    @Test func ignoresCoursesFromInstrumentsWhenTold() async throws {
+        let admin = try await signedInAdmin()
+        let before = try #require(try await admin.ignoresInstrumentCourses())
+        let result = await Task { @MainActor in
+            try await admin.ignoreInstrumentCourses(!before)
+            #expect(try await admin.ignoresInstrumentCourses() == !before)
+        }.result
+        await #expect(throws: Never.self) { try await admin.ignoreInstrumentCourses(before) }
+        try result.get()
+        #expect(try await admin.ignoresInstrumentCourses() == before)
+        admin.stop()
+    }
+
     @Test func choosesUnits() async throws {
         let (admin, config, own) = (try await admin(), "/signalk/v1/unitpreferences/config", "/signalk/v1/applicationData/user/unitpreferences/1.0.0")
         let custom = "/signalk/v1/unitpreferences/presets/custom/test-\(UUID().uuidString.lowercased())"
@@ -481,7 +513,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("knows the units") { session.units != nil }
         let before = try #require(session.units?.boat)
         try await session.chooseUnits(nil)
-        #expect(session.units?.own == nil && session.units?.canShareOwn == false)
+        #expect(session.units?.own == nil)
         await session.loadUnitSamples()
         #expect(session.unitSamples["nautical-metric"] == "kn · m · °C · mbar")
 
@@ -495,7 +527,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         reading.cancel()
 
         try await session.setBoatUnits("metric")
-        #expect(session.units?.boat == "metric" && session.units?.canShareOwn == false)
+        #expect(session.units?.boat == "metric")
         try await session.setBoatUnits(before)
 
         // Chosen on another device, then deleted by an admin.
@@ -517,6 +549,90 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.units == units)
         session.signOut()
         #expect(session.units == nil && session.unitSamples.isEmpty)
+        session.stop()
+    }
+
+    @Test func managesConnectionsAsTheyAreByNow() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        await session.loadConnections()
+        #expect(session.connections.list.value == nil)
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let admin = try await admin()
+        // Nothing sends to it.
+        let id = "test \(UUID().uuidString.prefix(6))", path = "/skServer/providers"
+        let made = try JSON.parse(#"{"id":"\#(id)","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"udp","port":"41999","kept":[1.5,{"a":null}]}}"#)
+        _ = try await admin.json(path, method: "POST", body: made)
+        func there() async throws -> JSON? { try await admin.json(path).array?.first { $0["id"]?.string == id } }
+        let before = try #require(try await there())
+        await session.loadConnections()
+        func shown() -> BoatConnection? { session.connections.list.value?.first { $0.id == id } }
+        #expect(shown()?.isEnabled == true)
+
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears that nothing comes in") { shown().map(session.health)?.isProblem == true }
+        keeping.cancel()
+        await keeping.value
+        #expect(session.connections.rates.isEmpty, "Nobody was there to hear another number")
+
+        // Someone else changes its port, which enabling and disabling it leaves alone.
+        var changed = try #require(before.object), options = try #require(before["options"]?.object)
+        options["port"] = "41998"
+        (changed["options"], changed["originalId"]) = (.object(options), .string(id))
+        _ = try await admin.json("\(path)/\(id.asPathPart)", method: "PUT", body: .object(changed))
+        try await session.setEnabled(false, connection: id)
+        #expect(shown()?.isEnabled == false)
+        let after = try await there()
+        #expect(after?["enabled"] == false)
+        #expect(after?["options"] == .object(options))
+        try await session.setEnabled(true, connection: id)
+        #expect(try await there()?["enabled"] == true)
+
+        try await session.name(" Mast ", source: "\(id).GP")
+        #expect(session.connections.sources.title(of: "\(id).GP") == "Mast")
+        #expect(try await admin.json("/skServer/sourceAliases")["\(id).GP"] == "Mast")
+        try await session.name("", source: "\(id).GP")
+        #expect(session.connections.sources.title(of: "\(id).GP") == "GPS")
+        #expect(try await admin.json("/skServer/sourceAliases")["\(id).GP"] == nil)
+
+        try await session.removeConnection(id)
+        #expect(shown() == nil)
+        #expect(try await there() == nil)
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.setEnabled(true, connection: id) }
+        session.signOut()
+        #expect(session.connections.list.value == nil)
+        session.stop()
+    }
+
+    /// A list that can't be read says why, and one that was read before stays.
+    @Test func saysWhyThereAreNoConnections() async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer(path, with: "<html>")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        await session.loadConnections()
+        guard case .failed("The server answered with something else.") = session.connections.list else {
+            Issue.record("It says nothing")
+            return
+        }
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183"},{"id":"by hand","editable":false}]"#)
+        await session.loadConnections()
+        way.answer(path, with: #"{"message":"Disk full"}"#, status: 500)
+        await session.loadConnections()
+        #expect(session.connections.list.value?.map(\.id) == ["gps", "by hand"])
+        // A save that fails leaves it as it was, and says why.
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183"},{"id":"by hand","editable":false}]"#)
+        way.answer("\(path)/gps", with: #"{"message":"Disk full"}"#, status: 500)
+        await #expect(throws: ServerError(status: 500, message: "Disk full")) { try await session.setEnabled(false, connection: "gps") }
+        #expect(session.connections.list.value?.first?.isEnabled == true)
+        // One set up by hand has more than the server says, which a save would lose.
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.setEnabled(false, connection: "by hand") }
+        #expect(!way.asked.contains { $0.hasPrefix("PUT") && $0.contains("hand") })
         session.stop()
     }
 

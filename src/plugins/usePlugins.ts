@@ -3,10 +3,30 @@ import { useQuery } from '@tanstack/react-query'
 import { ServerError } from '@/server/http'
 import { queries } from '@/server/queries'
 import { browse } from './catalog'
-import { buildPlugins } from './model'
+import { listPlugins, withStatuses, type Plugin } from './model'
+import type { ServerPlugin, Status, Store, Webapp } from '@/server/types'
 
 // While npm is working the server sends events, but a missed one would leave "Installing…" up forever.
 const WATCH_MS = 5000
+
+/** Keeps the last answer, for everything on the page that asks with the same arguments. */
+function shared<A extends unknown[], T>(make: (...args: A) => T) {
+  let last: { args: A; made: T } | undefined
+  return (...args: A) => {
+    if (!last || args.some((arg, i) => arg !== last!.args[i])) last = { args, made: make(...args) }
+    return last.made
+  }
+}
+
+// Several parts of every page read these at once. The list takes a while to make, so they share one, and it is only
+// made again when a package changes, not each time a plugin or connection says how it is doing.
+const listOf = shared((plugins?: ServerPlugin[], webapps?: Webapp[], store?: Store) =>
+  listPlugins({ plugins, webapps, store })
+)
+const listsOf = shared((list: Plugin[], statuses?: Status[]) => {
+  const all = withStatuses(list, statuses)
+  return { all, installed: all.filter((e) => e.installed), changed: all.filter((e) => e.change) }
+})
 
 /** Every plugin the server knows about, installed or not. Installed ones arrive first and don't need the internet. */
 export function usePlugins({ kept = false } = {}) {
@@ -19,20 +39,8 @@ export function usePlugins({ kept = false } = {}) {
       state.data?.installing.some((e) => e.isInstalling || e.isRemoving || e.isWaiting) ? WATCH_MS : false
   })
   const statuses = useQuery(queries.statuses)
-  const all = useMemo(
-    () =>
-      buildPlugins({
-        plugins: plugins.data,
-        webapps: webapps.data,
-        store: store.data,
-        statuses: statuses.data
-      }),
-    [plugins.data, webapps.data, store.data, statuses.data]
-  )
   return {
-    all,
-    installed: useMemo(() => all.filter((e) => e.installed), [all]),
-    changed: useMemo(() => all.filter((e) => e.change), [all]),
+    ...listsOf(listOf(plugins.data, webapps.data, store.data), statuses.data),
     isPending: plugins.isPending || webapps.isPending,
     error: plugins.error ?? webapps.error,
     catalog: {

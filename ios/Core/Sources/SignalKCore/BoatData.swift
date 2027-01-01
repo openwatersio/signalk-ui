@@ -261,10 +261,10 @@ extension BoatData {
     /// Groups people look at most come first.
     private static let order = ["navigation", "environment", "electrical", "propulsion", "tanks", "steering", "performance"]
 
-    static func groupName(_ group: String) -> String { groups[group] ?? pathName(group) }
+    public static func groupName(_ group: String) -> String { groups[group] ?? pathName(group) }
 
     /// The first part of a path. Paths at the top, such as name and mmsi, describe the boat.
-    static func group(of path: String) -> String { path.contains(".") ? parts(of: path)[0] : "design" }
+    public static func group(of path: String) -> String { path.contains(".") ? parts(of: path)[0] : "design" }
 
     /// A level's name: Data at the top, a group's name, or the last part of its path in words.
     public static func levelName(_ path: String) -> String {

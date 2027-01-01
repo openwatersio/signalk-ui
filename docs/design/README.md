@@ -27,7 +27,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Use of space
 
-- **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page. This is for rows, as in settings. A reading on an instrument has its label [right under it](#numbers-that-change).
+- **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page. This is for rows, as in settings. A reading on an instrument has its label [touching it](#numbers-that-change).
 - **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
 - **Things people arrange line up by themselves.** The steps they move and resize by are as large as the smallest thing, so nothing can sit slightly off from what is beside it.
 - **A screen of things people arrange is filled, and shapes stay close.** What they arranged fills the screen with no empty margin beside it, on every screen. A widget's shape may change a little from one to another, never from square to tall and narrow: a screen held upright turns the grid and keeps the shapes.
@@ -39,15 +39,17 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 A reading is never at rest: it gains a digit, passes zero, goes missing and comes back, while someone looks at it from across the cabin.
 
 - **Judge a number while it changes.** Every layout is tried with values that pass zero, gain a digit and go missing before it is called right. A picture of one moment isn't enough.
-- **Digits stay where they are.** A number that goes back and forth between lengths, or passes zero, doesn't move the digits it keeps. It makes room once, the first time it needs more, and then holds it. Its digits end at a fixed line, its unit starts right after, and the minus sign hangs outside. Repeated numbers are never aligned left.
-- **What is centered is the room, not the number.** The room fits the longest the number has been in the last minute, up to one digit more than it has now. A steady number fills it and is centered. In a column of numbers the digits end on one line and the units start on one.
+- **Digits stay where they are.** A number that goes back and forth between lengths, or passes zero, doesn't move the digits it keeps. It makes room once, the first time it needs more, and then holds it for a minute. Its digits end at a fixed line and its unit starts right after. Repeated numbers are never aligned left.
+- **What is centered is the room, not the number.** The room fits the longest the number has been in the last minute. For a large number that is up to one digit more than it has now, or a short one would look off center. A steady number fills its room and is centered. In a stack of numbers the digits end on one line and the units start on one.
 - **A value keeps its decimals.** They don't change as it passes 10 or 100, and nothing on an instrument reads as negative zero.
-- **What leads is plainly larger.** Beside one main number, every other is about half its height and no more than two thirds, unless it would then be too small to read. Where the main one has little room, the others get smaller with it.
-- **One gap runs through a thing.** Everything in a tile that is stacked has the same space between every two parts, measured from the digits and not from the box around them. Room left over is shared by all the gaps, and never collects around one part.
-- **Numbers side by side stand on one line,** whatever their sizes. Two beside a larger one fill its height: the top of the first meets its top, and the second stands on its line.
-- **A label touches its value.** It is centered right under it, no further than half the height of the digits, and nearer than anything else is. A wider place gets more columns, and never a wider gap between a word and its number.
+- **The space decides the sizes, and not what is in it.** The main number's size follows from the shape of its tile, and everything else is a share of that: other numbers about a third, labels and units after them a quarter, the gaps and the bar too. Tiles of one shape next to each other then match, whatever they show. Sizing each number to fill what is left is what makes a grid look uneven.
+- **Stacked, the other numbers are a row. Wide, they are a stack.** Under a main number they are side by side across the tile. Beside one they are one under the other. Every widget does the same, however many numbers it has.
+- **Space is shared out, and never collects around one part.** What is in a tile is centered in it as one group. The gaps in it follow from the main number, and are measured from the digits and not from the box around them.
+- **Numbers side by side stand on one line,** whatever their sizes. Two stacked beside a larger one fill its height: the top of the first meets its top, and the second stands on its line.
+- **A label touches its value.** In a row it is centered right under it, no further than half the height of the digits. In a stack it is before it on the same line. Either way it is nearer than anything else is.
+- **A unit that says what a number is needs no label.** In a battery, 12.8 V can only be the voltage. A label is for two values that share a unit, such as a solar charger's battery and panel. Then every value there has one, so none looks like it was forgotten.
 
-[Type and spacing in widgets](../research/20-widget-type-and-spacing.md) has the measurements behind these.
+[Type, spacing and alignment inside a widget](../research/appearance/widget-type-and-spacing.md) has the measurements behind these.
 
 ## Repeated things match
 
@@ -57,6 +59,7 @@ A reading is never at rest: it gains a digit, passes zero, goes missing and come
 - **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
 - **Things a person could confuse show what tells them apart.** Boats go by their names, and only two that share a name show their addresses. Detail that tells nothing apart is noise.
 - **The same value keeps its size and its place as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular. Where a number does outgrow that, it gets smaller at once, so it is never wider than its place, and stays smaller for a minute after it is a digit shorter again, so a value near where it gains a digit holds one size. Numbers sized together are held together. Growing back is eased and never a jump, except for someone who asked for less motion.
+- **Motion that follows live data comes to rest between readings.** A bar that eases to a new level arrives before live data is next drawn, and it moves without changing the size of anything, so the page around it is not laid out again for every frame. Motion that never rests keeps the device drawing sixty times a second, which a laptop shows as heat and a boat pays for from its battery.
 - **Things that matter equally are the same size.** Numbers side by side share one size, the largest that fits all of them, so a longer word or unit beside one doesn't make it look less important. Only the thing meant to be seen first is larger.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
 - **A label is plainly nearer what it names than anything else.** Between two columns of labels and values, the gap is wide enough that no label looks like it belongs to the value before it.

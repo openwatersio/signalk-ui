@@ -131,9 +131,9 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and the words of its readings | 12 px Roboto Flex medium, muted. A word is under its reading, and half its size where that is larger | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
-| A widget's unit | The same, and larger with a large number: half the number's size after it, and a third in a dial | 12 pt, as the name | 12 sp, as the name |
-| A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
+| A widget's name and the labels of its readings | 12 px Roboto Flex medium, muted. A label is a quarter of the main number's size where that is larger | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's unit | The same, and a little under half the size of a main number it is after | 12 pt, as the name | 12 sp, as the name |
+| A widget's number | Roboto Flex semibold, at the size [the tile decides](../specs/widgets.md#layout-belongs-to-the-host) | Roboto Flex semibold, as large as the tile allows | The same as iOS |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
@@ -384,6 +384,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Remove | `Trash2` | `trash` | `delete` |
 | Units | None | None | `straighten` |
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
+| Put in order | `GripVertical` | The list's own handle | `drag_handle` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
 | To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |

@@ -56,7 +56,7 @@ Names, descriptions and categories for well-known plugins come from [src/plugins
 - [specs](docs/specs) says what something should do, and how much of it is built.
 - [native](docs/native) has the plan for the iOS and Android apps, and how the design becomes native.
 - [proposals](docs/proposals) are put forward for a decision. Each is a snapshot of when it was written, and isn't kept up to date. What was decided is in the specs.
-- [research](docs/research) is what we found out before deciding. It is a snapshot from its date, and isn't kept up to date.
+- [research](docs/research) is a library of what we found out, by subject. Each note is true as of the date of its evidence, and is corrected when new evidence disproves it. Its [README](docs/research/README.md) lists the notes and has the rules for writing one.
 
 Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
 
@@ -88,6 +88,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
 | `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
+| `npm run perf`                          | Measures what each page costs the browser while a busy boat streams to it, on a server of its own. [scripts/perf.mjs](scripts/perf.mjs) lists the pages and options                                              |
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
 | `npm run server -- --no-security`       | Runs the local server with security disabled                                                                                                                                                                     |
 
@@ -178,7 +179,7 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 - Read a value's metadata through `withDefaults`, so every screen has the same defaults.
 - A `displayFormat` applies to its `targetUnit` only. It replaces the one decimal Signal K's own presets give every angle, and the server marks what is stored for the value in `displayUnits.override`.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
-- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/11-gauge-ranges.md](docs/research/11-gauge-ranges.md). Don't estimate one.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/widgets-and-dashboards/gauge-ranges.md](docs/research/widgets-and-dashboards/gauge-ranges.md). Don't estimate one.
 - Run `npm run tokens` after changing it. The native apps learn from it which angles have a side.
 - Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
@@ -189,6 +190,10 @@ Paths already in the code are not an example to follow.
 ### Design
 
 A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
+
+### Performance
+
+[docs/performance.md](docs/performance.md) says what the project holds a page's cost to, and how to measure it. A change meant to make a page cheaper, or one that adds motion, a subscription or work for each message from the boat, runs `npm run perf` on the pages it touches before and after and says in the description what it measured. Keep that document's figures and its list of what costs too much in step with the change.
 
 ### Screenshots
 
@@ -218,10 +223,11 @@ Each feature has a page in [docs/features](docs/features) that says what it does
 
 What to look for in this project, besides what any review covers:
 
-- **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, nothing may be sent.
+- **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, and is the kind of answer that was asked for and not a page from a proxy, nothing may be sent.
 - **The way back from a web app's page.** Where a phone app loads a web app's page again, follow it from a page someone reached later, and from an address with a part after #, as well as from the first page. Try it after a form that failed, one still on its way and one that was answered.
 - **Where else a schema says it.** Where code reads one keyword of a plugin's schema, such as `required`, `type` or `default`, check the other places JSON Schema lets the same thing be said: inside `allOf`, `anyOf`, `oneOf` and `if`/`then`/`else`, and by `const` or `enum` in place of `type`.
 - **A case that can't occur.** Before reporting an unusual path, ID or name, check that the specification and the server allow it, as [Fixes](#fixes) says. Report code written for one that they don't.
+- **What is refused.** Where code decides whose requests go through, such as the preview passing a request on to Signal K, look for a test of the request that must be refused as well as of the one let through.
 
 ## Releases
 

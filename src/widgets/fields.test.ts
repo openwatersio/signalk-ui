@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Size } from '@/home/model'
 import { typeOf } from './catalog'
 import { layOut, slotsOf, type Field } from './fields'
-import { slotsIn, type Part } from './tree'
+import { slotsIn } from './tree'
 
 const FIELDS: Field[] = [
   { id: 'voltage', show: 'number', path: 'voltage' },
@@ -96,8 +96,8 @@ describe('layOut', () => {
         expect(layOut(typeOf(id!)!.fields!, size, all), `${id} at ${size}`).toMatchObject({ is: 'figures', show })
   })
 
-  it('shows as many in a tall tile as in a wide one', () => {
-    expect(slotsIn(layOut(FIELDS, '1x2', all))).toEqual(['charge', 'voltage', 'current'])
+  it('shows one more than the main one in a tall tile, and two in a wide one', () => {
+    expect(slotsIn(layOut(FIELDS, '1x2', all))).toEqual(['charge', 'voltage'])
     expect(slotsIn(layOut(typeOf('engine')!.fields!, '2x1', all))).toEqual(['revolutions', 'coolant', 'oil'])
   })
 
@@ -122,42 +122,28 @@ describe('layOut', () => {
   })
 })
 
-describe('layOut with a part of a whole', () => {
+describe('layOut for a tank', () => {
   const TANK = typeOf('tank')!.fields!
-  const last = (part: Part | undefined) => (part!.children as Part[]).at(-1)
 
-  it('puts both on a line under the level', () => {
-    for (const size of ['1x2', '2x1'] as const) {
-      expect(slotsIn(layOut(TANK, size, all))).toEqual(['level', 'volume', 'capacity'])
-      expect(last(layOut(TANK, size, all))).toMatchObject({ is: 'portion', value: 'volume', of: 'capacity' })
-    }
+  it('shows how full it is and how much is left', () => {
+    for (const size of ['1x1', '1x2', '2x1'] as const)
+      expect(slotsIn(layOut(TANK, size, all)), size).toEqual(['level', 'volume'])
   })
 
-  it('keeps the line for the one the boat reports, and drops it with neither', () => {
-    expect(slotsIn(layOut(TANK, '2x1', without('capacity')))).toEqual(['level', 'volume'])
-    expect(last(layOut(TANK, '2x1', without('volume')))).toMatchObject({ of: 'capacity', label: 'Capacity' })
-    expect(JSON.stringify(layOut(TANK, '2x1', without('volume', 'capacity')))).not.toContain('portion')
+  it('shows the one the boat reports', () => {
+    expect(slotsIn(layOut(TANK, '2x1', without('volume')))).toEqual(['level'])
+    expect(slotsIn(layOut(TANK, '2x1', without('level')))).toEqual(['volume'])
   })
+})
 
-  it('leaves the line out of the smallest tile, unless one of them is in an alarm zone', () => {
-    expect(slotsIn(layOut(TANK, '1x1', all))).toEqual(['level'])
-    const severity = (slot: string) => (slot === 'capacity' ? 2 : 0)
-    expect(slotsIn(layOut(TANK, '1x1', all, severity))).toEqual(['level', 'volume', 'capacity'])
-  })
+describe('layOut for a graph', () => {
+  const GRAPH = typeOf('graph')!.fields!
 
-  it('gives them the tile when the boat reports no level', () => {
-    for (const size of ['1x1', '1x2', '2x1'] as const) {
-      expect(layOut(TANK, size, without('level'))!.children).toEqual([{ is: 'value', value: 'volume', of: 'capacity' }])
-      expect(layOut(TANK, size, without('level', 'volume'))!.children).toEqual([
-        { is: 'value', value: 'capacity', label: 'Capacity' }
-      ])
-    }
-  })
-
-  it('has room for other numbers as well', () => {
-    const fields: Field[] = [...TANK, { id: 'temperature', show: 'number', path: 'temperature' }]
-    expect(slotsIn(layOut(fields, '1x1', all))).toEqual(['level', 'temperature'])
-    expect(slotsIn(layOut(fields, '2x1', all))).toEqual(['level', 'temperature', 'volume', 'capacity'])
+  it('has a key to the other lines, except where there is no room or their names are where they end', () => {
+    const hasKeys = (size: Size, direction?: 'vertical') => layOut(GRAPH, size, all, undefined, direction)!.hasKeys
+    expect((['1x1', '2x1', '1x2', '2x2'] as const).map((size) => hasKeys(size))).toEqual([false, true, true, false])
+    expect(hasKeys('2x2', 'vertical')).toBe(true)
+    expect(layOut(GRAPH, '2x1', without('value2', 'value3'))!.hasKeys).toBe(false)
   })
 })
 
@@ -176,15 +162,6 @@ describe('slotsOf', () => {
 
   it('puts the main field first, so a tap opens what the widget leads with', () => {
     expect(Object.keys(slotsOf(FIELDS)).slice(0, 3)).toEqual(['charge', 'voltage', 'current'])
-  })
-
-  it('has a slot for a whole, after the part of it', () => {
-    expect(typeOf('tank')!.slots).toEqual({
-      level: { title: 'Level', kind: 'ratio', scaled: true, under: 'currentLevel' },
-      volume: { title: 'Volume', kind: 'number', under: 'currentVolume' },
-      capacity: { title: 'Capacity', kind: 'number', under: 'capacity' }
-    })
-    expect(Object.keys(typeOf('tank')!.slots)).toEqual(['level', 'volume', 'capacity'])
   })
 
   it('leaves the path of a field without one to the person', () => {

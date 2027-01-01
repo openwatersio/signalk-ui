@@ -7,10 +7,10 @@ import { LEVEL_ICONS } from '@/notifications/levels'
 import { Switch } from './Control'
 import { Graph, Keys } from './Graph'
 import { compose, SPARE, type Box, type Content, type Figure as Placed, type Value } from './compose'
-import { useBox, useFitting, useLately } from './fit'
+import { useBox, useLately } from './fit'
 import { WIDGET_ICONS } from './icons'
 import { BASELINE, DIGIT, CHEVRONS, MINUS, numberWidth } from './metrics'
-import { saidOf, severityOf, shareOf, type SlotData, type State } from './slots'
+import { severityOf, shareOf, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -45,10 +45,6 @@ export interface Drawing extends Scope {
 /** The slot a part shows, when it names one that the widget has. */
 const slotOf = (part: Part, { slots }: Scope) => (typeof part.value === 'string' ? slots[part.value] : undefined)
 
-/** The slot a part's value is a share of, such as a tank's capacity. */
-const wholeOf = (part: Part, { slots, absent }: Drawing) =>
-  typeof part.of === 'string' && !absent.has(part.of) ? slots[part.of] : undefined
-
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
 const GROWS = new Set(['stack', 'value', 'figures', 'switch', 'graph'])
 /** How a part shares a stack's room with its siblings. */
@@ -80,8 +76,6 @@ function isLeftOut(part: Part, drawing: Drawing): boolean {
     return drawn.length > 0 && drawn.every((child) => !isPart(child) || isLeftOut(child, drawing))
   }
   const isAbsent = (slot: unknown) => typeof slot === 'string' && drawing.absent.has(slot)
-  // A part of something is shown without its whole, and a portion can show the whole alone.
-  if (part.of !== undefined) return isAbsent(part.value) || (part.value === undefined && isAbsent(part.of))
   return slotsIn(part).some(isAbsent)
 }
 
@@ -209,45 +203,23 @@ function useDecimals(slots: readonly SlotData[], of: string): SlotData[] {
 }
 
 interface Shown {
-  part: Part
   slot: SlotData
-  /** A word under it: what it is, or what it is a part of. */
-  word: string
-  hasUnit: boolean
-  /** What a whole's zones say about it, which can differ from the part's. */
-  wholeState?: State
+  /** What it is, where its unit doesn't say. */
+  label: string
 }
 
 /**
- * A widget's numbers, and the bar or the dial of the main one, placed together so that their sizes and the space
- * between them follow from each other. Each number keeps the room it has lately needed, so it stays where it is as it
+ * A widget's numbers, and the bar, dial or graph of the main one, placed together so that their sizes and the space
+ * between them follow from the tile. Each number keeps the room it has lately needed, so it stays where it is as it
  * changes. `compose` says where everything goes.
  */
 function Figures({ part, drawing }: { part: Part; drawing: Drawing }) {
   const { slots, size } = drawing
   const { ref, box } = useBox(USUAL_BOXES[size])
-  const parts = (Array.isArray(part.children) ? part.children : []).filter(
-    (child): child is Part => isPart(child) && !isLeftOut(child, drawing)
-  )
-  const shown = parts.flatMap((child): Shown[] => {
-    const slot = child.is === 'value' && slotOf(child, drawing)
-    if (!slot) return []
-    const whole = wholeOf(child, drawing)
-    const word = child.label === undefined ? '' : textOf(child.label, drawing)
-    if (!whole) return [{ part: child, slot, word, hasUnit: true }]
-    // The whole says the unit of both, unless they differ.
-    const own = whole.unit === slot.unit ? '' : slot.unit
-    return [
-      {
-        part: child,
-        slot,
-        word: [word, own, `of ${saidOf(whole)}`].filter(Boolean).join(' '),
-        hasUnit: false,
-        wholeState: whole.state
-      }
-    ]
+  const shown = (Array.isArray(part.children) ? part.children : []).flatMap((child): Shown[] => {
+    const slot = isPart(child) && !isLeftOut(child, drawing) && slotOf(child, drawing)
+    return slot ? [{ slot, label: child.label === undefined ? '' : textOf(child.label, drawing) }] : []
   })
-  const portions = parts.filter(({ is }) => is === 'portion').map((child) => portionOf(child, drawing))
 
   // It is of everything the widget reads and not only of what shows, so it outlasts an alarm that puts one reading in
   // another's place. A tile of another size shows other readings, and starts afresh.
@@ -263,36 +235,37 @@ function Figures({ part, drawing }: { part: Part; drawing: Drawing }) {
     [size, ...shown.map(({ slot }) => slot.format)].join('\n')
   )
   const read = shown.map((each, index) => ({ ...each, slot: slotsRead[index]! }))
-  const rooms = useLately(
-    read.map(({ slot }) => numberWidth(slot.text.replace(/^-/, ''))),
-    of,
-    SPARE
-  )
+  const main = part.show === 'alike' ? undefined : read[0]
+  const widths = read.map(({ slot }) => numberWidth(slot.text.replace(/^-/, '')))
+  const spared = useLately(widths, of, SPARE)
+  const held = useLately(widths, of)
+  // A large number far shorter than its room would look off center. In a small one that is a few pixels.
+  const rooms = widths.map((_, index) => (main && index ? held : spared)[index]!)
   const signs = useLately(
     read.map(({ slot }) => (slot.text.startsWith('-') ? MINUS : 0)),
     of
   )
-  const values = read.map(({ slot, word, hasUnit }, index): Value => ({
+  const values = read.map(({ slot, label }, index): Value => ({
     room: rooms[index]!,
     isSigned: signs[index]! > 0,
     isSided: slot.side !== undefined,
+    severity: severityOf(slot.state),
     ...(slot.widest && { widest: numberWidth(slot.widest) }),
-    ...(hasUnit && slot.unit && { unit: slot.unit }),
-    ...(word && { word })
+    ...(slot.unit && { unit: slot.unit }),
+    ...(label && { label })
   }))
-  const isAlike = part.show === 'alike'
-  const main = isAlike ? undefined : read[0]
+  const graph = part.show === 'graph' && graphOf(part, drawing)
   const content: Content = {
     ...(main && {
       lead: {
         ...values[0]!,
-        show: part.show === 'level' || part.show === 'gauge' ? part.show : 'number',
+        show: part.show === 'level' || part.show === 'gauge' || part.show === 'graph' ? part.show : 'number',
         hasScale: !!main.slot.scale,
-        isAngle: !!main.slot.zero
+        isAngle: !!main.slot.zero,
+        ...(graph && part.hasKeys === true && { keys: graph.slots.length - 1 })
       }
     }),
-    rest: main ? values.slice(1) : values,
-    lines: portions.map(({ wordings }) => wordings[0] ?? '')
+    rest: main ? values.slice(1) : values
   }
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   const placed = compose(content, size, box, rem / 16)
@@ -316,79 +289,59 @@ function Figures({ part, drawing }: { part: Part; drawing: Drawing }) {
     <span ref={ref} style={room(part)} className="relative block min-h-0 min-w-0 self-stretch">
       {main && placed.dial && <Dial slot={main.slot} at={placed.dial} />}
       {main && placed.bar && <Bar slot={main.slot} at={placed.bar} />}
-      {read.map(({ slot, word, wholeState }, index) => {
+      {graph && placed.graph && (
+        <span style={within(placed.graph)} className="absolute flex">
+          <Graph {...graph} style={{ flex: '1 1 0' }} />
+        </span>
+      )}
+      {graph && placed.keys && (
+        // Beside its lines a number starts at the edge, and so does its key.
+        <span style={within(placed.keys)} className={cn('absolute flex', !placed.graph?.x && 'justify-center')}>
+          <Keys {...graph} />
+        </span>
+      )}
+      {read.map(({ slot, label }, index) => {
         const at = figures[index]
-        return (
-          at && (
-            <Figure
-              key={index}
-              slot={slot}
-              word={word}
-              wholeState={wholeState}
-              at={at}
-              width={box.width}
-              easing={easing}
-            />
-          )
-        )
-      })}
-      {portions.map((portion, index) => {
-        const at = placed.lines[index]
-        return at && <Portion key={index} {...portion} style={{ top: at.y - at.size * BASELINE, fontSize: at.size }} />
+        return at && <Figure key={index} slot={slot} label={label} at={at} width={box.width} easing={easing} />
       })}
     </span>
   )
 }
 
+const within = ({ x, y, width, height }: Box): CSSProperties => ({ left: x, top: y, width, height })
+
 interface FigureProps {
   slot: SlotData
-  word: string
-  wholeState?: State
+  label: string
   at: Placed
   /** How wide the body is, since a number is placed by where it ends. */
   width: number
   easing?: string | false
 }
 
-/** A number with its digits ending where they are placed, its unit, and its word. */
-function Figure({
-  slot,
-  word,
-  wholeState = 'normal',
-  at: { x, y, size, unit, word: under },
-  width,
-  easing
-}: FigureProps) {
+/** A number with its digits ending where they are placed, its unit, and its label. */
+function Figure({ slot, label, at, width, easing }: FigureProps) {
+  const { x, y, size } = at
   // The last digit's own spacing is after it. A chevron has its room beside the digits on both sides.
   const end = x + (slot.side === undefined ? 0 : (CHEVRONS / 2) * size)
+  const small = ({ x, y, size }: NonNullable<Placed['unit']>) => ({ left: x, top: y - size * BASELINE, fontSize: size })
+  const look = ({ isCentered }: NonNullable<Placed['unit']>) =>
+    cn(SMALL, 'absolute text-muted-foreground', isCentered && '-translate-x-1/2', easing)
   return (
     <span data-figure style={{ color: isOff(slot.state) ? COLORS[slot.state] : undefined }}>
+      {at.label && (
+        <span data-label style={small(at.label)} className={look(at.label)}>
+          {label}
+        </span>
+      )}
       <Digits
         slot={slot}
         style={{ right: width - end, top: y - size * BASELINE, fontSize: size }}
         className={cn('absolute', easing)}
       />
-      {unit && slot.unit && (
-        <span
-          data-unit
-          style={{ left: unit.x, top: unit.y - unit.size * BASELINE, fontSize: unit.size }}
-          className={cn(SMALL, 'absolute text-muted-foreground', unit.isCentered && '-translate-x-1/2', easing)}
-        >
+      {at.unit && slot.unit && (
+        <span data-unit style={small(at.unit)} className={look(at.unit)}>
           {slot.unit}
-        </span>
-      )}
-      {under && (
-        <span
-          data-word
-          style={{
-            left: under.x,
-            top: under.y - under.size * BASELINE,
-            fontSize: under.size,
-            color: isOff(wholeState) ? COLORS[wholeState] : undefined
-          }}
-          className={cn(SMALL, 'absolute -translate-x-1/2 text-muted-foreground', easing)}
-        >
-          {word}
         </span>
       )}
     </span>
@@ -409,43 +362,6 @@ function label(part: Part, drawing: Drawing) {
       {textOf(part.text, drawing)}
     </span>
   )
-}
-
-/** How much there is of a whole, in the ways it can be said, longest first, and the state of what it says. */
-function portionOf(part: Part, drawing: Drawing) {
-  const slot = slotOf(part, drawing)
-  const whole = wholeOf(part, drawing)
-  const word = part.label === undefined ? '' : textOf(part.label, drawing)
-  const worst = [slot, whole].reduce((a, b) => (severityOf(b?.state) > severityOf(a?.state) ? b : a))
-  return { wordings: wordingsOf(slot, whole, word), state: worst?.state ?? 'normal' }
-}
-
-/** A portion as small text on one line: "124 L of 200 L", or as much of that as fits. */
-function Portion({ wordings, state, style }: ReturnType<typeof portionOf> & { style: CSSProperties }) {
-  const { box, wording } = useFitting(wordings)
-  return (
-    <span
-      ref={box}
-      style={{ ...style, color: isOff(state) ? COLORS[state] : undefined }}
-      className="absolute inset-x-0 truncate text-center leading-none text-muted-foreground tabular-nums"
-    >
-      {wording}
-    </span>
-  )
-}
-
-/** The ways to say a portion, longest first. */
-function wordingsOf(slot: SlotData | undefined, whole: SlotData | undefined, word: string) {
-  const ofWhole = whole && `of ${saidOf(whole)}`
-  // On its own, a whole can't be left as a number that reads as how much there is.
-  if (!slot) return ofWhole ? [`${word} ${saidOf(whole)}`.trim(), ofWhole] : []
-  const own = saidOf(slot)
-  // The shortest keeps the one that is in an alarm zone, which the line is colored for.
-  const shortest = ofWhole && severityOf(whole.state) > severityOf(slot.state) ? ofWhole : own
-  const all = ofWhole
-    ? [`${own} ${ofWhole}`, ...(slot.unit === whole.unit ? [`${slot.text} ${ofWhole}`] : []), shortest]
-    : [own]
-  return word ? [`${word} ${all[0]}`, ...all] : all
 }
 
 function icon(part: Part, drawing: Drawing) {
@@ -493,21 +409,17 @@ const arc = (radius: number, dial: Dial, from: number, to: number) => {
 /** A level's track, filled as far as its value is in its range. */
 function Bar({ slot, at }: { slot: SlotData; at: Box & { isUpright: boolean } }) {
   const share = shareOf(slot)
-  const { x, y, width, height, isUpright } = at
+  /** How far of its own length the fill is out of the track, in percent. */
+  const offset = share === undefined ? 0 : Number(((1 - share) * 100).toFixed(2))
   return (
-    <span
-      role="presentation"
-      style={{ left: x, top: y, width, height }}
-      className="absolute overflow-hidden rounded-full bg-muted"
-    >
+    <span role="presentation" style={within(at)} className="absolute overflow-hidden rounded-full bg-muted">
       {share !== undefined && (
         <span
-          className="absolute rounded-full transition-[width,height] duration-500 motion-reduce:transition-none"
+          // Moved, not resized: a size that eases is laid out again for every frame. Done before live data draws again,
+          // or the fill would never rest.
+          className="absolute inset-0 rounded-full transition-transform duration-200 motion-reduce:transition-none"
           style={{
-            left: 0,
-            [isUpright ? 'bottom' : 'top']: 0,
-            [isUpright ? 'height' : 'width']: `${share * 100}%`,
-            [isUpright ? 'width' : 'height']: '100%',
+            translate: at.isUpright ? `0 ${offset}%` : `${-offset}%`,
             background: COLORS[slot.state]
           }}
         />
@@ -526,7 +438,7 @@ function Dial({ slot, at }: { slot: SlotData; at: NonNullable<ReturnType<typeof 
     <svg
       viewBox={`0 0 100 ${tall}`}
       style={{ left: at.x, top: at.y, width: at.size, height: (at.size * tall) / 100 }}
-      className="absolute"
+      className="absolute overflow-visible"
       aria-hidden
     >
       <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
@@ -544,11 +456,11 @@ function Dial({ slot, at }: { slot: SlotData; at: NonNullable<ReturnType<typeof 
         />
       )}
       {slot.scale && at.ends && (
-        <g fill="var(--muted-foreground)" fontSize={(at.ends / at.size) * 100} textAnchor="middle">
-          <text x="22" y="90">
+        <g fill="var(--muted-foreground)" fontSize={(at.ends.size / at.size) * 100} textAnchor="middle">
+          <text x="22" y={((at.ends.y - at.y) / at.size) * 100}>
             {slot.shown(slot.scale.lower)}
           </text>
-          <text x="78" y="90">
+          <text x="78" y={((at.ends.y - at.y) / at.size) * 100}>
             {slot.shown(slot.scale.upper)}
           </text>
         </g>

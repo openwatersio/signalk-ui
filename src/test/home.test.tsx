@@ -29,7 +29,7 @@ function say(item: WidgetItem, context: Context) {
   }
   const worst = shown.reduce((a, b) => (severityOf(b[1].state) > severityOf(a[1].state) ? b : a))
   const [slot, { text, unit, side, state, message, isStale }] = worst
-  const word = type.fields?.find(({ id }) => id === slot)?.label ?? (slot === 'capacity' ? 'Capacity' : undefined)
+  const word = type.fields?.find(({ id }) => id === slot)?.label
   return {
     size,
     title: reading.name,

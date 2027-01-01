@@ -18,8 +18,8 @@ export interface FieldsCase {
 /** The first value drawn, unless it is one of several that are all alike. */
 function mainOf(part: unknown): string | undefined {
   if (!part || typeof part !== 'object') return undefined
-  const { is, show, value, children } = part as { is?: string; show?: string; value?: unknown; children?: unknown[] }
-  if (is === 'portion' || show === 'alike') return undefined
+  const { show, value, children } = part as { show?: string; value?: unknown; children?: unknown[] }
+  if (show === 'alike') return undefined
   if (typeof value === 'string') return value
   for (const child of children ?? []) {
     const found = mainOf(child)

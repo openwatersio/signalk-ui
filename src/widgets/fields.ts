@@ -24,16 +24,11 @@ export interface Field {
   show: 'number' | 'level' | 'gauge' | 'switch' | 'graph'
   /** Where its value is, below the widget's device. Without one the person picks it. */
   path?: string
-  /**
-   * For a number that is part of something, where the whole is: a tank's capacity, for "124 L of 200 L". What someone
-   * chooses for it is saved under this path, as the field's own is under its `id`.
-   */
-  of?: string
   /** What to call it, where a name made from its path won't do. */
   title?: string
   /**
-   * A word beside its value, such as "Oil", where the unit doesn't say what it is. A bar and a dial have no room for
-   * one, so there it is only said to a screen reader.
+   * What its value is, such as "Oil", where the unit doesn't say. When one reading of a widget needs it, they all have
+   * one. A bar and a dial are what the widget is about, so there it is only said to a screen reader.
    */
   label?: string
   kind?: Kind
@@ -63,7 +58,6 @@ export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
         id,
         show,
         path,
-        of,
         title,
         kind = show === 'switch' ? 'boolean' : 'number',
         suggest,
@@ -95,43 +89,22 @@ export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
               }
             ])
           ]
-        return of
-          ? [
-              [id, own],
-              [of, { title: pathName(of), kind, under: of }]
-            ]
-          : [[id, own]]
+        return [[id, own]]
       }
     )
   )
 
 const column = (grow: number, ...children: Part[]): Part => ({ is: 'stack', grow, children })
-const row = (grow: number, ...children: Part[]): Part => ({ is: 'stack', direction: 'row', grow, children })
 
 /** A widget's numbers, which are placed together. What `show` says is how the first is drawn, or that they are all alike. */
-const figures = (show: Field['show'] | 'alike', numbers: readonly Field[], lines: Part[] = []): Part => ({
+const figures = (show: Field['show'] | 'alike', numbers: readonly Field[]): Part => ({
   is: 'figures',
   show,
-  children: [
-    ...numbers.map(({ id, label, of }) => ({
-      is: 'value',
-      value: id,
-      ...(label && { label }),
-      ...(of && { of })
-    })),
-    ...lines
-  ]
+  children: numbers.map(({ id, label }) => ({ is: 'value', value: id, ...(label && { label }) }))
 })
 
-/** A field with only what the boat reports of a part and its whole. A whole on its own says what it is. */
-function reportedOf(field: Field, absent: ReadonlySet<string>): Field[] {
-  const { id, of } = field
-  if (!of || absent.has(of)) return absent.has(id) ? [] : [{ ...field, of: undefined }]
-  return [absent.has(id) ? { ...field, id: of, of: undefined, label: pathName(of) } : field]
-}
-
 /** How many fields besides the main one stay readable at each size. */
-const ROOM: Record<Size, number> = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4 }
+const ROOM: Record<Size, number> = { '1x1': 1, '1x2': 1, '2x1': 2, '2x2': 4 }
 /** How many stay large at each size when none is the main one. */
 const ALIKE: Record<Size, number> = { '1x1': 2, '1x2': 3, '2x1': 2, '2x2': 4 }
 
@@ -150,58 +123,41 @@ export function layOut(
   /** For a graph, which way its time runs. */
   direction: Direction = 'horizontal'
 ): Part | undefined {
-  const reported = fields.flatMap((field) => reportedOf(field, absent))
+  const reported = fields.filter(({ id }) => !absent.has(id))
   const main = reported.find((field) => field.main) ?? reported[0]
   if (!main) return undefined
   if (main.show === 'graph') return graphed(main, size, absent, direction)
-  const wholes = new Set(fields.flatMap(({ of }) => of ?? []))
-  const portions = new Set([...wholes, ...fields.filter(({ of }) => of).map(({ id }) => id)])
-  const severityOf = ({ id, of }: Field) => Math.max(severity(id), of ? severity(of) : 0)
   const mostSerious = (from: Field[], count: number) => {
-    const kept = [...from].sort((a, b) => severityOf(b) - severityOf(a)).slice(0, count)
+    const kept = [...from].sort((a, b) => severity(b.id) - severity(a.id)).slice(0, count)
     return from.filter((field) => kept.includes(field))
   }
 
-  if (reported.length > 1 && fields.every((field) => field.show === 'number' && !field.main && !field.of))
+  if (reported.length > 1 && fields.every((field) => field.show === 'number' && !field.main))
     return figures('alike', mostSerious(reported, ALIKE[size]))
 
-  const others = reported.filter(
-    // One cell has no room for a line of words as well as a number and its bar, unless something is wrong.
-    (field) =>
-      field !== main &&
-      // A graph is drawn only where it leads.
-      field.show !== 'graph' &&
-      !(size === '1x1' && portions.has(field.id) && !severityOf(field))
-  )
+  // A graph is drawn only where it leads.
+  const others = reported.filter((field) => field !== main && field.show !== 'graph')
   const rest = mostSerious(others, ROOM[size])
-  const numbers = rest.filter(({ id }) => !portions.has(id))
-  const lines = rest.filter(({ id }) => portions.has(id))
   if (main.show === 'switch')
-    return column(1, { is: 'switch', value: main.id, grow: 1 }, ...(numbers.length ? [figures('alike', numbers)] : []))
-  return figures(
-    main.show,
-    [main, ...numbers],
-    lines.map(({ id, of, label }) => ({
-      is: 'portion',
-      ...(wholes.has(id) ? { of: id } : { value: id, ...(of && { of }) }),
-      ...(label && { label })
-    }))
-  )
+    return column(1, { is: 'switch', value: main.id, grow: 1 }, ...(rest.length ? [figures('alike', rest)] : []))
+  return figures(main.show, [main, ...rest])
 }
 
 /**
  * A graph: its newest value as a number, a key to the other lines the boat reports, and the lines. One cell has no
  * room for the key, and the largest size has the lines' names where they end instead, unless they run up and would end
- * side by side. A wide tile has the lines beside the numbers, and any other under them.
+ * side by side.
  */
 function graphed({ id, lines = [], span }: Field, size: Size, absent: ReadonlySet<string>, direction: Direction): Part {
-  const shown = { value: id, lines: lines.flatMap((line) => (absent.has(line.id) ? [] : [line.id])) }
-  const isVertical = direction === 'vertical'
-  const value = (grow: number): Part => ({ is: 'value', value: id, unit: 'inline', align: 'start', grow })
-  const graph: Part = { is: 'graph', ...shown, span, direction, grow: 5 }
-  const hasKeys = shown.lines.length > 0 && size !== '1x1' && (size !== '2x2' || isVertical)
-  const keys: Part[] = hasKeys ? [{ is: 'keys', ...shown }] : []
-  if (size === '2x1' && (hasKeys || isVertical)) return row(1, column(2, value(1), ...keys), { ...graph, grow: 3 })
-  if (size === '2x2' && hasKeys) return column(1, row(2, value(6), column(5, ...keys)), { ...graph, grow: 7 })
-  return column(1, value(size === '1x1' || size === '2x1' ? 4 : 2), ...keys, graph)
+  const shown = lines.flatMap((line) => (absent.has(line.id) ? [] : [line.id]))
+  return {
+    is: 'figures',
+    show: 'graph',
+    value: id,
+    lines: shown,
+    span,
+    direction,
+    hasKeys: shown.length > 0 && size !== '1x1' && (size !== '2x2' || direction === 'vertical'),
+    children: [{ is: 'value', value: id }]
+  }
 }

@@ -35,7 +35,7 @@ Each entry says what plugins build for themselves today, what the host should gi
 
 ### Light, dark and night colors
 
-- **What plugins build today:** their own color schemes, a switch between them, and sometimes a setting for accent colors. Of 24 webapps on the demo server, 7 read `environment.mode` to follow the boat's day and night setting, and the rest each decide alone. See [the ecosystem research](research/02-signalk-ui-ecosystem.md).
+- **What plugins build today:** their own color schemes, a switch between them, and sometimes a setting for accent colors. Of 24 webapps on the demo server, 7 read `environment.mode` to follow the boat's day and night setting, and the rest each decide alone. See [the ecosystem research](research/signal-k/signalk-ui-ecosystem.md).
 - **Why it's the host's job:** a boat has one answer to "is it night?", and a person has one preference for how the screen looks. A plugin with its own switch is one more place to set it, and one more screen that stays bright at 2 a.m.
 - **What the host gives:** anything the host draws, such as a widget, a settings form or a notification, takes the host's colors with no work from the plugin. A plugin drawing its own screen should be told the current look and given the colors to use, so it never asks the person.
 - **Where it stands:** forms, widgets and notifications are drawn by this UI and follow its light, dark and night colors. A plugin's own webapp, opened in a frame, is told nothing and keeps its own colors.
@@ -43,7 +43,7 @@ Each entry says what plugins build for themselves today, what the host should gi
 ### A settings screen
 
 - **What plugins build today:** a custom settings screen that replaces the form the server makes from the plugin's schema. 44 packages in the app store ship one.
-- **Why they build it:** mostly not because the generated form was poor. A [survey of all 44](research/10-plugin-settings-screens.md) found 6 that show only what a schema form would. The rest need something a schema can't say: a button that does something, the plugin's current status, or choices that come from the boat. A custom screen replaces the whole form, so a plugin that needs one button rewrites every field.
+- **Why they build it:** mostly not because the generated form was poor. A [survey of all 44](research/plugins-and-settings/plugin-settings-screens.md) found 6 that show only what a schema form would. The rest need something a schema can't say: a button that does something, the plugin's current status, or choices that come from the boat. A custom screen replaces the whole form, so a plugin that needs one button rewrites every field.
 - **What the host gives:** a settings schema that can say more. The form made from it gains the three things plugins most often left it to get: a status block the plugin publishes, action buttons, and options fetched from the plugin. With those and a few smaller field kinds, 37 of the 44 would need no screen of their own. The survey lists each addition and how many packages it covers.
 - **Where it stands:** this UI makes the form from the schema, and still loads a plugin's own settings screen where it ships one. None of the additions exists.
 
@@ -75,5 +75,5 @@ It runs on a released server as it is. The fifth principle is where the server m
 
 ## Open questions
 
-- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#from-a-plugin) has the ways there are.
+- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#from-a-plugin) has the ways there are, and none is chosen. The [UI host proposal](proposals/ui-host.md#widgets) shows how one of them would look.
 - How a plugin adds to a map. Signal K's resources already carry routes, waypoints, notes and charts from plugins to chart apps, which is a place to start.

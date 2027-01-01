@@ -23,7 +23,14 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
-import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashboards } from '@/home/dashboards'
+import {
+  DashboardsProvider,
+  FindDashboards,
+  isDashboard,
+  useDashboardPlaces,
+  useSharedDashboards,
+  type DashboardLink
+} from '@/home/dashboards'
 import { ArrangeMenu, Handle, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
@@ -59,7 +66,7 @@ function Frame() {
   const hasMenu = !isInPhoneApp() && !(isPhoneSize && isBesideApp)
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
-      {photo && <Backdrop photo={photo} isSoft={pathname !== '/'} />}
+      {photo && <Backdrop photo={photo} isSoft={!isDashboard(pathname)} />}
       {hasMenu && <Menu />}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
@@ -97,9 +104,10 @@ function Menu() {
   const isBar = useIsBar()
   const { places, current, isMissing } = useDashboardPlaces()
   const isAt = (to: string) => pathname === to || pathname.startsWith(`${to}/`)
-  const dashboards: Place[] = places.map(({ id, name, icon, to }, index) => ({
+  const dashboards: Place[] = places.map(({ id, name, icon, to, state }, index) => ({
     id,
     to,
+    state,
     label: name,
     picture: (className: string) => <PageIcon page={{ id, icon }} index={index} className={className} />,
     isCurrent: id === current,
@@ -172,6 +180,7 @@ function Menu() {
 interface Place {
   id: string
   to: string
+  state?: DashboardLink['state']
   label: string
   picture: (className: string) => ReactNode
   isCurrent: boolean
@@ -213,11 +222,11 @@ function More({ hidden, open, onOpenChange }: MoreProps) {
   )
 }
 
-function MoreItem({ to, label, picture, isCurrent, drag }: Place & { drag?: ReturnType<typeof useArranged> }) {
+function MoreItem({ to, state, label, picture, isCurrent, drag }: Place & { drag?: ReturnType<typeof useArranged> }) {
   return (
     <DropdownMenuItem
       {...drag?.spot}
-      render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
+      render={<Link to={to} state={state} aria-current={isCurrent ? 'page' : undefined} />}
       className={cn('aria-[current=page]:text-primary', drag?.spot.className)}
     >
       {picture('size-5 flex-none')}
@@ -397,11 +406,12 @@ interface DestinationProps extends Place {
   drag?: ReturnType<typeof useArranged>
 }
 
-function Destination({ to, label, picture, isCurrent, isInMore, drag }: DestinationProps) {
+function Destination({ to, state, label, picture, isCurrent, isInMore, drag }: DestinationProps) {
   return (
     <Link
       {...drag?.spot}
       to={to}
+      state={state}
       aria-current={isCurrent ? 'page' : undefined}
       // Names that someone chose can be longer than there is room for.
       title={label}
@@ -422,7 +432,7 @@ function useScrollMemory() {
   const positions = useRef(new Map<string, number>())
   const { key, pathname } = useLocation()
   const [params] = useSearchParams()
-  // Each dashboard is a page of its own, though they share a path.
+  // An address from an earlier version names its dashboard in `?page=`.
   const page = pathname === '/' ? `/${params.get('page') ?? ''}` : pathname
   const type = useNavigationType()
   const isBack = type === 'POP'
@@ -436,7 +446,7 @@ function useScrollMemory() {
     const element = main.current!
     const remembered = positions.current
     // Home names the dashboard that is showing in its address while the dashboards are arranged. It is still that one.
-    if (type === 'REPLACE' && pathname === '/' && from.current === '/') remembered.set(key, element.scrollTop)
+    if (type === 'REPLACE' && isDashboard(pathname) && isDashboard(from.current)) remembered.set(key, element.scrollTop)
     else element.scrollTop = isBack ? (remembered.get(key) ?? 0) : 0
     from.current = pathname
     const remember = () => remembered.set(latest.current, element.scrollTop)

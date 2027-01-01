@@ -40,6 +40,18 @@ sealed class Screen(val address: String) {
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
     data object Units : Screen("units")
+    /** The ways instruments reach Signal K. */
+    data object Connections : Screen("connections")
+    /** One of them, by its ID. */
+    data class Connection(val id: String) : Screen("connection $id")
+    /** A device on a connection, by the source its data has. */
+    data class Device(val source: String) : Screen("device $source")
+    /** What a device sends. */
+    data class DeviceData(val source: String) : Screen("device-data $source")
+    /** The boat's sets of units, for an admin. */
+    data object UnitPresets : Screen("unit-presets")
+    /** One of them, by its ID. */
+    data class UnitPreset(val id: String) : Screen("unit-preset $id")
     /** Who can sign in to the boat. */
     data object Users : Screen("users")
     data object NewUser : Screen("new-user")
@@ -48,6 +60,8 @@ sealed class Screen(val address: String) {
     /** What an admin gave access, which is not what a connection finds on the boat's network. */
     data object AccessDevices : Screen("access-devices")
     data class AccessDevice(val id: String) : Screen("access-device $id")
+    /** Which source Signal K prefers when several report the same thing. */
+    data object SourcePriority : Screen("source-priority")
     /** Where the boat's settings are without the web UI. */
     data object StandardAdmin : Screen("admin")
     /** Signal K's documentation. */
@@ -69,7 +83,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this == NewUser || this is User || this is AccessDevice
+    private val isForm get() = this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -81,9 +95,13 @@ sealed class Screen(val address: String) {
             "notice" -> Notice(address.substringAfter(' '))
             "user" -> User(address.substringAfter(' '))
             "access-device" -> AccessDevice(address.substringAfter(' '))
+            "unit-preset" -> UnitPreset(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
+            "connection" -> Connection(address.substringAfter(' '))
+            "device" -> Device(address.substringAfter(' '))
+            "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, Users, NewUser, AccessDevices, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
         }
     }
 }

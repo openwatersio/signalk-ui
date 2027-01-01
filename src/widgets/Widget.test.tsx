@@ -20,7 +20,8 @@ describe('a battery that reports only its charge', () => {
   it('has a bar', () => {
     draw({ path: CHARGE, value: 0.82, meta: { units: 'ratio' } })
     const fill = screen.getByRole('presentation').firstElementChild as HTMLElement
-    expect(fill.style.width).toBe('82%')
+    // All but 18% of it is in the track.
+    expect(fill.style.translate).toBe('-18%')
   })
 
   it('has no bar without a range, since an empty one would read as an empty battery', () => {
@@ -303,7 +304,7 @@ describe('a solar charger that reports more than fits', () => {
   })
 
   it('says which voltage is which', () => {
-    expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, Alarm')
+    expect(say(solar, context).text).toBe('186 W, Current 13 A, Battery 14 V, Panel 60 V, Alarm')
   })
 })
 
@@ -344,38 +345,23 @@ describe('a tank', () => {
     meta: { units: 'ratio', displayUnits: { formula: 'value * 100', symbol: '%', displayFormat: '0' } }
   }
   const volume = liters('currentVolume', 0.124)
-  const capacity = liters('capacity', 0.2)
 
   it.each([
-    ['both', [level, volume, capacity], '124 L of 200 L', '62%, 124 L of 200 L'],
-    ['only its volume', [level, volume], '124 L', '62%, 124 L'],
-    ['only its capacity', [level, capacity], 'Capacity 200 L', '62%, Capacity 200 L'],
-    ['no level', [volume, capacity], 'of 200 L', '124 L of 200 L']
-  ])('says how much it holds with %s', (_, items, drawn, said) => {
-    const context = contextOf(...items)
-    render(<Widget item={tank} context={context} />)
-    screen.getByText(drawn)
+    ['both', [level, volume], ['62', '124'], '62%, 124 L'],
+    ['only its level', [level], ['62'], '62%'],
+    ['only its volume', [volume], ['124'], '124 L']
+  ])('shows how full it is and how much is left with %s', (_, items, drawn, said) => {
+    const context = contextOf(...items, liters('capacity', 0.2))
+    const { container } = render(<Widget item={tank} context={context} />)
+    expect([...container.querySelectorAll('[data-number]')].map((each) => parseFloat(each.textContent!))).toEqual(
+      drawn.map(Number)
+    )
     expect(say(tank, context).text).toBe(said)
-  })
-
-  it('names both units where someone chose different ones', () => {
-    const gallons = liters('capacity', 0.2, {
-      displayUnits: { formula: 'value * 264.172', symbol: 'gal', displayFormat: '0' }
-    })
-    render(<Widget item={tank} context={contextOf(volume, gallons)} />)
-    screen.getByText('L of 53 gal')
   })
 
   it('colors its volume in an alarm zone', () => {
     const low = liters('currentVolume', 0.024, { zones: [{ upper: 0.03, state: 'alarm' }] })
-    render(<Widget item={tank} context={contextOf(level, low, capacity)} />)
-    expect(screen.getByText('24 L of 200 L').style.color).toBe('var(--destructive)')
-  })
-
-  it('colors its capacity in an alarm zone, under a volume that is fine', () => {
-    const wrong = liters('capacity', 0.2, { zones: [{ lower: 0.19, state: 'alarm' }] })
-    render(<Widget item={tank} context={contextOf(volume, wrong)} />)
-    expect(screen.getByText('of 200 L').style.color).toBe('var(--destructive)')
-    expect(screen.getByText('124').parentElement!.style.color).not.toBe('var(--destructive)')
+    render(<Widget item={tank} context={contextOf(level, low)} />)
+    expect(screen.getByText('24').parentElement!.style.color).toBe('var(--destructive)')
   })
 })

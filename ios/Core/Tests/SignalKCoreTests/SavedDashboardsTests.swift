@@ -28,7 +28,7 @@ import Testing
     /// A new file or list fails here until something runs it.
     @Test func everyFileAndListIsRun() throws {
         let files = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { !$0.hasPrefix(".") }
-        #expect(files == ["dashboards.json"])
+        #expect(files.sorted() == ["dashboards.json", "unit-presets.json"])
         #expect(Set(Self.file.object!.keys) == Set(["about"] + Self.lists))
         for list in Self.lists { #expect(Self.file[list]?.array?.isEmpty == false, "\(list)") }
     }

@@ -86,9 +86,4 @@ extension Session {
         _ = try await link.data("\(Self.security)/\(path)", method: method, body: body.map(JSON.object))
     }
 }
-
-private extension String {
-    /// Itself as one part of an address, whatever it holds.
-    var asPathPart: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? self }
-}
 #endif
