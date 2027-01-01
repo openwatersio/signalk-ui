@@ -1,6 +1,12 @@
 # Platform constraints for a new Signal K UI
 
-A new UI can ship as an ordinary Signal K plugin and cover almost everything the stock admin UI does. It cannot replace the stock UI outright, and it does not need to: `/admin/` is the recovery path. The main limits are three fixed permission levels, HTTPS on boat networks, undocumented admin endpoints, and the lack of a standard way for plugins to describe UI contributions.
+What can a UI that ships as an ordinary Signal K plugin do on a released server, and what stops it?
+
+- **Examined:** a running server by experiment, its source, and outside documentation. The day of the first look wasn't recorded. The note was written on 2026-12-20, and what it says about subscriptions was tried again by 2026-12-31.
+- **Versions:** signalk-server 2.38.2 on Node 24 for the experiments, and a snapshot of upstream `master`, ahead of 2.38.0, for the source
+- **Informs:** [the plan for the native apps](../../native/PLAN.md)
+
+A new UI can cover almost everything the stock admin UI does. It cannot replace the stock UI outright, and it does not need to: `/admin/` is the recovery path. The main limits are three fixed permission levels, HTTPS on boat networks, undocumented admin endpoints, and the lack of a standard way for plugins to describe UI contributions.
 
 ## Evidence labels
 
