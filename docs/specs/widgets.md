@@ -603,7 +603,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 ## Later
 
-- **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/widgets-and-dashboards/widget-formats.md) has how each of them saves a dashboard.
+- **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/widgets-and-dashboards/widget-formats.md) has how each of them saves a dashboard, and [what their dashboards do](../research/widgets-and-dashboards/signal-k-dashboards.md#bringing-a-dashboard-over) has what would come across.
 - **Widgets that are web pages in a frame,** such as today's [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets. They are a last resort, for what is still missing once fields, content and drawings are built. Each one is a web page to run on the device showing it, needs a web view in the iOS and Android apps, and can't be on a phone's home screen.
 - **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
 - **A choice of typeface for widgets,** in Settings.
