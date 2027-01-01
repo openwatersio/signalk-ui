@@ -544,7 +544,11 @@ final class AppTests: XCTestCase {
         openBoat()
         see(says("Nautical (Metric)"))
         picture("1 The boat", after: 1)
+        // Opened as the boat goes, it fills in when the boat is back.
+        way.isOpen = false
         says("Preferred units").tap()
+        see(says("Metric System"))
+        way.isOpen = true
         see(says("km/h · m · °C · mbar"))
         picture("2 Units")
         says("Metric System").tap()

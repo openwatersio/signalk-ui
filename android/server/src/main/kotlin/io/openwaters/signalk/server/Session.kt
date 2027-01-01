@@ -411,7 +411,11 @@ class Session(
                 launch { askForConditions(http, stream) }
                 launch { loadHome(http, login) }
                 launch { readName(http) }
-                launch { readUnits(http) }
+                launch {
+                    readUnits(http)
+                    // A page that asked while the boat was away, or as it went, got nothing.
+                    if (wantsUnitSamples) readUnitSamples(http)
+                }
                 if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else _housekeeping.value = HousekeepingState()
                 launch {
                     while (true) {
@@ -543,6 +547,8 @@ class Session(
     /** Counts the times the choice was asked for or changed, since only the last answer is current. */
     private var unitReads = 0
     private var sampleReads = 0
+    /** Whether a page has shown them, so they are read again each time the boat is back. */
+    private var wantsUnitSamples = false
     private var readingUnits: Job? = null
 
     /** Without every answer the last one stays, since a guess could name the wrong units. */
@@ -584,6 +590,7 @@ class Session(
 
     /** Reads what each preset's units look like. */
     suspend fun loadUnitSamples() = withContext(line) {
+        wantsUnitSamples = true
         val url = state.value.url ?: return@withContext
         listening?.launch { readUnitSamples(http(url)) }?.join()
     }
