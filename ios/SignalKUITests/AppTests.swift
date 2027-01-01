@@ -75,6 +75,22 @@ private struct Boat: Sendable {
     }
 }
 
+/// Looks four times a second. XCTest's own waits sleep for a second before every look, the first one too.
+@MainActor private func look(for seconds: Double, until isDone: () -> Bool) -> Bool {
+    let end = Date(timeIntervalSinceNow: seconds)
+    while !isDone() {
+        guard Date() < end else { return false }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+    }
+    return true
+}
+
+/// For what should come or go. To see that something stays away, which takes the whole time anyway, use `waitForExistence`.
+private extension XCUIElement {
+    func comes(within seconds: Double) -> Bool { look(for: seconds) { exists } }
+    func goes(within seconds: Double) -> Bool { look(for: seconds) { !exists } }
+}
+
 /// Drives the app against two real servers, such as those `npm run server` starts. Pass where they are, and whose they
 /// are, in SIGNALK_TEST_SERVERS: `http://localhost:3710,http://localhost:3720`.
 final class AppTests: XCTestCase {
@@ -107,20 +123,20 @@ final class AppTests: XCTestCase {
         add(picture)
     }
 
-    /// Looks before it waits, because XCTest's own waits sleep for a second before their first look.
     @MainActor private func appears(_ element: XCUIElement, within seconds: Double) -> Bool {
-        element.exists || element.waitForExistence(timeout: seconds * patience)
+        element.comes(within: seconds * patience)
     }
 
     /// Waits for whichever comes first.
     @MainActor private func wait(within seconds: Double, until isDone: () -> Bool) -> Bool {
-        let end = Date(timeIntervalSinceNow: seconds * patience)
-        while !isDone() {
-            guard Date() < end else { return false }
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
-        }
-        return true
+        look(for: seconds * patience, until: isDone)
     }
+
+    /// Whether a sheet to change something closes, which it does once the boat has the change. Its "Save" goes before that.
+    @MainActor private func closes() -> Bool { app.navigationBars.buttons["Cancel"].goes(within: 15 * patience) }
+
+    /// Whether an alarm's line shows with nothing over it. What covered it gets a moment to move away.
+    @MainActor private func isInReach(_ line: XCUIElement) -> Bool { appears(line, within: 10) && look(for: 2) { line.isHittable } }
 
     @MainActor @discardableResult private func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
         XCTAssertTrue(appears(element, within: 15), "Never saw \(element)", line: line)
@@ -172,7 +188,7 @@ final class AppTests: XCTestCase {
         guard appears(button, within: 6) else { return }
         for _ in 0..<5 where button.exists {
             button.tap()
-            _ = button.waitForNonExistence(timeout: 2)
+            _ = button.goes(within: 2)
         }
     }
 
@@ -213,7 +229,7 @@ final class AppTests: XCTestCase {
         let isOn = wait(within: 20) {
             if allow.exists {
                 allow.tap()
-                _ = allow.waitForNonExistence(timeout: 2)
+                _ = allow.goes(within: 2)
             }
             return test.isEnabled
         }
@@ -328,12 +344,12 @@ final class AppTests: XCTestCase {
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.goes(within: 5 * patience) && folder.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
             try await raise("mob", "emergency", "")
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience), "The question covers the alarm")
+            XCTAssertTrue(app.alerts.firstMatch.goes(within: 10 * patience), "The question covers the alarm")
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
@@ -341,7 +357,7 @@ final class AppTests: XCTestCase {
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
-            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5 * patience), "The keyboard stays")
+            XCTAssertTrue(app.keyboards.firstMatch.goes(within: 5 * patience), "The keyboard stays")
             go(to: "Data")
             XCUIDevice.shared.press(.home)
             try await Task.sleep(for: .seconds(2))
@@ -475,7 +491,7 @@ final class AppTests: XCTestCase {
         goBack()
         see(app.buttons["Request access"])
         app.buttons["Close"].tap()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
+        XCTAssertTrue(row.goes(within: 5 * patience), "The request is still there")
     }
 
     /// What Signal K itself needs, and dismissing a problem with it from its page and with a swipe.
@@ -514,10 +530,10 @@ final class AppTests: XCTestCase {
         XCTAssertLessThan(title.frame.width, 320)
         see(app.buttons["Dismiss"]).tap()
         let sun = see(labeled("Sun can’t run"))
-        XCTAssertTrue(weather.waitForNonExistence(timeout: 15 * patience))
+        XCTAssertTrue(weather.goes(within: 15 * patience))
         sun.swipeLeft()
         see(app.buttons["Dismiss"]).tap()
-        XCTAssertTrue(sun.waitForNonExistence(timeout: 15 * patience))
+        XCTAssertTrue(sun.goes(within: 15 * patience))
         see(labeled("Restart Signal K to finish"))
     }
 
@@ -629,7 +645,9 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Remove \(id)?"])
         picture("3 Before removing", after: 1)
         app.buttons["Remove"].tap()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 15 * patience))
+        // The row isn't on this page. The list comes back once the boat has removed it.
+        see(labeled("nmea0183-sample-data"))
+        XCTAssertTrue(row.goes(within: 15 * patience))
         let after = try await isEnabled()
         XCTAssertNil(after)
 
@@ -648,7 +666,7 @@ final class AppTests: XCTestCase {
         let save = app.navigationBars.buttons["Save"]
         for _ in 0..<5 where save.exists {
             save.tap()
-            _ = save.waitForNonExistence(timeout: 5 * patience)
+            _ = save.goes(within: 5 * patience)
         }
         see(app.navigationBars["Bow GPS"])
         labeled("Data, ").tap()
@@ -724,7 +742,7 @@ final class AppTests: XCTestCase {
         picture("4 A preset of the boat’s own", after: 1)
         reach(says("Changes apply to everyone who uses this preset."))
         save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: 15 * patience), "The sheet is still up")
+        XCTAssertTrue(closes(), "The sheet is still up")
         let changed = try await speed()
         XCTAssertEqual(changed?["displayFormat"] as? String, "0.00")
         XCTAssertEqual(changed?["targetUnit"] as? String, "km/h")
@@ -738,10 +756,10 @@ final class AppTests: XCTestCase {
         // It ignores a touch while it is still arriving.
         for _ in 0..<5 where keep.exists {
             keep.tap()
-            if keep.waitForNonExistence(timeout: 5 * patience) { break }
+            if keep.goes(within: 5 * patience) { break }
         }
-        XCTAssertFalse(keep.exists, "Still saving")
-        XCTAssertFalse(says("Couldn’t save the file").exists)
+        XCTAssertTrue(app.buttons["DOCPicker.dismissButton"].goes(within: 15 * patience), "Still saving")
+        XCTAssertFalse(says("Couldn’t save the file").waitForExistence(timeout: 1))
         app.navigationBars.buttons["Cancel"].tap()
         // The boat's copy changes, so the file coming back shows.
         var other = try await admin("GET", "\(presets)/\(id)") as! [String: Any]
@@ -761,7 +779,7 @@ final class AppTests: XCTestCase {
         see(says("Anyone who uses it will see the units from the file."))
         picture("6 Replacing with a file", after: 1)
         app.buttons["Replace"].tap()
-        XCTAssertTrue(says("Replace \(named)?").waitForNonExistence(timeout: 15 * patience), "The question is still up")
+        XCTAssertTrue(says("Replace \(named)?").goes(within: 15 * patience), "The question is still up")
         var imported = try await speed()
         for _ in 0..<30 where imported?["targetUnit"] as? String != "km/h" {
             try await Task.sleep(for: .seconds(0.5 * patience))
@@ -778,7 +796,7 @@ final class AppTests: XCTestCase {
         see(says("Anyone who chose it goes back to the default."))
         picture("7 Deleting", after: 1)
         app.buttons["Delete"].tap()
-        XCTAssertTrue(labeled(named).waitForNonExistence(timeout: 15 * patience), "It is still listed")
+        XCTAssertTrue(closes() && labeled(named).goes(within: 15 * patience), "It is still listed")
         let after = try? await admin("GET", "\(presets)/\(id)")
         XCTAssertNil(after, "The boat still has it")
     }
@@ -928,7 +946,7 @@ final class AppTests: XCTestCase {
         XCTAssertNotNil(kept, "It was removed without a yes")
         app.buttons["Remove device"].tap()
         see(app.buttons["Remove"]).tap()
-        XCTAssertTrue(labeled("\(device) 2").waitForNonExistence(timeout: 15 * patience), "The device is still listed")
+        XCTAssertTrue(closes() && labeled("\(device) 2").goes(within: 15 * patience), "The device is still listed")
         let left = try await devices()
         XCTAssertNil(left)
         if try await (admin("GET", "/skServer/security/devices") as? [Any])?.isEmpty == true {
@@ -942,7 +960,7 @@ final class AppTests: XCTestCase {
         see(app.buttons["Remove user"]).tap()
         see(says("They won’t be able to sign in again."))
         see(app.buttons["Remove"]).tap()
-        XCTAssertTrue(labeled(name).waitForNonExistence(timeout: 15 * patience), "They are still listed")
+        XCTAssertTrue(closes() && labeled(name).goes(within: 15 * patience), "They are still listed")
         let after = try await users()
         XCTAssertNil(after[name])
     }
@@ -1003,7 +1021,7 @@ final class AppTests: XCTestCase {
         delay.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         delay.typeText(XCUIKeyboardKey.delete.rawValue + "20")
         save.tap()
-        XCTAssertTrue(app.navigationBars["Source priority"].waitForNonExistence(timeout: 15 * patience), "The form stayed open after saving")
+        XCTAssertTrue(app.navigationBars["Source priority"].goes(within: 15 * patience), "The form stayed open after saving")
         let after = try await saved()
         let group = (after["groups"] as? [[String: Any]])?.first { Set($0["sources"] as? [String] ?? []) == Set(before) }
         XCTAssertEqual(group?["sources"] as? [String], [before[1], before[0]] + before.dropFirst(2))
@@ -1035,7 +1053,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Leave without saving?"])
         picture("5 Leaving with a change", after: 1)
         see(app.buttons["Leave"]).tap()
-        XCTAssertTrue(app.navigationBars["Source priority"].waitForNonExistence(timeout: 15 * patience))
+        XCTAssertTrue(app.navigationBars["Source priority"].goes(within: 15 * patience))
         let kept = try await saved()
         XCTAssertNil(((kept["groups"] as? [[String: Any]])?.first { $0["inactive"] as? Bool == true }), "A change that was left was saved")
 
@@ -1316,7 +1334,7 @@ final class AppTests: XCTestCase {
         see(app.buttons["More for Demo boat"]).tap()
         see(app.buttons["Remove"]).tap()
         see(app.alerts.buttons["Remove"]).tap()
-        XCTAssertTrue(app.buttons["More for Demo boat"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["More for Demo boat"].goes(within: 5))
         launch(isFresh: false)
         go(to: "Settings")
         see(app.buttons["Boats"]).tap()
@@ -1347,7 +1365,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 40), "Still waiting")
         picture("1 No answer")
         reload()
-        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].goes(within: 5), "Reload did nothing")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
 
@@ -1577,7 +1595,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["It was sent"])
         reload()
         see(page.staticTexts["Told"])
-        XCTAssertTrue(app.staticTexts["It was sent"].waitForNonExistence(timeout: 5 * patience))
+        XCTAssertTrue(app.staticTexts["It was sent"].goes(within: 5 * patience))
         XCTAssertEqual(way.count("POST /sent"), 2)
 
         // The web's Help is a link like this one.
@@ -1598,7 +1616,7 @@ final class AppTests: XCTestCase {
         see(question)
         try await raise("mob", "emergency", "")
         let line = labeled("Aurora: Man overboard")
-        let isSeen = question.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        let isSeen = question.goes(within: 10 * patience) && isInReach(line)
         let isAskedAgain = question.waitForExistence(timeout: 4)
         picture("4 An alarm", after: 1)
         try await raise("mob", "normal", "")
@@ -1649,7 +1667,7 @@ final class AppTests: XCTestCase {
         }
         func close() {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-            XCTAssertTrue(sheet.waitForNonExistence(timeout: 10 * patience), "The sheet is still there")
+            XCTAssertTrue(sheet.goes(within: 10 * patience), "The sheet is still there")
         }
 
         // An alarm keeps a file and word of one that failed waiting, and takes away a sheet that is open.
@@ -1659,14 +1677,14 @@ final class AppTests: XCTestCase {
         see(downloading)
         way.finish("/track.csv")
         // They are offered in the order they end in.
-        XCTAssertTrue(downloading.waitForNonExistence(timeout: 10 * patience), "Still downloading")
+        XCTAssertTrue(downloading.goes(within: 10 * patience), "Still downloading")
         try await touch(page.links["Gone"])
         let isEarly = sheet.waitForExistence(timeout: 4) || failure.exists
         try await raise("mob", "normal", "")
-        let isLate = sheet.waitForExistence(timeout: 10 * patience)
+        let isLate = sheet.comes(within: 10 * patience)
         picture("1 After the alarm", after: 1)
         try await raise("mob", "emergency", "")
-        let isGone = sheet.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        let isGone = sheet.goes(within: 10 * patience) && isInReach(line)
         picture("2 The alarm", after: 1)
         try await raise("mob", "normal", "")
         XCTAssertTrue(!isEarly && isLate && isGone, "A file covers the alarm: \(isEarly) \(isLate) \(isGone)")
@@ -1676,7 +1694,7 @@ final class AppTests: XCTestCase {
         see(app.cells.matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch).tap()
         let save = see(app.navigationBars.buttons["Save"])
         try await raise("mob", "emergency", "")
-        let isClosed = save.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        let isClosed = save.goes(within: 10 * patience) && isInReach(line)
         try await raise("mob", "normal", "")
         XCTAssertTrue(isClosed, "Saving covers the alarm")
         see(sheet)
@@ -1692,9 +1710,9 @@ final class AppTests: XCTestCase {
         try await touch(take)
         see(downloading)
         goBack()
-        XCTAssertTrue(take.waitForNonExistence(timeout: 10 * patience), "The tab is still open")
+        XCTAssertTrue(take.goes(within: 10 * patience), "The tab is still open")
         way.finish("/slow.csv")
-        XCTAssertTrue(sheet.waitForExistence(timeout: 20 * patience), "The file went with its tab")
+        XCTAssertTrue(sheet.comes(within: 20 * patience), "The file went with its tab")
         close()
 
         // It is offered over the full screen, which stays. A link without `download` ends it.
@@ -1712,7 +1730,7 @@ final class AppTests: XCTestCase {
         try await touch(page.links["Slow"])
         see(downloading)
         goBack()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        XCTAssertTrue(page.goes(within: 10 * patience), "The web app is still open")
         way.finish("/slow.csv")
         XCTAssertFalse(sheet.waitForExistence(timeout: 8), "A file is offered outside the web apps")
         app.staticTexts["Freeboard-SK"].tap()
@@ -1725,9 +1743,9 @@ final class AppTests: XCTestCase {
         try await touch(page.links["Slow"])
         see(downloading)
         way.finish("/slow.csv")
-        XCTAssertTrue(downloading.waitForNonExistence(timeout: 10 * patience), "Still downloading")
+        XCTAssertTrue(downloading.goes(within: 10 * patience), "Still downloading")
         goBack()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        XCTAssertTrue(page.goes(within: 10 * patience), "The web app is still open")
         try await raise("mob", "normal", "")
         go(to: "Settings")
         openBoat()
@@ -1758,14 +1776,14 @@ final class AppTests: XCTestCase {
         see(page.links["Slow"]).tap()
         see(app.activityIndicators["Downloading"])
         goBack()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        XCTAssertTrue(page.goes(within: 10 * patience), "The web app is still open")
         way.finish("/slow.csv")
         // It is there for whoever fetched it, and an alarm keeps it waiting.
         see(app.staticTexts["Freeboard-SK"]).tap()
         let sheet = app.otherElements["ActivityListView"]
         see(sheet)
         try await raise("mob", "emergency", "", on: 1)
-        let isGone = sheet.waitForNonExistence(timeout: 10 * patience)
+        let isGone = sheet.goes(within: 10 * patience)
         if isGone { goBack() }
         try await raise("mob", "normal", "", on: 1)
         XCTAssertTrue(isGone, "The file covers the alarm")
@@ -1872,8 +1890,8 @@ final class AppTests: XCTestCase {
         see(page.staticTexts["Filled"])
         try await raise("mob", "emergency", "")
         let line = labeled("Aurora: Man overboard")
-        let isSeen = line.waitForExistence(timeout: 10 * patience) && line.isHittable
-        let isSmall = page.staticTexts["Small"].waitForExistence(timeout: 10 * patience)
+        let isSeen = isInReach(line)
+        let isSmall = page.staticTexts["Small"].comes(within: 10 * patience)
         picture("2 An alarm", after: 1)
         // While it stands there, nothing covers it for longer than a moment.
         page.buttons["Fill"].tap()
@@ -1881,15 +1899,15 @@ final class AppTests: XCTestCase {
         let isKept = page.staticTexts["Small"].exists && line.isHittable
         try await raise("mob", "normal", "")
         XCTAssertTrue(isSeen && isSmall && isKept, "The alarm is covered: \(isSeen) \(isSmall) \(isKept)")
-        XCTAssertTrue(line.waitForNonExistence(timeout: 10 * patience))
+        XCTAssertTrue(line.goes(within: 10 * patience))
         page.buttons["Fill"].tap()
         see(page.staticTexts["Filled"])
 
         // WebKit fills a window of its own, which the Night colors don't reach.
         try await report(["environment.mode": "night", "navigation.state": "sailing"])
-        let isSmallAtNight = page.staticTexts["Small"].waitForExistence(timeout: 10 * patience)
+        let isSmallAtNight = page.staticTexts["Small"].comes(within: 10 * patience)
         page.buttons["Fill"].tap()
-        let isLeftOut = page.staticTexts["Not offered"].waitForExistence(timeout: 10 * patience)
+        let isLeftOut = page.staticTexts["Not offered"].comes(within: 10 * patience)
         try await report(["environment.mode": "day", "navigation.state": "moored"])
         XCTAssertTrue(isSmallAtNight && isLeftOut, "It fills the screen at Night: \(isSmallAtNight) \(isLeftOut)")
         app.terminate()
@@ -1939,10 +1957,10 @@ final class AppTests: XCTestCase {
         // It ignores a touch while it is still arriving.
         for _ in 0..<5 where done.exists {
             done.tap()
-            if done.waitForNonExistence(timeout: 5 * patience) { break }
+            if done.goes(within: 5 * patience) { break }
         }
         // A spinner has taken the place of "Save". That can come back for a moment, and a touch fails as the screen goes.
-        XCTAssertTrue(cancel.waitForNonExistence(timeout: 15 * patience), "Still saving")
+        XCTAssertTrue(cancel.goes(within: 15 * patience), "Still saving")
     }
 
     @MainActor func testTwoBoats() {
@@ -1959,7 +1977,7 @@ final class AppTests: XCTestCase {
         openAddress()
         picture("1 Second address", after: 1)
         see(app.navigationBars["Enter an address"].buttons["Cancel"]).tap()
-        XCTAssertTrue(app.textFields["Address"].waitForNonExistence(timeout: 5 * patience), "Still there")
+        XCTAssertTrue(app.textFields["Address"].goes(within: 5 * patience), "Still there")
         see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
         see(app.buttons["Request access"])
@@ -2046,7 +2064,7 @@ final class AppTests: XCTestCase {
         let anchor = see(app.buttons["Aurora: Anchor dragging"])
         picture("3 The next one", after: 1)
         app.buttons["Close"].tap()
-        XCTAssertTrue(anchor.waitForNonExistence(timeout: 5 * patience), "Closing did nothing")
+        XCTAssertTrue(anchor.goes(within: 5 * patience), "Closing did nothing")
         // One that starts again is new.
         try await raise("navigation.anchor", "normal", "")
         try await raise("navigation.anchor", "alarm", "Anchor dragging")
@@ -2153,11 +2171,11 @@ final class AppTests: XCTestCase {
         picture("1 Alarm", after: 3)
         app.buttons["Silence"].tap()
         see(app.staticTexts["Alarm · silenced"])
-        XCTAssertTrue(app.buttons["Silence"].waitForNonExistence(timeout: 5 * patience), "Silences twice")
+        XCTAssertTrue(app.buttons["Silence"].goes(within: 5 * patience), "Silences twice")
         picture("1 Silenced", after: 1)
         app.buttons["Acknowledge"].tap()
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
-        XCTAssertTrue(app.buttons["Acknowledge"].waitForNonExistence(timeout: 5 * patience), "Asks again")
+        XCTAssertTrue(app.buttons["Acknowledge"].goes(within: 5 * patience), "Asks again")
         picture("2 Acknowledged", after: 1)
         see(app.buttons["Depth below transducer"]).tap()
         see(app.navigationBars["Below transducer"])
@@ -2191,7 +2209,7 @@ final class AppTests: XCTestCase {
         let boat = Boat(address: servers[0])
         addTeardownBlock { try await boat.admin("DELETE", "/skServer/security/devices/\(id)") }
         see(app.navigationBars["Notifications"])
-        XCTAssertTrue(app.staticTexts["\(tablet) wants access"].waitForNonExistence(timeout: 5 * patience), "Still asks")
+        XCTAssertTrue(app.staticTexts["\(tablet) wants access"].goes(within: 5 * patience), "Still asks")
 
         see(app.staticTexts["Anchor dragging"].firstMatch).tap()
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
@@ -2249,19 +2267,19 @@ final class AppTests: XCTestCase {
         let collision = see(row("Collision danger"))
         collision.swipeLeft()
         see(app.buttons["Clear"]).tap()
-        XCTAssertTrue(collision.waitForNonExistence(timeout: 10 * patience), "A touch on Clear left it")
+        XCTAssertTrue(collision.goes(within: 10 * patience), "A touch on Clear left it")
 
         // A long swipe needs no touch.
         let freezer = see(row("Freezer door is open"))
         freezer.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: freezer.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
-        XCTAssertTrue(freezer.waitForNonExistence(timeout: 10 * patience), "A long swipe left it")
+        XCTAssertTrue(freezer.goes(within: 10 * patience), "A long swipe left it")
 
         see(app.navigationBars.buttons["More"]).tap()
         see(app.buttons["Clear all"]).tap()
-        XCTAssertTrue(row("Hatch is open").waitForNonExistence(timeout: 10 * patience), "Clear all left it")
+        XCTAssertTrue(row("Hatch is open").goes(within: 10 * patience), "Clear all left it")
         // Only there while something can be cleared, and what waits for someone stays.
-        XCTAssertTrue(app.navigationBars.buttons["More"].waitForNonExistence(timeout: 5 * patience), "The menu has nothing in it")
+        XCTAssertTrue(app.navigationBars.buttons["More"].goes(within: 5 * patience), "The menu has nothing in it")
         see(row("Bilge pump is running")).tap()
         see(app.buttons["Acknowledge"]).tap()
         // Clear takes the place of Acknowledge, and takes no touch at first.
