@@ -3,8 +3,8 @@ name: Plugin report
 
 on:
   workflow_dispatch:
-  # Once a week on main, which is how a new version of what the form is built from gets checked. Nothing waits on the
-  # result: it is the run's summary, for whoever opens the run.
+  # Once a week on main, which is how a new version of what the form is built from gets checked. This run fails when a
+  # plugin is wrong or couldn't be checked, and its summary names them first.
   schedule:
     - cron: '23 9 * * 1'
   # Only changes to the form and to the report start it, so other pull requests don't.
@@ -18,7 +18,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: plugin-report-${{ github.ref }}
+  # The weekly run has a group of its own, so a run started by hand on main can't cancel it.
+  group: plugin-report-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -89,7 +90,10 @@ jobs:
       - name: Report
         if: always()
         shell: bash
-        run: node scripts/plugin-report/report.mjs "$RUNNER_TEMP/plugins" | tee "$RUNNER_TEMP/plugins/report.md" >> "$GITHUB_STEP_SUMMARY"
+        # A pull request and a run started by hand only report.
+        env:
+          FAIL: ${{ github.event_name == 'schedule' && '--fail' || '' }}
+        run: node scripts/plugin-report/report.mjs "$RUNNER_TEMP/plugins" $FAIL | tee "$RUNNER_TEMP/plugins/report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - if: always()
         uses: actions/upload-artifact@v7.0.2

@@ -5,7 +5,8 @@ import type { RJSFSchema, UiSchema } from '@rjsf/utils'
 import { Component, type ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, expect, it, vi } from 'vitest'
-import { startingConfiguration } from './defaults'
+import validator from '@rjsf/validator-ajv8'
+import { asObject, startingConfiguration, withDefaults } from './defaults'
 import SettingsForm from './SettingsForm'
 
 /*
@@ -159,6 +160,15 @@ it.each(cases)('%s', async (_, fixture, stored) => {
   // Whether the app itself takes a new plugin's settings as ready to save, which is what turning it on asks.
   if (stored.configuration === undefined || JSON.stringify(stored.configuration) === '{}')
     result.isReady = startingConfiguration(fixture.schema).isComplete
+  // What the form checks on save is the stored settings with the plugin's defaults filled in. Where the schema accepts
+  // that, the form has to save it.
+  try {
+    const schema = asObject(fixture.schema)
+    result.accepts = validator.isValid(schema, withDefaults(schema, stored.configuration, true), schema)
+  } catch {
+    // A schema whose defaults can't be filled in can't be drawn either, and that is what the result then says.
+    result.accepts = false
+  }
   results.push(result)
   const element = document.getElementById('settings')
   if (thrown || !element) {
@@ -204,6 +214,8 @@ it.each(cases)('%s', async (_, fixture, stored) => {
   expect(result.unnamed, 'names the chosen menu item').toBeUndefined()
   expect(result.unsavedOnOpen, 'has nothing to save when it opens').toBe(false)
   expect(!result.refused, 'saves, unless the fixture says these settings can’t be').toBe(stored.saves !== false)
+  // The report takes a refusal for a fault where the schema accepts the settings, so the two have to agree here.
+  expect(result.accepts, 'is refused only what the schema doesn’t accept').toBe(!result.refused)
   if (stored.saved !== undefined) expect(result.saved, 'saves what the case says').toEqual(stored.saved)
   // Saving may add the defaults of settings that weren't stored. It never drops or alters one that was.
   expect(result.removed ?? [], 'keeps every stored setting').toEqual([])
