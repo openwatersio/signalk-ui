@@ -9,7 +9,9 @@ import { Answers } from './parts'
 
 const API = '/signalk/v2/api/notifications'
 const AT = '2026-12-30T10:00:00.000Z'
-const raised = (id: string, acknowledged: boolean) =>
+const LATER = '2026-12-30T10:05:00.000Z'
+/** One that waits for someone has no time, unless it was acknowledged before it got worse: the server keeps that. */
+const raised = (id: string, acknowledged: boolean, acknowledgedAt = acknowledged ? AT : undefined) =>
   readNotification(`notifications.${id}`, {
     state: 'alarm',
     message: 'Collision danger',
@@ -17,7 +19,7 @@ const raised = (id: string, acknowledged: boolean) =>
     id,
     status: {
       acknowledged,
-      acknowledgedAt: acknowledged ? AT : undefined,
+      acknowledgedAt,
       canSilence: true,
       canAcknowledge: true,
       canClear: true
@@ -34,6 +36,7 @@ afterAll(() => void vi.useRealTimers())
 beforeEach(() => {
   onServer = { state: 'alarm', status: { acknowledged: true, acknowledgedAt: AT } }
   answersAfter = 10
+  connection.state = 'open'
   vi.stubGlobal('fetch', async (url: string, { method = 'GET' }: RequestInit = {}) => {
     asked(`${method} ${url}`)
     await new Promise((done) => setTimeout(done, answersAfter))
@@ -44,6 +47,7 @@ afterEach(async () => {
   await pass(5000)
   cleanup()
   connection.notifications = []
+  connection.state = 'connecting'
   asked.mockClear()
   vi.unstubAllGlobals()
 })
@@ -89,7 +93,7 @@ it('leaves one that has got worse and waits for someone again', async () => {
 })
 
 it('leaves one that got worse and was acknowledged again before this device heard', async () => {
-  onServer = { state: 'emergency', status: { acknowledged: true, acknowledgedAt: '2026-12-30T10:05:00.000Z' } }
+  onServer = { state: 'emergency', status: { acknowledged: true, acknowledgedAt: LATER } }
   show(ANYONE, raised('a', true))
   await pass(1000)
   press('Clear')
@@ -103,9 +107,44 @@ it('leaves one that this device heard got worse while the server’s answer was 
   await pass(1000)
   press('Clear')
   await pass(100)
-  change(raised('a', false))
+  change(raised('a', false, AT))
   await pass(1000)
   expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
+})
+
+it('leaves one when the connection went down while the server’s answer was on its way', async () => {
+  answersAfter = 500
+  show(ANYONE, raised('a', true))
+  await pass(1000)
+  press('Clear')
+  await pass(100)
+  // What was heard last stays as it was, and may no longer be so.
+  connection.state = 'lost'
+  await pass(1000)
+  expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`])
+})
+
+it('takes no press for one that was acknowledged again while this device was away, until it has been in view', async () => {
+  onServer.status = { acknowledged: true, acknowledgedAt: LATER }
+  const change = show(ANYONE, raised('a', true))
+  await pass(5000)
+  // What a connection that was down starts over with: nothing in between.
+  change(raised('a', true, LATER))
+  press('Clear')
+  await pass(50)
+  expect(asked).not.toHaveBeenCalled()
+
+  await pass(1000)
+  press('Clear')
+  await pass(50)
+  expect(asked.mock.calls.flat()).toEqual([`GET ${API}/a`, `DELETE ${API}/a`])
+})
+
+it('keeps a keyboard’s place on the x when it is acknowledged again', async () => {
+  const change = show(ANYONE, raised('a', true))
+  screen.getByRole('button', { name: 'Clear' }).focus()
+  change(raised('a', true, LATER))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear' }))
 })
 
 it('has nothing to say of one that ended first', async () => {
