@@ -67,6 +67,8 @@ struct SettingsFormPage: View {
             action: question?.action ?? ""
         ) { send() }
         .notice("Couldn’t save", isPresented: Binding { saveProblem != nil } set: { if !$0 { saveProblem = nil } }, message: saveProblem ?? "")
+        // The sheet that asks for the sign-in again says why it couldn't save.
+        .onChange(of: session.signInEndedFor != nil) { _, hasEnded in if hasEnded { saveProblem = nil } }
         // Coming back from another tab shows the page again, with what someone had entered.
         .task { if loaded == nil { await load() } }
         // Someone signed out, or may no longer change the boat's settings.

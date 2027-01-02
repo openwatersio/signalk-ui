@@ -657,6 +657,48 @@ final class AppTests: XCTestCase {
     }
 
     /// Boat and Data timeouts are drawn from their files, and save to the boat.
+    /// A page of settings keeps what was entered when the boat stops knowing the sign-in, as a form in a sheet does.
+    @MainActor func testSigningInAgainKeepsASettingsPage() async throws {
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("application/json", "{}")
+        let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(says("Boat")).tap()
+        let save = see(app.navigationBars["Boat"].buttons["Save"])
+        let callsign = see(app.textFields["Call sign"])
+        callsign.tap()
+        callsign.typeText("WDX1")
+        let entered = try XCTUnwrap(callsign.value as? String)
+
+        // The boat stops knowing the sign-in, and turns the save away. The question says why, with no alert in its way.
+        way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
+        way.pages["PUT /skServer/vessel"] = ("401 text/plain", "bad auth token")
+        save.tap()
+        see(app.staticTexts["Sign in to save your changes"])
+        way.pages["/skServer/loginStatus"] = nil
+        way.pages["PUT /skServer/vessel"] = nil
+        let password = see(app.secureTextFields["Password"])
+        password.tap()
+        password.typeText("admin\n")
+        declineToSave()
+
+        // The page is as it was and can be saved. Nothing is, so the boat stays as it is.
+        XCTAssertTrue(wait(within: 20) { !app.staticTexts["Sign in to save your changes"].exists }, "The sign-in stayed")
+        XCTAssertEqual(see(app.textFields["Call sign"]).value as? String, entered)
+        XCTAssertTrue(wait(within: 20) { save.isHittable && save.isEnabled })
+        XCTAssertFalse(app.staticTexts["Couldn’t save"].exists)
+    }
+
     @MainActor func testSavingSettingsFromAForm() async throws {
         let answer = try await admin("GET", "/skServer/vessel") as? [String: Any]
         nonisolated(unsafe) let vessel = try XCTUnwrap(answer)

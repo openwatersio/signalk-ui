@@ -169,6 +169,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.restart()
         await until("is away") { session.state == .lost }
         #expect(session.signInEndedFor == "admin" && session.home.value != nil && !session.isSignedOut)
+        // Who they were stays too: an admin's pages close when there is no admin.
+        #expect(session.access?.isAdmin == true)
         way.forget("/skServer/loginStatus")
         try await session.signIn(name: "admin", password: "admin")
         await until("connects again") { session.state == .open && session.signInEndedFor == nil }
@@ -178,6 +180,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await end(session)
         way.answer("/skServer/loginStatus", with: stranger)
         session.leaveEndedSignIn()
+        // Their pages close at once, before the boat has said anything.
+        #expect(session.access == nil && session.home.value == nil && session.isSignedOut)
         await until("asks for a sign-in again") { session.state == .needsSignIn && session.isSignedOut && session.home.value == nil }
         #expect(session.signInEndedFor == nil)
         session.stop()

@@ -277,6 +277,7 @@ private struct RenameDevice: View {
         }
         .presentationDetents([.medium])
         .interactiveDismissDisabled(isSaving)
+        .unsaved(name != given)
     }
 
     private func save() {

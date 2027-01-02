@@ -280,15 +280,17 @@ public final class Session: Identifiable {
             if Task.isCancelled { return nil }
             guard Access.isAnswer(answer) else { throw ServerError(status: nil, message: "Can’t reach the server.") }
             let access = Access(answer)
-            self.access = access
             // The server answers as if to a stranger when it doesn't know the token.
-            if token != nil, !access.isOpen, !access.isSignedIn {
-                // The connection dropped while someone is asked to sign in again. Their pages stay until they answer.
-                if signInEndedFor != nil, unsaved > 0 {
-                    close()
-                    lose()
-                    return Self.retry
-                }
+            let isStranger = token != nil && !access.isOpen && !access.isSignedIn
+            // The connection dropped while someone is asked to sign in again. Their pages stay until they answer, and
+            // so does who they were, which the pages go by.
+            if isStranger, signInEndedFor != nil, unsaved > 0 {
+                close()
+                lose()
+                return Self.retry
+            }
+            self.access = access
+            if isStranger {
                 secrets.setToken(nil, for: id, at: found.address)
                 signInEndedFor = nil
                 forgetBoat()
@@ -338,6 +340,11 @@ public final class Session: Identifiable {
     public func leaveEndedSignIn() {
         guard signInEndedFor != nil else { return }
         signInEndedFor = nil
+        // Their pages close now, whether or not the boat can be reached to say that the sign-in ended.
+        forgetBoat()
+        onSignOut(false)
+        access = nil
+        isSignedOut = true
         restart()
     }
 
