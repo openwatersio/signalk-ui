@@ -272,7 +272,8 @@ enum class PluginSettings {
                 if (options.any { it !is JsonObject || "const" !in it || it.keys.any { key -> key != "const" && key != "title" } }) return false
                 options.map { it["const"]!! }
             }
-            return values.isNotEmpty() && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
+            // The form takes null for a setting nobody filled in, so it can't save null as a choice.
+            return values.isNotEmpty() && values.none { it is JsonNull } && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
         }
     }
 }
