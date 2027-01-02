@@ -444,10 +444,13 @@ test('says when the versions can’t be loaded, or the server won’t change the
  * The store as Signal K sends it after an update failed: the plugin is among what is changing and what is on offer, and
  * no longer among the updates or what is installed.
  */
-function afterFailing(store: Record<string, { name: string; version: string }[]>, name: string, version: string) {
+type Listed = { name: string; version: string; installedVersion?: string }
+
+function afterFailing(store: Record<string, Listed[]>, name: string, version: string) {
   const without = (list: { name: string }[]) => list.filter((each) => each.name !== name)
-  const was = [...store.installed!, ...store.available!].find((each) => each.name === name)!
-  const failed = { ...was, version, installedVersion: was.version, pendingVersion: version, installFailed: true }
+  const was = [...store.installed!, ...store.available!].find((each) => each.name === name)! as Listed
+  const installedVersion = was.installedVersion ?? was.version
+  const failed = { ...was, version, installedVersion, pendingVersion: version, installFailed: true }
   return {
     ...store,
     updates: without(store.updates!),
@@ -487,6 +490,27 @@ test('offers an update again after it failed', async ({ page }) => {
   // The test server's KIP needs a plugin that isn't installed, which is asked about first.
   await page.getByRole('alertdialog').getByRole('button', { name: 'Update' }).click()
   await expect.poll(() => asked).toEqual([{ name: '@mxtommy/kip', version: '99.0.0' }])
+})
+
+test('counts a failed update the same on Updates and on Notifications', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // One update that failed, one that is on offer, and one that Signal K holds back, which isn't counted.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = afterFailing(await response.json(), '@mxtommy/kip', '99.0.0')
+    const [offered, held] = store.installed.filter((each) => each.name !== '@mxtommy/kip')
+    const updates = [
+      { ...offered!, version: '99.0.0' },
+      { ...held!, version: '99.0.0', updateDisabled: true }
+    ]
+    const others = store.installed.filter((each) => each !== offered && each !== held)
+    await route.fulfill({ response, json: { ...store, installed: [...others, ...updates], updates } })
+  })
+  await page.goto('#/plugins/updates')
+  await expect(page.getByRole('main')).toContainText('Update failed')
+  await expect(page.getByRole('heading', { name: '2 available' })).toBeVisible()
+  await page.goto('#/notifications')
+  await expect(page.getByRole('main').getByText('2 plugins have updates', { exact: true })).toBeVisible()
 })
 
 test('offers a failed update again without the internet, and says what it needs', async ({ page }) => {
