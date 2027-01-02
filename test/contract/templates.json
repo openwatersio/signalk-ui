@@ -1,0 +1,1478 @@
+{
+  "about": "Templates: the dashboards made from what the boat reports. In `starts`, a Home nobody has arranged has these after its first, given the paths the boat reports with their values, the apps on the server and when each was last opened. `found` has dashboards that versions 0.1 and 0.2 saved by the name of their template, and the ordinary ones they stand for on a boat that reports this. Each dashboard is as it would be saved.",
+  "starts": [
+    {
+      "name": "has a dashboard for each kind of thing the boat reports",
+      "apps": ["@signalk/freeboard-sk"],
+      "reports": {
+        "navigation.speedOverGround": 3.1,
+        "navigation.courseOverGroundTrue": 1.2,
+        "environment.wind.speedApparent": 5,
+        "environment.depth.belowTransducer": 4.2,
+        "electrical.batteries.starter.voltage": 1,
+        "electrical.batteries.house.voltage": 1,
+        "electrical.batteries.house.capacity.stateOfCharge": 1,
+        "electrical.solar.1.panelPower": 1,
+        "electrical.chargers.shore.current": 1,
+        "electrical.alternators.main.voltage": 1,
+        "tanks.wasteWater.0.currentLevel": 1,
+        "tanks.freshWater.10.currentLevel": 1,
+        "tanks.freshWater.2.currentLevel": 1,
+        "tanks.fuel.0.currentLevel": 1,
+        "propulsion.starboard.revolutions": 1,
+        "propulsion.port.revolutions": 1
+      },
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "frame",
+              "id": "underway:chart",
+              "app": "@signalk/freeboard-sk",
+              "places": {
+                "8x6": [0, 0, 6, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:navigation.speedOverGround",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.speedOverGround"
+                }
+              },
+              "places": {
+                "8x6": [6, 0, 2, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:environment.depth.belowTransducer",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.depth.belowTransducer"
+                }
+              },
+              "places": {
+                "8x6": [6, 2, 2, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:environment.wind.speedApparent",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.wind.speedApparent"
+                }
+              },
+              "places": {
+                "8x6": [6, 4, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:navigation.courseOverGroundTrue",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.courseOverGroundTrue"
+                }
+              },
+              "places": {
+                "8x6": [6, 5, 2, 1]
+              }
+            }
+          ]
+        },
+        {
+          "id": "electrical",
+          "name": "Electrical",
+          "icon": "battery",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.house",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.house",
+              "places": {
+                "8x6": [0, 0, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.starter",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.starter",
+              "places": {
+                "8x6": [4, 0, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.solar.1",
+              "widget": "solar-charger",
+              "size": "2x1",
+              "root": "electrical.solar.1",
+              "places": {
+                "8x6": [0, 2, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.chargers.shore",
+              "widget": "charger",
+              "size": "2x1",
+              "root": "electrical.chargers.shore",
+              "places": {
+                "8x6": [4, 2, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.alternators.main",
+              "widget": "alternator",
+              "size": "2x1",
+              "root": "electrical.alternators.main",
+              "places": {
+                "8x6": [0, 4, 4, 2]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tanks",
+          "name": "Tanks",
+          "icon": "droplet",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "tanks:tanks.fuel.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.fuel.0",
+              "places": {
+                "8x6": [0, 0, 2, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.freshWater.2",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.2",
+              "places": {
+                "8x6": [2, 0, 2, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.freshWater.10",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.10",
+              "places": {
+                "8x6": [4, 0, 2, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.wasteWater.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.wasteWater.0",
+              "places": {
+                "8x6": [6, 0, 2, 6]
+              }
+            }
+          ]
+        },
+        {
+          "id": "engines",
+          "name": "Engines",
+          "icon": "engine",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "engines:propulsion.port",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.port",
+              "places": {
+                "8x6": [0, 0, 4, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.starboard",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.starboard",
+              "places": {
+                "8x6": [4, 0, 4, 6]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "has the chart alone on Underway when the boat reports nothing",
+      "apps": ["@signalk/freeboard-sk"],
+      "reports": {},
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "frame",
+              "id": "underway:chart",
+              "app": "@signalk/freeboard-sk",
+              "places": {
+                "8x6": [0, 0, 8, 6]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "has nothing more without a chart and without anything reported",
+      "apps": ["signalk-tides"],
+      "reports": {},
+      "expected": []
+    },
+    {
+      "name": "gives the values the whole of Underway without a chart",
+      "apps": [],
+      "reports": {
+        "navigation.speedOverGround": 3.1,
+        "navigation.courseOverGroundTrue": 1.2,
+        "environment.wind.speedApparent": 5,
+        "environment.depth.belowTransducer": 4.2
+      },
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "underway:navigation.speedOverGround",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.speedOverGround"
+                }
+              },
+              "places": {
+                "8x6": [0, 0, 4, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:environment.depth.belowTransducer",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.depth.belowTransducer"
+                }
+              },
+              "places": {
+                "8x6": [4, 0, 4, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:environment.wind.speedApparent",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.wind.speedApparent"
+                }
+              },
+              "places": {
+                "8x6": [0, 3, 4, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:navigation.courseOverGroundTrue",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.courseOverGroundTrue"
+                }
+              },
+              "places": {
+                "8x6": [4, 3, 4, 3]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leaves the room of a value the boat doesn’t report to the others",
+      "apps": ["@signalk/freeboard-sk"],
+      "reports": {
+        "navigation.headingMagnetic": 1,
+        "navigation.speedThroughWater": 2,
+        "environment.depth.belowKeel": 3
+      },
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "frame",
+              "id": "underway:chart",
+              "app": "@signalk/freeboard-sk",
+              "places": {
+                "8x6": [0, 0, 6, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:navigation.speedThroughWater",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.speedThroughWater"
+                }
+              },
+              "places": {
+                "8x6": [6, 0, 2, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:environment.depth.belowKeel",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.depth.belowKeel"
+                }
+              },
+              "places": {
+                "8x6": [6, 2, 2, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:navigation.headingMagnetic",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.headingMagnetic"
+                }
+              },
+              "places": {
+                "8x6": [6, 4, 2, 2]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shows a value from the first of its paths that has one, and else from the first reported",
+      "apps": [],
+      "reports": {
+        "navigation.speedOverGround": null,
+        "navigation.speedThroughWater": 2,
+        "environment.depth.belowSurface": null,
+        "environment.depth.belowKeel": null
+      },
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "underway:navigation.speedThroughWater",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.speedThroughWater"
+                }
+              },
+              "places": {
+                "8x6": [0, 0, 6, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "underway:environment.depth.belowKeel",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.depth.belowKeel"
+                }
+              },
+              "places": {
+                "8x6": [0, 3, 6, 3]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shows the chart that was opened last",
+      "apps": ["@signalk/freeboard-sk", "signalk-binnacle"],
+      "lastUsed": {
+        "signalk-binnacle": 2,
+        "@signalk/freeboard-sk": 1
+      },
+      "reports": {},
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "frame",
+              "id": "underway:chart",
+              "app": "signalk-binnacle",
+              "places": {
+                "8x6": [0, 0, 8, 6]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "takes the first chart where none was opened",
+      "apps": ["signalk-binnacle", "@signalk/freeboard-sk"],
+      "reports": {},
+      "expected": [
+        {
+          "id": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "frame",
+              "id": "underway:chart",
+              "app": "@signalk/freeboard-sk",
+              "places": {
+                "8x6": [0, 0, 8, 6]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "has no device that reports nothing its widget shows",
+      "apps": [],
+      "reports": {
+        "electrical.batteries.spare.chemistry": "LiFePO4",
+        "electrical.batteries.spare.capacity.nominal": 1,
+        "tanks.fuel.0.type": "fuel",
+        "propulsion.port": 1,
+        "propulsion.port.state": "started"
+      },
+      "expected": []
+    },
+    {
+      "name": "has a device whose values are still missing",
+      "apps": [],
+      "reports": {
+        "propulsion.port.revolutions": null
+      },
+      "expected": [
+        {
+          "id": "engines",
+          "name": "Engines",
+          "icon": "engine",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "engines:propulsion.port",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.port",
+              "places": {
+                "8x6": [0, 0, 6, 6]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "puts devices in order, with numbers by size and each kind in its place",
+      "apps": [],
+      "reports": {
+        "tanks.blackWater.0.currentLevel": 1,
+        "tanks.wasteWater.10.currentLevel": 1,
+        "tanks.wasteWater.9.currentLevel": 1,
+        "tanks.baitWell.0.currentLevel": 1,
+        "tanks.ballast.port.currentLevel": 1,
+        "tanks.ballast.Aft.currentLevel": 1,
+        "tanks.ballast.bow2.currentLevel": 1,
+        "tanks.ballast.bow10.currentLevel": 1,
+        "tanks.liveWell.0.currentVolume": 1
+      },
+      "expected": [
+        {
+          "id": "tanks",
+          "name": "Tanks",
+          "icon": "droplet",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "tanks:tanks.wasteWater.9",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.wasteWater.9",
+              "places": {
+                "8x6": [0, 0, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.wasteWater.10",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.wasteWater.10",
+              "places": {
+                "8x6": [1, 0, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.blackWater.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.blackWater.0",
+              "places": {
+                "8x6": [2, 0, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.liveWell.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.liveWell.0",
+              "places": {
+                "8x6": [3, 0, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.ballast.Aft",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.ballast.Aft",
+              "places": {
+                "8x6": [4, 0, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.ballast.bow2",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.ballast.bow2",
+              "places": {
+                "8x6": [0, 3, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.ballast.bow10",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.ballast.bow10",
+              "places": {
+                "8x6": [1, 3, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.ballast.port",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.ballast.port",
+              "places": {
+                "8x6": [2, 3, 1, 3]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "tanks:tanks.baitWell.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.baitWell.0",
+              "places": {
+                "8x6": [3, 3, 1, 3]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "makes widgets smaller where there are many",
+      "apps": [],
+      "reports": {
+        "electrical.batteries.1.voltage": 12,
+        "electrical.batteries.2.voltage": 12,
+        "electrical.batteries.3.voltage": 12,
+        "electrical.batteries.4.voltage": 12,
+        "electrical.batteries.5.voltage": 12,
+        "electrical.batteries.6.voltage": 12,
+        "electrical.batteries.7.voltage": 12,
+        "electrical.batteries.8.voltage": 12,
+        "electrical.batteries.9.voltage": 12,
+        "electrical.batteries.10.voltage": 12
+      },
+      "expected": [
+        {
+          "id": "electrical",
+          "name": "Electrical",
+          "icon": "battery",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.1",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.1",
+              "places": {
+                "8x6": [0, 0, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.2",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.2",
+              "places": {
+                "8x6": [4, 0, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.3",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.3",
+              "places": {
+                "8x6": [0, 2, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.4",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.4",
+              "places": {
+                "8x6": [4, 2, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.5",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.5",
+              "places": {
+                "8x6": [0, 3, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.6",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.6",
+              "places": {
+                "8x6": [4, 3, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.7",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.7",
+              "places": {
+                "8x6": [0, 4, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.8",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.8",
+              "places": {
+                "8x6": [4, 4, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.9",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.9",
+              "places": {
+                "8x6": [0, 5, 4, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.10",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.10",
+              "places": {
+                "8x6": [4, 5, 4, 1]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "goes on to another dashboard with what one doesn’t hold",
+      "apps": [],
+      "reports": {
+        "propulsion.1.revolutions": 1,
+        "propulsion.2.revolutions": 1,
+        "propulsion.3.revolutions": 1,
+        "propulsion.4.revolutions": 1,
+        "propulsion.5.revolutions": 1,
+        "propulsion.6.revolutions": 1,
+        "propulsion.7.revolutions": 1,
+        "propulsion.8.revolutions": 1,
+        "propulsion.9.revolutions": 1,
+        "propulsion.10.revolutions": 1,
+        "propulsion.11.revolutions": 1,
+        "propulsion.12.revolutions": 1,
+        "propulsion.13.revolutions": 1,
+        "propulsion.14.revolutions": 1,
+        "propulsion.15.revolutions": 1,
+        "propulsion.16.revolutions": 1,
+        "propulsion.17.revolutions": 1,
+        "propulsion.18.revolutions": 1,
+        "propulsion.19.revolutions": 1,
+        "propulsion.20.revolutions": 1,
+        "propulsion.21.revolutions": 1,
+        "propulsion.22.revolutions": 1,
+        "propulsion.23.revolutions": 1,
+        "propulsion.24.revolutions": 1,
+        "propulsion.25.revolutions": 1,
+        "propulsion.26.revolutions": 1
+      },
+      "expected": [
+        {
+          "id": "engines",
+          "name": "Engines",
+          "icon": "engine",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "engines:propulsion.1",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.1",
+              "places": {
+                "8x6": [0, 0, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.2",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.2",
+              "places": {
+                "8x6": [2, 0, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.3",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.3",
+              "places": {
+                "8x6": [4, 0, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.4",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.4",
+              "places": {
+                "8x6": [6, 0, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.5",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.5",
+              "places": {
+                "8x6": [0, 1, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.6",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.6",
+              "places": {
+                "8x6": [2, 1, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.7",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.7",
+              "places": {
+                "8x6": [4, 1, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.8",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.8",
+              "places": {
+                "8x6": [6, 1, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.9",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.9",
+              "places": {
+                "8x6": [0, 2, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.10",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.10",
+              "places": {
+                "8x6": [2, 2, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.11",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.11",
+              "places": {
+                "8x6": [4, 2, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.12",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.12",
+              "places": {
+                "8x6": [6, 2, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.13",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.13",
+              "places": {
+                "8x6": [0, 3, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.14",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.14",
+              "places": {
+                "8x6": [2, 3, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.15",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.15",
+              "places": {
+                "8x6": [4, 3, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.16",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.16",
+              "places": {
+                "8x6": [6, 3, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.17",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.17",
+              "places": {
+                "8x6": [0, 4, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.18",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.18",
+              "places": {
+                "8x6": [2, 4, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.19",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.19",
+              "places": {
+                "8x6": [4, 4, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.20",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.20",
+              "places": {
+                "8x6": [6, 4, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.21",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.21",
+              "places": {
+                "8x6": [0, 5, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.22",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.22",
+              "places": {
+                "8x6": [2, 5, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.23",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.23",
+              "places": {
+                "8x6": [4, 5, 2, 1]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.24",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.24",
+              "places": {
+                "8x6": [6, 5, 2, 1]
+              }
+            }
+          ]
+        },
+        {
+          "id": "engines-2",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "engines:propulsion.25",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.25",
+              "places": {
+                "8x6": [0, 0, 4, 6]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "engines:propulsion.26",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.26",
+              "places": {
+                "8x6": [4, 0, 4, 6]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "found": [
+    {
+      "name": "has what the template finds, then what was added",
+      "reports": {
+        "electrical.batteries.house.voltage": 1,
+        "electrical.batteries.house.capacity.stateOfCharge": 1,
+        "electrical.batteries.starter.voltage": 1,
+        "electrical.solar.1.panelPower": 1,
+        "electrical.chargers.shore.current": 1,
+        "electrical.alternators.main.voltage": 1,
+        "tanks.wasteWater.0.currentLevel": 1,
+        "tanks.freshWater.10.currentLevel": 1,
+        "tanks.freshWater.2.currentLevel": 1,
+        "tanks.fuel.0.currentLevel": 1,
+        "propulsion.starboard.revolutions": 1,
+        "propulsion.port.revolutions": 1
+      },
+      "pages": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "e",
+          "name": "Power",
+          "icon": "star",
+          "preset": "electrical",
+          "spacing": "none",
+          "items": [
+            {
+              "type": "app",
+              "id": "a"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "e",
+          "name": "Power",
+          "icon": "star",
+          "spacing": "none",
+          "items": [
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.batteries.house",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.house"
+            },
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.batteries.starter",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.starter"
+            },
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.solar.1",
+              "widget": "solar-charger",
+              "size": "2x1",
+              "root": "electrical.solar.1"
+            },
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.chargers.shore",
+              "widget": "charger",
+              "size": "2x1",
+              "root": "electrical.chargers.shore"
+            },
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.alternators.main",
+              "widget": "alternator",
+              "size": "2x1",
+              "root": "electrical.alternators.main"
+            },
+            {
+              "type": "app",
+              "id": "a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "keeps what was hidden, resized and put in order",
+      "reports": {
+        "tanks.fuel.0.currentLevel": 1,
+        "tanks.fuel.1.currentLevel": 1,
+        "tanks.freshWater.0.currentLevel": 1,
+        "tanks.freshWater.1.currentLevel": 1,
+        "tanks.wasteWater.0.currentLevel": 1
+      },
+      "pages": [
+        {
+          "id": "t",
+          "preset": "tanks",
+          "items": [],
+          "hidden": ["tanks.wasteWater.0"],
+          "order": ["tanks.freshWater.1", "tanks.fuel.1"],
+          "sizes": {
+            "tanks.fuel.0": "2x1",
+            "tanks.fuel.1": "2x2",
+            "tanks.freshWater.0": 1
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "t",
+          "items": [
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.fuel.1",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.fuel.1"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.fuel.0",
+              "widget": "tank",
+              "size": "2x1",
+              "root": "tanks.fuel.0"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.freshWater.1",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.1"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.freshWater.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "keeps a value hidden at whichever of its paths it is found",
+      "reports": {
+        "navigation.speedOverGround": 3.1,
+        "navigation.courseOverGroundTrue": 1.2,
+        "environment.wind.speedApparent": 5,
+        "environment.depth.belowTransducer": 4.2
+      },
+      "pages": [
+        {
+          "id": "u",
+          "preset": "underway",
+          "items": [],
+          "hidden": ["environment.depth.belowKeel"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "u",
+          "items": [
+            {
+              "type": "widget",
+              "id": "u:underway:navigation.speedOverGround",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.speedOverGround"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "u:underway:environment.wind.speedApparent",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "environment.wind.speedApparent"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "u:underway:navigation.courseOverGroundTrue",
+              "widget": "number",
+              "size": "2x1",
+              "paths": {
+                "value": {
+                  "path": "navigation.courseOverGroundTrue"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "has wind, then speed and heading, then depth when sailing",
+      "reports": {
+        "environment.depth.belowSurface": 1,
+        "environment.depth.belowKeel": 1,
+        "navigation.headingTrue": 1,
+        "navigation.speedThroughWater": 1,
+        "environment.wind.directionTrue": 1,
+        "environment.wind.angleApparent": 1,
+        "performance.velocityMadeGood": 1
+      },
+      "pages": [
+        {
+          "id": "s",
+          "preset": "sailing",
+          "items": []
+        }
+      ],
+      "expected": [
+        {
+          "id": "s",
+          "items": [
+            {
+              "type": "widget",
+              "id": "s:sailing:environment.wind.angleApparent",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "environment.wind.angleApparent"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "s:sailing:environment.wind.directionTrue",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "environment.wind.directionTrue"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "s:sailing:navigation.speedThroughWater",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.speedThroughWater"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "s:sailing:navigation.headingTrue",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.headingTrue"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "s:sailing:performance.velocityMadeGood",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "performance.velocityMadeGood"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "s:sailing:environment.depth.belowKeel",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "environment.depth.belowKeel"
+                }
+              }
+            },
+            {
+              "type": "widget",
+              "id": "s:sailing:environment.depth.belowSurface",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "environment.depth.belowSurface"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "is known by its place when it has no id",
+      "reports": {
+        "propulsion.port.revolutions": 1
+      },
+      "pages": [
+        {
+          "items": []
+        },
+        {
+          "preset": "engines",
+          "items": []
+        }
+      ],
+      "expected": [
+        {
+          "items": []
+        },
+        {
+          "items": [
+            {
+              "type": "widget",
+              "id": "page-2:engines:propulsion.port",
+              "widget": "engine",
+              "size": "2x2",
+              "root": "propulsion.port"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shows only what was added when its template isn’t known or finds nothing",
+      "reports": {
+        "propulsion.port.revolutions": 1
+      },
+      "pages": [
+        {
+          "id": "x",
+          "preset": "weather",
+          "items": [
+            {
+              "type": "app",
+              "id": "a"
+            }
+          ]
+        },
+        {
+          "id": "y",
+          "preset": "tanks",
+          "items": [
+            {
+              "type": "app",
+              "id": "a"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "x",
+          "preset": "weather",
+          "items": [
+            {
+              "type": "app",
+              "id": "a"
+            }
+          ]
+        },
+        {
+          "id": "y",
+          "items": [
+            {
+              "type": "app",
+              "id": "a"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ What the web UI and the native apps have to agree on, as inputs and expected res
 | `notifications.json`  | [src/notifications/model.ts](../../src/notifications/model.ts)                                                                 | `BoatNotification`                |
 | `ladder.json`         | [src/notifications/ladder.ts](../../src/notifications/ladder.ts)                                                               | `Attempt` and `Climbs`            |
 | `home.json`           | [src/home](../../src/home)                                                                                                     | `Home`                            |
+| `templates.json`      | [src/home/templates.ts](../../src/home/templates.ts)                                                                           | `Template`                        |
 | `housekeeping.json`   | [src/notifications/notices.ts](../../src/notifications/notices.ts) and [src/plugins](../../src/plugins)                        | `Housekeeping`                    |
 | `settings.json`       | [src/settings/pages.ts](../../src/settings/pages.ts)                                                                           | `BoatSettings`                    |
 | `connections.json`    | [src/settings/connections.ts](../../src/settings/connections.ts) and [src/data/sources.ts](../../src/data/sources.ts)          | `BoatConnection` and `Sources`    |
