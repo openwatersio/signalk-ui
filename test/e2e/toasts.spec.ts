@@ -515,11 +515,14 @@ test('an update that needs a restart says so on every page, below no toast', asy
   for (const state of [{ isInstalling: true }, { isWaiting: true }]) {
     says(kip, ...others.map((each) => ({ ...each, ...state })))
     await expect(row('Plugin d')).toContainText(state.isWaiting ? 'Waiting' : 'Updating')
+    // Nothing is updated yet, so nothing says so.
+    await expect(page.getByRole('main').getByRole('heading')).toHaveText(['Updates'])
     await expect(row('KIP')).toContainText('Needs restart')
     await expect(bar).toHaveCount(0)
   }
   says(kip, ...others)
   await expect(bar).toContainText('KIP, Plugin a, Plugin b, and 2 more')
+  await expect(page.getByRole('heading', { name: 'Updated' })).toBeVisible()
   await expect(toasts(page).filter({ hasText: 'Restart' })).toHaveCount(0)
   for (const address of ['./#/notifications', './#/plugins/updates', './#/plugins/%40mxtommy%2Fkip', './#/']) {
     await page.goto(address)
