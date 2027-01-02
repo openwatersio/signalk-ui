@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import io.openwaters.signalk.BackButton
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
+import io.openwaters.signalk.PhoneFoot
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.PluginSettings
 import io.openwaters.signalk.core.SchemaForm
@@ -221,6 +223,7 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
                 )
             }
         },
+        bottomBar = { PhoneFoot() },
         contentWindowInsets = covered,
     ) { inside ->
         val direction = LocalLayoutDirection.current
@@ -228,7 +231,9 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
             start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
             top = inside.calculateTopPadding(), bottom = inside.calculateBottomPadding() + 24.dp,
         )
-        if (item == null) LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        // The keyboard covers the foot of the page, so its room isn't added to that.
+        val room = Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = inside.calculateBottomPadding())).imePadding()
+        if (item == null) LazyColumn(room, list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             // A plugin often says here what its settings are for, or where to get a key.
             schema["description"].string?.let { words -> item(key = "about") { About(words) } }
             schemaFormRows(
@@ -243,7 +248,7 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
             val (list, index, held) = item
             val at = "${list.id}.$index"
             val inItem = form.itemForm(list) ?: return@Scaffold
-            LazyColumn(Modifier.fillMaxSize().imePadding(), itemList, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            LazyColumn(room, itemList, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 inItem.schema["description"].string?.let { words -> item(key = "about") { About(words) } }
                 schemaFormRows(inItem, held, errors.filterKeys { it.startsWith("$at.") }.mapKeys { it.key.removePrefix(at) }, isEnabled = !isSaving, isPlugin = true) { path, value ->
                     val items = values.read(list.path) as? JsonArray ?: return@schemaFormRows

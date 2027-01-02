@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -50,6 +51,8 @@ import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.svg.SvgDecoder
 import io.openwaters.signalk.Loading
+import io.openwaters.signalk.LocalPhoneFrame
+import io.openwaters.signalk.MenuPlace
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
@@ -65,7 +68,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * One of the dashboards someone arranged for the boat, its numbers among its web apps. The first is headed by the boat's
- * name, and every other one by its own.
+ * name, and every other one by its own. On a phone every one is headed by the boat's name.
  *
  * @param dashboard which one, by its id, or none for the first.
  */
@@ -95,13 +98,15 @@ fun HomePage(
     // One that is gone, or another boat's, shows the first.
     val shown = all.find { it.id == dashboard }?.takeIf { it != all.first() }
     val items = (shown ?: all.firstOrNull())?.items.orEmpty()
+    val row = LocalPhoneFrame.current?.row
     val finding = rememberSearchBarState()
-    val find: () -> Unit = { scope.launch { finding.animateToExpanded() } }
+    val find: () -> Unit = row?.find ?: { scope.launch { finding.animateToExpanded() } }
     val url = saved.addresses.first()
-    val title = @Composable { if (shown != null) Text(shown.name) else ServerTitle(servers, saved.name, session, onServer, onServers) }
+    // On a phone the dashboard's name is in the row under it.
+    val title = @Composable { if (shown != null && row == null) Text(shown.name) else ServerTitle(servers, saved.name, session, onServer, onServers) }
     WhileClosed(session, title) {
         Page(title, actions = {
-            if (home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
+            if (row == null && home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
         }) { inside ->
             when {
                 home.error != null && home.installed.isEmpty() -> Message("Couldn’t load Home", home.error!!, Modifier.padding(inside)) {
@@ -130,7 +135,19 @@ fun HomePage(
                 }
             }
         }
-        FindApp(finding, home.installed, onApp) { AppIcon(it, url, isConnected = state.url != null, pictures, size = 40.dp) }
+        if (row == null) FindOnBoat(finding, session, pictures, dashboards = emptyList(), onApp)
+    }
+}
+
+/** Finds an app on the boat or, on a phone, one of the [dashboards] as well. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FindOnBoat(finding: SearchBarState, session: Session, pictures: ImageLoader, dashboards: List<MenuPlace>, onApp: (BoatApp) -> Unit) {
+    val home by session.home.collectAsStateWithLifecycle()
+    val state by session.state.collectAsStateWithLifecycle()
+    val saved by session.saved.collectAsStateWithLifecycle()
+    FindApp(finding, home.installed, dashboards, onApp) {
+        AppIcon(it, saved.addresses.first(), isConnected = state.url != null, pictures, size = 40.dp)
     }
 }
 

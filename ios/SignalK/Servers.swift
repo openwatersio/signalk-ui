@@ -174,9 +174,13 @@ final class Servers {
         let notification: BoatNotification
     }
 
-    /// The most urgent alarm on a boat that isn't open, and how many more there are. A web app covers the open one's too.
-    func alarm(isAppOpen: Bool) -> (first: Alarm, more: Int)? {
+    /// The most urgent alarm on a boat that isn't open, and how many more there are. Where nothing else on the page says what
+    /// the open boat raises, such as in a web app, that one's count too.
+    ///
+    /// - Parameter besides: The open boat's alarm that the page is about, by its id.
+    func alarm(isAppOpen: Bool, besides: String? = nil) -> (first: Alarm, more: Int)? {
         let shown = connected.filter { isAppOpen || $0.id != openID }.flatMap(alarms)
+            .filter { !($0.session.id == openID && $0.notification.id == besides) }
         guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
         return (first, shown.count - 1)
     }

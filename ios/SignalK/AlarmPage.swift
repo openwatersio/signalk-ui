@@ -89,7 +89,7 @@ struct AlarmPage: View {
                 TimelineView(.periodic(from: .now, by: 1)) { Text(notification.standing(now: $0.date)).foregroundStyle(.secondary) }
             }
             if session.data.value?.items[notification.subject] != nil {
-                NavigationLink(value: DataStep.value(notification.subject)) {
+                NavigationLink(value: Step.data(.value(notification.subject))) {
                     HStack(spacing: 6) {
                         Text(session.subjectName(of: notification))
                         Image(systemName: "chevron.right").imageScale(.small)

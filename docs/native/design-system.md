@@ -140,7 +140,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
 - **A heading's lines are about the same length:** `text-wrap-style: balance` on the web, `BalancedText` on iOS, where SwiftUI has no setting for it, and the theme's `LineBreak.Heading` on Android. Titles in the system's own bars break as the system does.
 - **An angle to one side has a chevron on that side,** in the number's color and smaller than it, inside the line of text so that it wraps with it. A number that stands alone keeps the room on both sides, so it stays put when the side changes. VoiceOver and TalkBack say "10° port", and so does a value copied on iOS.
-- **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the main menu's labels grow only as far as they fit whole.
+- **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the labels of a tablet's menu grow only as far as they fit whole.
 
 ## Space, shape and depth
 
@@ -179,12 +179,14 @@ The menu follows [the main menu's spec](../specs/navigation.md): the dashboards 
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
-| **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
-| **Android** | `NavigationBar` through `NavigationSuiteScaffold`, with a More of ours that opens a sheet | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
+| **iOS** | One `NavigationStack` with a toolbar at the bottom: a menu, the dashboard's name, and the system's search | `TabView` with `.sidebarAdaptable` |
+| **Android** | A row of ours in the `bottomBar` of a dashboard's `Scaffold`: a `DropdownMenu`, the dashboard's name, which opens a `ModalBottomSheet`, and Material's search | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items are the dashboards, Data, Notifications and Settings, for everyone. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, after Data. On iOS it is there. On Android it joins when it's built.
+**On a phone every place opens over the dashboard,** so there is one way back to it from anywhere, and a page that is left for another is still there under it. Going to a place that is already under the page leads back to it, and what was over it closes. The bell is last in the top bar of every page but Notifications itself. On iOS a page that may hold changes nobody has saved stays open under the next one. On Android a page of the web UI [asks first](../specs/navigation.md#an-open-app), and a form that opens over the page has no bell.
+
+The items are the dashboards, Data, Notifications and Settings, for everyone. The bar of a narrow window on an iPad holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, after Data.
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -204,11 +206,11 @@ Its title is the boat's name. It holds what belongs to the boat, in the order of
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
-An open web app has the screen under a bar with Back, its name and a "…" menu, on a phone and a tablet. The main menu makes room, and its other places are in that menu. A page of the web UI keeps the main menu. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. Such a page ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line, at the bottom on iOS and at the top on Android. An app that fills the screen covers the bar until it leaves.
+An open web app has the screen under a bar with Back, its name and a "…" menu, on a phone and a tablet. The main menu makes room, and its other places are in that menu. A page of the web UI keeps the main menu. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. Such a page ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line at the foot of a phone’s screen, and at the top where Android has the menu at the side. An app that fills the screen covers the bar until it leaves, and never the alarm.
 
 **Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
 
-When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
+Search on a phone finds the dashboards and the apps, and becomes the search for the whole app that [structure.md](../structure.md#search) describes.
 
 ### Servers
 
@@ -221,7 +223,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | The list | A `List` with the name and one line of status, and the address when two have the same name. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the names of the boats nearby, and a link to enter an address | A full screen, the same |
 | Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Back forgets the boat just added | The same |
-| An alarm on another boat | Its name and the most urgent alarm in the slot above the tab bar, which opens it, with how many more there are and a button that closes it | The same, in a bar above the content |
+| An alarm on another boat | Its name and the most urgent alarm in a red line above the row at the bottom of an iPhone, which has the open boat's alarms too, or in the slot of an iPad's tab bar. It opens the alarm, with how many more there are and a button that closes it | The same, in a red line at the foot of a phone's page, or a bar above a tablet's |
 
 With one server saved, nothing mentions switching. First run is the same as adding a boat, with a page before it that says to join the boat's Wi-Fi. A link to the demo is on every page that looks for a boat, on the first run and later, and puts the demo in the list when it isn't there. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.
 
@@ -245,7 +247,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A web app can fill the screen,** with a video or anything else, as in the platform's own browser. The system says how to leave: a swipe down or its close button on iOS, and Back on Android. Turning the device keeps the page.
 
-**Full screen never hides an alarm.** On Android the alarm's bar stays above it. On iOS the system covers the whole window, so a new alarm or touching a notification ends it, and it ends as soon as it begins until the alarm is answered or its line is closed. The system's own video player ends with it, but can still be opened while an alarm shows. Our Night colors don't reach that window either, so at Night iOS doesn't offer it. A page that was opened at Night gets it by day once it is loaded again.
+**Full screen never hides an alarm.** On Android the alarm's bar or line stays beside it. On iOS the system covers the whole window, so a new alarm or touching a notification ends it, and it ends as soon as it begins until the alarm is answered or its line is closed. The system's own video player ends with it, but can still be opened while an alarm shows. Our Night colors don't reach that window either, so at Night iOS doesn't offer it. A page that was opened at Night gets it by day once it is loaded again.
 
 **A new tab opens over the page on iOS,** and Back returns to the page as it was, so a chart's help doesn't cost someone the chart. The two pages can talk to each other as in a browser. A tab that turns out to hold only a file closes at once, and the file comes to the page under it. Android opens it in the same place, and Back loads the page again.
 
@@ -347,7 +349,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
 | Something that worked | No message. The page changes, with a haptic | No message. The page changes |
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
-| `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
+| `ConnectionNotice` | A line at the foot of the page on an iPhone, and `tabViewBottomAccessory`, the tab bar's own slot, on an iPad | The same on a phone, and a bar above the content on a tablet |
 | `RestartBar` | The first row of the Signal K section in Notifications, which counts on the badge | The same |
 | `PluginIcon` | An image clipped to a rounded square, on a white tile. One without a picture has its category's icon | The same |
 | The filter beside a search field | A `Menu` in the bar, with the filter icon. At night a sheet takes its place | |

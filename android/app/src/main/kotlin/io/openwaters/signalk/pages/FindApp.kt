@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.openwaters.signalk.BackButton
+import io.openwaters.signalk.MenuPlace
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
@@ -42,13 +43,14 @@ import kotlinx.coroutines.launch
 /** Every app on the boat, since Home can leave some out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FindApp(state: SearchBarState, apps: List<BoatApp>, onApp: (BoatApp) -> Unit, icon: @Composable (BoatApp) -> Unit) {
+fun FindApp(state: SearchBarState, apps: List<BoatApp>, dashboards: List<MenuPlace>, onApp: (BoatApp) -> Unit, icon: @Composable (BoatApp) -> Unit) {
     val scope = rememberCoroutineScope()
     val search = rememberTextFieldState()
     val close: () -> Unit = { scope.launch { state.animateToCollapsed() } }
     // The next search starts with every app again.
     LaunchedEffect(state.currentValue) { if (state.currentValue == SearchBarValue.Collapsed) search.clearText() }
     val found = remember(apps, search.text) { BoatApp.matching(apps, search.text.toString()) }
+    val foundDashboards = dashboards.filter { BoatApp.isMatch(it.label, search.text.toString()) }
     fun open(app: BoatApp) {
         close()
         onApp(app)
@@ -57,8 +59,11 @@ fun FindApp(state: SearchBarState, apps: List<BoatApp>, onApp: (BoatApp) -> Unit
         state,
         inputField = {
             SearchBarDefaults.InputField(
-                search, state, onSearch = { found.singleOrNull()?.let(::open) },
-                placeholder = { Text(FIND_AN_APP) },
+                search, state, onSearch = {
+                    val only = (foundDashboards + found).singleOrNull()
+                    if (only is BoatApp) open(only) else if (only is MenuPlace) run { close(); only.go() }
+                },
+                placeholder = { Text(if (dashboards.isEmpty()) FIND_AN_APP else "Search") },
                 leadingIcon = { BackButton(close) },
                 trailingIcon = if (search.text.isEmpty()) null else {
                     { IconButton({ search.clearText() }) { Icon(painterResource(R.drawable.ic_close), "Clear") } }
@@ -73,7 +78,7 @@ fun FindApp(state: SearchBarState, apps: List<BoatApp>, onApp: (BoatApp) -> Unit
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = isLight
         }
-        if (found.isEmpty()) Message("Nothing matches", "Try part of the app’s name.")
+        if (found.isEmpty() && foundDashboards.isEmpty()) Message("Nothing matches", "Try part of the app’s name.")
         else LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -81,7 +86,10 @@ fun FindApp(state: SearchBarState, apps: List<BoatApp>, onApp: (BoatApp) -> Unit
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            group(found, key = { it.id }) { app, index -> Row(app.name, index, found.size, { open(app) }, leading = { icon(app) }) }
+            group(foundDashboards, "Dashboards", key = { it.key }) { place, index ->
+                Row(place.label, index, foundDashboards.size, { close(); place.go() }, icon = place.icon)
+            }
+            group(found, "Apps".takeIf { dashboards.isNotEmpty() }, key = { it.id }) { app, index -> Row(app.name, index, found.size, { open(app) }, leading = { icon(app) }) }
         }
     }
 }

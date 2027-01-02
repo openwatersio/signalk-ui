@@ -14,8 +14,8 @@ enum PluginStep: Hashable {
 
 extension Session {
     /// One of the web UI's pages of Plugins. Nothing until it is known whether the boat has the web UI.
-    fileprivate func pluginsPage(_ address: String, named name: String = "Plugins") -> PluginStep? {
-        hasWebUI.map { .web(.page(address, named: name, hasWebUI: $0)) }
+    fileprivate func pluginsPage(_ address: String, named name: String = "Plugins") -> Step? {
+        hasWebUI.map { .plugins(.web(.page(address, named: name, hasWebUI: $0))) }
     }
 }
 
@@ -26,45 +26,39 @@ extension Plugin {
     }
 }
 
-/// The plugins and web apps on the boat, with how each is doing. An admin's place.
+/// Plugins on a tablet, with what opens from it. An admin's place.
 struct PluginsView: View {
     @Environment(Session.self) private var session
-    @State private var path: [PluginStep] = []
+    @State private var path: [Step] = []
+
+    var body: some View {
+        NavigationStack(path: $path) { PluginsPage().steps() }
+            .onChange(of: session.state) { path.close(for: session.state) }
+            .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path = [] } }
+            .onChange(of: session.id) { path = [] }
+    }
+}
+
+/// The plugins and web apps on the boat, with how each is doing.
+struct PluginsPage: View {
+    @Environment(Session.self) private var session
     @State private var query = ""
     @State private var filter = PluginFilter.all
 
     var body: some View {
-        NavigationStack(path: $path) {
-            BoatContent(hasContent: !session.plugins.isPending || session.pluginsProblem != nil) { list }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-                .navigationTitle("Plugins")
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search installed plugins")
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) { FilterMenu(filter: $filter) }
-                    if let add = session.pluginsPage("/plugins/add") {
-                        ToolbarItem(placement: .primaryAction) {
-                            NavigationLink(value: add) { Label("Install", systemImage: "plus") }.accessibilityLabel("Install a plugin")
-                        }
+        BoatContent(hasContent: !session.plugins.isPending || session.pluginsProblem != nil) { list }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+            .navigationTitle("Plugins")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search installed plugins")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { FilterMenu(filter: $filter) }
+                if let add = session.pluginsPage("/plugins/add") {
+                    ToolbarItem(placement: .primaryAction) {
+                        NavigationLink(value: add) { Label("Install", systemImage: "plus") }.accessibilityLabel("Install a plugin")
                     }
                 }
-                .navigationDestination(for: PluginStep.self) { step in
-                    switch step {
-                    case .plugin(let id): PluginPage(id: id)
-                    case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
-                    case .web(let app): WebAppView(app: app)
-                    }
-                }
-        }
-        // An open page would go on talking to whoever is at the address now, or show the next boat's plugin.
-        .onChange(of: session.state) {
-            switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path = []
-            default: break
             }
-        }
-        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path = [] } }
-        .onChange(of: session.id) { path = [] }
     }
 
     @ViewBuilder private var list: some View {
@@ -154,7 +148,7 @@ private struct PluginRow: View {
 
     var body: some View {
         // One that isn't installed yet has nothing to set up, and what it offers is on a page the app doesn't have.
-        if let step = plugin.installed == nil ? session.pluginsPage(plugin.address()) : .plugin(plugin.id) {
+        if let step = plugin.installed == nil ? session.pluginsPage(plugin.address()) : Step.plugins(.plugin(plugin.id)) {
             NavigationLink(value: step) { label }
         } else {
             label
@@ -200,7 +194,7 @@ private struct ProblemMark: View {
 }
 
 /// One installed plugin: whether it is on, how it is doing, and the ways to its data, log and settings.
-private struct PluginPage: View {
+struct PluginPage: View {
     @Environment(Session.self) private var session
     let id: String
     /// What it is being changed to.
@@ -241,7 +235,7 @@ private struct PluginPage: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                 if installed.open != nil, let app = session.home.value?.installed.first(where: { $0.id == plugin.id }) {
-                    NavigationLink("Open", value: PluginStep.web(app))
+                    NavigationLink("Open", value: Step.plugins(.web(app)))
                 }
             }
             if let change = plugin.change, !change.isBusy {

@@ -106,7 +106,7 @@ sealed class Screen(val address: String) {
     /** Whether it says by itself that the boat can't be reached. A web page keeps its own connection, and a form has none to show. */
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
-    /** Whether it has fields to save together, which the main menu would lose. */
+    /** Whether it has fields to save together, which leaving halfway would lose. */
     private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings
 
     companion object {
@@ -151,8 +151,11 @@ enum class Place(val label: String, @param:DrawableRes val icon: Int, val start:
     SETTINGS("Settings", R.drawable.ic_settings, Screen.Settings),
 }
 
-/** Where someone is in the app. Each place keeps its own way back, and Home is behind all of them. */
-class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen>>, private var boat: String? = null) {
+/**
+ * Where someone is in the app. Beside a main menu each place keeps its own way back, and Home is behind all of them. On a phone
+ * a place opens over whatever is showing, and Back leads there.
+ */
+class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen>>, private var boat: String? = null, under: List<Place> = emptyList()) {
     constructor() : this(Place.HOME, Place.entries.associateWith { listOf(it.start) })
 
     var place by mutableStateOf(place)
@@ -160,11 +163,20 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     private val stacks: Map<Place, SnapshotStateList<Screen>> =
         stacks.mapValues { (_, screens) -> mutableStateListOf<Screen>().apply { addAll(screens) } }
 
+    /** Whether a place opens over the page that is showing, as it does without a main menu. */
+    var opensOver = false
+    /** The places the current one was opened over, from the first. */
+    private val under = mutableStateListOf<Place>().apply { addAll(under) }
+
     val current: Screen get() = stacks.getValue(place).last()
 
     /** Every page from Home to the current one. */
     val behind: List<Screen>
-        get() = if (place == Place.HOME) stacks.getValue(place).toList() else listOf(Screen.Home) + stacks.getValue(place)
+        get() = when {
+            under.isNotEmpty() -> (under + place).flatMap(stacks::getValue)
+            place == Place.HOME -> stacks.getValue(place).toList()
+            else -> listOf(Screen.Home) + stacks.getValue(place)
+        }
 
     /** The dashboard that is open or was last, or none for the first. It is on top of the first, so Back leads there. */
     val dashboard: String? get() = (stacks.getValue(Place.HOME).getOrNull(1) as? Screen.Dashboard)?.id
@@ -174,13 +186,27 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         if (to == Place.HOME) return goToDashboard(null)
         if (to == place) return startOver(to)
         closeJoin()
+        if (!opensOver) under.clear()
+        // It is open once, so going there again closes what was over it.
+        else if (to in under) while (place != to) closeTop()
+        else {
+            under += place
+            startOver(to)
+        }
         place = to
+    }
+
+    /** Closes the current place, and shows the one it was opened over. */
+    private fun closeTop() {
+        startOver(place)
+        place = under.removeAt(under.lastIndex)
     }
 
     /** Goes to a dashboard, by its id, or to the first with none. Touching the open one again goes back to its start. */
     fun goToDashboard(id: String?) {
         val stack = stacks.getValue(Place.HOME)
         if (place != Place.HOME) closeJoin()
+        under.clear()
         // What was open on another dashboard closes with it.
         val kept = if (id == dashboard && place != Place.HOME) stack.toList() else listOfNotNull(Screen.Home, id?.let(Screen::Dashboard))
         if (stack.toList() != kept) {
@@ -198,6 +224,7 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     fun back() {
         val stack = stacks.getValue(place)
         if (stack.size > 1) return stack.removeAt(stack.lastIndex).let { }
+        if (under.isNotEmpty()) return closeTop()
         // Back from another place leads to the first dashboard, whichever was open before.
         if (dashboard != null) startOver(Place.HOME)
         place = Place.HOME
@@ -215,9 +242,8 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     /** Goes to a boat's Notifications, and on to the one someone touched, by its key. */
     fun showNotifications(boat: String, key: String? = null) {
         show(boat)
-        closeJoin()
+        go(Place.NOTIFICATIONS)
         startOver(Place.NOTIFICATIONS)
-        place = Place.NOTIFICATIONS
         if (key != null) open(Screen.Alarm(key))
     }
 
@@ -251,7 +277,10 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         open(Screen.AddServer)
     }
 
-    fun startOver() = Place.entries.forEach(::startOver)
+    fun startOver() {
+        under.clear()
+        Place.entries.forEach(::startOver)
+    }
 
     private fun startOver(place: Place) {
         val stack = stacks.getValue(place)
@@ -261,7 +290,7 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     companion object {
         val Saver = listSaver<Navigator, String>(
             save = { navigator ->
-                listOf(navigator.place.name, "${navigator.boat.orEmpty()} ${navigator.last.orEmpty()}") + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
+                listOf((navigator.under + navigator.place).joinToString(" ") { it.name }, "${navigator.boat.orEmpty()} ${navigator.last.orEmpty()}") + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
             },
             restore = { kept ->
                 // What a release with other places kept can be handed to this one, which then starts at Home.
@@ -270,7 +299,8 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
                 val screens = runCatching {
                     kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
                 }.getOrNull() ?: return@listSaver null
-                Navigator(Place.entries.find { it.name == kept.first() } ?: return@listSaver null, screens, kept[1].substringBefore(' ').ifEmpty { null })
+                val open = kept.first().split(' ').map { name -> Place.entries.find { it.name == name } ?: return@listSaver null }
+                Navigator(open.last(), screens, kept[1].substringBefore(' ').ifEmpty { null }, open.dropLast(1))
                     .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },
         )

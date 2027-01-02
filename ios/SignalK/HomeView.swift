@@ -2,60 +2,68 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// One of the dashboards someone arranged for the boat, its numbers among its apps. The first is titled with the boat's name,
-/// and every other one with its own.
+/// A dashboard as a place in a tablet's main menu. The first is titled with the boat's name, and every other one with its own.
 struct HomeView: View {
     /// Which dashboard, by its id. Until the boat's are known there is only the first.
     let dashboard: String?
     let isFirst: Bool
     @Environment(Session.self) private var session
-    @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
-    @State private var path = NavigationPath()
-    @State private var width: CGFloat = 0
+    @State private var path: [Step] = []
     @State private var search = ""
     @State private var isSearching = false
 
     var body: some View {
         NavigationStack(path: $path) {
-            BoatContent(hasContent: items != nil || hasFailed) {
-                if case .failed(let why) = session.home {
-                    ContentUnavailableView {
-                        MessageLabel("Couldn’t load Home", systemImage: "exclamationmark.triangle")
-                    } description: { Text(why) } actions: {
-                        Button("Try again") { Task { await session.loadHome() } }
-                    }
-                } else if isSearching {
-                    found
-                } else if let items, !items.isEmpty || !isFirst {
-                    // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
-                    grid(items)
-                } else {
-                    ContentUnavailableView(
-                        "Nothing on Home", systemImage: "square.grid.2x2",
-                        description: Text("Every app is still a search away."))
+            DashboardPage(dashboard: dashboard, isFirst: isFirst, path: $path, search: isSearching ? search : nil)
+                .modifier(BoatTitle(name: isFirst ? nil : session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name))
+                // Home can leave apps out, and this is how to reach those.
+                .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
+                .steps()
+        }
+        .onChange(of: session.state) { path.close(for: session.state) }
+    }
+}
+
+/// One of the dashboards someone arranged for the boat, its numbers among its apps.
+struct DashboardPage: View {
+    let dashboard: String?
+    let isFirst: Bool
+    @Binding var path: [Step]
+    /// What someone is searching for. None while they aren't.
+    let search: String?
+    /// The dashboards that searching finds too.
+    var dashboards: [MenuPlace] = []
+    var open: (MenuPlace) -> Void = { _ in }
+    @Environment(Session.self) private var session
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        BoatContent(hasContent: items != nil || hasFailed) {
+            if case .failed(let why) = session.home {
+                ContentUnavailableView {
+                    MessageLabel("Couldn’t load Home", systemImage: "exclamationmark.triangle")
+                } description: { Text(why) } actions: {
+                    Button("Try again") { Task { await session.loadHome() } }
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-            .modifier(BoatTitle(name: isFirst ? nil : name))
-            // Home can leave apps out, and this is how to reach those.
-            .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
-            .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
-            .navigationDestination(for: DataStep.self, destination: DataPage.init)
-            .task(id: readsData) { if readsData { await session.readData() } }
-        }
-        // An open app would go on talking to whoever is at the address now.
-        .onChange(of: session.state) {
-            switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path = NavigationPath()
-            default: break
+            } else if let search {
+                found(search.trimmingCharacters(in: .whitespaces))
+            } else if let items, !items.isEmpty || !isFirst {
+                // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
+                grid(items)
+            } else {
+                ContentUnavailableView(
+                    "Nothing on Home", systemImage: "square.grid.2x2",
+                    description: Text("Every app is still a search away."))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+        .task(id: readsData) { if readsData { await session.readData() } }
     }
 
     private var readsData: Bool { session.home.value?.readsData == true }
-    private var name: String? { session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name }
     private var hasFailed: Bool { if case .failed = session.home { true } else { false } }
 
     /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
@@ -67,18 +75,27 @@ struct HomeView: View {
         return (all.first { $0.id == dashboard } ?? all.first)?.items
     }
 
-    @ViewBuilder private var found: some View {
-        let words = search.trimmingCharacters(in: .whitespaces)
-        let matches = (session.home.value?.installed ?? []).filter { words.isEmpty || $0.name.localizedStandardContains(words) }
-        if matches.isEmpty {
+    @ViewBuilder private func found(_ words: String) -> some View {
+        let apps = (session.home.value?.installed ?? []).filter { words.isEmpty || $0.name.localizedStandardContains(words) }
+        let places = dashboards.filter { words.isEmpty || $0.title.localizedStandardContains(words) }
+        if apps.isEmpty, places.isEmpty {
             ContentUnavailableView.search(text: words)
         } else {
-            List(matches) { app in
-                NavigationLink(value: app) {
-                    HStack(spacing: 12) {
-                        AppIcon(app: app, size: 36)
-                        Text(app.name)
-                    }
+            List {
+                if !places.isEmpty {
+                    Section("Dashboards") { ForEach(places) { place in Button { open(place) } label: { place.label }.tint(.primary) } }
+                }
+                if !apps.isEmpty {
+                    Section {
+                        ForEach(apps) { app in
+                            NavigationLink(value: Step.app(app)) {
+                                HStack(spacing: 12) {
+                                    AppIcon(app: app, size: 36)
+                                    Text(app.name)
+                                }
+                            }
+                        }
+                    } header: { if !dashboards.isEmpty { Text("Apps") } }
                 }
             }
         }
@@ -111,7 +128,7 @@ struct HomeView: View {
     @ViewBuilder private func tile(_ item: Home.Item) -> some View {
         switch item {
         case .app(let app):
-            NavigationLink(value: app) {
+            NavigationLink(value: Step.app(app)) {
                 VStack(spacing: 4) {
                     AppIcon(app: app)
                     Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9)
@@ -124,12 +141,12 @@ struct HomeView: View {
             let view = WidgetView(drawing: drawing, size: widget.size)
             if drawing.hasControl, let opens = drawing.opens {
                 // A link would take the touches meant for the switch in it.
-                view.onTapGesture { path.append(DataStep.value(opens)) }
+                view.onTapGesture { path.append(.data(.value(opens))) }
                     .accessibilityElement(children: .contain)
-                    .environment(\.openTile) { path.append(DataStep.value(opens)) }
+                    .environment(\.openTile) { path.append(.data(.value(opens))) }
             } else {
                 let said = view.accessibilityElement().accessibilityLabel(drawing.title).accessibilityValue(drawing.note ?? drawing.spoken)
-                if let opens = drawing.opens { NavigationLink(value: DataStep.value(opens)) { said } } else { said }
+                if let opens = drawing.opens { NavigationLink(value: Step.data(.value(opens))) { said } } else { said }
             }
         }
     }

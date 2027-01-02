@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
+import io.openwaters.signalk.PhoneFoot
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.SchemaForm
@@ -151,13 +153,14 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
                 actions = { TextButton(::save, enabled = isChanged && !isSaving) { Text("Save") } },
             )
         },
+        bottomBar = { PhoneFoot() },
         contentWindowInsets = covered,
     ) { inside ->
         val direction = LocalLayoutDirection.current
         val form = loaded?.form
         val problem = loadProblem
         if (form != null) LazyColumn(
-            Modifier.fillMaxSize().imePadding(), list,
+            Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = inside.calculateBottomPadding())).imePadding(), list,
             contentPadding = PaddingValues(
                 start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
                 top = inside.calculateTopPadding(), bottom = inside.calculateBottomPadding() + 24.dp,

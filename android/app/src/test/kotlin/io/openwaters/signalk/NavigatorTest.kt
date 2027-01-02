@@ -71,6 +71,35 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), restored.behind)
     }
 
+    @Test fun onAPhoneAPlaceOpensOverWhatIsShowing() {
+        val navigator = Navigator().apply { opensOver = true }
+        navigator.goToDashboard("sailing")
+        navigator.open(Screen.App("kip"))
+        navigator.go(Place.DATA)
+        navigator.open(Screen.Data("navigation"))
+        navigator.go(Place.NOTIFICATIONS)
+        navigator.open(Screen.Alarm("mob"))
+        val all = listOf(Screen.Home, Screen.Dashboard("sailing"), Screen.App("kip"), Screen.Data(""), Screen.Data("navigation"), Screen.Notifications, Screen.Alarm("mob"))
+        assertEquals(all, navigator.behind)
+        val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(navigator) }!!)!!
+        assertEquals(all, restored.behind)
+        for (left in all.size - 1 downTo 1) {
+            restored.back()
+            assertEquals(all.take(left), restored.behind)
+        }
+        // A place is open once, so going there again closes what was over it.
+        navigator.go(Place.DATA)
+        assertEquals(all.take(5), navigator.behind)
+        navigator.goToDashboard("tanks")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("tanks")), navigator.behind)
+        navigator.go(Place.DATA)
+        assertEquals("It starts over", Screen.Data(""), navigator.current)
+        navigator.showNotifications("wren", "mob")
+        assertEquals(listOf(Screen.Home, Screen.Dashboard("tanks"), Screen.Data(""), Screen.Notifications, Screen.Alarm("mob")), navigator.behind)
+        navigator.show("aurora")
+        assertEquals("Another boat has none of it", listOf(Screen.Home, Screen.Notifications), navigator.behind)
+    }
+
     @Test fun aPlaceKeepsItsPagesUntilItIsTouchedAgain() {
         inData.go(Place.SETTINGS)
         inData.go(Place.DATA)

@@ -8,7 +8,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 1. It works at the largest accessibility text size, in an iPad window of any width, and with VoiceOver.
 2. Everything a swipe, a hold or a drag does can also be done with a visible control.
-3. The tab bar is there on every page. An open web app has the screen to itself, with the other places in its "…" menu.
+3. On an iPhone every page has Back and the bell, and a dashboard has the row at the bottom. An iPad's tab bar is there on every page. An open web app has the screen to itself, with the other places in its "…" menu.
 4. It uses the system's control, with the system's colors and no background of its own.
 5. It stays readable with Reduce Transparency and Increase Contrast on, and at Night.
 
@@ -22,18 +22,19 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 ## Moving around
 
-- The tab bar only goes places. An action belongs in the toolbar or on the page. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices)
+- **Ours:** An iPhone has no tab bar. A dashboard has a toolbar at the bottom, with the menu, the dashboard's name and the system's search, and every other place opens over it, as [the main menu](../specs/navigation.md#on-a-phone) says. Dashboards are what people look at every day and their number is theirs to choose, and a tab bar holds five things and puts the rest behind More. Apple advises against [more tabs than fit](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices).
+- On iPad the tab bar only goes places. An action belongs in the toolbar or on the page. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices)
 - No tab is ever hidden or disabled. One with nothing in it opens, and says why. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices)
-- Five tabs fit on an iPhone. With more places than that, the fifth is the system's own More, which lists the rest. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars) **Ours:** the tabs are the dashboards, then Data, Notifications and Settings, as [the main menu](../specs/navigation.md) says. With more than five, Notifications is the fourth, so it never goes into More.
+- Five tabs fit in a narrow window of an iPad. With more places than that, the fifth is the system's own More, which lists the rest. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars) **Ours:** the tabs are the dashboards, then Data, Notifications and Settings, as [the main menu](../specs/navigation.md) says. With more than five, Notifications is the fourth, so it never goes into More.
 - On iPad the tab bar can turn into a sidebar, and the person chooses with the system's own button. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#iPadOS)
-- **Ours:** Swiping never moves between tabs, and a dashboard is a tab.
+- **Ours:** Swiping over the name of the dashboard that shows goes to the next one, and touching it lists them all. Swiping over a page does neither, so a chart can be dragged.
 - The system's back button always shows, and swiping back always works. A page that can't be left by swiping should have been a sheet. [HIG](https://developer.apple.com/design/human-interface-guidelines/gestures#Custom-gestures) **Ours:** a place opened from the system's More page is the one exception. The system puts a second bar above the place's own there, with Back to the list, so only the list keeps that bar, and the More tab leads back to it.
-- A badge on a tab means something needs attention. **Ours:** Notifications has the count of what is waiting on its tab. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
+- A badge on a tab means something needs attention. **Ours:** Notifications has the count of what is waiting, on its tab or on an iPhone's bell. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
 
 ## Bars and titles
 
 - A title is a word or a short phrase, under about 15 characters. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Titles)
-- Large titles help someone see where they are at the top of a section. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#iOS) **Ours:** the pages the tab bar opens and the levels of Data have them, and the rest use the small one.
+- Large titles help someone see where they are at the top of a section. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#iOS) **Ours:** the pages an iPad's tab bar opens, the levels of Data and Settings have them, and the rest use the small one.
 - One main action, at the trailing end. Three groups of buttons at most, as symbols where the symbol is well known. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Actions)
 - Bars have no background of their own. The system blurs what scrolls under them. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Best-practices)
 - **Ours:** An open web app has a slim bar with Back, its name and a "…" menu.

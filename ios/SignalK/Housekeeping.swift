@@ -18,12 +18,12 @@ private struct NoticeRow: View {
 
     var body: some View {
         if notice.canDismiss {
-            NavigationLink(value: NotificationStep.notice(notice)) { label }
+            NavigationLink(value: Step.notification(.notice(notice))) { label }
                 .swipeActions(allowsFullSwipe: false) {
                     Button("Dismiss", systemImage: "xmark") { Task { try? await session.dismiss(notice) } }.tint(.gray)
                 }
         } else if let hasWebUI = session.hasWebUI {
-            NavigationLink(value: notice.webPage(hasWebUI: hasWebUI)) { label }
+            NavigationLink(value: Step.app(notice.webPage(hasWebUI: hasWebUI))) { label }
         } else {
             // Until it is known which page has it, there is nothing to open.
             label
@@ -61,7 +61,7 @@ struct NoticePage: View {
             }
             if let hasWebUI = session.hasWebUI {
                 let page = now.webPage(hasWebUI: hasWebUI)
-                NavigationLink(value: page) {
+                NavigationLink(value: Step.app(page)) {
                     HStack(spacing: 6) {
                         Text(page.name)
                         Image(systemName: "chevron.right").imageScale(.small)

@@ -55,10 +55,9 @@ data class BoatApp(
         }.sortedBy { plain(it.name) }
 
         /** The ones whose name has every word of [search], in any order and without minding capitals or accents. */
-        fun matching(apps: List<BoatApp>, search: String): List<BoatApp> {
-            val words = plain(search).split(' ').filter { it.isNotEmpty() }
-            return apps.filter { app -> words.all { it in plain(app.name) } }
-        }
+        fun matching(apps: List<BoatApp>, search: String) = apps.filter { isMatch(it.name, search) }
+
+        fun isMatch(name: String, search: String) = plain(search).split(' ').all { it in plain(name) }
 
         internal fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 
@@ -91,18 +90,6 @@ class Dashboard(
             "lightbulb", "fish", "wrench", "star",
         )
     }
-}
-
-/** What a phone's bar has room for of the main menu. */
-object MainMenu {
-    /** A phone's bar has room for five places. */
-    private const val MOST = 5
-
-    /**
-     * How many of the places before Notifications a phone's bar shows. With more than five in all, the last two are
-     * Notifications and More, which has the rest.
-     */
-    fun countInBar(before: Int) = if (before + 2 <= MOST) before else MOST - 2
 }
 
 /** What is on Home: the web apps on the server, and the dashboards someone arranged them on among widgets. */

@@ -188,14 +188,53 @@ final class AppTests: XCTestCase {
         see(app.buttons["Reload"]).tap()
     }
 
-    /// A place is a button in the bar, and a row in an iPad's sidebar.
+    @MainActor private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    /// The name of the dashboard that shows, at the bottom of a phone.
+    @MainActor private var dashboard: XCUIElement { app.descendants(matching: .any)["Dashboard"].firstMatch }
+
+    /// A place is a button in the bar, and a row in an iPad's sidebar. On a phone the dashboards are behind the name of the
+    /// one that shows, Notifications is in the corner, and the rest is in the menu.
     @MainActor private func go(to place: String) {
+        if isPhone { return goOnPhone(to: place) }
         let tab = app.buttons[place].firstMatch, row = app.cells[place].firstMatch
         XCTAssertTrue(wait(within: 15) { tab.exists || row.exists }, "Never saw \(place)")
         (row.exists ? row : tab).tap()
     }
 
-    /// Goes there from an open web app, which has no tabs.
+    @MainActor private func goOnPhone(to place: String) {
+        let bell = app.navigationBars.buttons["Notifications"].firstMatch
+        XCTAssertTrue(wait(within: 15) { dashboard.exists || bell.exists || app.navigationBars["Notifications"].exists }, "Never saw the app")
+        if place == "Notifications" { return see(bell).tap() }
+        for _ in 0..<6 where !dashboard.exists {
+            goBack()
+            _ = appears(dashboard, within: 2)
+        }
+        XCTAssertTrue(dashboard.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "No way to \(place)")
+        if ["Data", "Plugins", "Settings"].contains(place) {
+            app.buttons["Menu"].firstMatch.tap()
+            see(app.buttons[place].firstMatch).tap()
+        } else if dashboard.label != place {
+            dashboard.tap()
+            see(app.collectionViews.buttons[place].firstMatch).tap()
+            XCTAssertTrue(wait(within: 5) { dashboard.label == place }, "Still on \(dashboard.label)")
+        }
+    }
+
+    /// XCTest finds no frame to swipe over in something at the bottom of the screen, so this drags from its middle.
+    @MainActor private func swipeDashboard(_ way: CGFloat) {
+        let middle = dashboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: way * 90, dy: 0)))
+    }
+
+    /// Goes back to what was open in a place before something else was. On a phone that is under it.
+    @MainActor private func comeBack(to place: String) { if isPhone { goBack() } else { go(to: place) } }
+
+    /// Sees that the dashboard of this boat shows.
+    @MainActor private func seeBoat(_ name: String, _ line: UInt = #line) {
+        see(isPhone ? app.navigationBars.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch : app.navigationBars[name], line)
+    }
+
+    /// Goes there from an open web app, which has no menu under it.
     @MainActor private func leaveApp(to place: String) {
         see(app.navigationBars.buttons["More"]).tap()
         see(labeled(place)).tap()
@@ -242,10 +281,10 @@ final class AppTests: XCTestCase {
         declineToSave()
 
         see(app.staticTexts["Freeboard-SK"])
-        see(app.navigationBars["Aurora"])
+        seeBoat("Aurora")
         picture("3 Home")
         // An iPad shows a button until someone searches.
-        if app.searchFields.firstMatch.exists { app.searchFields.firstMatch.tap() } else { app.navigationBars.buttons["Search"].firstMatch.tap() }
+        if app.searchFields.firstMatch.exists { app.searchFields.firstMatch.tap() } else { app.buttons["Search"].firstMatch.tap() }
         see(app.searchFields.firstMatch)
         app.searchFields.firstMatch.typeText("panel")
         see(app.staticTexts["Instrument Panel"])
@@ -255,16 +294,16 @@ final class AppTests: XCTestCase {
         // Where there is none, an empty search lists every app.
         if close.exists { close.tap() } else { app.searchFields.firstMatch.buttons.firstMatch.tap() }
         // Seen first, so that they can't pass for gone while the search closes.
-        let tab = app.buttons["Data"].firstMatch
-        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The tabs never came back")
+        let menu = isPhone ? dashboard : app.buttons["Data"].firstMatch
+        XCTAssertTrue(menu.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The menu never came back")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
-        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
+        XCTAssertTrue(menu.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The menu is still there")
         picture("4 Web app", after: 6)
         app.navigationBars.buttons["More"].tap()
         see(app.buttons["Reload"])
         // The count of what waits can come while the menu is open, which draws its row again.
-        for place in ["Data", "Notifications", "Settings"] {
+        for place in isPhone ? ["Data", "Settings"] : ["Data", "Notifications", "Settings"] {
             XCTAssertTrue(labeled(place).wait(for: \.isHittable, toEqual: true, timeout: 5 * patience), "\(place) isn’t in its menu")
         }
         XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
@@ -273,7 +312,7 @@ final class AppTests: XCTestCase {
         // It is still open after looking at something else.
         leaveApp(to: "Data")
         see(app.navigationBars["Data"])
-        go(to: "Home")
+        comeBack(to: "Home")
         see(app.navigationBars["Freeboard-SK"])
         goBack()
 
@@ -290,7 +329,7 @@ final class AppTests: XCTestCase {
         picture("8 Notifications", after: 1)
         go(to: "Settings")
         see(app.navigationBars["Settings"])
-        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[tab].firstMatch.exists, "\(tab) has no tab") }
+        for tab in isPhone ? ["Notifications"] : ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[tab].firstMatch.exists, "\(tab) has no way in") }
         picture("9 Settings", after: 1)
         openBoat()
         see(app.staticTexts["Signed in as admin"])
@@ -318,19 +357,19 @@ final class AppTests: XCTestCase {
             goBack()
             goBack()
             // What isn't saved yet isn't lost by going back.
-            // It is further down than fits, and a list only has the rows near what shows.
-            app.swipeUp()
-            see(app.buttons["Security"].firstMatch).tap()
+            let security = see(app.buttons["Security"].firstMatch)
+            if !security.wait(for: \.isHittable, toEqual: true, timeout: 5 * patience) { app.swipeUp() }
+            security.tap()
             let field = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Allowed websites'")).firstMatch)
             let before = field.value as? String
             field.tap()
             field.typeText("3")
             picture("9e Unsaved", after: 1)
-            app.navigationBars.buttons["Back"].tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
             see(app.alerts.buttons["Keep editing"]).tap()
             XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && field.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
-            app.navigationBars.buttons["Back"].tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
             see(app.alerts.buttons["Keep editing"])
             try await raise("mob", "emergency", "")
             XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience), "The question covers the alarm")
@@ -338,20 +377,21 @@ final class AppTests: XCTestCase {
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
             XCTAssertTrue(appears(field, within: 10), "The alarm took the page away")
-            // Neither another tab nor a boat that is looked for anew takes it away.
+            // Neither another place nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5 * patience), "The keyboard stays")
-            go(to: "Data")
+            let other = isPhone ? "Notifications" : "Data"
+            go(to: other)
             XCUIDevice.shared.press(.home)
             try await Task.sleep(for: .seconds(2))
             app.activate()
-            see(app.navigationBars["Speed over ground"])
+            see(app.navigationBars[isPhone ? "Notifications" : "Speed over ground"])
             try await Task.sleep(for: .seconds(4))
-            go(to: "Settings")
+            comeBack(to: "Settings")
             XCTAssertTrue(appears(field, within: 5) && field.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
-            app.navigationBars.buttons["Back"].tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
             see(app.alerts.buttons["Leave"]).tap()
             see(app.navigationBars["Aurora"])
             app.swipeDown()
@@ -363,7 +403,7 @@ final class AppTests: XCTestCase {
         see(app.links["Privacy policy"].firstMatch).tap()
         XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 15 * patience), "The privacy policy didn’t open")
         app.activate()
-        // The tabs move while the app slides back in, and a tap then lands on the wrong one.
+        // The app's buttons move while it slides back in, and a tap then lands on the wrong one.
         try await Task.sleep(for: .seconds(1))
 
         go(to: "Home")
@@ -470,6 +510,8 @@ final class AppTests: XCTestCase {
         see(app.buttons["Close"]).tap()
         see(app.staticTexts["Nothing needs your attention"])
         go(to: "Settings")
+        // A tab is where it was left, and a phone opens Settings from its start.
+        if isPhone { openBoat() }
         see(app.buttons["Request access"]).tap()
         see(app.staticTexts["Waiting for approval"])
         goBack()
@@ -607,6 +649,12 @@ final class AppTests: XCTestCase {
         callsign.tap()
         callsign.typeText("WDX1")
         XCTAssertTrue(save.isEnabled)
+        if isPhone {
+            // Notifications opens over the form, and what was typed waits under it.
+            go(to: "Notifications")
+            goBack()
+            XCTAssertTrue(wait(within: 5) { (callsign.value as? String)?.hasSuffix("WDX1") == true }, "What wasn’t saved is gone")
+        }
         see(app.navigationBars["Boat"].buttons["Cancel"]).tap()
         see(app.buttons["Keep editing"])
         picture("2 Leaving")
@@ -1366,8 +1414,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
     }
 
-    /// Each dashboard someone made on the web is a place in the menu. A phone's bar holds five, with Notifications always
-    /// among them, and More has the rest.
+    /// Each dashboard someone made on the web is a place in the menu. On a phone they are behind the name of the one that shows.
     @MainActor func testDashboardsInTheMenu() async throws {
         let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"
         let answer = try await admin("GET", kept)
@@ -1386,7 +1433,6 @@ final class AppTests: XCTestCase {
             ["name": "Engines", "icon": "engine", "items": [number("propulsion.port.revolutions")]],
             ["name": "Anchor", "icon": "anchor", "items": []], ["name": "Passage", "icon": "map", "items": []]
         ]
-        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
         let looks = isForPictures ? ["light", "dark", "night"] : ["night"]
         var isSignedIn = false
         func open(_ count: Int, look: String) async throws {
@@ -1406,44 +1452,59 @@ final class AppTests: XCTestCase {
         for look in looks {
             try await open(7, look: look)
             picture("7 dashboards \(look)", after: 1)
+            if isPhone {
+                // A swipe over the name goes one on, and back again. At the end there is no more.
+                swipeDashboard(-1)
+                XCTAssertTrue(wait(within: 5) { dashboard.label == "Sailing" }, "The swipe led to \(dashboard.label)")
+                swipeDashboard(1)
+                XCTAssertTrue(wait(within: 5) { dashboard.label == "Home" }, "The swipe back led to \(dashboard.label)")
+                swipeDashboard(1)
+                see(app.buttons["Speed over ground"])
+            }
             go(to: "Sailing")
-            see(app.navigationBars["Sailing"])
             see(app.buttons["True course over ground"])
-            XCTAssertFalse(app.buttons["Speed over ground"].exists, "A dashboard shows another's numbers")
+            XCTAssertTrue(app.buttons["Speed over ground"].waitForNonExistence(timeout: 3 * patience), "A dashboard shows another's numbers")
             picture("7 dashboards, the second \(look)", after: 1)
             if isPhone {
-                for tab in ["Home", "Sailing", "Electrical", "Notifications", "More"] {
-                    XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar")
-                }
-                app.tabBars.buttons["More"].tap()
-                for place in ["Tanks", "Engines", "Anchor", "Passage", "Data", "Plugins", "Settings"] { see(app.staticTexts[place]) }
-                picture("7 dashboards, More \(look)", after: 1)
-                app.staticTexts["Engines"].tap()
+                dashboard.tap()
+                for name in ["Home", "Sailing", "Electrical", "Tanks", "Engines", "Anchor", "Passage"] { see(app.collectionViews.buttons[name]) }
+                picture("7 dashboards, all of them \(look)", after: 1)
+                app.collectionViews.buttons["Engines"].tap()
+                XCTAssertTrue(wait(within: 5) { dashboard.label == "Engines" }, "Still on \(dashboard.label)")
+                XCTAssertTrue(app.buttons["True course over ground"].waitForNonExistence(timeout: 3 * patience), "A dashboard shows another's numbers")
+                app.buttons["Menu"].firstMatch.tap()
+                for place in ["Data", "Plugins", "Settings"] { see(app.buttons[place]) }
+                picture("7 dashboards, the menu \(look)", after: 1)
+                app.buttons["Data"].firstMatch.tap()
+                see(app.navigationBars["Data"])
+                XCTAssertFalse(dashboard.exists, "The bottom row is under another place")
+                picture("7 dashboards, Data \(look)", after: 1)
+                goBack()
+                see(dashboard)
+                XCTAssertEqual(dashboard.label, "Engines", "Back leads to another dashboard")
+                app.buttons["Search"].firstMatch.tap()
+                see(app.searchFields.firstMatch).typeText("tan")
+                picture("7 dashboards, search \(look)", after: 1)
+                see(app.collectionViews.buttons["Tanks"]).tap()
+                see(dashboard)
+                XCTAssertEqual(dashboard.label, "Tanks", "Searching led to another dashboard")
             } else {
+                see(app.navigationBars["Sailing"])
                 // The bar across the top pages through the places, and the sidebar has them all.
                 see(app.buttons["ToggleSideBar"]).tap()
                 see(app.cells["Engines"])
                 picture("7 dashboards, More \(look)", after: 1)
                 app.cells["Engines"].tap()
+                see(app.navigationBars["Engines"])
+                XCTAssertFalse(app.buttons["True course over ground"].exists, "A dashboard shows another's numbers")
+                picture("7 dashboards, from More \(look)", after: 1)
             }
-            see(app.navigationBars["Engines"])
-            XCTAssertFalse(app.buttons["True course over ground"].exists, "A dashboard shows another's numbers")
-            picture("7 dashboards, from More \(look)", after: 1)
-        }
-        for look in looks {
-            try await open(3, look: look)
-            if isPhone {
-                for tab in ["Home", "Sailing", "Electrical", "Notifications", "More"] {
-                    XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar")
-                }
-            }
-            picture("3 dashboards \(look)", after: 1)
         }
         for look in looks {
             try await open(1, look: look)
             if isPhone {
-                for tab in ["Home", "Data", "Plugins", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar") }
-                XCTAssertFalse(app.tabBars.buttons["More"].exists)
+                dashboard.tap()
+                XCTAssertFalse(app.collectionViews.buttons["Home"].waitForExistence(timeout: 2), "One dashboard has a list")
             }
             picture("1 dashboard \(look)", after: 1)
         }
@@ -1525,7 +1586,7 @@ final class AppTests: XCTestCase {
         connect(to: servers[0])
         see(app.buttons["Sign in with a password"]).tap()
         signIn()
-        see(app.navigationBars["Aurora"])
+        seeBoat("Aurora")
         go(to: "Settings")
         see(app.buttons["Boats"]).tap()
         see(app.buttons["More for Demo boat"]).tap()
@@ -1539,14 +1600,15 @@ final class AppTests: XCTestCase {
         see(app.buttons["Try the demo"])
         picture("1 Adding a boat", after: 1)
         app.buttons["Try the demo"].tap()
-        see(app.navigationBars["Demo boat"])
-        // Settings still has the list open.
+        seeBoat("Demo boat")
+        // A tablet's Settings still has the list open.
         go(to: "Settings")
+        if isPhone { see(app.buttons["Boats"]).tap() }
         see(app.buttons["More for Demo boat"])
         see(labeled("Aurora, "))
         picture("2 Both boats", after: 1)
         labeled("Aurora, ").tap()
-        see(app.navigationBars["Aurora"])
+        seeBoat("Aurora")
     }
 
     /// A boat that goes quiet can keep a connection open without ever answering on it.
@@ -1650,7 +1712,7 @@ final class AppTests: XCTestCase {
         if try await !asksAgain() {
             // WebKit can give a page behind another tab no time at all on a busy Mac, but it does once the page shows.
             // Nobody has checked the address by then either.
-            XCTContext.runActivity(named: "The page got no time behind the other tab") { _ in go(to: "Home") }
+            XCTContext.runActivity(named: "The page got no time behind the other tab") { _ in comeBack(to: "Home") }
             let asks = try await asksAgain()
             XCTAssertTrue(asks, "The app stopped asking, so this shows nothing")
         }
@@ -2184,14 +2246,14 @@ final class AppTests: XCTestCase {
         see(app.textFields["User name"])
         picture("1b Second sign-in", after: 1)
         signIn()
-        see(app.navigationBars["Wren"])
+        seeBoat("Wren")
         go(to: "Home")
         picture("2 Home with two boats", after: 1)
         see(app.buttons["Switch boats"]).tap()
         see(app.buttons["Boats"])
         picture("3 Switching")
         app.buttons["Aurora"].firstMatch.tap()
-        see(app.navigationBars["Aurora"])
+        seeBoat("Aurora")
         app.terminate()
 
         // Opening the app again shows that it kept its boats. Doing so in every look is for the pictures.
@@ -2250,7 +2312,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connect to '")).firstMatch)
         signInOnTop()
         signIn()
-        see(app.navigationBars["Wren"])
+        seeBoat("Wren")
         go(to: "Home")
 
         try await raise("mob", "emergency", "")

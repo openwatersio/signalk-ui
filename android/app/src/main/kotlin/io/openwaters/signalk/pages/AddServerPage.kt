@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -74,12 +75,12 @@ import io.openwaters.signalk.core.Address
 import io.openwaters.signalk.nearbyBoats
 import io.openwaters.signalk.server.Reached
 import io.openwaters.signalk.server.Servers
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /** One question to a page. */
 private enum class Step { FIND, CHOOSE, ADDRESS }
@@ -203,7 +204,7 @@ fun AddServerPage(
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
             Column(
-                Modifier.padding(inside).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+                Modifier.padding(inside).consumeWindowInsets(inside).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
                     .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

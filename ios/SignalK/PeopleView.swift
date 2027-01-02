@@ -24,7 +24,7 @@ private struct WhenSecure<Value: Sendable, Content: View>: View {
                 } description: {
                     Text("Anyone on the boat’s network can change anything. Enable security to have people sign in.")
                 } actions: {
-                    NavigationLink("Enable security", value: SettingsStep.web(.page("/settings/security", named: "Settings", hasWebUI: true)))
+                    NavigationLink("Enable security", value: Step.settings(.web(.page("/settings/security", named: "Settings", hasWebUI: true))))
                 }
             } else {
                 switch read {
