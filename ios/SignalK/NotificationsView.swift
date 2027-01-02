@@ -6,11 +6,13 @@ import SwiftUI
 struct NotificationsView: View {
     @Environment(Session.self) private var session
     @Environment(Servers.self) private var servers
+    @Environment(\.overNotifications) @Binding private var top: Step?
     @State private var path: [Step] = []
 
     var body: some View {
         NavigationStack(path: $path) { NotificationsPage().steps() }
             .onChange(of: session.state) { path.close(for: session.state) }
+            .onChange(of: path.last, initial: true) { top = path.last }
             // The one someone touched, wherever they were.
             .onChange(of: servers.touched, initial: true) {
                 guard let touched = servers.touched, touched.boat == session.id else { return }

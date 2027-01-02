@@ -889,6 +889,23 @@ class AnsweringTest {
         see("Wren: Man overboard")
     }
 
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun aTabletHasTheAlarmOverEveryPageButNotifications() {
+        arrive()
+        assertFalse("The list has it", isThere("Wren: Man overboard"))
+        for (place in listOf("Home", "Data", "Settings")) {
+            button(place).performClick()
+            see("Wren: Man overboard")
+        }
+        compose.onNodeWithText("Wren: Man overboard").performClick()
+        see("Acknowledge")
+        assertFalse("The page is about that one", isThere("Wren: Man overboard"))
+        button("Home").performClick()
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(10_000) { !isThere("Wren: Man overboard") }
+    }
+
     @Test fun anAppThatFillsAPhoneLeavesTheAlarmAlone() {
         arrive()
         compose.runOnIdle { navigator.open(Screen.Help) }

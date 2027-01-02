@@ -70,7 +70,7 @@ Someone who moves from one to the other should find the same things in the same 
 
 | What | iOS | Android | Settle on |
 | --- | --- | --- | --- |
-| **An alarm on another boat** | A red line at the foot of an iPhone's page, and a quiet one with a red icon in an iPad's tab bar | A solid red line at the foot of a phone's page, and a bar across the top of a tablet | The same weight on both: a red line in each platform's own place, with the boat's name first |
+| **An alarm on any boat** | A red line at the foot of an iPhone's page, and a quiet one with a red icon in an iPad's tab bar | A solid red line at the foot of a phone's page, and a bar across the top of a tablet | The same weight on both: a red line in each platform's own place, with the boat's name first |
 | **A boat that needs a sign-in** | A message with a button, then a sheet | The ways in take the place of the page | The ways in at once |
 | **An empty page** | An icon over the words | Words alone | The icon on both |
 | **An emergency's icon** | A flashing light | A star | One shape by meaning, in the [icon table](design-system.md#icons) |

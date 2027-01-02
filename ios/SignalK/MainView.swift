@@ -146,6 +146,8 @@ struct MainView: View {
     @State private var joiningBoat: UUID?
     /// The web apps on the screen. Each has a line for alarms of its own.
     @State private var openApps: Set<UUID> = []
+    /// The page that is open over the list in Notifications.
+    @State private var overNotifications: Step?
 
     var body: some View {
         if let session = servers.open {
@@ -181,6 +183,7 @@ struct MainView: View {
                 }
                 .environment(\.joining, joining)
                 .environment(\.openApps, $openApps)
+                .environment(\.overNotifications, $overNotifications)
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) { self.joining = nil }
                 .onChange(of: servers.timesTouched) { self.joining = nil }
@@ -219,7 +222,7 @@ struct MainView: View {
         .environment(\.places, places)
         .environment(\.place, shown)
         .tabViewStyle(.sidebarAdaptable)
-        .modifier(StatusAccessory(session: session, isAppOpen: !openApps.isEmpty))
+        .modifier(StatusAccessory(session: session, isInNotifications: shown.wrappedValue == .notifications, over: overNotifications, isAppOpen: !openApps.isEmpty))
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }
             place = destination
@@ -232,26 +235,31 @@ extension EnvironmentValues {
     /// The way into the boat that is open, while someone is taking it.
     @Entry var joining: Binding<Joining?> = .constant(nil)
     @Entry var openApps: Binding<Set<UUID>> = .constant([])
+    @Entry var overNotifications: Binding<Step?> = .constant(nil)
     @Entry var place: Binding<Place> = .constant(.home)
     /// The main menu, in order.
     @Entry var places: [MenuPlace] = []
 }
 
-/// The one line that matters wherever you are, in the system's own place for it: an alarm on another boat, or that this
-/// one can't be reached.
+/// The one line that matters wherever you are, in the system's own place for it: an alarm, or that the boat can't be
+/// reached.
 private struct StatusAccessory: ViewModifier {
     let session: Session
+    let isInNotifications: Bool
+    /// The page that is open over the list in Notifications.
+    let over: Step?
     let isAppOpen: Bool
     @Environment(Servers.self) private var servers
 
     func body(content: Content) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let isLost = session.isLost(at: timeline.date)
-            let elsewhere = servers.alarm(isAppOpen: false)
-            content.tabViewBottomAccessory(isEnabled: !isAppOpen && (elsewhere != nil || isLost)) {
+            // Notifications lists the open boat's own, and an alarm's page is about that one.
+            let alarm = servers.alarm(hasOwn: !isInNotifications || over != nil, besides: isInNotifications ? over?.alarm : nil)
+            content.tabViewBottomAccessory(isEnabled: !isAppOpen && (alarm != nil || isLost)) {
                 Group {
-                    if let elsewhere {
-                        AlarmLine(alarm: elsewhere.first, more: elsewhere.more)
+                    if let alarm {
+                        AlarmLine(alarm: alarm.first, more: alarm.more)
                     } else if isLost {
                         StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
                     }

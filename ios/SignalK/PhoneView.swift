@@ -135,7 +135,7 @@ struct PhonePage: ViewModifier {
 
     private var line: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            if let alarm = servers.alarm(isAppOpen: !hasOwn, besides: alarm) {
+            if let alarm = servers.alarm(hasOwn: !hasOwn, besides: alarm) {
                 AlarmLine(alarm: alarm.first, more: alarm.more).padding(.horizontal).padding(.bottom, 8)
             } else if session.isLost(at: timeline.date) {
                 StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)

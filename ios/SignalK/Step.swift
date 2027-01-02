@@ -20,6 +20,9 @@ enum Step: Hashable {
         }
     }
 
+    /// The alarm it is about, by its id.
+    var alarm: String? { if case .notification(.alarm(let id)) = self { id } else { nil } }
+
     /// Whether it closes for someone who is no admin.
     var isForAdmins: Bool { if case .settings(let step) = self { step.isForAdmins } else { false } }
 

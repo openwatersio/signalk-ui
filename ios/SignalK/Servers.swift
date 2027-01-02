@@ -174,12 +174,12 @@ final class Servers {
         let notification: BoatNotification
     }
 
-    /// The most urgent alarm on a boat that isn't open, and how many more there are. Where nothing else on the page says what
-    /// the open boat raises, such as in a web app, that one's count too.
+    /// The most urgent alarm on any boat, and how many more there are.
     ///
+    /// - Parameter hasOwn: Whether the open boat's count, wherever the page doesn't list them itself.
     /// - Parameter besides: The open boat's alarm that the page is about, by its id.
-    func alarm(isAppOpen: Bool, besides: String? = nil) -> (first: Alarm, more: Int)? {
-        let shown = connected.filter { isAppOpen || $0.id != openID }.flatMap(alarms)
+    func alarm(hasOwn: Bool, besides: String? = nil) -> (first: Alarm, more: Int)? {
+        let shown = connected.filter { hasOwn || $0.id != openID }.flatMap(alarms)
             .filter { !($0.session.id == openID && $0.notification.id == besides) }
         guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
         return (first, shown.count - 1)

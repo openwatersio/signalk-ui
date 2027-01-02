@@ -46,7 +46,7 @@ struct WebAppView: View {
         }
         // It stays above the keyboard, which covers the line that other pages have there.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let alarm = servers.alarm(isAppOpen: true) {
+            if let alarm = servers.alarm(hasOwn: true) {
                 let line = AlarmLine(alarm: alarm.first, more: alarm.more)
                 if isPhone { line.padding(.horizontal).padding(.vertical, 4) } else { line.padding(.vertical, 4).background(.bar) }
             }
