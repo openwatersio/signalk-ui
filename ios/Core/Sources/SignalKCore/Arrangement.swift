@@ -27,6 +27,14 @@ public enum DashboardGrid: String, Sendable, CaseIterable {
     /// The same cells on a screen taller than it is wide.
     case upright = "6x8"
 
+    /// The grid for a window of this size, or none when it has no room for a whole dashboard and shows a list. The web goes by
+    /// the same sizes.
+    public static func fitting(width: Double, height: Double) -> DashboardGrid? {
+        let isWide = width > height && width >= 560
+        guard height >= 480, isWide || width >= 600 else { return nil }
+        return height > width ? .upright : .wide
+    }
+
     public var columns: Int { self == .wide ? 8 : 6 }
     public var rows: Int { self == .wide ? 6 : 8 }
 }

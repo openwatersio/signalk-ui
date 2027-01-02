@@ -1,33 +1,95 @@
 import SignalKCore
 import SwiftUI
 
-/// Places what is on Home in columns, in order. A later thing moves up into a gap it fits, as on the web.
-struct HomeLayout: Layout {
-    struct Size: LayoutValueKey { static let defaultValue = CellSize.small }
+/// Draws each thing on a dashboard where it is on the grid.
+struct Board: Layout {
+    struct Place: LayoutValueKey { static let defaultValue: DashboardPlace? = nil }
 
     let columns: Int
+    let rows: Int
     let rowHeight: CGFloat
+    /// The space between two things. Around the board there is half of it.
     let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let bottom = zip(places(subviews), subviews).map { $0.row + $1[Size.self].rows }.max() ?? 0
-        return CGSize(width: proposal.width ?? 0, height: max(0, length(bottom, rowHeight)))
+        CGSize(width: proposal.width ?? 0, height: CGFloat(rows) * rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let width = (bounds.width - CGFloat(columns - 1) * spacing) / CGFloat(columns)
-        for (cell, view) in zip(places(subviews), subviews) {
-            let size = view[Size.self]
-            let place = CGPoint(
-                x: bounds.minX + CGFloat(cell.column) * (width + spacing), y: bounds.minY + CGFloat(cell.row) * (rowHeight + spacing))
-            view.place(at: place, proposal: .init(width: length(min(size.columns, columns), width), height: length(size.rows, rowHeight)))
+        let width = bounds.width / CGFloat(columns)
+        for view in subviews {
+            guard let place = view[Place.self] else {
+                view.place(at: bounds.origin, proposal: .init(bounds.size))
+                continue
+            }
+            let room = place.rect(width, rowHeight).offsetBy(dx: bounds.minX, dy: bounds.minY).insetBy(dx: spacing / 2, dy: spacing / 2)
+            view.place(at: room.origin, proposal: .init(room.size))
         }
     }
+}
 
-    private func places(_ subviews: Subviews) -> [HomeGrid.Cell] { HomeGrid.places(subviews.map { $0[Size.self] }, columns: columns) }
+nonisolated private extension DashboardPlace {
+    func rect(_ cellWidth: CGFloat, _ cellHeight: CGFloat) -> CGRect {
+        CGRect(x: CGFloat(column) * cellWidth, y: CGFloat(row) * cellHeight, width: CGFloat(width) * cellWidth, height: CGFloat(height) * cellHeight)
+    }
+}
 
-    /// How long so many cells are, with the gaps between them.
-    private func length(_ count: Int, _ cell: CGFloat) -> CGFloat { CGFloat(count) * (cell + spacing) - spacing }
+/// What is behind things that touch: one sheet, cut to where they are.
+struct Together: InsettableShape {
+    let places: [DashboardPlace]
+    let columns: Int
+    let rows: Int
+
+    nonisolated func inset(by amount: CGFloat) -> Together { self }
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        let (width, height) = (rect.width / CGFloat(columns), rect.height / CGFloat(rows))
+        return Path { path in
+            for place in places {
+                path.addRect(place.rect(width, height).offsetBy(dx: rect.minX, dy: rect.minY))
+            }
+        }
+    }
+}
+
+/// The lines around things that touch, one between two. At the sides the screen ends them.
+struct Between: Shape {
+    let places: [DashboardPlace]
+    let columns: Int
+    let rows: Int
+
+    nonisolated private struct Edge: Hashable {
+        let column: Int
+        let row: Int
+        let isUpright: Bool
+    }
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        let (width, height) = (rect.width / CGFloat(columns), rect.height / CGFloat(rows))
+        var edges: Set<Edge> = []
+        for place in places {
+            for row in place.row..<place.row + place.height {
+                for column in [place.column, place.column + place.width] where column > 0 && column < columns {
+                    edges.insert(Edge(column: column, row: row, isUpright: true))
+                }
+            }
+            for column in place.column..<place.column + place.width {
+                for row in [place.row, place.row + place.height] { edges.insert(Edge(column: column, row: row, isUpright: false)) }
+            }
+        }
+        return Path { path in
+            for edge in edges {
+                let from = CGPoint(x: rect.minX + CGFloat(edge.column) * width, y: rect.minY + CGFloat(edge.row) * height)
+                path.move(to: from)
+                path.addLine(to: edge.isUpright ? CGPoint(x: from.x, y: from.y + height) : CGPoint(x: from.x + width, y: from.y))
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether what is on a dashboard touches, so nothing has a surface or corners of its own.
+    @Entry var isTouching = false
 }
 
 /// A widget on Home: its name with a mark when something in it is in an alarm zone, and its values.
@@ -55,7 +117,7 @@ struct WidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // What the boat stopped hearing no longer reads as now.
         .opacity(drawing.isStale ? 0.55 : 1)
-        .modifier(Surface(shape: .rect(cornerRadius: 20, style: .continuous)))
+        .modifier(Tile())
         .contentShape(.rect(cornerRadius: 20, style: .continuous))
     }
 
