@@ -160,25 +160,30 @@ struct DashboardPage: View {
         let least = (hasPane ? 75 : 96) * rowHeight / 124
         let room = height - spacing - (hasPhoto ? 44 : 0)
         let row = grid == nil ? rowHeight + spacing : max(least, room / CGFloat(down))
-        let places = placed.map(\.place)
+        // Only what has a surface has lines around it.
+        let places = placed.filter(\.hasSurface).map(\.place)
         return ScrollView {
             VStack(spacing: 0) {
                 // One for all the tiles, which glass can't do for each by itself without drawing them one after the other.
                 GlassEffectContainer(spacing: 0) {
                     Board(columns: across, rows: down, rowHeight: row, spacing: spacing) {
                         ForEach(placed) { each in
-                            thing(each.content, isWhole: grid != nil).buttonStyle(.plain).layoutValue(key: Board.Place.self, value: each.place)
+                            thing(each.content, isWhole: grid != nil)
+                                // An app's icon has room around it even where widgets touch.
+                                .padding(spacing == 0 && !each.hasSurface ? 8 : 0)
+                                .buttonStyle(.plain).layoutValue(key: Board.Place.self, value: each.place)
                         }
                     }
                     .background {
                         if spacing == 0 {
-                            Color.clear.modifier(Surface(shape: Together(places: placed.filter(\.hasSurface).map(\.place), columns: across, rows: down), isOn: hasPhoto))
+                            Color.clear.modifier(Surface(shape: Together(places: places, columns: across, rows: down), isOn: hasPhoto))
                         }
                     }
-                    .overlay {
-                        if spacing == 0 { Between(places: places, columns: across, rows: down).stroke(.line, lineWidth: 1).allowsHitTesting(false) }
-                    }
                     .environment(\.isTouching, spacing == 0)
+                }
+                // Outside the container, whose glass would cover them.
+                .overlay {
+                    if spacing == 0 { Between(places: places, columns: across, rows: down).stroke(.line, lineWidth: 1).allowsHitTesting(false) }
                 }
                 .padding(spacing / 2)
                 Spacer(minLength: 0)
@@ -209,7 +214,7 @@ struct DashboardPage: View {
                 .contentShape(.rect)
             }
         case .pane(nil, let name):
-            ContentUnavailableView("\(name) isn’t here", systemImage: "puzzlepiece.extension", description: Text("It may have been disabled or uninstalled."))
+            ContentUnavailableView("\(name) isn’t here", systemImage: "puzzlepiece.extension", description: Text("It may have been disabled or uninstalled.").foregroundStyle(.quiet))
                 .modifier(Tile())
         }
     }
