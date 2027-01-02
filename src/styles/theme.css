@@ -282,7 +282,13 @@ body {
 
 /* Text written elsewhere, as Markdown. */
 .readme {
-  & > * + * {
+  /* Where a link in it led. */
+  &[tabindex='-1'],
+  & [tabindex='-1'] {
+    outline: none;
+  }
+  /* The title's place is an empty one at the start. */
+  & > :where(:not(span:first-child)) + * {
     margin-top: 0.75rem;
   }
   & :is(h2, h3, h4, h5) {
