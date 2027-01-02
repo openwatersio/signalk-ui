@@ -931,10 +931,18 @@ final class AppTests: XCTestCase {
         search = see(app.searchFields["Search all plugins"])
         search.tap()
         search.typeText("ancor alarm")
+        // The server installs what the store's details say a plugin requires. Without them nothing is asked for.
+        let details = "/skServer/appstore/plugin/\(package)"
+        way.pages[details] = ("text/plain", "Bad Gateway")
         see(labeled(name)).tap()
         let install = see(app.buttons["Install"])
-        picture("3 Plugin", after: 2)
         reach(app.staticTexts["Details"])
+        install.tap()
+        see(app.staticTexts["Couldn’t install \(name)"])
+        XCTAssertEqual(way.count(ask), 0)
+        app.buttons["Close"].firstMatch.tap()
+        way.pages[details] = nil
+        picture("3 Plugin", after: 2)
 
         way.pages["/skServer/appstore/available/"] = try storeSaying(["isInstalling": true])
         install.tap()

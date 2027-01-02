@@ -142,10 +142,13 @@ private struct StoreState<Content: View>: View {
 struct PluginOffer: View {
     @Environment(Session.self) private var session
     let plugin: Plugin
-    /// What the store's details say it requires, which is what the server installs by.
+    /// What the store's details say it requires, which is what the server installs by. Nothing when they didn't answer.
     let required: [String]?
     /// The details are being asked for, so what comes along isn't known yet.
     let isAsking: Bool
+    /// What the details said when Install asked for them again.
+    @State private var learned: [String]?
+    @State private var isLearning = false
     @State private var isConfirming = false
     @State private var problem: String?
 
@@ -167,7 +170,7 @@ struct PluginOffer: View {
         }
         // Signal K's own update is listed among the plugins when it fails, and is installed from Settings.
         if plugin.change?.step != .done, plugin.id != Plugin.serverPackage {
-            let comesAlong = plugin.comesAlong(among: session.plugins.all, required: required)
+            let comesAlong = plugin.comesAlong(among: session.plugins.all, required: required ?? learned ?? [])
             // Asked, and not yet in what the server lists as changing.
             let isStarting = session.installsAsked.contains(plugin.id)
             Section {
@@ -176,9 +179,9 @@ struct PluginOffer: View {
                     if let words = plugin.changeInProgress {
                         Button {} label: { WideLabel(words, isBusy: true) }.disabled(true)
                     } else if !plugin.version.isEmpty {
-                        Button { if comesAlong.isEmpty { install() } else { isConfirming = true } } label: { WideLabel("Install", isBusy: isStarting) }
+                        Button { begin() } label: { WideLabel("Install", isBusy: isStarting || isLearning) }
                             // A restart would cut it off.
-                            .disabled(isStarting || isAsking || session.serverRestart?.isUnderWay == true)
+                            .disabled(isStarting || isAsking || isLearning || session.serverRestart?.isUnderWay == true)
                     }
                 }
                 .mainButton()
@@ -188,6 +191,24 @@ struct PluginOffer: View {
             }
             .confirm("Install \(plugin.name)?", isPresented: $isConfirming, message: Plugin.alongWith(comesAlong), action: "Install", role: nil) { install() }
             .notice("Couldn’t install \(plugin.name)", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")
+        }
+    }
+
+    /// Asks before installing when something comes along. The server installs what the store's details say the plugin
+    /// requires, so without them nobody can be asked, and nothing is sent.
+    private func begin() {
+        Task {
+            var needed = required ?? learned
+            if needed == nil {
+                isLearning = true
+                defer { isLearning = false }
+                do { needed = try await session.pluginDetail(plugin.id).requires ?? [] } catch {
+                    problem = (error as? ServerError)?.message ?? "Can’t reach the server."
+                    return
+                }
+                learned = needed
+            }
+            if plugin.comesAlong(among: session.plugins.all, required: needed ?? []).isEmpty { install() } else { isConfirming = true }
         }
     }
 
@@ -214,7 +235,7 @@ struct ChangeNotice: View {
                 if let log, !log.log.isEmpty {
                     DisclosureGroup("Details", isExpanded: $showsLog) {
                         if let code = log.code { Text("npm finished with code \(code)").font(.subheadline).foregroundStyle(.secondary) }
-                        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = log.log }
+                        ShareLink(item: log.log)
                         // npm can say a great deal.
                         ScrollView { Text(log.log).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                             .frame(maxHeight: 256)
