@@ -276,8 +276,11 @@ class Session(
     /** The read of what the store offers as updates that is under way, which every update asked for meanwhile goes by. */
     internal var updateOffers: Offers? = null
 
-    /** What the store offers as updates, while it is being read, for whoever was signed in to the boat at that address then. */
-    /** @param news what [storeNews] was when the read began. */
+    /**
+     * What the store offers as updates, while it is being read, for whoever was signed in to the boat at that address then.
+     *
+     * @param news what [storeNews] was when the read began.
+     */
     internal class Offers(val era: Int, val url: String, val news: Int, val read: Deferred<Map<String, String>>)
     internal val installsNow = MutableStateFlow(emptySet<String>())
     /** Which request holds each of them, so that one from before a change of boat or of who is signed in lets go of nothing. */

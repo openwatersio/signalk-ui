@@ -201,7 +201,15 @@ suspend fun Session.updatePlugin(id: String, shown: String? = null, limitMs: Lon
                 if (storeNews == offers.news) return true
                 return pluginsNow.value.plugins.offered(id) == version
             }
-            if (stands()) return@async installPlugin(id, version, newsMs = newsMs, ifStill = ::stands)
+            if (stands()) {
+                // News that got in before the install was sent is a reason to ask the store again, as news during the read is.
+                var isOvertaken = false
+                try {
+                    return@async installPlugin(id, version, newsMs = newsMs, ifStill = { stands().also { isOvertaken = !it } })
+                } catch (error: ServerError) {
+                    if (!isOvertaken) throw error
+                }
+            }
             if (++reads == STORE_READS) throw ServerError(503, Session.NO_ANSWER)
         }
     }.await()
