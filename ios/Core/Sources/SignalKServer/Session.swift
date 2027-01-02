@@ -233,6 +233,16 @@ public final class Session: Identifiable {
         }
 
         /// npm has begun on this one, so what its log ends with is its own.
+        /// Whether an entry of the store's list of changes can be this request.
+        ///
+        /// Signal K gives the version of an install, and marks a removal once it is its turn. One that waits its turn
+        /// without a version is a removal.
+        func isListed(by entry: JSON) -> Bool {
+            if entry["isRemove"]?.bool == true || entry["isRemoving"]?.bool == true { return false }
+            if let version = entry["pendingVersion"]?.string { return version == self.version }
+            return entry["isWaiting"]?.bool != true
+        }
+
         mutating func begin() { (earlier, isEarlierUnknown) = (nil, false) }
     }
 
@@ -1253,10 +1263,9 @@ public final class Session: Identifiable {
             guard isWaiting || entry["isInstalling"]?.bool == true else { continue }
             atWork.insert(package)
             guard var held = installsHeld[package] else { continue }
-            // A reading begun before the request, a removal, and another version are of something else.
+            // A reading begun before the request is of something else.
             if let read, read <= held.heldAfter { continue }
-            if entry["isRemove"]?.bool == true { continue }
-            if let version = entry["pendingVersion"]?.string, version != held.version { continue }
+            guard held.isListed(by: entry) else { continue }
             held.wasListed = true
             // One that waits its turn still has the earlier log. npm begins a new one.
             if !isWaiting { held.begin() }
@@ -1304,6 +1313,8 @@ public final class Session: Identifiable {
             let over = Set(changing.compactMap { $0["name"]?.string }).subtracting(atWork)
             for (package, asked) in installsHeld where over.contains(package) {
                 guard asked.isAnswered, !asked.isLost || asked.wasListed, read > asked.answeredAfter else { continue }
+                // How another change to the package ended, such as a removal from another device, isn't this one's end.
+                guard changing.contains(where: { $0["name"]?.string == package && asked.isListed(by: $0) }) else { continue }
                 installsAsked.remove(package)
                 installsHeld[package] = nil
             }

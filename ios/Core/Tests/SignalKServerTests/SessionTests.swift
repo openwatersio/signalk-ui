@@ -741,7 +741,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         // from the store leaves the package out.
         let plain = #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": []}"#
         way.answer(ask, with: #"{"queued": ["\#(package)"]}"#)
-        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true}]}"#)
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true, "pendingVersion": "\#(offered.version)"}]}"#)
         try await session.install(package, version: offered.version)
         way.answer(store, with: plain)
         await session.reloadHousekeeping()
@@ -938,7 +938,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         // It stays held after the store leaves it out, until Signal K says what came of it.
         session.installLookupLimit = 3000
         await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
-        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true}]}"#)
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true, "pendingVersion": "\#(offered.version)"}]}"#)
         await session.reloadHousekeeping()
         way.answer(store, with: offline)
         session.installLookupLimit = 0
@@ -951,7 +951,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.installLookupLimit = 3000
         way.answer(log, with: noLog, status: 404)
         way.answer(ask, with: #""<html>Gateway timeout</html>""#, status: 504, after: 3)
-        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true}]}"#)
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true, "pendingVersion": "\#(offered.version)"}]}"#)
         var posts = asked("POST \(ask)")
         let sending = Task { try await session.install(package, version: offered.version) }
         await until("sends it") { asked("POST \(ask)") > posts }
@@ -986,8 +986,62 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("lets go of one that was never listed", within: 20) { session.installsAsked.isEmpty }
         session.installLookupLimit = 3000
 
-        // Plain text or other JSON from something in between is no refusal. Signal K's own reason, in its field, is.
-        for (answer, status) in [("Internal error", 500), (#"{"message": "Upstream request timed out"}"#, 500), (#""Internal Server Error""#, 500)] {
+        // Another device's removal of the package waits its turn, which Signal K lists without a version, and ends.
+        // Neither is of this install, which Signal K can still be looking up.
+        way.answer(log, with: noLog, status: 404)
+        way.answer(ask, with: #""<html>Gateway timeout</html>""#, status: 504)
+        await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true}]}"#)
+        await session.reloadHousekeeping()
+        #expect(session.installsHeld[package]?.wasListed == false)
+        session.installsHeld[package]?.wasListed = true
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isRemove": true}]}"#)
+        await session.reloadHousekeeping()
+        await session.reloadHousekeeping()
+        #expect(session.installsAsked == [package])
+        way.answer(store, with: offline)
+        way.answer(log, with: #"{"log": "added 1 package", "code": 0, "version": "\#(offered.version)"}"#)
+        await until("hears from npm's log that it finished", within: 20) { session.installsAsked.isEmpty }
+
+        // The start of Signal K changes while the log from before is read: the install isn't sent to another start.
+        way.answer(log, with: noLog, status: 404, after: 2)
+        var counts = (asked("POST \(ask)"), asked("GET \(log)"))
+        let moved = Task { try await session.install(package, version: offered.version) }
+        await until("reads the log from before") { asked("GET \(log)") > counts.1 }
+        session.serverStart = "another start"
+        await #expect(throws: ServerError.self) { try await moved.value }
+        #expect(session.installsAsked.isEmpty && asked("POST \(ask)") == counts.0)
+        session.serverStart = start
+        way.answer(log, with: noLog, status: 404)
+
+        // The connection is lost while the request is out, and the store on the new one still lists how an earlier
+        // try ended. That reading is from before the answer, and of a lost install besides.
+        way.answer(ask, with: #""<html>Gateway timeout</html>""#, status: 504, after: 4)
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "installFailed": true, "isRemove": false, "pendingVersion": "\#(offered.version)"}]}"#)
+        counts.0 = asked("POST \(ask)")
+        let dropped = Task { try await session.install(package, version: offered.version) }
+        await until("sends it") { asked("POST \(ask)") > counts.0 }
+        way.isOpen = false
+        await until("loses the connection", within: 30) { session.state != .open }
+        way.isOpen = true
+        await until("connects again", within: 30) { session.state == .open }
+        Task { await session.keepHousekeeping() }
+        _ = try? await dropped.value
+        await session.reloadHousekeeping()
+        #expect(session.installsAsked == [package])
+        way.answer(store, with: offline)
+        // Signal K restarted before it said anything after its answer: the next start is taken for the install's own.
+        session.installsHeld[package]?.start = "a start before"
+        session.installsHeld[package]?.isStartKnown = false
+        await until("hears from Signal K", within: 20) { session.installsHeld[package]?.isStartKnown == true }
+        await session.reloadHousekeeping()
+        #expect(session.installsAsked == [package] && session.installsHeld[package]?.start == start)
+        way.answer(log, with: #"{"log": "added 1 package", "code": 0, "version": "\#(offered.version)"}"#)
+        await until("hears from npm's log that it finished", within: 20) { session.installsAsked.isEmpty }
+
+        // Plain text or other JSON from something in between is no refusal, nor is a status Signal K doesn't send for
+        // an install. Signal K's own reason, in its field, is.
+        for (answer, status) in [("Internal error", 500), (#"{"message": "Upstream request timed out"}"#, 500), (#""Internal Server Error""#, 500), ("Too many requests", 429), (#"{"error": "Request timeout"}"#, 408), ("Not found", 404)] {
             way.answer(log, with: noLog, status: 404)
             way.answer(ask, with: answer, status: status)
             await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }

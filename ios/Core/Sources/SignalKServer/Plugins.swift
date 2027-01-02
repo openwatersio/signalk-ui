@@ -127,11 +127,12 @@ extension Session {
             guard answer["queued"]?.array?.contains(.string(package)) == true else { throw Self.noAnswer }
         } catch {
             guard held() != nil else { throw error }
-            // Signal K answers 500 with its reason in an "error" field when it can't look the package up, as without
-            // the internet, and has then queued nothing. Something in between that gave up has a page, plain text,
-            // other JSON or nothing to say.
+            // Signal K turns an install away with its reason in an "error" field and has then queued nothing: 400
+            // for a version it can't read, 404 for a package it doesn't know, 500 when it can't look the package
+            // up, as without the internet. A sign-in that doesn't count never gets that far. Anything else can be
+            // from something in between that passed the request on and then gave up, such as a 408 or a 429.
             let refusal = (error as? ServerError).flatMap { problem in
-                problem.status.map { $0 < 500 || ($0 == 500 && problem.answer?["error"]?.string?.isEmpty == false) }
+                problem.status.map { [401, 403].contains($0) || ([400, 404, 500].contains($0) && problem.answer?["error"]?.string?.isEmpty == false) }
             }
             if refusal == true {
                 // The server refused, and that is the end of it.
