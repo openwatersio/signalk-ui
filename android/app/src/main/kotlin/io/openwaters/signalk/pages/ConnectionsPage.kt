@@ -151,6 +151,8 @@ internal fun ConnectionDetails(
 ) {
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
+    // An answer closes the form it is for, and not one of the same name on another boat.
+    val form = remember { UUID.randomUUID().toString() }
     var isAsking by remember { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
     var wasThere by remember { mutableStateOf(connection != null) }
@@ -175,7 +177,7 @@ internal fun ConnectionDetails(
             group(devices, title = "Devices", key = { it }) { source, index ->
                 Row(sources.titleOf(source), index, devices.size, { onOpen(Screen.Device(source)) }, line = sources.lineOf(source)?.let { { Text(it) } })
             }
-            single { Row("Settings", onClick = { onOpen(Screen.ConnectionSettings(id)) }) }
+            single { Row("Settings", onClick = { onOpen(Screen.ConnectionSettings(form, id)) }) }
             if (asksForAccess) single { Row("Request access", onClick = { onOpen(Screen.Web(connection.page)) }) }
         }
     }

@@ -22,6 +22,15 @@ public enum BoatSettings {
         case connections = "/settings/connections"
     }
 
+    /// Whether the boat has the web UI.
+    public enum WebUI: Sendable, CaseIterable {
+        /// It is still being asked.
+        case waiting
+        case there, missing
+        /// It was asked and gave no answer.
+        case unanswered
+    }
+
     /// An installed plugin, by its package name and the name it is shown by.
     public struct Plugin: Sendable, Equatable {
         public let id: String
@@ -34,11 +43,15 @@ public enum BoatSettings {
     /// - Parameters:
     ///   - version: Signal K's, once it is known.
     ///   - plugins: the installed ones, in the order they are listed.
-    ///   - hasWebUI: whether the boat has the web UI. Without it there are only the pages that the app draws itself, which need
-    ///     nothing installed on the boat.
-    public static func groups(isSecure: Bool, version: String?, plugins: [Plugin] = [], hasWebUI: Bool = true) -> [Group] {
+    ///   - webUI: nothing is listed while it is being asked about, so that no row moves once the answer comes. Without it there
+    ///     are only the pages that the app draws itself, which need nothing installed on the boat.
+    public static func groups(isSecure: Bool, version: String?, plugins: [Plugin] = [], webUI: WebUI = .there) -> [Group] {
         let all = allGroups(isSecure: isSecure, version: version, plugins: plugins)
-        if hasWebUI { return all }
+        switch webUI {
+        case .waiting: return []
+        case .there: return all
+        case .missing, .unanswered: break
+        }
         return all.map { group in
             Group(title: group.title, hasVersion: false, pages: group.pages.filter { OwnPage(rawValue: $0.address) != nil || SettingsFile.drawn(at: $0.address) != nil })
         }.filter { !$0.pages.isEmpty }

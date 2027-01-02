@@ -132,9 +132,9 @@ private struct BoatView: View {
                     if units.canChange { NavigationLink(value: SettingsStep.units) { label } } else { label }
                 }
             }
-            if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
-                settings(hasWebUI: hasWebUI)
-                if !hasWebUI { Section { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) } }
+            if session.access?.isAdmin == true {
+                settings
+                if session.webUI == .missing { Section { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) } }
             }
         }
         .navigationTitle(session.server.name)
@@ -149,9 +149,10 @@ private struct BoatView: View {
         ) { [signingOut] in signingOut?.signOut() }
     }
 
-    private func settings(hasWebUI: Bool) -> some View {
+    private var settings: some View {
         let groups = BoatSettings.groups(
-            isSecure: session.access?.isOpen != true, version: session.serverVersion, plugins: session.housekeeping.plugins, hasWebUI: hasWebUI)
+            isSecure: session.access?.isOpen != true, version: session.serverVersion, plugins: session.housekeeping.plugins,
+            webUI: session.webUI)
         return ForEach(groups, id: \.title) { group in
             Section {
                 if group.hasVersion {

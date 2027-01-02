@@ -53,6 +53,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -64,7 +65,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /** The pages of the boat's settings that the app draws, against a boat that keeps what is saved. */
 @RunWith(RobolectricTestRunner::class)
@@ -80,6 +83,11 @@ class SettingsFormPageTest {
     @Volatile private var saving = 200
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
+    /** Something on the way closes the connection in place of an answer about the web UI. */
+    @Volatile private var isCutOff = false
+    /** Holds the answer about the web UI back. */
+    @Volatile private var hold: CountDownLatch? = null
+    private val asked = CountDownLatch(1)
     @Volatile private var antennas = """{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"n2k.1","fromBow":4,"fromCenter":-0.5}],"status":{"mode":"off"}}"""
     /** The receivers the boat hears. */
     @Volatile private var sources = """["n2k.2"]"""
@@ -115,7 +123,11 @@ class SettingsFormPageTest {
             }
         }).build()
         "/skServer/loginStatus" -> json("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"$level","username":"skipper"}""")
-        "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
+        "/ui/" -> {
+            asked.countDown()
+            hold?.await(20, TimeUnit.SECONDS)
+            if (isCutOff) MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() else if (hasWebUI) json("<!doctype html>") else json("{}", 404)
+        }
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
         "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json(saved) else it }
         "/skServer/positionSources" -> json(sources, listing)
@@ -465,7 +477,7 @@ class SettingsFormPageTest {
         assertEquals(Screen.Connections, navigator.current)
         row("plotter").performClick()
         see("Enabled")
-        compose.runOnIdle { navigator.open(Screen.ConnectionSettings("plotter")) }
+        compose.runOnIdle { navigator.open(Screen.ConnectionSettings("1", "plotter")) }
         see("Connection method")
         compose.runOnIdle { navigator.back(); navigator.back(); navigator.back() }
         see("Data timeouts")
@@ -473,5 +485,30 @@ class SettingsFormPageTest {
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)
+    }
+
+    @Test fun thePagesTheAppDrawsAreThereWithoutAnAnswerAboutTheWebUI() {
+        isCutOff = true
+        val navigator = openTheBoatsPage()
+        see("GPS antennas")
+        for (web in listOf("Background", "Security")) assertEquals(false, isThere(web))
+        scrollTo("Connections")
+        row("Connections").assertExists()
+        for (web in listOf("History", "Network", "Server log", "Standard admin UI")) assertEquals(false, isThere(web))
+        scrollTo("Data timeouts")
+        row("Data timeouts").performClick()
+        see("Other vessels")
+        assertEquals(null, session.home.value.hasWebUI)
+        assertEquals(Screen.Form("timeouts"), navigator.current)
+    }
+
+    @Test fun noSettingsAreListedWhileTheBoatIsAskedAboutTheWebUI() {
+        val answer = CountDownLatch(1).also { hold = it }
+        openTheBoatsPage()
+        compose.waitUntil(10_000) { asked.count == 0L && session.state.value.access?.isAdmin == true }
+        compose.waitForIdle()
+        for (words in listOf("GPS antennas", "Users", "Background", "Standard admin UI")) assertEquals(false, isThere(words))
+        answer.countDown()
+        see("Background")
     }
 }

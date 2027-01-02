@@ -65,8 +65,9 @@ sealed class Screen(val address: String) {
     data object Connections : Screen("connections")
     /** One of them, by its ID. */
     data class Connection(val id: String) : Screen("connection $id")
-    data class ConnectionSettings(val id: String) : Screen("connection-settings $id")
-    /** A new connection. An answer that comes late closes this [form], and not one that was opened since. */
+    /** Its settings. An answer that comes late closes this [form], and not one that was opened since. */
+    data class ConnectionSettings(val form: String, val id: String) : Screen("connection-settings $form $id")
+    /** A new connection, whose [form] is closed the same way. */
     data class NewConnection(val form: String) : Screen("new-connection $form")
     /** The same [form] filled in for what Signal K found on the network, by the ID it has there. */
     data class FoundConnection(val form: String, val id: String) : Screen("found-connection $form $id")
@@ -138,7 +139,7 @@ sealed class Screen(val address: String) {
             "plugin-checks" -> PluginChecks(address.substringAfter(' '))
             "plugin-about" -> PluginAbout(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
-            "connection-settings" -> ConnectionSettings(address.substringAfter(' '))
+            "connection-settings" -> address.substringAfter(' ').let { ConnectionSettings(it.substringBefore(' '), it.substringAfter(' ')) }
             "new-connection" -> NewConnection(address.substringAfter(' '))
             "found-connection" -> address.substringAfter(' ').let { FoundConnection(it.substringBefore(' '), it.substringAfter(' ')) }
             "device" -> Device(address.substringAfter(' '))
@@ -211,12 +212,8 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         place = Place.HOME
     }
 
-    /**
-     * Goes on with a page under another address, such as a connection's whose name changed, which is its ID. The answer can
-     * come once another boat is open, whose connection of that name keeps its page.
-     */
-    fun move(boat: String, from: Screen, to: Screen) {
-        if (boat != this.boat) return
+    /** Goes on with a page under another address, such as a connection's whose name changed, which is its ID. */
+    fun move(from: Screen, to: Screen) {
         for (stack in stacks.values) for (index in stack.indices) if (stack[index] == from) stack[index] = to
     }
 

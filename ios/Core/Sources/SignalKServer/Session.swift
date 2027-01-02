@@ -93,8 +93,16 @@ public final class Session: Identifiable {
     public private(set) var unitSamples: [String: String] = [:]
     /// The apps on the server, and how someone arranged them on Home.
     public private(set) var home: Loading<Home> = .waiting
-    /// Whether the web UI is on, once an admin's device has asked.
-    public private(set) var hasWebUI: Bool?
+    /// Whether the web UI is on, which only an admin's device asks.
+    public private(set) var webUI = BoatSettings.WebUI.waiting
+    /// The same, once it is known.
+    public var hasWebUI: Bool? {
+        switch webUI {
+        case .there: true
+        case .missing: false
+        case .waiting, .unanswered: nil
+        }
+    }
     /// Which Signal K the boat runs, once an admin's device has asked.
     public private(set) var serverVersion: String?
     /// What Signal K itself needs an admin for. Kept current while someone can see it, and what it last said stays after that.
@@ -360,7 +368,7 @@ public final class Session: Identifiable {
         unitSamples = [:]
         home = .waiting
         boatHome = nil
-        hasWebUI = nil
+        webUI = .waiting
         serverVersion = nil
         forgetHousekeeping()
         requests = .waiting
@@ -911,14 +919,18 @@ public final class Session: Identifiable {
         guard access.isAdmin else { return }
         // The settings are listed without it too.
         let version = (try? await link.json("/signalk"))?["server"]?["version"]?.string
-        let hasWebUI: Bool
+        let webUI: BoatSettings.WebUI
         do {
             _ = try await link.data(WebApp.webUI)
-            hasWebUI = true
+            webUI = .there
         } catch let error as ServerError where error.status != nil {
-            hasWebUI = false
-        } catch { return }
-        if !Task.isCancelled, self.link === link { (self.serverVersion, self.hasWebUI) = (version, hasWebUI) }
+            webUI = .missing
+        } catch {
+            // What was known before still holds.
+            if !Task.isCancelled, self.link === link, self.webUI == .waiting { self.webUI = .unanswered }
+            return
+        }
+        if !Task.isCancelled, self.link === link { (self.serverVersion, self.webUI) = (version, webUI) }
     }
 
     private func arrangeHome(_ link: Connection, _ access: Access) async {

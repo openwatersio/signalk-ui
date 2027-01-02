@@ -216,6 +216,8 @@ data class HomeState(
     val home: Home? = null,
     /** Whether the web UI is on. Missing until it is known. */
     val hasWebUI: Boolean? = null,
+    /** Whether asking about the web UI got no answer, which is not the same as still asking. */
+    val lacksWebUIAnswer: Boolean = false,
     /** Which Signal K the boat runs, once an admin's phone has asked. */
     val serverVersion: String? = null,
     val isLoading: Boolean = true,
@@ -1060,9 +1062,10 @@ class Session(
         } catch (_: ServerError) {
             false
         } catch (_: IOException) {
-            return
+            // What was known before still counts.
+            return _home.update { if (it.hasWebUI == null) it.copy(lacksWebUIAnswer = true, serverVersion = version) else it }
         }
-        _home.update { it.copy(hasWebUI = hasWebUI, serverVersion = version) }
+        _home.update { it.copy(hasWebUI = hasWebUI, lacksWebUIAnswer = false, serverVersion = version) }
     }
 
     /** What the boat arranged for everyone when it was last read, which can be nothing. */

@@ -86,14 +86,14 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         }
         if (state.access?.isAdmin == true) when (home.hasWebUI) {
             true -> settings(session, state, home.serverVersion, packages.plugins.installed, house, onOpen)
-            false -> {
+            // Nothing is listed while the boat is asked, or the web's pages would push in among the app's.
+            else -> if (home.hasWebUI == false || home.lacksWebUIAnswer) {
                 // The pages the app draws itself need nothing installed on the boat.
                 val drawn = BoatSettings.groups(isSecure = state.access?.isOpen != true, home.serverVersion).flatMap { it.pages }
                     .map { it.title to settingsScreen(it.address) }.filter { (_, screen) -> screen !is Screen.Web }
-                val rows = drawn + ("Standard admin UI" to Screen.StandardAdmin)
+                val rows = if (home.lacksWebUIAnswer) drawn else drawn + ("Standard admin UI" to Screen.StandardAdmin)
                 group(rows) { (title, screen), index -> Row(title, index, rows.size, { onOpen(screen) }) }
             }
-            null -> Unit
         }
     }
     signingOut?.let { leaving ->

@@ -40,6 +40,7 @@ import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
@@ -86,6 +87,7 @@ class ConnectionSettingsPageTest {
     @Volatile private var events: WebSocket? = null
     /** Holds back the answer to a save. */
     @Volatile private var hold: CountDownLatch? = null
+    private val held = AtomicInteger()
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var navigator: Navigator
     private lateinit var servers: Servers
@@ -125,6 +127,7 @@ class ConnectionSettingsPageTest {
 
     private fun save(path: String, body: String): MockResponse {
         val text = headersOf("Content-Type", "text/plain")
+        held.incrementAndGet()
         hold?.await(20, TimeUnit.SECONDS)
         refusal?.let { return MockResponse(401, text, it) }
         page?.let { return MockResponse(200, headersOf("Content-Type", "text/html"), it) }
@@ -146,7 +149,7 @@ class ConnectionSettingsPageTest {
         start()
         compose.runOnIdle { navigator.open(Screen.Connection(id)) }
         see("Enabled")
-        compose.runOnIdle { navigator.open(Screen.ConnectionSettings(id)) }
+        compose.runOnIdle { navigator.open(Screen.ConnectionSettings("1", id)) }
         see(shows)
     }
 
@@ -257,31 +260,80 @@ class ConnectionSettingsPageTest {
         compose.waitUntil(10_000) { !isThere("Connection method") }
         answer.countDown()
         compose.waitUntil(10_000) { saves.isNotEmpty() && Screen.Connection("plotter") !in settingsPages() }
-        assertEquals(listOf(Screen.Connections, Screen.Connection("chart"), Screen.ConnectionSettings("chart")), settingsPages().takeLast(3))
+        assertEquals(listOf(Screen.Connections, Screen.Connection("chart"), Screen.ConnectionSettings("1", "chart")), settingsPages().takeLast(3))
         compose.runOnIdle { navigator.go(Place.SETTINGS) }
         see("Connection method")
         field("chart").assertExists()
         assertFalse(isThere("There’s no such connection"))
     }
 
-    @Test fun anotherNameOnOneBoatLeavesAnotherBoatsConnectionOpen() {
-        open()
-        val answer = CountDownLatch(1).also { hold = it }
-        field("Name").performTextReplacement("chart")
+    private fun boatOf(id: String) = servers.all.value.first { it.id == id }
+
+    /** Opens a connection's settings on the boat that is open by now. */
+    private fun openSettings(id: String = "plotter") {
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections); navigator.open(Screen.Connection(id)) }
+        see("Enabled")
+        compose.runOnIdle { navigator.open(Screen.ConnectionSettings("2", id)) }
+        see("Connection method")
+    }
+
+    /** What was sent to save when its answer is held back. The page has heard once all of it is done. */
+    private fun saveHeld(): List<Job> {
+        val jobs = scope.coroutineContext[Job]!!.children
+        val before = jobs.toSet()
+        hold = CountDownLatch(1)
         save()
-        val first = servers.all.value.first { it.id == "0" }
+        compose.waitUntil(10_000) { held.get() > 0 }
+        return (jobs.toSet() - before).toList().also { assertTrue(it.isNotEmpty()) }
+    }
+
+    private fun answer(saving: List<Job>) {
+        hold!!.countDown()
+        compose.waitUntil(10_000) { saving.all { it.isCompleted } }
+        compose.waitForIdle()
+        assertEquals(1, saves.size)
+    }
+
+    /** Saves on one boat, and has the answer come while someone types in the same connection's settings on another. */
+    private fun answerOverAnotherBoat() {
+        val saving = saveHeld()
         compose.runOnIdle {
-            servers.open(servers.all.value.first { it.id == "1" })
+            servers.open(boatOf("1"))
             navigator.showNotifications("1")
         }
         compose.waitUntil(10_000) { !isThere("Connection method") }
-        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections); navigator.open(Screen.Connection("plotter")) }
-        see("Enabled")
-        answer.countDown()
-        compose.waitUntil(10_000) { first.connections.value.list?.any { it.id == "chart" } == true }
-        Thread.sleep(200)
-        compose.waitForIdle()
-        assertEquals(Screen.Connection("plotter"), navigator.current)
+        openSettings()
+        field("Address").performTextReplacement("10.0.0.9")
+        answer(saving)
+        assertEquals(listOf(Screen.Connections, Screen.Connection("plotter"), Screen.ConnectionSettings("2", "plotter")), navigator.behind.takeLast(3))
+        field("10.0.0.9").assertExists()
+    }
+
+    @Test fun anotherNameOnOneBoatLeavesAnotherBoatsFormOpen() {
+        open()
+        field("Name").performTextReplacement("chart")
+        answerOverAnotherBoat()
+    }
+
+    @Test fun aSaveOnOneBoatLeavesAnotherBoatsFormOpen() {
+        open()
+        field("Address").performTextReplacement("10.0.0.6")
+        answerOverAnotherBoat()
+    }
+
+    @Test fun anotherNameIsFollowedOnABoatThatWasSwitchedTo() {
+        for (isAfterNotification in listOf(false, true)) {
+            if (!isAfterNotification) start() else compose.runOnIdle { servers.open(boatOf("0")); navigator.showNotifications("0") }
+            compose.runOnIdle { servers.open(boatOf("1")) }
+            compose.waitForIdle()
+            val (old, new) = if (isAfterNotification) "chart" to "mast" else "plotter" to "chart"
+            openSettings(old)
+            field("Name").performTextReplacement(new)
+            save()
+            isAt(Screen.Connection(new))
+            see("Enabled")
+            assertEquals(listOf(Screen.Connections, Screen.Connection(new)), navigator.behind.takeLast(2))
+        }
     }
 
     /** What is open under Settings, wherever someone is. */
@@ -311,7 +363,7 @@ class ConnectionSettingsPageTest {
         see("Unable to save to settings file")
         compose.onNodeWithText("Close").performClick()
         field("10.0.0.6").assertExists()
-        assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+        assertEquals(Screen.ConnectionSettings("1", "plotter"), navigator.current)
         refusal = null
         save()
         isAt(Screen.Connection("plotter"))
@@ -352,7 +404,7 @@ class ConnectionSettingsPageTest {
         save()
         see("Enter an address")
         assertEquals(emptyList<String>(), saves.toList())
-        assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+        assertEquals(Screen.ConnectionSettings("1", "plotter"), navigator.current)
     }
 
     /** It has all it needs, and no address. */
@@ -369,7 +421,7 @@ class ConnectionSettingsPageTest {
         field("/dev/ttyUSB0").assertExists()
         assertFalse(isThere("Address"))
         assertEquals(emptyList<String>(), saves.toList())
-        assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+        assertEquals(Screen.ConnectionSettings("1", "plotter"), navigator.current)
     }
 
     @Test fun theFormShowsHowItConnectsByNowWhenSomeoneElseChangedThat() {
@@ -409,8 +461,8 @@ class ConnectionSettingsPageTest {
         save()
         see("Couldn’t save")
         see("Signal K answered with something else.")
-        assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
-        assertEquals(listOf(Screen.Connections, Screen.Connection("plotter"), Screen.ConnectionSettings("plotter")), navigator.behind.takeLast(3))
+        assertEquals(Screen.ConnectionSettings("1", "plotter"), navigator.current)
+        assertEquals(listOf(Screen.Connections, Screen.Connection("plotter"), Screen.ConnectionSettings("1", "plotter")), navigator.behind.takeLast(3))
     }
 
     @Test fun aChoiceWithADefaultCannotBeTakenBack() {
@@ -693,10 +745,9 @@ class ConnectionSettingsPageTest {
         field("Name").performTextReplacement("mast")
         scrollTo("Address")
         field("Address").performTextReplacement("10.0.0.6")
-        val answer = CountDownLatch(1).also { hold = it }
-        save()
+        val saving = saveHeld()
         compose.runOnIdle {
-            servers.open(servers.all.value.first { it.id == "1" })
+            servers.open(boatOf("1"))
             navigator.showNotifications("1")
         }
         compose.waitUntil(10_000) { !isThere("Connection method") }
@@ -706,19 +757,14 @@ class ConnectionSettingsPageTest {
         see("Connection method")
         scrollTo("Name")
         field("Name").performTextReplacement("bow")
-        answer.countDown()
-        compose.waitUntil(10_000) { saves.isNotEmpty() }
-        // Long enough for the answer to arrive.
-        compose.waitUntil(10_000) { servers.all.value.first { it.id == "0" }.connections.value.list?.any { it.id == "mast" } == true }
-        Thread.sleep(200)
-        compose.waitForIdle()
+        answer(saving)
         assertTrue(navigator.current is Screen.NewConnection)
         field("bow").assertExists()
     }
 
     @Test fun aConnectionThatIsGoneSaysSo() {
         open()
-        compose.runOnIdle { navigator.back(); navigator.back(); navigator.open(Screen.ConnectionSettings("other")) }
+        compose.runOnIdle { navigator.back(); navigator.back(); navigator.open(Screen.ConnectionSettings("1", "other")) }
         see("There’s no such connection")
         assertTrue(isThere("other"))
     }

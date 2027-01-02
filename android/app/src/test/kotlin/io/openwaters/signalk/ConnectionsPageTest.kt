@@ -140,7 +140,8 @@ class ConnectionsPageTest {
         compose.onNodeWithContentDescription("Enabled").assertIsOn()
         compose.onNodeWithText("GPS").performClick()
         compose.onNodeWithText("Settings").performClick()
-        assertEquals(listOf("${Screen.Device("masthead.GP")}", "${Screen.ConnectionSettings("masthead")}"), did)
+        // Each opening has an ID of its own.
+        assertEquals(listOf("${Screen.Device("masthead.GP")}", "${Screen.ConnectionSettings("ID", "masthead")}"), did.map { it.replace(Regex("[0-9a-f-]{36}"), "ID") })
         compose.onNodeWithText("Request access").assertDoesNotExist()
     }
 

@@ -1193,6 +1193,28 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"])
     }
 
+    /// Something between can hang up on the web UI's address and let the rest through.
+    @Test func saysWhenTheWebUIGivesNoAnswer() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.hangUp(on: WebApp.webUI)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await until("gives up on the web UI") { session.webUI == .unanswered }
+        #expect(session.hasWebUI == nil)
+        way.answer(WebApp.webUI, with: "", status: 404)
+        await session.loadHome()
+        #expect(session.webUI == .missing)
+        way.answer(WebApp.webUI, with: "<p>Settings</p>", after: 0.5)
+        let asking = Task { await session.loadHome() }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(session.webUI == .missing, "Asking again takes the list away")
+        await asking.value
+        #expect(session.webUI == .there)
+        way.hangUp(on: WebApp.webUI)
+        await session.loadHome()
+        #expect(session.webUI == .there, "It was there before")
+    }
+
     private func busySession(_ way: Way) async throws -> Session {
         way.answer("/skServer/plugins", with: #"[{"id":"wasm","packageName":"wasm","name":"Wasm","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#)
         way.answer("/skServer/webapps", with: "[]")
@@ -1367,6 +1389,7 @@ private final class Way: @unchecked Sendable {
                     // With one request on each connection, none gets past.
                     return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
                 }
+                if page.status == 0 { return near.cancel() }
                 let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
                 queue.asyncAfter(deadline: .now() + page.delay) {
                     near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
@@ -1390,6 +1413,9 @@ private final class Way: @unchecked Sendable {
     func answer(_ path: String, with body: String, status: Int = 200, after delay: Double = 0) {
         queue.sync { pages[path] = (body, status, delay) }
     }
+
+    /// Ends the connection in place of an answer.
+    func hangUp(on path: String) { answer(path, with: "", status: 0) }
 
     private func join(_ near: NWConnection, after first: Data? = nil) {
         let far = NWConnection(to: server, using: .tcp)
