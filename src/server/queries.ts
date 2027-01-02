@@ -41,7 +41,6 @@ import type {
   Permission,
   SecurityConfig,
   User,
-  PathValue,
   Vessel,
   LoginStatus,
   ServerPlugin,
@@ -129,15 +128,13 @@ export const queries = {
     queryKey: ['antennas'],
     queryFn: () => request<GnssSettings>('/signalk/v2/api/vessels/self/sensors/gnss')
   }),
-  /** Every source that reports the boat's position. */
+  /**
+   * Every source of the boat's position that was heard in the last minute. The position itself has only the ones that won
+   * by priority. Signal K 2.31 added this together with the settings of its antennas.
+   */
   positionSources: queryOptions({
     queryKey: ['positionSources'],
-    queryFn: async () => {
-      const position = await request<PathValue>('/signalk/v1/api/vessels/self/navigation/position').catch(
-        (): PathValue => ({})
-      )
-      return [...new Set([...Object.keys(position.values ?? {}), ...(position.$source ? [position.$source] : [])])]
-    }
+    queryFn: () => request<string[]>('/skServer/positionSources')
   }),
   /** Whether the server kept the users and devices from before security was turned off. Null from one older than 2.25, which can't turn it off. */
   securityBackup: queryOptions({ queryKey: ['securityBackup'], queryFn: readBackup }),
@@ -1023,7 +1020,7 @@ export const useCheckBackup = () =>
         credentials: 'same-origin'
       })
       const text = await response.text()
-      if (!response.ok) throw new ServerError(response.status, plainly(text || response.statusText))
+      if (!response.ok) throw new ServerError(response.status, plainly(response.status, text || response.statusText))
       // Sent as plain text, but it's JSON.
       let names: unknown
       try {

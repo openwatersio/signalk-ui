@@ -275,11 +275,40 @@ test.describe('someone without an account', () => {
   })
 })
 
+test('doesn’t keep asking who is signed in when something in between refuses the question', async ({ page }) => {
+  let asked = 0
+  await page.route('**/skServer/loginStatus', (route) => {
+    asked++
+    return route.fulfill({ status: 403, body: 'Forbidden' })
+  })
+  await page.goto('#/')
+  await expect(page.getByText('Can’t reach Signal K')).toBeVisible()
+  const before = asked
+  await page.waitForTimeout(1500)
+  expect(asked - before).toBeLessThan(3)
+})
+
 test.describe('when a session ends with unsaved changes', () => {
   test.use({ storageState: SIGNED_IN })
   // The page's own copy, so that ending it leaves the other tests signed in.
   const endSession = (context: BrowserContext) => context.clearCookies()
   const again = (page: Page) => page.getByRole('dialog', { name: 'Sign in to save your changes' })
+
+  test('asks for a sign-in when a boat that lets anyone look refuses the save', async ({ page, context }) => {
+    await page.goto('#/settings/antennas')
+    await page.getByRole('combobox', { name: 'Reported position' }).click()
+    await page.getByRole('option', { name: 'Both, as separate sources' }).click()
+    await endSession(context)
+    // What Signal K's newer APIs answer someone who isn't signed in, where anyone may look.
+    await page.route('**/sensors/gnss', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 403, json: { state: 'FAILED', statusCode: 403, message: 'Unauthorised' } })
+        : route.fallback()
+    )
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(again(page)).toBeVisible()
+    await expect(page.getByText('You don’t have permission.')).toBeVisible()
+  })
 
   test('keeps them until the same person signs in', async ({ page, context }) => {
     await page.goto('#/settings/priority')

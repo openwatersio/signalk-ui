@@ -795,7 +795,7 @@ These would help other clients the most:
 - **Where:** `src/tokensecurity.ts`, `permissionDeniedMessage` and `http_authorize`.
 - **What happens:** a request without permission gets `You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>` as plain text, or `{"error":"Permission Denied"}` when it asks for JSON alone (`handlePermissionDenied`). One whose session has ended gets `Unauthorized` or `bad auth token`. All of them have status 401, so only the words tell a session that ended from someone who isn't allowed.
 - **Evidence:** read in 2.38.2 and 2.39.0, and seen when a session ends during a save.
-- **In this UI:** the texts are replaced by plain ones, and on the web any 401 asks who is signed in again. The Android app asks for JSON alone, so it reads the JSON form too.
+- **In this UI:** the texts are replaced by plain ones, and on the web a 401 or 403 to a read or a save asks who is signed in again. The 403 that the newer APIs refuse a change with is said as "You don’t have permission." The Android app asks for JSON alone, so it reads the JSON form too.
 - **Status:** not reported.
 
 ## A connection's defaults are in the admin UI

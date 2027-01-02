@@ -6,6 +6,7 @@ process.env.NODE_OPTIONS = `--max-old-space-size=256 --max-semi-space-size=4 ${p
 /**
  * Tests the built UI against Signal K servers of its own, so it can install, restart and uninstall without touching yours.
  * Each worker starts one. See test/server.ts.
+ * Installing a published plugin happens only in CI on a GitHub-hosted runner. See test/hosted.ts.
  */
 export default defineConfig({
   testDir: 'test/e2e',

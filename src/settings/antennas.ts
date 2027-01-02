@@ -47,6 +47,11 @@ export function toServer(form: Record<string, unknown>): GnssSettings {
   return { correction, sensors }
 }
 
-/** Sources that report a position, and any already set up that are quiet right now. */
+/** What Signal K adds to an antenna's name for the source of the position it corrected. An antenna with that source does nothing. */
+const CORRECTED = '.ccrp'
+
+/** Receivers that report a position, and any already set up that are quiet right now. */
 export const sourcesFor = (reporting: string[], { sensors }: GnssSettings) =>
-  [...new Set([...reporting, ...sensors.map((s) => s.$source).filter(Boolean)])].sort()
+  [
+    ...new Set([...reporting.filter((s) => !s.endsWith(CORRECTED)), ...sensors.map((s) => s.$source).filter(Boolean)])
+  ].sort()

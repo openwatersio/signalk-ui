@@ -54,7 +54,8 @@ export async function request<T>(
   } catch {
     // Some endpoints answer in plain text.
   }
-  if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
+  if (!response.ok)
+    throw new ServerError(response.status, plainly(response.status, messageFrom(data) || response.statusText))
   // Signal K answers every read with JSON. Anything else came from something in between, such as a proxy with its
   // sign-in page. Not every save can be told apart by its label: Signal K answers some in plain text
   // (docs/server-issues.md), so those are known by what they say.
@@ -85,8 +86,16 @@ function messageFrom(data: unknown): string {
   return ''
 }
 
-/** The server's words for turning a request away are for programs, and one of them is part of a web page. */
-export function plainly(message: string) {
+/**
+ * The server's words for turning a request away are for programs, and one of them is part of a web page. Most come with
+ * status 401. Its newer APIs refuse a change with 403 and a word that reads as though nobody were signed in, which they
+ * also say to someone who is (`Responses.unauthorised` in the server's `src/api/index.ts` and its Bluetooth API, read in
+ * 2.39.0).
+ */
+export function plainly(status: number, message: string) {
+  if (status === 403)
+    return message === 'Unauthorised' || message === 'Unauthorized' ? 'You don’t have permission.' : message
+  if (status !== 401) return message
   if (message === 'Unauthorized' || message === 'bad auth token') return 'You’re signed out.'
   if (message.startsWith('You do not have permission')) return 'You don’t have permission.'
   return message

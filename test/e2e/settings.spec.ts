@@ -72,6 +72,22 @@ test('keeps the antennas that were typed when something else answers the save', 
   await expect(saveButton(page)).toBeVisible()
 })
 
+test('offers a GPS antenna every receiver, also one that Signal K doesn’t use', async ({ page }) => {
+  const sources = '**/skServer/positionSources'
+  await page.route(sources, (route) => route.fulfill({ status: 500, json: { error: 'Broken' } }))
+  await page.goto('#/settings/antennas')
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Couldn’t load the antennas')
+  await page.unroute(sources)
+  // The position only names the one that Signal K uses.
+  await page.route(sources, (route) => route.fulfill({ json: ['bow.GP', 'mast.GP'] }))
+  await main.getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('button', { name: /^Add/ }).click()
+  await page.getByRole('combobox', { name: 'Source' }).click()
+  await expect(page.getByRole('option', { name: 'bow.GP' })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'mast.GP' })).toBeVisible()
+})
+
 test('adds a user, changes them and removes them, but never the only admin', async ({ page }) => {
   await page.goto('#/settings/users')
   await page.getByRole('link', { name: 'Add user' }).click()
