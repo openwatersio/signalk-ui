@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.pages.PluginUpdates
@@ -39,6 +41,8 @@ class PluginUpdatesPageTest {
     private val did = mutableListOf<String>()
     /** What the server says comes along with each package. */
     private val along = mutableMapOf<String, List<String>>()
+    /** The server's answer about what comes along with a package, where a test holds it back. */
+    private val alongAnswers = mutableMapOf<String, CompletableDeferred<Unit>>()
     private var answer = CompletableDeferred<Unit>()
     /** The server's answer for one package, where a test gives each its own. */
     private val answers = mutableMapOf<String, CompletableDeferred<Unit>>()
@@ -49,7 +53,7 @@ class PluginUpdatesPageTest {
 
     private fun show() = compose.setContent {
         SignalKTheme(Look.LIGHT) {
-            PluginUpdates(plugins, error, storeError, installs, {}, { did += "back" }, { did += "$it" }, comesAlong = { along[it.id].orEmpty() }, onCheck = { did += "check"; answer.await() }, onUpdate = {
+            PluginUpdates(plugins, error, storeError, installs, {}, { did += "back" }, { did += "$it" }, comesAlong = { alongAnswers[it.id]?.await(); along[it.id].orEmpty() }, onCheck = { did += if (it) "check" else "pull"; answer.await() }, onUpdate = {
                 did += "update ${it.id} ${it.installed?.update}"
                 answers[it.id]?.await() ?: answer.await()
             })
@@ -169,6 +173,80 @@ class PluginUpdatesPageTest {
         compose.onNodeWithContentDescription("Update depth").performClick()
         assertEquals(listOf("update signalk-wind 2.0.0", "update signalk-depth 1.5.0"), did)
         compose.onAllNodesWithText("Install depth?").assertCountEquals(0)
+    }
+
+    @Test fun twoThatBringOthersAreAskedAboutOneAfterTheOtherAndEachAnswerIsForItsOwn() {
+        along["signalk-wind"] = listOf("signalk-charts")
+        along["signalk-depth"] = listOf("signalk-sounder")
+        alongAnswers["signalk-wind"] = CompletableDeferred()
+        alongAnswers["signalk-depth"] = CompletableDeferred()
+        show()
+        // The server takes its time to say what comes along, and meanwhile someone asks for the other one too.
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithContentDescription("Update depth").performClick()
+        alongAnswers.getValue("signalk-wind").complete(Unit)
+        alongAnswers.getValue("signalk-depth").complete(Unit)
+        compose.onNodeWithText("Install wind?").assertIsDisplayed()
+        compose.onNodeWithText("It needs signalk-charts, which is installed with it.").assertIsDisplayed()
+        compose.onAllNodesWithText("Install depth?").assertCountEquals(0)
+        compose.onNodeWithText("Install").performClick()
+        assertEquals(listOf("update signalk-wind 2.0.0"), did)
+        compose.onNodeWithText("Install depth?").assertIsDisplayed()
+        compose.onNodeWithText("It needs signalk-sounder, which is installed with it.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("update signalk-wind 2.0.0"), did)
+        compose.onAllNodesWithText("Install depth?").assertCountEquals(0)
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+    }
+
+    @Test fun aQuestionAboutOneThatHasBegunSinceOrIsNoLongerOfferedCloses() {
+        along["signalk-wind"] = listOf("signalk-charts")
+        show()
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("Install wind?").assertIsDisplayed()
+        // Someone else started it from another page.
+        installs = setOf("signalk-wind")
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+        // It is not asked again when that is over: nobody here asked since.
+        installs = emptySet()
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("Install wind?").assertIsDisplayed()
+        plugins = lists.withStore(store("""{"name":"signalk-depth","version":"1.5.0"}"""))
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+        plugins = lists.withStore(store(two))
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+        assertEquals(emptyList<String>(), did)
+    }
+
+    @Test fun anUpdateThatFailedWithoutTheInternetCanBeTriedAgainAndIsNotUpdated() {
+        // What Signal K 2.39.0 says when it can't reach npm: nothing on offer, and what failed is still among what is changing.
+        plugins = lists.withStore(store("", """{"name":"signalk-wind","version":"2.0.0","installFailed":true}""", ""","storeAvailable":false"""))
+        show()
+        compose.onNodeWithText("1 available").assertIsDisplayed()
+        compose.onNodeWithText("Update failed").assertIsDisplayed()
+        compose.onNodeWithText("1.0.0 to 2.0.0").assertIsDisplayed()
+        compose.onAllNodesWithText("Updated").assertCountEquals(0)
+        compose.onNodeWithText("Update all").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("update signalk-wind 2.0.0"), did)
+        // One that failed with nothing to try again is not updated either.
+        plugins = lists.withStore(store("", """{"name":"signalk-wind","version":"1.0.0","installFailed":true},{"name":"signalk-depth","version":"1.5.0","isInstalling":false}"""))
+        compose.onNodeWithText("Update failed").assertIsDisplayed()
+        compose.onNodeWithText("Needs restart").assertIsDisplayed()
+        compose.onAllNodesWithText("Updated").assertCountEquals(0)
+        compose.onAllNodesWithText("Try again").assertCountEquals(0)
+    }
+
+    @Test fun pullingThePageDownChecksWithoutSayingThatTheServerHasNoInternet() {
+        show()
+        compose.onNodeWithText("2 available").performTouchInput { swipeDown(endY = centerY + 1500f) }
+        assertEquals(listOf("pull"), did)
+        answer.complete(Unit)
+        // The menu's is asked for, and says so.
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Check for updates").performClick()
+        assertEquals(listOf("pull", "check"), did)
     }
 
     @Test fun updateAllDoesNotAskAndAnUpdateThatFailedOnTheServerCanBeTriedAgain() {
