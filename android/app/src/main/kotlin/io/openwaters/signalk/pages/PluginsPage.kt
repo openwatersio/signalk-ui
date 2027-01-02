@@ -71,6 +71,7 @@ import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.Plugin
 import io.openwaters.signalk.core.PluginChange
 import io.openwaters.signalk.core.PluginFilter
+import io.openwaters.signalk.core.PluginSettings
 import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.core.pluginPage
 import io.openwaters.signalk.core.string
@@ -344,8 +345,12 @@ internal fun PluginDetails(
             },
         )
         group(rows) { row, index -> row(index, rows.size) }
-        // Its settings are on the web UI's page for it, until the app draws them.
-        if (running != null) single { Row("Settings", onClick = { onOpen(Screen.Web(pluginPage(id))) }) }
+        when (PluginSettings.of(running)) {
+            PluginSettings.NONE -> Unit
+            PluginSettings.FORM -> single { Row("Settings", onClick = { onOpen(Screen.PluginSettings(id)) }) }
+            // The web UI's page for the plugin has them.
+            PluginSettings.WEB -> single { Row("Settings", onClick = { onOpen(Screen.Web(pluginPage(id))) }) }
+        }
     }
     failure.Dialog()
 }

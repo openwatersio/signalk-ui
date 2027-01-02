@@ -200,3 +200,48 @@ fun enteredNumber(typed: String): JsonElement? {
 
 /** A value as someone types it: a number without ".0", and text as it is. */
 val JsonElement.entry: String get() = string ?: if (number != null) text else ""
+
+/** How a plugin's settings are shown. */
+enum class PluginSettings {
+    /** It has none. */
+    NONE,
+    /** The app's own form. */
+    FORM,
+    /** The web UI's page: the plugin brings a screen of its own, or describes its settings in a way this form doesn't draw. */
+    WEB;
+
+    companion object {
+        /** @param plugin as the server lists it. */
+        fun of(plugin: JsonElement?): PluginSettings = when {
+            plugin["keywords"].array.any { it.string == "signalk-plugin-configurator" } -> WEB
+            plugin["schema"]["properties"].fields.isEmpty() -> NONE
+            plugin["uiSchema"].fields.isNotEmpty() || !isDrawn(JsonObject(plugin["schema"].fields)) -> WEB
+            else -> FORM
+        }
+
+        /** What a schema can say that the form draws or checks. Anything else is the web's to show. */
+        private val DRAWN = setOf(
+            "type", "title", "description", "properties", "required", "default", "enum", "oneOf", "format", "minimum", "maximum", "exclusiveMinimum",
+            "exclusiveMaximum", "minLength", "maxLength", "pattern", "\$schema", "\$id", "id", "examples", "additionalProperties",
+        )
+
+        private fun isDrawn(group: JsonObject): Boolean {
+            // A group's own default would have to be put together with those of its settings.
+            if (group.keys.any { it !in DRAWN } || "oneOf" in group || "enum" in group || "default" in group || "format" in group) return false
+            if (group["type"]?.let { it.string == "object" } == false || group["additionalProperties"] is JsonObject) return false
+            if ("required" in group && group["required"] !is JsonArray) return false
+            val settings = group["properties"] as? JsonObject ?: return false
+            return settings.isNotEmpty() && settings.all { (name, setting) ->
+                when {
+                    setting !is JsonObject || setting.keys.any { it !in DRAWN } -> false
+                    "properties" in setting || setting["type"].string == "object" -> isDrawn(setting)
+                    "format" in setting && setting["format"].string != "password" -> false
+                    "properties" in setting || "required" in setting || "additionalProperties" in setting -> false
+                    // Choices that are written any other way than a value with a title.
+                    "oneOf" in setting && setting["oneOf"].array.let { options -> options.isEmpty() || options.any { it["const"] == null || it.fields.keys.any { key -> key !in setOf("const", "title") } } } -> false
+                    else -> kindOf(setting, name) != null
+                }
+            }
+        }
+    }
+}
