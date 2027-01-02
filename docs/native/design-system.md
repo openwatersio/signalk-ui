@@ -119,7 +119,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Roboto Flex in all three, so a widget looks the same everywhere. Each phone app names the typeface in `WidgetFont`, with the widths of its characters and the font files beside it. On the web it is `--font-widget` in [theme.css](../../src/styles/theme.css), with the first `--figure-room` there and the widths in [Body.tsx](../../src/widgets/Body.tsx).
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Roboto Flex in all three, so a widget looks the same everywhere. Each phone app names the typeface in `WidgetFont`, with the widths of its characters and the font files beside it. On the web it is `--font-widget` in [theme.css](../../src/styles/theme.css), with the widths in [metrics.ts](../../src/widgets/metrics.ts).
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -131,9 +131,9 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and the words beside its readings | 12 px Roboto Flex medium, muted | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
-| A widget's unit | The same, and larger with a large number: half the number's size after it, a quarter under it, as is a line of words under it as far as its width fits | 12 pt, as the name | 12 sp, as the name |
-| A widget's number | Roboto Flex semibold, as large as the tile allows | The same | The same |
+| A widget's name and the labels of its readings | 12 px Roboto Flex medium, muted. A label is a quarter of the main number's size where that is larger | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's unit | The same, and a little under half the size of a main number it is after | 12 pt, as the name | 12 sp, as the name |
+| A widget's number | Roboto Flex semibold, at the size [the tile decides](../specs/widgets.md#layout-belongs-to-the-host) | Roboto Flex semibold, as large as the tile allows | The same as iOS |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 

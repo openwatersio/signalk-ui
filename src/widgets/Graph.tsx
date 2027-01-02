@@ -89,7 +89,7 @@ function Newest({ slot }: { slot: SlotData }) {
 /** The lines of a graph besides its first, each as a piece of the line as it is drawn, its name and its newest number. */
 export function Keys({ slots, size }: { slots: SlotData[]; size: Size }) {
   return (
-    <span className="flex min-w-0 flex-none flex-col justify-center gap-0.5 text-xs leading-tight">
+    <span className="flex min-w-0 flex-col justify-center gap-0.5 text-xs leading-tight">
       {slots.slice(1).map((slot, index) => (
         // A graph's lines never change places, so where one is says which it is.
         <span key={index} className="flex min-w-0 items-center gap-1">

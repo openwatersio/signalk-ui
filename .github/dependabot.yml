@@ -12,6 +12,14 @@ updates:
     directory: /demo
     schedule:
       interval: monthly
+  # The Signal K server that the tests install.
+  - package-ecosystem: npm
+    directory: /test/signalk-server
+    schedule:
+      interval: daily
+    # Boats can install a release as soon as it is out, so the tests shouldn't wait the three days that Dependabot does.
+    cooldown:
+      exclude: [signalk-server]
   - package-ecosystem: npm
     directory: /
     schedule:

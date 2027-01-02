@@ -3,8 +3,8 @@
 # With "list" after the app, it prints those files instead.
 app=$1
 case $app in
-  # The iOS app is tested against the servers that server.mjs starts.
-  ios) tested='ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/(affects-native\.sh|start-simulator\.sh|server\.mjs|secure-proxy\.mjs|ci-mac/find\.sh|test-logs/(xcode|follow|log|usage)\.mjs)$|mise\.toml$' ;;
+  # The iOS app is tested against the servers that server.mjs starts, at the version in test/signalk-server.
+  ios) tested='ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/(affects-native\.sh|start-simulator\.sh|server\.mjs|secure-proxy\.mjs|ci-mac/find\.sh|test-logs/(xcode|follow|log|usage)\.mjs)$|test/signalk-server/|mise\.toml$' ;;
   android) tested='android/|\.github/workflows/native\.yml$|scripts/(affects-native\.sh|test-logs/(gradle|follow|log|usage)\.mjs)$|mise\.toml$' ;;
   *) echo "Usage: scripts/affects-native.sh ios|android [list]" >&2; exit 2 ;;
 esac

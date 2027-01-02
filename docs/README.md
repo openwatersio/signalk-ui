@@ -28,7 +28,6 @@
 
 ## Proposals
 
-- [Dashboards in the main menu](proposals/navigation.md): the drawings behind [the main menu](specs/navigation.md)
 - [UI host](proposals/ui-host.md): what an app that shows plugins does for them, and how a plugin says what it has. Whether widgets are declared in `plotterExtensions` is open and undecided
 
 ## Native apps

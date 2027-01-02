@@ -24,6 +24,21 @@ Nothing else was found:
 - No form opened with something to save.
 - No save dropped or altered a setting that was stored. That includes a heading the stock admin UI stored: it is kept.
 
+## Checked against the plugins as published
+
+The survey read each schema from source. [The plugin report](../../../scripts/plugin-report/README.md) gets them the sure way: it loads the same 100 plugins, at the same versions, in a Signal K server on a CI runner and asks the server for each schema.
+
+In [a run on 2026-12-30](https://github.com/openwatersio/signalk-ui/actions/runs/52864765493):
+
+- All 100 installed and loaded without their install scripts.
+- The same 15 have no settings.
+- The form got none of the other 85 wrong. For 78 every set of settings was opened, and the filled-in and older ones were saved. For 7 the made-up settings from an older version lack something the schema requires, so the form rightly refused them and what saving does to them wasn't seen.
+
+Two things were checked by hand against the schemas of that day and are not part of the workflow:
+
+- **The schemas the survey read.** Of the 85, 73 are exactly what the server gives. The 12 that differ have text or choices that are set as the plugin runs, and @meri-imperiumi/signalk-reticulum has 25 settings where the survey could read 14.
+- **Whether the report sees faults.** Run over the same schemas on the form as it was before the fixes, it finds 15 plugins wrong, where the survey found 23. The report looks for a chosen item's name only at the top of a form, so it misses the 8 whose unnamed menus are in a list or a group.
+
 ## What "saving unchanged" means here
 
 The form offers Save only once something changes, so stored settings can't be saved untouched. What the survey checks is what a save would send besides the change:
@@ -201,5 +216,5 @@ In order of the score.
 - Choices that come from the boat, such as devices found, are tested as a new install has them: mostly empty.
 - The test opens no menu and adds nothing to a list. It checks the name of a chosen menu item only for settings at the top of a form.
 - The reviewers read the source and ran nothing, so a schema that a plugin changes while it runs may differ from what was tested.
-- The survey can't be run again from this repository: the schemas, the script that read them and the RJSF 5 comparison aren't in it.
+- The survey's own reading can't be run again from this repository: the script that read the schemas and the RJSF 5 comparison aren't in it. The plugin report does the same job with the real schemas.
 - The script that read the schemas interprets a package's source. It was not hardened against source written to escape it.
