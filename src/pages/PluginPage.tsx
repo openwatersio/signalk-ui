@@ -95,7 +95,10 @@ function MainAction({ plugin: e }: { plugin: Plugin }) {
   const install = useInstallOf(e)
   const size = 'w-full px-7 @lg:w-auto'
   const [isAsking, setIsAsking] = useState(false)
-  const { comesAlong } = install
+  const { comesAlong, isFinding } = install
+  // What it needs is in its details, which are asked first. Nothing is installed when they don't answer.
+  const press = (version: string) =>
+    void install.find().then((others) => others && (others.length ? setIsAsking(true) : install.start(version)))
   if (e.change?.step === 'done') return null
   const version = e.installed ? e.installed.update : e.version
   // While it's happening, the button stays where it was pressed and says so.
@@ -114,12 +117,8 @@ function MainAction({ plugin: e }: { plugin: Plugin }) {
         </Button>
       ) : (
         version && (
-          <Button
-            className={size}
-            disabled={install.isPending}
-            onClick={() => (comesAlong.length ? setIsAsking(true) : install.start(version))}
-          >
-            {install.isPending && <Spinner className="text-current" />}
+          <Button className={size} disabled={install.isPending || isFinding} onClick={() => press(version)}>
+            {(install.isPending || isFinding) && <Spinner className="text-current" />}
             {e.installed ? 'Update' : 'Install'}
           </Button>
         )

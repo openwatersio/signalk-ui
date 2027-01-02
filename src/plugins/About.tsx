@@ -11,6 +11,7 @@ import { addressOf, withProblem } from './PluginList'
 import { hasChecks, isTested } from './checks'
 import { webAddress, type Plugin } from './model'
 import { Screenshots } from './Screenshots'
+import { useNamedBy } from './useInstallOf'
 import { usePlugins } from './usePlugins'
 
 const Readme = lazy(() => import('./Readme'))
@@ -18,6 +19,7 @@ const Readme = lazy(() => import('./Readme'))
 /** Screenshots, the author's description, and the facts. Details sit beside the rest when there's room. */
 export function About({ plugin: e }: { plugin: Plugin }) {
   const detail = useQuery(queries.detail(e.id))
+  const named = useNamedBy(e)
   const website = webAddress(detail.data?.githubUrl) ?? e.website
   const { changelog, changelogFormat, indicators, pluginCi } = detail.data ?? {}
   const hasChanges = changelogFormat === 'markdown' && !!changelog?.trim()
@@ -92,8 +94,8 @@ export function About({ plugin: e }: { plugin: Plugin }) {
             </Card>
           )}
         </Section>
-        <Others title="Required plugins" description="Installed along with it." ids={e.requires} />
-        <Others title="Recommended plugins" ids={e.recommends} />
+        <Others title="Required plugins" description="Installed along with it." ids={named.requires} />
+        <Others title="Recommended plugins" ids={named.recommends} />
       </div>
     </div>
   )
