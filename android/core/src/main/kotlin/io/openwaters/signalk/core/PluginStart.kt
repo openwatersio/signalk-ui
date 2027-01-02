@@ -30,10 +30,24 @@ class PluginStart private constructor(val configuration: JsonObject, /** Whether
             "prefixItems", "unevaluatedProperties", "unevaluatedItems", "nullable", "format", "uniqueItems",
         )
 
+        /** Rules that are checked for a value of the type the schema names, so one that names none can't be checked. */
+        private val TYPED = setOf(
+            "minLength", "maxLength", "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minItems", "maxItems", "items", "required",
+            "additionalProperties",
+        )
+        private val NUMBERS = setOf("minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minItems", "maxItems")
+
+        /** Older drafts wrote some rules another way, such as an "exclusiveMinimum" of true, which says more than this reads. */
+        private fun isRead(schema: JsonObject) = NUMBERS.all { it !in schema || schema[it].number != null } &&
+            ("required" !in schema || schema["required"] is JsonArray) && ("items" !in schema || schema["items"] is JsonObject) &&
+            ("pattern" !in schema || schema["pattern"].string != null) && ("enum" !in schema || schema["enum"] is JsonArray) &&
+            ("properties" !in schema || schema["properties"] is JsonObject) && ("type" !in schema || schema["type"].string != null)
+
         private fun typeOf(schema: JsonObject) = schema["type"].string ?: "object".takeIf { "properties" in schema }
 
         private fun isKnown(schema: JsonObject): Boolean =
-            schema.keys.none { it in UNKNOWN } && schema["type"] !is JsonArray && schema["items"] !is JsonArray && schema["additionalProperties"] !is JsonObject &&
+            schema.keys.none { it in UNKNOWN } && isRead(schema) && schema["additionalProperties"] !is JsonObject &&
+                (typeOf(schema) != null || schema.keys.none { it in TYPED }) &&
                 // Its own default would have to be put together with those of its settings.
                 !(typeOf(schema) == "object" && "default" in schema) &&
                 schema["properties"].fields.values.all { it is JsonObject && isKnown(it) } && (schema["items"] as? JsonObject)?.let(::isKnown) != false

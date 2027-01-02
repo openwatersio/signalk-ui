@@ -101,7 +101,6 @@ import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.PluginPage
 import io.openwaters.signalk.pages.PluginsPage
-import io.openwaters.signalk.pages.pluginScreen
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
@@ -417,7 +416,7 @@ private fun Destination(
         }
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
-        is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(pluginScreen(it) ?: Screen.Web(it)) } }
+        is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
         Screen.Plugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginsPage(session, pictures, back, navigator::open) }
         is Screen.Plugin -> WhileClosed(session, title = { Text("Plugins") }) { PluginPage(session, screen.id, pictures, back, navigator::open) }
         Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)

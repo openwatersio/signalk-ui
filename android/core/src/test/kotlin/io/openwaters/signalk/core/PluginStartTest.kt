@@ -44,4 +44,16 @@ class PluginStartTest {
         assertEquals(false, start("""{"properties":{"list":{"type":"array","items":{"${'$'}ref":"#/definitions/item"}}}}""").second)
         assertEquals(false, start("""{"properties":{"mail":{"type":"string","format":"email","default":"a@b.c"}}}""").second)
     }
+
+    @Test fun needsSomeoneWhenARuleHasNoTypeToCheckItFor() {
+        assertEquals("""{"host":""}""" to false, start("""{"properties":{"host":{"default":"","minLength":1}}}"""))
+        // Any value will do for one that says nothing about it.
+        assertEquals("""{"host":""}""" to true, start("""{"properties":{"host":{"default":""}}}"""))
+    }
+
+    @Test fun needsSomeoneWhenARuleIsWrittenAsAnOlderDraftDid() {
+        assertEquals("""{"port":0}""" to false, start("""{"properties":{"port":{"type":"number","minimum":0,"exclusiveMinimum":true,"default":0}}}"""))
+        assertEquals("{}" to false, start("""{"properties":{"host":{"type":"string","required":true}}}"""))
+        assertEquals("""{"channels":[1]}""" to false, start("""{"properties":{"channels":{"type":"array","default":[1],"items":false}}}"""))
+    }
 }

@@ -1151,7 +1151,8 @@ class Session(
         sayWhatIsWrong()
     }
 
-    internal suspend fun readStore(http: Http) {
+    /** Reads what the store has, and gives why it couldn't when this is still the latest read. */
+    internal suspend fun readStore(http: Http): IOException? {
         val read = ++storeReads
         val heard = storeEvents
         val before = era
@@ -1162,7 +1163,7 @@ class Session(
         } catch (error: IOException) {
             problem = error
         }
-        if (read != storeReads || !isStill(before, http)) return
+        if (read != storeReads || !isStill(before, http)) return null
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == null && heard == storeEvents
         if ((problem as? ServerError)?.status == 404) {
@@ -1175,6 +1176,7 @@ class Session(
         if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
         storeProblem = problem?.let(::wordsFor)
         sayWhatIsWrong()
+        return problem
     }
 
     private fun sayWhatIsWrong() = _housekeeping.update { it.copy(error = listsProblem ?: storeProblem) }

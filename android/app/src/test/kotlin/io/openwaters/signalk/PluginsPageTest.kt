@@ -17,17 +17,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.pages.PluginDetails
 import io.openwaters.signalk.pages.PluginList
-import io.openwaters.signalk.pages.pluginScreen
 import io.openwaters.signalk.server.NeedsSettings
 import io.openwaters.signalk.server.ServerError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,9 +57,9 @@ class PluginsPageTest {
         SignalKTheme(Look.LIGHT) { PluginList(plugins, error, {}, onCheck = { did += "check"; answer.await() }) { did += "$it" } }
     }
 
-    private fun showOne(id: String, plugins: Plugins = listed, isPending: Boolean = false) = compose.setContent {
+    private fun showOne(id: String, plugins: Plugins = listed, isPending: Boolean = false, error: String? = null) = compose.setContent {
         SignalKTheme(Look.LIGHT) {
-            PluginDetails(id, plugins.all.find { it.id == id }, isPending, {}, { did += "back" }, { did += "$it" }) { pluginId, isEnabled ->
+            PluginDetails(id, plugins.all.find { it.id == id }, isPending, error, {}, { did += "back" }, { did += "$it" }) { pluginId, isEnabled ->
                 did += "$pluginId $isEnabled"
                 answer.await()
             }
@@ -189,9 +189,33 @@ class PluginsPageTest {
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
     }
 
-    @Test fun onlyAPluginsOwnPageOfTheWebUIIsOneOfTheApps() {
-        assertEquals(Screen.Plugin("@signalk/charts-plugin"), pluginScreen("/plugins/%40signalk%2Fcharts-plugin"))
-        for (page in listOf("/plugins/add", "/plugins/updates", "/plugins/signalk-wind/log", "/settings/history", "/plugins")) assertNull(pluginScreen(page))
+    @Test fun oneOnItsWayOpensTheWebUIsPage() {
+        showList()
+        compose.onNodeWithText("Coming").performClick()
+        assertEquals(listOf("Web(page=/plugins/signalk-coming)"), did)
+    }
+
+    @Test fun oneThatCannotRunHasNoSwitch() {
+        val plugins = Plugins().withLists(
+            Json.parseToJsonElement("""[{"id":"wasm","packageName":"signalk-wasm","name":"wasm","version":"1.0.0","type":"wasm","state":"disabled"}]"""), Json.parseToJsonElement("[]"),
+        )
+        showOne("signalk-wasm", plugins)
+        compose.onNodeWithText("Open Server features").assertIsDisplayed()
+        compose.onAllNodesWithText("Enabled").assertCountEquals(0)
+    }
+
+    @Test fun aPluginsPageSaysWhyNothingCouldBeRead() {
+        showOne("signalk-wind", Plugins(), isPending = true, error = "Disk full")
+        compose.onNodeWithText("Couldn’t load your plugins").assertIsDisplayed()
+        compose.onNodeWithText("Disk full").assertIsDisplayed()
+    }
+
+    @Test fun pullingTheListDownChecksForUpdates() {
+        showList()
+        compose.onNodeWithText("Installed").performTouchInput { swipeDown(endY = centerY + 1500f) }
+        compose.waitUntil(5_000) { did == listOf("check") }
+        answer.completeExceptionally(ServerError(500, "The store is away."))
+        compose.onNodeWithText("Couldn’t check for updates").assertIsDisplayed()
     }
 
     @Test fun aPluginThatIsGoneSaysSo() {

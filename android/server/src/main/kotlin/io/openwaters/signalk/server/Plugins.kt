@@ -7,7 +7,9 @@ import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
@@ -34,10 +36,15 @@ suspend fun Session.setPluginEnabled(id: String, isEnabled: Boolean) {
         val http = reachable()
         val before = era
         // A save replaces all of a plugin's options, and someone else can have changed them since the list was read.
-        val plugin = (http.ask(PLUGINS) as? JsonArray ?: throw ServerError(200, "Signal K answered with something else.")).find { it["id"].string == id }
+        val plugins = http.ask(PLUGINS) as? JsonArray ?: throw ServerError(200, ELSE)
         checkStill(before, http)
-        var options = plugin["data"].fields + ("enabled" to JsonPrimitive(isEnabled))
-        if (isEnabled && "configuration" !in options) {
+        // Without its options as they are by now, a save would put others in their place.
+        val plugin = plugins.find { it["id"].string == id } as? JsonObject ?: throw ServerError(404, "There’s nothing called $id.")
+        val data = plugin["data"]
+        if (data != null && data !is JsonNull && data !is JsonObject) throw ServerError(200, ELSE)
+        var options = data.fields + ("enabled" to JsonPrimitive(isEnabled))
+        // The server starts a plugin whose settings are null with none, as it does one that has no settings saved.
+        if (isEnabled && options["configuration"].let { it == null || it is JsonNull }) {
             val start = PluginStart.of(plugin["schema"])
             if (!start.isComplete) throw NeedsSettings()
             options = options + ("configuration" to start.configuration)
@@ -45,19 +52,22 @@ suspend fun Session.setPluginEnabled(id: String, isEnabled: Boolean) {
         http.ask("$PLUGINS/${part(id)}/config", JsonObject(options))
         if (!isStill(before, http)) return@async
         pluginsNow.update { it.copy(plugins = it.plugins.withOptions(id, JsonObject(options))) }
-        // Turning a plugin on or off changes which web apps the server lists.
+        // Turning a plugin on or off changes which web apps the server lists, and Home shows those.
         readLists(http)
+        // The switch doesn't wait for it.
+        scope.launch(line) { reloadHome() }
     }.await()
 }
 
-/** Has Signal K ask again which versions there are. */
+/** Has Signal K ask again which versions there are, and reads what it found. */
 suspend fun Session.checkForUpdates() {
     scope.async(line) {
         val http = reachable()
         val before = era
         http.ask("/skServer/appstore/refresh", method = "POST")
-        if (isStill(before, http)) readStore(http)
+        if (isStill(before, http)) readStore(http)?.let { throw it }
     }.await()
 }
 
 private const val PLUGINS = "/skServer/plugins"
+private const val ELSE = "Signal K answered with something else."

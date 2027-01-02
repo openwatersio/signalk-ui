@@ -85,7 +85,6 @@ import io.openwaters.signalk.server.setPluginEnabled
 import io.openwaters.signalk.single
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.net.URLDecoder
 import java.text.DateFormat
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -95,18 +94,20 @@ import java.util.Date
 private const val ADD_PAGE = "/plugins/add"
 private const val UPDATES_PAGE = "/plugins/updates"
 
-/** The app's page for one of the web UI's, when that is a plugin's own. */
-fun pluginScreen(page: String): Screen? {
-    val id = page.removePrefix("/plugins/").takeIf { it != page && it.none { char -> char == '/' || char == '?' } } ?: return null
-    return if ("/plugins/$id" == ADD_PAGE || "/plugins/$id" == UPDATES_PAGE) null else Screen.Plugin(URLDecoder.decode(id.replace("+", "%2B"), "UTF-8"))
-}
+/** The web UI's page shows one that is on its way, and the log of a change that failed. The app has neither. */
+private fun screenOf(plugin: Plugin) =
+    if (plugin.installed == null || plugin.change?.step == PluginChange.Step.FAILED) Screen.Web(pluginPage(plugin.id)) else Screen.Plugin(plugin.id)
 
 /** What is installed on the boat: plugins, and web apps such as KIP. */
 @Composable
 fun PluginsPage(session: Session, pictures: ImageLoader, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     KeepAdmin(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
-    PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = { session.checkForUpdates() }, onOpen)
+    PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = {
+        // Pulling down is also how someone tries again.
+        if (state.plugins.isPending) session.reloadHousekeeping()
+        session.checkForUpdates()
+    }, onOpen)
 }
 
 /** Leaves once this device may no longer see what is installed. */
@@ -144,6 +145,7 @@ internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plu
             }
             More { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck() } } }
         },
+        onRefresh = { failure.whenFailing("Couldn’t check for updates") { onCheck() } },
     ) {
         item(key = "search") { SearchAndFilter(search, filter) { filter = it } }
         when {
@@ -164,7 +166,7 @@ internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plu
             else -> for (each in groups) group(each.plugins, each.title, key = { "${each.title} ${it.id}" }) { plugin, index ->
                 val line = if (each.saysStatus) plugin.statusLine else Plugin.Words(plugin.line)
                 Row(
-                    plugin.name, index, each.plugins.size, { onOpen(Screen.Plugin(plugin.id)) }, leading = { icon(plugin) },
+                    plugin.name, index, each.plugins.size, { onOpen(screenOf(plugin)) }, leading = { icon(plugin) },
                     line = if (line.text.isEmpty()) null else ({ Words(line) }),
                     value = if (plugin.hasProblem || plugin.mark != null) ({ RowEnd(plugin) }) else null,
                 )
@@ -280,20 +282,24 @@ fun PluginPage(session: Session, id: String, pictures: ImageLoader, onBack: () -
     KeepAdmin(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
     val plugin = state.plugins.all.find { it.id == id }
-    PluginDetails(id, plugin, state.plugins.isPending, { PluginIcon(it, session, pictures, 56.dp) }, onBack, onOpen) { pluginId, isEnabled ->
+    PluginDetails(id, plugin, state.plugins.isPending, state.error, { PluginIcon(it, session, pictures, 56.dp) }, onBack, onOpen) { pluginId, isEnabled ->
         session.setPluginEnabled(pluginId, isEnabled)
     }
 }
 
 @Composable
 internal fun PluginDetails(
-    id: String, plugin: Plugin?, isPending: Boolean, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit,
+    id: String, plugin: Plugin?, isPending: Boolean, error: String?, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit,
     onEnable: suspend (pluginId: String, isEnabled: Boolean) -> Unit,
 ) {
     val failure = remember { Failure() }
     val installed = plugin?.installed
     if (plugin == null || installed == null) return Page({}, onBack) {
-        if (isPending) Loading(Modifier.padding(it)) else Message("Not found", "There’s nothing called $id.", Modifier.padding(it))
+        when {
+            isPending && error != null -> Message("Couldn’t load your plugins", error, Modifier.padding(it))
+            isPending -> Loading(Modifier.padding(it))
+            else -> Message("Not found", "There’s nothing called $id.", Modifier.padding(it))
+        }
     }
     val running = installed.plugin
     val pluginId = installed.pluginId
@@ -315,7 +321,8 @@ internal fun PluginDetails(
         }
         plugin.deprecated?.let { single { Said(Plugin.Words("No longer maintained. $it".trim())) } }
         val rows = listOfNotNull<@Composable (Int, Int) -> Unit>(
-            if (running == null || pluginId == null) null else { index, count ->
+            // One that can't run has no options to save.
+            if (running == null || pluginId == null || installed.cantRun) null else { index, count ->
                 // A plugin's own settings can have an "Enabled" too.
                 Row("Enabled", index, count, end = { EnabledSwitch(installed.state == Plugin.State.ON, "${running["name"].string ?: plugin.name} enabled", failure) { onEnable(pluginId, it) } })
             },

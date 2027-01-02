@@ -54,7 +54,7 @@ Built last, after the web's own redesign.
 
 | Address | Page | State |
 | --- | --- | --- |
-| `plugins` | Plugins | Behind. An admin has Plugins in the main menu. The list is the web's: what is new, what needs setup and what is installed, each saying how it is doing, with the search, the filter and Check for updates. A logo that isn't on the boat shows as its category's icon. Install and the updates button open the web UI's pages, and "Update all" is only there |
+| `plugins` | Plugins | Behind. An admin has Plugins in the main menu. The list is the web's: what is new, what needs setup and what is installed, each saying how it is doing, with the search, the filter and Check for updates, which pulling the list down does too. One that is on its way, or whose change failed, opens the web UI's page. A logo that isn't on the boat shows as its category's icon. Install and the updates button open the web UI's pages, and "Update all" is only there |
 | `plugins/add` | Finding one | Behind |
 | `plugins/add/all` | All of them | Behind |
 | `plugins/add/category/:index` | A category | Behind |

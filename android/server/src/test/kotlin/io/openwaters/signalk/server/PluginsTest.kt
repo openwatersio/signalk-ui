@@ -137,4 +137,37 @@ class PluginsTest {
         assertEquals("2.0.0", session.until { it.plugins.installed.any { found -> found.hasUpdate } }.plugins.installed.single { it.hasUpdate }.installed?.update)
         coroutineContext.cancelChildren()
     }
+
+    @Test fun nothingIsSavedForAPluginThatIsGoneOrWhoseOptionsCannotBeRead() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":true,"configuration":{"port":1}}""")}]")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        answer(LIST, "[]")
+        assertEquals("There’s nothing called tides.", runCatching { session.setPluginEnabled("tides", false) }.exceptionOrNull()?.message)
+        answer(LIST, "[${plugin("tides", "\"nonsense\"")}]")
+        assertTrue(runCatching { session.setPluginEnabled("tides", true) }.exceptionOrNull() is ServerError)
+        assertEquals(emptyList<String>(), boat.answers)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun settingsOfNullAreNoSettings() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"configuration":null}""", """"schema":{"type":"object","required":["host"],"properties":{"host":{"type":"string"}}}""")}]")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        assertTrue(runCatching { session.setPluginEnabled("tides", true) }.exceptionOrNull() is NeedsSettings)
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"configuration":null}""")}]")
+        session.setPluginEnabled("tides", true)
+        assertEquals("""POST $LIST/tides/config {"enabled":true,"configuration":{"port":10110}}""", boat.answers.single())
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun checkingForUpdatesSaysWhenWhatWasFoundCannotBeRead() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":true}""")}]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        answer(STORE, """{"message":"The store is away"}""", 500)
+        assertEquals("The store is away", runCatching { session.checkForUpdates() }.exceptionOrNull()?.message)
+        coroutineContext.cancelChildren()
+    }
 }
