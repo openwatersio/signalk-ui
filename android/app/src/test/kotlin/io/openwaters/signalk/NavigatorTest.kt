@@ -215,10 +215,11 @@ class NavigatorTest {
 
     /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
     @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
-        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"))) {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"), Screen.PluginSettings("signalk-tides"))) {
             assertTrue(form.isFullScreen)
             assertFalse(form.saysWhenLost)
         }
+        assertEquals(Screen.PluginSettings("@signalk/tides"), Screen.at(Screen.PluginSettings("@signalk/tides").address))
         assertFalse(Screen.Users.saysWhenLost)
         assertTrue(Screen.StandardAdmin.saysWhenLost)
         assertTrue(Screen.AddServer.saysWhenLost)
