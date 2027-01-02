@@ -17,10 +17,10 @@ data class DashboardPlace(val column: Int, val row: Int, val width: Int, val hei
 /** The cells of a dashboard that fills the screen. One with more on it than fits has more rows, and scrolls. */
 enum class DashboardGrid(val id: String, val columns: Int, val rows: Int) {
     /** One cell is the smallest widget. */
-    WIDE("9x6", 9, 6),
+    WIDE("8x6", 8, 6),
 
     /** The same cells on a screen taller than it is wide. */
-    UPRIGHT("6x9", 6, 9),
+    UPRIGHT("6x8", 6, 8),
 }
 
 /**
@@ -201,12 +201,17 @@ object Arrangement {
         return made
     }
 
-    /** A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits. */
+    /**
+     * A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits. An app that
+     * runs and is wider than half of it takes its whole width, since little fits beside one.
+     */
     private fun turned(things: List<Thing>): Map<String, DashboardPlace> {
         val made = LinkedHashMap<String, DashboardPlace>()
+        val columns = DashboardGrid.UPRIGHT.columns
         for (thing in inReadingOrder(things)) {
-            val width = min(thing.place!!.width, DashboardGrid.UPRIGHT.columns)
-            made[thing.id] = firstFree(width, thing.place.height, made.values, 0, DashboardGrid.UPRIGHT.columns)
+            val place = thing.place!!
+            val width = if (thing.isFrame && place.width > columns / 2) columns else min(place.width, columns)
+            made[thing.id] = firstFree(width, place.height, made.values, 0, columns)
         }
         return made
     }
@@ -242,7 +247,7 @@ object Arrangement {
 
     /**
      * Where everything on a dashboard is. What was saved with a place has it, and the rest goes in the first space that
-     * fits. On a dashboard with no places at all, the apps that run share two thirds of the screen, or all of it with
+     * fits. On a dashboard with no places at all, the apps that run share three quarters of the screen, or all of it with
      * nothing else, and widgets are twice their size while everything fits the screen.
      */
     private fun placesOf(things: List<Thing>, grid: DashboardGrid): Map<String, DashboardPlace> {

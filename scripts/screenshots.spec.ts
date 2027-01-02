@@ -77,10 +77,10 @@ const PAGES = [
     name: 'Electrical',
     icon: 'battery',
     items: [
-      { ...device('battery', 'electrical.batteries.house', '2x1'), places: { '9x6': [0, 0, 5, 3] } },
-      { ...device('battery', 'electrical.batteries.starter', '2x1'), places: { '9x6': [5, 0, 4, 3] } },
-      { ...device('solar-charger', 'electrical.solar.1', '2x1'), places: { '9x6': [0, 3, 5, 3] } },
-      { ...device('charger', 'electrical.chargers.shore', '2x1'), places: { '9x6': [5, 3, 4, 3] } }
+      { ...device('battery', 'electrical.batteries.house', '2x1'), places: { '8x6': [0, 0, 4, 3] } },
+      { ...device('battery', 'electrical.batteries.starter', '2x1'), places: { '8x6': [4, 0, 4, 3] } },
+      { ...device('solar-charger', 'electrical.solar.1', '2x1'), places: { '8x6': [0, 3, 4, 3] } },
+      { ...device('charger', 'electrical.chargers.shore', '2x1'), places: { '8x6': [4, 3, 4, 3] } }
     ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
   },
   {
@@ -231,7 +231,7 @@ const UNDERWAY_PAGE = {
   name: 'Underway',
   icon: 'sailboat',
   items: [
-    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '9x6': [0, 0, 6, 6] } },
+    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '8x6': [0, 0, 6, 6] } },
     ...[
       'navigation.speedOverGround',
       'environment.depth.belowTransducer',
@@ -242,7 +242,7 @@ const UNDERWAY_PAGE = {
       id: `underway:${path}`,
       size: '2x1',
       // As its template places them.
-      places: { '9x6': [6, [0, 2, 4, 5][index], 3, index < 2 ? 2 : 1] }
+      places: { '8x6': [6, [0, 2, 4, 5][index], 2, index < 2 ? 2 : 1] }
     }))
   ]
 }
@@ -266,18 +266,18 @@ test('Home: several apps beside widgets', async ({ page }) => {
   const more = ['@mxtommy/kip', '@signalk/instrumentpanel'].map((app) => ({ type: 'frame', id: `pane:${app}`, app }))
   // Arranged by hand: a large chart, two smaller apps down the side, and the readings along the bottom.
   const places = [
-    [0, 0, 6, 5],
-    [6, 0, 3, 3],
-    [6, 3, 3, 3],
+    [0, 0, 5, 5],
+    [5, 0, 3, 3],
+    [5, 3, 3, 3],
     [0, 5, 2, 1],
-    [2, 5, 2, 1],
-    [4, 5, 1, 1],
-    [5, 5, 1, 1]
+    [2, 5, 1, 1],
+    [3, 5, 1, 1],
+    [4, 5, 1, 1]
   ]
   await underway(
     page,
     'dark',
-    [chart!, ...more, ...readings].map((item, index) => ({ ...item, places: { '9x6': places[index] } }))
+    [chart!, ...more, ...readings].map((item, index) => ({ ...item, places: { '8x6': places[index] } }))
   )
   // It opens with what is new in it.
   await page.frameLocator('iframe[title="Instrument Panel"]').getByRole('button', { name: 'Close' }).first().click()
