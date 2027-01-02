@@ -226,7 +226,7 @@ struct PluginOffer: View {
 struct ChangeNotice: View {
     @Environment(Session.self) private var session
     let plugin: Plugin
-    @State private var log: (log: String, code: Int?)?
+    @State private var log: (log: String, code: Int?, version: String?)?
     @State private var showsLog = false
 
     var body: some View {

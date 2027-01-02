@@ -98,21 +98,22 @@ extension Session {
             } else {
                 // Without the server's own answer, as when something in between gave up waiting, the install can be on
                 // its way all the same, which the store says.
-                installsAnswered.insert(package)
+                installsAnswered[package] = (version, false)
                 await reloadStore(link)
             }
             throw error
         }
         guard forgotten == installsForgotten else { return }
-        installsAnswered.insert(package)
+        installsAnswered[package] = (version, true)
         await reloadStore(link)
     }
 
-    /// What npm said while a package was last installed or removed, and the code it ended with.
-    public func installLog(_ package: String) async throws -> (log: String, code: Int?) {
+    /// What npm said while a package was last installed or removed, the code it ended with, and the version it was
+    /// asked for.
+    public func installLog(_ package: String) async throws -> (log: String, code: Int?, version: String?) {
         let answer = try await reachable().json("/skServer/appstore/installLog/\(Self.path(of: package))")
         guard let log = answer["log"]?.string else { throw Self.noAnswer }
-        return (log, answer["code"]?.number.map { Int($0) })
+        return (log, answer["code"]?.number.map { Int($0) }, answer["version"]?.string)
     }
 
     /// What the plugin store knows about one plugin, by its package name.
