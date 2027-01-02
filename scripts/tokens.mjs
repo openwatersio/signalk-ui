@@ -175,11 +175,14 @@ ${names.map(([path, short]) => `    ${quoted(path)} to ${quoted(short)},`).join(
 )
 `
 
-/** JSON as text in Swift, which reads `"#` as the end of it and `\#` as an escape. In Kotlin's, JSON never has the end. */
+/**
+ * JSON as text in Swift, which reads `"` and `\` as its own when as many `#` follow as the text starts with, so it
+ * starts with one more than the JSON has there. In Kotlin's, JSON never has the end.
+ */
 function swiftText(json) {
-  const [wrong] = /.{0,40}["\\]#.{0,40}/.exec(json) ?? []
-  if (wrong) throw new Error(`Swift can't hold JSON with "# or \\# in it, as here: ${wrong}`)
-  return `#"${json}"#`
+  const runs = [...json.matchAll(/["\\](#*)/g)].map(([, run]) => run.length)
+  const marks = '#'.repeat(Math.max(0, ...runs) + 1)
+  return `${marks}"${json}"${marks}`
 }
 
 /** The built-in widgets, in the order the web lists them. */
@@ -331,12 +334,16 @@ const outputs = [
   }
 ]
 
+// Every file this writes starts so. One written by hand is never removed.
+const isGenerated = (file) =>
+  /^(\/\/|\/\*) Generated from \S+ by scripts\/tokens\.mjs\./.test(readFileSync(file, 'utf8'))
+
 let isStale = false
 for (const { from, to, read, write } of outputs) {
   const target = path.join(root, to)
   // An app pinned to a commit from before the web had the file has nothing to read, and its code can be from a newer pin.
   if (!existsSync(path.join(root, from))) {
-    if (!existsSync(target)) continue
+    if (!existsSync(target) || !isGenerated(target)) continue
     if (process.argv.includes('--check')) {
       console.error(`${to} is left from a newer pin: there is no ${from}. Run npm run tokens.`)
       isStale = true

@@ -1266,6 +1266,30 @@
       }
     },
     {
+      "name": "refuses a name with a zero-width no-break space",
+      "form": {
+        "id": "a\ufeffb",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "takes a name with a next-line character",
+      "form": {
+        "id": "a\u0085b",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
       "name": "refuses a name with a line break at its end",
       "form": {
         "id": "gps\n",
