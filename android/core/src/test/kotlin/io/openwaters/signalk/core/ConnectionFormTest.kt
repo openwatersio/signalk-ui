@@ -110,6 +110,28 @@ class ConnectionFormTest {
         assertEquals(JsonNull, form.entering(JsonPrimitive(" "), "token", form.start())["token"])
     }
 
+    @Test fun aChoiceWithADefaultCannotBeTakenBack() {
+        fun fields(form: ConnectionForm) = form.start().let { form.form(it).groups(it) }.flatMap { it.fields }.associateBy { it.path.single() }
+        val n2k = connection("""{"id":"n2k","type":"NMEA2000","options":{"type":"n2k-ip-gateway-canboatjs","host":"a","port":2000}}""")
+        for ((name, form) in listOf("format" to ConnectionForm(n2k), "selfHandling" to ConnectionForm(server))) {
+            val field = fields(form)[name]!!
+            assertTrue(field.kind is SchemaForm.Kind.Choice)
+            assertFalse(name, field.canBeEmpty)
+        }
+    }
+
+    @Test fun aNumberTooLongToBeOneStaysTextThatTheFormRefuses() {
+        val digits = "9".repeat(400)
+        val saved = connection("""{"id":"gps","type":"NMEA0183","options":{"type":"tcp","host":"a","port":"$digits"}}""")
+        val form = ConnectionForm(saved)
+        val values = form.start()
+        assertEquals(JsonPrimitive(digits), values["port"])
+        assertEquals(mapOf(".port" to "Must be integer"), form.form(values).errors(values))
+        val body = ConnectionForm.body(values, saved)
+        assertEquals("It is still JSON", body, Json.parseToJsonElement(body.toString()))
+        assertEquals(JsonPrimitive(digits), body["options"]["port"])
+    }
+
     @Test fun whatSomeoneEmptiedStaysEmpty() {
         val form = ConnectionForm()
         val emptied = form.entering(null, "baudrate", form.start())

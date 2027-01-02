@@ -126,8 +126,9 @@ public struct ConnectionForm: Sendable, Equatable {
         var values = JSON.Object()
         for (name, value) in connection.options.entries where name != "type" {
             if table.isWhole(name), let text = value.string?.trimmingCharacters(in: .whitespacesAndNewlines), text.allSatisfy({ "0"..."9" ~= $0 }) {
-                // The standard admin UI saves some numbers as text, which is empty when cleared.
-                values[name] = Double(text).map(JSON.number) ?? .null
+                // The standard admin UI saves some numbers as text, which is empty when cleared. One too large to be a number
+                // stays text, which the form refuses.
+                values[name] = text.isEmpty ? .null : Double(text).flatMap { $0.isFinite ? .number($0) : nil } ?? value
             } else if value != "" {
                 values[name] = value
             }
@@ -188,6 +189,15 @@ public struct ConnectionForm: Sendable, Equatable {
         for name in Set((was.object?.keys ?? []) + (values.object?.keys ?? [])) {
             // One that is left out gets a default again in another way of connecting, and one that is empty doesn't.
             if values[name] ?? .null != was[name] ?? .null { moved[name] = values[name] }
+        }
+        // What only the old way of connecting shows can't be saved, so it would be a change that nobody sees.
+        let now = ConnectionForm(new).start
+        func fields(_ values: JSON) -> [String] {
+            table.fields(values["type"]?.string, values["kind"]?.string) + (sendsToken(values) ? ["token"] : [])
+        }
+        let shows = fields(.object(moved))
+        if ["type", "kind"].allSatisfy({ values[$0] ?? .null == was[$0] ?? .null }) {
+            for name in fields(was) where !shows.contains(name) { moved[name] = now[name] }
         }
         return .object(moved)
     }

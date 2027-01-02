@@ -33,9 +33,6 @@ public struct SchemaForm: Sendable, Equatable {
         public let isRequired: Bool
         let schema: JSON
 
-        /// Whether a choice can be left empty. One with a default would only get that again.
-        public var canBeTakenBack: Bool { !isRequired && schema["default"] == nil }
-
         /// What could be entered, for a text that can also be anything else.
         public var suggestions: [String] { schema["examples"]?.array?.compactMap(\.string) ?? [] }
 
@@ -43,6 +40,11 @@ public struct SchemaForm: Sendable, Equatable {
         public var canBeNegative: Bool {
             (schema["minimum"]?.number ?? schema["exclusiveMinimum"]?.number ?? -1) < 0
         }
+
+        /// Whether a choice can be taken back. One with a default would be filled in again, as something nobody chose.
+        public var canBeEmpty: Bool { !isRequired && schema["default"] == nil }
+
+        public var isList: Bool { if case .list = kind { true } else { false } }
 
         /// As the web names it in an error, such as ".advanced.wsCompression".
         public var id: String { path.map { ".\($0)" }.joined() }
@@ -53,6 +55,8 @@ public struct SchemaForm: Sendable, Equatable {
         case number(isWhole: Bool)
         case toggle
         case choice([Choice])
+        /// Several of the same thing, with the form of each.
+        case list(SchemaForm)
     }
 
     public struct Choice: Identifiable, Sendable, Equatable {
@@ -91,6 +95,14 @@ public struct SchemaForm: Sendable, Equatable {
                     if child["properties"] != nil || child["type"] == "object" {
                         flush()
                         add(child, path + [name], child["title"]?.string ?? name)
+                    } else if let item = itemForm(of: child) {
+                        // A list has a heading of its own, as a group has.
+                        flush()
+                        let title = child["title"]?.string ?? name
+                        let list = Field(
+                            path: path + [name], title: title, help: nil, kind: .list(item),
+                            isRequired: alsoRequired.contains(name), schema: child)
+                        groups.append(Group(path: list.path, title: title, fields: [list]))
                     } else if let kind = Self.kind(of: child, named: name) {
                         loose.append(
                             Field(
@@ -105,7 +117,7 @@ public struct SchemaForm: Sendable, Equatable {
         return groups
     }
 
-    private static func kind(of schema: JSON, named name: String) -> Kind? {
+    static func kind(of schema: JSON, named name: String) -> Kind? {
         if let choices = schema["oneOf"]?.array, choices.allSatisfy({ $0["const"] != nil }) {
             return .choice(choices.map { Choice(value: $0["const"]!, title: $0["title"]?.string ?? plainText(of: $0["const"]!)) })
         }
@@ -123,27 +135,36 @@ public struct SchemaForm: Sendable, Equatable {
         }
     }
 
-    /// The values with the schema's defaults filled in, for the settings that show.
+    /// The values with the schema's defaults filled in, for the settings that show. A list starts empty.
     public func filled(_ values: JSON) -> JSON {
         var filled = values
         // A default can bring up more settings with defaults of their own, and each pass goes one step further.
         for _ in 0..<10 {
             var changed = false
             for field in groups(for: filled).flatMap(\.fields) where filled.read(field.path) == nil {
-                guard let value = field.schema["default"] else { continue }
+                guard let value = field.schema["default"] ?? (field.isList ? .array([]) : nil) else { continue }
                 filled = filled.writing(value, at: field.path)
                 changed = true
             }
             if !changed { break }
         }
+        for field in groups(for: filled).flatMap(\.fields) {
+            guard case .list(let form) = field.kind, let items = filled.read(field.path)?.array else { continue }
+            filled = filled.writing(.array(items.map(form.filled)), at: field.path)
+        }
         return filled
     }
 
-    /// What is wrong, by the setting's `id`, for the settings that show.
+    /// What is wrong, by the setting's `id`, for the settings that show. One in a list has its place too, such as
+    /// ".antennas.0.source".
     public func errors(in values: JSON) -> [String: String] {
         var errors: [String: String] = [:]
         for field in groups(for: values).flatMap(\.fields) {
             if let error = error(of: field, values.read(field.path)) { errors[field.id] = error }
+            guard case .list(let form) = field.kind else { continue }
+            for (place, item) in (values.read(field.path)?.array ?? []).enumerated() {
+                for (id, error) in form.errors(in: item) { errors["\(field.id).\(place)\(id)"] = error }
+            }
         }
         return errors
     }
@@ -156,6 +177,8 @@ public struct SchemaForm: Sendable, Equatable {
         switch field.kind {
         case .choice(let choices):
             return choices.contains { $0.value == value } ? nil : Self.notListed
+        case .list:
+            return value.array == nil ? "Must be array" : nil
         case .toggle:
             return value.bool == nil ? "Must be boolean" : nil
         case .number(let isWhole):

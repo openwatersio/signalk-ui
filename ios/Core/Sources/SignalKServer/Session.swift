@@ -818,15 +818,25 @@ public final class Session: Identifiable {
     public func load(_ file: SettingsFile) async throws -> JSON {
         let answer = try await reachable().json(file.load)
         // A page from something in between, such as a marina's sign-in, would draw as an empty form and save as one.
-        guard answer.object != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        guard file.isAnswer(answer) else { throw ServerError(status: nil, message: "The server answered with something else.") }
         return answer
     }
 
-    /// Sends a page of settings, and remembers the restart that it waits for.
+    /// The named lists that a page's settings choose from, by name.
+    public func choices(for file: SettingsFile, in loaded: JSON) async throws -> [String: [String]] {
+        guard file.convert == "antennas" else { return [:] }
+        // A boat that has no position yet still has the sources already set up.
+        let position = try? await reachable().json("/signalk/v1/api/vessels/self/navigation/position")
+        try Task.checkCancellation()
+        return ["positionSources": Antennas.sources(reporting: Antennas.reporting(position ?? .null), in: loaded)]
+    }
+
+    /// Sends a page of settings, and remembers the restart that it waits for, which the page or the server's answer names.
     public func save(_ body: JSON, of file: SettingsFile, restart: String?) async throws {
         let link = try reachable()
-        _ = try await link.json(file.saveTo, method: file.saveMethod, body: body)
-        if let restart { keepHouse(link) { $0.needsRestart(for: restart) } }
+        let answer = try await link.json(file.saveTo, method: file.saveMethod, body: body)
+        guard file.isSaved(answer) else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        if let restart = restart ?? file.restart(in: answer) { keepHouse(link) { $0.needsRestart(for: restart) } }
     }
 
     private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")

@@ -137,10 +137,35 @@ struct ConnectionFormTests {
         #expect(form.updated(moved, to: moved.writing("gpsd", at: ["kind"]))["host"] == "localhost")
     }
 
+    /// An address that was typed is no change to a connection that someone else made a serial one. A name still is.
+    @Test func dropsWhatAnotherWayOfConnectingDoesNotShow() throws {
+        let old = try connection(#"{"id":"x","type":"NMEA0183","options":{"type":"tcp","host":"a","port":10110}}"#)
+        let new = try connection(#"{"id":"x","type":"NMEA0183","options":{"type":"serial","device":"b","baudrate":4800}}"#)
+        let edited = ConnectionForm(old).start.writing("c", at: ["host"]), now = ConnectionForm(new).start
+        #expect(ConnectionForm.moved(edited, from: old, to: new) == now)
+        #expect(ConnectionForm.moved(edited.writing("y", at: ["id"]), from: old, to: new) == now.writing("y", at: ["id"]))
+        // A way that was chosen here stays, with what was entered for it.
+        let chosen = ConnectionForm(old).choose("kind", "udp", in: ConnectionForm(old).start).writing(.number(2000), at: ["port"])
+        let moved = ConnectionForm.moved(chosen, from: old, to: new)
+        #expect(moved["kind"] == "udp" && moved["port"] == .number(2000))
+    }
+
+    /// Hundreds of digits are more than a number holds.
+    @Test(arguments: [("NMEA0183", "tcp", "port"), ("SignalK", "serial", "baudrate")]) func refusesANumberTooLargeToBeOne(_ type: String, _ way: String, _ name: String) throws {
+        let digits = String(repeating: "9", count: 400)
+        let form = ConnectionForm(try connection(#"{"id":"x","type":"\#(type)","options":{"type":"\#(way)","host":"a","device":"b","\#(name)":"\#(digits)"}}"#))
+        let start = form.start
+        #expect(start[name] == .string(digits))
+        #expect(form.schemaForm(for: start).errors(in: start) == [".\(name)": "Must be integer"])
+        let body = form.body(for: start)
+        #expect(try JSON.parse(body.text) == body)
+        #expect(body["options"]?[name] == .string(digits))
+    }
+
     @Test func aMenuWithADefaultCantBeTakenBack() {
         let values = object(["type": "SignalK", "kind": "ws"])
         let field = ConnectionForm().schemaForm(for: values).groups(for: values).flatMap(\.fields).first { $0.id == ".selfHandling" }
-        #expect(field?.isRequired == false && field?.canBeTakenBack == false)
+        #expect(field?.isRequired == false && field?.canBeEmpty == false)
     }
 
     @Test func keepsWhatSomeoneEnteredWhenTheConnectionChanges() throws {

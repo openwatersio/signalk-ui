@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -79,6 +80,9 @@ class SettingsFormPageTest {
     @Volatile private var saving = 200
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
+    @Volatile private var antennas = """{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"n2k.1","fromBow":4,"fromCenter":-0.5}],"status":{"mode":"off"}}"""
+    /** What the boat answers to a save of the antennas. */
+    @Volatile private var saved = """{"result":"ok","restartRequired":true}"""
     private var timesClosed = 0
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var servers: Servers
@@ -110,6 +114,8 @@ class SettingsFormPageTest {
         "/skServer/loginStatus" -> json("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"$level","username":"skipper"}""")
         "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
+        "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json(saved) else it }
+        "/signalk/v1/api/vessels/self/navigation/position" -> json("""{"${'$'}source":"n2k.2"}""")
         "/skServer/settings" -> page(settings, request) { settings = it }
         else -> json("{}", 404)
     }
@@ -244,6 +250,138 @@ class SettingsFormPageTest {
         compose.onNodeWithText("Save").assertIsEnabled()
     }
 
+    private fun sensor(id: String, source: String, fromBow: String, fromCenter: String) =
+        """{"sensorId":"$id","${'$'}source":"$source","fromBow":$fromBow,"fromCenter":$fromCenter}"""
+
+    private fun touch(label: String) = compose.onNodeWithContentDescription(label).performClick()
+
+    @Test fun addsAnAntennaAndSaysWhatItNeeds() {
+        open("antennas")
+        see("n2k.1")
+        touch("Add to Antennas")
+        // The new antenna opens on a page of its own. Saving is the form's.
+        see("Antenna 2")
+        see("Starboard")
+        assertEquals(false, isThere("Save"))
+        touch("Back")
+        compose.onNodeWithText("Save").performClick()
+        see("Choose a source")
+        compose.onNodeWithText("Choose a source").assertIsDisplayed()
+        assertEquals(emptyList<String>(), saves.toList())
+        row("Antenna 2").performClick()
+        see("Choose a source")
+        row("Source").performClick()
+        see("n2k.2")
+        compose.onNodeWithText("n2k.2").performClick()
+        // It is called by its source once it has one.
+        compose.onNodeWithContentDescription("Remove n2k.2").assertExists()
+        // The back button of the phone leaves the antenna, not the form.
+        compose.runOnIdle { back.onBackPressed() }
+        see("n2k.1")
+        assertEquals(false, isThere("Leave without saving?"))
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "GPS antennas" }
+        val sent = listOf(sensor("gnss1", "n2k.1", "4", "-0.5"), sensor("gnss2", "n2k.2", "null", "null")).joinToString(",")
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[$sent]}""", saves.single())
+    }
+
+    @Test fun changesAnAntennaOnItsOwnPage() {
+        open("antennas")
+        see("n2k.1")
+        row("n2k.1").performClick()
+        see("Port")
+        see("0.5")
+        field("From the bow (m)").performTextReplacement("-3")
+        touch("Back")
+        compose.onNodeWithText("Save").performClick()
+        see("Must be >= 0")
+        row("n2k.1").performClick()
+        field("From the bow (m)").performTextReplacement("3")
+        touch("Back")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[${sensor("gnss1", "n2k.1", "3", "-0.5")}]}""", saves.single())
+    }
+
+    @Test fun removesAnAntenna() {
+        open("antennas")
+        see("n2k.1")
+        row("n2k.1").performClick()
+        touch("Remove n2k.1")
+        compose.waitUntil(5_000) { !isThere("n2k.1") }
+        assertEquals("Nothing is sent until it is saved", emptyList<String>(), saves.toList())
+        compose.onNodeWithText("Save").assertIsEnabled().performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[]}""", saves.single())
+    }
+
+    @Test fun aSaveThatSignalKDidNotAnswerKeepsWhatWasChanged() {
+        open("antennas")
+        see("n2k.1")
+        row("n2k.1").performClick()
+        field("From the bow (m)").performTextReplacement("3")
+        touch("Back")
+        for (other in listOf("<!doctype html><title>Marina</title>", """{"error":"upstream unavailable"}""")) {
+            saved = other
+            compose.onNodeWithText("Save").performClick()
+            see("Couldn’t save")
+            see("Signal K answered with something else.")
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Save").assertIsEnabled()
+        }
+        row("n2k.1").performClick()
+        see("3")
+    }
+
+    @Test fun putsTheAntennasInAnotherOrder() {
+        val first = sensor("gnss1", "n2k.1", "4", "null")
+        val second = sensor("gnss2", "n2k.2", "2", "null")
+        antennas = """{"correction":"off","sensors":[$first,$second]}"""
+        open("antennas")
+        see("n2k.2")
+        val moves = row("n2k.2").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move up"), moves.map { it.label })
+        compose.runOnUiThread { moves.single().action() }
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[$second,$first]}""", saves.single())
+    }
+
+    @Test fun saysWhyTheAntennasDidNotLoad() {
+        loading = 500
+        open("antennas")
+        see("Couldn’t load the antennas")
+        see("Disk unreadable")
+        loading = 200
+        compose.onNodeWithText("Try again").performClick()
+        see("n2k.1")
+    }
+
+    @Test fun anAnswerThatIsNotAboutAntennasOpensNoForm() {
+        val kept = antennas
+        antennas = """{"error":"upstream unavailable"}"""
+        open("antennas")
+        see("Couldn’t load the antennas")
+        compose.onNodeWithContentDescription("Add to Antennas").assertDoesNotExist()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        antennas = kept
+        compose.onNodeWithText("Try again").performClick()
+        see("n2k.1")
+    }
+
+    @Test fun aChoiceWithADefaultOffersNothingElse() {
+        open("antennas")
+        see("n2k.1")
+        for ((title, other) in listOf("Reported position" to "Both, as separate sources", "Side" to "Starboard")) {
+            if (title == "Side") row("n2k.1").performClick()
+            row(title).performClick()
+            see(other)
+            assertEquals(title, false, isThere("Not set"))
+            compose.onNodeWithText(other).performClick()
+            compose.waitForIdle()
+        }
+    }
+
     @Test fun aSecretAndANumberKeepWhatIsTyped() {
         val schema = """{"properties":{"password":{"type":"string","title":"Password"},"rate":{"type":"number","title":"Rate"}}}"""
         val form = SchemaForm(Json.parseToJsonElement(schema).jsonObject)
@@ -295,8 +433,8 @@ class SettingsFormPageTest {
         hasWebUI = false
         val navigator = openTheBoatsPage()
         see("Standard admin UI")
-        assertEquals(false, isThere("GPS antennas"))
-        row("Boat").assertExists()
+        assertEquals(false, isThere("Background"))
+        for (drawn in listOf("Boat", "GPS antennas")) row(drawn).assertExists()
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

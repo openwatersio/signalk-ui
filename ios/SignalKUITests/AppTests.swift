@@ -204,6 +204,14 @@ final class AppTests: XCTestCase {
     /// Opens the boat's page from Settings, whose first row it is.
     @MainActor private func openBoat() { see(app.collectionViews.buttons.firstMatch).tap() }
 
+    /// Opens the page of a row, which can miss a touch while the list is still settling.
+    @MainActor private func open(_ row: XCUIElement, to page: XCUIElement, _ line: UInt = #line) {
+        see(row, line).tap()
+        // A page that opened covers its row, even where it is slow to show.
+        for _ in 0..<2 where !appears(page, within: 4) && row.exists && row.isHittable { row.tap() }
+        see(page, line)
+    }
+
     @MainActor private func turnOnAlerts() {
         see(app.buttons["Alerts"]).tap()
         see(app.switches.firstMatch).switches.firstMatch.tap()
@@ -304,8 +312,8 @@ final class AppTests: XCTestCase {
             picture("9b More of it", after: 1)
             app.swipeDown()
         }
-        see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
-        see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
+        open(app.buttons[hasWebUI ? "Home background" : "Standard admin UI"].firstMatch, to: app.webViews.firstMatch)
+        see(app.webViews.staticTexts[hasWebUI ? "Background" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
         if hasWebUI {
             XCTAssertFalse(app.webViews.links["Notifications"].exists, "The web UI has its own menu under it")
@@ -318,17 +326,19 @@ final class AppTests: XCTestCase {
             goBack()
             goBack()
             // What isn't saved yet isn't lost by going back.
-            // It is further down than fits, and a list only has the rows near what shows.
-            app.swipeUp()
-            see(app.buttons["Data logs"].firstMatch).tap()
-            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
-            let before = folder.value as? String
-            folder.tap()
-            folder.typeText("3")
+            // It may be further down than fits, and a list only has the rows near what shows.
+            let connections = labeled("Connections")
+            for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+            open(connections, to: app.navigationBars["Connections"])
+            see(app.navigationBars["Connections"].buttons["Add connection"]).tap()
+            let name = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Name'")).firstMatch)
+            let before = name.value as? String
+            name.tap()
+            name.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && name.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
@@ -337,7 +347,7 @@ final class AppTests: XCTestCase {
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
-            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
+            XCTAssertTrue(appears(name, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -349,10 +359,12 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
+            XCTAssertTrue(appears(name, within: 5) && name.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
+            see(app.navigationBars["Connections"])
+            goBack()
             see(app.navigationBars["Aurora"])
             app.swipeDown()
         } else {
@@ -715,6 +727,74 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Leave without saving?"])
         app.buttons["Leave"].tap()
         see(app.switches["Enabled"].firstMatch)
+    }
+
+    /// An antenna is added on a page of its own and saved with the rest, then removed again.
+    @MainActor func testAntennas() async throws {
+        let address = "/signalk/v2/api/vessels/self/sensors/gnss"
+        // Any other answer would have the server lose its antennas, now or when they are put back.
+        func settings() async throws -> (correction: String, sensors: [[String: Any]]) {
+            let answer = try await admin("GET", address) as? [String: Any]
+            return (try XCTUnwrap(answer?["correction"] as? String), try XCTUnwrap(answer?["sensors"] as? [[String: Any]]))
+        }
+        let had = try await settings()
+        nonisolated(unsafe) let kept: [String: Any] = ["correction": had.correction, "sensors": had.sensors]
+        let server = Boat(address: servers[1])
+        addTeardownBlock { try await server.admin("PUT", address, kept) }
+        try await admin("PUT", address, ["correction": "off", "sensors": [Any]()])
+
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        let bar = app.navigationBars["GPS antennas"]
+        open(labeled("GPS antennas"), to: bar)
+        let save = see(bar.buttons["Save"])
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        see(app.buttons["Add to Antennas"])
+        picture("1 No antennas", after: 1)
+        app.buttons["Add to Antennas"].tap()
+        see(app.navigationBars["Antenna 1"])
+        picture("2 A new antenna", after: 1)
+        goBack()
+        see(save).tap()
+        see(labeled("Antenna 1, Choose a source"))
+        picture("3 Without a source", after: 1)
+
+        labeled("Antenna 1").tap()
+        see(app.navigationBars["Antenna 1"])
+        see(labeled("Source")).tap()
+        // The servers play back a log with a GPS in it.
+        let source = app.buttons.matching(NSPredicate(format: "label CONTAINS 'sample-data'")).firstMatch
+        see(source)
+        picture("4 Its sources", after: 1)
+        let chosen = source.label
+        source.tap()
+        see(app.navigationBars[chosen])
+        let bow = see(app.textFields["From the bow (m)"])
+        bow.tap()
+        bow.typeText("0.5")
+        picture("5 Filled in", after: 1)
+        goBack()
+        see(save).tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let saved = try await settings().sensors
+        XCTAssertEqual(saved.map { $0["$source"] as? String }, [chosen])
+        XCTAssertEqual(saved.first?["fromBow"] as? Double, 0.5)
+        picture("6 Saved", after: 1)
+
+        labeled(chosen).tap()
+        see(app.navigationBars[chosen])
+        see(app.buttons["Remove \(chosen)"]).tap()
+        see(bar)
+        XCTAssertTrue(labeled(chosen).waitForNonExistence(timeout: 5 * patience), "It is still there")
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let left = try await settings().sensors
+        XCTAssertTrue(left.isEmpty)
     }
 
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
@@ -1517,7 +1597,7 @@ final class AppTests: XCTestCase {
         signIn()
         go(to: "Settings")
         openBoat()
-        see(app.buttons["GPS antennas"].firstMatch).tap()
+        open(app.buttons["Home background"].firstMatch, to: app.webViews.firstMatch)
         let delay = see(app.webViews.textFields["Delay"])
         delay.tap()
         delay.typeText("3")

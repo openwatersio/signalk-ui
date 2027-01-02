@@ -99,6 +99,24 @@ class ConnectionsTest {
         assertEquals("Connection with ID 'mast' already exists", runCatching { session.saveConnection("gps") { it.saved } }.exceptionOrNull()?.message)
     }
 
+    @Test fun onlySignalKsOwnAnswerIsASave() = runBlocking<Unit> {
+        val session = signedIn()
+        for ((type, page) in listOf("text/html" to "<html>Sign in</html>", "application/json" to "{}", "text/plain" to "")) {
+            answer(LIST, "[$gps]")
+            session.loadConnections()
+            boat.instead["$LIST/gps"] = { MockResponse(200, headersOf("Content-Type", type), page) }
+            val failure = runCatching {
+                session.saveConnection("gps") { now ->
+                    // The list can't be read again afterwards, so anything applied here would show.
+                    answer(LIST, """{"message":"Disk full"}""", 500)
+                    JsonObject(now.saved + json("""{"id":"mast"}"""))
+                }
+            }.exceptionOrNull()
+            assertEquals(page, "Signal K answered with something else.", failure?.message)
+            assertEquals(listOf("gps" to true), session.shown())
+        }
+    }
+
     @Test fun listsThePortsThatKeepTheirNamesFirst() = runBlocking<Unit> {
         answer("/skServer/serialports", """{"byId":["/dev/serial/by-id/gps"],"byPath":["/dev/serial/by-path/1"],"byOpenPlotter":["/dev/ttyOP_gps"],
             "serialports":[{"path":"/dev/ttyUSB0"},{"path":"/dev/ttyOP_gps"}]}""")

@@ -68,6 +68,8 @@ class ConnectionSettingsPageTest {
     private val saves = CopyOnWriteArrayList<String>()
     @Volatile private var list = """[{"id":"plotter","type":"NMEA0183","enabled":false,"logging":false,"options":{"type":"tcp","host":"10.0.0.5","port":10110,"talkerGroups":{"gps":["GP"]}}}]"""
     @Volatile private var refusal: String? = null
+    /** What answers a save in place of Signal K. */
+    @Volatile private var page: String? = null
     private val ports = CountDownLatch(1)
     /** Holds back the answer to a save. */
     @Volatile private var hold: CountDownLatch? = null
@@ -105,6 +107,7 @@ class ConnectionSettingsPageTest {
         val text = headersOf("Content-Type", "text/plain")
         hold?.await(20, TimeUnit.SECONDS)
         refusal?.let { return MockResponse(500, text, it) }
+        page?.let { return MockResponse(200, headersOf("Content-Type", "text/html"), it) }
         saves += "$path $body"
         val saved = Json.parseToJsonElement(body)
         val others = Json.parseToJsonElement(list).array.filter { it["id"].string != saved["originalId"].string }
@@ -284,13 +287,57 @@ class ConnectionSettingsPageTest {
 
     @Test fun settingsThatDoNotGoWithSomeoneElsesAreNotSaved() {
         open()
-        field("Address").performTextReplacement("10.0.0.6")
-        // It needs a port now, which a form for TCP has none of.
-        list = """[{"id":"plotter","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"serial","baudrate":9600}}]"""
+        field("Network port").performTextReplacement("2000")
+        list = list.replace("10.0.0.5", "")
         save()
-        see("Enter a port")
+        see("Enter an address")
         assertEquals(emptyList<String>(), saves.toList())
         assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+    }
+
+    @Test fun whatWasTypedIsNotDroppedWhenSomeoneElseChangedHowItConnects() {
+        open()
+        field("Address").performTextReplacement("10.0.0.6")
+        // It has all it needs, and no address.
+        list = """[{"id":"plotter","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"serial","device":"/dev/ttyUSB0","baudrate":4800}}]"""
+        save()
+        see("Couldn’t save")
+        see("The connection has changed.")
+        compose.onNodeWithText("Close").performClick()
+        field("10.0.0.6").assertExists()
+        assertEquals(emptyList<String>(), saves.toList())
+        assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+    }
+
+    @Test fun aWayOfConnectingChosenHereIsSavedOverSomeoneElses() {
+        open()
+        choose("Connection method", "Serial port or USB")
+        field("Port").performTextReplacement("/dev/ttyUSB0")
+        list = list.replace("\"tcp\"", "\"tcpserver\"")
+        save()
+        isAt(Screen.Connection("plotter"))
+        assertEquals("serial", sent().second["options"]["type"].string)
+    }
+
+    @Test fun aPageInPlaceOfTheAnswerIsNoSave() {
+        open()
+        page = "<html>Sign in</html>"
+        field("Name").performTextReplacement("chart")
+        save()
+        see("Couldn’t save")
+        see("Signal K answered with something else.")
+        assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+        assertEquals(listOf(Screen.Connections, Screen.Connection("plotter"), Screen.ConnectionSettings("plotter")), navigator.behind.takeLast(3))
+    }
+
+    @Test fun aChoiceWithADefaultCannotBeTakenBack() {
+        list = """[{"id":"buddy","type":"SignalK","enabled":true,"logging":false,"options":{"type":"ws","host":"a","port":3000,"selfHandling":"useRemoteSelf"}}]"""
+        open("buddy")
+        scrollTo("Remote boat")
+        row("Remote boat").performClick()
+        compose.waitForIdle()
+        assertTrue("The menu is open", compose.onAllNodes(hasClickAction() and hasText("Another boat")).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(isThere("Not set"))
     }
 
     @Test fun aTokenIsASecretAndClearingItIsSaved() {

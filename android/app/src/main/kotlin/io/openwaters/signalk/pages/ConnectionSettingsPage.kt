@@ -42,6 +42,7 @@ import io.openwaters.signalk.covered
 import io.openwaters.signalk.rowOf
 import io.openwaters.signalk.schemaFormRows
 import io.openwaters.signalk.server.Connection
+import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.hasCanboat
 import io.openwaters.signalk.server.loadConnections
@@ -141,6 +142,8 @@ internal fun ConnectionSettingsForm(
                     // Only what was changed here goes onto what the connection is by then.
                     val theirs = ConnectionForm(now, ports, hasCanboat)
                     val merged = shown.rebased(basis, theirs.start().withoutEmpty())
+                    // Another type or way of connecting than the form shows can lack what was entered, which a save would drop.
+                    if (listOf("type", "kind").any { merged[it] != shown[it] }) throw ServerError(200, "The connection has changed.")
                     // With what someone else saved, they can lack something, or not go together.
                     theirs.form(merged).errors(merged).let { if (it.isNotEmpty()) throw Refused(merged, now, it) }
                     ConnectionForm.body(merged, now)

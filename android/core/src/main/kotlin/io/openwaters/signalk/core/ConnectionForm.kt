@@ -185,7 +185,9 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
             val values = LinkedHashMap(options.filterValues { it.string != "" })
             for (name in NUMBERS) {
                 val digits = options[name].string?.let(DIGITS::find)?.groupValues?.get(1) ?: continue
-                values[name] = if (digits.isEmpty()) JsonNull else Json.parseToJsonElement(plain(digits.toDouble()))
+                if (digits.isEmpty()) values[name] = JsonNull
+                // One too large to be a number stays text, which the form refuses.
+                else digits.toDouble().takeIf { it.isFinite() }?.let { values[name] = Json.parseToJsonElement(plain(it)) }
             }
             values["id"] = JsonPrimitive(connection.id)
             for (name in listOf("enabled", "logging", "type")) values[name] = connection.fields[name] ?: JsonNull

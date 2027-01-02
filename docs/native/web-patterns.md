@@ -50,10 +50,11 @@ These rules look different on each platform and mean the same, so nothing has to
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
 | A row that opens a page can also have a switch | The switch is on the page, and the row says "Disabled". One row does one thing there | The switch ends the row, after a line that sets it apart |
 | A connection's settings are on its page, under how it is doing and its devices | A page of their own, behind "Settings", with Save in its bar. "Enabled" stays on the connection's page and saves at once | The same |
-| The ways of connecting are a dropdown | A list on a page of its own, since there are up to 14 with long names | The same |
+| The ways of connecting are a dropdown | A list on a page of its own, since there are up to 14 with long names | A menu, as on the web |
 | The serial ports that were found are suggested while someone types | Rows under the field, which fill it in when touched | A menu under the field, which opens when the field is touched |
 | A form is on its page, with a bar at the bottom to save it | A sheet with Cancel and Save, which closes once it is saved | A full screen with Close and Save, which closes once it is saved |
 | A list is put in order by a handle in each row, which opens a menu with "Move up" and "Move down" | Each row has the list's drag handle, which VoiceOver moves with its own actions | Each row has a drag handle, and "Move up" and "Move down" for a screen reader |
+| A thing in a form's list, such as a GPS antenna, opens in place, with Remove at the end of what opened | Its row opens a page of its own, with Remove at the end. A swipe on the row removes it too. The form it came from saves it | Its row opens a page of its own, with the button to remove it in the bar. The form it came from saves it |
 | Removing what a page is about is in its "…" menu | A red button at the end of the sheet, which has no such menu | The same menu, in the bar |
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |

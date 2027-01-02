@@ -102,7 +102,8 @@ suspend fun Session.saveConnection(id: String, settings: (now: BoatConnection) -
     changeConnections { http, before ->
         val now = connectionNow(id, http, before)
         val body = settings(now)
-        http.ask("$CONNECTIONS/${part(id)}", body, method = "PUT")
+        // Something on the way can answer for Signal K, such as a marina's sign-in page.
+        if (http.ask("$CONNECTIONS/${part(id)}", body, method = "PUT").string != "Connection updated") throw somethingElse()
         saved = body["id"].string ?: id
         val next = BoatConnection(saved, JsonObject(now.fields + body - "originalId"));
         { list -> list.map { if (it.id == id) next else it } }

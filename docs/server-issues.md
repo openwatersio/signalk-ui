@@ -53,7 +53,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/providers.ts`, `PUT /skServer/providers/:id`. It applies every setting it is sent to the connection, and doesn't check what the sender last read.
 - **What happens:** enabling or disabling a connection means sending all of it. A client that sends an older copy puts back whatever has changed since, such as an address someone corrected on another screen. Nothing tells a client that a connection changed, so a list left open is older than it looks.
 - **Evidence:** reproduced on the 2.38.2 server the browser tests run against: a connection's address was changed, and disabling it from a list read before that put the old address back.
-- **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. A change that lands between that read and the save is still lost.
+- **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. The apps' form for a connection does the same with the settings that were changed in it. A change that lands between that read and the save is still lost.
 - **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
 - **Status:** not reported upstream.
 
@@ -861,9 +861,27 @@ These would help other clients the most:
 
 ## A connection's setting that was saved can't be cleared
 
-- **Where:** `src/interfaces/providers.js`, the handler for `PUT /skServer/providers/:id`. It copies the settings in the request onto the stored ones with `Object.assign`, and clears only `talkerGroups` and `nmea0183eventSentences` when they are absent.
+- **Where:** `src/interfaces/providers.ts`, the handler for `PUT /skServer/providers/:id`. It copies the settings in the request onto the stored ones with `Object.assign`, and clears only `talkerGroups` and `nmea0183eventSentences` when they are absent.
 - **What happens:** a save that leaves out a setting keeps the value the server had. A NavLink 2 connection saved with network port 1457, then saved again with no `port`, answers "Connection updated" and still has `port: 1457`.
 - **Evidence:** reproduced on a running 2.39.0 server.
 - **In this UI:** emptying an optional setting that has no default and saving leaves it as it was, on the web and in both apps, and the form shows the old value again.
 - **What would need to change:** the handler would replace the stored settings with the ones in the request, or take `null` as "no value".
+- **Status:** not reported upstream.
+
+## A GPS antenna can use a position the server made itself
+
+- **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`. The first checks `PUT /signalk/v2/api/vessels/self/sensors/gnss`, and the second decides which positions are corrected.
+- **What happens:** with `correction` set to `both`, the server publishes each corrected position under a source of its own, such as `gnss1.ccrp`. A save that gives an antenna such a source is accepted, because `$source` can be any text. The corrector then skips every antenna whose source ends in `.ccrp`, since it would be correcting its own output. Nothing says that the antenna does nothing.
+- **Evidence:** read in 2.39.0. Its validator, run alone, accepted such an antenna, and the corrector had nothing to correct with only that one set up.
+- **In this UI:** a corrected position is among the sources to choose from, because it reports a position like any other.
+- **What would need to change:** the save would be refused, with a message that names the source.
+- **Status:** not reported upstream.
+
+## Two names for one GPS receiver are taken as two antennas
+
+- **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`.
+- **What happens:** a save with the same source twice is refused, but the sources are compared as text. An NMEA 2000 receiver has two names: one with its address, such as `n2k.115`, until the server knows the device, and one with its CAN name after that. An antenna for each is accepted. The corrector turns both into the CAN name, so the later one in the list replaces the earlier, and the position is corrected with its distances.
+- **Evidence:** read in 2.39.0. Its validator and corrector, run alone with both names for one receiver, accepted both orders and used the distances of whichever came last.
+- **In this UI:** both names can be among the sources to choose from, when one is already set up and the receiver now reports under the other.
+- **What would need to change:** the save would compare the sources by the name the corrector uses, and refuse two for one receiver.
 - **Status:** not reported upstream.

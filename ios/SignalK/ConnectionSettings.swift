@@ -28,7 +28,7 @@ struct ConnectionSettings: View {
         guard let started, connection?.isEditable == true || isSaving else { return false }
         return !ConnectionForm.withoutEmpty(values).isSame(as: ConnectionForm.withoutEmpty(started.values))
     }
-    private var firstWrong: SchemaForm.Field? { rows.groups(for: values).flatMap(\.fields).first { errors[$0.id] != nil } }
+    private var firstWrong: (row: String, title: String, error: String)? { rows.firstWrong(in: values, errors: errors) }
 
     var body: some View {
         LoadedConnections { _ in
@@ -51,15 +51,15 @@ struct ConnectionSettings: View {
     private var settings: some View {
         ScrollViewReader { scroll in
             List {
-                SchemaFormRows(form: rows, values: entered, errors: errors, pushed: [".kind"])
+                SchemaFormRows(form: rows, values: entered, errors: $errors, pushed: [".kind"])
                 if ConnectionForm.sendsToken(values) {
-                    SchemaFormRows(form: ConnectionForm.tokenForm, values: entered, errors: [:])
+                    SchemaFormRows(form: ConnectionForm.tokenForm, values: entered, errors: .constant([:]))
                 }
             }
             .disabled(isSaving)
             .onChange(of: checks) {
                 // The first thing that is wrong may be off the screen.
-                if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.id, anchor: .center) } }
+                if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.row, anchor: .center) } }
             }
         }
     }
@@ -90,7 +90,7 @@ struct ConnectionSettings: View {
         errors = rows.errors(in: values)
         if let firstWrong {
             checks += 1
-            AccessibilityNotification.Announcement("\(firstWrong.title): \(errors[firstWrong.id] ?? "")").post()
+            AccessibilityNotification.Announcement("\(firstWrong.title): \(firstWrong.error)").post()
             return
         }
         isSaving = true
