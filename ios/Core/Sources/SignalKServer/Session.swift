@@ -172,7 +172,7 @@ public final class Session: Identifiable {
     @ObservationIgnored private var isStoreCurrent = false
     @ObservationIgnored private var isReadingStore = false
     @ObservationIgnored private var listsProblem: ServerError?
-    @ObservationIgnored private var storeProblem: ServerError?
+    @ObservationIgnored var storeProblem: ServerError?
     @ObservationIgnored private var waitingForReturn: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
@@ -1127,6 +1127,12 @@ public final class Session: Identifiable {
     }
 
     static let noAnswer = ServerError(status: nil, message: "It didn’t answer.")
+
+    /// Reads the store again after asking it for a change, which it says nothing about by itself when the event is missed.
+    func reloadStore(_ link: Connection) async {
+        isStoreCurrent = false
+        await readStore(link)
+    }
 
     private func readStore(_ link: Connection) async {
         storeReads += 1

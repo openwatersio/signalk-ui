@@ -24,6 +24,50 @@ private func only(plugins: [JSON] = [], webapps: [JSON] = [], store: JSON? = nil
 
 /// The web's cases for the same rules are in src/plugins/model.test.ts.
 struct PluginTests {
+    // The web's cases are in src/plugins/catalog.test.ts.
+    @Test func ranksByRecommendationsAsWellAsDownloads() {
+        func metrics(_ downloads: Int) -> String { #"{"indicators": {"rawMetrics": {"downloadsPerWeek": \#(downloads), "stars": 0}}}"# }
+        let available =
+            [
+                entry("mine", metrics(9000)), entry("downloaded", metrics(100)), entry("recommended", metrics(90)),
+                with(entry("abandoned", metrics(100)).object!, #"{"deprecated": true}"#)
+            ] + ["x", "y", "z"].map { entry($0, #"{"recommends": ["recommended"]}"#) }
+        let plugins = Plugin.all(plugins: .array([plugin("mine")]), webapps: .array([]), store: store(available: available))
+        let popular = Plugin.offered(plugins, rank: Plugin.rank(plugins)).popular.map(\.id)
+        #expect(Array(popular.prefix(2)) == ["recommended", "downloaded"])
+        #expect(!popular.contains("abandoned"))
+        #expect(!popular.contains("mine"))
+    }
+
+    @Test func listsACategoryWithTheStarterSetFirst() {
+        let starters = StarterSet("## Charts\n| Plugin | Name | Short line |\n| --- | --- | --- |\n| [ours](https://example.com) | Ours | Draws |\n")
+        func charts(_ downloads: Int) -> String {
+            #"{"categories": ["Chart Plotters"], "indicators": {"rawMetrics": {"downloadsPerWeek": \#(downloads)}}}"#
+        }
+        let available = [entry("small", charts(10)), entry("ours"), entry("big", charts(1000)), entry("elsewhere")]
+        let plugins = Plugin.all(plugins: .array([]), webapps: .array([]), store: store(available: available), starters: starters)
+        #expect(Plugin.inCategory(0, of: plugins, rank: Plugin.rank(plugins)).map(\.id) == ["ours", "big", "small"])
+    }
+
+    @Test func saysWhatIsInstalledAlongWithAPlugin() {
+        let available = [entry("a", #"{"requires": ["b", "c", "unknown"]}"#), entry("b", #"{"displayName": "Bee"}"#), entry("c")]
+        let plugins = Plugin.all(plugins: .array([plugin("c")]), webapps: .array([]), store: store(available: available))
+        let names = plugins.first { $0.id == "a" }!.comesAlong(among: plugins)
+        #expect(names == ["Bee", "unknown"])
+        #expect(Plugin.alongWith(names) == "It needs Bee and unknown, which are installed with it.")
+        #expect(Plugin.alongWith(["Bee"]) == "It needs Bee, which is installed with it.")
+        #expect(Plugin.alongWith(["a", "b", "c"]) == "It needs a, b, and c, which are installed with it.")
+    }
+
+    @Test func saysWhatHappensToOneInTheStore() {
+        let one = only(store: store(available: [entry("a")], installing: [entry("a", #"{"isInstalling": true}"#)]))
+        #expect(one.storeMark == "Installing")
+        #expect(one.changeInProgress == "Installing…")
+        #expect(only(store: store(available: [entry("a")], installing: [entry("a", #"{"isWaiting": true}"#)])).changeInProgress == "Waiting…")
+        #expect(only(plugins: [plugin("a")]).storeMark == "Installed")
+        #expect(only(store: store(available: [entry("a")])).storeMark == nil)
+    }
+
     @Test func worksFromTheInstalledPluginsAlone() {
         let one = only(plugins: [plugin("signalk-tides")])
         #expect(one.id == "signalk-tides")

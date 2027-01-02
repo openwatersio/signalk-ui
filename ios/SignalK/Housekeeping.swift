@@ -110,7 +110,7 @@ extension Housekeeping.Notice {
 }
 
 /// One restart finishes any number of changes. It says how that goes, until Signal K is back.
-private struct RestartRow: View {
+struct RestartRow: View {
     @Environment(Session.self) private var session
     let names: String
     @State private var isAsking = false

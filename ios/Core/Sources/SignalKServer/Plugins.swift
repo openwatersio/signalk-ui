@@ -63,10 +63,32 @@ extension Session {
         return options["enablePluginLogging"] != .bool(false)
     }
 
+    /// A package's name in an address. A scope keeps its slash.
+    private static func path(of package: String) -> String {
+        package.split(separator: "/", omittingEmptySubsequences: false).map { String($0).asWebPathPart }.joined(separator: "/")
+    }
+
+    /// The store can't say what there is to install: the server has no internet, or didn't answer.
+    public var isStoreOffline: Bool { plugins.isOffline || (plugins.isStorePending && housekeepingError != nil && storeProblem != nil) }
+
+    /// Asks the server to install a version of a package, with the plugins it requires. It answers before npm starts,
+    /// and says how that goes in what it lists as changing.
+    public func install(_ package: String, version: String) async throws {
+        let link = try reachable()
+        _ = try await link.json("/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]))
+        await reloadStore(link)
+    }
+
+    /// What npm said while a package was last installed or removed, and the code it ended with.
+    public func installLog(_ package: String) async throws -> (log: String, code: Int?) {
+        let answer = try await reachable().json("/skServer/appstore/installLog/\(Self.path(of: package))")
+        guard let log = answer["log"]?.string else { throw Self.noAnswer }
+        return (log, answer["code"]?.number.map { Int($0) })
+    }
+
     /// What the plugin store knows about one plugin, by its package name.
     public func pluginDetail(_ package: String) async throws -> PluginDetail {
-        // A scope keeps its slash in the address.
-        let path = package.split(separator: "/", omittingEmptySubsequences: false).map { String($0).asWebPathPart }.joined(separator: "/")
+        let path = Self.path(of: package)
         let answer = try await reachable().json("/skServer/appstore/plugin/\(path)")
         guard answer.object != nil else { throw Self.noAnswer }
         return PluginDetail(answer)

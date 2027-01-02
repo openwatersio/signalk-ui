@@ -671,6 +671,47 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.
+    /// The server is answered for, so that nothing is installed: what a stranger published doesn't run on this computer.
+    @Test func asksForAnInstallAndSaysHowItGoes() async throws {
+        let (package, ask) = ("signalk-anchoralarm-plugin", "/skServer/appstore/install-with-deps")
+        let way = try await Way(to: Live.addresses[1])
+        way.answer(ask, with: #"{"error": "No such plugin: \#(package)"}"#, status: 404)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        defer {
+            keeping.cancel()
+            session.stop()
+        }
+        await until("hears what the store has", within: 60) { !session.plugins.isStorePending }
+        let offered = try #require(session.plugins.all.first { $0.id == package })
+        #expect(offered.installed == nil && offered.change == nil)
+        #expect(!session.isStoreOffline)
+
+        // What the server says when it refuses is what someone reads.
+        let refusal = await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
+        #expect(refusal?.message == "No such plugin: \(package)")
+
+        way.answer(ask, with: "{}")
+        way.answer("/skServer/appstore/available/", with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isInstalling": true}]}"#)
+        try await session.install(package, version: offered.version)
+        #expect(way.asked.filter { $0 == "POST \(ask)" }.count == 2)
+        // It is read again at once, without waiting for an event.
+        #expect(session.plugins.all.first { $0.id == package }?.change == Plugin.Change(step: .working, kind: .install))
+        #expect(session.housekeeping.isChanging)
+
+        way.answer("/skServer/appstore/available/", with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "installFailed": true}]}"#)
+        await until("hears that it failed", within: 20) { session.plugins.all.first { $0.id == package }?.change?.step == .failed }
+        way.answer("/skServer/appstore/installLog/\(package)", with: #"{"log": "npm error code E404", "code": 1}"#)
+        let said = try await session.installLog(package)
+        #expect(said.log == "npm error code E404" && said.code == 1)
+        way.answer("/skServer/appstore/installLog/\(package)", with: #"{"log": "added 1 package"}"#)
+        #expect(try await session.installLog(package).code == nil)
+    }
+
     @Test func readsTheLogAndChangesWhatAPluginRecords() async throws {
         let (plugin, list) = ("set-system-time", "/skServer/plugins")
         let admin = try await admin()

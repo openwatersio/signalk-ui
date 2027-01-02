@@ -445,6 +445,11 @@ public struct Plugins: Sendable {
     /// Those being installed, updated or removed, or that were since Signal K started.
     public private(set) var changed: [Plugin] = []
 
+    /// How popular each is, by package name, and the store's two short lists. Only a change of packages changes them.
+    public private(set) var rank: [String: Double] = [:]
+    public private(set) var popular: [Plugin] = []
+    public private(set) var recent: [Plugin] = []
+
     /// The plugins that can answer questions about the past, by their own IDs, and the one answering now.
     public private(set) var history: (ids: [String], inUse: String?) = ([], nil)
 
@@ -452,6 +457,9 @@ public struct Plugins: Sendable {
 
     /// The store can't say what there is to install, as without the internet.
     public var isOffline: Bool { store?["storeAvailable"]?.bool == false }
+
+    /// The server hasn't said yet what its store has.
+    public var isStorePending: Bool { store == nil }
 
     /// The server hasn't said yet which plugins and web apps it has.
     public var isPending: Bool { plugins == nil || webapps == nil }
@@ -499,6 +507,8 @@ public struct Plugins: Sendable {
 
     private mutating func list() {
         listed = Plugin.all(plugins: plugins, webapps: webapps, store: store)
+        rank = Plugin.rank(listed)
+        (popular, recent) = Plugin.offered(listed, rank: rank)
         say()
     }
 

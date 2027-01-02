@@ -4,8 +4,12 @@ import SwiftUI
 
 /// Where a row of Plugins leads.
 enum PluginStep: Hashable {
-    /// One installed plugin, by its package name.
+    /// One plugin, by its package name: its settings once it is installed, and before that what it offers.
     case plugin(String)
+    /// The store: its first page with what someone looks for, all of it, and one of the starter set's categories.
+    case store(String)
+    case allPlugins
+    case category(Int)
     /// What the store says about a plugin, what checks found about it, and what the server logs about it.
     case about(String)
     case checks(String)
@@ -46,15 +50,16 @@ struct PluginsView: View {
                 .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search installed plugins")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { FilterMenu(filter: $filter) }
-                    if let add = session.pluginsPage("/plugins/add") {
-                        ToolbarItem(placement: .primaryAction) {
-                            NavigationLink(value: add) { Label("Install", systemImage: "plus") }.accessibilityLabel("Install a plugin")
-                        }
+                    ToolbarItem(placement: .primaryAction) {
+                        NavigationLink(value: PluginStep.store("")) { Label("Install", systemImage: "plus") }.accessibilityLabel("Install a plugin")
                     }
                 }
                 .navigationDestination(for: PluginStep.self) { step in
                     switch step {
                     case .plugin(let id): PluginPage(id: id)
+                    case .store(let query): PluginStorePage(query: query)
+                    case .allPlugins: AllPluginsPage()
+                    case .category(let index): PluginCategoryPage(index: index)
                     case .about(let id): PluginAboutPage(id: id)
                     case .checks(let id): PluginChecksPage(id: id)
                     case .log(let id): PluginLogPage(id: id)
@@ -112,10 +117,7 @@ struct PluginsView: View {
                 MessageLabel(
                     asked.isEmpty ? "No plugins yet" : "Nothing installed matches “\(asked)”", systemImage: asked.isEmpty ? "puzzlepiece.extension" : "magnifyingglass")
             } actions: {
-                let asking = asked.isEmpty ? "" : "?q=\(asked.asWebPathPart)"
-                if let add = session.pluginsPage("/plugins/add\(asking)") {
-                    NavigationLink(asked.isEmpty ? "Install a plugin" : "Search all plugins", value: add)
-                }
+                NavigationLink(asked.isEmpty ? "Install a plugin" : "Search all plugins", value: PluginStep.store(asked))
             }
         }
     }
@@ -153,20 +155,14 @@ private struct FilterMenu: View {
     }
 }
 
-/// One plugin among the installed ones: what it does, or what is wrong with it, and whether it is off or changing.
-private struct PluginRow: View {
-    @Environment(Session.self) private var session
+/// One plugin in a list. Among the installed ones it says what it does or what is wrong with it, and whether it is off
+/// or changing. In the store it says what it does, and whether the boat has it.
+struct PluginRow: View {
     @Environment(\.dynamicTypeSize) private var size
     let plugin: Plugin
+    var inStore = false
 
-    var body: some View {
-        // One that isn't installed yet has nothing to set up, and what it offers is on a page the app doesn't have.
-        if let step = plugin.installed == nil ? session.pluginsPage(plugin.address()) : .plugin(plugin.id) {
-            NavigationLink(value: step) { label }
-        } else {
-            label
-        }
-    }
+    var body: some View { NavigationLink(value: PluginStep.plugin(plugin.id)) { label } }
 
     private var label: some View {
         HStack(spacing: 12) {
@@ -176,7 +172,7 @@ private struct PluginRow: View {
             layout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(plugin.name)
-                    let line = plugin.installed == nil ? (plugin.line, false) : plugin.statusLine
+                    let line = inStore || plugin.installed == nil ? (plugin.line, false) : plugin.statusLine
                     if !line.0.isEmpty {
                         Text(line.0).font(.subheadline).foregroundStyle(line.1 ? AnyShapeStyle(.wrong) : AnyShapeStyle(.secondary))
                             .lineLimit(size.isAccessibilitySize ? nil : 2)
@@ -186,7 +182,7 @@ private struct PluginRow: View {
                 HStack(spacing: 6) {
                     if plugin.hasProblem { ProblemMark(plugin: plugin) }
                     if let change = plugin.change, change.isBusy { ProgressView() }
-                    if let mark = plugin.mark {
+                    if let mark = inStore ? plugin.storeMark : plugin.mark {
                         Text(mark).foregroundStyle(plugin.change?.step == .failed ? AnyShapeStyle(.wrong) : AnyShapeStyle(.secondary))
                     }
                 }
@@ -228,9 +224,13 @@ private struct PluginPage: View {
 
     var body: some View {
         Group {
-            if let plugin = session.plugins.all.first(where: { $0.id == id }), let installed = plugin.installed {
+            let plugin = session.plugins.all.first { $0.id == id }
+            if let plugin, let installed = plugin.installed {
                 details(plugin, installed)
-            } else if session.plugins.isPending {
+            } else if plugin != nil {
+                // Before it's installed this is what it offers.
+                PluginAboutPage(id: id)
+            } else if session.plugins.isPending || (session.plugins.isStorePending && !session.isStoreOffline) {
                 ProgressView()
             } else {
                 ContentUnavailableView {
@@ -348,9 +348,7 @@ private struct PluginPage: View {
                     NavigationLink("Open", value: PluginStep.web(app))
                 }
             }
-            if let change = plugin.change, !change.isBusy {
-                Section { Text(change.notice).foregroundStyle(change.step == .failed ? AnyShapeStyle(.wrong) : AnyShapeStyle(.primary)) }
-            }
+            ChangeNotice(plugin: plugin)
             if installed.cantRun {
                 Section {
                     Text("This plugin can’t run, because WebAssembly is disabled on this server.")
@@ -470,7 +468,7 @@ private struct StatusRow: View {
 
 extension Plugin.Change {
     /// What the plugin's page says once it is over.
-    fileprivate var notice: String {
+    var notice: String {
         switch (kind, step == .failed) {
         case (.install, true): "Install failed."
         case (.update, true): "Update failed."
@@ -530,7 +528,7 @@ struct PluginIcon: View {
     }
 
     /// The system's symbol for each category, in the order of the starter set's headings. It has no anchor.
-    private static func categoryIcon(_ category: Int?) -> MenuPlace.Icon {
+    static func categoryIcon(_ category: Int?) -> MenuPlace.Icon {
         let icons: [MenuPlace.Icon] = [
             .system("map"), .drawn("DashboardAnchor"), .system("dot.radiowaves.left.and.right"), .system("cloud.sun"), .system("gauge.with.needle"),
             .system("sailboat"), .system("battery.100percent.bolt"), .system("book.pages"), .system("bell.and.waves.left.and.right"),
