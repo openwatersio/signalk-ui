@@ -94,6 +94,7 @@ The goal is one place for everything on the boat that needs the crew's attention
 | --- | --- |
 | Security enabled, public viewing allowed | Home, without signing in. The boat's page in Settings has "Sign in" |
 | Security enabled, no public viewing | The sign-in page first |
+| Security enabled, no users yet | [Create an admin account](features/signing-in.md#the-first-admin) in place of the sign-in page |
 | Security disabled | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security, where an earlier admin can enable it again |
 
 A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.

@@ -62,6 +62,75 @@ describe('conditionsFor', () => {
     ]
     expect(conditionsFor({ forecast }, NOW).sky).toBe('clear')
   })
+  it('takes the step that applies now for the sky', () => {
+    const forecast = [
+      { date: at(-3), description: 'Clouds overcast clouds' },
+      { date: at(-1), description: 'Clouds scattered clouds' },
+      { date: at(1), description: 'Clear' }
+    ]
+    expect(conditionsFor({ forecast }, NOW).sky).toBe('cloud')
+  })
+  it('takes the next step when it starts within a step from now', () => {
+    const steps = (first: number) => [
+      { date: at(first), description: 'Clear' },
+      { date: at(first + 3), description: 'Clouds' }
+    ]
+    expect(conditionsFor({ forecast: steps(2) }, NOW).sky).toBe('clear')
+    expect(conditionsFor({ forecast: steps(4) }, NOW).sky).toBeUndefined()
+    // One step alone counts for an hour.
+    expect(conditionsFor({ forecast: [{ date: at(0.5), description: 'Clear' }] }, NOW).sky).toBe('clear')
+    expect(conditionsFor({ forecast: [{ date: at(2), description: 'Clear' }] }, NOW).sky).toBeUndefined()
+  })
+  it('knows no sky from a forecast that ended', () => {
+    const hourly = [-9, -8, -7].map((hour) => ({ date: at(hour), description: 'Thunderstorm' }))
+    expect(conditionsFor({ forecast: hourly }, NOW).sky).toBeUndefined()
+    expect(conditionsFor({ forecast: [{ date: at(-2), description: 'Clear' }] }, NOW).sky).toBeUndefined()
+    expect(conditionsFor({ forecast: [{ date: at(-2), description: 'Rain' }] }, NOW).sky).toBeUndefined()
+  })
+  it('keeps the last step for as long as the steps are apart', () => {
+    const forecast = [
+      { date: at(-5), description: 'Clear' },
+      { date: at(-2), description: 'Rain' }
+    ]
+    expect(conditionsFor({ forecast }, NOW).sky).toBe('rain')
+    expect(conditionsFor({ forecast }, NOW + 2 * 3_600_000).sky).toBeUndefined()
+  })
+  it('takes what the boat publishes for now before the forecast’s step', () => {
+    const forecast = [
+      { date: at(-0.5), description: 'Clear' },
+      { date: at(0.5), description: 'Clear' }
+    ]
+    expect(conditionsFor({ outlook: { description: 'Clouds overcast clouds' }, forecast }, NOW).sky).toBe('overcast')
+    expect(conditionsFor({ outlook: { description: 'Rain' } }, NOW).sky).toBe('rain')
+    // One that says nothing leaves it to the forecast.
+    expect(conditionsFor({ outlook: { description: ' ' }, forecast }, NOW).sky).toBe('clear')
+  })
+  it('keeps a storm in force under a fair sky that the boat publishes', () => {
+    const forecast = [
+      { date: at(-0.5), description: 'Thunderstorm' },
+      { date: at(0.5), description: 'Clear' }
+    ]
+    expect(conditionsFor({ outlook: { description: 'Clear' }, forecast }, NOW).sky).toBe('storm')
+  })
+  it('knows no sky from an old forecast, whatever the boat publishes of other things', () => {
+    const hourly = [-9, -8, -7].map((hour) => ({ date: at(hour), description: 'Thunderstorm' }))
+    expect(conditionsFor({ outlook: { wind: { speedTrue: 3 } }, forecast: hourly }, NOW).sky).toBeUndefined()
+    expect(conditionsFor({ outlook: { description: 'Clear' }, forecast: hourly }, NOW).sky).toBe('clear')
+  })
+  it('takes no foul weather beyond half a day from steps that are far apart', () => {
+    const forecast = [
+      { date: at(0), wind: { speedTrue: 3 } },
+      { date: at(24), description: 'Rain' },
+      { date: at(48), description: 'Clear' }
+    ]
+    expect(conditionsFor({ forecast }, NOW).sky).toBeUndefined()
+  })
+  it('goes by the narrowest gap when the steps change spacing', () => {
+    const ahead = [2, 3, 4, 28].map((hour) => ({ date: at(hour), description: 'Clear' }))
+    expect(conditionsFor({ forecast: ahead }, NOW).sky).toBeUndefined()
+    const past = [-27, -26, -3].map((hour) => ({ date: at(hour), description: 'Rain' }))
+    expect(conditionsFor({ forecast: past }, NOW).sky).toBeUndefined()
+  })
   it('takes a warning in force or close as a storm', () => {
     expect(conditionsFor({ warnings: [{ startTime: at(-1), endTime: at(2) }] }, NOW).sky).toBe('storm')
     expect(conditionsFor({ warnings: [{ startTime: at(8), endTime: at(20) }] }, NOW).sky).toBe('storm')

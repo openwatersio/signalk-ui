@@ -93,6 +93,7 @@ test('adds a graph with a second line that goes back a day, with time running up
   await settings(page).getByRole('button', { name: 'Back' }).click()
   await choose('Add value', 'speed through water', THROUGH_WATER)
   await settings(page).getByRole('combobox').first().click()
+  await expect(page.getByRole('option')).toHaveText(['5 min', '15 min', '1 h', '8 h', '24 h', '7 d'])
   await page.getByRole('option', { name: '24 h' }).click()
   // The settings' pictures are drawn small, and a graph still fills the room it has in each.
   const unfilled = () =>
