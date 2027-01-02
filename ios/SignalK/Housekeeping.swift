@@ -103,9 +103,13 @@ extension Housekeeping.Notice {
         }
     }
 
-    /// Named as the web's menu names the place it is in.
-    fileprivate func webPage(hasWebUI: Bool) -> WebApp {
-        .page(page, named: page.hasPrefix("/plugins") ? "Plugins" : "Settings", hasWebUI: hasWebUI)
+    fileprivate func webPage(hasWebUI: Bool) -> WebApp { .page(page, hasWebUI: hasWebUI) }
+}
+
+extension WebApp {
+    /// One of the web UI's pages, named as the web's menu names the place it is in.
+    static func page(_ address: String, hasWebUI: Bool) -> WebApp {
+        .page(address, named: address.hasPrefix("/plugins") ? "Plugins" : "Settings", hasWebUI: hasWebUI)
     }
 }
 

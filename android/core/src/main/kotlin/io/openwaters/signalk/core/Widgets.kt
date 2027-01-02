@@ -68,6 +68,8 @@ internal class Choice(
     val path: String, val source: String? = null, val unit: String? = null, val hasSides: Boolean? = null, val ignoresZones: Boolean = false,
     /** The range someone set for its bar or dial, and where an angle's zero is on it. */
     val range: ClosedFloatingPointRange<Double>? = null, val isZeroAtBottom: Boolean? = null,
+    /** For a further line of a graph, the value whose axis it is on, and so whose unit it is shown in. */
+    val axis: Item? = null,
 ) {
     fun readingOf(item: Item) = if (source.isNullOrEmpty()) item.reading else item.values[source]
 
@@ -86,7 +88,7 @@ internal class Zone(val level: UrgentLevel, val message: String?)
 
 internal fun BoatData.read(choice: Choice, decimals: Int?, definitions: JsonElement?): Pair<ValuePart, String?> {
     val item = items[choice.path] ?: return ValuePart(text = NOTHING) to null
-    val units = displayUnitsOf(item, choice.unit, definitions)
+    val units = displayUnitsOf(choice.axis ?: item, choice.unit, definitions)
     val value = choice.readingOf(item)?.value.number
         ?: return ValuePart(text = NOTHING) to units?.symbol?.takeUnless { it.isEmpty() || Units.isSign(it) }
     if (item.meta?.units == "rad" && (choice.hasSides ?: Angles.hasSides(item.meta, item.path))) return Angles.part(value, units, decimals) to null

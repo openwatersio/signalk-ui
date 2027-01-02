@@ -20,6 +20,8 @@ import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.BoatSettings
+import io.openwaters.signalk.core.Plugin
+import io.openwaters.signalk.core.pluginPage
 import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.group
 import io.openwaters.signalk.server.Connection
@@ -62,6 +64,7 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val home by session.home.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
+    val packages by session.plugins.collectAsStateWithLifecycle()
     val units by session.units.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // The boat asked about stays the same if another opens meanwhile.
@@ -83,7 +86,7 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             single { Row("Preferred units", onClick = { onOpen(Screen.Units) }.takeIf { units.choice?.canChange == true }, icon = R.drawable.ic_units, line = { Text(current) }) }
         }
         if (state.access?.isAdmin == true) when (home.hasWebUI) {
-            true -> settings(session, state, home.serverVersion, house, onOpen)
+            true -> settings(session, state, home.serverVersion, packages.plugins.installed, house, onOpen)
             false -> {
                 // The pages the app draws itself need nothing installed on the boat.
                 val drawn = BoatSettings.groups(isSecure = state.access?.isOpen != true, home.serverVersion).flatMap { it.pages }
@@ -111,9 +114,9 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     }
 }
 
-private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, house: HousekeepingState, onOpen: (Screen) -> Unit) {
+private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, installed: List<Plugin>, house: HousekeepingState, onOpen: (Screen) -> Unit) {
     val isSecure = state.access?.isOpen != true
-    for (settings in BoatSettings.groups(isSecure, version)) {
+    for (settings in BoatSettings.groups(isSecure, version, installed)) {
         val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
         val rows = first + settings.pages
         group(rows, settings.title) { page, index ->
@@ -124,7 +127,7 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
                     "/settings/priority" -> Screen.SourcePriority
                     "/settings/units" -> Screen.UnitPresets
                     BoatConnection.LIST_PAGE -> Screen.Connections
-                    else -> settingsScreen(page.address)
+                    else -> installed.find { pluginPage(it.id) == page.address }?.let(::screenOf) ?: settingsScreen(page.address)
                 })
             }
             when (page) {

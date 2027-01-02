@@ -22,7 +22,8 @@
     {
       "id": "current",
       "show": "number",
-      "path": "current"
+      "path": "current",
+      "label": "Current"
     },
     {
       "id": "voltage",

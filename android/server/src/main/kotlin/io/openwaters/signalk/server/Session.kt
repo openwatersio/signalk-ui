@@ -249,6 +249,8 @@ class Session(
     private val _unitDefinitions = MutableStateFlow<JsonElement?>(null)
     /** The server's units, with a formula for each. Read along with the data. */
     val unitDefinitions: StateFlow<JsonElement?> = _unitDefinitions.asStateFlow()
+    /** The past of the values that graphs show. */
+    val history = History { path -> reachable().ask(path, limitMs = HISTORY_LIMIT_MS) }
     private val _units = MutableStateFlow(UnitsState())
     val units: StateFlow<UnitsState> = _units.asStateFlow()
     private val _home = MutableStateFlow(HomeState())
@@ -457,6 +459,7 @@ class Session(
                     if (wantsUnitSamples) readUnitSamples(http)
                 }
                 if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else {
+                    history.forgetProviders()
                     _housekeeping.value = HousekeepingState()
                     connectionsNow.value = ConnectionsState()
                     pluginsNow.value = PluginsState()
@@ -1132,6 +1135,7 @@ class Session(
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    if (message["type"].string == "HISTORYPROVIDERS") history.hear(message["data"])
                     keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
@@ -1413,6 +1417,7 @@ class Session(
         feed = Feed()
         heard = BoatNotifications()
         _data.value = DataState()
+        history.forget()
         _unitDefinitions.value = null
         unitReads++
         sampleReads++
@@ -1562,6 +1567,8 @@ class Session(
         /** The server drops a request after an hour, and doesn't say so. */
         private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private val NO_STORE = JsonObject(mapOf("installing" to JsonArray(emptyList()), "storeAvailable" to JsonPrimitive(false)))
+        /** How long a week of history may take on a small computer. */
+        private const val HISTORY_LIMIT_MS = 120_000L
         internal const val UNREACHABLE = "Can’t reach Signal K."
         internal const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */

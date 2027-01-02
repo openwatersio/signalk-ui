@@ -61,10 +61,12 @@ fun HomeGrid(sizes: List<CellSize>, columns: Int, rowHeight: Dp, spacing: Dp, mo
  * A widget on Home: its name with a mark when something in it is in an alarm zone, and its values. A touch opens the first of them.
  *
  * @param onSwitch writes on or off to a path, and comes back when that is done. Missing for someone who may only look.
+ * @param past where a graph finds what its lines were. Without one it has only what they are now.
  */
 @Composable
 fun WidgetTile(
     drawing: WidgetDrawing, size: CellSize, onValue: (String) -> Unit, modifier: Modifier = Modifier, onSwitch: (suspend (String, Boolean) -> Unit)? = null,
+    past: Past? = null,
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -83,7 +85,7 @@ fun WidgetTile(
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                     val note = drawing.note
-                    if (note == null) WidgetBody(drawing, size, onSwitch)
+                    if (note == null) WidgetBody(drawing, size, onSwitch, past)
                     else Text(note, style = WidgetFont.words, color = quiet, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                 }
             }

@@ -25,6 +25,13 @@ import Testing
         #expect(housekeeping.serverLine == line)
     }
 
+    @Test func listsThePluginsByNameWithoutTheWebApps() throws {
+        var housekeeping = Housekeeping()
+        housekeeping.hear(plugins: try JSON.parse(Data(#"[{"id":"b","packageName":"@x/b","name":"Zebra","version":"1.0.0"},{"id":"a","packageName":"a","name":"Apple","version":"1.0.0"}]"#.utf8)))
+        housekeeping.hear(webapps: try JSON.parse(Data(#"[{"name":"an-app","version":"1.0.0"}]"#.utf8)))
+        #expect(housekeeping.plugins == [.init(id: "a", name: "Apple"), .init(id: "@x/b", name: "Zebra")])
+    }
+
     @Test func opensOnePageOfTheWebUI() {
         #expect(WebApp.page("/settings/history", named: "Settings", hasWebUI: true).open == "/ui/#/settings/history")
         #expect(WebApp.page("/settings/history", named: "Settings", hasWebUI: false).open == "/admin/")
