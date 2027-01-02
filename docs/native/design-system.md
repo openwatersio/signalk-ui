@@ -408,8 +408,8 @@ The app icon comes from Signal K's logo, in layers so that both platforms can ti
 ## Motion and touch
 
 - **Use the system's transitions.** The web's fades and slides are not copied.
-- **Live values change without animation.** Movement should mean something happened.
-- **Reduced motion** stops the wiggle and the photo's fade, as on the web.
+- **Drawings glide to a new value, and numbers don't.** The fill of a bar, a dial and the line of a graph move there in 200 milliseconds and then rest until the next reading. An angle turns the short way. A number and an alarm's color change at once, so neither is ever one the boat didn't report.
+- **Reduced motion** stops the wiggle, the photo's fade and the glide to a new value, as on the web.
 - **Haptics** confirm picking an app up, a switch, and a finished save. Never a live value.
 
 ## Words

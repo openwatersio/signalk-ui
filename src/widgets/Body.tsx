@@ -249,7 +249,7 @@ function Figures({ part, drawing }: { part: Part; drawing: Drawing }) {
   const figures = main ? [placed.lead, ...placed.rest] : placed.rest
   return (
     <span ref={ref} style={room(part)} className="relative block min-h-0 min-w-0 self-stretch">
-      {main && placed.dial && <Dial slot={main.slot} at={placed.dial} />}
+      {main && placed.dial && <Dial key={dialKey(main.slot)} slot={main.slot} at={placed.dial} />}
       {main && placed.bar && <Bar slot={main.slot} at={placed.bar} />}
       {graph && placed.graph && (
         <span style={within(placed.graph)} className="absolute flex">
@@ -390,44 +390,70 @@ function Bar({ slot, at }: { slot: SlotData; at: Box & { isUpright: boolean } })
   )
 }
 
+/** What a dial is of. Another value or scale is drawn where it is, and not glided to. */
+const dialKey = ({ path, source, scale }: SlotData) => [path, source, scale?.lower, scale?.upper].join()
+
+/** Degrees to turn to, the short way from the last, so an angle that passes north doesn't go all the way back. */
+function useTurned(degrees: number, isWhole: boolean) {
+  const [last, setLast] = useState(degrees)
+  const by = degrees - last
+  const next = last + (isWhole ? by - 360 * Math.round(by / 360) : by)
+  if (Math.abs(next - last) < 1e-6) return last
+  setLast(next)
+  return next
+}
+
 function Dial({ slot, at }: { slot: SlotData; at: NonNullable<ReturnType<typeof compose>['dial']> }) {
   const share = shareOf(slot)
   const isAngle = !!slot.zero
   const dial = dialOf(slot)
-  const [x, y] = pointAt(RADIUS, dial, share ?? 0)
+  const turned = useTurned(dial.start + dial.sweep * (share ?? 0), Math.abs(dial.sweep) >= 359.99)
   const tall = isAngle ? 100 : 92
+  const box = { left: at.x, top: at.y, width: at.size, height: (at.size * tall) / 100 }
   return (
-    <svg
-      viewBox={`0 0 100 ${tall}`}
-      style={{ left: at.x, top: at.y, width: at.size, height: (at.size * tall) / 100 }}
-      className="absolute overflow-visible"
-      aria-hidden
-    >
-      <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
-      {/* An angle is a direction to point in, where anything else is an amount to fill up to. */}
+    <>
+      <svg viewBox={`0 0 100 ${tall}`} style={box} className="absolute overflow-visible" aria-hidden>
+        <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
+        {/* An angle is a direction to point in, where anything else is an amount to fill up to. Both rest before live data
+          is drawn again, as a bar does. */}
+        {!!share && !isAngle && (
+          <path
+            d={arc(RADIUS, dial, 0, 1)}
+            fill="none"
+            stroke={COLORS[slot.state]}
+            strokeWidth="7"
+            strokeLinecap="round"
+            // One dash as long as the dial, pulled back to where the value is.
+            pathLength={1}
+            strokeDasharray="1 2"
+            className="transition-[stroke-dashoffset] duration-200 motion-reduce:transition-none"
+            style={{ strokeDashoffset: Number((1 - share).toFixed(4)) }}
+          />
+        )}
+        {slot.scale && at.ends && (
+          <g fill="var(--muted-foreground)" fontSize={(at.ends.size / at.size) * 100} textAnchor="middle">
+            <text x="22" y={((at.ends.y - at.y) / at.size) * 100}>
+              {slot.shown(slot.scale.lower)}
+            </text>
+            <text x="78" y={((at.ends.y - at.y) / at.size) * 100}>
+              {slot.shown(slot.scale.upper)}
+            </text>
+          </g>
+        )}
+      </svg>
       {share !== undefined && isAngle && (
-        <circle cx={x} cy={y} r="6" fill={COLORS[slot.state]} stroke="var(--card)" strokeWidth="2.5" />
+        // A drawing of its own that is turned whole. A dot turned inside the dial's would be laid out for every frame.
+        <svg
+          viewBox="0 0 100 100"
+          data-dot
+          style={{ ...box, rotate: `${Number(turned.toFixed(2))}deg` }}
+          className="absolute overflow-visible transition-transform duration-200 motion-reduce:transition-none"
+          aria-hidden
+        >
+          <circle cx="50" cy={50 - RADIUS} r="6" fill={COLORS[slot.state]} stroke="var(--card)" strokeWidth="2.5" />
+        </svg>
       )}
-      {!!share && !isAngle && (
-        <path
-          d={arc(RADIUS, dial, 0, share)}
-          fill="none"
-          stroke={COLORS[slot.state]}
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-      )}
-      {slot.scale && at.ends && (
-        <g fill="var(--muted-foreground)" fontSize={(at.ends.size / at.size) * 100} textAnchor="middle">
-          <text x="22" y={((at.ends.y - at.y) / at.size) * 100}>
-            {slot.shown(slot.scale.lower)}
-          </text>
-          <text x="78" y={((at.ends.y - at.y) / at.size) * 100}>
-            {slot.shown(slot.scale.upper)}
-          </text>
-        </g>
-      )}
-    </svg>
+    </>
   )
 }
 

@@ -1,8 +1,10 @@
-import { useLayoutEffect, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { cn } from 'cn'
 import { Sided } from '@/components/Sided'
 import type { Side } from '@/data/angles'
 import type { Size } from '@/home/model'
+import { canMove, glide } from '@/lib/glide'
+import { between, type Scene } from './between'
 import { bandOf, pathOf, shapeOf, type Axis, type Drawn, type Place } from './curve'
 import { POINTS, useGraph } from './history'
 import { optionsOf, type SlotData, type State } from './slots'
@@ -142,13 +144,17 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
   const per = Math.max(1, Math.round((POINTS * APART) / Math.max(1, long)))
   const shape = shapeOf(lines, { from, step, per, isAngle, isSided: first?.isSided })
   const { axis } = shape
-  const place: Place = (at, value) => {
-    const time = EDGE + (at / (POINTS - 1)) * (long - 2 * EDGE)
-    const share = (value - axis.lower) / (axis.upper - axis.lower)
-    const level = EDGE + share * (across - 2 * EDGE)
-    if (!isVertical) return [time, height - level]
-    return [axis.isTurned ? width - level : level, height - time]
-  }
+  const key = [...drawn.map(({ path, source }) => `${path}|${source}`), span, per, width, height, isVertical].join()
+  const scene: Scene = { key, from, step, per, isAngle, ...shape }
+  const placeOn =
+    (axis: Axis): Place =>
+    (at, value) => {
+      const time = EDGE + (at / (POINTS - 1)) * (long - 2 * EDGE)
+      const share = (value - axis.lower) / (axis.upper - axis.lower)
+      const level = EDGE + share * (across - 2 * EDGE)
+      if (!isVertical) return [time, height - level]
+      return [axis.isTurned ? width - level : level, height - time]
+    }
   const start = clock(from, span)
   // The newest stretch is still going, and it ends at now.
   const end = clock(Math.min(from + span * 1000, now), span)
@@ -156,7 +162,7 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
   const hasNames = hasAxis && !isVertical && drawn.length > 1
   const plot = (
     <span ref={box} data-graph={isVertical ? 'vertical' : 'horizontal'} className="relative min-h-0 min-w-0 flex-1">
-      {width > 0 && height > 0 && <Lines {...{ slots: drawn, width, height, place, isVertical }} {...shape} />}
+      {width > 0 && height > 0 && <Lines {...{ slots: drawn, scene, placeOn, width, height, isVertical }} />}
     </span>
   )
   if (!hasAxis)
@@ -184,7 +190,7 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
       <span className="flex min-h-0 flex-1 gap-1">
         {plot}
         {hasNames ? (
-          <Names slots={drawn} lines={shape.lines} place={place} height={height} />
+          <Names key={key} slots={drawn} lines={shape.lines} place={placeOn(axis)} height={height} />
         ) : (
           first && <Ends slot={first} axis={axis} />
         )}
@@ -199,40 +205,83 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
 
 interface LinesProps {
   slots: SlotData[]
-  lines: Drawn[]
-  axis: Axis
-  place: Place
+  scene: Scene
+  placeOn: (axis: Axis) => Place
   width: number
   height: number
   isVertical: boolean
 }
 
-function Lines({ slots, lines, axis, place, width, height, isVertical }: LinesProps) {
-  const [first] = lines
-  const middle = axis.middle === undefined ? undefined : place(0, axis.middle)
+/** Every attribute of the drawing that a reading moves, by what finds the element it is on. */
+type Marks = Record<string, Record<string, string>>
+const MIDDLE = '[data-middle]'
+const RANGE = '[data-range]'
+const lineAt = (index: number) => `[data-line="${index}"]`
+const nowAt = (index: number) => `[data-now="${index}"]`
+
+function marksOf({ lines, axis }: Scene, { placeOn, width, height, isVertical }: Omit<LinesProps, 'slots' | 'scene'>) {
+  const place = placeOn(axis)
+  const marks: Marks = {}
+  if (axis.middle !== undefined) {
+    const [x, y] = place(0, axis.middle)
+    marks[MIDDLE] = { d: isVertical ? `M${x.toFixed(1)} 0V${height}` : `M0 ${y.toFixed(1)}H${width}` }
+  }
+  if (lines[0]) marks[RANGE] = { d: bandOf(lines[0], place) }
+  lines.forEach((line, index) => {
+    marks[lineAt(index)] = { d: pathOf(line, place) }
+    const newest = line.at(-1)?.at(-1)
+    if (newest?.at !== POINTS - 1) return
+    const [x, y] = place(newest.at, newest.value)
+    marks[nowAt(index)] = { cx: x.toFixed(1), cy: y.toFixed(1) }
+  })
+  return marks
+}
+
+/**
+ * Takes the drawing from where it is to each new reading. React draws where it ends, and the frames until then are
+ * written straight to the elements, so a glide renders nothing.
+ */
+function useGlide(scene: Scene, marks: Marks, marksAt: (scene: Scene) => Marks) {
+  const ref = useRef<SVGSVGElement>(null)
+  const last = useRef<{ target: string; shown: Scene; stop?: () => void }>(undefined)
+  useLayoutEffect(() => {
+    const target = JSON.stringify([scene.key, scene.from, marks])
+    if (last.current?.target === target) return
+    last.current?.stop?.()
+    const frameAt = canMove() ? between(last.current?.shown, scene) : undefined
+    const show = (shown: Scene) => {
+      last.current!.shown = shown
+      for (const [mark, attributes] of Object.entries(shown === scene ? marks : marksAt(shown))) {
+        const element = ref.current?.querySelector(mark)
+        for (const [name, value] of Object.entries(attributes)) element?.setAttribute(name, value)
+      }
+    }
+    last.current = { target, shown: scene }
+    show(frameAt ? frameAt(0) : scene)
+    if (frameAt) last.current.stop = glide((share) => show(frameAt(share)))
+  })
+  useLayoutEffect(() => () => last.current?.stop?.(), [])
+  return ref
+}
+
+function Lines({ slots, scene, ...room }: LinesProps) {
+  const marks = marksOf(scene, room)
+  const ref = useGlide(scene, marks, (shown) => marksOf(shown, room))
   return (
-    <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
-      {middle && (
-        <path
-          data-middle
-          d={isVertical ? `M${middle[0]} 0V${height}` : `M0 ${middle[1]}H${width}`}
-          stroke={QUIET}
-          opacity="0.4"
-        />
-      )}
-      {first && <path data-range d={bandOf(first, place)} fill={colorOf(slots[0], 0)} opacity="0.16" />}
+    <svg ref={ref} aria-hidden width={room.width} height={room.height} className="absolute inset-0 overflow-visible">
+      {marks[MIDDLE] && <path data-middle {...marks[MIDDLE]} stroke={QUIET} opacity="0.4" />}
+      {marks[RANGE] && <path data-range {...marks[RANGE]} fill={colorOf(slots[0], 0)} opacity="0.16" />}
       {/* The first one last, so it is over the others. */}
-      {lines
-        .map((line, index) => {
+      {scene.lines
+        .map((_, index) => {
           const { width: weight, dash } = strokeOf(index)
           const color = colorOf(slots[index], index)
-          const newest = line.at(-1)?.at(-1)
-          const [x, y] = newest ? place(newest.at, newest.value) : []
+          const now = marks[nowAt(index)]
           return (
             <g key={index}>
               <path
                 data-line={index}
-                d={pathOf(line, place)}
+                {...marks[lineAt(index)]}
                 fill="none"
                 stroke={color}
                 strokeWidth={weight}
@@ -240,7 +289,7 @@ function Lines({ slots, lines, axis, place, width, height, isVertical }: LinesPr
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              {newest?.at === POINTS - 1 && <circle cx={x} cy={y} r={index ? 3 : 3.75} fill={color} />}
+              {now && <circle data-now={index} {...now} r={index ? 3 : 3.75} fill={color} />}
             </g>
           )
         })
@@ -296,7 +345,7 @@ function Names({ slots, lines, place, height }: NamesProps) {
     const newest = lines[index]?.at(-1)?.at(-1)
     return { slot, index, top: (newest ? place(newest.at, newest.value)[1] : height / 2) - LABEL.height / 2 }
   })
-  const placed = wanted.sort((a, b) => a.top - b.top)
+  const placed = wanted.toSorted((a, b) => a.top - b.top)
   let free = 0
   for (const each of placed) {
     each.top = Math.max(free, each.top)
@@ -310,8 +359,13 @@ function Names({ slots, lines, place, height }: NamesProps) {
   }
   return (
     <span className="relative flex-none" style={{ width: LABEL.width - 4 }}>
-      {placed.map(({ slot, index, top }) => (
-        <span key={index} className="absolute inset-x-0 flex flex-col text-xs leading-none" style={{ top }}>
+      {/* In the order of the lines, which doesn't change when two cross, so each glides beside its line. */}
+      {wanted.map(({ slot, index, top }) => (
+        <span
+          key={index}
+          className="absolute inset-x-0 top-0 flex flex-col text-xs leading-none transition-transform duration-200 ease-out motion-reduce:transition-none"
+          style={{ translate: `0 ${top.toFixed(1)}px` }}
+        >
           <span className="truncate pb-0.5 text-[11px] text-muted-foreground">{nameOf(slot)}</span>
           <Newest slot={slot} />
         </span>

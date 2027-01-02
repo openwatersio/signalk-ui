@@ -1,4 +1,4 @@
-import type { WebSocketRoute } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 import { expect, SIGNED_IN, test, type APIRequestContext } from '../fixtures'
 import { report } from '../report'
 import { report as devices } from './boat'
@@ -8,26 +8,42 @@ const HOME = 'signalk-ui/1.0.0/home'
 const SPEED = 'navigation.speedOverGround'
 const DEPTH = 'environment.depth.belowTransducer'
 
-/** One of each kind of thing a dashboard draws: numbers, a gauge, and bars that lie flat and stand up. */
+const REVS = 'propulsion.port.revolutions'
+const RUDDER = 'steering.rudderAngle'
+
+/** One of each kind of thing a dashboard draws: numbers, a dial that points, and bars that lie flat and stand up. */
 const WIDGETS = [
   { type: 'widget', id: 'speed', widget: 'number', size: '1x1', paths: { value: { path: SPEED } } },
   { type: 'widget', id: 'depth', widget: 'number', size: '1x1', paths: { value: { path: DEPTH } } },
+  { type: 'widget', id: 'rudder', widget: 'gauge', size: '1x1', paths: { value: { path: RUDDER } } },
+  { type: 'widget', id: 'house', widget: 'battery', size: '2x1', root: 'electrical.batteries.house' },
+  { type: 'widget', id: 'fuel', widget: 'tank', size: '2x1', root: 'tanks.fuel.0' },
+  { type: 'widget', id: 'water', widget: 'tank', size: '1x2', root: 'tanks.freshWater.0' }
+]
+/** What has another shape in every frame as it moves: a dial that fills, and a graph's lines. */
+const SHAPES = [
   {
     type: 'widget',
     id: 'revs',
     widget: 'gauge',
     size: '2x2',
-    paths: { value: { path: 'propulsion.port.revolutions' } }
+    paths: { value: { path: REVS } }
   },
-  { type: 'widget', id: 'house', widget: 'battery', size: '2x1', root: 'electrical.batteries.house' },
-  { type: 'widget', id: 'fuel', widget: 'tank', size: '2x1', root: 'tanks.fuel.0' },
-  { type: 'widget', id: 'water', widget: 'tank', size: '1x2', root: 'tanks.freshWater.0' }
+  {
+    type: 'widget',
+    id: 'graph',
+    widget: 'graph',
+    size: '2x2',
+    paths: { value: { path: REVS }, value2: { path: 'propulsion.starboard.revolutions' } }
+  }
 ]
 /** What changes on the boat, and between which values. */
 const MOVING: [path: string, low: number, high: number][] = [
   [SPEED, 2, 4],
   [DEPTH, 5, 9],
-  ['propulsion.port.revolutions', 20, 40],
+  ['propulsion.starboard.revolutions', 22, 38],
+  [RUDDER, -0.5, 0.5],
+  [REVS, 20, 40],
   ['electrical.batteries.house.capacity.stateOfCharge', 0.3, 0.9],
   ['electrical.batteries.house.voltage', 12, 13],
   ['tanks.fuel.0.currentLevel', 0.2, 0.8],
@@ -181,7 +197,8 @@ test.describe('with a real server', () => {
   })
 })
 
-test('draws a busy boat twice a second, and rests in between', async ({ page }) => {
+/** Counts what Home does with these widgets on it while every value changes fifty times a second. */
+async function countBusy(page: Page, widgets: object[]) {
   // Counts what React commits, the way its own tools find out. It has to be there before React loads.
   await page.addInitScript(() => {
     const counts = ((window as unknown as { counts: { commits: number } }).counts = { commits: 0 })
@@ -198,13 +215,27 @@ test('draws a busy boat twice a second, and rests in between', async ({ page }) 
   await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
     stream = socket
   })
+  // An hour of history, so the graph has whole lines to move and not a dot.
+  await page.route('**/signalk/v2/api/history/values*', (route) => {
+    const names = new URL(route.request().url()).searchParams.get('paths')!.split(',')
+    return route.fulfill({
+      json: {
+        context: 'vessels.self',
+        values: names.map((name) => ({ path: name.split(':')[0], method: name.split(':')[1] })),
+        data: Array.from({ length: 120 }, (_, index) => [
+          new Date(Date.now() - (120 - index) * 30_000).toISOString(),
+          ...names.map((_, line) => 30 + line + 8 * Math.sin(index / 4))
+        ])
+      }
+    })
+  })
   await devices(page)
-  const saved = await admin.post(`${APP_DATA}/user/${HOME}/pages`, { data: [{ spacing: 'tight', items: WIDGETS }] })
+  const saved = await admin.post(`${APP_DATA}/user/${HOME}/pages`, { data: [{ spacing: 'tight', items: widgets }] })
   expect(saved.ok()).toBe(true)
   // Someone who asked for less motion gets none, which says nothing about how it moves for everyone else.
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('./')
-  await expect(page.locator('[data-widget]')).toHaveCount(WIDGETS.length)
+  await expect(page.locator('[data-widget]')).toHaveCount(widgets.length)
 
   /** Every value at once, each somewhere new, as a boat with fast instruments sends them. */
   let sent = 0
@@ -217,6 +248,8 @@ test('draws a busy boat twice a second, and rests in between', async ({ page }) 
           {
             $source: 'test',
             timestamp: new Date().toISOString(),
+            // The test's own server has no rudder to say what it is measured in.
+            meta: [{ path: RUDDER, value: { units: 'rad' } }],
             values: MOVING.map(([path, low, high]) => ({ path, value: low + (high - low) * at }))
           }
         ]
@@ -235,10 +268,22 @@ test('draws a busy boat twice a second, and rests in between', async ({ page }) 
   }
   // How often something on the page is on its way somewhere, looked at twenty times a second.
   await page.evaluate(() => {
-    const looks = ((window as unknown as { looks: { all: number; moving: number } }).looks = { all: 0, moving: 0 })
+    const looks = ((window as unknown as { looks: { all: number; moving: number; drawn: number } }).looks = {
+      all: 0,
+      moving: 0,
+      drawn: 0
+    })
+    // A graph's line is moved by the page itself, which the browser doesn't count as an animation.
+    let hasMoved = false
+    new MutationObserver((changes) => {
+      if (!changes.some(({ target }) => (target as Element).matches('[data-line="0"]'))) return
+      hasMoved = true
+      looks.drawn++
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['d'] })
     setInterval(() => {
       looks.all++
-      if (document.getAnimations().some((animation) => animation.playState === 'running')) looks.moving++
+      if (hasMoved || document.getAnimations().some((animation) => animation.playState === 'running')) looks.moving++
+      hasMoved = false
     }, 50)
   })
 
@@ -247,10 +292,14 @@ test('draws a busy boat twice a second, and rests in between', async ({ page }) 
   // Past the first draw, which lays out more than the ones after it.
   await page.waitForTimeout(1000)
   const from = await counted()
-  await page.evaluate(() => Object.assign((window as unknown as { looks: object }).looks, { all: 0, moving: 0 }))
+  await page.evaluate(() =>
+    Object.assign((window as unknown as { looks: object }).looks, { all: 0, moving: 0, drawn: 0 })
+  )
   await page.waitForTimeout(SECONDS * 1000)
   const to = await counted()
-  const looks = await page.evaluate(() => (window as unknown as { looks: { all: number; moving: number } }).looks)
+  const looks = await page.evaluate(
+    () => (window as unknown as { looks: { all: number; moving: number; drawn: number } }).looks
+  )
   clearInterval(sending)
 
   // Fifty readings a second arrive. Live data is drawn every half second, with room for what else the page does.
@@ -258,19 +307,34 @@ test('draws a busy boat twice a second, and rests in between', async ({ page }) 
   const commits = (to.commits - from.commits) / SECONDS
   expect(commits).toBeGreaterThan(1)
   expect(commits).toBeLessThanOrEqual(4)
-  // A bar that eased its size was laid out for every frame, which is sixty of these a second.
-  expect((to.layouts - from.layouts) / SECONDS).toBeLessThanOrEqual(12)
-  // Each bar arrives before the next draw, so part of every half second is still.
+  // Each bar, dial and line arrives before the next draw, so part of every half second is still.
   expect(looks.all).toBeGreaterThan(SECONDS * 10)
   expect(looks.moving / looks.all).toBeLessThan(0.8)
-  test.info().annotations.push({
-    type: 'counted',
-    description: JSON.stringify({
-      commits,
-      layouts: (to.layouts - from.layouts) / SECONDS,
-      moving: looks.moving / looks.all
-    })
-  })
+  const counts = {
+    commits,
+    layouts: (to.layouts - from.layouts) / SECONDS,
+    moving: looks.moving / looks.all,
+    drawn: looks.drawn / SECONDS
+  }
+  test.info().annotations.push({ type: 'counted', description: JSON.stringify(counts) })
+  return counts
+}
+
+test('draws a busy boat twice a second, and rests in between', async ({ page }) => {
+  const { layouts, moving } = await countBusy(page, WIDGETS)
+  expect(moving).toBeGreaterThan(0)
+  // A bar that eased its size was laid out for every frame, which is sixty of these a second.
+  expect(layouts).toBeLessThanOrEqual(12)
+})
+
+test('glides a graph and a dial to each reading without drawing the page again, and rests in between', async ({
+  page
+}) => {
+  const { layouts, drawn } = await countBusy(page, SHAPES)
+  // More than the two drawings a second that React makes.
+  expect(drawn).toBeGreaterThan(6)
+  // A new shape is laid out, inside its own drawing. One that never rested would be sixty.
+  expect(layouts).toBeLessThanOrEqual(45)
 })
 
 test('takes what a plugin says each second without holding the page up', async ({ page }) => {

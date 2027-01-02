@@ -79,6 +79,23 @@ describe('a value with alarm zones', () => {
     expect(strokesOf(0.21)).toEqual(['var(--muted)', 'var(--primary)'])
     expect(strokesOf(0.19)).toEqual(['var(--muted)', 'var(--destructive)'])
   })
+
+  it('turns an angle the short way, through north', () => {
+    const HEADING = 'navigation.headingTrue'
+    const tile = (degrees: number) => (
+      <Widget
+        item={{ type: 'widget', id: 'h', widget: 'gauge', size: '1x1', paths: { value: { path: HEADING } } }}
+        context={contextOf({ path: HEADING, value: (degrees * Math.PI) / 180, meta: { units: 'rad' } })}
+      />
+    )
+    const { container, rerender } = render(tile(350))
+    const turned = () => container.querySelector<SVGElement>('[data-dot]')!.style.rotate
+    expect(turned()).toBe('350deg')
+    rerender(tile(10))
+    expect(turned()).toBe('370deg')
+    rerender(tile(340))
+    expect(turned()).toBe('340deg')
+  })
 })
 
 it('says so when the boat reports nothing about the battery', () => {
