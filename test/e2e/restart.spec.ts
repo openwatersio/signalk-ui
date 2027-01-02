@@ -62,7 +62,7 @@ test('says so when the request to restart never reaches Signal K', async ({ page
 })
 
 test('is as far from the bottom of its box as from the top while it restarts', async ({ page }) => {
-  await page.route('**/skServer/restart', (route) => route.fulfill({ json: 'Restarting' }))
+  await page.route('**/skServer/restart', (route) => route.fulfill({ json: 'Restarting...' }))
   await askToRestart(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   const title = page.getByRole('heading', { name: 'Restarting Signal K…' })
