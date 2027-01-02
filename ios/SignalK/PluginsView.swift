@@ -2,7 +2,6 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// Where a row of Plugins leads.
 extension View {
     /// The pages about plugins, for any list that leads to one: Plugins, and the notices about them.
     func pluginPages() -> some View {
@@ -24,6 +23,7 @@ extension View {
     }
 }
 
+/// Where a row of Plugins leads.
 enum PluginStep: Hashable {
     /// One plugin, by its package name: its settings once it is installed, and before that what it offers.
     case plugin(String)

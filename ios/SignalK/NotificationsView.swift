@@ -83,6 +83,8 @@ struct NotificationsView: View {
             default: break
             }
         }
+        // A notice leads to pages that are an admin's, and those would wait for what is no longer read.
+        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path = NavigationPath() } }
         // The one someone touched, wherever they were.
         .onChange(of: servers.touched, initial: true) {
             guard let touched = servers.touched, touched.boat == session.id else { return }

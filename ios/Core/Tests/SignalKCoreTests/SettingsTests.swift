@@ -45,5 +45,7 @@ import Testing
         #expect(notice("/settings/history").plugins == nil)
         #expect(notice("/plugins/").plugins == nil)
         #expect(notice("/plugins").plugins == nil)
+        // An address that can't be read stays the web UI's.
+        #expect(notice("/plugins/%zz").plugins == nil)
     }
 }

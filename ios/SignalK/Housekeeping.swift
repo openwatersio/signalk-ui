@@ -46,12 +46,15 @@ private struct NoticeRow: View {
     }
 }
 
-/// A notice that can be dismissed, as an alarm has a page with its answers. It closes once the problem is gone, here or anywhere.
+/// A notice that can be dismissed, as an alarm has a page with its answers. It closes once the problem is gone, here or
+/// anywhere. While the page it leads to is open, where the problem may be put right, it waits until someone is back.
 struct NoticePage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let notice: Housekeeping.Notice
     @State private var isBusy = false
+    /// Whether this is the page on screen, and not under the one it leads to.
+    @State private var isShown = false
 
     var body: some View {
         // What it says can change while someone reads it.
@@ -88,7 +91,12 @@ struct NoticePage: View {
             .padding(24)
         }
         // Its row is gone while the server is asked, and comes back when that fails.
-        .onChange(of: !isBusy && current == nil, initial: true) { _, isOver in if isOver { dismiss() } }
+        .onChange(of: !isBusy && current == nil, initial: true) { _, isOver in if isOver, isShown { dismiss() } }
+        .onAppear {
+            isShown = true
+            if !isBusy, current == nil { dismiss() }
+        }
+        .onDisappear { isShown = false }
     }
 
     private var current: Housekeeping.Notice? { session.housekeeping.notices.first { $0.id == notice.id } }
