@@ -4,6 +4,7 @@ import io.openwaters.signalk.core.PluginStart
 import io.openwaters.signalk.core.Catalog
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.Plugins
+import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
@@ -169,10 +170,15 @@ suspend fun Session.setPluginEnabled(id: String, isEnabled: Boolean) = changePlu
 /**
  * Saves a plugin's settings, by its own ID, and leaves the rest of its options as they are by now.
  *
- * @param enables whether it is also enabled, as one is whose settings are saved for the first time.
+ * @param enables whether it is also enabled, as one is whose settings are saved for the first time. It isn't when the
+ * server has settings for it by now.
+ * @param settings makes the settings to save of the ones the server has by now, or of none when it has none. Someone
+ * else can have saved theirs since the form opened.
  */
-suspend fun Session.savePluginSettings(id: String, configuration: JsonObject, enables: Boolean) = changePlugin(id) { _, data ->
-    data + ("configuration" to configuration) + if (enables) mapOf("enabled" to JsonPrimitive(true)) else emptyMap()
+suspend fun Session.savePluginSettings(id: String, enables: Boolean, settings: (saved: JsonObject?) -> JsonObject) = changePlugin(id) { _, data ->
+    val saved = data["configuration"] as? JsonObject
+    // One that someone else set up meanwhile is theirs to turn on.
+    data + ("configuration" to settings(saved)) + if (enables && saved == null) mapOf("enabled" to JsonPrimitive(true)) else emptyMap()
 }
 
 /** What the server records for a plugin beyond what it logs anyway. */
@@ -209,8 +215,14 @@ private suspend fun Session.changePlugin(id: String, change: (plugin: JsonObject
     }.await()
 }
 
-/** Has Signal K ask again which versions there are, and reads what it found. */
-suspend fun Session.checkForUpdates() {
+/**
+ * Has Signal K ask again which versions there are, and reads what it found.
+ *
+ * @param saysOffline whether a server that couldn't reach the store counts as a failure, which it does for someone who asked
+ * for the check and doesn't for one that comes along with a refresh: a boat at sea has no internet.
+ * @throws IOException when it couldn't.
+ */
+suspend fun Session.checkForUpdates(saysOffline: Boolean = true) {
     scope.async(line) {
         val http = reachable()
         val before = era
@@ -218,9 +230,21 @@ suspend fun Session.checkForUpdates() {
         // What the store offers is as old as what it said of the updates.
         catalogReadAt = null
         catalogChecks++
-        if (isStill(before, http)) readStore(http)?.let { throw it }
+        if (!isStill(before, http)) return@async
+        var isOffline: Boolean? = null
+        var reads = 0
+        // A read that a later one overtook says nothing of the store, so the check reads again to answer for itself.
+        while (isOffline == null && reads++ < STORE_READS && isStill(before, http)) readStore(http) { isOffline = it?.get("storeAvailable").bool == false }?.let { throw it }
+        // A server that couldn't reach the store has checked nothing. One with its store turned off has nothing to check.
+        if (isOffline == true && saysOffline && isStill(before, http)) throw ServerError(503, STORE_OFFLINE)
     }.await()
 }
+
+/** How often a check reads the store before it gives up on an answer of its own, which other reads keep overtaking. */
+private const val STORE_READS = 3
+
+/** The web's words for a store that can't be reached, in src/pages/UpdatesPage.tsx. */
+const val STORE_OFFLINE = "This needs the internet."
 
 private const val PLUGINS = "/skServer/plugins"
 private const val ELSE = "Signal K answered with something else."
