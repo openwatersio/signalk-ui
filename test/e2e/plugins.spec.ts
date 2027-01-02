@@ -442,8 +442,7 @@ test('counts a version that waits for a restart as the one installed', async ({ 
   )
   await page.goto('#/plugins/%40mxtommy%2Fkip/versions')
   await expect(page.getByText('KIP 99.0.0 is installed.')).toBeVisible()
-  await expect(page.getByRole('main').getByText('Needs restart')).toBeVisible()
-  await expect(page.getByRole('main').getByText('Installed', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Installed', { exact: true })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Install 99.0.0' })).toHaveCount(0)
   // The version that still runs can be put back, and so the update undone.
   await expect(page.getByRole('button', { name: `Install ${running}` })).toBeEnabled()

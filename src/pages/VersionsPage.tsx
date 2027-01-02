@@ -83,11 +83,7 @@ function Versions({ plugin: e }: { plugin: Plugin }) {
             line={[version === newest && 'Newest', ...(tags[version] ?? [])].filter(Boolean).join(', ')}
             end={
               version === installed ? (
-                waits ? (
-                  'Needs restart'
-                ) : (
-                  'Installed'
-                )
+                'Installed'
               ) : (
                 <Button
                   variant="outline"
