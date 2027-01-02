@@ -803,7 +803,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(Self.store, with: Self.installing(#"{"name":"wind","displayName":"Wind"}"#))
         way.answer(Self.dismissals, with: "{}")
         // Never lets the real one restart.
-        way.answer("/skServer/restart", with: "{}")
+        way.answer("/skServer/restart", with: #""Restarting...""#)
         let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
         session.start()
         await until("asks for a sign-in") { session.state == .needsSignIn }
@@ -869,6 +869,22 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await session.restartServer()
         #expect(way.asked.contains("PUT /skServer/restart"))
         again.cancel()
+        session.stop()
+    }
+
+    /// Something between the phone and the boat, such as a network's sign-in page, answers that all is well.
+    @Test func onlySignalKsOwnAnswerIsARestart() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await busySession(way)
+        for other in ["<html>Sign in to the marina's network</html>", "{}", #""Request updated""#, ""] {
+            way.answer("/skServer/restart", with: other)
+            await session.restartServer()
+            #expect(session.serverRestart == .failed("The server answered with something else."))
+            session.forgetRestart()
+        }
+        way.answer("/skServer/restart", with: #""Restarting...""#)
+        await session.restartServer()
+        #expect(session.serverRestart == .waiting)
         session.stop()
     }
 

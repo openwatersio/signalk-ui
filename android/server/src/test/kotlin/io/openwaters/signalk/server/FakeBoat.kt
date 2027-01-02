@@ -136,7 +136,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 request.method != "GET" -> {
                     answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
                     if (request.method == "PUT") requests = "[]"
-                    json("\"Request updated\"")
+                    json(if (path == "/skServer/restart") "\"Restarting...\"" else "\"Request updated\"")
                 }
                 path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")

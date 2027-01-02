@@ -1197,7 +1197,9 @@ public final class Session: Identifiable {
             // Without an answer, that install could be under way.
             if !isStoreCurrent { return serverRestart = .failed(storeProblem?.message ?? "It didn’t answer.") }
             if housekeeping.isChanging || (isWaiting && housekeeping.waitingForRestart == nil) { return serverRestart = nil }
-            _ = try await link.json("/skServer/restart", method: "PUT", within: 10)
+            let answer = try await link.json("/skServer/restart", method: "PUT", within: 10)
+            // A page sent in Signal K's place, such as a network's sign-in page, restarts nothing. Signal K says the same line in 2.25 through 2.39.
+            guard answer == .string("Restarting...") else { throw ServerError(status: 200, message: "The server answered with something else.") }
         } catch {
             guard serverRestart == .asking else { return }
             let error = error as? ServerError

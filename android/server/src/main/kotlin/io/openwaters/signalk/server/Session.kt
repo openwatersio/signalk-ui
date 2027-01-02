@@ -1331,7 +1331,9 @@ class Session(
                 if (now.housekeeping.isChanging || installsNow.value.isNotEmpty() || (isWaiting && now.waitingForRestart == null)) return@async say(null)
                 val boat = reachable()
                 isSent = true
-                withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { boat.ask("/skServer/restart", method = "PUT") } ?: throw IOException()
+                val answer = withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { boat.ask("/skServer/restart", method = "PUT") } ?: throw IOException()
+                // A page sent in Signal K's place, such as a network's sign-in page, restarts nothing. Signal K says the same line in 2.25 through 2.39.
+                if ((answer as? JsonPrimitive)?.content != "Restarting...") throw ServerError(200, "Signal K answered with something else.")
                 null
             } catch (error: IOException) {
                 when {

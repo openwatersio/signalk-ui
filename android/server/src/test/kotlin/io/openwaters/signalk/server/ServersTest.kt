@@ -23,6 +23,7 @@ import okhttp3.tls.HeldCertificate
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import mockwebserver3.MockResponse
+import okhttp3.Headers.Companion.headersOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -409,6 +410,26 @@ class ServersTest {
         boat.instead["/skServer/restart"] = { boat.json("""{"message":"Busy"}""", 503) }
         session.restartServer()
         assertEquals(Restart.Failed("Busy"), session.housekeeping.value.restart)
+    }
+
+    /** Something between the phone and the boat, such as a network's sign-in page, answers that all is well. */
+    @Test fun onlySignalKsOwnAnswerIsARestart() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        val others = listOf(
+            MockResponse(200, headersOf("Content-Type", "text/html"), "<html>Sign in to the marina's network</html>"), boat.json("{}"), boat.json("\"Request updated\""),
+            MockResponse(200, headersOf("Content-Type", "text/plain"), ""),
+        )
+        for (other in others) {
+            boat.instead["/skServer/restart"] = { other }
+            session.restartServer()
+            assertEquals(Restart.Failed("Signal K answered with something else."), session.housekeeping.value.restart)
+            session.forgetRestart()
+        }
+        // Signal K sends its line as JSON, and the same line as text is still its own.
+        boat.instead["/skServer/restart"] = { MockResponse(200, headersOf("Content-Type", "text/plain"), "Restarting...") }
+        session.restartServer()
+        assertEquals(Restart.Waiting, session.housekeeping.value.restart)
     }
 
     @Test fun signsInAndReadsTheBoat() = runBlocking<Unit> {
