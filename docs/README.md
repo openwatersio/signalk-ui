@@ -28,6 +28,7 @@
 
 ## Proposals
 
+- [A connection's token or password when its address changes](proposals/connection-secrets.md): whether a saved token goes along to another server, which is undecided
 - [UI host](proposals/ui-host.md): what an app that shows plugins does for them, and how a plugin says what it has. Whether widgets are declared in `plotterExtensions` is open and undecided
 
 ## Native apps
