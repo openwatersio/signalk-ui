@@ -144,7 +144,7 @@ fun Backdrop(session: Session, behind: PhotoBehind, pictures: ImageLoader) {
 }
 
 /** From "#5C5045". */
-private fun colorOf(text: String) = text.removePrefix("#").toIntOrNull(16)?.let { Color(0xFF000000 or it.toLong()) } ?: Color.Black
+internal fun colorOf(text: String) = text.removePrefix("#").toIntOrNull(16)?.let { Color(0xFF000000 or it.toLong()) } ?: Color.Black
 
 /** Words that sit straight on the photo, if there is one. */
 @Composable

@@ -1281,11 +1281,17 @@ final class AppTests: XCTestCase {
     /// Home has a photo behind it and what the boat is doing under its name. At night, and for someone who wants none, it is plain.
     @MainActor func testPhotoBehindHome() async throws {
         let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"
+        let everyones = "/signalk/v1/applicationData/global/signalk-ui/1.0.0"
         let answer = try await admin("GET", kept)
         let saved = try XCTUnwrap(answer as? [String: Any])
         nonisolated(unsafe) let before = saved["home"] as? [String: Any] ?? [:]
         let boat = Boat(address: servers[1])
-        addTeardownBlock { try await boat.admin("POST", home, before) }
+        let everyone = try await admin("GET", everyones) as? [String: Any]
+        nonisolated(unsafe) let shared = everyone?["home"] as? [String: Any] ?? [:]
+        addTeardownBlock {
+            try await boat.admin("POST", home, before)
+            try await boat.admin("POST", "\(everyones)/home", shared)
+        }
         func widget(_ kind: String, _ size: String, _ choice: [String: Any]) -> [String: Any] {
             ["type": "widget", "id": UUID().uuidString, "widget": kind, "size": size].merging(choice) { $1 }
         }
@@ -1333,9 +1339,41 @@ final class AppTests: XCTestCase {
         go(to: "Settings")
         openBoat()
         see(labeled("Background")).tap()
-        let plain = see(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'The plain page.'")).firstMatch)
+        var plain: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'The plain page.'")).firstMatch }
+        see(plain)
         picture("Background", after: 1)
+        // One picked from all of them stays.
+        see(app.buttons["Select photo…"]).tap()
+        func photo(_ index: Int) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo by '")).element(boundBy: index) }
+        see(app.buttons["Foul weather"]).tap()
+        see(photo(1)).tap()
+        XCTAssertTrue(wait(within: 10) { photo(1).isSelected }, "It wasn't chosen")
+        let picked = photo(1).label
+        picture("Photos", after: 8)
+        goBack()
+        see(labeled(picked))
+        goBack()
+        // An admin picks the default the same way, and it changes nobody's own.
+        see(app.buttons.matching(NSPredicate(format: "label CONTAINS 'The default'")).firstMatch).tap()
+        see(plain)
+        picture("The default", after: 1)
         plain.tap()
+        var kind: String?
+        for _ in 0..<20 where kind != "none" {
+            try await Task.sleep(for: .seconds(0.5))
+            let saved = try await admin("GET", everyones) as? [String: Any]
+            kind = ((saved?["home"] as? [String: Any])?["background"] as? [String: Any])?["kind"] as? String
+        }
+        XCTAssertEqual(kind, "none", "The default wasn't saved")
+        goBack()
+        goBack()
+        go(to: "Home")
+        XCTAssertTrue(wait(within: 10) { credit.exists && credit.label == picked }, "It isn't the one that was picked")
+        XCTAssertFalse(nextPhoto.exists, "A way on from a photo that was picked")
+        go(to: "Settings")
+        openBoat()
+        see(labeled("Background")).tap()
+        see(plain).tap()
         goBack()
         go(to: "Home")
         XCTAssertTrue(credit.waitForNonExistence(timeout: 5), "A photo that nobody wants")

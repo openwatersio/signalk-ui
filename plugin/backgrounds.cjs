@@ -25,8 +25,8 @@ module.exports = function backgrounds(app) {
   let busy = 0
   const waiting = []
 
-  /** Runs `task` when fewer than `AT_ONCE` others are running. */
-  function inTurn(task) {
+  /** Runs `task` when fewer than `AT_ONCE` others are running, before those that wait if it is `urgent`. */
+  function inTurn(task, urgent) {
     return new Promise((resolve, reject) => {
       const run = () => {
         busy++
@@ -38,6 +38,7 @@ module.exports = function backgrounds(app) {
           })
       }
       if (busy < AT_ONCE) run()
+      else if (urgent) waiting.unshift(run)
       else waiting.push(run)
     })
   }
@@ -72,7 +73,8 @@ module.exports = function backgrounds(app) {
     const file = fileOf(photo.id, size)
     if (fs.existsSync(file)) return Promise.resolve()
     if (!fetching.has(file)) {
-      const done = inTurn(() => download(photo, size, file)).finally(() => fetching.delete(file))
+      // Someone is looking at an empty page for a full one, and a list of small ones can be long.
+      const done = inTurn(() => download(photo, size, file), size === 'full').finally(() => fetching.delete(file))
       fetching.set(file, done)
     }
     return fetching.get(file)

@@ -65,6 +65,8 @@ public struct Photo: Sendable, Equatable, Identifiable {
 
     /// Where the boat has the photo itself.
     public var path: String { "\(Self.list)/\(id).jpg" }
+    /// Where it has a small copy, for a list of them.
+    public var smallPath: String { "\(Self.list)/\(id).small.jpg" }
     /// Where it lists them all.
     public static let list = "/signalk-ui/backgrounds"
 
@@ -80,6 +82,36 @@ public struct Photo: Sendable, Equatable, Identifiable {
 
     /// A steady shuffle, so photos that fit equally well don't come in the order they were found.
     fileprivate var shuffled: UInt32 { UInt32(truncatingIfNeeded: id) &* 2_654_435_761 }
+}
+
+/// A kind of scene that the photos can be narrowed down to.
+public enum PhotoKind: String, CaseIterable, Sendable {
+    case all = "All"
+    case fair = "Fair"
+    case low = "Sunrise and sunset"
+    case night = "Night"
+    case foul = "Foul weather"
+    case fog = "Fog"
+    case tropics = "Tropics"
+    case highLatitudes = "High latitudes"
+    case underWay = "Under way"
+    case atAnchor = "At anchor"
+
+    public func has(_ photo: Photo) -> Bool {
+        func shows(_ part: PhotoScene.Part, _ any: String...) -> Bool { photo.scene[part].map(any.contains) ?? false }
+        return switch self {
+        case .all: true
+        case .fair: shows(.light, "day") && shows(.sky, "clear", "cloud")
+        case .low: shows(.light, "golden", "dawn")
+        case .night: shows(.light, "night", "dusk")
+        case .foul: shows(.sky, "storm", "rain") || shows(.sea, "heavy")
+        case .fog: shows(.sky, "fog")
+        case .tropics: shows(.setting, "tropical")
+        case .highLatitudes: shows(.setting, "highlatitude")
+        case .underWay: shows(.activity, "sailing", "motoring")
+        case .atAnchor: shows(.activity, "anchored", "docked")
+        }
+    }
 }
 
 /// What someone chose to have behind Home.

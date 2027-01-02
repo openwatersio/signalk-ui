@@ -46,6 +46,25 @@ class PhotosTest {
         assertNotEquals(1L, photos.shownAt(now + hour))
     }
 
+    @Test fun narrowsThemDownToAKindOfScene() {
+        fun kinds(scene: String) = Photo.from(Json.parseToJsonElement("""{"id":1,"brightness":0.5$scene}"""))!!.let { photo ->
+            assertEquals("/signalk-ui/backgrounds/1.small.jpg", photo.smallPath)
+            PhotoKind.entries.filter { it.has(photo) }.drop(1)
+        }
+        assertEquals(
+            listOf(PhotoKind.FAIR, PhotoKind.TROPICS, PhotoKind.AT_ANCHOR),
+            kinds(""","light":"day","sky":"cloud","sea":"calm","setting":"tropical","activity":"anchored""""),
+        )
+        assertEquals(
+            listOf(PhotoKind.FOUL, PhotoKind.HIGH_LATITUDES, PhotoKind.UNDER_WAY),
+            kinds(""","light":"day","sky":"overcast","sea":"heavy","setting":"highlatitude","activity":"sailing""""),
+        )
+        assertEquals(listOf(PhotoKind.LOW, PhotoKind.FOG, PhotoKind.AT_ANCHOR), kinds(""","light":"dawn","sky":"fog","activity":"docked""""))
+        assertEquals(listOf(PhotoKind.LOW, PhotoKind.FOUL, PhotoKind.UNDER_WAY), kinds(""","light":"golden","sky":"rain","activity":"motoring""""))
+        assertEquals(listOf(PhotoKind.NIGHT), kinds(""","light":"dusk","sky":"clear""""))
+        assertEquals(emptyList<PhotoKind>(), kinds(""))
+    }
+
     @Test fun aChoiceReadsBackAsItWasSaved() {
         for (choice in listOf(Background.Automatic, Background.None, Background.Chosen(66107))) assertEquals(choice, Background.from(choice.json))
         for (other in listOf("null", "{}", """{"kind":"photo"}""", """{"kind":"other"}""")) assertNull(Background.from(Json.parseToJsonElement(other)))

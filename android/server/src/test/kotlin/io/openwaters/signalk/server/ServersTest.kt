@@ -956,6 +956,72 @@ class ServersTest {
         assertEquals(Background.None, background().current)
     }
 
+    @Test fun anAdminChoosesWhatIsBehindHomeForEveryone() = runBlocking<Unit> {
+        val boat = boat()
+        boat.instead[boatHome] = { boat.json("""{"home":{"pages":[{"items":[]}]}}""") }
+        val session = add(boat.url).signedIn()
+        val made = session.whenHomeIsRead().saved!!
+        val background = { session.home.value.background!! }
+        session.setDefaultBackground(Background.Chosen(7))
+        assertEquals(listOf("""POST $boatHome/home/background {"kind":"photo","id":7}"""), boat.answers)
+        assertEquals(ChosenBackground(own = null, boat = Background.Chosen(7), isBoatKnown = true), background())
+        // One's own still comes first, and saving dashboards for everyone leaves the default as it is.
+        session.setBackground(Background.None)
+        assertEquals(Background.None, background().current)
+        session.saveForEveryone(made)
+        // A page from a proxy saved nothing.
+        boat.instead["$boatHome/home/background"] = { boat.json("<html></html>") }
+        session.chooseBackground(Background.Automatic, isDefault = true)
+        val failed = withTimeout(5.seconds) { session.backgroundSave.first { it?.problem != null } }!!
+        assertEquals(BackgroundSave(Background.Automatic, isDefault = true, failed.problem), failed)
+        session.forgetBackgroundProblem()
+        assertEquals(null, session.backgroundSave.value)
+        assertEquals(Background.Chosen(7), background().boat)
+        // Without the boat's part, what it last had for everyone still counts, and may have changed since.
+        boat.instead.remove("$boatHome/home/background")
+        boat.instead[boatHome] = { boat.json("", 500) }
+        session.reloadHome()
+        assertEquals(ChosenBackground(own = null, Background.Chosen(7), isBoatKnown = true, isBoatCurrent = false), background())
+        val asked = boat.answers.size
+        assertThrows(IOException::class.java) { runBlocking { session.setDefaultBackground(Background.Automatic) } }
+        assertEquals(asked, boat.answers.size)
+        // So does a read that fails before it gets there.
+        boat.instead[boatHome] = { boat.json("""{"home":{"background":{"kind":"auto"}}}""") }
+        session.reloadHome()
+        assertEquals(true, background().isBoatCurrent)
+        boat.instead["/skServer/loginStatus"] = { boat.json("", 503) }
+        session.reloadHome()
+        assertEquals(false, background().isBoatCurrent)
+    }
+
+    @Test fun savesOneBackgroundAtATime() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        session.whenHomeIsRead()
+        val hold = CountDownLatch(1)
+        boat.instead["$ownHome/home/background"] = { hold.await(5, TimeUnit.SECONDS); boat.json("\"ApplicationData saved\"") }
+        session.chooseBackground(Background.Chosen(7), isDefault = false)
+        session.chooseBackground(Background.None, isDefault = false)
+        session.forgetBackgroundProblem()
+        assertEquals(BackgroundSave(Background.Chosen(7), isDefault = false), session.backgroundSave.value)
+        hold.countDown()
+        withTimeout(5.seconds) { session.backgroundSave.first { it == null } }
+        assertEquals(Background.Chosen(7), session.home.value.background!!.own)
+    }
+
+    @Test fun onlyAnAdminWhoKnowsTheDefaultChangesIt() = runBlocking<Unit> {
+        val boat = boat().apply { level = "readwrite" }
+        val session = add(boat.url).signedIn()
+        session.whenHomeIsRead()
+        assertThrows(IOException::class.java) { runBlocking { session.setDefaultBackground(Background.None) } }
+        val unread = boat()
+        unread.instead[boatHome] = { unread.json("", 500) }
+        val other = add(unread.url).signedIn()
+        other.whenHomeIsRead()
+        assertThrows(IOException::class.java) { runBlocking { other.setDefaultBackground(Background.None) } }
+        assertEquals(emptyList<String>(), boat.answers + unread.answers)
+    }
+
     @Test fun keepsWhatIsBehindHomeHereForSomeoneWhoCannotSaveIt() = runBlocking<Unit> {
         val boat = boat().apply { level = "readonly" }
         val session = add(boat.url).signedIn()
