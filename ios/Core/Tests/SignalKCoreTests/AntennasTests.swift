@@ -49,12 +49,44 @@ struct AntennasTests {
         #expect(item.groups(for: .object([:])).flatMap(\.fields).map(\.title) == ["Source", "From the bow (m)", "Side", "From the centerline (m)"])
     }
 
-    @Test func namesEachByItsSourceOrANumber() throws {
-        let values = form.adding(to: try list(.null), in: form.filled(file.values(from: settings)))
-        #expect(form.items(of: try list(values), in: values).map(\.name) == ["n2k.115", "serial.GP", "Antenna 3"])
-        // The side someone chose is no name for it.
-        let port = values.replacing(2, of: ["antennas"], with: .object(["side": "port"]))
-        #expect(form.items(of: try list(port), in: port).last?.name == "Antenna 3")
+    /// The same cases as in android/core/src/test/kotlin/io/openwaters/signalk/core/AntennasTest.kt, so that both apps call
+    /// an item the same.
+    @Test func namesAnItem() throws {
+        let sensors = SchemaForm(schema: try JSON.parse("""
+        {"properties":{"sensors":{"type":"array","items":{"type":"object","title":"Sensor","properties":{
+            "place":{"type":"string"},"label":{"type":"string"},"note":{"type":"string"},"side":{"type":"string","default":"starboard"},
+            "unit":{"type":"string","oneOf":[{"const":"c","title":"Celsius"},{"const":"f","title":"Fahrenheit"}]},"mode":{"type":"string","enum":["auto","manual"]},
+            "pin":{"type":"string","format":"password"},"wifiToken":{"type":"string"},"depth":{"type":"number"}}}}}}
+        """))
+        let cases = try #require(try JSON.parse("""
+        [
+            ["sensors", 0, {"place":"Bow","label":"Fridge"}, "Fridge"],
+            ["sensors", 0, {"place":"Bow"}, "Bow"],
+            ["sensors", 0, {"note":"Old","place":"Bow"}, "Old"],
+            ["sensors", 0, {"label":" ","place":"Bow"}, "Bow"],
+            ["sensors", 0, {"side":"port"}, "port"],
+            ["sensors", 1, {"side":"starboard"}, "Sensor 2"],
+            ["sensors", 0, {"unit":"f"}, "Sensor 1"],
+            ["sensors", 1, {"mode":"manual"}, "Sensor 2"],
+            ["sensors", 0, {"mode":"manual","unit":"f","place":"Bow"}, "Bow"],
+            ["sensors", 2, {"pin":"1234","wifiToken":"abc"}, "Sensor 3"],
+            ["sensors", 0, {"depth":"4x"}, "Sensor 1"],
+            ["sensors", 0, {"other":"Bow"}, "Sensor 1"],
+            ["sensors", 0, {}, "Sensor 1"],
+            ["antennas", 0, {"side":"starboard"}, "Antenna 1"],
+            ["antennas", 0, {"side":"port"}, "Antenna 1"],
+            ["antennas", 1, {"id":"gnss1","source":"n2k.115","side":"port"}, "n2k.115"],
+            ["antennas", 0, {"source":"n2k.115"}, "n2k.115"]
+        ]
+        """).array)
+        for test in cases {
+            let parts = try #require(test.array)
+            let (name, place) = (try #require(parts[0].string), Int(try #require(parts[1].number)))
+            let of = name == "antennas" ? form : sensors
+            let values = JSON.object([name: .array(Array(repeating: parts[2], count: place + 1))])
+            let field = try #require(of.groups(for: values).flatMap(\.fields).first { $0.id == ".\(name)" })
+            #expect(of.items(of: field, in: values)[place].name == parts[3].string, "\(test.text)")
+        }
     }
 
     @Test func addsOneWithItsDefaultsAndTakesItOutAgain() throws {
@@ -115,13 +147,39 @@ struct AntennasTests {
     }
 
     @Test(arguments: [
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","items":{"properties":{"a":{"type":"string","description":"Some"}}}}"#,
+        #"{"type":"array","title":"Ports","default":[{"a":"b"}],"items":{"type":"object","title":"Port","required":["a"],"properties":{"a":{"type":"string","minLength":2}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"object","title":"Log","properties":{"b":{"type":"integer","minimum":1}}}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"enum":["x",1,true]},"b":{"oneOf":[{"const":1,"title":"One"}]},"c":{"type":"string","enum":[]}}}}"#
+    ]) func drawsAListOfGroupsOfSettings(_ schema: String) throws {
+        let form = SchemaForm(schema: .object(["type": "object", "properties": .object(["list": try JSON.parse(schema)])]))
+        #expect(form.groups(for: .object([:])).flatMap(\.fields).map(\.isList) == [true])
+    }
+
+    @Test func aListStartsWithItsDefault() throws {
+        let form = SchemaForm(
+            schema: try JSON.parse(
+                #"{"properties":{"list":{"type":"array","default":[{"a":"b"}],"items":{"type":"object","properties":{"a":{"type":"string"},"c":{"type":"number","default":2}}}}}}"#))
+        #expect(form.filled(.object([:])).isSame(as: try JSON.parse(#"{"list":[{"a":"b","c":2}]}"#)))
+        #expect(form.filled(.object(["list": .array([])])).isSame(as: .object(["list": .array([])])))
+    }
+
+    /// The first three are lists that Android draws.
+    @Test(arguments: [
         #"{"type":"array","items":{"type":"string"}}"#,
-        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"object","properties":{}}}}}"#,
-        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"array","items":{"type":"string"}}}}}"#,
-        #"{"type":"array","minItems":1,"items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
         #"{"type":"array","description":"Some","items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
-        #"{"type":"array","default":[],"items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
-        #"{"type":"array","items":{"properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","items":{"type":"object","description":"Some","properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"object","properties":{}}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"object","required":["b"],"properties":{"b":{"type":"string"}}}}}}"#,
+        #"{"type":"array","items":{"type":"object","required":["a"],"properties":{"a":{"type":"object","properties":{"b":{"type":"string"}}}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"array","items":{"type":"string"}}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"string","format":"uri"}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"number","multipleOf":5}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"integer","enum":["x"]}}}}"#,
+        #"{"type":"array","items":{"type":"object","properties":{"a":{"enum":["x","x"]}}}}"#,
+        #"{"type":"array","minItems":1,"items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","default":"a","items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
         #"{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"a":{"type":"string"}}}}"#
     ]) func drawsNoOtherList(_ schema: String) throws {
         let form = SchemaForm(schema: .object(["type": "object", "properties": .object(["list": try JSON.parse(schema)])]))

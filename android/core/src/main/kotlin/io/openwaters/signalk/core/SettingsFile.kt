@@ -63,7 +63,11 @@ class SettingsFile(val json: JsonElement) {
                     val choice = mapOf("const" to JsonPrimitive(text), "title" to JsonPrimitive(other.replace("{value}", text)))
                     fitted["oneOf"] = JsonArray(setting["oneOf"].array + JsonObject(choice))
                 }
-                setting["x-choices"].string?.let { list -> fitted["enum"] = JsonArray(choices[list].orEmpty().map(::JsonPrimitive)) }
+                setting["x-choices"].string?.let { list ->
+                    fitted["enum"] = JsonArray(choices[list].orEmpty().map(::JsonPrimitive))
+                    // What the boat has can name an item of a list, and a choice that the file writes can't.
+                    fitted["x-choices"] = JsonPrimitive(list)
+                }
                 (setting["items"] as? JsonObject)?.let { fitted["items"] = fit(it) }
                 properties[name] = JsonObject(fitted)
             }
@@ -186,7 +190,7 @@ internal fun JsonObject.write(path: List<String>, value: JsonElement?): JsonObje
     val item = path.getOrNull(1)?.toIntOrNull()
     val child = when {
         path.size == 1 -> value
-        inside is JsonArray -> JsonArray(inside.mapIndexed { index, it -> if (index == item && it is JsonObject) it.write(path.drop(2), value) else it })
+        inside is JsonArray && item != null -> JsonArray(inside.mapIndexed { index, it -> if (index == item && it is JsonObject) it.write(path.drop(2), value) else it })
         else -> (inside as? JsonObject ?: EMPTY).write(path.drop(1), value)
     }
     return JsonObject(if (child == null) this - first else this + (first to child))
@@ -200,8 +204,33 @@ internal fun isSame(one: JsonElement?, other: JsonElement?) = one?.text == other
 /** Whether two values hold the same, in whatever order their fields are and however a number was written. */
 fun JsonElement.holdsSameAs(other: JsonElement): Boolean = when {
     this is JsonObject && other is JsonObject -> keys == other.keys && all { (key, value) -> value.holdsSameAs(other.getValue(key)) }
-    this is JsonArray && other is JsonArray -> size == other.size && zip(other).all { (one, two) -> one.holdsSameAs(two) }
+    this is JsonArray && other is JsonArray -> size == other.size && indices.all { this[it].holdsSameAs(other[it]) }
     else -> isSame(this, other)
+}
+
+/**
+ * These settings with what someone changed in them since [from], put onto [onto]: what the boat has by now. A setting
+ * they left alone follows the boat, so that a save doesn't put back what someone else changed meanwhile.
+ */
+fun JsonObject.rebased(from: JsonObject, onto: JsonObject): JsonObject {
+    fun isGroup(value: JsonElement?) = value == null || value is JsonObject
+    // In the boat's order, so that a save moves nothing in what is saved.
+    val settings = (onto.keys + keys + from.keys).mapNotNull { name ->
+        val mine = this[name]
+        val was = from[name]
+        val now = onto[name]
+        val isLeftAlone = if (mine == null || was == null) mine == was else mine.holdsSameAs(was)
+        val value = when {
+            isLeftAlone -> now
+            // A group is gone here once its last setting is cleared, and gone there when someone removed it. What each side did
+            // to the settings in it still counts one by one.
+            isGroup(mine) && isGroup(was) && isGroup(now) && listOf(mine, was, now).count { it != null } >= 2 ->
+                (mine as? JsonObject ?: EMPTY).rebased(was as? JsonObject ?: EMPTY, now as? JsonObject ?: EMPTY).takeIf { it.isNotEmpty() }
+            else -> mine
+        }
+        value?.let { name to it }
+    }
+    return JsonObject(settings.toMap())
 }
 
 /** Whether a value counts as on, as the web's code reads it. */

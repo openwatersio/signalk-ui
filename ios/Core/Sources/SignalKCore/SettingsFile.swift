@@ -190,6 +190,8 @@ extension SettingsFile {
                 }
                 if let list = setting["x-choices"]?.string {
                     fitted["enum"] = .array((choices[list] ?? []).map(JSON.string))
+                    // What the boat has can name an item of a list, and a choice that the file writes can't.
+                    fitted["x-choices"] = .string(list)
                 }
                 if let items = setting["items"]?.object { fitted["items"] = .object(fit(items)) }
                 properties[name] = .object(fitted)

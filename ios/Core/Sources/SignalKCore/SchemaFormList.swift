@@ -10,16 +10,74 @@ extension SchemaForm {
         public let name: String
     }
 
-    /// The form of one thing in a list, for a list that the apps can draw: of things with single settings only. A schema
-    /// that says anything else, such as how many there can be, asks for something the apps don't do.
+    /// The form of one thing in a list, for a list that the apps can draw: of groups of settings, with no lists in them.
+    /// A schema that says anything else, such as how many there can be, asks for something the form doesn't do. Android's
+    /// rule is `isList` in SchemaForm.kt. It also takes lists of plain values, and a `description` of the list or of each
+    /// thing in it, which have no place here.
     func itemForm(of schema: JSON) -> SchemaForm? {
-        guard schema["type"] == "array", let items = schema["items"], items["type"] == "object",
-            Set(schema.object?.keys ?? []).isSubset(of: ["type", "title", "items"]),
-            Set(items.object?.keys ?? []).isSubset(of: ["type", "title", "required", "properties"]),
-            let settings = items["properties"]?.object, !settings.keys.isEmpty,
-            settings.entries.allSatisfy({ Self.kind(of: $0.value, named: $0.key) != nil })
+        guard schema["type"] == "array", let items = schema["items"],
+            Set(schema.object?.keys ?? []).isSubset(of: ["type", "title", "items", "default"]),
+            schema["default"] == nil || schema["default"]?.array != nil,
+            items["description"] == nil, Self.isDrawn(items)
         else { return nil }
         return SchemaForm(schema: items, requiredWords: requiredWords)
+    }
+
+    /// What a schema can say of a setting that the form draws or checks.
+    private static let drawn: Set = [
+        "type", "title", "description", "default", "enum", "oneOf", "format", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+        "minLength", "maxLength", "pattern", "$schema", "$id", "id", "examples", "x-choices"
+    ]
+    private static let numbers = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength"]
+
+    /// Whether the form draws all of a group in a list's item, or of the item itself.
+    private static func isDrawn(_ group: JSON, isItem: Bool = true) -> Bool {
+        guard Set(group.object?.keys ?? []).isSubset(of: ["type", "title", "description", "properties", "required", "$schema", "$id", "id", "examples"]),
+            group["type"] == nil || group["type"] == "object",
+            group["required"] == nil || group["required"]?.array != nil,
+            // A group is saved once something in it is, so the form can't say what one that isn't there would need.
+            isItem || group["required"] == nil && group["description"] == nil,
+            let settings = group["properties"]?.object, !settings.keys.isEmpty
+        else { return false }
+        let required = group["required"]?.array ?? []
+        return settings.entries.allSatisfy { name, setting in
+            if setting["properties"] != nil || setting["type"] == "object" { return !required.contains(.string(name)) && isDrawn(setting, isItem: false) }
+            return isSetting(setting, named: name)
+        }
+    }
+
+    private static func isSetting(_ setting: JSON, named name: String) -> Bool {
+        guard let object = setting.object, Set(object.keys).isSubset(of: drawn),
+            setting["format"] == nil || setting["format"] == "password",
+            setting["type"] == nil || setting["type"]?.string != nil,
+            // Older drafts wrote some rules another way, such as an "exclusiveMinimum" of true.
+            numbers.allSatisfy({ setting[$0] == nil || setting[$0]?.number != nil }),
+            setting["pattern"] == nil || setting["pattern"]?.string != nil,
+            setting["oneOf"] == nil && setting["enum"] == nil || isChoice(setting)
+        else { return false }
+        return kind(of: setting, named: name) != nil
+    }
+
+    /// Choices written as plain values, or each as one value with a title, that are all different. There can be none yet,
+    /// as on a boat where nothing reports a position.
+    private static func isChoice(_ setting: JSON) -> Bool {
+        guard setting["oneOf"] == nil || setting["enum"] == nil, (numbers + ["pattern"]).allSatisfy({ setting[$0] == nil }) else { return false }
+        let options = setting["oneOf"]?.array
+        guard let values = setting["enum"]?.array ?? options?.compactMap({ $0["const"] }),
+            options?.allSatisfy({ $0["const"] != nil && Set($0.object?.keys ?? []).isSubset(of: ["const", "title"]) }) ?? true
+        else { return false }
+        // A choice of another type than the setting's is one the schema refuses, and null is a setting nobody filled in.
+        return Set(values.map(\.text)).count == values.count
+            && values.allSatisfy { value in
+                switch setting["type"]?.string {
+                case nil: value != .null && value.array == nil && value.object == nil
+                case "string": value.string != nil
+                case "number": value.number != nil
+                case "integer": value.number.map { $0 == $0.rounded() } ?? false
+                case "boolean": value.bool != nil
+                default: false
+                }
+            }
     }
 
     /// What is in a list now.
@@ -33,24 +91,22 @@ extension SchemaForm {
         }
     }
 
-    /// What to call a thing in a list: its own name if it has one, or the first text in it. Without either it is numbered,
-    /// as what the schema calls each one.
+    /// What to call a thing in a list: its own name if it has one, or the first text in it. A default says nothing about
+    /// which one it is, so it isn't used. Nor is a choice that the schema writes, which says what a thing is like, as one of
+    /// what the boat has (`x-choices`) says which it is. Nor is a secret, which a heading would show. Without a name it is
+    /// numbered, as what the schema calls each one.
     private func name(of item: JSON, at place: Int) -> String {
-        let texts = groups(for: item).flatMap(\.fields).filter { field in
-            switch field.kind {
-            case .text(let isSecret): !isSecret
-            case .choice: field.schema["type"] == "string"
-            default: false
-            }
+        let texts = (item.object?.entries ?? []).compactMap { key, held -> (key: String, text: String)? in
+            guard let listed = schema["properties"]?[key],
+                listed["x-choices"] != nil || Self.kind(of: listed, named: key) == .text(isSecret: false),
+                let text = held.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, listed["default"] != held
+            else { return nil }
+            return (key, text)
         }
-        let named = texts.first { $0.path.last?.range(of: "name|title|label", options: [.regularExpression, .caseInsensitive]) != nil }
-        if let field = named ?? texts.first, let text = item.read(field.path)?.string, !text.trimmingCharacters(in: .whitespaces).isEmpty,
-            field.schema["default"] != .string(text)
-        {
-            guard case .choice(let choices) = field.kind else { return text }
-            return choices.first { $0.value == .string(text) }?.title ?? text
-        }
-        return "\(schema["title"]?.string ?? "Item") \(place + 1)"
+        let named = texts.first { $0.key.range(of: "name|title|label", options: [.regularExpression, .caseInsensitive]) != nil }
+        if let text = (named ?? texts.first)?.text { return text }
+        let title = schema["title"]?.string ?? ""
+        return "\(title.isEmpty ? "Item" : title) \(place + 1)"
     }
 
     /// The values with one more in a list, which starts with its defaults.

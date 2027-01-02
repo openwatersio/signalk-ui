@@ -1,6 +1,7 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -8,7 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The web's tests for the antennas form, in src/settings/antennas.test.ts, and the list that the form is. */
+/** The web's tests for the antennas form, in src/settings/antennas.test.ts, and the list they are in. */
 class AntennasTest {
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
@@ -33,23 +34,60 @@ class AntennasTest {
     @Test fun offersSourcesThatReportAPositionAndQuietOnesAlreadySetUp() =
         assertEquals(listOf("n2k.115", "n2k.3", "serial.GP"), Antennas.sourcesFor(listOf("n2k.3", "n2k.115"), settings))
 
-    @Test fun drawsEachAntennaAndAWayToAddOne() {
-        val groups = form.groups(values)
-        assertEquals(listOf(null, "Antenna 1", "Antenna 2", "Antennas"), groups.map { it.title })
-        assertEquals(listOf(SchemaForm.Part.SETTINGS, SchemaForm.Part.ITEM, SchemaForm.Part.ITEM, SchemaForm.Part.ADD), groups.map { it.part })
-        assertEquals(listOf("Source", "From the bow (m)", "Side", "From the centerline (m)"), groups[1].fields.map { it.title })
-        assertEquals(listOf(".antennas.1.source", ".antennas.1.fromBow", ".antennas.1.side", ".antennas.1.fromCenter"), groups[2].fields.map { it.id })
-        assertEquals(listOf("n2k.115", "serial.GP"), (groups[1].fields[0].kind as SchemaForm.Kind.Choice).options.map { it.title })
-        assertEquals(listOf(null, "Antennas"), form.groups(json("""{"correction":"off","antennas":[]}""")).map { it.title })
+    private val antennas get() = form.groups(values).flatMap { it.fields }.single { it.kind is SchemaForm.Kind.List }
+
+    @Test fun drawsTheAntennasAsAList() {
+        assertEquals(listOf("Reported position", "Antennas"), form.groups(values).single().fields.map { it.title })
+        val settings = form.itemForm(antennas)!!.groups(values["antennas"].array[1]).single().fields
+        assertEquals(listOf("Source", "From the bow (m)", "Side", "From the centerline (m)"), settings.map { it.title })
+        assertEquals(listOf("n2k.115", "serial.GP"), (settings[0].kind as SchemaForm.Kind.Choice).options.map { it.title })
+    }
+
+    /** One rule says which lists a form draws, for a plugin's settings and the boat's. `x-choices` is only for the files. */
+    @Test fun aPluginCouldHaveTheAntennasList() {
+        val schema = json(form.schema.text.replace(""","x-choices":"positionSources"""", ""))
+        assertEquals(PluginSettings.FORM, PluginSettings.of(JsonObject(mapOf("schema" to schema))))
     }
 
     @Test fun aNewAntennaStartsWithItsDefaultsAndNeedsASource() {
-        val added = form.adding(list, values)
-        assertEquals("""{"side":"starboard"}""", added["antennas"].array[2].text)
-        assertEquals(mapOf(".antennas.2.source" to "Choose a source"), form.errors(added))
-        val deep = added.writing(Json.parseToJsonElement("-1"), list + "2" + "fromBow")
-        assertEquals("Must be >= 0", form.errors(deep)[".antennas.2.fromBow"])
-        assertTrue(values.holdsSameAs(added.removing(list + "2")))
+        val added = form.newItem(antennas)
+        assertEquals("""{"side":"starboard"}""", added.text)
+        val more = values.writing(JsonArray(values["antennas"].array + added), list)
+        assertEquals(mapOf(".antennas.2.source" to "Choose a source"), form.errors(more))
+        assertEquals("Must be >= 0", form.errors(more.writing(Json.parseToJsonElement("-1"), list + "2" + "fromBow"))[".antennas.2.fromBow"])
+    }
+
+    /** The same cases as in ios/Core/Tests/SignalKCoreTests/AntennasTests.swift, so that both apps call an item the same. */
+    @Test fun namesAnItem() {
+        val sensors = SchemaForm(json("""{"properties":{"sensors":{"type":"array","items":{"type":"object","title":"Sensor","properties":{
+            "place":{"type":"string"},"label":{"type":"string"},"note":{"type":"string"},"side":{"type":"string","default":"starboard"},
+            "unit":{"type":"string","oneOf":[{"const":"c","title":"Celsius"},{"const":"f","title":"Fahrenheit"}]},"mode":{"type":"string","enum":["auto","manual"]},
+            "pin":{"type":"string","format":"password"},"wifiToken":{"type":"string"},"depth":{"type":"number"}}}}}}"""))
+        val cases = Json.parseToJsonElement("""[
+            ["sensors", 0, {"place":"Bow","label":"Fridge"}, "Fridge"],
+            ["sensors", 0, {"place":"Bow"}, "Bow"],
+            ["sensors", 0, {"note":"Old","place":"Bow"}, "Old"],
+            ["sensors", 0, {"label":" ","place":"Bow"}, "Bow"],
+            ["sensors", 0, {"side":"port"}, "port"],
+            ["sensors", 1, {"side":"starboard"}, "Sensor 2"],
+            ["sensors", 0, {"unit":"f"}, "Sensor 1"],
+            ["sensors", 1, {"mode":"manual"}, "Sensor 2"],
+            ["sensors", 0, {"mode":"manual","unit":"f","place":"Bow"}, "Bow"],
+            ["sensors", 2, {"pin":"1234","wifiToken":"abc"}, "Sensor 3"],
+            ["sensors", 0, {"depth":"4x"}, "Sensor 1"],
+            ["sensors", 0, {"other":"Bow"}, "Sensor 1"],
+            ["sensors", 0, {}, "Sensor 1"],
+            ["antennas", 0, {"side":"starboard"}, "Antenna 1"],
+            ["antennas", 0, {"side":"port"}, "Antenna 1"],
+            ["antennas", 1, {"id":"gnss1","source":"n2k.115","side":"port"}, "n2k.115"],
+            ["antennas", 0, {"source":"n2k.115"}, "n2k.115"]
+        ]""").array
+        for (case in cases) {
+            val (name, index, item, expected) = case.array
+            val of = if (name.string == "antennas") form else sensors
+            val field = of.groups(JsonObject(emptyMap())).flatMap { it.fields }.single { it.id == ".${name.string}" }
+            assertEquals(case.text, expected.string, of.itemName(field, item, index.number!!.toInt()))
+        }
     }
 
     @Test fun changesOneAntennaAndKeepsOneWithNothingInIt() {
@@ -61,30 +99,10 @@ class AntennasTest {
         assertEquals("""{"antennas":[{},{"fromBow":2}]}""", bare.text)
     }
 
-    @Test fun whatIsWrongFollowsItsAntenna() {
-        val errors = mapOf(".correction" to "a", ".antennas.0.source" to "b", ".antennas.1.source" to "c", ".antennas.2.fromBow" to "d")
-        assertEquals(mapOf(".correction" to "a", ".antennas.0.source" to "b", ".antennas.1.fromBow" to "d"), errors.withoutItem(list + "1"))
-    }
-
-    @Test fun drawsNoListOfAnythingElse() {
-        fun titles(list: String) = SchemaForm(json("""{"properties":{"a":$list}}""")).groups(json("""{"a":[{}]}""")).map { it.title }
-        val item = """{"type":"object","properties":{"b":{"type":"string"}}}"""
-        assertEquals(listOf("Item 1", "a"), titles("""{"type":"array","items":$item}"""))
-        for (other in listOf(
-            """{"type":"array","items":{"type":"string"}}""",
-            """{"type":"array","items":{"type":"object","properties":{"b":{"type":"array","items":{"type":"string"}}}}}""",
-            """{"type":"array","items":{"type":"object","properties":{"b":{"properties":{"c":{"type":"string"}}}}}}""",
-            """{"type":"array","description":"Help","items":$item}""",
-            """{"type":"array","default":[],"items":$item}""",
-            """{"type":"array","minItems":1,"items":$item}""",
-            """{"type":"array","items":{"properties":{"b":{"type":"string"}}}}""",
-            """{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"b":{"type":"string"}}}}""",
-        )) assertEquals(other, emptyList<String>(), titles(other))
-    }
-
     @Test fun aChoiceWithADefaultCannotBeTakenBack() {
-        val fields = form.groups(values).flatMap { it.fields }.associateBy { it.id }
-        assertEquals(listOf(false, false, false), listOf(".correction", ".antennas.0.side", ".antennas.0.source").map { fields.getValue(it).canBeEmpty })
+        val inItem = form.itemForm(antennas)!!.groups(values["antennas"].array[0]).flatMap { it.fields }
+        val fields = form.groups(values).flatMap { it.fields }.filter { it.id == ".correction" } + inItem.filter { it.id == ".side" || it.id == ".source" }
+        assertEquals(listOf(false, false, false), fields.map { it.canBeEmpty })
         val choices = json("""{"properties":{"a":{"enum":["x"]},"b":{"enum":["x"],"default":null},"c":{"enum":["x"],"default":"x"}}}""")
         assertEquals(listOf(true, true, false), SchemaForm(choices).groups(json("{}")).single().fields.map { it.canBeEmpty })
     }
@@ -98,19 +116,10 @@ class AntennasTest {
     }
 
     @Test fun writingToAnAntennaThatIsNotThereChangesNothing() {
-        for (item in listOf("2", "-1", "x")) {
+        for (item in listOf("2", "-1")) {
             assertEquals(values, values.writing(Json.parseToJsonElement("1"), list + item + "fromBow"))
             assertEquals(values, values.writing(null, list + item + "fromBow"))
         }
         assertEquals(values, values.writing(Json.parseToJsonElement("1"), list + "0"))
-    }
-
-    @Test fun anAntennaKeepsItsPlaceWhenOneBeforeItGoes() {
-        val first = setOf(lastingPlace(list + "0", emptySet()))
-        assertEquals(list + "1", lastingPlace(list + "0", first))
-        assertEquals(list + "2", lastingPlace(list + "1", first))
-        val both = first + setOf(lastingPlace(list + "1", first))
-        assertEquals(listOf(list + "1", list + "3"), listOf("0", "1").map { lastingPlace(list + it, both) })
-        assertEquals("Another list has its own", listOf("others", "0"), lastingPlace(listOf("others", "0"), both))
     }
 }

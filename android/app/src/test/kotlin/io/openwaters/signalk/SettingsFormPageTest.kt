@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -250,37 +251,80 @@ class SettingsFormPageTest {
     private fun sensor(id: String, source: String, fromBow: String, fromCenter: String) =
         """{"sensorId":"$id","${'$'}source":"$source","fromBow":$fromBow,"fromCenter":$fromCenter}"""
 
+    private fun touch(label: String) = compose.onNodeWithContentDescription(label).performClick()
+
     @Test fun addsAnAntennaAndSaysWhatItNeeds() {
         open("antennas")
-        see("Antenna 1")
         see("n2k.1")
-        see("Port")
-        see("0.5")
-        scrollTo("Add to Antennas")
-        row("Add to Antennas").performClick()
+        touch("Add to Antennas")
+        // The new antenna opens on a page of its own. Saving is the form's.
         see("Antenna 2")
         see("Starboard")
+        assertEquals(false, isThere("Save"))
+        touch("Back")
         compose.onNodeWithText("Save").performClick()
         see("Choose a source")
+        compose.onNodeWithText("Choose a source").assertIsDisplayed()
         assertEquals(emptyList<String>(), saves.toList())
-        compose.onNode(hasClickAction() and hasText("Choose a source")).performClick()
+        row("Antenna 2").performClick()
+        see("Choose a source")
+        row("Source").performClick()
         see("n2k.2")
         compose.onNodeWithText("n2k.2").performClick()
+        // It is called by its source once it has one.
+        compose.onNodeWithContentDescription("Remove n2k.2").assertExists()
+        // The back button of the phone leaves the antenna, not the form.
+        compose.runOnIdle { back.onBackPressed() }
+        see("n2k.1")
+        assertEquals(false, isThere("Leave without saving?"))
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "GPS antennas" }
         val sent = listOf(sensor("gnss1", "n2k.1", "4", "-0.5"), sensor("gnss2", "n2k.2", "null", "null")).joinToString(",")
         assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[$sent]}""", saves.single())
     }
 
+    @Test fun changesAnAntennaOnItsOwnPage() {
+        open("antennas")
+        see("n2k.1")
+        row("n2k.1").performClick()
+        see("Port")
+        see("0.5")
+        field("From the bow (m)").performTextReplacement("-3")
+        touch("Back")
+        compose.onNodeWithText("Save").performClick()
+        see("Must be >= 0")
+        row("n2k.1").performClick()
+        field("From the bow (m)").performTextReplacement("3")
+        touch("Back")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[${sensor("gnss1", "n2k.1", "3", "-0.5")}]}""", saves.single())
+    }
+
     @Test fun removesAnAntenna() {
         open("antennas")
-        see("Antenna 1")
-        compose.onNodeWithContentDescription("Remove Antenna 1").performClick()
-        compose.waitUntil(5_000) { !isThere("Antenna 1") }
+        see("n2k.1")
+        row("n2k.1").performClick()
+        touch("Remove n2k.1")
+        compose.waitUntil(5_000) { !isThere("n2k.1") }
         assertEquals("Nothing is sent until it is saved", emptyList<String>(), saves.toList())
         compose.onNodeWithText("Save").assertIsEnabled().performClick()
         compose.waitUntil(10_000) { saves.isNotEmpty() }
         assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[]}""", saves.single())
+    }
+
+    @Test fun putsTheAntennasInAnotherOrder() {
+        val first = sensor("gnss1", "n2k.1", "4", "null")
+        val second = sensor("gnss2", "n2k.2", "2", "null")
+        antennas = """{"correction":"off","sensors":[$first,$second]}"""
+        open("antennas")
+        see("n2k.2")
+        val moves = row("n2k.2").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move up"), moves.map { it.label })
+        compose.runOnUiThread { moves.single().action() }
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[$second,$first]}""", saves.single())
     }
 
     @Test fun saysWhyTheAntennasDidNotLoad() {
@@ -290,7 +334,7 @@ class SettingsFormPageTest {
         see("Disk unreadable")
         loading = 200
         compose.onNodeWithText("Try again").performClick()
-        see("Antenna 1")
+        see("n2k.1")
     }
 
     @Test fun anAnswerThatIsNotAboutAntennasOpensNoForm() {
@@ -298,36 +342,24 @@ class SettingsFormPageTest {
         antennas = """{"error":"upstream unavailable"}"""
         open("antennas")
         see("Couldn’t load the antennas")
-        assertEquals(false, isThere("Add to Antennas"))
+        compose.onNodeWithContentDescription("Add to Antennas").assertDoesNotExist()
         compose.onNodeWithText("Save").assertIsNotEnabled()
         antennas = kept
         compose.onNodeWithText("Try again").performClick()
-        see("Antenna 1")
+        see("n2k.1")
     }
 
     @Test fun aChoiceWithADefaultOffersNothingElse() {
         open("antennas")
-        see("Antenna 1")
+        see("n2k.1")
         for ((title, other) in listOf("Reported position" to "Both, as separate sources", "Side" to "Starboard")) {
+            if (title == "Side") row("n2k.1").performClick()
             row(title).performClick()
             see(other)
             assertEquals(title, false, isThere("Not set"))
             compose.onNodeWithText(other).performClick()
             compose.waitForIdle()
         }
-    }
-
-    // Tall enough for both antennas, as a row that scrolls away forgets how its number was typed.
-    @Config(qualifiers = "w411dp-h1600dp-port")
-    @Test fun whatIsTypedStaysWithItsAntenna() {
-        antennas = """{"correction":"off","sensors":[${sensor("gnss1", "n2k.1", "4", "null")},${sensor("gnss2", "n2k.2", "2", "null")}]}"""
-        open("antennas")
-        see("Antenna 1")
-        compose.onNode(hasSetTextAction() and hasText("From the bow (m)") and hasText("2")).performTextReplacement("3.")
-        compose.onNodeWithContentDescription("Remove Antenna 1").performClick()
-        compose.waitUntil(5_000) { !isThere("Antenna 2") }
-        // A number is shown as it was typed only by the row that it was typed in.
-        see("3.")
     }
 
     @Test fun aSecretAndANumberKeepWhatIsTyped() {
