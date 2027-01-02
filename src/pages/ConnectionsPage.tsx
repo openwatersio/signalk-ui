@@ -15,6 +15,7 @@ import { useConnectionState } from '@/server/connection'
 import { queries, useDeleteConnection, useDiscover, useEnableConnection, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import {
+  choose,
   connectionSchema,
   describeFound,
   explainErrors,
@@ -160,6 +161,7 @@ export function ConnectionPage() {
                   isFirstTime={false}
                   saveLabel={isNew ? 'Add connection' : undefined}
                   transformErrors={explainErrors}
+                  adjust={choose}
                   above={
                     connection &&
                     ((form, change) =>
