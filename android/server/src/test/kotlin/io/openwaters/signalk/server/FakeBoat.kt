@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import javax.net.ServerSocketFactory
 
 /** Answers as signalk-server does with security on, for one boat. */
-class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0, private val isLocked: Boolean = true) : AutoCloseable {
+class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0, @Volatile var isLocked: Boolean = true) : AutoCloseable {
     private val self = "vessels.$self"
     private val server = MockWebServer()
     val url get() = server.url("/").toString().removeSuffix("/")

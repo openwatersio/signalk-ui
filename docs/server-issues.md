@@ -975,6 +975,15 @@ These would help other clients the most:
 - **In this UI:** someone who can't write has no answers. They can turn sound off for their own device.
 - **Status:** asked for in [#2528](https://github.com/SignalK/signalk-server/issues/2528).
 
+## A server without users takes requests that nobody can approve
+
+- **Where:** `POST /signalk/v1/access/requests` in 2.39.0, with security enabled and no users, which is how the Docker image starts.
+- **What happens:** `loginStatus` says `noUsers` and `allowDeviceAccessRequests` together, and a request is answered 202 and `PENDING`. Unless a device was approved as an admin before the last user was removed, nobody can approve it, and a device that asks waits until someone makes the first admin.
+- **Evidence:** a request to a clean server started with `--securityenabled`.
+- **In this UI:** the iOS and Android apps don't offer to request access while nobody has an account. They show the form for the first admin.
+- **What would need to change:** the server would refuse a request while neither a user nor a device can approve it, and `allowDeviceAccessRequests` would say so.
+- **Status:** not reported upstream.
+
 ## A unit preset can be listed and then refused
 
 - **Where:** `src/interfaces/unitpreferences-api.js`. `GET /signalk/v1/unitpreferences/presets` names every `.json` file in the folder of custom presets. Reading, saving and deleting one take only letters, digits, `_` and `-` in its name.

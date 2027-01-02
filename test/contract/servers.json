@@ -290,6 +290,61 @@
         "canSignIn": true,
         "canAsk": false
       }
+    },
+    {
+      "name": "nobody has an account yet, so nobody can approve a request",
+      "login": {
+        "status": "notLoggedIn",
+        "authenticationRequired": true,
+        "readOnlyAccess": false,
+        "allowDeviceAccessRequests": true,
+        "noUsers": true
+      },
+      "expected": {
+        "canRead": false,
+        "canWrite": false,
+        "isAdmin": false,
+        "canSignIn": true,
+        "canAsk": false,
+        "needsFirstAdmin": true
+      }
+    },
+    {
+      "name": "the first admin takes a setup code from an internet address",
+      "login": {
+        "status": "notLoggedIn",
+        "authenticationRequired": true,
+        "readOnlyAccess": true,
+        "noUsers": true,
+        "securitySetupCodeRequired": true
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": false,
+        "isAdmin": false,
+        "canSignIn": true,
+        "canAsk": false,
+        "needsFirstAdmin": true,
+        "needsSetupCode": true
+      }
+    },
+    {
+      "name": "a device that was let in before the last user went is still in",
+      "login": {
+        "status": "loggedIn",
+        "authenticationRequired": true,
+        "userLevel": "admin",
+        "username": "tablet",
+        "noUsers": true
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": true,
+        "isAdmin": true,
+        "canSignIn": false,
+        "canAsk": false,
+        "name": "tablet"
+      }
     }
   ]
 }

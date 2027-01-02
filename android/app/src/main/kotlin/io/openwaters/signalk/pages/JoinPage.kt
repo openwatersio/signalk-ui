@@ -80,20 +80,27 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?, onBack: 
             }
             if (answer?.access == null) onDone?.invoke() else hasAnswered = true
         }
-        if (!hasAsked) {
+        if (!hasAsked && session.state.value.access?.needsFirstAdmin != true) {
             hasAsked = true
             if (saved.request == null) ask()
         }
     }
     val needsNothing = saved.request == null && (saved.tokenFor(state.url) != null || state.access?.canSignIn == false)
     LaunchedEffect(needsNothing) { if (needsNothing) onDone?.invoke() }
-    if (isSigningIn) {
-        BackHandler { isSigningIn = false }
-        return SignInPage(session, onBack = { isSigningIn = false })
-    }
-    val request = saved.request
     // Someone who has read how the request ended doesn't need its row in Notifications any more.
     val leave = onDone?.let { { if (joining != Joining.ADDED) session.forgetRefusal(); it() } }
+    val isFirst = state.access?.needsFirstAdmin == true
+    // Making the first admin can fail and leave one all the same. The page then goes on as the one to sign in, with what went wrong.
+    LaunchedEffect(isFirst) { if (isFirst) isSigningIn = true }
+    // An earlier request can still be taken back where someone opens it.
+    val isRequest = joining == Joining.CLOSED && onDone != null && saved.request != null
+    if (hasAnswered && !needsNothing && !isRequest && (isSigningIn || isFirst)) {
+        val out = if (isFirst) onBack ?: leave else { { isSigningIn = false } }
+        BackHandler(out != null) { out?.invoke() }
+        val look = onDone?.takeIf { isFirst && joining == Joining.ADDED && state.access?.canRead == true }
+        return SignInPage(session, out, onIn = { isSigningIn = false }, onLook = look)
+    }
+    val request = saved.request
     // Whoever just asked goes back to choose another way in, and whoever came to look at the request only leaves.
     val back = if (request != null && joining != Joining.CLOSED) session::stopWaiting else onBack ?: leave
     BackHandler(back != null) { back?.invoke() }

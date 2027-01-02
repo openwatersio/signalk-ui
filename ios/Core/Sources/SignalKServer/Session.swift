@@ -1261,12 +1261,43 @@ public final class Session: Identifiable {
 
     /// Signs in where the boat is now, and nowhere else: another address could be anyone's.
     public func signIn(name: String, password: String) async throws {
+        try await signIn(on: confirmed(at: address), name: name, password: password)
+    }
+
+    private func signIn(on link: Connection, name: String, password: String) async throws {
         let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
-        let link = try await confirmed(at: address)
         let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
         guard !isDiscarded else { return }
         guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
         take(token, from: link.address)
+    }
+
+    /// Makes the first admin where the boat is now, and signs them in. A boat that is open to everyone by now needs none, and
+    /// the same request would enable security there.
+    ///
+    /// What this device may do is read again when that fails: the account can be there all the same, or someone else made one,
+    /// and then there is someone to sign in as. It can also be that Signal K asks for a setup code it didn't ask for before.
+    public func createFirstAdmin(name: String, password: String, setupCode: String?) async throws {
+        let link = try await confirmed(at: address)
+        let since = era
+        do {
+            let login = try await link.json("/skServer/loginStatus", within: Connection.patience)
+            guard Access.isAnswer(login) else { throw ServerError(status: nil, message: "Can’t reach the server.") }
+            if Access(login).isOpen {
+                if since == era { restart() }
+                return
+            }
+            var admin: JSON.Object = ["userId": .string(name), "password": .string(password)]
+            if let setupCode { admin["setupCode"] = .string(setupCode) }
+            _ = try await link.json("/skServer/enableSecurity", method: "POST", body: .object(admin))
+            try await signIn(on: link, name: name, password: password)
+        } catch {
+            if let answer = try? await link.json("/skServer/loginStatus", within: Connection.patience), Access.isAnswer(answer),
+                since == era, self.link?.address == link.address {
+                access = Access(answer)
+            }
+            throw error
+        }
     }
 
     private func take(_ token: String, from address: String) {

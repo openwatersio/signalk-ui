@@ -1068,6 +1068,13 @@ final class AppTests: XCTestCase {
         picture("3 Users with someone new", after: 1)
         let added = try await users()
         XCTAssertEqual(added[name], "readonly")
+        // What was typed is what was saved.
+        var login = URLRequest(url: URL(string: servers[1] + "/signalk/v1/auth/login")!)
+        login.httpMethod = "POST"
+        login.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        login.httpBody = try JSONSerialization.data(withJSONObject: ["username": name, "password": "first"])
+        let (_, signedIn) = try await URLSession.shared.data(for: login)
+        XCTAssertEqual((signedIn as? HTTPURLResponse)?.statusCode, 200, "Someone new can’t sign in")
 
         // The one who is signed in can't lose admin or be removed.
         labeled("admin (you)").tap()
@@ -2158,6 +2165,69 @@ final class AppTests: XCTestCase {
         }
         // A spinner has taken the place of "Save". That can come back for a moment, and a touch fails as the screen goes.
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 15 * patience), "Still saving")
+    }
+
+    /// Signal K's Docker image starts with security on and no users, so there is nobody to sign in as or to ask.
+    @MainActor func testFirstAdmin() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/skServer/loginStatus": (
+                "application/json",
+                #"{"status":"notLoggedIn","authenticationRequired":true,"allowDeviceAccessRequests":true,"noUsers":true,"securitySetupCodeRequired":true}"#),
+            "/skServer/enableSecurity": ("application/json", #""Security enabled""#)
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.navigationBars["Create an admin account"])
+        XCTAssertFalse(app.buttons["Request access"].exists || app.buttons["Sign in with a password"].exists, "A way in that nobody can use")
+        let name = see(app.textFields["User name"])
+        name.tap()
+        name.typeText("admin")
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("admin")
+        XCTAssertFalse(app.buttons["Enable security"].isEnabled, "Sent without the setup code")
+        app.textFields["Setup code"].tap()
+        app.textFields["Setup code"].typeText("a1b2")
+        picture("1 The first admin", after: 1)
+        // The boat still says that nobody is in after the account was made, and the form can be sent again.
+        app.buttons["Enable security"].tap()
+        declineToSave()
+        XCTAssertTrue(wait(within: 15) { way.count("POST /skServer/enableSecurity") == 1 })
+        XCTAssertTrue(app.buttons["Enable security"].wait(for: \.isEnabled, toEqual: true, timeout: 15 * patience), "It can’t be sent again")
+        way.pages["/skServer/loginStatus"] = (
+            "application/json", #"{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"admin"}"#)
+        app.buttons["Enable security"].tap()
+        declineToSave()
+        see(app.staticTexts["Freeboard-SK"])
+        picture("2 In", after: 1)
+        XCTAssertEqual(way.count("POST /skServer/enableSecurity"), 2)
+    }
+
+    /// Someone made the account while the form was open, so there is someone to ask by now.
+    @MainActor func testFirstAdminWhenSomeoneElseWasFirst() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/skServer/loginStatus": (
+                "application/json", #"{"status":"notLoggedIn","authenticationRequired":true,"allowDeviceAccessRequests":true,"noUsers":true}"#),
+            "/skServer/enableSecurity": ("application/json", #""Security enabled""#)
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.navigationBars["Create an admin account"])
+        let name = see(app.textFields["User name"])
+        name.tap()
+        name.typeText("skipper")
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("wrong")
+        way.pages["/skServer/loginStatus"] = (
+            "application/json", #"{"status":"notLoggedIn","authenticationRequired":true,"allowDeviceAccessRequests":true}"#)
+        app.buttons["Enable security"].tap()
+        see(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Sign in to'")).firstMatch)
+        picture("1 Someone else was first", after: 1)
+        goBack()
+        see(app.buttons["Request access"])
+        see(app.buttons["Sign in with a password"])
+        picture("2 The other ways in", after: 1)
     }
 
     @MainActor func testTwoBoats() {

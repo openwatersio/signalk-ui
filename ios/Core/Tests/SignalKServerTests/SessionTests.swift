@@ -99,6 +99,72 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The setup code and the password are for this boat only.
+    @Test func makesNoAdminOnAnotherBoat() async throws {
+        let other = try await Way(to: Live.addresses[1])
+        other.answer("/skServer/loginStatus", with: #"{"status":"notLoggedIn","authenticationRequired":true,"noUsers":true}"#)
+        other.answer("/skServer/enableSecurity", with: #""Security enabled""#)
+        var server = SavedServer(name: "Boat", arrival: try await reach([Live.addresses[0]]))
+        server.addresses = [other.address]
+        let session = Session(server, secrets: Pocket())
+        session.start()
+        await until("notices") { session.state == .otherBoat }
+        await #expect(throws: ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: "a1b2")
+        }
+        #expect(!other.asked.contains { $0.hasPrefix("POST") })
+        session.stop()
+    }
+
+    @Test func makesTheFirstAdmin() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let status = "/skServer/loginStatus"
+        func hasNobody(_ more: String = "") {
+            way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":true,"noUsers":true\#(more)}"#)
+        }
+        hasNobody()
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("sees that nobody has an account") { session.state == .needsSignIn && session.access?.needsFirstAdmin == true }
+
+        // Something on the way answered in its place, which says nothing about the boat.
+        way.answer(status, with: "{}")
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        }
+
+        // Security was disabled since, and the same request would enable it for everyone.
+        way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":false}"#)
+        try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        #expect(!way.asked.contains("POST /skServer/enableSecurity"))
+        await until("is open to everyone") { session.access?.isOpen == true }
+        hasNobody()
+        session.restart()
+        await until("is locked again") { session.state == .needsSignIn }
+
+        // It asks for the code only from an internet address, which a device can have come to since.
+        hasNobody(#","securitySetupCodeRequired":true"#)
+        way.answer("/skServer/enableSecurity", with: #"{"message":"Enter the setup code"}"#, status: 403)
+        await #expect(throws: ServerError(status: 403, message: "Enter the setup code")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        }
+        #expect(session.access?.needsSetupCode == true)
+
+        // Someone else was first.
+        way.answer("/skServer/enableSecurity", with: #"{"message":"Security already enabled"}"#, status: 403)
+        way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":true}"#)
+        await #expect(throws: ServerError(status: 403, message: "Security already enabled")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: "a1b2")
+        }
+        #expect(session.access?.needsFirstAdmin == false && session.state == .needsSignIn)
+
+        way.answer("/skServer/enableSecurity", with: #""Security enabled""#)
+        way.answer(status, with: #"{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"admin"}"#)
+        try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        await until("is in as an admin") { session.state == .open && session.access?.isAdmin == true }
+        session.stop()
+    }
+
     /// While the app is away someone else may answer, so nothing gets louder until the boat is heard again.
     @Test func isBehindOnceItStops() async throws {
         let session = try await session()

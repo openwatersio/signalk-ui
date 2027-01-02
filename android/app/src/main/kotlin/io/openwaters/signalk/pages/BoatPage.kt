@@ -39,7 +39,8 @@ internal class SignIn(saved: SavedServer, state: SessionState) {
     private val signIn = saved.signIns[state.url ?: saved.addresses.first()] ?: saved.signIns.values.firstOrNull()
     val canSignIn = (signIn == null || isStrange) && (access?.canSignIn == true || state.connection == Connection.LOCKED)
     val hasSession = signIn != null && !isStrange
-    val isWaiting = canSignIn && saved.request != null
+    val needsFirstAdmin = canSignIn && access?.needsFirstAdmin == true
+    val isWaiting = canSignIn && !needsFirstAdmin && saved.request != null
     val canAsk = canSignIn && !isWaiting && access?.canAsk == true
     val who = when {
         hasSession -> signedInAs(access?.name ?: signIn!!.user)
@@ -71,7 +72,7 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val ways = listOfNotNull(
         if (signIn.isWaiting) Way("See the request", R.drawable.ic_person_add) { onOpen(Screen.Join(Joining.CLOSED)) } else null,
         if (signIn.canAsk) Way("Request access", R.drawable.ic_person_add) { onOpen(Screen.Join(Joining.ASKED)) } else null,
-        if (signIn.canSignIn && !signIn.isWaiting) Way(WITH_PASSWORD, R.drawable.ic_key) { onOpen(Screen.SignIn) } else null,
+        if (signIn.canSignIn && !signIn.isWaiting) Way(if (signIn.needsFirstAdmin) "Create an admin account" else WITH_PASSWORD, R.drawable.ic_key) { onOpen(Screen.SignIn) } else null,
         if (signIn.hasSession) Way("Sign out", R.drawable.ic_sign_out) { signingOut = session } else null,
     )
     ListPage(saved.name, onBack) {

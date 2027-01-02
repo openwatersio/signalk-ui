@@ -26,6 +26,9 @@ struct JoinView: View {
     @State private var hasAnswered = false
     @State private var hasAsked = false
     @State private var problem: String?
+    /// Nobody had an account when this came up. Making one can fail and leave one all the same, and the page for it then goes
+    /// on as the one to sign in, with what went wrong.
+    @State private var isForFirstAdmin = false
 
     /// Both this page and the one for a password notice a sign-in, and only the first may close anything.
     private func leave() {
@@ -34,6 +37,9 @@ struct JoinView: View {
         onDone()
     }
 
+    private var isFirst: Bool { isForFirstAdmin || session.access?.needsFirstAdmin == true }
+    /// There is someone to sign in as by now, and maybe to ask, so the other ways in are behind this one.
+    private var hasOtherWays: Bool { isForFirstAdmin && !needsNothing && session.access?.needsFirstAdmin == false }
     private var canLook: Bool { session.access?.canRead == true }
     private var needsNothing: Bool { session.access.map { $0.isOpen || $0.isSignedIn } ?? false }
 
@@ -42,7 +48,7 @@ struct JoinView: View {
 
     /// Going back from here stops the wait, so another way in can be chosen.
     private var isWaiting: Binding<Bool> {
-        Binding { session.server.asked != nil && !isStatus && (hasAnswered || !isNew) } set: { if !$0, !isDone { session.stopAsking() } }
+        Binding { !isFirst && session.server.asked != nil && !isStatus && (hasAnswered || !isNew) } set: { if !$0, !isDone { session.stopAsking() } }
     }
 
     var body: some View {
@@ -52,6 +58,8 @@ struct JoinView: View {
                     .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
             } else if isStatus, session.server.asked != nil {
                 waiting
+            } else if isFirst {
+                firstAdmin
             } else {
                 choices
             }
@@ -59,13 +67,13 @@ struct JoinView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // A new boat follows other pages, so the way back has the other corner.
-            if canClose { ToolbarItem(placement: isNew ? .topBarTrailing : .cancellationAction) { Button("Close", action: leave) } }
+            if canClose { ToolbarItem(placement: isNew || hasOtherWays ? .topBarTrailing : .cancellationAction) { Button("Close", action: leave) } }
         }
         .navigationDestination(isPresented: isWaiting) { waiting }
         .task {
             if isNew { await answer() }
             // This runs again when someone comes back from another page.
-            if asksAtOnce, !hasAsked {
+            if asksAtOnce, !isFirst, !hasAsked {
                 hasAsked = true
                 if session.server.asked == nil { ask() }
             }
@@ -103,6 +111,16 @@ struct JoinView: View {
             .mainButton()
             if isNew, canLook { Button("Continue without signing in", action: look) }
         }
+    }
+
+    private var firstAdmin: some View {
+        let onLook: (() -> Void)? = if isNew, canLook { look } else { nil }
+        return SignInView(session: session, onDone: leave, canClose: false, onLook: onLook)
+            .onAppear { isForFirstAdmin = true }
+            .navigationBarBackButtonHidden(hasOtherWays)
+            .toolbar {
+                if hasOtherWays { ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { isForFirstAdmin = false } } }
+            }
     }
 
     private var waiting: some View {

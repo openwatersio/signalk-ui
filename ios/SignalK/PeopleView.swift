@@ -124,7 +124,7 @@ private struct NewUserForm: View {
                 FormField("Username", problem: nameProblem) {
                     TextField("Username", text: $name).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                FormField("Password", problem: passwordProblem) { SecureField("Password", text: $password).textContentType(.newPassword) }
+                FormField("Password", problem: passwordProblem) { SecureField("Password", text: $password).textContentType(.typedPassword) }
             }
             Section { PermissionPicker(permission: $permission) } footer: { Text(permission.line) }
             if let problem { Section { Problem(problem) } }
@@ -179,7 +179,7 @@ private struct UserForm: View {
         let keep = user.whyKeep(among: users, me: session.access?.name)
         FormSheet(title: user.id, hasChanges: permission != saved || !password.isEmpty, isBusy: isBusy, onSave: save) {
             Section { PermissionPicker(permission: $permission).disabled(keep != nil) } footer: { Text(keep ?? permission.line) }
-            Section { FormField("New password") { SecureField("New password", text: $password).textContentType(.newPassword) } }
+            Section { FormField("New password") { SecureField("New password", text: $password).textContentType(.typedPassword) } }
             Section {
                 Button("Remove user", role: .destructive) { isRemoving = true }.disabled(keep != nil)
                 if let problem { Problem(problem) }
