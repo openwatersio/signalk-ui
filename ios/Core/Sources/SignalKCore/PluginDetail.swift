@@ -135,9 +135,7 @@ public struct PluginDetail: Sendable, Equatable {
         let sorted = jobs.enumerated().sorted { a, b in
             let (one, other) = (rank(a.element["platform"]?.string ?? ""), rank(b.element["platform"]?.string ?? ""))
             if one != other { return one < other }
-            // A version written as text counts as its number, as it does on the web.
-            func node(_ job: JSON) -> Double { job["node"]?.number ?? job["node"]?.string.flatMap(Double.init) ?? 0 }
-            let (node, otherNode) = (node(a.element), node(b.element))
+            let (node, otherNode) = (a.element["node"]?.number ?? 0, b.element["node"]?.number ?? 0)
             return node != otherNode ? node < otherNode : a.offset < b.offset
         }
         var found: [(String, [Job])] = []
@@ -145,7 +143,7 @@ public struct PluginDetail: Sendable, Equatable {
             let platform = job["platform"]?.string ?? ""
             let version = job["server_version"]?.string.flatMap { $0.isEmpty ? nil : ", Signal K \($0)" } ?? ""
             let one = Job(
-                label: "Node \(job["node"].map { $0.number.map { JSON.number($0).text } ?? $0.string ?? "" } ?? "")\(version)",
+                label: "Node \(job["node"]?.number.map { JSON.number($0).text } ?? "")\(version)",
                 // GitHub has more conclusions than the registry lists, such as `timed_out`.
                 outcome: job["conclusion"]?.string.map { outcomes[$0] ?? $0.replacingOccurrences(of: "_", with: " ") } ?? "no result",
                 address: Plugin.webAddress(job["job_url"]?.string))

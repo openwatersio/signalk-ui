@@ -722,6 +722,23 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(!session.log.isEmpty)
         session.forgetLog(for: page)
         #expect(session.log.isEmpty)
+        // Two windows can each have the log open. The one that closes leaves it for the other, which goes on reading.
+        let (first, second) = (UUID(), UUID())
+        let one = Task { await session.keepLog(for: first) }
+        await until("reads the log for the first") { !session.log.isEmpty }
+        let other = Task { await session.keepLog(for: second) }
+        await until("the second takes over") { session.logReading == session.logReader && session.logPages.count == 2 }
+        other.cancel()
+        await other.value
+        session.forgetLog(for: second)
+        #expect(!session.log.isEmpty)
+        let taken = session.logReader
+        await until("the first reads again") { session.logReading.map { $0 > taken } == true }
+        #expect(!session.log.isEmpty)
+        one.cancel()
+        await one.value
+        session.forgetLog(for: first)
+        #expect(session.log.isEmpty && session.logPages.isEmpty)
 
         // The store has nothing about a plugin nobody published, whether or not the server can reach it.
         let detail = try? await session.pluginDetail("@signalk/nothing-like-this")

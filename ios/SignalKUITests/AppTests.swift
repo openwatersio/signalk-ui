@@ -894,8 +894,18 @@ final class AppTests: XCTestCase {
         nonisolated(unsafe) let before = try XCTUnwrap(answer)
         let boat = Boat(address: servers[1])
         addTeardownBlock { try await boat.admin("POST", "\(list)/\(id)/config", before) }
+        // What the store says about the plugin is the same whether or not the server reaches the store.
+        let way = try await Way(to: servers[1])
+        way.pages["/skServer/appstore/plugin/%40signalk/set-system-time"] = (
+            "application/json",
+            #"""
+            {"name": "@signalk/set-system-time", "version": "1.0.0", "readme": "# Set System Time",
+             "pluginCi": {"status": "ok", "commit_url": "https://example.com/c", "workflow_run_url": "https://example.com/r", "tested_at": "2026-01-02T00:00:00Z",
+              "jobs": [{"platform": "linux-x64", "node": 24, "conclusion": "success"}, {"platform": "macos", "node": 24, "conclusion": "failure"}]}}
+            """#
+        )
         launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
-        connect(to: servers[1])
+        connect(to: way.address)
         see(app.buttons["Sign in with a password"]).tap()
         signIn()
         go(to: "Plugins")
@@ -913,15 +923,14 @@ final class AppTests: XCTestCase {
         let package = app.staticTexts["@signalk/set-system-time"]
         for _ in 0..<6 where !package.exists { app.swipeUp() }
         XCTAssertTrue(package.exists, "It doesn't name its package")
-        // What checks found is only there when the server reaches the plugin store.
         let checks = app.collectionViews.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Checks")).firstMatch
         for _ in 0..<3 where !checks.exists { app.swipeUp() }
-        if checks.waitForExistence(timeout: 5) {
-            checks.tap()
-            see(app.navigationBars["Checks"])
-            picture("2 Checks", after: 1)
-            goBack()
-        }
+        see(checks).tap()
+        see(app.navigationBars["Checks"])
+        see(app.staticTexts["The author’s tests"])
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Node 24")).firstMatch.exists, "It doesn't show the author's test results")
+        picture("2 Checks", after: 1)
+        goBack()
         goBack()
 
         // The log is the app's own page too. The plugin is disabled, so what it records starts nothing.
