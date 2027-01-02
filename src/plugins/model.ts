@@ -135,7 +135,12 @@ export function listPlugins({ plugins = [], webapps = [], store }: Omit<Sources,
       // Not after a removal failed: whether updates of it are disabled is said only among the updates, so the update
       // can't be told to be allowed.
       const isFailedUpdate = !!changed?.installFailed && !changed.isRemove && id !== SERVER_PACKAGE
-      const offered = isFailedUpdate && isNewer(entry?.version, installedVersion) ? entry!.version : undefined
+      // Without the internet the store offers nothing, and what failed still names the version it was putting in.
+      // With the internet only what the store offers is an update: the version that failed may be one someone chose.
+      // A test version is only ever someone's choice, so it isn't offered again as an update either way.
+      const failedAt = changed?.pendingVersion?.includes('-') ? undefined : changed?.pendingVersion
+      const again = store?.storeAvailable === false ? failedAt : entry?.version
+      const offered = isFailedUpdate && isNewer(again, installedVersion) ? again : undefined
       const update = listed?.version ?? offered
       return {
         id,

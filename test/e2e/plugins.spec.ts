@@ -489,6 +489,52 @@ test('offers an update again after it failed', async ({ page }) => {
   await expect.poll(() => asked).toEqual([{ name: '@mxtommy/kip', version: '99.0.0' }])
 })
 
+test('offers a failed update again without the internet, and says what it needs', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // Signal K's answer without the internet: nothing on offer and no updates, and the failed one among what is
+  // changing, with the installed version as its own and the version that failed.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    const failed = { ...was, installedVersion: was.version, pendingVersion: '99.0.0', installFailed: true }
+    await route.fulfill({
+      response,
+      json: { ...store, storeAvailable: false, available: [], updates: [], installing: [failed] }
+    })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', (route) =>
+    route.fulfill({ status: 500, json: { error: 'fetch failed' } })
+  )
+  await page.goto('#/plugins/updates')
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Update failed')
+  await expect(page.getByRole('heading', { name: '1 available' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Updated' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Update KIP' }).click()
+  await expect(page.getByText('Couldn’t update KIP')).toBeVisible()
+  await expect(page.getByText('This needs the internet.')).toBeVisible()
+  await expect(page.getByText('fetch failed')).toHaveCount(0)
+})
+
+test('has no heading over an update that failed and can’t be tried again', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // A Signal K too old to name the version that failed, without the internet.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    const failed = { ...was, installedVersion: was.version, installFailed: true }
+    await route.fulfill({
+      response,
+      json: { ...store, storeAvailable: false, available: [], updates: [], installing: [failed] }
+    })
+  })
+  await page.goto('#/plugins/updates')
+  await expect(page.getByRole('main')).toContainText('Update failed')
+  await expect(page.getByRole('main').getByRole('heading')).toHaveText(['Updates'])
+})
+
 test('shows what npm said when an install fails', async ({ page }) => {
   await page.routeWebSocket('**/signalk/v1/stream**', () => {})
   await page.route('**/skServer/appstore/available/', async (route) => {
