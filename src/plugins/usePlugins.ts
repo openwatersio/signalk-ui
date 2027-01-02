@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ServerError } from '@/server/http'
 import { queries } from '@/server/queries'
 import { browse } from './catalog'
-import { listPlugins, withStatuses, type Plugin } from './model'
+import { SERVER_PACKAGE, isPlugin, listPlugins, withStatuses, type Plugin } from './model'
 import type { ServerPlugin, Status, Store, Webapp } from '@/server/types'
 
 // While npm is working the server sends events, but a missed one would leave "Installing…" up forever.
@@ -20,8 +20,8 @@ function shared<A extends unknown[], T>(make: (...args: A) => T) {
 
 // Several parts of every page read these at once. The list takes a while to make, so they share one, and it is only
 // made again when a package changes, not each time a plugin or connection says how it is doing.
-const listOf = shared((plugins?: ServerPlugin[], webapps?: Webapp[], store?: Store) =>
-  listPlugins({ plugins, webapps, store })
+const listOf = shared((plugins?: ServerPlugin[], webapps?: Webapp[], store?: Store, server?: string) =>
+  listPlugins({ plugins, webapps, store, server })
 )
 const listsOf = shared((list: Plugin[], statuses?: Status[]) => {
   const all = withStatuses(list, statuses)
@@ -39,8 +39,9 @@ export function usePlugins({ kept = false } = {}) {
       state.data?.installing.some((e) => e.isInstalling || e.isRemoving || e.isWaiting) ? WATCH_MS : false
   })
   const statuses = useQuery(queries.statuses)
+  const server = useQuery(queries.version)
   return {
-    ...listsOf(listOf(plugins.data, webapps.data, store.data), statuses.data),
+    ...listsOf(listOf(plugins.data, webapps.data, store.data, server.data), statuses.data),
     isPending: plugins.isPending || webapps.isPending,
     error: plugins.error ?? webapps.error,
     catalog: {
@@ -58,10 +59,14 @@ export function usePlugins({ kept = false } = {}) {
 
 export function usePlugin(id: string) {
   const { all, ...rest } = usePlugins()
-  return { plugin: all.find((e) => e.id === id), ...rest }
+  return { plugin: all.find((e) => e.id === id && isPlugin(e)), ...rest }
 }
+
+/** How far Signal K's own update is, which the store lists among the plugins being changed. */
+export const useServerChange = () => usePlugins().all.find((e) => e.id === SERVER_PACKAGE)?.change
 
 export function useCatalog() {
   const plugins = usePlugins()
-  return { ...plugins, ...useMemo(() => browse(plugins.all), [plugins.all]) }
+  const all = useMemo(() => plugins.all.filter(isPlugin), [plugins.all])
+  return { ...plugins, all, ...useMemo(() => browse(all), [all]) }
 }

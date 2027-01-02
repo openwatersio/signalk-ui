@@ -14,4 +14,10 @@ class NearbyTest {
         assertEquals(emptyList<String>(), urlsOf("http", listOf("[2001:db8::7]"), 3000))
         assertEquals(listOf("http://[fd12::7]:3000"), urlsOf("http", listOf("[2001:db8::7]", "[fd12::7]"), 3000))
     }
+
+    @Test fun readsTheVesselABoatSaysItIs() {
+        assertEquals("urn:mrn:signalk:uuid:aurora", announcedSelf("vessels.urn:mrn:signalk:uuid:aurora"))
+        assertEquals("urn:mrn:imo:mmsi:230000001", announcedSelf("urn:mrn:imo:mmsi:230000001"))
+        for (none in listOf(null, "", "vessels.", " ")) assertEquals(null, announcedSelf(none))
+    }
 }
