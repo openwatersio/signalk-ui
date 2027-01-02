@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
@@ -25,6 +25,11 @@ interface RemoteAccessProps {
   connection: Connection
   /** What is in the form, which can have another address by now. */
   form: ConnectionForm
+  /**
+   * A token that was approved while the form had the address of another server. It waits for the form to come back, and
+   * is the page's because this goes while the form has another way of connecting.
+   */
+  givenRef: RefObject<string | undefined>
   onToken: (token: string | undefined) => void
 }
 
@@ -36,11 +41,19 @@ export function RemoteAccess(props: RemoteAccessProps) {
   return <Access key={saved && addressOf(saved)} saved={saved} {...props} />
 }
 
-function Access({ connection, form, onToken, saved }: RemoteAccessProps & { saved?: Remote }) {
+function Access({ connection, form, givenRef, onToken, saved }: RemoteAccessProps & { saved?: Remote }) {
   const remote = isSame(saved, remoteOf(form)) ? saved : undefined
   const [asked, setAsked] = useState(() => saved && readAsked(connection.id, saved))
   const ask = useRequestRemoteAccess()
   const save = useSaveToken()
+  const there = remoteOf(form)
+  const isThere = !!saved && !!there && addressOf(saved) === addressOf(there)
+  useEffect(() => {
+    // Another admin can have changed it meanwhile.
+    if (!givenRef.current || !isThere || givenRef.current !== tokenOf(connection)) return
+    onToken(givenRef.current)
+    givenRef.current = undefined
+  })
   if (saved && asked) {
     const stop = () => {
       saveAsked(connection.id, saved)
@@ -57,8 +70,8 @@ function Access({ connection, form, onToken, saved }: RemoteAccessProps & { save
         { id: connection.id, remote: saved, token },
         {
           onSuccess: () => {
+            givenRef.current = token
             stop()
-            onToken(token)
           },
           // It is tried again with the next answer.
           onError: (problem) => toast.error('Couldn’t save', { id: 'remote-token', description: problem.message })
@@ -68,6 +81,10 @@ function Access({ connection, form, onToken, saved }: RemoteAccessProps & { save
     return <Waiting remote={saved} asked={asked} onAnswer={finish} onCancel={stop} />
   }
   const token = form.token as string | undefined
+  const enter = (entered: string | undefined) => {
+    givenRef.current = undefined
+    onToken(entered)
+  }
   const request = (to: Remote) =>
     ask.mutate(
       { remote: to, name: connection.id },
@@ -77,7 +94,7 @@ function Access({ connection, form, onToken, saved }: RemoteAccessProps & { save
       }
     )
   return (
-    <TokenCard remote={remote} token={token} isSaved={!!token && token === tokenOf(connection)} onToken={onToken}>
+    <TokenCard remote={remote} token={token} isSaved={!!token && token === tokenOf(connection)} onToken={enter}>
       <Button className="w-full" disabled={!remote || ask.isPending} onClick={() => remote && request(remote)}>
         {ask.isPending && <Spinner className="text-current" />} Request access
       </Button>

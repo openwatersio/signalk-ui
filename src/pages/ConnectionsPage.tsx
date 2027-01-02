@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
@@ -109,6 +109,7 @@ export function ConnectionPage() {
   const remove = useDeleteConnection()
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
+  const givenRef = useRef<string>(undefined)
   const connection = connections.data?.find((c) => c.id === id)
   /** The one that was chosen from what Signal K found. */
   const chosen = useLocation().state as Partial<Chosen> | null
@@ -165,7 +166,12 @@ export function ConnectionPage() {
                     ((form, change) =>
                       form.type === 'SignalK' &&
                       isWebSocket(form.kind) && (
-                        <RemoteAccess connection={connection} form={form} onToken={(token) => change({ token })} />
+                        <RemoteAccess
+                          connection={connection}
+                          form={form}
+                          givenRef={givenRef}
+                          onToken={(token) => change({ token })}
+                        />
                       ))
                   }
                   onSave={onSave}
