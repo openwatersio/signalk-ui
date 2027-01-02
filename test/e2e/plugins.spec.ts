@@ -493,22 +493,22 @@ test('shows what npm said when an install fails', async ({ page }) => {
   await expect(page.getByText('Copied')).toBeVisible()
 })
 
-// Its details don't answer, since the catalog doesn't know it, so this goes by the list.
 test('says what a plugin needs, and asks before installing it too', async ({ page }) => {
   const asked: string[] = []
+  const needy = {
+    name: 'signalk-needy',
+    version: '1.0.0',
+    requires: ['signalk-nowhere', '@mxtommy/kip'],
+    recommends: ['@mxtommy/kip']
+  }
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
     const store = await response.json()
-    // One of its own, so that what other tests install and remove can't change what this page shows.
-    const needy = {
-      name: 'signalk-needy',
-      version: '1.0.0',
-      requires: ['signalk-nowhere', '@mxtommy/kip'],
-      recommends: ['@mxtommy/kip']
-    }
     const available = [...store.available, needy]
     await route.fulfill({ response, json: { ...store, available } })
   })
+  // By name alone, as the list has them.
+  await page.route('**/skServer/appstore/plugin/signalk-needy', (route) => route.fulfill({ json: needy }))
   await page.route('**/skServer/appstore/install-with-deps', async (route) => {
     asked.push(route.request().postDataJSON().name)
     await route.fulfill({ json: {} })
@@ -579,6 +579,80 @@ test('asks from what a plugin’s details name, which the list of plugins mostly
   await expect(goesWith.getByRole('link', { name: /^KIP/ })).toBeVisible()
 })
 
+test('asks before an update from the page’s menu too', async ({ page }) => {
+  const asked: { name: string; version: string }[] = []
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    await route.fulfill({ response, json: { ...store, updates: [{ name: '@mxtommy/kip', version: '99.0.0' }] } })
+  })
+  let answers = false
+  await page.route(/\/skServer\/appstore\/plugin\/(@|%40)mxtommy\/kip$/, (route) =>
+    answers
+      ? route.fulfill({
+          json: { name: '@mxtommy/kip', version: '99.0.0', requires: [{ name: 'signalk-nowhere', installed: false }] }
+        })
+      : route.fulfill({ status: 503, json: { error: 'Plugin details not available' } })
+  )
+  await page.route('**/skServer/appstore/install-with-deps', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  const update = async () => {
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Update to 99.0.0' }).click()
+  }
+  await update()
+  await expect(page.getByText('Couldn’t update KIP')).toBeVisible()
+  expect(asked).toEqual([])
+
+  answers = true
+  await update()
+  const dialog = page.getByRole('alertdialog', { name: 'Update KIP?' })
+  await expect(dialog.getByText('It needs signalk-nowhere, which is installed with it.')).toBeVisible()
+  expect(asked).toEqual([])
+  await dialog.getByRole('button', { name: 'Update' }).click()
+  await expect.poll(() => asked).toEqual([{ name: '@mxtommy/kip', version: '99.0.0' }])
+})
+
+test('waits for a slow install without offering it again', async ({ page }) => {
+  // Signal K looks the plugin up before it answers, which can take a while on a boat's internet.
+  const plain = { name: 'signalk-plain', version: '1.0.0' }
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    await route.fulfill({ response, json: { ...store, available: [...store.available, plain] } })
+  })
+  await page.route('**/skServer/appstore/plugin/signalk-plain', (route) =>
+    route.fulfill({ json: { ...plain, requires: [], recommends: [] } })
+  )
+  let asked = 0
+  let answer = () => {}
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/appstore/install-with-deps', async (route) => {
+    asked++
+    await isAnswered
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/plugins/signalk-plain')
+  const install = page.getByRole('button', { name: 'Install' })
+  await install.click()
+  await expect.poll(() => asked).toBe(1)
+  // Longer than any limit the page could have put on it by mistake would be too slow a test, so this only holds it a while.
+  await page.waitForTimeout(3000)
+  await expect(install).toBeDisabled()
+  await expect(page.getByText('Couldn’t install')).toHaveCount(0)
+  // The menu has nothing to start another with either.
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Versions' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /^Update/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  answer()
+  await expect(install).toBeEnabled()
+  expect(asked).toBe(1)
+})
+
 test('installs nothing when a plugin’s details don’t say what it needs', async ({ page }) => {
   const asked: string[] = []
   const needy = { name: 'signalk-needy', version: '1.0.0' }
@@ -587,11 +661,17 @@ test('installs nothing when a plugin’s details don’t say what it needs', asy
     const store = await response.json()
     await route.fulfill({ response, json: { ...store, available: [...store.available, needy] } })
   })
-  let isBack = false
+  // Each says nothing of what it needs: no answer, none the catalog knows of, and an answer about something else.
+  const silent = [
+    { status: 503, json: { error: 'Plugin details not available' } },
+    { status: 404, json: { error: 'Plugin not found' } },
+    { json: { error: 'busy' } },
+    { json: { name: 'signalk-other', version: '1.0.0', requires: [] } },
+    { json: needy }
+  ]
+  let answer: object | undefined = silent[0]
   await page.route('**/skServer/appstore/plugin/signalk-needy', (route) =>
-    isBack
-      ? route.fulfill({ json: { ...needy, requires: [{ name: 'signalk-nowhere', installed: false }] } })
-      : route.fulfill({ status: 503, json: { error: 'Plugin details not available' } })
+    route.fulfill(answer ?? { json: { ...needy, requires: [{ name: 'signalk-nowhere', installed: false }] } })
   )
   await page.route('**/skServer/appstore/install-with-deps', async (route) => {
     asked.push(route.request().postDataJSON().name)
@@ -599,13 +679,18 @@ test('installs nothing when a plugin’s details don’t say what it needs', asy
   })
   await page.goto('#/plugins/signalk-needy')
   const install = page.getByRole('button', { name: 'Install' })
-  await install.click()
-  await expect(page.getByText('Couldn’t install Needy')).toBeVisible()
-  await expect(install).toBeEnabled()
-  expect(asked).toEqual([])
+  for (answer of silent) {
+    const answered = page.waitForResponse('**/skServer/appstore/plugin/signalk-needy')
+    await install.click()
+    await answered
+    await expect(page.getByText('Couldn’t install Needy').first()).toBeVisible()
+    await expect(install).toBeEnabled()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(asked).toEqual([])
+  }
 
   // The same press once they answer.
-  isBack = true
+  answer = undefined
   await install.click()
   await expect(page.getByRole('alertdialog').getByText('It needs signalk-nowhere')).toBeVisible()
   expect(asked).toEqual([])

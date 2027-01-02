@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ServerError } from '@/server/http'
+import { NOT_AN_ANSWER, ServerError } from '@/server/http'
 import { queries, useInstall } from '@/server/queries'
 import type { Named, StoreDetail } from '@/server/types'
 import type { Plugin } from './model'
@@ -42,16 +42,21 @@ export function useInstallOf(e: Plugin) {
   /** What the server installs first, without asking, whether this is an install or an update. */
   const comesAlong = comingAlong(e, all, detail.data)
   /**
-   * Asks the details again before anything is installed, since what they said a while ago can be of another version.
-   * Gives nothing, and says so, when they don't answer: the server would go by them and install what nobody was told of.
+   * Asks the details before anything is installed, with a request of this press: one from before can be of another
+   * version. Gives nothing, and says so, unless they answer for this plugin with what it requires. The server may
+   * reach them when it installs, and then brings along what nobody was told of. It refuses one they don't know.
    */
   const find = async () => {
     setIsFinding(true)
+    const asked = queries.detail(e.id)
     try {
-      return comingAlong(e, all, await client.fetchQuery({ ...queries.detail(e.id), staleTime: 0 }))
+      // Otherwise this would join a request that is already on its way.
+      await client.cancelQueries({ queryKey: asked.queryKey })
+      const answer: unknown = await client.fetchQuery({ ...asked, staleTime: 0 })
+      const said = answer as Partial<StoreDetail> | null
+      if (said?.name !== e.id || !Array.isArray(said.requires)) throw new ServerError(200, NOT_AN_ANSWER)
+      return comingAlong(e, all, said as StoreDetail)
     } catch (error) {
-      // They don't know a plugin that the catalog doesn't have. The server refuses to install such a one anyway.
-      if (error instanceof ServerError && error.status === 404) return comingAlong(e, all)
       refused(error as Error)
       return undefined
     } finally {

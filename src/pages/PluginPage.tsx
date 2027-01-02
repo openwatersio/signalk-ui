@@ -49,13 +49,22 @@ export function PluginPage() {
 
 function Details({ plugin: e }: { plugin: Plugin }) {
   const [isRemoving, setIsRemoving] = useState(false)
-  const menu = useMenuItems(e, () => setIsRemoving(true))
+  // One for the button and the menu, so that either holds the other back and both ask the same.
+  const install = useInstallOf(e)
+  const [asking, setAsking] = useState<string>()
+  // What it needs is in its details, which are asked first. Nothing is installed when they don't answer.
+  const press = (version: string) => {
+    if (install.isPending || install.isFinding) return
+    void install.find().then((others) => others && (others.length ? setAsking(version) : install.start(version)))
+  }
+  const isBusy = install.isPending || install.isFinding
+  const menu = useMenuItems(e, press, isBusy, () => setIsRemoving(true))
   return (
     <Page
       // What it offers fills a wide screen. Its settings are one column of rows, like any others.
       wide={!e.installed}
       title={e.name}
-      heading={<Heading plugin={e} />}
+      heading={<Heading plugin={e} press={press} isBusy={isBusy} />}
       back={e.installed ? '/plugins' : '/plugins/add'}
       menu={menu}
     >
@@ -71,11 +80,27 @@ function Details({ plugin: e }: { plugin: Plugin }) {
       {e.deprecated && <Notice>No longer maintained. {e.deprecated !== true && e.deprecated}</Notice>}
       {e.installed ? <Installed plugin={e} /> : <About plugin={e} />}
       {isRemoving && <Uninstall plugin={e} onClose={() => setIsRemoving(false)} />}
+      <Confirm
+        open={!!asking}
+        title={`${e.installed ? 'Update' : 'Install'} ${e.name}?`}
+        action={e.installed ? 'Update' : 'Install'}
+        onClose={() => setAsking(undefined)}
+        onConfirm={() => install.start(asking!)}
+      >
+        {alongWith(install.comesAlong)}
+      </Confirm>
     </Page>
   )
 }
 
-function Heading({ plugin: e }: { plugin: Plugin }) {
+interface Pressing {
+  plugin: Plugin
+  /** Installs this version, after asking when other plugins come along. */
+  press: (version: string) => void
+  isBusy: boolean
+}
+
+function Heading({ plugin: e, press, isBusy }: Pressing) {
   return (
     <div className="flex flex-col gap-5 @lg:flex-row @lg:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-4 px-1">
@@ -85,20 +110,14 @@ function Heading({ plugin: e }: { plugin: Plugin }) {
           {e.line && <p className="mt-1 leading-snug text-muted-foreground">{e.line}</p>}
         </div>
       </div>
-      <MainAction plugin={e} />
+      <MainAction plugin={e} press={press} isBusy={isBusy} />
     </div>
   )
 }
 
 /** The one thing you most likely came to do. */
-function MainAction({ plugin: e }: { plugin: Plugin }) {
-  const install = useInstallOf(e)
+function MainAction({ plugin: e, press, isBusy }: Pressing) {
   const size = 'w-full px-7 @lg:w-auto'
-  const [isAsking, setIsAsking] = useState(false)
-  const { comesAlong, isFinding } = install
-  // What it needs is in its details, which are asked first. Nothing is installed when they don't answer.
-  const press = (version: string) =>
-    void install.find().then((others) => others && (others.length ? setIsAsking(true) : install.start(version)))
   if (e.change?.step === 'done') return null
   const version = e.installed ? e.installed.update : e.version
   // While it's happening, the button stays where it was pressed and says so.
@@ -117,22 +136,11 @@ function MainAction({ plugin: e }: { plugin: Plugin }) {
         </Button>
       ) : (
         version && (
-          <Button className={size} disabled={install.isPending || isFinding} onClick={() => press(version)}>
-            {(install.isPending || isFinding) && <Spinner className="text-current" />}
+          <Button className={size} disabled={isBusy} onClick={() => press(version)}>
+            {isBusy && <Spinner className="text-current" />}
             {e.installed ? 'Update' : 'Install'}
           </Button>
         )
-      )}
-      {version && (
-        <Confirm
-          open={isAsking}
-          title={`${e.installed ? 'Update' : 'Install'} ${e.name}?`}
-          action={e.installed ? 'Update' : 'Install'}
-          onClose={() => setIsAsking(false)}
-          onConfirm={() => install.start(version)}
-        >
-          {alongWith(comesAlong)}
-        </Confirm>
       )}
     </div>
   )
@@ -301,8 +309,7 @@ function Enabled({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed
 }
 
 /** Null when there are none, so that the page has no menu. */
-function useMenuItems(e: Plugin, onUninstall: () => void) {
-  const install = useInstallOf(e)
+function useMenuItems(e: Plugin, press: (version: string) => void, isBusy: boolean, onUninstall: () => void) {
   const update = !e.change && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
   // Not while the server holds this one where it is.
@@ -311,7 +318,7 @@ function useMenuItems(e: Plugin, onUninstall: () => void) {
   return (
     <>
       {update && (
-        <DropdownMenuItem onClick={() => install.start(update)}>
+        <DropdownMenuItem disabled={isBusy} onClick={() => press(update)}>
           <CircleArrowUp /> Update to {update}
         </DropdownMenuItem>
       )}
@@ -326,7 +333,7 @@ function useMenuItems(e: Plugin, onUninstall: () => void) {
         </DropdownMenuItem>
       )}
       {canRemove && (
-        <DropdownMenuItem variant="destructive" onClick={onUninstall}>
+        <DropdownMenuItem variant="destructive" disabled={isBusy} onClick={onUninstall}>
           <Trash2 /> Uninstall
         </DropdownMenuItem>
       )}
