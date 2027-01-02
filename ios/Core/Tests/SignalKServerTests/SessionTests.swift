@@ -1087,6 +1087,16 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await #expect(throws: ServerError.self) { try await session.uninstall(package, deletingData: false) }
         await session.reloadHousekeeping()
         #expect(session.installsAsked == [package])
+        // An install of it that the store lists isn't this removal. One that waits its turn without a version can be.
+        way.answer(store, with: #"{"available": [], "installed": [{"name": "\#(package)", "version": "1.0.0"}], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true, "pendingVersion": "2.0.0"}]}"#)
+        await session.reloadHousekeeping()
+        #expect(session.installsHeld[package]?.wasListed == false)
+        way.answer(store, with: #"{"available": [], "installed": [{"name": "\#(package)", "version": "1.0.0"}], "updates": [], "installing": [{"name": "\#(package)", "isWaiting": true}]}"#)
+        await session.reloadHousekeeping()
+        #expect(session.installsHeld[package]?.wasListed == true)
+        session.installsHeld[package]?.wasListed = false
+        way.answer(store, with: #"{"available": [], "installed": [{"name": "\#(package)", "version": "1.0.0"}], "updates": [], "installing": []}"#)
+        await session.reloadHousekeeping()
         session.installLookupLimit = 0
         await until("lets go of one that never began", within: 20) { session.installsAsked.isEmpty }
         session.installLookupLimit = 3000

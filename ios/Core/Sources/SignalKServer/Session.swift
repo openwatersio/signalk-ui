@@ -1258,9 +1258,12 @@ public final class Session: Identifiable {
             atWork.insert(package)
             guard var held = installsHeld[package] else { continue }
             // A reading begun before the request, an install when a removal was asked or the other way around, and
-            // another version are of something else.
+            // another version are of something else. One that waits its turn says which it is only by its version,
+            // which a removal doesn't have and an older server doesn't send.
             if let read, read <= held.heldAfter { continue }
-            if (entry["isRemove"]?.bool == true) != (held.version == nil) { continue }
+            let isRemoval = entry["isRemoving"]?.bool == true || entry["isRemove"]?.bool == true
+            let isInstall = entry["isInstalling"]?.bool == true || entry["pendingVersion"]?.string != nil
+            if held.version == nil ? isInstall : isRemoval { continue }
             if let version = entry["pendingVersion"]?.string, version != held.version { continue }
             held.wasListed = true
             // One that waits its turn still has the earlier log. npm begins a new one.
