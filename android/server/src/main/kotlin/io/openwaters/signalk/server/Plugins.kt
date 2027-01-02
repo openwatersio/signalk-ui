@@ -140,8 +140,9 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
                 if (log !is JsonObject) throw ServerError(502, ELSE)
                 log.takeIf { it.containsKey("code") }
             } catch (error: ServerError) {
-                // Signal K answers 404 when it has none. A boat that can't say isn't asked to install, since nothing could then tell this try from the earlier one.
-                if (error.status != 404) throw error
+                // Signal K answers 404 with its reason when it has none. A boat that can't say, or something in between that has no
+                // such page, isn't asked to install, since nothing could then tell this try from the earlier one.
+                if (error.status != 404 || !error.hasReason) throw error
                 null
             }
             // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.

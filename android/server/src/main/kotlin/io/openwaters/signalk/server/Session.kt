@@ -292,8 +292,8 @@ class Session(
     /**
      * One request to install a version of a package, from when it is asked until the server has said what became of it.
      *
-     * @param startId what Signal K called the run it was in when this was asked. One asked between connections takes the
-     * next one's. Signal K forgets its queue and its logs when it restarts.
+     * @param startId what Signal K called the run the app knew when this was asked, then the one it knows when this is
+     * answered, and every one that says hello until [isRunKnown]. Signal K forgets its queue and its logs when it restarts.
      * @param askedAt when it was asked, by [now].
      */
     internal class Install(val version: String, var startId: String?, val askedAt: Long) {
@@ -419,8 +419,8 @@ class Session(
             val said = try {
                 http.ask(installLog(id))
             } catch (error: ServerError) {
-                // Anything but "no log" says nothing about the install.
-                if (error.status != 404) continue
+                // Anything but Signal K's own "no log", a 404 with its reason, says nothing about the install.
+                if (error.status != 404 || !error.hasReason) continue
                 null
             } catch (_: IOException) {
                 continue

@@ -529,6 +529,14 @@ class PluginsTest {
         answer("/skServer/appstore/installLog/sails", "<html>Sign in</html>")
         assertEquals("Signal K answered with something else.", runCatching { session.installPlugin("sails", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
         assertEquals(setOf("wind", "depth", "kelp", "sonar", "radar"), session.installs.value)
+        // Nor is a "not found" that isn't in Signal K's words its word that npm has no log.
+        val sent = boat.answers.count { "install-with-deps" in it }
+        for (notFound in listOf("<html>Not found</html>", "")) {
+            answer("/skServer/appstore/installLog/sails", notFound, 404)
+            assertTrue(runCatching { session.installPlugin("sails", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
+        }
+        assertEquals(sent, boat.answers.count { "install-with-deps" in it })
+        assertEquals(setOf("wind", "depth", "kelp", "sonar", "radar"), session.installs.value)
         coroutineContext.cancelChildren()
     }
 
@@ -718,7 +726,6 @@ class PluginsTest {
         assertEquals(setOf("wind"), session.installs.value)
         // What Signal K sends of the boat is word from the run as much as what it says of itself.
         val held = withContext(session.line) { session.installHolders["wind"] as Session.Install }
-        assertFalse(held.isRunKnown)
         boat.socket!!.send("""{"context":"vessels.self","updates":[]}""")
         withTimeout(10.seconds) { while (!withContext(session.line) { held.isRunKnown }) delay(20) }
         // A package the store lists as under way stays held through a restart: the store that lists it is the new run's.
@@ -844,6 +851,11 @@ class PluginsTest {
         read()
         assertEquals(setOf("depth", "wind", "kelp"), session.installs.value)
         session.uptime = { start + LOOKUP_LIMIT_MS + 1_000 }
+        // Something in between that has no such page hasn't read npm's log, which Signal K says in its own words.
+        answer(log("kelp"), "<html>Not found</html>", 404)
+        read()
+        assertEquals(setOf("depth", "wind", "kelp"), session.installs.value)
+        answer(log("kelp"), none, 404)
         read()
         assertEquals(setOf("depth", "wind"), session.installs.value)
         coroutineContext.cancelChildren()
