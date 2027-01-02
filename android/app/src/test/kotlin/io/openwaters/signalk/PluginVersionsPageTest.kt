@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Plugin
@@ -91,6 +92,19 @@ class PluginVersionsPageTest {
         compose.onNodeWithText("Couldn’t install Wind").assertIsDisplayed()
         compose.onNodeWithText("No such version").assertIsDisplayed()
         assertEquals(listOf("install 1.3.0"), did)
+    }
+
+    @Test fun aVersionThatWaitsForARestartIsTheOneThatIsInstalled() {
+        // 1.5.0 is installed and 1.4.0 still runs until Signal K restarts.
+        plugin = plugins("""{"available":[],"installed":[{"name":"signalk-wind","version":"1.5.0","installedVersion":"1.4.0"}],"updates":[],"installing":[{"name":"signalk-wind","version":"1.5.0","pendingVersion":"1.5.0","isInstalling":false}]}""").all.single()
+        show()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Show all 7 versions"))
+        compose.onNodeWithText("Wind 1.5.0 is installed. The newest version is usually the one to use.").assertExists()
+        compose.onNodeWithContentDescription("Install 1.5.0").assertDoesNotExist()
+        // The way back to the one that still runs is there, and says that it is older.
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Install 1.4.0"))
+        compose.onNodeWithContentDescription("Install 1.4.0").performClick()
+        compose.onNodeWithText("This version is older than the one installed, and may not work with settings the newer one saved. Signal K needs a restart afterwards.").assertIsDisplayed()
     }
 
     @Test fun goesBackToThePluginOnceTheServerHasTheInstall() {
