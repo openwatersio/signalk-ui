@@ -277,8 +277,8 @@ data class Plugins private constructor(private val packages: Packages, private v
     }
 
     private companion object {
-        /** The standard admin UI, which this app stands in for. */
-        val HIDDEN = setOf("@signalk/server-admin-ui")
+        /** Not plugins: the standard admin UI, which this app stands in for, and Signal K itself, which the store lists among what is changing while it updates. */
+        val HIDDEN = setOf("@signalk/server-admin-ui", "signalk-server")
         /** The server reports which plugins it comes with, but not web apps. */
         val BUNDLED_WEBAPPS = setOf("@signalk/instrumentpanel")
 

@@ -1154,15 +1154,19 @@ class Session(
         sayWhatIsWrong()
     }
 
-    /** Reads what the store has, and gives why it couldn't when this is still the latest read. */
-    internal suspend fun readStore(http: Http): IOException? {
+    /**
+     * Reads what the store has, and gives why it couldn't when this is still the latest read.
+     *
+     * @param onAnswer is handed what this read was answered with, which the session leaves aside when another read or news overtook it.
+     */
+    internal suspend fun readStore(http: Http, onAnswer: (JsonElement) -> Unit = {}): IOException? {
         val read = ++storeReads
         val heard = storeEvents
         val before = era
         var store: JsonElement? = null
         var problem: IOException? = null
         try {
-            store = http.ask("/skServer/appstore/available/").also { if (it["installing"] !is JsonArray) throw IOException(UNREACHABLE) }
+            store = http.ask("/skServer/appstore/available/").also { if (it["installing"] !is JsonArray) throw IOException(UNREACHABLE) }.also(onAnswer)
         } catch (error: IOException) {
             problem = error
         }
