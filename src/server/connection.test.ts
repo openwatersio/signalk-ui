@@ -77,6 +77,20 @@ it('keeps each vessel’s data to itself, and your own under either of its names
   expect(speedOf(OTHER)).toBe(9)
 })
 
+it('forgets a restore that a restart cut off, and keeps how one ended', () => {
+  const statusAfter = (state: string) => {
+    socket.receive({ type: 'RESTORESTATUS', data: { state } })
+    socket.onclose!()
+    vi.advanceTimersByTime(10_000)
+    socket = FakeSocket.last
+    socket.onopen!()
+    return client.getQueryData(['restore'])
+  }
+  expect(statusAfter('Installing Plugins')).toBeNull()
+  expect(statusAfter('Complete')).toEqual({ state: 'Complete' })
+  localStorage.clear()
+})
+
 it('lists other vessels, never your own', () => {
   read(connection.vessels)
   expect(connection.vessels.data).toBeUndefined()

@@ -20,7 +20,10 @@ interface Options {
   isAnswer?: (data: unknown) => boolean
 }
 
-/** For a save that Signal K answers with a line of text. The lines are the same in 2.25 through 2.39. */
+/**
+ * For a save that Signal K answers with a line of text. Each is the same in every version from 2.25 through 2.39 that has
+ * the request.
+ */
 export const says = (line: string) => (data: unknown) => data === line
 
 /** For a save that it answers with `"result": "ok"`. */

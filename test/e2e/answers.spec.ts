@@ -284,6 +284,74 @@ test('keeps what was chosen to restore, and says it didn’t start', async ({ pa
   await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
 })
 
+test('follows a restore that goes on without an answer', async ({ page }) => {
+  let say = (_data: object) => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    say = (data) => socket.send(JSON.stringify({ type: 'RESTORESTATUS', from: 'signalk-server', data }))
+  })
+  await page.route('**/skServer/validateBackup', (route) =>
+    route.fulfill({ contentType: 'text/plain', body: '["settings.json"]' })
+  )
+  await answerInstead(page, '**/skServer/restore')
+  await page.goto('#/settings/backups')
+  const choose = page.getByLabel('Backup file')
+  await choose.setInputFiles({ name: 'signalk-1.backup', mimeType: 'application/zip', buffer: Buffer.from('PK') })
+  const restore = page.getByRole('button', { name: 'Restore' })
+  await restore.click()
+  await isRefused(page, 'Couldn’t restore it')
+  await expect(restore).toBeEnabled()
+
+  say({ state: 'Installing Plugins', message: '', percentComplete: 100 })
+  await expect(page.getByText('Installing Plugins · 100%')).toBeVisible()
+  await expect(restore).toBeDisabled()
+  // Another page shows it too, and starts no second one.
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /^Backups/ }).click()
+  await expect(page.getByText('Installing Plugins · 100%')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose a backup' })).toHaveCount(0)
+  say({ state: 'error', message: 'No space left', percentComplete: '-' })
+  await expect(page.getByRole('button', { name: 'Choose a backup' })).toBeVisible()
+
+  await choose.setInputFiles({ name: 'signalk-1.backup', mimeType: 'application/zip', buffer: Buffer.from('PK') })
+  await restore.click()
+  await expect(restore).toBeEnabled()
+  say({ state: 'Complete', message: 'Please restart', percentComplete: 100 })
+  await expect(page.getByText('Restored. Restart Signal K to use it.')).toBeVisible()
+})
+
+test('shows what Signal K did when its answer was lost', async ({ page }) => {
+  const cook = '/skServer/security/users/cook'
+  await page.route(`**${cook}`, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const r = await route.fetch()
+    console.log(
+      'DBG',
+      r.status(),
+      await r.text(),
+      route.request().postData()?.length,
+      await (await page.request.get('/skServer/security/users')).text()
+    )
+    return route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Sign in</title>' })
+  })
+  try {
+    await page.goto('#/settings/users')
+    const row = page.getByRole('link', { name: /^cook/ })
+    await expect(page.getByRole('link', { name: /^admin/ })).toBeVisible()
+    expect(await row.count()).toBe(0)
+    await page.getByRole('link', { name: 'Add user' }).click()
+    await page.getByLabel('Username').fill('cook')
+    await page.getByLabel('Password').fill('rope')
+    await page.getByRole('button', { name: 'Add user' }).click()
+    await isRefused(page, 'Couldn’t add them')
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Leave' }).click()
+    await expect(row).toBeVisible()
+  } finally {
+    await page.request.delete(cook)
+  }
+})
+
 test('says that the server log wasn’t cleared', async ({ page }) => {
   await answerInstead(page, '**/skServer/log')
   await page.goto('#/settings/server-log')

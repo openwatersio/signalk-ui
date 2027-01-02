@@ -82,6 +82,9 @@ export function createQueryClient() {
   })
 }
 
+/** Whether a change that failed can have reached Signal K, which would have refused it with a status. */
+export const mayBeDone = (error: unknown) => error instanceof ServerError && error.status < 400
+
 /* Reading */
 
 const readLogin = () => request<LoginStatus>('/skServer/loginStatus')
@@ -980,6 +983,10 @@ export const useCheckBackup = () =>
       return names
     }
   })
+
+/** Whether the server is copying a backup or installing its plugins. */
+export const isRestoring = (status?: RestoreStatus | null) =>
+  !!status && status.state !== 'Complete' && status.state !== 'error'
 
 /** Copies what was chosen from the checked backup. Progress arrives in `queries.restore`. */
 export function useRestore() {
