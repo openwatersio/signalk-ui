@@ -1188,7 +1188,7 @@ class Session(
     private fun show(own: JsonArray?) {
         homeReads++
         val home = _home.value.home?.replacing(own, boatHome?.value) ?: return
-        _home.update { it.finding(home, known).copy(isLoading = false, error = null, canEdit = home.isArranged && (boatHome?.isCurrent == true || own != null), hasOwn = own != null, isPartial = boatHome == null) }
+        _home.update { it.finding(home, known).afterReading(isInVain = false).copy(isLoading = false, error = null, canEdit = home.isArranged && (boatHome?.isCurrent == true || own != null), hasOwn = own != null, isPartial = boatHome == null) }
     }
 
     // What is behind Home

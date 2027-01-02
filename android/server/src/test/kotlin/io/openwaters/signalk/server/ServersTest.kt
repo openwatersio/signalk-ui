@@ -10,6 +10,7 @@ import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Permission
 import io.openwaters.signalk.core.SettingsFile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -873,7 +874,7 @@ class ServersTest {
         val session = add(boat.url)
         withTimeout(5.seconds) { session.home.first { it.needsData } }
         val reader = launch { session.data.collect {} }
-        // Any page would ask, so it asks only once.
+        // Any page would ask, so it gives up after one try.
         assertTrue(withTimeout(5.seconds) { session.home.first { !it.needsData } }.isMissingDashboards)
         // What comes meanwhile is only a part of the boat.
         boat.say("tanks.fuel.0.currentLevel", "0.5")
@@ -884,9 +885,13 @@ class ServersTest {
         withTimeout(5.seconds) { session.home.first { state -> state.dashboards.any { it.name == "Engines" } } }
         // A proxy's page says nothing of what the boat has.
         for (page in listOf("<!doctype html>", "null", "[]")) {
-            boat.instead[tree] = { boat.json(page) }
+            val answered = CompletableDeferred<Unit>()
+            boat.instead[tree] = { boat.json(page).also { answered.complete(Unit) } }
             session.reloadData()
-            withTimeout(5.seconds) { session.data.first { it.error != null } }
+            withTimeout(5.seconds) {
+                answered.await()
+                session.data.first { !it.isLoading && it.error != null }
+            }
             assertTrue(session.home.value.dashboards.any { it.name == "Engines" })
         }
         reader.cancel()

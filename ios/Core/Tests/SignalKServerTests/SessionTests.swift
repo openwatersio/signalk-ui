@@ -789,21 +789,21 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let session = try await busySession(way)
         await until("wants to know what the boat has") { session.needsDataForDashboards }
         let reading = Task { await session.readData() }
-        // Any page would ask, so it asks only once.
+        // Any page would ask, so it gives up after one try.
         await until("gives up") { !session.needsDataForDashboards }
         #expect(session.isMissingDashboards)
         way.answer(tree, with: #"{"propulsion":{"port":{"revolutions":{"value":30,"$source":"a","timestamp":"2026-01-01T00:00:00Z"}}}}"#)
         session.reloadData()
         await until("finds the engine") { session.dashboards.contains { $0.name == "Engines" } }
         // A proxy's page says nothing of what the boat has.
-        let asked = way.asked.count { $0 == "GET \(tree)" }
-        for page in [#""<!doctype html>""#, "null", "[]"] {
+        for page in ["<!doctype html>", "null", "[]"] {
+            let asked = way.asked.count { $0 == "GET \(tree)" }
             way.answer(tree, with: page)
             session.reloadData()
+            await until("asks again") { way.asked.count { $0 == "GET \(tree)" } > asked }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(session.dashboards.contains { $0.name == "Engines" }, "\(page)")
         }
-        await until("asks again") { way.asked.count { $0 == "GET \(tree)" } > asked }
-        try await Task.sleep(for: .seconds(1))
-        #expect(session.dashboards.contains { $0.name == "Engines" })
         reading.cancel()
     }
 

@@ -1039,6 +1039,7 @@ public final class Session: Identifiable {
     private func show(own pages: JSON?) {
         guard let found = home.value?.replacing(own: pages, boat: boatHome) else { return }
         hasOwnDashboards = pages != nil
+        hasReadInVain = false
         canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
         home = .loaded(found)
         findDashboards()
@@ -1207,6 +1208,8 @@ public final class Session: Identifiable {
                 isDataOld = false
             } catch is CancellationError {
             } catch {
+                // An answer that came as the connection ended says nothing of the next one.
+                if Task.isCancelled || self.link !== link { return }
                 feed.stopLoading()
                 hasReadInVain = true
                 if data.value == nil { data = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }

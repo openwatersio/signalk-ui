@@ -1383,6 +1383,11 @@ final class AppTests: XCTestCase {
                 see(app.collectionViews.buttons["Home"].firstMatch).tap()
             }
             for (place, widget) in [("Underway", "Depth below transducer"), ("Electrical", "Starter battery"), ("Tanks", "Fuel tank"), ("Engines", "Port engine")] {
+                // The bar across the top of an iPad pages through the places, and the sidebar has them all until one is chosen.
+                if !isPhone, !app.cells[place].exists {
+                    see(app.buttons["ToggleSideBar"]).tap()
+                    see(app.cells[place])
+                }
                 go(to: place)
                 see(app.buttons[widget].firstMatch)
                 picture("\(place) \(look)", after: 1)
