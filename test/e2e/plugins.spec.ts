@@ -394,6 +394,22 @@ test('turns the data log on from the log page', async ({ page }) => {
   await expect(dataLog).not.toBeChecked()
 })
 
+test('holds the data log’s switch until the server says whether it keeps any', async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/settings', async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin/log')
+  const dataLog = page.getByRole('switch', { name: 'Keep a data log' })
+  await expect(page.getByRole('switch', { name: 'Debug logging' })).toBeEnabled()
+  await expect(dataLog).toBeDisabled()
+  answer()
+  await expect(dataLog).toBeEnabled()
+})
+
 test('says when uninstalling is refused', async ({ page }) => {
   await page.route('**/skServer/appstore/remove/**', (route) => route.fulfill({ status: 500, json: 'npm is busy' }))
   // What comes with the server can't be uninstalled, so this needs one that didn't.

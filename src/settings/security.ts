@@ -34,12 +34,18 @@ export const explainErrors = explain(
   { userId: 'Enter a username', password: 'Enter a password' }
 )
 
+/** "new" is the address of the page that adds one. Signal K drops the spaces around a name. */
+export const username: RJSFSchema = {
+  type: 'string',
+  title: 'Username',
+  pattern: '^(?!\\s*[Nn][Ee][Ww]\\s*$)[^/\\\\]+$'
+}
+
 export const newUserSchema: RJSFSchema = {
   type: 'object',
   required: ['userId', 'password', 'type'],
   properties: {
-    // "new" is the address of the page that adds one.
-    userId: { type: 'string', title: 'Username', pattern: '^(?![Nn][Ee][Ww]$)[^/\\\\]+$' },
+    userId: username,
     password: { type: 'string', title: 'Password', format: 'password' },
     type: permission
   }
