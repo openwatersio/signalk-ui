@@ -748,7 +748,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     /// Saving a page nobody changed sends back what the server had, so a second save changes nothing.
-    @Test(arguments: ["boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
+    @Test(arguments: ["antennas", "boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
         let file = try #require(SettingsFile.all[name])
         let session = try await adminSession()
         defer { session.stop() }
@@ -777,6 +777,33 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.housekeeping.waitingForRestart == "Data timeouts")
         // Everything the form doesn't show is as it was.
         #expect(after["interfaces"] == before["interfaces"] && after["port"] == before["port"])
+    }
+
+    /// Whether a save of the antennas waits for a restart is in the server's answer.
+    @Test func asksForTheRestartThatTheAnswerNames() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        let position = "/signalk/v1/api/vessels/self/navigation/position"
+        way.answer(file.load, with: #"{"correction":"off","sensors":[{"sensorId":"gnss1","$source":"quiet.1","fromBow":null,"fromCenter":null}]}"#)
+        way.answer(position, with: #"{"value":{},"$source":"b.2","values":{"a.1":{},"b.2":{}}}"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        let loaded = try await session.load(file)
+        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["a.1", "b.2", "quiet.1"]])
+        #expect(try await session.choices(for: try #require(SettingsFile.all["boat"]), in: loaded).isEmpty)
+        // A boat without a position answers 404.
+        way.answer(position, with: "{}", status: 404)
+        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["quiet.1"]])
+
+        let body = file.body(for: file.values(from: loaded), from: loaded)
+        let before = session.housekeeping.waitingForRestart
+        way.answer(file.saveTo, with: #"{"state":"COMPLETED","restartRequired":false}"#)
+        try await session.save(body, of: file, restart: nil)
+        #expect(session.housekeeping.waitingForRestart == before)
+        way.answer(file.saveTo, with: #"{"state":"COMPLETED","restartRequired":true}"#)
+        try await session.save(body, of: file, restart: nil)
+        #expect(session.housekeeping.waitingForRestart?.contains("GPS antennas") == true)
+        #expect(way.asked.count { $0 == "PUT \(file.saveTo)" } == 2)
     }
 
     private static let store = "/skServer/appstore/available/"

@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -36,29 +37,34 @@ import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
+import io.openwaters.signalk.core.Antennas
 import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.holdsSameAs
+import io.openwaters.signalk.core.removing
+import io.openwaters.signalk.core.withoutItem
 import io.openwaters.signalk.core.writing
 import io.openwaters.signalk.covered
 import io.openwaters.signalk.rowOf
+import io.openwaters.signalk.rowOfLast
 import io.openwaters.signalk.schemaFormRows
 import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
+import io.openwaters.signalk.server.choices
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
 /** The pages the app draws itself. The rest of the boat's settings open in the web UI. */
-private val FORMS = listOf("boat", "timeouts")
+private val FORMS = listOf("boat", "antennas", "timeouts")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
     FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
 
 /** What the server answered, with the form and the values it gives. */
-private class Loaded(file: SettingsFile, val answer: JsonObject) {
-    val form = SchemaForm(file, answer)
+private class Loaded(file: SettingsFile, val answer: JsonObject, choices: Map<String, List<String>>) {
+    val form = SchemaForm(file, answer, choices)
     val values = form.filled(file.values(answer))
 }
 
@@ -87,7 +93,8 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
     suspend fun load() {
         loadProblem = null
         try {
-            val read = Loaded(file, session.load(file))
+            val answer = session.load(file)
+            val read = Loaded(file, answer, session.choices(file, answer))
             loaded = read
             values = read.values
             errors = emptyMap()
@@ -125,6 +132,22 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
         if (question == null) send()
     }
 
+    fun add(to: List<String>) {
+        val form = loaded?.form ?: return
+        values = form.adding(to, values)
+        val row = form.rowOfLast(to, values) ?: return
+        scope.launch {
+            // The list has the new rows once it has been drawn again.
+            withFrameNanos {}
+            list.animateScrollToItem(row)
+        }
+    }
+
+    fun remove(item: List<String>) {
+        values = values.removing(item)
+        errors = errors.withoutItem(item)
+    }
+
     // A save that was sent goes on, so leaving waits for it.
     fun close() = if (isSaving) Unit else if (isChanged) isLeaving = true else onClose()
 
@@ -160,10 +183,10 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed) { path, value -> values = values.writing(value, path) }
+            schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed, onAdd = ::add, onRemove = ::remove) { path, value -> values = values.writing(value, path) }
         }
         else if (problem == null) Loading(Modifier.padding(inside))
-        else Message("Couldn’t load. $problem", null, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }
+        else Message(if (file.convert == Antennas.NAME) "Couldn’t load the antennas" else "Couldn’t load. $problem", problem.takeIf { file.convert == Antennas.NAME }, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }
     }
 
     if (isLeaving) AlertDialog(

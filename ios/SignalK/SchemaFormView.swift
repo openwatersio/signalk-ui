@@ -7,14 +7,22 @@ struct SchemaFormRows: View {
     let form: SchemaForm
     @Binding var values: JSON
     /// What is wrong, by the setting's `id`.
-    let errors: [String: String]
+    @Binding var errors: [String: String]
     /// The settings that can be read and not changed, by `id`.
     var fixed: Set<String> = []
+    /// What is open of a list. A form without one needs none.
+    var open: Binding<SchemaFormPlace?> = .constant(nil)
 
     var body: some View {
         ForEach(form.groups(for: values)) { group in
             Section {
-                ForEach(group.fields) { field in row(field).id(field.id).disabled(fixed.contains(field.id)) }
+                ForEach(group.fields) { field in
+                    if field.isList {
+                        SchemaFormList(form: form, field: field, values: $values, errors: $errors, open: open)
+                    } else {
+                        row(field).id(field.id).disabled(fixed.contains(field.id))
+                    }
+                }
             } header: {
                 if let title = group.title { Text(title) }
             }
@@ -26,6 +34,7 @@ struct SchemaFormRows: View {
 
     @ViewBuilder private func row(_ field: SchemaForm.Field) -> some View {
         switch field.kind {
+        case .list: EmptyView()
         case .toggle:
             Toggle(isOn: Binding { value(of: field)?.bool ?? false } set: { set(.bool($0), field) }) { label(field) }
         case .choice(let choices):

@@ -79,6 +79,7 @@ class SettingsFormPageTest {
     @Volatile private var saving = 200
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
+    @Volatile private var antennas = """{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"n2k.1","fromBow":4,"fromCenter":-0.5}],"status":{"mode":"off"}}"""
     private var timesClosed = 0
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var servers: Servers
@@ -110,6 +111,8 @@ class SettingsFormPageTest {
         "/skServer/loginStatus" -> json("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"$level","username":"skipper"}""")
         "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
+        "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json("""{"restartRequired":true}""") else it }
+        "/signalk/v1/api/vessels/self/navigation/position" -> json("""{"${'$'}source":"n2k.2"}""")
         "/skServer/settings" -> page(settings, request) { settings = it }
         else -> json("{}", 404)
     }
@@ -244,6 +247,52 @@ class SettingsFormPageTest {
         compose.onNodeWithText("Save").assertIsEnabled()
     }
 
+    private fun sensor(id: String, source: String, fromBow: String, fromCenter: String) =
+        """{"sensorId":"$id","${'$'}source":"$source","fromBow":$fromBow,"fromCenter":$fromCenter}"""
+
+    @Test fun addsAnAntennaAndSaysWhatItNeeds() {
+        open("antennas")
+        see("Antenna 1")
+        see("n2k.1")
+        see("Port")
+        see("0.5")
+        scrollTo("Add to Antennas")
+        row("Add to Antennas").performClick()
+        see("Antenna 2")
+        see("Starboard")
+        compose.onNodeWithText("Save").performClick()
+        see("Choose a source")
+        assertEquals(emptyList<String>(), saves.toList())
+        compose.onNode(hasClickAction() and hasText("Choose a source")).performClick()
+        see("n2k.2")
+        compose.onNodeWithText("n2k.2").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "GPS antennas" }
+        val sent = listOf(sensor("gnss1", "n2k.1", "4", "-0.5"), sensor("gnss2", "n2k.2", "null", "null")).joinToString(",")
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[$sent]}""", saves.single())
+    }
+
+    @Test fun removesAnAntenna() {
+        open("antennas")
+        see("Antenna 1")
+        compose.onNodeWithContentDescription("Remove Antenna 1").performClick()
+        compose.waitUntil(5_000) { !isThere("Antenna 1") }
+        assertEquals("Nothing is sent until it is saved", emptyList<String>(), saves.toList())
+        compose.onNodeWithText("Save").assertIsEnabled().performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[]}""", saves.single())
+    }
+
+    @Test fun saysWhyTheAntennasDidNotLoad() {
+        loading = 500
+        open("antennas")
+        see("Couldn’t load the antennas")
+        see("Disk unreadable")
+        loading = 200
+        compose.onNodeWithText("Try again").performClick()
+        see("Antenna 1")
+    }
+
     @Test fun aSecretAndANumberKeepWhatIsTyped() {
         val schema = """{"properties":{"password":{"type":"string","title":"Password"},"rate":{"type":"number","title":"Rate"}}}"""
         val form = SchemaForm(Json.parseToJsonElement(schema).jsonObject)
@@ -295,8 +344,8 @@ class SettingsFormPageTest {
         hasWebUI = false
         val navigator = openTheBoatsPage()
         see("Standard admin UI")
-        assertEquals(false, isThere("GPS antennas"))
-        row("Boat").assertExists()
+        assertEquals(false, isThere("Home background"))
+        for (drawn in listOf("Boat", "GPS antennas")) row(drawn).assertExists()
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

@@ -1,5 +1,6 @@
 package io.openwaters.signalk
 
+import androidx.compose.foundation.layout.Row as Beside
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -13,6 +14,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
@@ -26,9 +29,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -51,20 +57,45 @@ import kotlinx.serialization.json.JsonPrimitive
  * enters. Loading, saving and leaving belong to the page around it.
  *
  * @param errors what is wrong, by the setting's `id`.
+ * @param onAdd is handed the list that gets another item.
+ * @param onRemove is handed where the item to remove is in the form.
  * @param onChange is handed where the setting's value is in the form, and the value, or nothing once it is empty.
  */
 fun LazyListScope.schemaFormRows(
-    form: SchemaForm, values: JsonObject, errors: Map<String, String>, isEnabled: Boolean = true, fixed: Set<String> = emptySet(), onChange: (path: List<String>, value: JsonElement?) -> Unit,
+    form: SchemaForm, values: JsonObject, errors: Map<String, String>, isEnabled: Boolean = true, fixed: Set<String> = emptySet(),
+    onAdd: (list: List<String>) -> Unit = {}, onRemove: (item: List<String>) -> Unit = {}, onChange: (path: List<String>, value: JsonElement?) -> Unit,
 ) {
-    for (group in form.groups(values)) group(group.fields, group.title, key = { it.id }) { field, index ->
-        Setting(field, values.read(field.path), errors[field.id], index, group.fields.size, isEnabled && field.id !in fixed) { onChange(field.path, it) }
+    for (group in form.groups(values)) {
+        val setting = @Composable { field: SchemaForm.Field, index: Int ->
+            Setting(field, values.read(field.path), errors[field.id], index, group.fields.size, isEnabled && field.id !in fixed) { onChange(field.path, it) }
+        }
+        when (group.part) {
+            SchemaForm.Part.SETTINGS -> group(group.fields, group.title, key = { it.id }, row = setting)
+            SchemaForm.Part.ITEM -> {
+                item { ItemHeading(group.title.orEmpty(), isEnabled) { onRemove(group.path) } }
+                items(group.fields.size, { group.fields[it].id }) { setting(group.fields[it], it) }
+            }
+            SchemaForm.Part.ADD -> single { Row("Add to ${group.title}", onClick = { if (isEnabled) onAdd(group.path) }, icon = R.drawable.ic_add) }
+        }
     }
+}
+
+@Composable
+private fun ItemHeading(title: String, isEnabled: Boolean, onRemove: () -> Unit) = Beside(Modifier.padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    IconButton(onRemove, enabled = isEnabled) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove $title") }
 }
 
 /** Where a setting is among the rows, to scroll to it. Each group's heading, or the space above it, is one too. */
 fun SchemaForm.rowOf(id: String, values: JsonObject): Int? {
-    val rows = groups(values).flatMap { group -> listOf(null) + group.fields.map { it.id } }
+    val rows = groups(values).flatMap { group -> listOf(null) + group.fields.map { it.id } + listOfNotNull("add".takeIf { group.part == SchemaForm.Part.ADD }) }
     return rows.indexOf(id).takeIf { it >= 0 }
+}
+
+/** Where the heading of a list's last item is among the rows. */
+fun SchemaForm.rowOfLast(list: List<String>, values: JsonObject): Int? {
+    val last = groups(values).lastOrNull { it.part == SchemaForm.Part.ITEM && it.path.dropLast(1) == list } ?: return null
+    return last.fields.firstOrNull()?.let { rowOf(it.id, values) }?.minus(1)
 }
 
 @Composable
@@ -143,7 +174,7 @@ private fun Choice(field: SchemaForm.Field, listed: List<SchemaForm.Option>, val
     var isOpen by remember { mutableStateOf(false) }
     val chosen = listed.find { it.value.text == value?.text } ?: value?.let { SchemaForm.Option(it, it.entry) }
     val options = if (chosen == null || chosen in listed) listed else listOf(chosen) + listed
-    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled }) {
+    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled && options.isNotEmpty() }) {
         OutlinedTextField(
             chosen?.title.orEmpty(), {}, fieldSize.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, isEnabled).wrong(error), enabled = isEnabled,
             readOnly = true, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,

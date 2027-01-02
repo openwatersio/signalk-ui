@@ -12,10 +12,7 @@ import java.io.File
 
 /** The web's cases for the pages of settings that are files, run against the same files the app reads. */
 class SettingsFileTest {
-    private val all = Json.parseToJsonElement(File(System.getProperty("contract"), "settings/cases.json").readText())["cases"].array
-
-    /** The cases whose values the file itself maps. One with `convert` has code for that. */
-    private val cases = all.filter { fileOf(it).convert == null }.also { assertTrue(it.isNotEmpty()) }
+    private val cases = Json.parseToJsonElement(File(System.getProperty("contract"), "settings/cases.json").readText())["cases"].array.also { assertTrue(it.isNotEmpty()) }
 
     private fun fileOf(case: JsonElement) = SettingsFile.all.getValue(case["form"].string!!)
 
@@ -39,6 +36,8 @@ class SettingsFileTest {
         fun json(text: String) = Json.parseToJsonElement(text)
         assertTrue(json("""{"a":{"b":45.0,"c":"x"},"d":1}""").holdsSameAs(json("""{"d":1,"a":{"c":"x","b":45}}""")))
         assertFalse(json("""{"a":{"b":45.0}}""").holdsSameAs(json("""{"a":{"b":46}}""")))
+        assertTrue(json("""{"a":[{"b":1.0,"c":2}]}""").holdsSameAs(json("""{"a":[{"c":2,"b":1}]}""")))
+        assertFalse(json("""{"a":[{}]}""").holdsSameAs(json("""{"a":[{},{}]}""")))
         assertFalse(json("""{"a":1}""").holdsSameAs(json("""{"a":1,"b":2}""")))
     }
 
@@ -47,7 +46,7 @@ class SettingsFileTest {
         assertEquals(emptySet<String>(), SettingsFile.all.getValue("timeouts").fixed)
     }
 
-    @Test fun hasEveryFile() = assertEquals(all.map { it["form"].string }.toSet(), SettingsFile.all.keys)
+    @Test fun hasEveryFile() = assertEquals(cases.map { it["form"].string }.toSet(), SettingsFile.all.keys)
 
     @Test fun showsTheSettingsForThisServer() = cases.forEach { c ->
         val name = c["name"].string!!

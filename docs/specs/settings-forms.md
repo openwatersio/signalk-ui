@@ -1,8 +1,8 @@
 # Settings pages as files
 
-**Status: built on the web for seven pages, and in the apps for two.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat and Data timeouts from the files, and open the rest in the web UI.
+**Status: built on the web for seven pages, and in the apps for three.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat, GPS antennas and Data timeouts from the files, and open the rest in the web UI.
 
-A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and so do each app's, except the ones for a file with `convert`, on the copy in `contract/settings` from the web commit the app is pinned to.
+A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and so do each app's, on the copy in `contract/settings` from the web commit the app is pinned to.
 
 [src/settings/binding.ts](../../src/settings/binding.ts) is the web's reading of a file. The reasons for the format are in [the research](../research/plugins-and-settings/settings-and-plugin-config.md#the-server-describing-its-own-settings).
 
@@ -64,7 +64,7 @@ Each app has two parts, which mirror [binding.ts](../../src/settings/binding.ts)
 
 The page around them loads, saves, asks before leaving with changes, and puts what is wrong under its setting. It is [SettingsFormPage.swift](../../ios/SignalK/SettingsFormPage.swift) on iOS, with the rows in [SchemaFormView.swift](../../ios/SignalK/SchemaFormView.swift). On Android it is [SettingsFormPage.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/pages/SettingsFormPage.kt), with the rows in [SchemaFormRows.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/SchemaFormRows.kt).
 
-The apps draw text, numbers, switches and one choice from several, in groups. They don't draw lists yet. A choice nobody made stays empty, and isn't sent. The MMSI on Boat can be read and not changed, because a new one makes the boat another one to the app.
+The apps draw text, numbers, switches and one choice from several, in groups. They also draw a list of things that each have only such settings, under a heading of its own. Any other list isn't drawn, so a file with one stays in the web UI. A file with `convert` needs that code in each app too: `Antennas` maps the values in both, and the page asks the server for the list that `x-choices` names. A choice nobody made stays empty, and isn't sent. A new thing in a list starts with its defaults. The MMSI on Boat can be read and not changed, because a new one makes the boat another one to the app.
 
 ## What stays in code
 

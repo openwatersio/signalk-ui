@@ -5,8 +5,7 @@ import Testing
 
 /// The web's cases for the pages of settings that are files, run against the same files the app reads.
 struct SettingsFileTests {
-    /// The cases whose values the file itself maps. One with `convert` has code for that.
-    static let cases = Case.all("settings/cases", "cases").filter { SettingsFile.all[$0.string("form")]?.convert == nil }
+    static let cases = Case.all("settings/cases", "cases")
 
     @Test func hasEveryFile() {
         #expect(Set(SettingsFile.all.keys) == Set(Case.all("settings/cases", "cases").map { $0.string("form") }))
@@ -32,7 +31,7 @@ struct SettingsFileTests {
         for (index, save) in try #require(c["saves"]?.array).enumerated() {
             let form = try #require(save["form"])
             #expect(same(file.body(for: form, from: loaded), save["body"]), "body of save \(index)")
-            #expect(JSON(file.restart(for: form, from: loaded)) ?? .null == save["restart"], "restart of save \(index)")
+            #expect(JSON(file.restart(for: form, from: loaded)) ?? .null == save["restart"] ?? .null, "restart of save \(index)")
             guard let asks = save["asks"] else { continue }
             let losses = file.losses(for: form, from: loaded)
             #expect(losses.map(\.title) == save["losses"]?.array?.compactMap(\.string) ?? [], "losses of save \(index)")

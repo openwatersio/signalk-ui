@@ -654,7 +654,7 @@ class AnsweringTest {
         arrive()
         openBoat()
         see("Standard admin UI")
-        assertEquals(false, isThere("GPS antennas"))
+        assertEquals(false, isThere("Home background"))
     }
 
     @Test fun someoneWhoIsNoAdminHasNoneOfTheBoatsSettings() {
@@ -798,7 +798,7 @@ class AnsweringTest {
         see("Wren")
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()
         see("GPS antennas")
-        button("GPS antennas").performClick()
+        button("Home background").performClick()
         compose.onNodeWithContentDescription("More").performClick()
         for (words in listOf("Reload", "Help", "Standard admin UI")) button(words).assertExists()
         for (place in Place.entries) compose.onAllNodes(hasText(place.label) and hasClickAction()).assertCountEquals(1)
@@ -824,7 +824,7 @@ class AnsweringTest {
         see("Wren")
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()
         see("GPS antennas")
-        button("GPS antennas").performClick()
+        button("Home background").performClick()
         compose.onNodeWithContentDescription("More").performClick()
         button("Standard admin UI").performClick()
         sayWhetherUnsaved(false)
@@ -878,7 +878,7 @@ class AnsweringTest {
         see("Wren")
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()
         see("GPS antennas")
-        button("GPS antennas").performClick()
+        button("Home background").performClick()
         compose.waitUntil(5_000) { leaving.page != null }
         val page = leaving.page
         val ways = listOf<() -> Unit>(
@@ -920,7 +920,7 @@ class AnsweringTest {
         see("Wren")
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()
         see("GPS antennas")
-        button("GPS antennas").performClick()
+        button("Home background").performClick()
         compose.waitUntil(5_000) { leaving.page != null }
         see("Wren: Man overboard")
         val page = shadowOf(leaving.page!!)

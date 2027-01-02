@@ -97,7 +97,7 @@ class SettingsFile(val json: JsonElement) {
     }
 
     /** The server's answer as the form's values. A setting the answer doesn't have is left out, for its default. */
-    fun values(loaded: JsonElement): JsonObject = settings(loaded).fold(EMPTY) { form, found ->
+    fun values(loaded: JsonElement): JsonObject = if (convert == Antennas.NAME) Antennas.toForm(loaded) else settings(loaded).fold(EMPTY) { form, found ->
         asField(found.setting, loaded.read(found.at))?.let { form.write(found.path, it) } ?: form
     }
 
@@ -106,6 +106,7 @@ class SettingsFile(val json: JsonElement) {
      * was emptied is left out, or sent as its `x-empty`. One that only shows after a choice is sent while it shows.
      */
     fun body(form: JsonElement, loaded: JsonElement): JsonObject {
+        if (convert == Antennas.NAME) return Antennas.toServer(form)
         val save = json["save"]
         var body = save["with"] as? JsonObject ?: EMPTY
         for (kept in save["keep"].array.mapNotNull { it.string }) {
@@ -171,13 +172,21 @@ private fun pointerStep(name: String) = "/" + name.replace("~", "~0").replace("/
 /** What is at a JSON Pointer, such as "/options/ssl". */
 fun JsonElement.read(pointer: String): JsonElement? = read(steps(pointer))
 
-/** What is where the steps lead. */
-fun JsonElement.read(path: List<String>): JsonElement? = path.fold(this as JsonElement?) { value, step -> value[step] }
+/** What is where the steps lead. In a list, a step is the place of an item, from 0. */
+fun JsonElement.read(path: List<String>): JsonElement? =
+    path.fold(this as JsonElement?) { value, step -> if (value is JsonArray) step.toIntOrNull()?.let(value::getOrNull) else value[step] }
 
 /** With a value where the steps lead, and the groups on the way. Without a value, what is there is taken away. */
 internal fun JsonObject.write(path: List<String>, value: JsonElement?): JsonObject {
     val first = path.firstOrNull() ?: return this
-    val child = if (path.size == 1) value else (this[first] as? JsonObject ?: EMPTY).write(path.drop(1), value)
+    val inside = this[first]
+    val item = path.getOrNull(1)?.toIntOrNull()
+    val child = when {
+        path.size == 1 -> value
+        inside is JsonArray && item in inside.indices && path.size > 2 ->
+            JsonArray(inside.mapIndexed { index, it -> if (index == item) (it as? JsonObject ?: EMPTY).write(path.drop(2), value) else it })
+        else -> (inside as? JsonObject ?: EMPTY).write(path.drop(1), value)
+    }
     return JsonObject(if (child == null) this - first else this + (first to child))
 }
 
@@ -189,6 +198,7 @@ internal fun isSame(one: JsonElement?, other: JsonElement?) = one?.text == other
 /** Whether two values hold the same, in whatever order their fields are and however a number was written. */
 fun JsonElement.holdsSameAs(other: JsonElement): Boolean = when {
     this is JsonObject && other is JsonObject -> keys == other.keys && all { (key, value) -> value.holdsSameAs(other.getValue(key)) }
+    this is JsonArray && other is JsonArray -> size == other.size && zip(other).all { (one, two) -> one.holdsSameAs(two) }
     else -> isSame(this, other)
 }
 

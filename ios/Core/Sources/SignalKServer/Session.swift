@@ -822,11 +822,20 @@ public final class Session: Identifiable {
         return answer
     }
 
-    /// Sends a page of settings, and remembers the restart that it waits for.
+    /// The named lists that a page's settings choose from, by name.
+    public func choices(for file: SettingsFile, in loaded: JSON) async throws -> [String: [String]] {
+        guard file.convert == "antennas" else { return [:] }
+        // A boat that has no position yet still has the sources already set up.
+        let position = try? await reachable().json("/signalk/v1/api/vessels/self/navigation/position")
+        try Task.checkCancellation()
+        return ["positionSources": Antennas.sources(reporting: Antennas.reporting(position ?? .null), in: loaded)]
+    }
+
+    /// Sends a page of settings, and remembers the restart that it waits for, which the page or the server's answer names.
     public func save(_ body: JSON, of file: SettingsFile, restart: String?) async throws {
         let link = try reachable()
-        _ = try await link.json(file.saveTo, method: file.saveMethod, body: body)
-        if let restart { keepHouse(link) { $0.needsRestart(for: restart) } }
+        let answer = try await link.json(file.saveTo, method: file.saveMethod, body: body)
+        if let restart = restart ?? (answer["restartRequired"] == true ? file.title : nil) { keepHouse(link) { $0.needsRestart(for: restart) } }
     }
 
     private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")

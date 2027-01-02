@@ -721,8 +721,10 @@ class Session(
         // It goes on when whoever saved has left the page.
         scope.async(line) {
             val before = era
-            reachable().ask(file.saveTo, body, file.saveMethod)
-            if (restart != null && era == before) keepHouse { it.needsRestart(restart) }
+            val answer = reachable().ask(file.saveTo, body, file.saveMethod)
+            // GPS antennas is the one page whose answer says whether a restart is needed.
+            val waiting = restart ?: file.title.takeIf { answer["restartRequired"].bool == true }
+            if (waiting != null && era == before) keepHouse { it.needsRestart(waiting) }
         }.await()
     }
 

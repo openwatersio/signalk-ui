@@ -25,6 +25,8 @@ public struct SettingsFile: Sendable, Equatable {
     /// Code that maps the values, for a form that pointers can't describe.
     public var convert: String? { json["convert"]?.string }
     public var schema: JSON { json["schema"] ?? .object([:]) }
+    /// What the page says when the server's answer didn't come, as the web's page says it.
+    public var loadFailure: String { convert == "antennas" ? "Couldn’t load the antennas" : "Couldn’t load" }
 
     /// What is lost when a setting is turned off.
     public struct Loss: Sendable, Equatable {
@@ -240,6 +242,7 @@ extension SettingsFile {
 
     /// The server's answer as the form's values. A setting the answer doesn't have is left out, for its default.
     public func values(from loaded: JSON) -> JSON {
+        if convert == "antennas" { return Antennas.form(from: loaded) }
         var form = JSON.Object()
         for found in settings(for: loaded) {
             if let at = found.at, let value = asField(found.setting, loaded.read(at)) { form.write(found.path, value) }
@@ -251,6 +254,7 @@ extension SettingsFile {
     /// that was emptied is left out, or sent as its `x-empty`. One that only shows after a choice is sent while it
     /// shows.
     public func body(for form: JSON, from loaded: JSON) -> JSON {
+        if convert == "antennas" { return Antennas.body(for: form) }
         let save = json["save"]
         var body = save?["with"]?.object ?? [:]
         for kept in save?["keep"]?.array?.compactMap(\.string) ?? [] {

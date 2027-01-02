@@ -26,7 +26,15 @@ data class SchemaForm(
         this(file.schema(loaded, choices), wordsIn(file, "pattern"), wordsIn(file, "required"))
 
     /** Settings under one heading, or under none. */
-    data class Group(val path: List<String>, val title: String?, val fields: List<Field>)
+    data class Group(val path: List<String>, val title: String?, val fields: List<Field>, val part: Part = Part.SETTINGS)
+
+    enum class Part {
+        SETTINGS,
+        /** One item of a list, which can be removed. */
+        ITEM,
+        /** The end of a list, where an item is added. It has the list's path and title, and no settings. */
+        ADD,
+    }
 
     data class Field(
         /** Where its value is in the form. */
@@ -73,9 +81,22 @@ data class SchemaForm(
                 for ((name, child) in part["properties"].fields) {
                     if (child !is JsonObject || !seen.add(name)) continue
                     val titled = child["title"].string ?: name
+                    val item = itemOf(child)
                     if ("properties" in child || child["type"].string == "object") {
                         flush()
                         add(child, path + name, titled)
+                    } else if (item != null) {
+                        flush()
+                        val list = path + name
+                        val needed = item["required"].array.mapNotNull { it.string }
+                        for (index in values.read(list).array.indices) {
+                            val at = list + "$index"
+                            val fields = item["properties"].fields.map { (name, setting) ->
+                                Field(at + name, setting["title"].string ?: name, setting["description"].string, kindOf(setting as JsonObject, name)!!, name in needed, setting)
+                            }
+                            groups += Group(at, "${item["title"].string ?: "Item"} ${index + 1}", fields, Part.ITEM)
+                        }
+                        groups += Group(list, titled, emptyList(), Part.ADD)
                     } else kindOf(child, name)?.let { kind ->
                         loose += Field(path + name, titled, child["description"].string, kind, name in required, child)
                     }
@@ -107,6 +128,14 @@ data class SchemaForm(
             if (filled === before) return filled
         }
         return filled
+    }
+
+    /** The values with one more item at the end of a list, which starts with its defaults. */
+    fun adding(list: List<String>, values: JsonObject): JsonObject {
+        val items = values.read(list).array
+        val added = values.write(list, JsonArray(items + JsonObject(emptyMap())))
+        val fields = groups(added).find { it.path == list + "${items.size}" }?.fields.orEmpty()
+        return fields.fold(added) { form, field -> field.schema["default"]?.let { form.write(field.path, it) } ?: form }
     }
 
     /** What is wrong, by the setting's `id` and in the order they show, for the settings that show. */
@@ -175,6 +204,17 @@ private fun kindOf(schema: JsonObject, name: String): SchemaForm.Kind? {
     }
 }
 
+/** What each item of a list holds, for a list of plain settings. Any other list isn't drawn. */
+private fun itemOf(schema: JsonObject): JsonObject? {
+    if (schema["type"].string != "array" || schema.keys.any { it !in LIST }) return null
+    val item = schema["items"] as? JsonObject ?: return null
+    val settings = item["properties"].fields
+    return item.takeIf { settings.isNotEmpty() && item.keys.all { it in ITEM } && settings.all { (name, setting) -> setting is JsonObject && kindOf(setting, name) != null } }
+}
+
+private val LIST = setOf("type", "title", "items")
+private val ITEM = setOf("type", "title", "required", "properties")
+
 private fun wordsIn(file: SettingsFile, kind: String) =
     file.json["errors"][kind].fields.mapNotNull { (key, words) -> words.string?.let { key to it } }.toMap()
 
@@ -187,12 +227,33 @@ private fun matches(pattern: String, text: String) = try {
 
 /**
  * This, with a value where the steps lead. Without a value, what is there is taken away, along with a group that leaves
- * with nothing in it, so that emptying a setting again is no change.
+ * with nothing in it, so that emptying a setting again is no change. An item of a list stays until someone removes it.
  */
 fun JsonObject.writing(value: JsonElement?, path: List<String>): JsonObject {
     val written = write(path, value)
     val group = path.dropLast(1)
-    return if (value == null && group.isNotEmpty() && written.read(group).fields.isEmpty()) written.writing(null, group) else written
+    val isItem = group.isNotEmpty() && read(group.dropLast(1)) is JsonArray
+    return if (value == null && group.isNotEmpty() && !isItem && written.read(group).fields.isEmpty()) written.writing(null, group) else written
+}
+
+/** This, without the item of a list where the steps lead. */
+fun JsonObject.removing(item: List<String>): JsonObject {
+    val list = item.dropLast(1)
+    return write(list, JsonArray(read(list).array.filterIndexed { index, _ -> "$index" != item.last() }))
+}
+
+/** What is wrong, by a setting's `id`, once an item of a list is gone and those after it have moved up. */
+fun Map<String, String>.withoutItem(item: List<String>): Map<String, String> {
+    val list = item.dropLast(1).joinToString("") { ".$it" } + "."
+    val gone = item.last().toInt()
+    return entries.mapNotNull { (id, why) ->
+        val index = id.takeIf { it.startsWith(list) }?.removePrefix(list)?.substringBefore('.')?.toInt()
+        when {
+            index == null || index < gone -> id to why
+            index == gone -> null
+            else -> "$list${index - 1}${id.removePrefix("$list$index")}" to why
+        }
+    }.toMap()
 }
 
 // On Android `\d` also takes digits of other scripts, which the conversion to a number refuses.
