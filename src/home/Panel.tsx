@@ -119,7 +119,7 @@ export function Panel({ on, over, summary, context, isEditing, children }: Panel
   // From 0 when closed to 1.
   const span = height.open - height.closed
   // On a screen too short for more, all of them are in the room of the main values, and scroll.
-  const open = span > 0 ? Math.max(0, (tall - height.closed) / span) : isOpen && held === undefined ? 1 : 0
+  const open = span > 0 ? Math.max(0, (tall - height.closed) / span) : isOpen ? 1 : 0
   const isHiding = tall < height.closed
 
   const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; time: number; speed: number }>(
