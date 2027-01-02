@@ -20,8 +20,11 @@ const list = {
   custom: [{ name: 'mine', displayName: 'Mine' }]
 }
 
+/** Every answer has the presets in it, which only the read before a save looks for. */
+const answer = (now = list) => new Response(JSON.stringify(now), { headers: { 'Content-Type': 'application/json' } })
+
 /** The editor, with a way to change the preset as a save elsewhere would. */
-function show(start: Preset) {
+function show(start: Preset, client = new QueryClient()) {
   let serverSaves: (next: Preset) => void = () => {}
   function Harness() {
     const [current, setCurrent] = useState(start)
@@ -29,7 +32,7 @@ function show(start: Preset) {
     return <Editor id="mine" preset={current} list={list} definitions={definitions} />
   }
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={createMemoryRouter([{ path: '/', element: <Harness /> }])} />
     </QueryClientProvider>
   )
@@ -66,7 +69,7 @@ it('refuses another preset’s name', async () => {
 it('is saved once saved, even with a space typed at the end', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('{"success":true}'))
+    vi.fn(async () => answer())
   )
   const { user } = show(preset('Mine', 'm'))
   await user.clear(name())
@@ -83,13 +86,13 @@ it('isn’t edited when its stored name ends in a space', () => {
 })
 
 it('shows a change saved elsewhere while its own save was on the way', async () => {
-  let answer: () => void = () => {}
-  const held = new Promise<void>((resolve) => (answer = resolve))
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => {
-      await held
-      return new Response('{"success":true}')
+    vi.fn(async (_: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') await held
+      return answer()
     })
   )
   const { user, serverSaves } = show(preset('Mine', 'm'))
@@ -97,7 +100,31 @@ it('shows a change saved elsewhere while its own save was on the way', async () 
   await user.type(name(), 'Feet')
   await user.click(saveButton()!)
   serverSaves(preset('Theirs', 'foot'))
-  await act(async () => answer())
+  await act(async () => release())
   await vi.waitFor(() => expect(name().value).toBe('Theirs'))
   expect(saveButton()).toBeNull()
+})
+
+it('isn’t edited when a setting is taken away and chosen again', async () => {
+  const { user } = show(preset('Mine', 'm'))
+  const choose = async (option: string) => {
+    await user.click(screen.getByRole('combobox', { name: 'Depth decimal places' }))
+    await user.click(await screen.findByRole('option', { name: option }))
+  }
+  await choose('Automatic')
+  expect(saveButton()).not.toBeNull()
+  await choose('12.3')
+  expect(saveButton()).toBeNull()
+})
+
+it('asks for the presets again when a name is taken, since it may be free by now', async () => {
+  const fetched = vi.fn(async () => answer())
+  vi.stubGlobal('fetch', fetched)
+  const client = new QueryClient()
+  client.setQueryData(['unitPresets'], list)
+  const invalidated = vi.spyOn(client, 'invalidateQueries')
+  const { user } = show(preset('Mine', 'm'), client)
+  await user.clear(name())
+  await user.type(name(), 'Metric System')
+  expect(invalidated).toHaveBeenCalledWith({ queryKey: ['unitPresets'] })
 })

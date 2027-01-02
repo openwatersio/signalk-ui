@@ -13,6 +13,7 @@ import { PluginPage } from '@/pages/PluginPage'
 import { PluginsPage } from '@/pages/PluginsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
+import { ReadmePage } from '@/pages/ReadmePage'
 import { VersionsPage } from '@/pages/VersionsPage'
 import { ChangesPage } from '@/pages/ChangesPage'
 import { ChecksPage } from '@/pages/ChecksPage'
@@ -48,6 +49,7 @@ import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSign
 import { SAVED } from '@/settings/saved'
 import { ErrorPage } from './ErrorPage'
 import { movedTo } from './moved'
+import { isInPhoneApp } from './phoneApp'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
@@ -162,6 +164,11 @@ export const router = createHashRouter([
       },
       { path: 'sign-in', element: <SignInPage /> }
     ]
+  },
+  {
+    element: <Alone />,
+    errorElement: <ErrorPage />,
+    children: [{ element: <AdminsOnly />, children: [{ path: 'plugins/:id/readme', element: <ReadmePage /> }] }]
   }
 ])
 
@@ -244,6 +251,11 @@ function Everywhere() {
       <Sound />
     </FailingPlugins>
   )
+}
+
+/** A page without the menu, for a phone app to show in one of its own, which has the toasts and the alarm's sound already. */
+function Alone() {
+  return isInPhoneApp() ? <Outlet /> : <Everywhere />
 }
 
 /** Sounds for as long as someone who can see the boat has the page open. */

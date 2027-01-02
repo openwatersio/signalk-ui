@@ -135,6 +135,34 @@ describe('templates', () => {
     expect(dashboardsFor(electrical, [], CHART)).toEqual([])
   })
 
+  it('puts a boat’s devices in the same order on a dashboard saved by its name as on a new one', () => {
+    const heard = ['tanks.freshWater.10', 'tanks.wasteWater.0', 'tanks.freshWater.2', 'tanks.fuel.1', 'tanks.fuel.0']
+    const items = heard.map((root) => item(`${root}.currentLevel`))
+    const made = founds(dashboardsFor(tanks, items).flat() as WidgetItem[])
+    const saved = { items: [], preset: 'tanks' }
+    expect(made.toSorted()).toEqual(heard.toSorted())
+    expect(founds(widgetsFor(tanks, items, saved))).toEqual(made)
+    // The same ones, whichever was heard first.
+    expect(founds(widgetsFor(tanks, items.toReversed(), saved))).toEqual(made)
+    // By the number in a name, and not letter by letter.
+    expect(made.indexOf('tanks.freshWater.2')).toBeLessThan(made.indexOf('tanks.freshWater.10'))
+    // Names that differ only in how a number is written have one order too.
+    const alike = ['electrical.batteries.bank1', 'electrical.batteries.bank01'].map((root) => item(`${root}.voltage`))
+    const batteries = founds(widgetsFor(electrical, alike, { items: [], preset: 'electrical' }))
+    expect(batteries).toEqual(['electrical.batteries.bank01', 'electrical.batteries.bank1'])
+    expect(founds(widgetsFor(electrical, alike.toReversed(), { items: [], preset: 'electrical' }))).toEqual(batteries)
+    expect(founds(dashboardsFor(electrical, alike.toReversed()).flat() as WidgetItem[])).toEqual(batteries)
+    // An order someone gave still leads among its kind, and the rest follow by name.
+    const order = ['tanks.fuel.1', 'tanks.freshWater.10']
+    const ordered = founds(widgetsFor(tanks, items, { ...saved, order }))
+    expect(ordered.filter((found) => found.startsWith('tanks.fuel'))).toEqual(['tanks.fuel.1', 'tanks.fuel.0'])
+    expect(ordered.filter((found) => found.startsWith('tanks.freshWater'))).toEqual([
+      'tanks.freshWater.10',
+      'tanks.freshWater.2'
+    ])
+    expect(founds(widgetsFor(tanks, items.toReversed(), { ...saved, order }))).toEqual(ordered)
+  })
+
   it('go on to another dashboard with what one doesn’t hold', () => {
     const many = Array.from({ length: 53 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
     const made = dashboardsFor(electrical, many, CHART)

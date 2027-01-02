@@ -11,6 +11,7 @@ import { addressOf, withProblem } from './PluginList'
 import { hasChecks, isTested } from './checks'
 import { webAddress, type Plugin } from './model'
 import { Screenshots } from './Screenshots'
+import { useNamedBy } from './useInstallOf'
 import { usePlugins } from './usePlugins'
 
 const Readme = lazy(() => import('./Readme'))
@@ -18,7 +19,8 @@ const Readme = lazy(() => import('./Readme'))
 /** Screenshots, the author's description, and the facts. Details sit beside the rest when there's room. */
 export function About({ plugin: e }: { plugin: Plugin }) {
   const detail = useQuery(queries.detail(e.id))
-  const website = webAddress(detail.data?.githubUrl) ?? e.website
+  const named = useNamedBy(e)
+  const website = websiteOf(e, detail.data)
   const { changelog, changelogFormat, indicators, pluginCi } = detail.data ?? {}
   const hasChanges = changelogFormat === 'markdown' && !!changelog?.trim()
   const showsChecks = hasChecks(detail.data)
@@ -35,15 +37,7 @@ export function About({ plugin: e }: { plugin: Plugin }) {
         <Screenshots name={e.name} urls={detail.data?.screenshots ?? e.screenshots} />
         <SavedNotice detail={detail.data} />
         <Section title="About">
-          {detail.isPending ? (
-            <Spinner />
-          ) : detail.data?.readme ? (
-            <Suspense fallback={<Spinner />}>
-              <Readme text={detail.data.readme} website={website} />
-            </Suspense>
-          ) : (
-            <p className="max-w-prose px-1 leading-relaxed">{e.about || 'No description'}</p>
-          )}
+          <Description id={e.id} plugin={e} />
         </Section>
       </div>
       <div>
@@ -92,10 +86,24 @@ export function About({ plugin: e }: { plugin: Plugin }) {
             </Card>
           )}
         </Section>
-        <Others title="Required plugins" description="Installed along with it." ids={e.requires} />
-        <Others title="Recommended plugins" ids={e.recommends} />
+        <Others title="Required plugins" description="Installed along with it." ids={named.requires} />
+        <Others title="Recommended plugins" ids={named.recommends} />
       </div>
     </div>
+  )
+}
+
+const websiteOf = (plugin?: Plugin, detail?: StoreDetail) => webAddress(detail?.githubUrl) ?? plugin?.website
+
+/** What the plugin's author says about it: its README, or its one line in the catalog. */
+export function Description({ id, plugin }: { id: string; plugin?: Plugin }) {
+  const { data: detail, isPending } = useQuery(queries.detail(id))
+  if (isPending) return <Spinner />
+  if (!detail?.readme) return <p className="max-w-prose px-1 leading-relaxed">{plugin?.about || 'No description'}</p>
+  return (
+    <Suspense fallback={<Spinner />}>
+      <Readme text={detail.readme} website={websiteOf(plugin, detail)} />
+    </Suspense>
   )
 }
 

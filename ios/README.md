@@ -6,6 +6,7 @@ The iPhone and iPad app, in SwiftUI. The [plan](../docs/native/PLAN.md) says wha
 - `Core/` is a Swift package with no interface. `SignalKCore` holds the rules the web UI and both apps share. `SignalKServer` finds, trusts, signs in to and listens to servers, and needs Apple's networking, so on Linux only what it saves is built and tested.
 - `SignalKUITests/` drives the app against real servers.
 - `contract/` and `upstream.lock.json` are the shared tokens and cases from the web commit this app matches. `node scripts/native.mjs pin ios <commit>` changes them; don't edit them by hand. The core tests also read `test/contract/saved` at the root, which has no copy here. After moving the pin, merge with a merge commit: a squash or rebase replaces the commit it names.
+- `Core/Sources/SignalKCore/StarterSetSource.swift` holds a copy of `contract/starter-set.md`, which has our names, short lines and categories for plugins. A core test fails when the two differ: copy the file's text into it again.
 - `parity.md` says how each page compares with the web UI.
 
 You need Xcode 27 or later. Open `SignalK.xcodeproj` and run it, or from this folder:
