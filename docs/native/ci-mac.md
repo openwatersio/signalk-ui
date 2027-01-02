@@ -6,8 +6,8 @@ GitHub often has no Mac free, and the ones it has are several times slower, so i
 
 ## What happens to a job
 
-1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer. **Find a Mac to upload**, in the [Nightly workflow](../../.github/workflows/nightly.yml), does the same for an upload.
-2. On our Mac, the program looks for such runs every 15 seconds, or every minute while it is busy, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says every three minutes that the run is in line. The run then waits up to three hours for it, which is about nine test jobs. Ten minutes without a word ends the wait, not counting time when GitHub refuses to answer. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
+1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer. One run at a time does this, the nightly's tests among them. The others show it as pending, [in the order they came](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency), and hold none of the [20 jobs](https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners) that GitHub runs at once for the whole organization. Their three minutes start when their turn comes. **Find a Mac to upload**, in the [Nightly workflow](../../.github/workflows/nightly.yml), asks for an upload, and never waits for a turn.
+2. On our Mac, the program looks for such runs every 15 seconds, or every minute while it is busy, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says every three minutes that the run is in line. The run then waits up to three hours for it. Ten minutes without a word ends the wait, not counting time when GitHub refuses to answer. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
 3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job. These statuses also show up among a pull request's checks, always as passed.
 4. When the job ends, the copy is deleted.
 
@@ -114,7 +114,9 @@ To stop using our Macs, and send everything to GitHub's:
 gh variable set CI_MAC --repo openwatersio/signalk-ui --body off
 ```
 
-To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on. Test runs already in line fail after ten minutes, and new ones after three. Uploads go to GitHub's Macs.
+Test runs that are in line by then still wait for ours. Cancel them and run all their jobs again.
+
+To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on. The test run that is asking fails within ten minutes, and then each of the others three minutes after its turn comes. Uploads go to GitHub's Macs.
 
 `~/Library/Logs/ci-mac/service.log` has what the program did, and the same folder has GitHub's runner log for each of the last 20 jobs.
 

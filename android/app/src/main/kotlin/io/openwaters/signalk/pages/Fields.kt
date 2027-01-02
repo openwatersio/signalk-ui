@@ -28,7 +28,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,7 +46,7 @@ internal fun WordsField(
     hint: String? = null,
 ) = OutlinedTextField(
     value, onChange, Modifier.fillMaxWidth().then(if (holds == null) Modifier else Modifier.semantics { contentType = holds }),
-    label = { Text(label) }, singleLine = true, isError = problem != null, supportingText = under(problem ?: hint), keyboardOptions = keyboard,
+    label = { Text(label) }, singleLine = true, isError = problem != null, supportingText = under(problem, hint), keyboardOptions = keyboard,
 )
 
 /** @param onEdit hears of every change, also one a password manager makes. */
@@ -76,7 +78,7 @@ internal fun <T> ChoiceField(
     ExposedDropdownMenuBox(isOpen, { isOpen = it && enabled }) {
         OutlinedTextField(
             wordsFor(chosen), {}, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled), enabled = enabled, readOnly = true, singleLine = true,
-            label = { Text(label) }, isError = problem != null, supportingText = under(problem ?: hint), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
+            label = { Text(label) }, isError = problem != null, supportingText = under(problem, hint), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
             // The reason a field is disabled is there to be read, so it isn't faint like the rest.
             colors = OutlinedTextFieldDefaults.colors(disabledSupportingTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
         )
@@ -86,4 +88,9 @@ internal fun <T> ChoiceField(
     }
 }
 
-private fun under(words: String?): (@Composable () -> Unit)? = words?.let { { Text(it) } }
+/** A problem can come from the boat a while after a form was sent, so a screen reader says it. */
+private fun under(problem: String?, hint: String? = null): (@Composable () -> Unit)? = when {
+    problem != null -> { { Text(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
+    hint != null -> { { Text(hint) } }
+    else -> null
+}
