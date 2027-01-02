@@ -687,6 +687,16 @@ private func admin(_ index: Int = 0) async throws -> Connection {
             await #expect(throws: ServerError.self) { try await session.setEnabled(true, plugin: plugin) }
         }
         #expect(!way.asked.contains { $0.hasPrefix("POST \(list)/") })
+        // One listed without a place for what is saved isn't Signal K's list either, and a settings save goes the same way.
+        way.answer(list, with: #"[{"id": "\#(plugin)"}]"#)
+        await #expect(throws: ServerError.self) { try await session.save(plugin: plugin) { _ in .object(JSON.Object()) } }
+        #expect(!way.asked.contains { $0.hasPrefix("POST \(list)/") })
+        // A page in place of the server's answer to the save means nothing was saved.
+        way.answer(list, with: #"[{"id": "\#(plugin)", "data": {"enabled": false, "configuration": {}}}]"#)
+        way.answer("\(list)/\(plugin)/config", with: #""<html>Sign in</html>""#)
+        await #expect(throws: ServerError.self) { try await session.save(plugin: plugin) { $0 ?? .object(JSON.Object()) } }
+        await #expect(throws: ServerError.self) { try await session.setEnabled(false, plugin: plugin) }
+        #expect(way.asked.filter { $0 == "POST \(list)/\(plugin)/config" }.count == 2)
     }
 
     @Test func turnsAPluginOnAndOff() async throws {

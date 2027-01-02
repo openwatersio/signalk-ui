@@ -193,8 +193,9 @@ extension SchemaForm {
         if checked {
             // A group can say things too, such as how many settings it may hold, or what it starts as.
             guard (schema.object?.keys ?? []).allSatisfy(groupWords.contains) else { return false }
-            // What is saved can hold settings the schema doesn't mention, which stay when the form saves.
-            if schema["additionalProperties"] == .bool(false) { return false }
+            // What is saved can hold settings the schema doesn't mention, which stay when the form saves. Where it may
+            // hold more, the web has a button to add them.
+            if schema["additionalProperties"] != nil { return false }
         }
         let own = Set((schema["properties"]?.object?.entries ?? []).map(\.key))
         var settings = schema["properties"]?.object?.entries ?? []
@@ -231,6 +232,13 @@ extension SchemaForm {
                 let isChoice = child["enum"] != nil || child["oneOf"] != nil
                 let words = isChoice ? choiceWords : limits
                 guard (child.object?.keys ?? []).allSatisfy({ words.contains($0) || (!isChoice && $0 == "format" && child[$0] == "password") }) else { return false }
+                // A limit that isn't a number, as an older schema writes some, is one the form doesn't check.
+                let numbers = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength"]
+                if numbers.contains(where: { child[$0] != nil && child[$0]?.number == nil }) { return false }
+                // The form takes nothing as not filled in, so it can't save a choice of nothing. Two choices with one
+                // value can't be told apart.
+                let values = child["enum"]?.array ?? child["oneOf"]?.array?.compactMap { $0["const"] } ?? []
+                if values.contains(.null) || values.enumerated().contains(where: { index, value in values[..<index].contains(value) }) { return false }
                 // A choice says nothing but its value and its name.
                 guard (child["oneOf"]?.array ?? []).allSatisfy({ ($0.object?.keys ?? []).allSatisfy(["const", "title", "description"].contains) }) else {
                     return false

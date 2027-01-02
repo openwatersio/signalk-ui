@@ -362,6 +362,13 @@ struct PluginTests {
         // A choice with a limit besides its list, and a titled choice that says more than its value.
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"n": {"type": "integer", "enum": [0, 1], "minimum": 1}}}"#), uiSchema: nil))
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"n": {"type": "string", "oneOf": [{"const": "a", "minLength": 2}, {"const": "bb"}]}}}"#), uiSchema: nil))
+        // A limit written as an older schema writes it, a choice of nothing, and two choices with one value.
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"n": {"type": "number", "minimum": 0, "exclusiveMinimum": true}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"oneOf": [{"const": null, "title": "None"}, {"const": "auto"}]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": [null, "auto"]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"oneOf": [{"const": "a"}, {"const": "a", "title": "A"}]}}}"#), uiSchema: nil))
+        // A group that may hold more than it names, where the web has a button to add them.
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "additionalProperties": true, "properties": {"a": {"type": "string"}}}}}"#), uiSchema: nil))
         // What a group says about itself: how many settings it holds, what it starts as, that nothing else may be in it.
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "maxProperties": 1, "properties": {"a": {"type": "boolean"}}}}}"#), uiSchema: nil))
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "default": {"port": 2000}, "properties": {"port": {"type": "number"}}}}}"#), uiSchema: nil))
