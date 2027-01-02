@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Card } from '@/components/Card'
 import { Spinner } from '@/components/Message'
-import { queries, useLogin, useSignIn } from '@/server/queries'
+import { queries, useCreateFirstAdmin, useLogin, useSignIn } from '@/server/queries'
+import { SETUP_CODE, USERNAME, USERNAME_RULE } from '@/settings/security'
 import { Entry, EntryField, Username } from './Entry'
 import { RequestAccount, type Asked } from './RequestAccount'
 
@@ -15,19 +16,35 @@ export function SignIn() {
   const [isAsking, setIsAsking] = useState(false)
   // Kept while they are back here, since an admin can still answer it.
   const [asked, setAsked] = useState<Asked>()
+  // Here, because Signal K can refuse an admin and have one all the same. What it said then shows where they sign in.
+  const create = useCreateFirstAdmin()
+  const problem = create.isError ? create.error.message || 'Couldn’t enable security' : undefined
+  const look = login?.readOnlyAccess && (
+    <a className="font-medium text-primary" href="#/">
+      Continue without signing in
+    </a>
+  )
+  if (login?.noUsers)
+    return (
+      <FirstAdmin create={create} problem={problem}>
+        {look}
+      </FirstAdmin>
+    )
   if (isAsking) return <RequestAccount asked={asked} onAsked={setAsked} onLeave={() => setIsAsking(false)} />
   return (
-    <SignInForm title="Sign in to Signal K">
+    <SignInForm title="Sign in to Signal K" problem={problem}>
       {login?.allowNewUserRegistration && (
-        <Button variant="link" onClick={() => setIsAsking(true)}>
+        <Button
+          variant="link"
+          onClick={() => {
+            create.reset()
+            setIsAsking(true)
+          }}
+        >
           Request an account
         </Button>
       )}
-      {login?.readOnlyAccess && (
-        <a className="font-medium text-primary" href="#/">
-          Continue without signing in
-        </a>
-      )}
+      {look}
     </SignInForm>
   )
 }
@@ -64,8 +81,81 @@ export function SignInAgain({ username, onLeave }: SignInAgainProps) {
   )
 }
 
-function SignInForm({ title, username, children }: { title: string; username?: string; children?: ReactNode }) {
+interface FirstAdminProps {
+  create: ReturnType<typeof useCreateFirstAdmin>
+  problem?: string
+  children?: ReactNode
+}
+
+/** For a server with security on and nobody to sign in, so there is no admin to ask for an account either. */
+function FirstAdmin({ create, problem, children }: FirstAdminProps) {
   const { data: login } = useLogin()
+  const [refused, setRefused] = useState<string>()
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    // A phone's keyboard adds a space after a word it suggests.
+    const userId = String(form.get('username')).trim()
+    create.reset()
+    if (!new RegExp(USERNAME).test(userId)) return setRefused(USERNAME_RULE)
+    setRefused(undefined)
+    const setupCode = form.get('setupCode')
+    create.mutate({
+      userId,
+      password: String(form.get('password')),
+      setupCode: setupCode === null ? undefined : String(setupCode)
+    })
+  }
+  return (
+    <Entry title="Create an admin account">
+      <Card>
+        <form onSubmit={submit} className="space-y-4 p-5">
+          <Username pattern=".*\S.*" autoFocus />
+          <EntryField label="Password" name="password" type="password" autoComplete="new-password" />
+          {login?.securitySetupCodeRequired && (
+            <EntryField
+              label={SETUP_CODE.title}
+              description={SETUP_CODE.description}
+              name="setupCode"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          )}
+          {(refused ?? problem) && (
+            <p role="alert" className="text-destructive">
+              {refused ?? problem}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={create.isPending}>
+            {create.isPending && <Spinner className="text-current" />} Enable security
+          </Button>
+          <SingleSignOn />
+        </form>
+      </Card>
+      {children && <div className="mt-5 flex flex-col items-center gap-3">{children}</div>}
+    </Entry>
+  )
+}
+
+function SingleSignOn({ target }: { target?: string }) {
+  const { data: login } = useLogin()
+  return login?.oidcEnabled && login.oidcLoginUrl ? (
+    <ButtonLink variant="secondary" className="w-full" href={login.oidcLoginUrl} target={target}>
+      Sign in with {login.oidcProviderName ?? 'single sign-on'}
+    </ButtonLink>
+  ) : null
+}
+
+interface SignInFormProps {
+  title: string
+  username?: string
+  /** What went wrong before they came to sign in. */
+  problem?: string
+  children?: ReactNode
+}
+
+function SignInForm({ title, username, problem, children }: SignInFormProps) {
   const signIn = useSignIn()
   const client = useQueryClient()
   // Another tab may have signed them in, as single sign-on does.
@@ -102,25 +192,18 @@ function SignInForm({ title, username, children }: { title: string; username?: s
             <label htmlFor="remember">Stay signed in</label>
             <Switch id="remember" checked={rememberMe} onCheckedChange={setRememberMe} />
           </div>
-          {signIn.isError && (
+          {(signIn.isError || (signIn.isIdle && problem)) && (
             <p role="alert" className="text-destructive">
-              {signIn.error.message || 'Couldn’t sign in.'}
+              {signIn.isError ? signIn.error.message || 'Couldn’t sign in.' : problem}
             </p>
           )}
           <Button type="submit" className="w-full" disabled={signIn.isPending}>
             {signIn.isPending && <Spinner className="text-current" />} Sign in
           </Button>
-          {login?.oidcEnabled && login.oidcLoginUrl && (
-            <ButtonLink
-              variant="secondary"
-              className="w-full"
-              href={login.oidcLoginUrl}
-              // Leaving this tab would lose the changes.
-              target={username && '_blank'}
-            >
-              Sign in with {login.oidcProviderName ?? 'single sign-on'}
-            </ButtonLink>
-          )}
+          <SingleSignOn
+            // Leaving this tab would lose the changes.
+            target={username && '_blank'}
+          />
         </form>
       </Card>
       {children && <div className="mt-5 flex flex-col items-center gap-3">{children}</div>}

@@ -610,6 +610,24 @@ These would help other clients the most:
 - **What would need to change:** leave both files out of a backup made with security disabled, and make a new key when security is enabled again. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
+## The first admin's choice to let anyone view data is dropped
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity`, on a server that started with `--securityenabled` and no users, as the Docker image does.
+- **What happens:** `allow_readonly: true` is read only when security is disabled. Otherwise the admin is made, the answer is 200 "Security enabled", and `allow_readonly` stays false.
+- **Evidence:** reproduced on 2.39.0. The same request saved `allow_readonly: true` on a server with security disabled, and false on one started with `--securityenabled`. The standard admin UI has the checkbox in both cases.
+- **In this UI:** the form leaves the choice out there.
+- **What would need to change:** set `allow_readonly` from the request in both cases.
+- **Status:** not reported upstream.
+
+## A first admin that couldn't be saved can sign in until a restart
+
+- **Where:** `src/tokensecurity.ts`, `addUser`, which adds the user to the configuration in use before `POST /skServer/enableSecurity` saves it.
+- **What happens:** when the save fails, as on a full disk, the answer is 500 "Unable to save security configuration change". The admin can sign in all the same, and is gone after a restart.
+- **Evidence:** reproduced on 2.39.0, on a server started with `--securityenabled`, no users and a configuration folder it couldn't write to. The next sign-in answered 200, and there was no `security.json`.
+- **In this UI:** the sign-in page shows what Signal K said about the save.
+- **What would need to change:** use the new configuration only once it is saved.
+- **Status:** not reported upstream.
+
 ## The server won't restart itself with security disabled
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.

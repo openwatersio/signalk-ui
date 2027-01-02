@@ -29,16 +29,27 @@ export const EXPIRATIONS = [
 
 /* Users */
 
+export const USERNAME_RULE = 'Use a name other than “new”, without slashes'
+
 export const explainErrors = explain(
-  { '.userId': 'Use a name other than “new”, without slashes' },
+  { '.userId': USERNAME_RULE },
   { userId: 'Enter a username', password: 'Enter a password' }
 )
 
+/** What the standard admin UI says about it. */
+export const SETUP_CODE = {
+  title: 'Setup code',
+  description:
+    'Enter the setup code the server printed to its console output (service or container log) when it started.'
+}
+
 /** "new" is the address of the page that adds one. Signal K drops the spaces around a name. */
+export const USERNAME = '^(?!\\s*[Nn][Ee][Ww]\\s*$)[^/\\\\]+$'
+
 export const username: RJSFSchema = {
   type: 'string',
   title: 'Username',
-  pattern: '^(?!\\s*[Nn][Ee][Ww]\\s*$)[^/\\\\]+$'
+  pattern: USERNAME
 }
 
 export const newUserSchema: RJSFSchema = {
