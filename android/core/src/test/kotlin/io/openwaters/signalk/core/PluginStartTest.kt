@@ -30,6 +30,14 @@ class PluginStartTest {
         assertEquals("{}" to true, start("""{"type":"object","required":["ghost"],"properties":{}}"""))
     }
 
+    /** The settings form starts such a switch off and saves it, so turning the plugin on does too. */
+    @Test fun startsARequiredSwitchWithNoDefaultOff() {
+        val schema = """{"required":["log","relay","nothing"],"properties":{
+            "log":{"type":"boolean"},"relay":{"type":"boolean","default":true},"beep":{"type":"boolean"},"nothing":{"type":"boolean","default":null},
+            "alarm":{"type":"object","required":["sound"],"properties":{"sound":{"type":"boolean"},"flash":{"type":"boolean"}}}}}"""
+        assertEquals("""{"log":false,"relay":true,"nothing":false,"alarm":{"sound":false}}""" to true, start(schema))
+    }
+
     @Test fun needsSomeoneWhenADefaultBreaksItsOwnRule() {
         assertEquals(false, start("""{"properties":{"port":{"type":"integer","default":0,"minimum":1}}}""").second)
         assertEquals(false, start("""{"properties":{"name":{"type":"string","default":"","minLength":1}}}""").second)

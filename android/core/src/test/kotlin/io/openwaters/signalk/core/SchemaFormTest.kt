@@ -205,4 +205,21 @@ class SchemaFormTest {
         assertEquals(false, saved.holdsSameAs(json("""{"sensors":[{"label":"Cabin"},{"label":"Fridge","port":36}]}""")))
         assertEquals(false, saved.holdsSameAs(json("""{"sensors":[{"label":"Fridge","port":36}]}""")))
     }
+
+    /** A switch shows off where nothing is set. A required one that stayed unset could never be saved as off. */
+    @Test fun aRequiredSwitchWithNoDefaultStartsOff() {
+        val schema = """{"required":["log","relay"],"properties":{
+            "log":{"type":"boolean"},"relay":{"type":"boolean","default":true},"beep":{"type":"boolean"},"nothing":{"type":"boolean","default":null},
+            "alarm":{"type":"object","required":["sound","nothing"],"properties":{"sound":{"type":"boolean"},"flash":{"type":"boolean"},"nothing":{"type":"boolean","default":null}}},
+            "zones":{"type":"array","items":{"type":"object","required":["on"],"properties":{"on":{"type":"boolean"},"name":{"type":"string"}}}}}}"""
+        val form = SchemaForm(json(schema))
+        val start = form.filled(json("""{"zones":[{"name":"Bow"}]}"""), isPlugin = true)
+        assertEquals(json("""{"zones":[{"name":"Bow","on":false}],"log":false,"relay":true,"alarm":{"sound":false,"nothing":false}}"""), start)
+        assertEquals(emptyMap<String, String>(), form.errors(start))
+        // The server's own settings start the same way.
+        assertEquals(json("""{"zones":[],"log":false,"relay":true,"nothing":null,"alarm":{"sound":false,"nothing":null}}"""), form.filled(json("{}")))
+        // What was saved stays, and so does a switch nobody has to set.
+        assertEquals(json("""{"log":true,"relay":false,"alarm":{"sound":true,"nothing":false},"zones":[]}"""), form.filled(json("""{"log":true,"relay":false,"alarm":{"sound":true}}"""), isPlugin = true))
+        assertEquals(mapOf(".log" to "Must be boolean"), form.errors(form.filled(json("""{"log":"yes","alarm":{"sound":false,"nothing":false}}"""), isPlugin = true)))
+    }
 }

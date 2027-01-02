@@ -554,6 +554,15 @@ it('gives long forms a search when asked to', async () => {
   expect(screen.getByLabelText('Keel depth')).toBeTruthy()
 })
 
+// Android's form starts one the same way (SchemaFormTest.kt).
+it('starts a required switch that has no default at off', () => {
+  const log = { type: 'boolean' } as const
+  expect(startingConfiguration({ required: ['log'], properties: { log, beep: log } })).toEqual({
+    configuration: { log: false },
+    isComplete: true
+  })
+})
+
 it('knows whether the defaults are enough to start', () => {
   expect(startingConfiguration(schema).isComplete).toBe(false)
   expect(startingConfiguration({ properties: { port: { type: 'number', default: 80 } } })).toEqual({

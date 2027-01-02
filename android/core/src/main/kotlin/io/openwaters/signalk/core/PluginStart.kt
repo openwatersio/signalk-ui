@@ -59,7 +59,9 @@ class PluginStart private constructor(val configuration: JsonObject, /** Whether
             "object" -> {
                 val required = schema["required"].array.mapNotNull { it.string }
                 val settings = schema["properties"].fields.mapNotNull { (name, setting) ->
-                    val value = (setting as? JsonObject)?.let(::filled) ?: return@mapNotNull null
+                    // A required switch with no default starts off, as it does in the settings form.
+                    val off = JsonPrimitive(false).takeIf { name in required && (setting as? JsonObject)?.let(::typeOf) == "boolean" }
+                    val value = (setting as? JsonObject)?.let(::filled) ?: off ?: return@mapNotNull null
                     // A group with nothing in it is left out, unless the plugin asks for it.
                     if (value is JsonObject && value.isEmpty() && name !in required) null else name to value
                 }
