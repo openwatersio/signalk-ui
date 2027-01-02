@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -47,6 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -109,6 +111,7 @@ class AnsweringTest {
     private var answered: ValueCallback<String>? = null
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var navigator: Navigator
+    private lateinit var servers: Servers
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -196,7 +199,7 @@ class AnsweringTest {
         }
         boat.start()
         val url = boat.url("/").toString().removeSuffix("/")
-        val servers = Servers(object : ServerStore {
+        servers = Servers(object : ServerStore {
             override fun load() = listOf(SavedServer(id = "0", self = "urn:wren", name = "Wren", addresses = listOf(url)))
             override fun save(servers: List<SavedServer>) = Unit
             override var openId: String? = "0"
@@ -207,6 +210,8 @@ class AnsweringTest {
             navigator = rememberNavigator()
             SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} }
         }
+        // A dashboard that arrives moves the places in the menu, and a touch would miss the one it was for.
+        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
         // A dashboard can have the same name, and comes before it.
         compose.onAllNodes(hasText("Notifications")).onLast().performClick()
         see(first)
@@ -289,6 +294,8 @@ class AnsweringTest {
 
     private fun clearAll() {
         compose.onNodeWithContentDescription("More").performClick()
+        // It is off until the boat has answered the last one.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Clear all") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Clear all").performClick()
     }
 
@@ -306,6 +313,15 @@ class AnsweringTest {
         see("Couldn’t clear it. It may have ended, or been answered somewhere else.")
         assertEquals(emptyList<String>(), answers.toList())
         see("Emergency")
+    }
+
+    @Test fun oneIsNotClearedWhenTheBoatWentAwayWhileItWasAsked() {
+        arriveAcknowledged()
+        // What was heard last stays on screen, and may no longer be so.
+        onAsked = { sockets.forEach { it.close(1001, null) } }
+        clearAll()
+        see("Couldn’t clear it. Can’t reach Signal K.")
+        assertEquals(emptyList<String>(), answers.toList())
     }
 
     @Test fun oneAcknowledgedAgainSinceIsNotCleared() {
@@ -477,6 +493,7 @@ class AnsweringTest {
         hasAlarm = false
         requests = "[]"
         arrive(first = "$longName can’t run")
+        seeAll(2)
         compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
         see("Dismiss")
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
@@ -517,11 +534,14 @@ class AnsweringTest {
         installing = """[{"name":"wind","displayName":"Wind"}]"""
     }
 
+    /** Each row comes from an answer of its own, and moves those below it. A touch meanwhile would miss the one it was for. */
+    private fun seeAll(count: Int) =
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("$count need attention")).fetchSemanticsNodes().size == 1 }
+
     @Test fun whatSignalKNeedsComesAfterTheBoatAndRequests() {
         needMuch()
         arrive()
-        // Each of the four comes from an answer of its own.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        seeAll(4)
         val tops = listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "$longName can’t run")
             .map { compose.onNodeWithText(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
@@ -530,7 +550,7 @@ class AnsweringTest {
     @Test fun theKindsHaveNoHeadings() {
         needMuch()
         arrive()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        seeAll(4)
         listOf("Boat", "Access requests", "Signal K").forEach { compose.onAllNodes(hasText(it)).assertCountEquals(0) }
     }
 
@@ -541,6 +561,7 @@ class AnsweringTest {
         hasAlarm = false
         requests = "[]"
         arrive(first = "$longName can’t run")
+        seeAll(2)
         val title = compose.onNode(hasText("$longName can’t run"), useUnmergedTree = true)
         val before = title.getBoundsInRoot()
         compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
@@ -562,7 +583,7 @@ class AnsweringTest {
         needMuch()
         dismissing = 500
         arrive()
-        see("$longName can’t run")
+        seeAll(4)
         compose.onNodeWithText("$longName can’t run").performClick()
         see("WebAssembly is disabled")
         // It is there once the app knows the boat has the page it leads to.
@@ -578,7 +599,7 @@ class AnsweringTest {
     @Test fun aRestartAsksFirst() {
         needMuch()
         arrive()
-        see("Restart Signal K to finish")
+        seeAll(4)
         compose.onNodeWithText("Restart Signal K to finish").performClick()
         see("Restart Signal K?")
         assertEquals(emptyList<String>(), answers.toList())
@@ -677,14 +698,55 @@ class AnsweringTest {
         home = """{"home":{"pages":[{"items":[]},${names.joinToString(",") { """{"name":"$it","items":[]}""" }}]}}"""
     }
 
+    /** A dashboard takes the place in the menu that Data had, under a finger that is already down. */
+    private fun touchDataWhileADashboardArrives(vararg names: String) {
+        assertFalse(isThere("Passage"))
+        button("Data").performTouchInput { down(center) }
+        dashboards(*names)
+        runBlocking { servers.open.value!!.reloadHome() }
+        see("Passage")
+        button("Data").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(Place.DATA, navigator.place)
+    }
+
+    @Test fun aTouchOnTheBarStaysWithItsPlace() {
+        arrive()
+        touchDataWhileADashboardArrives("Passage")
+    }
+
+    @Test @Config(qualifiers = "w900dp-h411dp-land")
+    fun aTouchOnTheRailStaysWithItsPlace() {
+        arrive()
+        touchDataWhileADashboardArrives("Passage")
+    }
+
+    @Test fun aTouchInMoreStaysWithItsPlace() {
+        dashboards("Sailing", "Electrical", "Tanks")
+        arrive()
+        see("More")
+        button("More").performClick()
+        see("Tanks")
+        touchDataWhileADashboardArrives("Sailing", "Electrical", "Tanks", "Passage")
+    }
+
+    @Test fun aTouchInAnAppsMenuStaysWithItsPlace() {
+        arrive()
+        openStandardAdmin()
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("More").performClick()
+        see("Reload")
+        touchDataWhileADashboardArrives("Passage")
+    }
+
     private fun top(words: String) = compose.onNode(hasText(words) and hasClickAction()).getBoundsInRoot().top
 
-    @Test fun twoDashboardsFillThePhonesBarWithTheRest() {
+    @Test fun twoDashboardsLeaveAnAdminsPluginsAndSettingsToMore() {
         dashboards("Sailing")
         arrive()
         see("Sailing")
-        for (place in listOf("Home", "Sailing", "Data", "Notifications", "Settings")) button(place).assertIsDisplayed()
-        assertEquals(false, isThere("More"))
+        for (place in listOf("Home", "Sailing", "Data", "Notifications", "More")) button(place).assertIsDisplayed()
+        for (place in listOf("Plugins", "Settings")) assertEquals(place, false, isThere(place))
         button("Sailing").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Sailing")).fetchSemanticsNodes().size == 2 }
         // Back leads to the first dashboard, which is headed by the boat's name.
@@ -698,10 +760,10 @@ class AnsweringTest {
         arrive()
         see("Electrical")
         for (place in listOf("Home", "Sailing", "Electrical", "Notifications", "More")) button(place).assertIsDisplayed()
-        for (place in listOf("Tanks", "Data", "Settings")) assertEquals(place, false, isThere(place))
+        for (place in listOf("Tanks", "Data", "Plugins", "Settings")) assertEquals(place, false, isThere(place))
         button("More").performClick()
         see("Passage")
-        val inMore = listOf("Tanks", "Engines", "Anchor", "Passage", "Data", "Settings")
+        val inMore = listOf("Tanks", "Engines", "Anchor", "Passage", "Data", "Plugins", "Settings")
         assertEquals("From the top down in the menu's order", inMore, inMore.sortedBy(::top))
         button("Engines").performClick()
         compose.waitUntil(10_000) { navigator.current == Screen.Dashboard("page-5") }
@@ -722,6 +784,8 @@ class AnsweringTest {
         arrive()
         see("Sailing")
         compose.runOnIdle { navigator.goToDashboard("gone") }
+        // Waiting for the navigator alone doesn't draw the change, which is what makes the app leave.
+        compose.waitForIdle()
         compose.waitUntil(10_000) { navigator.dashboard == null }
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
@@ -763,10 +827,9 @@ class AnsweringTest {
         see("GPS antennas")
     }
 
-    /** A dashboard can be called anything. */
-    @Test fun onlyNotificationsHasTheCountInAnAppsMenu() {
-        dashboards("Notifications")
-        arrive()
+    private fun openStandardAdmin() {
+        // An admin's Plugins takes a place in the bar, so with more than one dashboard Settings is in More.
+        if (!isThere("Settings")) button("More").performClick()
         compose.onNodeWithText("Settings").performClick()
         see("Wren")
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()
@@ -775,6 +838,13 @@ class AnsweringTest {
         compose.onNodeWithContentDescription("More").performClick()
         button("Standard admin UI").performClick()
         sayWhetherUnsaved(false)
+    }
+
+    /** A dashboard can be called anything. */
+    @Test fun onlyNotificationsHasTheCountInAnAppsMenu() {
+        dashboards("Notifications")
+        arrive()
+        openStandardAdmin()
         see("Wren: Man overboard")
         compose.onNodeWithContentDescription("More").performClick()
         see("Reload")
@@ -784,14 +854,7 @@ class AnsweringTest {
 
     private fun assertAnAppHasTheScreen() {
         arrive()
-        compose.onNodeWithText("Settings").performClick()
-        see("Wren")
-        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
-        see("GPS antennas")
-        button("GPS antennas").performClick()
-        compose.onNodeWithContentDescription("More").performClick()
-        button("Standard admin UI").performClick()
-        sayWhetherUnsaved(false)
+        openStandardAdmin()
         // Its menu has the places the main menu had, but for the one it was opened from.
         see("Wren: Man overboard")
         assertFalse(isThere("Data"))
