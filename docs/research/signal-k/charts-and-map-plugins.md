@@ -202,7 +202,7 @@ An app's maker can register web addresses that open the app when it is installed
 - **No link was opened on a phone,** so whether each one starts its app is untested. No Garmin documentation for the Navionics address was found. Without the app, the two Navionics addresses tried lead to Garmin's product page.
 - No such file was found for Aqua Map or Orca at the addresses tried.
 - An iOS app can't list the apps installed on the device. It can only [ask about ones it names in advance](https://developer.apple.com/documentation/uikit/uiapplication/canopenurl(_:)). An Android app can [list the apps that can be launched](https://developer.android.com/training/package-visibility/declaring) if it declares that it needs to.
-- A link opens the app and passes it no boat data. The plugins under [Sharing data](#sharing-data) do that separately.
+- A link's path and query reach the app, so a link can carry data, such as a position, if the app defines how to read it. Whether any of these apps does was not checked. The plugins under [Sharing data](#sharing-data) share live data separately.
 
 ## How it was counted
 
