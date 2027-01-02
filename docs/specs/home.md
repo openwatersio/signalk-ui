@@ -31,7 +31,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 
 ### Everyone can get in
 
-Home is at `/`, and an address that doesn't exist leads there. Plugins and the boat's settings are for admins. On a boat that allows public viewing, Home shows without signing in.
+`/` opens the first dashboard, which is Home until someone changes [the order](#arranging-dashboards). Everyone starts there, admins too, and an address that doesn't exist leads there. Plugins and the boat's settings are for admins. On a boat that allows public viewing, Home shows without signing in.
 
 ### The apps
 
@@ -51,11 +51,7 @@ An app can't take over the whole tab on its own by accident, because that would 
 
 An app's own full-screen button hides everything of ours, so an app leaves full screen when an alarm or emergency arrives.
 
-Open questions:
-
-- What to do with apps made for the stock admin UI. Its own menu and header show inside the frame, beside ours.
-- Whether an app keeps running after you go back, so returning to it is instant. Every open app is a whole page, which adds up on a slow device.
-- Whether the app's own address shows in the address bar, so a page inside an app can be bookmarked.
+How apps made for the stock admin UI are shown, whether an app keeps running after you go back, and whether it has an address of its own are [open](#open-decisions).
 
 ### When there's nothing to show
 
@@ -96,7 +92,7 @@ A search button on Home, and a keyboard shortcut, open the launcher. It lists ev
 | A user who can write | Their own layout, on the server, so it follows them between devices |
 | An admin | Their own, or with "Save for everyone" the boat's layout, which everyone starts from |
 | Someone who can only read, or isn't signed in | In the browser |
-| Anyone, with security disabled | In the browser |
+| Anyone, with security disabled | In the browser. There is no layout for the whole boat |
 
 When an app was last used is kept with the layout.
 
@@ -174,7 +170,7 @@ Having several is built, as places in the main menu, [arranged there](navigation
 
 ### The grid
 
-- **A dashboard is 8 columns by 6 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. On a screen held upright it is [6 by 8](#on-other-screens). The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A cell is a little wider than tall on a tablet, a laptop and a helm display, and a little taller than wide on an upright tablet, so a widget keeps nearly the same shape on each.
+- **A dashboard is 8 columns by 6 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. On a screen held upright it is [6 by 8](#on-other-screens). The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. On an 11 inch tablet with the menu beside it, one is about 135 px wide. A cell is a little wider than tall on a tablet, a laptop and a helm display, and a little taller than wide on an upright tablet, so a widget keeps nearly the same shape on each.
 - **One cell is the smallest widget.** Nothing can be a fraction of a widget out of line with what is beside it, and any two things that touch share an edge. A screen too short for readable rows scrolls, and so does a dashboard with more on it than fits, such as a full one that something was added to on a phone. Rows can be shorter on a dashboard with an app frame, so that a chart fits a display 480 px tall without scrolling.
 - **Things go anywhere,** and empty cells stay empty. While something is dragged the grid shows, with an outline where it will land.
 - **Dropping one thing on another** moves the other to the nearest space it fits, which is usually where the first came from, so two trade places. When there is no space, a widget or a frame gets smaller to make way. Something that can't fit anywhere lands where it last could.
@@ -191,7 +187,7 @@ An app can be shown in place on a dashboard, running, beside widgets: a chart, a
 - **It has no bar of ours.** A button in the page bar opens the app full screen, and Home leads back.
 - **Up to four fit on a dashboard,** such as two side by side with a third across the bottom. Each is a whole web page, so an old tablet may struggle with more than two.
 - **The same app can be on a dashboard twice,** such as a chart zoomed in and one zoomed out. Whether each keeps its own settings is up to the app.
-- **A frame loads when its dashboard is first shown,** and keeps running while Home is open, so coming back to a chart is instant.
+- **A frame loads when its dashboard is first shown,** and keeps running while Home is open, so coming back to a chart is instant. There is no limit on how many dashboards' frames run. [Suspending](#later) some comes later.
 - **A frame out of view draws nothing.** Its stream and timers go on, so it is up to date when it comes back, but the browser asks it for no frames. That holds for a frame on another dashboard and for one that no longer fits after a phone is turned. A sound the app itself plays may not be heard while it is out of view. Notifications sound from the UI, not from the app.
 - **It is trusted as an open app is.** See [Opening an app](#opening-an-app).
 - **On iOS and Android it is a web view,** as an app opened from Home is there.
@@ -211,6 +207,8 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight under the chart. Pulling it up shows every widget over the chart, and never covers all of it. On a phone held upright it is one piece with [the bottom row](navigation.md#on-a-phone), and pulling it down hides the numbers, so only its handle is left. The chart ends where the panel starts, and the phone remembers for each dashboard whether the numbers are hidden. Editing opens the panel. Joining it to the row and hiding the numbers are not built.
 - **Reading order** is by row, then from left to right. A phone draws a widget at the size nearest to its place: one or two units each way.
 - **A phone's order can differ.** Moving something on a phone changes the order on every phone that shows the layout, and leaves the arrangement on larger screens alone.
+
+A chart plotter whose browser is older than [what this UI needs](../ROADMAP.md#how-its-built) can't show it.
 
 A dashboard that has to be different on one screen goes in a [layout of its own](#a-layout-for-each-screen).
 
@@ -341,6 +339,7 @@ A template makes a dashboard. It is code that looks at what the boat reports, pi
 - **It shares the dashboard among what it found,** in the words of [how widgets are drawn](widgets.md#a-tree-of-primitives). A template is rows and columns, each a `stack` whose children share its room by `grow`. Underway is a row of the chart, which has 3 of 4 parts, and its values. Sailing is a column of wind, then speed and heading, then depth.
 - **Several of a kind share their part evenly,** in whole cells and as large as they go, up to three times the size each is by itself. One tank doesn't fill a screen. Where the rows don't come out even, the first are a cell taller.
 - **What the boat doesn't report isn't drawn, and the others share its room,** as in a widget. Without a depth sounder, Underway's other values are taller. A value the boat has reported without a number yet has its widget, which shows a dash.
+- **A plugin can't ship a template,** because a template is code and plugins ship data.
 - **On a phone** there are no places. The widgets come in the template's order, each at the size it names, as on [any dashboard](#on-other-screens).
 
 A drawing is the dashboard's own widgets with what the boat reports, laid out as this kind of screen shows them and shrunk. It can't be touched. An app is drawn as its icon, since running one for a picture takes too much.
@@ -357,15 +356,14 @@ In the order they'd likely be built:
 2. **Changing another screen's dashboard,** such as the mast display's from the cockpit. Each screen's [name](#this-screen) is what it would be picked by.
 3. **More templates,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/comparable-products/marine-displays.md).
 4. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
-5. **A dashboard that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a dashboard say which path and value bring it up.
+5. **Suspending app frames** that are out of view, and starting them again when they are shown, for devices that can't run them all.
+6. **A dashboard that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a dashboard say which path and value bring it up.
+7. **A plugin's widget that joins a template,** by saying which one it belongs on.
 
 ## Open decisions
 
-| Decision | Proposal |
+| Decision | Where it stands |
 | --- | --- |
-| Whether 8 by 6 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 135 px wide. Not tried on a real tablet or helm display |
-| How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
-| Whether a plugin can ship a template | Not yet. A template is code, and plugins ship data |
-| A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
-| What admins land on | Home, like everyone else |
-| Chart plotters with old browsers, such as Navico's | Not planned. They can't run the current build |
+| What to do with apps made for the stock admin UI | They open with its menu and header inside the frame, beside ours |
+| Whether an app opened full screen keeps running after you go back, so returning to it is instant | It starts again each time. Every open app is a whole page, which adds up on a slow device |
+| Whether an app's own address shows in the address bar, so a page inside an app can be bookmarked | The address bar names the app and not the page inside it |

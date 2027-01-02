@@ -121,12 +121,13 @@ private fun Switcher(dashboards: List<MenuPlace>, shown: Int, editing: Dashboard
     val density = LocalDensity.current
     // While editing, the list is where another is added.
     val isAlone = dashboards.size < 2 && editing == null
+    val isOn = !isAlone && editing?.isSaving != true
     val place = dashboards[shown]
     fun next() = dashboards.getOrNull(if (pull < 0) shown + 1 else shown - 1)
     Surface(
         { isListed = true },
         Modifier.widthIn(max = 320.dp).fillMaxWidth().draggable(
-            rememberDraggableState { pull += it }, Orientation.Horizontal, enabled = !isAlone,
+            rememberDraggableState { pull += it }, Orientation.Horizontal, enabled = isOn,
             onDragStopped = { velocity ->
                 val (far, fast) = with(density) { 48.dp.toPx() to 400.dp.toPx() }
                 // One that was flung back the other way stays.
@@ -136,7 +137,7 @@ private fun Switcher(dashboards: List<MenuPlace>, shown: Int, editing: Dashboard
                 if (isMeant) next?.go()
             },
         ),
-        enabled = !isAlone, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer,
+        enabled = isOn, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Row(
             // At either end it gives a little, which says there is no more.
@@ -172,7 +173,7 @@ private fun EditedList(dashboards: List<MenuPlace>, editing: DashboardEditing, o
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Column(Modifier.selectableGroup()) {
             dashboards.zip(editing.dashboards.ids) { each, id ->
-                key(id) { Listed(each, id == editing.shown, with(order) { Modifier.row(id) }, isLifted = order.isDragged(id), onClose) { order.Handle(id) } }
+                key(id) { Listed(each, id == editing.shown, with(order) { Modifier.row(id) }, isLifted = order.isDragged(id), onClose) { if (editing.count > 1) order.Handle(id) } }
             }
         }
         ListItem(

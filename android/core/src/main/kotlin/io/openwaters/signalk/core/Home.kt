@@ -61,10 +61,13 @@ data class BoatApp(
 
         internal fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 
+        /** "Signal K Tides" becomes "Tides". */
+        internal fun withoutPrefix(name: String) = name.trim().replace(Regex("\\s+"), " ").replace(PREFIX, "")
+
         /** The name we wrote, then its own, then one made from the package name. */
         internal fun nameOf(id: String, displayName: String?, fallback: String? = null) =
             appNames[id]
-                ?: displayName?.trim()?.replace(Regex("\\s+"), " ")?.replace(PREFIX, "")?.ifEmpty { null }
+                ?: displayName?.let(::withoutPrefix)?.ifEmpty { null }
                 ?: fallback?.ifEmpty { null }
                 ?: id.replace(Regex("^@[^/]+/"), "").removePrefix("signalk-").replace(Regex("-(plugin|signalk)$"), "")
                     .replace(Regex("[-_]+"), " ").replaceFirstChar { it.uppercase() }

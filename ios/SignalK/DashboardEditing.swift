@@ -222,6 +222,8 @@ struct DashboardTools: ViewModifier {
             do {
                 try await editing.save(forEveryone: forEveryone)
                 finish(editing, isSaved: true)
+            } catch where self.editing !== editing {
+                // Another boat or another person is there by now, and it isn't about them.
             } catch let error as OwnDashboardsStay {
                 // Everyone has them, but the list here is still the one the editing began with.
                 finish(editing, isSaved: false)

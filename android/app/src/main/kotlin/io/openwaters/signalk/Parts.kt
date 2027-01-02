@@ -48,9 +48,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,14 +74,16 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.core.layout.WindowSizeClass
-import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Whether there is too little height for a large title or a menu along the bottom, such as on a phone on its side. */
 val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
@@ -163,28 +171,48 @@ fun MainButton(words: String, onClick: () -> Unit, isBusy: Boolean = false, enab
 @Composable
 fun BackButton(onBack: () -> Unit) = IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
 
-/** A page that is one list. */
+/**
+ * A page that is one list.
+ *
+ * @param onRefresh what pulling the list down does, which shows as busy until it is done.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListPage(
     title: String,
     onBack: (() -> Unit)? = null,
     floatingButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    onRefresh: (suspend () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) = Page({ Text(title) }, onBack, floatingButton = floatingButton, actions = actions) { inside ->
     val direction = LocalLayoutDirection.current
-    LazyColumn(
-        // A line at the foot of the page has made room for the keyboard already.
-        Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = inside.calculateBottomPadding())).imePadding(),
-        contentPadding = PaddingValues(
-            start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
-            top = inside.calculateTopPadding() + 8.dp,
-            // The last row can be scrolled clear of the button.
-            bottom = inside.calculateBottomPadding() + if (floatingButton == null) 24.dp else FLOATING_BUTTON,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        content = content,
-    )
+    val list = @Composable { top: Dp ->
+        LazyColumn(
+            // A line at the foot of the page has made room for the keyboard already.
+            Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = inside.calculateBottomPadding())).imePadding(),
+            contentPadding = PaddingValues(
+                start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
+                top = top + 8.dp,
+                // The last row can be scrolled clear of the button.
+                bottom = inside.calculateBottomPadding() + if (floatingButton == null) 24.dp else FLOATING_BUTTON,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            content = content,
+        )
+    }
+    if (onRefresh == null) list(inside.calculateTopPadding()) else {
+        val scope = rememberCoroutineScope()
+        var isRefreshing by remember { mutableStateOf(false) }
+        val refresh: () -> Unit = {
+            scope.launch {
+                isRefreshing = true
+                try { onRefresh() } finally { isRefreshing = false }
+            }
+        }
+        // The spinner comes down from under the bar.
+        PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) { list(0.dp) }
+    }
 }
 
 /** The height of a floating button, and the space above and below it. */

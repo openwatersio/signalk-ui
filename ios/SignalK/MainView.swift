@@ -209,10 +209,10 @@ struct MainView: View {
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) {
                     self.joining = nil
-                    editing = nil
+                    (editing, editingProblem) = (nil, nil)
                 }
                 // What one person was changing isn't the next one's.
-                .onChange(of: session.access?.name) { editing = nil }
+                .onChange(of: session.access?.name) { (editing, editingProblem) = (nil, nil) }
                 .onChange(of: servers.timesTouched) { self.joining = nil }
         } else {
             AddServerView(isFirst: true)

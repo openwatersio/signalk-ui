@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowSize
@@ -776,7 +779,10 @@ class AnsweringTest {
         assertEquals(Place.DATA, navigator.place)
     }
 
-    private fun shows(name: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().size == 1 && isThere("Wren") }
+    /** Until the boat's dashboards have come, there is one called Home that lists nothing. */
+    private fun shows(name: String) = compose.waitUntil(10_000) {
+        !servers.open.value!!.home.value.isLoading && compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().size == 1 && isThere("Wren")
+    }
     private fun swipe(name: String, way: Dp) = button(name).performTouchInput { swipe(center, center.copy(x = center.x + way.toPx()), 200) }
 
     @Test fun aPhoneHasTheDashboardUnderItWithTheRestInAMenu() {
@@ -786,6 +792,13 @@ class AnsweringTest {
         shows("Home")
         // Every dashboard is headed by the boat's name.
         for (place in listOf("Sailing", "Data", "Settings")) assertEquals(place, false, isThere(place))
+        compose.onNodeWithContentDescription("Menu").performClick()
+        val inMenu = listOf("Data", "Plugins", "Settings")
+        assertEquals("From the top down in the menu's order", inMenu, inMenu.sortedBy { button(it).getBoundsInRoot().top })
+        button("Plugins").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Plugins }
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Home")
         swipe("Home", (-90).dp)
         shows("Sailing")
         assertEquals(Screen.Dashboard("page-2"), navigator.current)
@@ -815,9 +828,19 @@ class AnsweringTest {
         arrive()
         compose.runOnIdle { back.onBackPressed(); navigator.open(Screen.Data("navigation")) }
         compose.waitForIdle()
+        val values = (10..40).joinToString(",") { """{"path":"navigation.more$it","value":$it}""" }
+        sockets.forEach { it.send("""{"context":"vessels.urn:wren","updates":[{"${'$'}source":"gps","timestamp":"2026-06-01T10:00:00Z","values":[$values]}]}""") }
+        fun scroll() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        fun scrolled() = scroll().value()
+        // Two of them are there while one page makes way for the other.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size == 1 && scroll().maxValue() > 0 }
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertTrue(scrolled() > 0)
         go("Notifications")
         compose.runOnIdle { navigator.open(Screen.Data("navigation")) }
         compose.waitForIdle()
+        assertEquals("The second is where the first was", 0f, scrolled())
         for (page in listOf(Screen.Notifications, Screen.Data("navigation"), Screen.Home)) {
             compose.runOnIdle { back.onBackPressed() }
             compose.waitForIdle()
@@ -1148,7 +1171,8 @@ class AnsweringTest {
         see("Wren: Man overboard")
         compose.onNodeWithContentDescription("More").performClick()
         see("Reload")
-        compose.onAllNodes(hasText("Notifications") and hasClickAction()).assertCountEquals(2)
+        // The dashboard by that name comes with the boat's answer.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Notifications") and hasClickAction()).fetchSemanticsNodes().size == 2 }
         compose.onNode(hasText("Notifications") and hasContentDescription("attention", substring = true)).assertExists()
     }
 

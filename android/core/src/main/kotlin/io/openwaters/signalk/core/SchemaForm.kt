@@ -87,14 +87,22 @@ data class SchemaForm(
         return groups
     }
 
-    /** The values with the schema's defaults filled in, for the settings that show. */
-    fun filled(values: JsonObject): JsonObject {
+    /**
+     * The values with the schema's defaults filled in, for the settings that show.
+     *
+     * @param isPlugin a plugin's settings start as the standard admin UI starts them: a menu of titled choices at the
+     * first, and a default of null as none. The web's src/settings/defaults.ts does the same.
+     */
+    fun filled(values: JsonObject, isPlugin: Boolean = false): JsonObject {
         var filled = values
         // A default can bring up more settings with defaults of their own, and each pass goes one step further.
         repeat(10) {
             val before = filled
             for (field in groups(before).flatMap { it.fields }) {
-                if (filled.read(field.path) == null) field.schema["default"]?.let { filled = filled.write(field.path, it) }
+                if (filled.read(field.path) != null) continue
+                val given = field.schema["default"]?.takeUnless { isPlugin && it is JsonNull }
+                val start = given ?: field.schema["oneOf"].array.firstOrNull()?.get("const").takeIf { isPlugin }
+                if (start != null) filled = filled.write(field.path, start)
             }
             if (filled === before) return filled
         }
@@ -200,3 +208,72 @@ fun enteredNumber(typed: String): JsonElement? {
 
 /** A value as someone types it: a number without ".0", and text as it is. */
 val JsonElement.entry: String get() = string ?: if (number != null) text else ""
+
+/** How a plugin's settings are shown. */
+enum class PluginSettings {
+    /** It has none. */
+    NONE,
+    /** The app's own form. */
+    FORM,
+    /** The web UI's page: the plugin brings a screen of its own, or describes its settings in a way this form doesn't draw. */
+    WEB;
+
+    companion object {
+        /** @param plugin as the server lists it. */
+        fun of(plugin: JsonElement?): PluginSettings = when {
+            plugin["keywords"].array.any { it.string == "signalk-plugin-configurator" } -> WEB
+            plugin["schema"]["properties"].fields.isEmpty() -> NONE
+            plugin["uiSchema"].fields.isNotEmpty() || !isDrawn(JsonObject(plugin["schema"].fields)) -> WEB
+            else -> FORM
+        }
+
+        /** What a schema can say that the form draws or checks. Anything else is the web's to show. */
+        private val DRAWN = setOf(
+            "type", "title", "description", "properties", "required", "default", "enum", "oneOf", "format", "minimum", "maximum", "exclusiveMinimum",
+            "exclusiveMaximum", "minLength", "maxLength", "pattern", "\$schema", "\$id", "id", "examples", "additionalProperties",
+        )
+
+        private val NUMBERS = setOf("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength")
+
+        /** Rules about a value that the form doesn't check for a choice, which is only checked to be one of those offered. */
+        private val CHECKED = NUMBERS + "pattern"
+
+        private fun isDrawn(group: JsonObject, isRoot: Boolean = true): Boolean {
+            // A group's own default would have to be put together with those of its settings.
+            if (group.keys.any { it !in DRAWN } || "oneOf" in group || "enum" in group || "default" in group || "format" in group) return false
+            if (group["type"]?.let { it.string == "object" } == false) return false
+            // The web has a button to add settings to a group that allows others.
+            if ("additionalProperties" in group && group["additionalProperties"].bool != false) return false
+            if ("required" in group && group["required"] !is JsonArray) return false
+            // A group is saved once something in it is, so the form can't say that one must be there, or what one that isn't would need.
+            if (!isRoot && ("required" in group || "description" in group)) return false
+            val settings = group["properties"] as? JsonObject ?: return false
+            val required = group["required"].array.mapNotNull { it.string }
+            return settings.isNotEmpty() && settings.all { (name, setting) ->
+                when {
+                    setting !is JsonObject || setting.keys.any { it !in DRAWN } -> false
+                    "properties" in setting || setting["type"].string == "object" -> name !in required && isDrawn(setting, isRoot = false)
+                    "format" in setting && setting["format"].string != "password" -> false
+                    "required" in setting || "additionalProperties" in setting -> false
+                    // Older drafts wrote some rules another way, such as an "exclusiveMinimum" of true.
+                    NUMBERS.any { it in setting && setting[it].number == null } || "pattern" in setting && setting["pattern"].string == null -> false
+                    "type" in setting && setting["type"].string == null -> false
+                    ("oneOf" in setting || "enum" in setting) && !isChoice(setting) -> false
+                    else -> kindOf(setting, name) != null
+                }
+            }
+        }
+
+        /** Choices written as plain values, or each as one value with a title, that are all different. */
+        private fun isChoice(setting: JsonObject): Boolean {
+            if ("oneOf" in setting && "enum" in setting || setting.keys.any { it in CHECKED }) return false
+            val values = if ("enum" in setting) (setting["enum"] as? JsonArray ?: return false).toList() else {
+                val options = setting["oneOf"] as? JsonArray ?: return false
+                if (options.any { it !is JsonObject || "const" !in it || it.keys.any { key -> key != "const" && key != "title" } }) return false
+                options.map { it["const"]!! }
+            }
+            // The form takes null for a setting nobody filled in, so it can't save null as a choice.
+            return values.isNotEmpty() && values.none { it is JsonNull } && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
+        }
+    }
+}

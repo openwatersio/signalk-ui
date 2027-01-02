@@ -92,6 +92,9 @@ import io.openwaters.signalk.pages.Leaving
 import io.openwaters.signalk.pages.NewUserPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.PluginPage
+import io.openwaters.signalk.pages.PluginSettingsPage
+import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
@@ -151,8 +154,10 @@ fun MainScreen(
         editor.follow(navigator)
         onDispose { editor.follow(null) }
     }
-    val places = placesOf(editor.shown(home.home), isWhole = !home.isPartial && editor.now == null, navigator, editor.now) { go -> leaving.leave { editor.leave(go) } }
-    val inAppsMenu by rememberUpdatedState((if (navigator.opensOver) listOf(places.data, places.settings) else places.all).filterNot { it.isOpen })
+    val places = placesOf(editor.shown(home.home), isWhole = !home.isPartial && editor.now == null, isAdmin = state.access?.isAdmin == true, navigator, editor.now) { go ->
+        leaving.leave { editor.leave(go) }
+    }
+    val inAppsMenu by rememberUpdatedState((if (navigator.opensOver) places.besides else places.all).filterNot { it.isOpen })
     // Counted here, so a page that opens meanwhile says so at once.
     val isLost = isLost(open)
     val isLostNow by rememberUpdatedState(isLost)
@@ -174,8 +179,9 @@ fun MainScreen(
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.
                     key(open.id) {
                         CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null, LocalEditor provides editor) {
-                            NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
-                                NavEntry(screen, contentKey = screen.address) {
+                            NavDisplay(navigator.behind.told, onBack = navigator::back) { page ->
+                                val screen = page.first
+                                NavEntry(page, contentKey = page.second) {
                                     PhonePage(screen, servers, open, pictures, navigator, full, { waitingNow }, { isLostNow }, onAlarm) {
                                         Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, { inAppsMenu }, servers::open, chosen, onAppearance)
                                     }
@@ -188,6 +194,13 @@ fun MainScreen(
         }
     }
 }
+
+/** Each page with what tells it from the others. The same one can be open twice, and has its own place in the list each time. */
+private val List<Screen>.told: List<Pair<Screen, String>>
+    get() = mapIndexed { at, screen ->
+        val before = take(at).count { it == screen }
+        screen to if (before == 0) screen.address else "${screen.address} $before"
+    }
 
 /** The places a phone's pages lead to, or none beside a main menu. An open page only reads this, since it is made just once. */
 private val LocalPhonePlaces = compositionLocalOf<MenuPlaces?> { null }
@@ -225,7 +238,7 @@ private fun PhonePage(
             )
         },
         row = if (!isDashboard) null else PhoneRow(
-            places.dashboards, places.ids.indexOf(editing?.shown ?: (screen as? Screen.Dashboard)?.id).coerceAtLeast(0), listOf(places.data, places.settings), editing,
+            places.dashboards, places.ids.indexOf(editing?.shown ?: (screen as? Screen.Dashboard)?.id).coerceAtLeast(0), places.besides, editing,
         ) { scope.launch { finding.animateToExpanded() } },
     )
     // The page is drawn in one place with a frame and without, or turning the phone would make it again and lose what was typed.
@@ -241,17 +254,21 @@ private fun PhonePage(
  */
 class MenuPlace(val key: String, val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
-/** The main menu in order: the dashboards and Data, then Notifications and Settings. */
+/** The main menu in order: the dashboards, Data and an admin's Plugins, then Notifications and Settings. */
 private class MenuPlaces(
     val dashboards: List<MenuPlace>, /** What tells each dashboard from the others. */ val ids: List<String>,
-    val data: MenuPlace, val notifications: MenuPlace, val settings: MenuPlace,
+    data: MenuPlace, plugins: MenuPlace?, val notifications: MenuPlace, val settings: MenuPlace,
 ) {
-    val all = dashboards + data + notifications + settings
+    /** The places for what is on the boat, after the dashboards. */
+    val middle = listOfNotNull(data, plugins)
+    /** What a phone's menu has. Its dashboards are in the row, and its Notifications at the top. */
+    val besides = middle + settings
+    val all = dashboards + middle + notifications + settings
 }
 
 /** Until Home is known there is one dashboard. */
 @Composable
-private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, editing: DashboardEditing?, leave: (() -> Unit) -> Unit): MenuPlaces {
+private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, editing: DashboardEditing?, leave: (() -> Unit) -> Unit): MenuPlaces {
     val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
     val shown = dashboards.find { it.id == (editing?.shown ?: navigator.dashboard) } ?: dashboards.first()
@@ -272,7 +289,7 @@ private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, editin
                 }
             }
         },
-        dashboards.map { it.id }, place(Place.DATA), place(Place.NOTIFICATIONS), place(Place.SETTINGS),
+        dashboards.map { it.id }, place(Place.DATA), place(Place.PLUGINS).takeIf { isAdmin }, place(Place.NOTIFICATIONS), place(Place.SETTINGS),
     )
 }
 
@@ -311,7 +328,7 @@ private fun Rail(isNarrow: Boolean, places: MenuPlaces, waiting: Int) =
     Surface(color = if (isNarrow) NavigationRailDefaults.ContainerColor else WideNavigationRailDefaults.colors().containerColor) {
         val width = if (isNarrow) NARROW_RAIL_WIDTH else RAIL_WIDTH
         // The names that are ours, which the menu shows whole. A dashboard's is as long as someone made it.
-        val labels = labelDensity(width, listOf(places.data, places.notifications, places.settings).map { it.label })
+        val labels = labelDensity(width, (places.besides + places.notifications).map { it.label })
         val place: @Composable (MenuPlace) -> Unit = {
             val icon = @Composable { BadgedBox({ if (it == places.notifications) Waiting(waiting) }) { Icon(painterResource(it.icon), contentDescription = null) } }
             val label = @Composable {
@@ -329,10 +346,9 @@ private fun Rail(isNarrow: Boolean, places: MenuPlaces, waiting: Int) =
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
                 places.dashboards.forEach { key(it.key) { place(it) } }
                 if (places.dashboards.size > 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                place(places.data)
+                places.middle.forEach { key(it.key) { place(it) } }
             }
-            place(places.notifications)
-            place(places.settings)
+            for (each in listOf(places.notifications, places.settings)) key(each.key) { place(each) }
         }
     }
 
@@ -412,6 +428,9 @@ private fun Destination(
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
         is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
+        Screen.Plugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginsPage(session, pictures, back, navigator::open) }
+        is Screen.PluginSettings -> PluginSettingsPage(session, screen.id) { if (navigator.current == screen) back() }
+        is Screen.Plugin -> WhileClosed(session, title = { Text("Plugins") }) { PluginPage(session, screen.id, pictures, back, navigator::open) }
         Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)
         Screen.Boat -> BoatPage(session, back, navigator::open)
         Screen.Appearance -> AppearancePage(appearance, onAppearance, back)

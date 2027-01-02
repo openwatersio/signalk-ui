@@ -261,7 +261,7 @@ fun Naming(editing: DashboardEditing, icon: String?) = key(editing.shown) {
     // The bar is as tall at any text size, and cuts off what doesn't fit.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconChoice(icon, editing::setIcon)
+            IconChoice(icon, isOn = !editing.isSaving, editing::setIcon)
             NameField(editing)
         }
     }
@@ -300,9 +300,9 @@ private fun NameField(editing: DashboardEditing) {
 private const val NAME_LENGTH = 40
 
 @Composable
-private fun IconChoice(icon: String?, onChange: (String) -> Unit) = Box {
+private fun IconChoice(icon: String?, isOn: Boolean, onChange: (String) -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
-    IconButton({ isOpen = true }) { Icon(painterResource(iconOf(icon)), "Icon") }
+    IconButton({ isOpen = true }, enabled = isOn) { Icon(painterResource(iconOf(icon)), "Icon") }
     DropdownMenu(isOpen, { isOpen = false }) {
         Column(Modifier.padding(horizontal = 8.dp)) {
             for (row in Dashboard.ICONS.chunked(4)) Row {

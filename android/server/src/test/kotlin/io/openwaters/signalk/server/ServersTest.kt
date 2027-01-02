@@ -887,6 +887,13 @@ class ServersTest {
         val session = add(boat.url).signedIn()
         val saved = session.whenHomeIsRead().saved!!
         assertEquals(true, session.home.value.canEdit)
+        // It asks who is signed in first, which can fail by itself.
+        boat.instead["/skServer/loginStatus"] = { boat.json("", 503) }
+        session.reloadHome()
+        assertEquals(false, session.home.value.canEdit)
+        boat.instead.remove("/skServer/loginStatus")
+        session.reloadHome()
+        assertEquals(true, session.home.value.canEdit)
         boat.instead["/signalk/v1/applicationData/global/signalk-ui/1.0.0"] = { boat.json("", 500) }
         session.reloadHome()
         assertEquals(false, session.home.value.canEdit)

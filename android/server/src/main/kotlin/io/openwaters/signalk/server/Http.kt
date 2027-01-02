@@ -29,7 +29,7 @@ import kotlin.coroutines.resumeWithException
 class ServerError(val status: Int, message: String) : IOException(message)
 
 /** What someone is told when what answered can't have been Signal K, such as a proxy's page. */
-internal fun notSignalK() = ServerError(200, "The server answered with something else.")
+internal fun notSignalK() = ServerError(200, "Signal K answered with something else.")
 
 /** Everyone has the dashboards that were saved for them, but this person's own couldn't be taken away and still show in their place. */
 class OwnDashboardsStay(val why: IOException) : IOException(why.message, why)

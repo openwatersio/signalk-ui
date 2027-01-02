@@ -252,6 +252,7 @@ private struct Switcher: View {
     var body: some View {
         // While editing, the list is where another is added.
         let shown = dashboards[index], isAlone = dashboards.count == 1 && editing == nil
+        let isOn = !isAlone && editing?.isSaving != true
         HStack(spacing: 8) {
             shown.label.labelStyle(.titleAndIcon).lineLimit(1)
             if !isAlone { Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary) }
@@ -277,11 +278,11 @@ private struct Switcher: View {
                         show(next)
                     }
                 },
-            isEnabled: !isAlone
+            isEnabled: isOn
         )
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isAlone ? [] : .isButton)
-        .accessibilityAction { if !isAlone { isListed = true } }
+        .accessibilityAction { if isOn { isListed = true } }
         // The system keeps the row as tall as it is, so larger text would be cut off.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityShowsLargeContentViewer { shown.label }
@@ -289,7 +290,7 @@ private struct Switcher: View {
         .onChange(of: editing == nil) { isListed = false }
         .accessibilityLabel(shown.title)
         .accessibilityIdentifier("Dashboard")
-        .accessibilityAdjustableAction { way in if let next = next(way == .increment ? -1 : 1) { show(next) } }
+        .accessibilityAdjustableAction { way in if isOn, let next = next(way == .increment ? -1 : 1) { show(next) } }
         .sensoryFeedback(.selection, trigger: shown.id)
         .popover(isPresented: $isListed) {
             PlaceList(places: dashboards, shown: shown, editing: editing) { place in
