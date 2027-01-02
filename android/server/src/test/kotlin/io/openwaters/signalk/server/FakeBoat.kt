@@ -44,6 +44,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     @Volatile var socket: WebSocket? = null
     /** What it says about itself to each connection that asks for that. */
     val events = CopyOnWriteArrayList<String>()
+    /** What the server log holds. It is sent to a connection that asks for the log, and not to any other. */
+    val logs = CopyOnWriteArrayList<String>()
+    /** The connection that last asked for the log. */
+    @Volatile var logSocket: WebSocket? = null
     /** The connection that asked for it. */
     @Volatile var eventSocket: WebSocket? = null
     /** What it sends to each connection that asks for its notifications. */
@@ -93,6 +97,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         sent += text
+                        if (""""path":"log"""" in text) {
+                            logSocket = webSocket
+                            for (line in logs) webSocket.send(line)
+                        }
                         val id = Json.parseToJsonElement(text)["requestId"].string ?: return
                         for (message in raised) webSocket.send(message)
                         sayDone = { webSocket.send("""{"requestId":"$id","state":"COMPLETED","statusCode":404}""") }
