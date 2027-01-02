@@ -491,6 +491,23 @@ describe('what moves', () => {
     expect(now()).toBe(to)
   })
 
+  it('takes the names beside the lines along', () => {
+    remember(WIND, undefined, 5, NOW - 600_000)
+    remember(WIND, undefined, 15, NOW - 300_000)
+    const two = graph({ value: { path: WIND }, value2: { path: APPARENT } })
+    const { report } = draw(two, contextOf(item(WIND, 6), item(APPARENT, 12)))
+    const name = () =>
+      parseFloat(document.querySelector<HTMLElement>('[data-name="0"]')!.style.translate.split(' ')[1]!)
+    const from = name()
+    report(contextOf(item(WIND, 14), item(APPARENT, 12)))
+    expect(name()).toBeCloseTo(from, 0)
+    pass(50)
+    const between = name()
+    expect(between).toBeLessThan(from)
+    pass(200)
+    expect(name()).toBeLessThan(between)
+  })
+
   it('is drawn at once when the value is heard again', () => {
     const { report } = moving()
     report(wind(null, { timedOut: true }))

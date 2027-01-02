@@ -21,6 +21,8 @@ export interface Scene {
 }
 
 const newestOf = (line?: Drawn) => line?.at(-1)?.at(-1)
+/** Whether the axis is the whole circle, on which an angle starts again and isn't counted on. */
+const isWhole = ({ isAngle, axis }: Scene) => isAngle && Math.abs(axis.upper - axis.lower - TURN) < 1e-9
 const isAtNow = (line?: Drawn) => newestOf(line)?.at === NOW
 const mix = (from: number, to: number, share: number) => from + (to - from) * share
 
@@ -49,6 +51,7 @@ function valueAt(line: Drawn, at: number): Point | undefined {
  */
 export function between(last: Scene | undefined, next: Scene): ((share: number) => Scene) | undefined {
   if (!last || last.key !== next.key || !!last.axis.isTurned !== !!next.axis.isTurned) return undefined
+  if (isWhole(last) !== isWhole(next)) return undefined
   /** How far the time has moved on, in stretches. */
   const shift = (next.from - last.from) / next.step
   if (shift < 0 || shift > 2 * next.per) return undefined
@@ -64,7 +67,9 @@ export function between(last: Scene | undefined, next: Scene): ((share: number) 
   // An angle may now be counted from another turn.
   const [newest, oldest] = [newestOf(next.lines[0])?.value, newestOf(last.lines[0])?.value]
   const turned =
-    next.isAngle && newest !== undefined && oldest !== undefined ? TURN * Math.round((newest - oldest) / TURN) : 0
+    next.isAngle && !isWhole(next) && newest !== undefined && oldest !== undefined
+      ? TURN * Math.round((newest - oldest) / TURN)
+      : 0
   /** Where each point was. One that wasn't anywhere comes in where it belongs. */
   const were = next.lines.map((line, index) =>
     line.map((part) =>
@@ -89,22 +94,25 @@ export function between(last: Scene | undefined, next: Scene): ((share: number) 
         upper: mix(last.axis.upper + turned, next.axis.upper, share)
       },
       lines: next.lines.map((line, index) =>
-        line.map((part, which) =>
-          part.flatMap((point, place) => {
-            const was = were[index]![which]![place]!
-            // The newest stays at now while the rest moves along, and what hasn't left now yet is still part of it.
-            const at = point.at === NOW ? NOW : point.at + left
-            if (at >= NOW && point.at !== NOW && isAtNow(line)) return []
-            return [
-              {
-                at,
-                value: mix(was.value, point.value, share),
-                low: mix(was.low, point.low, share),
-                high: mix(was.high, point.high, share)
-              }
-            ]
-          })
-        )
+        line
+          .map((part, which) =>
+            part.flatMap((point, place) => {
+              const was = were[index]![which]![place]!
+              // The newest stays at now while the rest moves along, and what hasn't left now yet is still part of it.
+              const at = point.at === NOW ? NOW : point.at + left
+              if (at >= NOW && point.at !== NOW && isAtNow(line)) return []
+              return [
+                {
+                  at,
+                  value: mix(was.value, point.value, share),
+                  low: mix(was.low, point.low, share),
+                  high: mix(was.high, point.high, share)
+                }
+              ]
+            })
+          )
+          // A part that was one point, which hasn't left now yet.
+          .filter((part) => part.length)
       )
     }
   }

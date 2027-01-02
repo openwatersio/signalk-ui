@@ -391,7 +391,7 @@ function Bar({ slot, at }: { slot: SlotData; at: Box & { isUpright: boolean } })
 }
 
 /** What a dial is of. Another value or scale is drawn where it is, and not glided to. */
-const dialKey = ({ path, source, scale }: SlotData) => [path, source, scale?.lower, scale?.upper].join()
+const dialKey = ({ path, source, scale, zero }: SlotData) => [path, source, scale?.lower, scale?.upper, zero].join()
 
 /** Degrees to turn to, the short way from the last, so an angle that passes north doesn't go all the way back. */
 function useTurned(degrees: number, isWhole: boolean) {
@@ -416,7 +416,7 @@ function Dial({ slot, at }: { slot: SlotData; at: NonNullable<ReturnType<typeof 
         <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
         {/* An angle is a direction to point in, where anything else is an amount to fill up to. Both rest before live data
           is drawn again, as a bar does. */}
-        {!!share && !isAngle && (
+        {share !== undefined && !isAngle && (
           <path
             d={arc(RADIUS, dial, 0, 1)}
             fill="none"
@@ -426,8 +426,9 @@ function Dial({ slot, at }: { slot: SlotData; at: NonNullable<ReturnType<typeof 
             // One dash as long as the dial, pulled back to where the value is.
             pathLength={1}
             strokeDasharray="1 2"
-            className="transition-[stroke-dashoffset] duration-200 motion-reduce:transition-none"
-            style={{ strokeDashoffset: Number((1 - share).toFixed(4)) }}
+            className="transition-[stroke-dashoffset,visibility] duration-200 motion-reduce:transition-none"
+            // At nothing its round end would still be a dot, so it is hidden once it is there.
+            style={{ strokeDashoffset: Number((1 - share).toFixed(4)), visibility: share ? undefined : 'hidden' }}
           />
         )}
         {slot.scale && at.ends && (

@@ -51,6 +51,26 @@ describe('on the way from one reading to the next', () => {
     expect(drawn(half)[1]![1]).toBeCloseTo(0)
   })
 
+  it('keeps an axis that is the whole circle where it is when the newest crosses north', () => {
+    const axis = { lower: 0, upper: 2 * Math.PI, ends: [0, 2 * Math.PI] as [number, number] }
+    const last = scene([points([100, 3], [119, 6.2])], { isAngle: true, axis })
+    const next = scene([[...points([100, 3]), ...points([119, 0.1])]], { isAngle: true, axis })
+    const start = between(last, next)!(0)
+    expect(start.axis).toEqual(axis)
+    expect(drawn(start)).toEqual([
+      [100, 3],
+      [119, 0.1]
+    ])
+    // Counted on is another way to draw it, and isn't glided from.
+    expect(between(scene(last.lines, { isAngle: true }), next)).toBeUndefined()
+  })
+
+  it('has no part without a point when one that stands alone hasn’t left now yet', () => {
+    const last = scene([points([100, 1], [119, 4])])
+    const next = scene([[...points([99, 1]), ...points([118, 4]), ...points([119, 5])]], { from: STEP })
+    expect(between(last, next)!(0).lines[0]!.map((part) => part.length)).toEqual([1, 1])
+  })
+
   it('is nothing when the next is no reading later', () => {
     const last = scene([points([100, 1], [119, 4])])
     const next = [points([100, 1], [119, 5])]

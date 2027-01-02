@@ -144,7 +144,16 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
   const per = Math.max(1, Math.round((POINTS * APART) / Math.max(1, long)))
   const shape = shapeOf(lines, { from, step, per, isAngle, isSided: first?.isSided })
   const { axis } = shape
-  const key = [...drawn.map(({ path, source }) => `${path}|${source}`), span, per, width, height, isVertical].join()
+  const key = [
+    ...drawn.map(({ path, source }) => `${path}|${source}`),
+    first?.zero,
+    first?.isSided,
+    span,
+    per,
+    width,
+    height,
+    isVertical
+  ].join()
   const scene: Scene = { key, from, step, per, isAngle, ...shape }
   const placeOn =
     (axis: Axis): Place =>
@@ -160,20 +169,21 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
   const end = clock(Math.min(from + span * 1000, now), span)
   const hasAxis = size === '2x2'
   const hasNames = hasAxis && !isVertical && drawn.length > 1
+  const { ref, marks } = useGlide<HTMLSpanElement>(scene, { placeOn, width, height, isVertical, hasNames })
   const plot = (
     <span ref={box} data-graph={isVertical ? 'vertical' : 'horizontal'} className="relative min-h-0 min-w-0 flex-1">
-      {width > 0 && height > 0 && <Lines {...{ slots: drawn, scene, placeOn, width, height, isVertical }} />}
+      {width > 0 && height > 0 && <Lines {...{ slots: drawn, marks, width, height }} />}
     </span>
   )
   if (!hasAxis)
     return (
-      <span style={style} className="flex min-h-0 min-w-0 flex-col self-stretch">
+      <span ref={ref} style={style} className="flex min-h-0 min-w-0 flex-col self-stretch">
         {plot}
       </span>
     )
   if (isVertical)
     return (
-      <span style={style} className="flex min-h-0 min-w-0 gap-1.5 self-stretch">
+      <span ref={ref} style={style} className="flex min-h-0 min-w-0 gap-1.5 self-stretch">
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           {first && <Ends slot={first} axis={axis} isAcross />}
           {plot}
@@ -186,14 +196,10 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
       </span>
     )
   return (
-    <span style={style} className="flex min-h-0 min-w-0 flex-col gap-1 self-stretch">
+    <span ref={ref} style={style} className="flex min-h-0 min-w-0 flex-col gap-1 self-stretch">
       <span className="flex min-h-0 flex-1 gap-1">
         {plot}
-        {hasNames ? (
-          <Names key={key} slots={drawn} lines={shape.lines} place={placeOn(axis)} height={height} />
-        ) : (
-          first && <Ends slot={first} axis={axis} />
-        )}
+        {hasNames ? <Names slots={drawn} marks={marks} /> : first && <Ends slot={first} axis={axis} />}
       </span>
       <span className={cn(SMALL, 'flex flex-none justify-between')} style={{ marginRight: hasNames ? LABEL.width : 0 }}>
         <span>{start}</span>
@@ -203,13 +209,13 @@ export function Graph({ slots, span: own, isVertical, options, size, style }: Gr
   )
 }
 
-interface LinesProps {
-  slots: SlotData[]
-  scene: Scene
+interface Room {
   placeOn: (axis: Axis) => Place
   width: number
   height: number
   isVertical: boolean
+  /** Whether each line's name is beside where it ends. */
+  hasNames: boolean
 }
 
 /** Every attribute of the drawing that a reading moves, by what finds the element it is on. */
@@ -218,8 +224,9 @@ const MIDDLE = '[data-middle]'
 const RANGE = '[data-range]'
 const lineAt = (index: number) => `[data-line="${index}"]`
 const nowAt = (index: number) => `[data-now="${index}"]`
+const nameAt = (index: number) => `[data-name="${index}"]`
 
-function marksOf({ lines, axis }: Scene, { placeOn, width, height, isVertical }: Omit<LinesProps, 'slots' | 'scene'>) {
+function marksOf({ lines, axis }: Scene, { placeOn, width, height, isVertical, hasNames }: Room) {
   const place = placeOn(axis)
   const marks: Marks = {}
   if (axis.middle !== undefined) {
@@ -234,6 +241,10 @@ function marksOf({ lines, axis }: Scene, { placeOn, width, height, isVertical }:
     const [x, y] = place(newest.at, newest.value)
     marks[nowAt(index)] = { cx: x.toFixed(1), cy: y.toFixed(1) }
   })
+  if (hasNames)
+    topsOf(lines, place, height).forEach((top, index) => {
+      marks[nameAt(index)] = { translate: `0 ${top.toFixed(1)}px` }
+    })
   return marks
 }
 
@@ -241,8 +252,9 @@ function marksOf({ lines, axis }: Scene, { placeOn, width, height, isVertical }:
  * Takes the drawing from where it is to each new reading. React draws where it ends, and the frames until then are
  * written straight to the elements, so a glide renders nothing.
  */
-function useGlide(scene: Scene, marks: Marks, marksAt: (scene: Scene) => Marks) {
-  const ref = useRef<SVGSVGElement>(null)
+function useGlide<Root extends HTMLElement>(scene: Scene, room: Room) {
+  const ref = useRef<Root>(null)
+  const marks = marksOf(scene, room)
   const last = useRef<{ target: string; shown: Scene; stop?: () => void }>(undefined)
   useLayoutEffect(() => {
     const target = JSON.stringify([scene.key, scene.from, marks])
@@ -251,9 +263,11 @@ function useGlide(scene: Scene, marks: Marks, marksAt: (scene: Scene) => Marks) 
     const frameAt = canMove() ? between(last.current?.shown, scene) : undefined
     const show = (shown: Scene) => {
       last.current!.shown = shown
-      for (const [mark, attributes] of Object.entries(shown === scene ? marks : marksAt(shown))) {
+      for (const [mark, attributes] of Object.entries(shown === scene ? marks : marksOf(shown, room))) {
         const element = ref.current?.querySelector(mark)
-        for (const [name, value] of Object.entries(attributes)) element?.setAttribute(name, value)
+        for (const [name, value] of Object.entries(attributes))
+          if (element instanceof HTMLElement) element.style.setProperty(name, value)
+          else element?.setAttribute(name, value)
       }
     }
     last.current = { target, shown: scene }
@@ -261,21 +275,26 @@ function useGlide(scene: Scene, marks: Marks, marksAt: (scene: Scene) => Marks) 
     if (frameAt) last.current.stop = glide((share) => show(frameAt(share)))
   })
   useLayoutEffect(() => () => last.current?.stop?.(), [])
-  return ref
+  return { ref, marks }
 }
 
-function Lines({ slots, scene, ...room }: LinesProps) {
-  const marks = marksOf(scene, room)
-  const ref = useGlide(scene, marks, (shown) => marksOf(shown, room))
+interface LinesProps {
+  slots: SlotData[]
+  marks: Marks
+  width: number
+  height: number
+}
+
+function Lines({ slots, marks, width, height }: LinesProps) {
   return (
-    <svg ref={ref} aria-hidden width={room.width} height={room.height} className="absolute inset-0 overflow-visible">
+    <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
       {marks[MIDDLE] && <path data-middle {...marks[MIDDLE]} stroke={QUIET} opacity="0.4" />}
       {marks[RANGE] && <path data-range {...marks[RANGE]} fill={colorOf(slots[0], 0)} opacity="0.16" />}
       {/* The first one last, so it is over the others. */}
-      {scene.lines
-        .map((_, index) => {
+      {slots
+        .map((slot, index) => {
           const { width: weight, dash } = strokeOf(index)
-          const color = colorOf(slots[index], index)
+          const color = colorOf(slot, index)
           const now = marks[nowAt(index)]
           return (
             <g key={index}>
@@ -331,19 +350,12 @@ function Ends({ slot, axis, isAcross }: { slot: SlotData; axis: Axis; isAcross?:
   )
 }
 
-interface NamesProps {
-  slots: SlotData[]
-  lines: Drawn[]
-  place: Place
-  height: number
-}
-
-/** Each line's name and number beside where it ends, moved apart where two lines end together. */
-function Names({ slots, lines, place, height }: NamesProps) {
-  const tall = Math.min(LABEL.height, height / slots.length)
-  const wanted = slots.map((slot, index) => {
-    const newest = lines[index]?.at(-1)?.at(-1)
-    return { slot, index, top: (newest ? place(newest.at, newest.value)[1] : height / 2) - LABEL.height / 2 }
+/** How far down each line's name is: beside where the line ends, moved apart where two end together. */
+function topsOf(lines: Drawn[], place: Place, height: number) {
+  const tall = Math.min(LABEL.height, height / lines.length)
+  const wanted = lines.map((line) => {
+    const newest = line.at(-1)?.at(-1)
+    return { top: (newest ? place(newest.at, newest.value)[1] : height / 2) - LABEL.height / 2 }
   })
   const placed = wanted.toSorted((a, b) => a.top - b.top)
   let free = 0
@@ -357,14 +369,19 @@ function Names({ slots, lines, place, height }: NamesProps) {
     each.top = Math.min(each.top, floor - tall)
     floor = each.top
   }
+  return wanted.map(({ top }) => top)
+}
+
+/** Each line's name and number, which move with where it ends. */
+function Names({ slots, marks }: Pick<LinesProps, 'slots' | 'marks'>) {
   return (
     <span className="relative flex-none" style={{ width: LABEL.width - 4 }}>
-      {/* In the order of the lines, which doesn't change when two cross, so each glides beside its line. */}
-      {wanted.map(({ slot, index, top }) => (
+      {slots.map((slot, index) => (
         <span
           key={index}
-          className="absolute inset-x-0 top-0 flex flex-col text-xs leading-none transition-transform duration-200 ease-out motion-reduce:transition-none"
-          style={{ translate: `0 ${top.toFixed(1)}px` }}
+          data-name={index}
+          className="absolute inset-x-0 top-0 flex flex-col text-xs leading-none"
+          style={marks[nameAt(index)]}
         >
           <span className="truncate pb-0.5 text-[11px] text-muted-foreground">{nameOf(slot)}</span>
           <Newest slot={slot} />
