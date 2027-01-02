@@ -13,9 +13,11 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.ServerSocketFactory
 
 /** Answers as signalk-server does with security on, for one boat. */
 class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0, private val isLocked: Boolean = true) : AutoCloseable {
@@ -44,6 +46,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     @Volatile var socket: WebSocket? = null
     /** What it says about itself to each connection that asks for that. */
     val events = CopyOnWriteArrayList<String>()
+    /** What the server log holds. It is sent to a connection that asks for the log, and not to any other. */
+    val logs = CopyOnWriteArrayList<String>()
+    /** The connection that last asked for the log. */
+    @Volatile var logSocket: WebSocket? = null
     /** The connection that asked for it. */
     @Volatile var eventSocket: WebSocket? = null
     /** What it sends to each connection that asks for its notifications. */
@@ -62,8 +68,16 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
         }
-        // MockWebServer lets a later boat take over an address only when this one named its port.
-        server.start(if (port == 0) ServerSocket(0).use { it.localPort } else port)
+        // A later boat can take over an address only when this one allows it, and MockWebServer doesn't for a port it picks.
+        server.serverSocketFactory = object : ServerSocketFactory() {
+            override fun createServerSocket() = object : ServerSocket() {
+                override fun setReuseAddress(on: Boolean) = super.setReuseAddress(true)
+            }
+            override fun createServerSocket(port: Int) = throw UnsupportedOperationException()
+            override fun createServerSocket(port: Int, backlog: Int) = throw UnsupportedOperationException()
+            override fun createServerSocket(port: Int, backlog: Int, address: InetAddress?) = throw UnsupportedOperationException()
+        }
+        server.start(port)
     }
 
     fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
@@ -93,6 +107,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         sent += text
+                        if (""""path":"log"""" in text) {
+                            logSocket = webSocket
+                            for (line in logs) webSocket.send(line)
+                        }
                         val id = Json.parseToJsonElement(text)["requestId"].string ?: return
                         for (message in raised) webSocket.send(message)
                         sayDone = { webSocket.send("""{"requestId":"$id","state":"COMPLETED","statusCode":404}""") }

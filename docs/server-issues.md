@@ -66,6 +66,15 @@ These would help other clients the most:
 - **What would need to change:** a save that is refused when the priorities have changed since they were read.
 - **Status:** not reported upstream.
 
+## A plugin's settings can only be saved whole
+
+- **Where:** `src/interfaces/plugins.ts`, `POST /skServer/plugins/:id/config`. It replaces everything saved for the plugin, which is whether it is enabled, its logging switches and its configuration, with what it is sent, and doesn't check what the sender last read.
+- **What happens:** enabling or disabling a plugin means sending its whole configuration back. A client that sends an older copy undoes whatever another admin, or the plugin itself through `savePluginOptions`, saved since.
+- **Evidence:** read in the 2.39.0 server's `dist/interfaces/plugins.js`.
+- **In this UI:** the iOS app reads the plugin again right before it enables or disables it, and sends nothing when the server's answer isn't a list with that plugin in it. A change that lands between that read and the save is still lost.
+- **What would need to change:** a way to enable or disable a plugin without sending its configuration, or a save that is refused when the settings have changed since they were read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
@@ -811,7 +820,7 @@ These would help other clients the most:
 - **Where:** `src/api/notifications/notificationManager.ts`, `update()` and `clear()`.
 - **What happens:** `DELETE /signalk/v2/api/notifications/{id}` ends a notification at any level, whether or not anyone acknowledged it. When `PUT` raises its state, `update()` sets `status.acknowledged` back to false and leaves `status.acknowledgedAt` as it was. A client that clears what someone acknowledged can't tell from the time alone that the acknowledgement is for an earlier state.
 - **Evidence:** a test on a clean 2.38.2 server: acknowledge one, raise it to an emergency with `PUT`, and `GET` shows `acknowledged: false` with the earlier `acknowledgedAt`. `DELETE` then answers 200.
-- **In this UI:** the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
+- **In this UI:** the web UI and the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
 - **What would need to change:** refuse to clear one that isn't acknowledged, or take the acknowledgement that the clear is for, and remove `acknowledgedAt` when the acknowledgement is reset.
 - **Status:** not reported upstream.
 
