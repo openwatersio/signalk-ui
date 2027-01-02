@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { cn } from 'cn'
 import { BellOff, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -195,7 +195,12 @@ const CLEAR_WAITS = 1000
 /** Ends a notification that was acknowledged. A swipe on its row does the same. */
 function Clear(it: Answered) {
   const { send, isPending } = useSend('clear')
-  const [shownAt] = useState(() => performance.now())
+  // One acknowledged again is another to clear, which this device can hear of in one step after its connection was
+  // down. Its wait starts over on the same button, which keeps a keyboard's place.
+  const shownAt = useRef(Infinity)
+  useEffect(() => {
+    shownAt.current = performance.now()
+  }, [it.acknowledgedAt])
   return (
     <Button
       variant="outline"
@@ -204,7 +209,7 @@ function Clear(it: Answered) {
       title="Clear"
       className="text-foreground"
       disabled={isPending}
-      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(it)}
+      onClick={() => performance.now() - Math.max(shownAt.current, answeredAt) >= CLEAR_WAITS && send(it)}
     >
       <X className="size-5" />
     </Button>

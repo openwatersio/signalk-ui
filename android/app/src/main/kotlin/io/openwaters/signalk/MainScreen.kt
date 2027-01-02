@@ -88,6 +88,7 @@ import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.ConnectionPage
 import io.openwaters.signalk.pages.ConnectionsPage
+import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.DeviceDataPage
 import io.openwaters.signalk.pages.DevicePage
@@ -102,6 +103,11 @@ import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.PluginPage
 import io.openwaters.signalk.pages.PluginLogPage
 import io.openwaters.signalk.pages.PluginSettingsPage
+import io.openwaters.signalk.pages.PluginStorePage
+import io.openwaters.signalk.pages.PluginAboutPage
+import io.openwaters.signalk.pages.PluginChecksPage
+import io.openwaters.signalk.pages.PluginUpdatesPage
+import io.openwaters.signalk.pages.PluginVersionsPage
 import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
@@ -409,7 +415,9 @@ private fun Destination(
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         // What closes it can come again while it goes, and would close the page behind it.
-        is Screen.Form -> SettingsFile.all[screen.name]?.let { file -> SettingsFormPage(session, file) { if (navigator.current == screen) back() } }
+        is Screen.Form -> SettingsFile.all[screen.name]?.let { file ->
+            if (screen.name == "data-logs") DataLogsPage(session, file, leave) else SettingsFormPage(session, file, onClose = leave)
+        }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
@@ -421,6 +429,11 @@ private fun Destination(
         is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
         Screen.Plugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginsPage(session, pictures, back, navigator::open) }
         is Screen.PluginSettings -> PluginSettingsPage(session, screen.id) { if (navigator.current == screen) back() }
+        is Screen.AddPlugin, is Screen.PluginCategory, Screen.AllPlugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginStorePage(session, screen, pictures, back, navigator::open) }
+        Screen.PluginUpdates -> WhileClosed(session, title = { Text("Plugins") }) { PluginUpdatesPage(session, pictures, back, navigator::open) }
+        is Screen.PluginVersions -> WhileClosed(session, title = { Text("Plugins") }) { PluginVersionsPage(session, screen.id, leave) }
+        is Screen.PluginChecks -> WhileClosed(session, title = { Text("Plugins") }) { PluginChecksPage(session, screen.id, back) }
+        is Screen.PluginAbout -> WhileClosed(session, title = { Text("Plugins") }) { PluginAboutPage(session, screen.id, pictures, back, navigator::open) }
         is Screen.PluginLog -> WhileClosed(session, title = { Text("Plugins") }) { PluginLogPage(session, screen.id, back) }
         is Screen.Plugin -> WhileClosed(session, title = { Text("Plugins") }) { PluginPage(session, screen.id, pictures, back, navigator::open) }
         Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)

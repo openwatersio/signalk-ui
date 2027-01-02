@@ -49,13 +49,16 @@ const thingsOn = (page: LayoutPage | undefined, apps: readonly App[], grid: Grid
 interface Arranged {
   places: Places
   mins: ReadonlyMap<string, readonly [number, number]>
+  /** The icons, which have no edge of their own. */
+  icons: ReadonlySet<string>
 }
 
 /** Where everything that shows on a dashboard is, and the smallest each can be. */
 export function arrangementOf(page: LayoutPage | undefined, apps: readonly App[], grid: Grid): Arranged {
   const things = thingsOn(page, apps, grid)
   const places = followed(things, page, apps, grid) ?? placesOf(things, grid)
-  return { places, mins: minsOf(things, places) }
+  const icons = new Set(page?.items.flatMap(({ id, type }) => (type === 'app' ? [id] : [])))
+  return { places, mins: minsOf(things, places), icons }
 }
 
 /**
