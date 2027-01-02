@@ -36,4 +36,4 @@ jobs:
     needs: changes
     # Runs unless the check above says it doesn't need to. A skipped job counts as passed.
     if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
-    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@57e9dc5058a57449a9b904630bc45685e93e866c # master
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@b2bd136065abb98f61e034c33bf54ab1a0fbb54a # master
