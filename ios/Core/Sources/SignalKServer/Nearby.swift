@@ -93,11 +93,18 @@ public final class Nearby {
         lookups[boat.id] = (boat.service, task)
     }
 
+    /// The boat an announcement is for, as the server names it on the live connection. A server with no id of its own
+    /// announces none.
+    nonisolated static func vessel(announced text: [String: String]) -> String? {
+        guard let id = text["self"], !id.isEmpty else { return nil }
+        return id.hasPrefix("vessels.") ? id : "vessels.\(id)"
+    }
+
     private nonisolated static func boat(_ result: NWBrowser.Result) -> Boat? {
         guard case .service(let name, let type, let domain, _) = result.endpoint else { return nil }
         var text: [String: String] = [:]
         if case .bonjour(let record) = result.metadata { text = record.dictionary }
-        let vessel = text["self"].map { $0.hasPrefix("vessels.") ? $0 : "vessels.\($0)" }
+        let vessel = vessel(announced: text)
         return Boat(
             id: vessel ?? name, name: text["vname"].flatMap { $0.isEmpty ? nil : $0 } ?? name, vessel: vessel,
             service: Service(name: name, type: type, domain: domain))
