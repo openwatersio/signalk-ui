@@ -22,8 +22,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
 | `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages, and the rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
-| `settings/boat` | The boat | Behind |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
 | `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Done |
@@ -39,7 +39,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/data-logs` | Data logs | Behind |
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Done. The form is a sheet with Cancel and Save. A source is put in order by the handle at the end of its row, as on the web, and VoiceOver moves it with the handle’s own actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
-| `settings/timeouts` | Timeouts | Behind |
+| `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
 | `settings/connections` | Connections | Done |
 | `settings/connections/new` | A new connection | Behind. Opens in the web UI, already signed in |
 | `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings open in the web UI |
@@ -80,7 +80,7 @@ Built last, after the web's own redesign.
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Trying harder when nobody answers | Behind. It gets louder while the app is open. At its loudest it sounds once, and is meant to repeat |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
-| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Different on purpose. They are rows in Notifications and count on its badge. The restart is the first of them, where the web has a bar on every page. It waits only for what Signal K says has changed, so a setting changed in a browser asks for it only there. None pops up or reaches a locked phone |
+| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Different on purpose. They are rows in Notifications and count on its badge. The restart is the first of them, where the web has a bar on every page. It waits for what Signal K says has changed and for settings saved in the app, so a setting changed in a browser asks for it only there. None pops up or reaches a locked phone |
 | A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the value's own page shows it |
 | Pausing Data to read a value | Behind |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

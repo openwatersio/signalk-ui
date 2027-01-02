@@ -2,6 +2,7 @@ package io.openwaters.signalk
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.openwaters.signalk.pages.Joining
+import io.openwaters.signalk.pages.settingsScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,6 +33,13 @@ class NavigatorTest {
         )
         repeat(3) { inData.back() }
         assertEquals(listOf<Screen>(Screen.Home), inData.behind)
+    }
+
+    @Test fun theAppDrawsTwoPagesOfTheBoatsSettings() {
+        assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
+        assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
+        assertEquals(Screen.Web("/settings/network"), settingsScreen("/settings/network"))
+        assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
     }
 
     @Test fun backFromADashboardLeadsToTheFirst() {

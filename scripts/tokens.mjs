@@ -1,7 +1,7 @@
 // Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/plugins/starter-set.md it writes
 // the names we gave apps, from src/data/metadata.json the defaults for metadata, and from src/data/abbreviations.json the
 // short names of values, all as Swift and Kotlin. With --check it only says what is stale.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -197,6 +197,31 @@ ${widgets.map((widget) => `    """${widget.replaceAll('$', () => "${'$'}")}""",`
 )
 `
 
+/** The pages of settings that are files, by name, beside their cases. */
+const formsIn = (file) =>
+  readdirSync(path.dirname(path.join(root, file)))
+    .filter((name) => name.endsWith('.json') && name !== path.basename(file))
+    .sort()
+    .map((name) => [name.replace('.json', ''), JSON.stringify(JSON.parse(text(`${path.dirname(file)}/${name}`)))])
+const generatedForms = 'Generated from src/settings/forms by scripts/tokens.mjs. Change it there.'
+
+const swiftForms = (forms) => `// ${generatedForms}
+
+/// The pages of settings, each as its file has it.
+let settingsFiles: [String: String] = [
+${forms.map(([name, form]) => `    "${name}": #"${form}"#`).join(',\n')}
+]
+`
+
+const kotlinForms = (forms) => `// ${generatedForms}
+package io.openwaters.signalk.core
+
+/** The pages of settings, each as its file has it. */
+internal val settingsFiles = mapOf(
+${forms.map(([name, form]) => `    "${name}" to """${form.replaceAll('$', () => "${'$'}")}""",`).join('\n')}
+)
+`
+
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
 // The defaults for metadata come straight from the web's files, so that a value reads the same everywhere.
 const outputs = [
@@ -249,6 +274,18 @@ const outputs = [
     to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/BuiltInWidgets.kt',
     read: widgetsIn,
     write: kotlinWidgets
+  },
+  {
+    from: 'ios/contract/settings/cases.json',
+    to: 'ios/Core/Sources/SignalKCore/SettingsFiles.swift',
+    read: formsIn,
+    write: swiftForms
+  },
+  {
+    from: 'android/contract/settings/cases.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/SettingsFiles.kt',
+    read: formsIn,
+    write: kotlinForms
   },
   {
     from: 'android/contract/abbreviations.json',

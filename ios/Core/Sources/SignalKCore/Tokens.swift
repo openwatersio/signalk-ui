@@ -12,6 +12,12 @@ public struct Palette: Sendable, Equatable {
     public let destructive: UInt32
     public let destructiveForeground: UInt32
     public let warning: UInt32
+    public let fillAlarm: UInt32
+    public let fillAlarmForeground: UInt32
+    public let fillWarning: UInt32
+    public let fillWarningForeground: UInt32
+    public let fillAlert: UInt32
+    public let fillAlertForeground: UInt32
     public let logoInk: UInt32
     public let logoSail: UInt32
 
@@ -27,6 +33,12 @@ public struct Palette: Sendable, Equatable {
         destructive: 0xC2331F,
         destructiveForeground: 0xFFFFFF,
         warning: 0x9A5A00,
+        fillAlarm: 0xC2331F,
+        fillAlarmForeground: 0xFFFFFF,
+        fillWarning: 0xF2B544,
+        fillWarningForeground: 0x2B1A00,
+        fillAlert: 0x003399,
+        fillAlertForeground: 0xFFFFFF,
         logoInk: 0x003399,
         logoSail: 0xFFCC00
     )
@@ -43,6 +55,12 @@ public struct Palette: Sendable, Equatable {
         destructive: 0xFF8A75,
         destructiveForeground: 0x3A0800,
         warning: 0xF2B544,
+        fillAlarm: 0xC2331F,
+        fillAlarmForeground: 0xFFFFFF,
+        fillWarning: 0xF2B544,
+        fillWarningForeground: 0x2B1A00,
+        fillAlert: 0x2A4BCC,
+        fillAlertForeground: 0xFFFFFF,
         logoInk: 0x2A4BCC,
         logoSail: 0xD1AD45
     )
@@ -59,6 +77,12 @@ public struct Palette: Sendable, Equatable {
         destructive: 0xF0705A,
         destructiveForeground: 0x140000,
         warning: 0xD98A4A,
+        fillAlarm: 0xF0705A,
+        fillAlarmForeground: 0x140000,
+        fillWarning: 0xD98A4A,
+        fillWarningForeground: 0x140000,
+        fillAlert: 0xD14C38,
+        fillAlertForeground: 0x140000,
         logoInk: 0xDE5A45,
         logoSail: 0xA23F30
     )
