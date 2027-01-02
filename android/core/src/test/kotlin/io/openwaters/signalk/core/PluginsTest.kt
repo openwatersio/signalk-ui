@@ -190,4 +190,23 @@ class PluginsTest {
         assertFalse(offline.isStorePending)
         assertFalse(found.isStorePending)
     }
+
+    @Test fun anUpdateThatFailedIsStillAnUpdateThoughTheServerNoLongerListsItAsOne() {
+        val lists = Plugins().withLists(
+            Json.parseToJsonElement("""[{"id":"wind","packageName":"signalk-wind","name":"Wind","version":"1.0.0","data":{"enabled":true},"schema":{}},{"id":"depth","packageName":"signalk-depth","name":"Depth","version":"3.0.0","data":{},"schema":{}}]"""),
+            Json.parseToJsonElement("[]"),
+        )
+        // What Signal K 2.39.0 says after a failure: the package is in `installing` and `available`, in neither `updates` nor `installed`.
+        val failed = """{"available":[{"name":"signalk-wind","version":"2.0.0","installedVersion":"1.0.0"},{"name":"signalk-depth","version":"3.0.0","installedVersion":"3.0.0"}],"installed":[],"updates":[],
+            "installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true},{"name":"signalk-depth","version":"3.0.0","installFailed":true}]}"""
+        val after = lists.withStore(Json.parseToJsonElement(failed))
+        val wind = after.all.single { it.id == "signalk-wind" }
+        assertEquals("2.0.0", wind.installed?.update)
+        assertTrue(wind.hasUpdate)
+        assertEquals("1.0.0 to 2.0.0", wind.versions)
+        // One that has nothing newer to go to failed at something else: it is listed, with nothing to try again.
+        assertEquals(listOf("signalk-depth", "signalk-wind"), after.updates.map { it.id })
+        assertFalse(after.all.single { it.id == "signalk-depth" }.hasUpdate)
+        assertEquals(mapOf("signalk-wind" to "2.0.0"), failedUpdates(Json.parseToJsonElement(failed)))
+    }
 }

@@ -1,5 +1,6 @@
 package io.openwaters.signalk.core
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -23,8 +24,8 @@ data class PluginChange(
 }
 
 /**
- * One installable package, put together from everything the server knows about it: a plugin, a web app or both. The web
- * makes the same of it in src/plugins/model.ts.
+ * One installable package, put together from everything the server knows about it: a plugin, a web app or both. The web's
+ * is in src/plugins/model.ts.
  */
 data class Plugin(
     /** Its package name. */
@@ -309,7 +310,7 @@ data class Plugins private constructor(private val packages: Packages, private v
                         state = plugin?.let(::stateOf),
                         cantRun = plugin["type"].string == "wasm" && plugin["state"].string == "disabled",
                         status = plugin["statusMessage"].words?.let { Plugin.Status(it) },
-                        update = update["version"].words.takeIf { !isBlocked },
+                        update = (update["version"].words ?: store?.failedUpdates?.get(id)).takeIf { !isBlocked },
                         blockedUpdate = update["version"].words.takeIf { isBlocked },
                     )
                 },
@@ -335,6 +336,8 @@ data class Plugins private constructor(private val packages: Packages, private v
         val installed: Map<String, String?>,
         val updates: Map<String, JsonObject>,
         val changing: Map<String, JsonObject>,
+        /** The newer version of each whose update failed, which the server doesn't list under `updates`. */
+        val failedUpdates: Map<String, String>,
         /** The server couldn't reach the store. Its news of a change doesn't say, so the last answer stands, and without one it isn't known. */
         val isOffline: Boolean?,
     ) {
@@ -347,7 +350,9 @@ data class Plugins private constructor(private val packages: Packages, private v
                 val entries = before?.entries.orEmpty().filterKeys { it in kept }.toMutableMap()
                 for ((id, entry) in list("available").filter { it.first in kept } + installed + changing) entries[id] = JsonObject(entries[id].orEmpty() + entry)
                 val isOffline = store["storeAvailable"].bool?.let { !it } ?: before?.isOffline ?: if (isAnswer) false else null
-                return Store(entries, installed.associate { (id, entry) -> id to entry["installedVersion"].string }, list("updates").toMap(), changing.toMap(), isOffline)
+                // News of a change doesn't repeat what the store offers, so what the last answer said stands for as long as the failure does.
+                val failed = if (store["available"] is JsonArray) failedUpdates(store) else before?.failedUpdates.orEmpty().filterKeys { id -> changing.any { it.first == id && it.second["installFailed"].bool == true } }
+                return Store(entries, installed.associate { (id, entry) -> id to entry["installedVersion"].string }, list("updates").toMap(), changing.toMap(), failed, isOffline)
             }
         }
     }
@@ -418,3 +423,20 @@ data class Plugins private constructor(private val packages: Packages, private v
 
 /** Where the web UI has a plugin's page, or one of the pages under it. */
 fun pluginPage(id: String, page: String? = null) = "/plugins/${webPart(id)}" + page?.let { "/$it" }.orEmpty()
+
+/**
+ * The newer version of each package whose update failed. Signal K 2.39.0 (its interfaces/appstore.js) takes such a
+ * package out of `updates` and `installed` until another try succeeds or it restarts, and its entry in `available`
+ * still says which version is installed and which is newest. A server that doesn't say so offers nothing to try again.
+ */
+fun failedUpdates(store: JsonElement?): Map<String, String> {
+    // A removal that failed is not an update to try again.
+    val failed = store["installing"].array.filter { it["installFailed"].bool == true && it["isRemove"].bool != true && it["isRemoving"].bool != true }.mapNotNullTo(mutableSetOf()) { it["name"].string }
+    if (failed.isEmpty()) return emptyMap()
+    return store["available"].array.mapNotNull { entry ->
+        val name = entry["name"].string?.takeIf { it in failed } ?: return@mapNotNull null
+        val version = entry["version"].string ?: return@mapNotNull null
+        val installed = entry["installedVersion"].string ?: return@mapNotNull null
+        if (entry["updateDisabled"].bool != true && PluginVersions.compare(version, installed) > 0) name to version else null
+    }.toMap()
+}

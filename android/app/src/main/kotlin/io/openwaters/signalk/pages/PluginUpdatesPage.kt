@@ -1,5 +1,10 @@
 package io.openwaters.signalk.pages
 
+import androidx.compose.runtime.LaunchedEffect
+import io.openwaters.signalk.server.pluginDetail
+import io.openwaters.signalk.core.Catalog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -41,19 +46,21 @@ fun PluginUpdatesPage(session: Session, pictures: ImageLoader, onBack: () -> Uni
     val state by session.plugins.collectAsStateWithLifecycle()
     val installs by session.installs.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
+    val store by session.catalog.collectAsStateWithLifecycle()
     PluginUpdates(
         state.plugins, state.error, house.error, installs, { PluginIcon(it, session, pictures) }, onBack, onOpen,
         onCheck = {
             if (state.plugins.isPending) session.reloadHousekeeping()
             session.checkForUpdates()
         },
+        comesAlong = { (store.catalog ?: Catalog(emptyList())).comesAlong(it, session.pluginDetail(it.id), session.plugins.value.plugins) },
         onUpdate = { session.updatePlugin(it.id) },
     )
 }
 
 @Composable
 internal fun PluginUpdates(
-    plugins: Plugins, error: String?, storeError: String?, installs: Set<String>, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit, onCheck: suspend () -> Unit, onUpdate: suspend (Plugin) -> Unit,
+    plugins: Plugins, error: String?, storeError: String?, installs: Set<String>, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit, comesAlong: suspend (Plugin) -> List<String>, onCheck: suspend () -> Unit, onUpdate: suspend (Plugin) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
@@ -62,10 +69,20 @@ internal fun PluginUpdates(
     val starting = asking + installs
     val all = plugins.updates
     val available = all.filter { it.hasUpdate }
-    fun update(plugin: Plugin) {
+    // The plugin someone asked to update and what comes along with it, while the question about it is open.
+    var question by remember { mutableStateOf<Pair<Plugin, List<String>>?>(null) }
+    /** @param isAsked whether what comes along is already agreed to, or isn't asked about as for "Update all". */
+    fun update(plugin: Plugin, isAsked: Boolean) {
         asking += plugin.id
         scope.launch {
             try {
+                if (!isAsked) {
+                    val along = comesAlong(plugin)
+                    if (along.isNotEmpty()) {
+                        question = plugin to along
+                        return@launch
+                    }
+                }
                 onUpdate(plugin)
             } catch (error: IOException) {
                 failure.say("Couldn’t update ${plugin.name}", wordsFor(error))
@@ -78,13 +95,13 @@ internal fun PluginUpdates(
     ListPage(
         "Updates", onBack,
         floatingButton = if (available.none { it.id !in starting }) null else ({
-            ExtendedFloatingActionButton({ available.filter { it.id !in starting }.forEach(::update) }) { Text("Update all") }
+            ExtendedFloatingActionButton({ available.filter { it.id !in starting }.forEach { update(it, isAsked = true) } }) { Text("Update all") }
         }),
         actions = { UpdatesMenu { scope.launch { check() } } },
         onRefresh = check,
     ) {
         when {
-            all.isNotEmpty() -> updates(all, if (available.isEmpty()) "Updated" else "${available.size} available", icon, starting, onOpen, ::update)
+            all.isNotEmpty() -> updates(all, if (available.isEmpty()) "Updated" else "${available.size} available", icon, starting, onOpen) { update(it, isAsked = false) }
             plugins.isPending && error != null -> item { Message("Couldn’t load your plugins", error, Modifier.fillParentMaxHeight(0.7f)) }
             plugins.isPending || plugins.isStorePending && storeError == null -> item { Loading() }
             // The store that didn't answer gets the words of the one that couldn't be reached, as on the web.
@@ -93,6 +110,18 @@ internal fun PluginUpdates(
             }
             else -> item { Message("Everything is up to date", null, Modifier.fillParentMaxHeight(0.7f)) }
         }
+    }
+    // A question about one that has begun since, from here or elsewhere, is no longer the one to answer.
+    val isStillAsked = question?.let { (plugin) -> plugin.id !in starting && available.any { it.id == plugin.id } }
+    LaunchedEffect(isStillAsked) { if (isStillAsked == false) question = null }
+    question?.takeIf { isStillAsked == true }?.let { (plugin, along) ->
+        AlertDialog(
+            { question = null },
+            title = { Text("Install ${plugin.name}?") },
+            text = { Text(Catalog.alongWith(along)) },
+            confirmButton = { TextButton({ question = null; update(plugin, isAsked = true) }) { Text("Install") } },
+            dismissButton = { TextButton({ question = null }) { Text("Cancel") } },
+        )
     }
     failure.Dialog()
 }

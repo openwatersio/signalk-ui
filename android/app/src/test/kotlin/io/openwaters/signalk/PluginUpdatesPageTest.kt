@@ -37,6 +37,8 @@ class PluginUpdatesPageTest {
 
     private var plugins by mutableStateOf(lists.withStore(store(two)))
     private val did = mutableListOf<String>()
+    /** What the server says comes along with each package. */
+    private val along = mutableMapOf<String, List<String>>()
     private var answer = CompletableDeferred<Unit>()
     /** The server's answer for one package, where a test gives each its own. */
     private val answers = mutableMapOf<String, CompletableDeferred<Unit>>()
@@ -47,7 +49,7 @@ class PluginUpdatesPageTest {
 
     private fun show() = compose.setContent {
         SignalKTheme(Look.LIGHT) {
-            PluginUpdates(plugins, error, storeError, installs, {}, { did += "back" }, { did += "$it" }, onCheck = { did += "check"; answer.await() }, onUpdate = {
+            PluginUpdates(plugins, error, storeError, installs, {}, { did += "back" }, { did += "$it" }, comesAlong = { along[it.id].orEmpty() }, onCheck = { did += "check"; answer.await() }, onUpdate = {
                 did += "update ${it.id} ${it.installed?.update}"
                 answers[it.id]?.await() ?: answer.await()
             })
@@ -150,5 +152,40 @@ class PluginUpdatesPageTest {
         assertEquals(listOf("check"), did)
         answer.completeExceptionally(ServerError(502, "The store didn’t answer."))
         compose.onNodeWithText("The store didn’t answer.").assertIsDisplayed()
+    }
+
+    @Test fun oneUpdateAsksAboutWhatComesAlongAndUpdateAllDoesNot() {
+        along["signalk-wind"] = listOf("signalk-charts")
+        show()
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("Install wind?").assertIsDisplayed()
+        compose.onNodeWithText("It needs signalk-charts, which is installed with it.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<String>(), did)
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("Install").performClick()
+        assertEquals(listOf("update signalk-wind 2.0.0"), did)
+        // One with nothing coming along isn't asked about.
+        compose.onNodeWithContentDescription("Update depth").performClick()
+        assertEquals(listOf("update signalk-wind 2.0.0", "update signalk-depth 1.5.0"), did)
+        compose.onAllNodesWithText("Install depth?").assertCountEquals(0)
+    }
+
+    @Test fun updateAllDoesNotAskAndAnUpdateThatFailedOnTheServerCanBeTriedAgain() {
+        along["signalk-wind"] = listOf("signalk-charts")
+        show()
+        compose.onNodeWithText("Update all").performClick()
+        assertEquals(listOf("update signalk-depth 1.5.0", "update signalk-wind 2.0.0"), did)
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+        answer.complete(Unit)
+        // What Signal K 2.39.0 says after a failure: the package is in `installing` and `available` only.
+        plugins = lists.withStore(
+            Json.parseToJsonElement(
+                """{"available":[{"name":"signalk-wind","version":"2.0.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true}]}""",
+            ),
+        )
+        compose.onNodeWithText("1 available").assertIsDisplayed()
+        compose.onNodeWithText("1.0.0 to 2.0.0").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
     }
 }

@@ -210,7 +210,8 @@ internal class Failure {
     private var all by mutableStateOf(emptyList<Pair<String, String>>())
 
     fun say(title: String, why: String) {
-        all = all + (title to why)
+        // The same thing said twice is closed once.
+        if (title to why !in all) all = all + (title to why)
     }
 
     /** Whether it went well. */

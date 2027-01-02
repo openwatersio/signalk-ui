@@ -457,6 +457,7 @@ class Session(
                     pluginsNow.value = PluginsState()
                     catalogNow.value = CatalogState()
         installHolders.clear()
+        updateOffers = null
         installsNow.value = emptySet()
                 }
                 launch {
@@ -1406,6 +1407,7 @@ class Session(
         pluginsNow.value = PluginsState()
         catalogNow.value = CatalogState()
         installHolders.clear()
+        updateOffers = null
         installsNow.value = emptySet()
         connectionReads++
         sourceNameReads++

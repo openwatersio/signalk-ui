@@ -358,8 +358,10 @@ class PluginsTest {
         val catalog = session.catalog.value.catalog!!
         assertEquals(listOf("charts"), catalog.comesAlong(catalog.all.single(), session.pluginDetail("wind"), session.plugins.value.plugins))
         // An answer that isn't about a plugin, or none, is no answer.
-        answer("/skServer/appstore/plugin/wind", "<html>Sign in</html>")
-        assertTrue(runCatching { session.pluginDetail("wind") }.exceptionOrNull() is IOException)
+        for (other in listOf("<html>Sign in</html>", """{"error":"upstream unavailable"}""", """{"name":"depth","requires":[]}""")) {
+            answer("/skServer/appstore/plugin/wind", other)
+            assertTrue(other, runCatching { session.pluginDetail("wind") }.exceptionOrNull() is IOException)
+        }
         answer("/skServer/appstore/plugin/wind", """{"message":"No"}""", 502)
         assertTrue(runCatching { session.pluginDetail("wind") }.exceptionOrNull() is ServerError)
         // No answer in time is no answer either, and the server gets longer for it than for most things.
@@ -526,16 +528,47 @@ class PluginsTest {
         fun sent() = boat.answers.filter { "install-with-deps" in it }
         // Someone else moved on since the app last heard, and it still shows 2.0.0.
         offers("""{"name":"signalk-wind","version":"3.0.0"},{"name":"signalk-depth","version":"1.5.0","updateDisabled":true}""")
+        val moved = """{"available":[],"installed":[],"updates":[{"name":"signalk-wind","version":"3.0.0"},{"name":"signalk-depth","version":"1.5.0","updateDisabled":true}],"installing":[]}"""
+        val release = CountDownLatch(1)
+        boat.instead[STORE] = {
+            release.await(10, TimeUnit.SECONDS)
+            boat.json(moved)
+        }
         val reads = boat.asked.count { it == STORE }
-        listOf(async { session.updatePlugin("signalk-wind", newsMs = 200) }, async { session.updatePlugin("signalk-depth", newsMs = 200) }).forEach { it.await() }
-        // The one the server no longer offers isn't sent, and both went by one read of the store.
+        val both = listOf(async { session.updatePlugin("signalk-wind", newsMs = 200) }, async { session.updatePlugin("signalk-depth", newsMs = 200) })
+        // Both go by one read of the store.
+        withTimeout(10.seconds) { while (boat.asked.count { it == STORE } == reads) delay(20) }
+        delay(300)
+        assertEquals(reads + 1, boat.asked.count { it == STORE })
+        release.countDown()
+        both.forEach { it.await() }
+        // The one the server no longer offers isn't sent, and the page no longer offers it.
         assertTrue(sent().toString(), sent().single().contains(""""name":"signalk-wind","version":"3.0.0""""))
-        assertTrue(boat.asked.count { it == STORE } - reads <= 3)
+        session.until { state -> state.plugins.all.none { it.id == "signalk-depth" && it.hasUpdate } }
+        // Someone who leaves the page has still asked.
+        offers("""{"name":"signalk-depth","version":"1.6.0"}""")
+        val held = CountDownLatch(1)
+        boat.instead[STORE] = {
+            held.await(10, TimeUnit.SECONDS)
+            boat.json("""{"available":[],"installed":[],"updates":[{"name":"signalk-depth","version":"1.6.0"}],"installing":[]}""")
+        }
+        val left = launch { session.updatePlugin("signalk-depth", newsMs = 200) }
+        delay(200)
+        left.cancel()
+        held.countDown()
+        withTimeout(10.seconds) { while (sent().size < 2) delay(20) }
+        assertTrue(sent().last().contains(""""name":"signalk-depth","version":"1.6.0""""))
+        offers("")
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         answer(STORE, """{"message":"No"}""", 503)
         assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
         offers("", ""","storeAvailable":false""")
         assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
-        assertEquals(1, sent().size)
+        assertEquals(2, sent().size)
+        // After a failure Signal K lists the package in `installing` and `available` only, and trying again goes to what `available` has.
+        answer(STORE, """{"available":[{"name":"signalk-wind","version":"3.0.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"3.0.0","installFailed":true}]}""")
+        session.updatePlugin("signalk-wind", newsMs = 200)
+        assertTrue(sent().toString(), sent().size == 3 && sent().last().contains(""""name":"signalk-wind","version":"3.0.0""""))
         coroutineContext.cancelChildren()
     }
 }

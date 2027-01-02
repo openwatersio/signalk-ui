@@ -1,5 +1,6 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.failedUpdates
 import io.openwaters.signalk.core.PluginStart
 import io.openwaters.signalk.core.Catalog
 import io.openwaters.signalk.core.bool
@@ -87,7 +88,8 @@ suspend fun Session.pluginDetail(id: String, limitMs: Long = INSTALL_LIMIT_MS): 
     val before = era
     val http = reachable()
     val detail = http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) }, limitMs = limitMs)
-    if (detail !is JsonObject || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
+    // Something on the way can answer in the server's place, and its answer would read as a plugin that requires nothing.
+    if (detail !is JsonObject || detail["name"].string != id || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
     detail
 }.await()
 
@@ -143,22 +145,26 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
 /**
  * Updates a plugin to the newest version the store has when this is asked. What the app last heard can be behind what
  * someone else has installed since, so the store is asked again, once for all the updates asked for at the same time.
- * One the store no longer offers isn't sent.
+ * One the store no longer offers isn't sent, and the page is told what the store says now.
  *
  * @throws IOException when the store can't say, since an older version could go over a newer one.
  */
 suspend fun Session.updatePlugin(id: String, newsMs: Long = NEWS_LIMIT_MS) {
-    val offers = scope.async(line) {
-        updateOffers?.takeIf { it.isActive } ?: scope.async(line) {
+    // Someone who leaves the page has still asked for the update.
+    scope.async(line) {
+        val offers = (updateOffers?.takeIf { it.isActive } ?: scope.async(line) {
             val before = era
             val http = reachable()
             val store = http.ask("/skServer/appstore/available/")
             checkStill(before, http)
             if (store["updates"] !is JsonArray || store["storeAvailable"].bool == false) throw IOException(Session.UNREACHABLE)
-            (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }.toMap()
-        }.also { updateOffers = it }
-    }.await().await()
-    installPlugin(id, offers[id]?.ifEmpty { null } ?: return, newsMs = newsMs)
+            // One whose last try failed is offered again, though the server no longer lists it as an update.
+            failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }
+        }.also { updateOffers = it }).await()
+        val version = offers[id]?.ifEmpty { null }
+        // One the store no longer offers is shown as what it is now.
+        if (version == null) readStore(reachable()) else installPlugin(id, version, newsMs = newsMs)
+    }.await()
 }
 
 /** How long the server may take over an install and over what it says of one plugin, for both of which it asks npm. */
