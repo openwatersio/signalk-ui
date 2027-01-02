@@ -42,12 +42,22 @@ const changes: [string, () => Change, object][] = [
 
 afterEach(() => vi.unstubAllGlobals())
 
+/** What Signal K says when it did what it was sent. */
+const DONE: Record<string, string> = {
+  'POST /skServer/security/users/skipper': 'User added',
+  'PUT /skServer/security/users/skipper': 'User updated',
+  'POST /skServer/enableSecurity': 'Security enabled',
+  'POST /skServer/disableSecurity': 'Security disabled, please restart the server',
+  'POST /skServer/providers': 'Connection added',
+  'PUT /skServer/providers/other': 'Connection updated'
+}
+
 /** Answers as Signal K does, and refuses what is sent to a path that starts with `refuses`. */
 function signalK(refuses?: string) {
   const sent: string[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (path: string, { body }: RequestInit = {}) => {
+    vi.fn(async (path: string, { method, body }: RequestInit = {}) => {
       if (body) sent.push(String(body))
       if (body && refuses && path.startsWith(refuses)) return new Response('Refused', { status: 403 })
       if (path === '/signalk/v1/auth/login') return Response.json({ timeToLive: 3600, token: SESSION })
@@ -55,7 +65,7 @@ function signalK(refuses?: string) {
       if (path === '/signalk/v1/access/requests') return Response.json({ state: 'PENDING', requestId: '1' })
       if (path === '/skServer/security/users') return Response.json([{ userId: 'admin', type: 'admin' }])
       if (path === '/skServer/providers' && !body) return Response.json([connection])
-      return body ? new Response('Saved') : Response.json({})
+      return body ? new Response(DONE[`${method} ${path}`]) : Response.json({})
     })
   )
   return sent
