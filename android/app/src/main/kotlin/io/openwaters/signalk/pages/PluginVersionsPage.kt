@@ -156,7 +156,10 @@ internal fun PluginVersionList(
         }
     }
     chosen?.let { (version, along) ->
-        val isOlder = installed != null && PluginVersions.compare(version, installed) < 0
+        // The version that runs is the one that saved the settings, and the one that waits is what the choice replaces.
+        // Going back to the version that runs undoes a change, and its settings are its own.
+        val running = plugin?.installed?.version
+        val isOlder = version != running && listOfNotNull(running, installed).any { PluginVersions.compare(version, it) < 0 }
         AlertDialog(
             { chosen = null },
             title = { Text("Install ${plugin?.name} $version?") },
@@ -169,6 +172,8 @@ internal fun PluginVersionList(
             confirmButton = {
                 TextButton({
                     chosen = null
+                    // The question closes a frame after someone else begins on the plugin, and a tap can land in between.
+                    if (!mayStart) return@TextButton
                     isAsking = true
                     scope.launch {
                         try {
