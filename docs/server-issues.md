@@ -343,7 +343,7 @@ These would help other clients the most:
 - **Where:** [`src/wasm/loader/plugin-routes.ts`, lines 559 to 699](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/loader/plugin-routes.ts#L559-L699), `POST /skServer/plugins/:id/config` for a WebAssembly plugin. It takes `enabled`, `enableDebug` and `configuration` from the request, and [`plugin-config.ts`, lines 47 to 56](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/loader/plugin-config.ts#L47-L56), writes only those three to the plugin's file.
 - **What happens:** a save with `enableLogging` in it is answered "Saved configuration for plugin", and `enableLogging` isn't saved. One that was already in the file is removed by the next save of anything. Storing it wouldn't be enough: the data log is written by [a wrapper around `handleMessage`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/plugins.ts#L605-L623) that only Node.js plugins are given, and a WebAssembly plugin's data [goes straight to the server](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/bindings/env-imports.ts#L223-L227).
 - **Evidence:** read in 2.39.0, not reproduced.
-- **In this UI:** "Keep a data log" on a plugin's log page looks enabled after it is touched, and is disabled again once the plugins are read anew. Nothing is recorded in between.
+- **In this UI:** the web leaves "Keep a data log" out of a WebAssembly plugin's log page.
 - **What would need to change:** the route would save `enableLogging`, and a WebAssembly plugin's data would pass through the same logging. Until then, an answer that says the option isn't supported.
 - **Status:** not reported upstream.
 
@@ -352,7 +352,7 @@ These would help other clients the most:
 - **Where:** [`src/interfaces/plugins.ts`, lines 696 to 735](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/plugins.ts#L696-L735). With WebAssembly disabled, a WebAssembly plugin gets an entry in the list and the function returns. The routes of a plugin, `/skServer/plugins/:id` and its `config`, are added later, by [`registerWasmPlugin`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/loader/plugin-registry.ts#L303-L313) or by [`doRegisterPlugin`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/plugins.ts#L1460-L1494), and neither is reached.
 - **What happens:** `GET /skServer/plugins` lists the plugin with its saved options, like any other, and no route takes a change to them. It can't be enabled or disabled, and its settings can't be saved, until WebAssembly is enabled and the server restarts. Its settings form is empty too, since the schema comes from the plugin's own code. Only `type: "wasm"` with `state: "disabled"` tells it from a plugin that can be saved.
 - **Evidence:** read in 2.39.0, not reproduced.
-- **In this UI:** the plugin's page says that it can't run because WebAssembly is disabled, with a link to Server features. On the web the switch is still there, and touching it says "Couldn’t save". The Android app leaves the switch out.
+- **In this UI:** the plugin's page says that it can't run because WebAssembly is disabled, with a link to Server features. The web and the Android app leave out its switch, and the web its settings.
 - **What would need to change:** the same `config` route for these plugins, which saves the options and starts nothing, or an entry in the list that says it can't be saved.
 - **Status:** not reported upstream.
 
