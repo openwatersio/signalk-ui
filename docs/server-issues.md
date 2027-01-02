@@ -811,7 +811,7 @@ These would help other clients the most:
 - **Where:** `src/api/notifications/notificationManager.ts`, `update()` and `clear()`.
 - **What happens:** `DELETE /signalk/v2/api/notifications/{id}` ends a notification at any level, whether or not anyone acknowledged it. When `PUT` raises its state, `update()` sets `status.acknowledged` back to false and leaves `status.acknowledgedAt` as it was. A client that clears what someone acknowledged can't tell from the time alone that the acknowledgement is for an earlier state.
 - **Evidence:** a test on a clean 2.38.2 server: acknowledge one, raise it to an emergency with `PUT`, and `GET` shows `acknowledged: false` with the earlier `acknowledgedAt`. `DELETE` then answers 200.
-- **In this UI:** the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
+- **In this UI:** the web UI and the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
 - **What would need to change:** refuse to clear one that isn't acknowledged, or take the acknowledgement that the clear is for, and remove `acknowledgedAt` when the acknowledgement is reset.
 - **Status:** not reported upstream.
 
