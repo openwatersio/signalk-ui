@@ -51,7 +51,7 @@ import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
 /** The pages the app draws itself. The rest of the boat's settings open in the web UI. */
-private val FORMS = listOf("boat", "timeouts", "data-logs")
+private val FORMS = listOf("boat", "timeouts", "security", "data-logs")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
@@ -67,11 +67,15 @@ private class Loaded(file: SettingsFile, val answer: JsonObject) {
  * A page of the boat's settings that is a file: it reads what the server has, draws the file's form, and saves what
  * someone changed. The web's page for the same file is src/settings/ServerSettingsForm.tsx.
  *
- * @param under what the page has under the form.
+ * @param under what the page has under the form. Nothing that changes the boat can be used there while the form is being saved.
+ * @param onRefused is asked first when a save fails, and says whether the page around the form shows why.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit = {}, under: LazyListScope.() -> Unit = {}, onClose: () -> Unit) {
+fun SettingsFormPage(
+    session: Session, file: SettingsFile, onSaved: () -> Unit = {}, under: LazyListScope.(isEnabled: Boolean) -> Unit = {},
+    onRefused: (IOException) -> Boolean = { false }, onClose: () -> Unit,
+) {
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
@@ -112,7 +116,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
                 // What the server now has is what the next save starts from.
                 load()
             } catch (error: IOException) {
-                saveProblem = wordsFor(error)
+                if (!onRefused(error)) saveProblem = wordsFor(error)
             }
             isSaving = false
         }
@@ -165,7 +169,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed) { path, value -> values = values.writing(value, path) }
-            under()
+            under(!isSaving)
         }
         else if (problem == null) Loading(Modifier.padding(inside))
         else Message("Couldn’t load. $problem", null, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }

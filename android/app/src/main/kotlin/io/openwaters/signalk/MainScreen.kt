@@ -112,6 +112,7 @@ import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SecurityPage
 import io.openwaters.signalk.pages.SettingsFormPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
@@ -416,7 +417,11 @@ private fun Destination(
         }
         // What closes it can come again while it goes, and would close the page behind it.
         is Screen.Form -> SettingsFile.all[screen.name]?.let { file ->
-            if (screen.name == "data-logs") DataLogsPage(session, file, leave) else SettingsFormPage(session, file, onClose = leave)
+            when (file) {
+                SettingsFile.security -> SecurityPage(session, leave)
+                SettingsFile.all["data-logs"] -> DataLogsPage(session, file, leave)
+                else -> SettingsFormPage(session, file, onClose = leave)
+            }
         }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)

@@ -20,6 +20,8 @@ data class BoatUser(
     val id: String,
     /** What they may do, in the server's word. */
     val type: String,
+    /** They sign in through another site, without a password here. */
+    val isOIDC: Boolean = false,
 ) {
     val isAdmin get() = type == Permission.ADMIN.id
 
@@ -39,7 +41,7 @@ data class BoatUser(
     companion object {
         /** Everyone in the server's list by name, or null for something that isn't one. */
         fun all(json: JsonElement) = (json as? JsonArray)
-            ?.mapNotNull { BoatUser(it["userId"].string ?: return@mapNotNull null, it["type"].string.orEmpty()) }
+            ?.mapNotNull { BoatUser(it["userId"].string ?: return@mapNotNull null, it["type"].string.orEmpty(), it["isOIDC"].bool == true) }
             ?.sortedWith(compareBy(Collator.getInstance()) { it.id })
 
         /** What is wrong with a name for someone new, or nothing. The web UI has its page for adding one at "new". */

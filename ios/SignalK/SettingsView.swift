@@ -10,6 +10,8 @@ enum SettingsStep: Hashable {
     case unitPresets
     /// Who can sign in to the boat, and the displays and apps an admin let in.
     case users, accessDevices
+    /// Whether people have to sign in to the boat.
+    case security
     /// The boat's settings, on the boat.
     case web(WebApp)
     /// A page of the boat's settings that is a file, by its name.
@@ -21,16 +23,16 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .security, .connections, .web, .form: true
         case .boats, .appearance, .alerts: false
         }
     }
 
-    /// Whether Settings closes it for someone who is no admin. The boat's sets of units, users and devices close themselves.
+    /// Whether Settings closes it for someone who is no admin. The boat's sets of units, users, devices and security close themselves.
     fileprivate var isForAdmins: Bool {
         switch self {
         case .connections, .web: true
-        case .boat, .units, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
+        case .boat, .units, .unitPresets, .users, .accessDevices, .security, .form, .boats, .appearance, .alerts: false
         }
     }
 }
@@ -76,6 +78,7 @@ struct SettingsView: View {
                 case .connections(let step): ConnectionsPage(step: step)
                 case .users: UsersView()
                 case .accessDevices: AccessDevicesView()
+                case .security: SecurityView()
                 case .web(let app): WebAppView(app: app)
                 case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
                 }
@@ -194,7 +197,7 @@ private struct BoatView: View {
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/security": .security, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
 }
 
 struct AppearanceView: View {

@@ -24,7 +24,7 @@ private struct WhenSecure<Value: Sendable, Content: View>: View {
                 } description: {
                     Text("Anyone on the boat’s network can change anything. Enable security to have people sign in.")
                 } actions: {
-                    NavigationLink("Enable security", value: SettingsStep.web(.page("/settings/security", named: "Settings", hasWebUI: true)))
+                    NavigationLink("Enable security", value: SettingsStep.security)
                 }
             } else {
                 switch read {
@@ -34,7 +34,7 @@ private struct WhenSecure<Value: Sendable, Content: View>: View {
                         MessageLabel("Couldn’t load \(what)", systemImage: "exclamationmark.triangle")
                     } description: { Text(why) } actions: { Button("Try again") { Task { await load() } } }
                 case .loaded(let value) where isTurningOff(value):
-                    ContentUnavailableView { MessageLabel("Security will be disabled when Signal K restarts", systemImage: "lock.open") }
+                    TurningOff()
                 case .loaded(let value): content(value)
                 }
             }
@@ -44,6 +44,10 @@ private struct WhenSecure<Value: Sendable, Content: View>: View {
         // The boat's settings are an admin's.
         .onChange(of: session.access?.isAdmin == true, initial: true) { _, isAdmin in if !isAdmin { dismiss() } }
     }
+}
+
+struct TurningOff: View {
+    var body: some View { ContentUnavailableView { MessageLabel("Security will be disabled when Signal K restarts", systemImage: "lock.open") } }
 }
 
 /// A row that opens what it names.

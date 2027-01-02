@@ -22,7 +22,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
 | `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat, Data timeouts and Data logs itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat, Data timeouts, Data logs and Security itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
 | `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
@@ -31,7 +31,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/users/:id` | One user | Done. The form is a sheet with Cancel and Save, which closes once it is saved, and Remove user is a button at the end of the sheet |
 | `settings/devices` | Devices | Done |
 | `settings/devices/:id` | One device | Done. The form is a sheet with Cancel and Save, which closes once it is saved, and Remove device is a button at the end of the sheet |
-| `settings/security` | Security | Behind |
+| `settings/security` | Security | Done. The settings are drawn from the same file as the web's page. Disabling security asks in the system's alert, which closes once it is answered, so a wrong password brings the question back with what went wrong. Leaving the form that enables security doesn't ask first. A first admin can't be named "new" in any case, such as "New", where the web refuses only lowercase. The title stays "Security" after "Start over with a new admin" |
 | `settings/network` | Network | Behind |
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |

@@ -158,6 +158,9 @@ class SettingsFile(val json: JsonElement) {
     companion object {
         /** The pages of settings that are files, by name, such as "boat". */
         val all: Map<String, SettingsFile> = settingsFiles.mapValues { SettingsFile(Json.parseToJsonElement(it.value)) }
+
+        /** Its changes have to wait while Signal K has yet to restart without security. */
+        val security get() = all.getValue("security")
     }
 }
 

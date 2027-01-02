@@ -11,15 +11,18 @@ public struct BoatUser: Sendable, Hashable, Identifiable {
     public let id: String
     /// What they may do, in the server's word.
     public let type: String
+    /// Whether they sign in through another site, and so have no password here.
+    public let isOIDC: Bool
 
-    public init(id: String, type: String) {
+    public init(id: String, type: String, isOIDC: Bool = false) {
         self.id = id
         self.type = type
+        self.isOIDC = isOIDC
     }
 
     public init?(_ json: JSON) {
         guard let id = json["userId"]?.string else { return nil }
-        self.init(id: id, type: json["type"]?.string ?? "")
+        self.init(id: id, type: json["type"]?.string ?? "", isOIDC: json["isOIDC"]?.bool == true)
     }
 
     /// Everyone in the server's list by name, or nothing for something that isn't one.

@@ -8,12 +8,17 @@ struct SettingsFormPage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     /// The pages the app draws itself. The rest of the boat's settings open in the web UI.
-    static let names = ["boat", "timeouts", "data-logs"]
+    static let names = ["boat", "security", "timeouts", "data-logs"]
 
     /// The name of the file for a page of the web UI, where the app draws it.
     static func name(at address: String) -> String? { names.first { SettingsFile.all[$0]?.address == address } }
 
     let file: SettingsFile
+    /// What goes under the form, such as what the page does besides saving.
+    var under: AnyView?
+    /// Whether something else on the page is at work, and nothing can be saved meanwhile.
+    var isHeld = false
+    var onProblem: () -> Void = {}
 
     /// What the server answered, with the form and the values it gives.
     @State private var loaded: (answer: JSON, form: SchemaForm, values: JSON)?
@@ -44,6 +49,7 @@ struct SettingsFormPage: View {
             List {
                 if let loaded {
                     SchemaFormRows(form: loaded.form, values: $values, errors: errors, fixed: file.fixed)
+                    under
                     if let dataLogs { DataLogFiles(list: dataLogs) }
                 } else if let loadProblem {
                     Section {
@@ -54,7 +60,7 @@ struct SettingsFormPage: View {
             }
             .overlay { if loaded == nil, loadProblem == nil { ProgressView() } }
             .modifier(DataLogSaving(list: dataLogs, saves: saves))
-            .disabled(isSaving)
+            .disabled(isSaving || isHeld)
             .onChange(of: checks) {
                 // The first thing that is wrong may be off the screen.
                 if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.id, anchor: .center) } }
@@ -65,7 +71,7 @@ struct SettingsFormPage: View {
         .navigationBarBackButtonHidden(isChanged)
         .toolbar {
             if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!isChanged || isSaving) }
+            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!isChanged || isSaving || isHeld) }
         }
         .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
         .confirm(
@@ -121,6 +127,7 @@ struct SettingsFormPage: View {
                 saves += 1
             } catch {
                 saveProblem = (error as? ServerError)?.message ?? "Can’t reach the server."
+                onProblem()
             }
             isSaving = false
         }

@@ -761,6 +761,8 @@ public final class Session: Identifiable {
 
     public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
         let link = try reachable()
+        try await SecurityRequests(link).checkStillOn()
+        guard self.link === link else { throw CancellationError() }
         // How many wait under its name. Without the server's list, those last heard of.
         var named = requests.value?.count { $0.identifier == request.identifier } ?? 1
         if approves {
@@ -829,6 +831,8 @@ public final class Session: Identifiable {
     /// Sends a page of settings, and remembers the restart that it waits for.
     public func save(_ body: JSON, of file: SettingsFile, restart: String?) async throws {
         let link = try reachable()
+        if file.isSecurity { try await SecurityRequests(link).checkStillOn() }
+        guard self.link === link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         _ = try await link.json(file.saveTo, method: file.saveMethod, body: body)
         if let restart { keepHouse(link) { $0.needsRestart(for: restart) } }
     }
@@ -1053,7 +1057,7 @@ public final class Session: Identifiable {
     private static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     /// Every change is also a look at which plugins fail.
-    private func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
+    func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
         guard self.link === link else { return }
         var next = housekeeping
         change(&next)
@@ -1245,17 +1249,33 @@ public final class Session: Identifiable {
 
     // MARK: - Signing in
 
-    /// The boat, checked again just before it is told anything.
-    private func confirmed(at address: String) async throws -> Connection {
+    /// The boat, checked again just before it is told anything. When it isn't there, the connection to that address ends, since
+    /// any page would go on sending the sign-in's token to whatever answers.
+    func confirmed(at address: String) async throws -> Connection {
+        let checked = link
         do {
             let found = try await reach([address], vessel: server.vessel, certificates: server.certificates)
             return Connection(address: found.address, certificate: server.certificates[found.address])
-        } catch .otherBoat {
-            throw ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
-        } catch .changedCertificate {
-            throw ServerError(status: nil, message: "The certificate changed, so your sign-in wasn’t sent.")
         } catch {
-            throw ServerError(status: nil, message: "Can’t reach the server.")
+            leave(checked, at: address)
+            throw Self.refusal(for: error)
+        }
+    }
+
+    private func leave(_ checked: Connection?, at address: String) {
+        // Without a sign-in there is no token to send, and whoever is signing in has to see why it failed.
+        guard !Task.isCancelled, let checked, link === checked, checked.address == address, state != .needsSignIn else { return }
+        restart()
+    }
+
+    private static func refusal(for error: ReachError) -> ServerError {
+        switch error {
+        case .otherBoat:
+            ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
+        case .changedCertificate:
+            ServerError(status: nil, message: "The certificate changed, so your sign-in wasn’t sent.")
+        default:
+            ServerError(status: nil, message: "Can’t reach the server.")
         }
     }
 

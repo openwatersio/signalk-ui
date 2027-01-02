@@ -29,7 +29,7 @@ import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
 /** The server's refusal, in its own words when it gave any that are for a person. */
-class ServerError(val status: Int, message: String) : IOException(message)
+open class ServerError(val status: Int, message: String) : IOException(message)
 
 /**
  * The server's words for turning a request away are for programs, and one of them is part of a web page. Most come with

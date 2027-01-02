@@ -84,7 +84,7 @@ struct SchemaFormRows: View {
 
 /// One row for something typed: its name at the leading end and what is typed at the trailing end, as the system's own
 /// settings have it. The system puts the field under the name when the text is large.
-private struct EntryRow<Entry: View, Under: View>: View {
+struct EntryRow<Entry: View, Under: View>: View {
     let title: String
     @ViewBuilder let entry: Entry
     @ViewBuilder let under: Under

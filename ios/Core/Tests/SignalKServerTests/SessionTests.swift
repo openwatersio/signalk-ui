@@ -242,6 +242,72 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The network can lead to another boat at the same address before the connection is noticed to be gone.
+    @Test func sendsNoPasswordOnceAnotherBoatHasTheAddress() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/enableSecurity", with: "OK")
+        way.answer("/skServer/disableSecurity", with: "OK")
+        let session = try await signedInAdmin(at: way.address)
+        func sent() -> [String] { way.asked.filter { $0.hasPrefix("POST ") } }
+        let before = sent()
+        try way.lead(to: Live.addresses[1])
+        let other = ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
+        way.answer("/skServer/security/users", with: #"[{"userId":"admin","type":"admin"}]"#)
+        await #expect(throws: other) { try await session.disableSecurity(password: "x") }
+        #expect(!way.asked.contains("GET /skServer/security/users"), "The admin's token would go with it")
+        await #expect(throws: ServerError.self) { try await session.enableSecurity(with: .earlier(name: "admin", password: "x")) }
+        await #expect(throws: other) { try await session.signIn(name: "admin", password: "x") }
+        #expect(sent() == before)
+        #expect(session.housekeeping.waitingForRestart == nil)
+
+        try way.lead(to: Live.addresses[0])
+        await until("connects again") { session.state == .open }
+        try await session.disableSecurity(password: "x")
+        #expect(sent() == before + ["POST /skServer/disableSecurity"])
+        #expect(session.housekeeping.waitingForRestart == "Security")
+        session.stop()
+    }
+
+    /// The page asks how security stands after an error, and every other page asks for its own things.
+    @Test func sendsNoTokenOnceAnotherBoatWasFound() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/enableSecurity", with: "OK")
+        let session = try await signedInAdmin(at: way.address)
+        // What is read as it connects is on its way already.
+        var before: Int
+        repeat {
+            before = way.signed.count
+            try await Task.sleep(for: .milliseconds(500))
+        } while way.signed.count != before
+        try way.lead(to: Live.addresses[1])
+        await #expect(throws: ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")) {
+            try await session.enableSecurity(with: .earlier(name: "admin", password: "x"))
+        }
+        await #expect(throws: ServerError.self) { try await session.security() }
+        await until("notices") { session.state == .otherBoat }
+        await #expect(throws: ServerError.self) { try await session.security() }
+        #expect(way.signed.dropFirst(before) == [])
+        #expect(!way.asked.contains("POST /skServer/enableSecurity"))
+        session.stop()
+    }
+
+    @Test func waitsForARestartOnceSecurityWasEnabledWithoutAReply() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/loginStatus", with: #"{"status":"notLoggedIn","authenticationRequired":false}"#)
+        way.answer("/skServer/security/hasBackup", with: #"{"hasBackup":false}"#)
+        way.answer("/skServer/enableSecurity", with: "Security already enabled", status: 403)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("connects") { session.access?.isOpen == true && session.link != nil }
+        await #expect(throws: ServerError.self) { try await session.enableSecurity(with: .new(name: "anna", password: "x", anyoneCanRead: true)) }
+        #expect(try await session.security() == .off(hasBackup: false))
+        #expect(session.housekeeping.waitingForRestart == nil)
+        way.answer("/skServer/loginStatus", with: #"{"status":"notLoggedIn","authenticationRequired":false,"securityWasEnabled":true}"#)
+        #expect(try await session.security() == .turningOn)
+        #expect(session.housekeeping.waitingForRestart == "Security")
+        session.stop()
+    }
+
     @Test func hearsAnAlarmBeginAndEnd() async throws {
         let session = try await session()
         session.start()
@@ -471,6 +537,10 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let restartFirst = ServerError(status: nil, message: "Signal K has to restart first.")
         await #expect(throws: restartFirst) { try await admin.add(user: "never", password: "x", permission: .admin) }
         await #expect(throws: restartFirst) { try await admin.remove(device: "never") }
+        let request = try #require(AccessRequest.all(.array([.object(["accessIdentifier": "never", "requestId": "never", "accessDescription": "Never"])]))?.first)
+        for approves in [true, false] {
+            await #expect(throws: restartFirst) { try await admin.answer(request, approves: approves, permission: .readonly, expiration: .never) }
+        }
         #expect(!way.asked.contains { $0.contains("/security/") && !$0.hasPrefix("GET ") })
 
         // An older server has nothing to say about it, and can't disable security.
@@ -1003,13 +1073,16 @@ private func admin(_ index: Int = 0) async throws -> Connection {
 /// opens.
 private final class Way: @unchecked Sendable {
     private let listener: NWListener
-    private let server: NWEndpoint
+    private var server: NWEndpoint
     private let queue = DispatchQueue(label: "way")
     private var lets = true
     private var pages: [String: (body: String, status: Int, delay: Double)] = [:]
     private var heard: [String] = []
+    private var heardSigned: [String] = []
     /// What was asked since something was first answered in the server's place, as "GET /path".
     var asked: [String] { queue.sync { heard } }
+    /// Those of them that carried a sign-in's token.
+    var signed: [String] { queue.sync { heardSigned } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
     var isOpen: Bool {
         get { queue.sync { lets } }
@@ -1017,8 +1090,7 @@ private final class Way: @unchecked Sendable {
     }
 
     init(to server: String) async throws {
-        let url = try #require(URL(string: server))
-        self.server = .hostPort(host: .init(try #require(url.host())), port: .init(rawValue: UInt16(try #require(url.port)))!)
+        self.server = try Self.endpoint(server)
         let listener = try NWListener(using: .tcp)
         self.listener = listener
         // One can come just after the test has ended.
@@ -1032,6 +1104,7 @@ private final class Way: @unchecked Sendable {
                 let words = head.split(separator: " ", maxSplits: 2)
                 guard words.count > 1 else { return near.cancel() }
                 heard.append("\(words[0]) \(words[1])")
+                if head.localizedCaseInsensitiveContains("\r\nAuthorization:") { heardSigned.append("\(words[0]) \(words[1])") }
                 guard let page = pages[String(words[1])] else {
                     // With one request on each connection, none gets past.
                     return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
@@ -1054,6 +1127,17 @@ private final class Way: @unchecked Sendable {
     }
 
     deinit { listener.cancel() }
+
+    private static func endpoint(_ server: String) throws -> NWEndpoint {
+        let url = try #require(URL(string: server))
+        return .hostPort(host: .init(try #require(url.host())), port: .init(rawValue: UInt16(try #require(url.port)))!)
+    }
+
+    /// Sends what connects from here on to another server. What is connected stays where it was.
+    func lead(to server: String) throws {
+        let other = try Self.endpoint(server)
+        queue.sync { self.server = other }
+    }
 
     /// Answers in the server's place, for a boat in a state that the test servers aren't in.
     func answer(_ path: String, with body: String, status: Int = 200, after delay: Double = 0) {
