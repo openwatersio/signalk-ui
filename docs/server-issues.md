@@ -385,6 +385,15 @@ These would help other clients the most:
 - **What would need to change:** a plugin that is installed and has a newer version would be in `updates` and `installed` after a failed update or removal, as well as in `installing`.
 - **Status:** not reported upstream.
 
+## Disabling a plugin's updates doesn't stop them
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1438 to 1445](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1438-L1445), the only place that reads `PLUGINS_WITH_UPDATE_DISABLED`. It marks the plugin's entry in `updates` with `updateDisabled`. Neither [`POST /skServer/appstore/install/:name/:version`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L171-L218) nor [`POST /skServer/appstore/install-with-deps`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L497-L565) checks it.
+- **What happens:** the server's [documentation](https://github.com/SignalK/signalk-server/blob/v2.39.0/docs/installation/command_line.md) says that the plugins named there will not be updated, but the server installs any version of them that a client asks for. Holding one back is left to each client. After an update or a removal failed, a client can't know to, because the plugin is no longer in `updates`.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** a plugin marked `updateDisabled` has no Update button and no versions to choose from. Without the mark, its versions can be installed.
+- **What would need to change:** both routes would refuse another version of a plugin named there that is installed, and the mark would be on the plugin's entry in every list.
+- **Status:** not reported upstream.
+
 ## A device can choose its own permission, whatever the approver picks
 
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
