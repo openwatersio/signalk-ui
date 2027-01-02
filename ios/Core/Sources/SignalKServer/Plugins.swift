@@ -76,27 +76,48 @@ extension Session {
     static let installAnswer: TimeInterval = 120
 
     /// Asks the server to install a version of a package, with the plugins it requires. It looks the package up, which
-    /// can take a while, starts npm and answers. How that goes is in what it lists as changing.
+    /// can take a while, starts npm and answers. How that goes is in what it lists as changing. An update is an install
+    /// of the newer version.
     ///
     /// Nothing is asked while the package is in ``installsAsked`` or Signal K is restarting, which would cut it off.
     public func install(_ package: String, version: String) async throws {
-        let link = try reachable()
-        guard serverRestart?.isUnderWay != true, !installsAsked.contains(package) else { return }
-        installsAsked.insert(package)
-        let forgotten = installsForgotten
-        do {
+        try await change(package, to: version) { link in
             let answer = try await link.json(
                 "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]),
                 within: Self.installAnswer)
             // Something else can answer in the server's place, such as a proxy with a page about an error.
             guard answer.object != nil else { throw Self.noAnswer }
+        }
+    }
+
+    /// Asks the server to uninstall a package, under the same conditions as ``install(_:version:)``.
+    ///
+    /// - Parameter deletingData: Whether its settings and data go too. Without it they stay for another install.
+    public func uninstall(_ package: String, deletingData: Bool) async throws {
+        try await change(package, to: nil) { link in
+            let answer = try await link.json(
+                "/skServer/appstore/remove/\(Self.path(of: package))", method: "POST", body: .object(["deleteData": .bool(deletingData)]),
+                within: Self.installAnswer)
+            // Signal K says what it removes. Something in between says something else.
+            guard answer.string?.hasPrefix("Removing") == true else { throw Self.noAnswer }
+        }
+    }
+
+    /// - Parameter version: The version asked for. Nothing for a removal.
+    private func change(_ package: String, to version: String?, ask: (Connection) async throws -> Void) async throws {
+        let link = try reachable()
+        guard serverRestart?.isUnderWay != true, !installsAsked.contains(package) else { return }
+        installsAsked.insert(package)
+        let forgotten = installsForgotten
+        do {
+            try await ask(link)
         } catch {
             guard forgotten == installsForgotten else { throw error }
             if let status = (error as? ServerError)?.status, status < 500 {
                 // The server refused, and that is the end of it.
                 installsAsked.remove(package)
             } else {
-                // Without the server's own answer, as when something in between gave up waiting, the install can be on
+                // Without the server's own answer, as when something in between gave up waiting, the change can be on
                 // its way all the same, which the store says.
                 installsAnswered[package] = (version, ObjectIdentifier(link))
                 await reloadStore(link)
@@ -106,6 +127,20 @@ extension Session {
         guard forgotten == installsForgotten else { return }
         installsAnswered[package] = (version, ObjectIdentifier(link))
         await reloadStore(link)
+    }
+
+    /// Has the server ask npm again what there is to install and update, and reads what it then says.
+    public func checkForUpdates() async throws {
+        let link = try reachable()
+        guard try await link.json("/skServer/appstore/refresh", method: "POST").object != nil else { throw Self.noAnswer }
+        await reloadStore(link)
+    }
+
+    /// How much a plugin has saved on the boat, which an uninstall can delete.
+    public func dataSize(of package: String) async throws -> (bytes: Double, hasData: Bool) {
+        let answer = try await reachable().json("/skServer/appstore/datasize/\(Self.path(of: package))")
+        guard let bytes = answer["totalBytes"]?.number else { throw Self.noAnswer }
+        return (bytes, answer["hasData"] == .bool(true))
     }
 
     /// What npm said while a package was last installed or removed, the code it ended with, and the version it was
@@ -236,3 +271,26 @@ extension Session {
     }
 }
 #endif
+
+extension PluginVersions {
+    /// npm's own address. Signal K doesn't pass a package's versions on, so they are asked of npm, as the web does.
+    public static let registry = "https://registry.npmjs.org"
+
+    /// The versions npm has of a package. None when npm doesn't know it.
+    public static func read(of package: String, from registry: String = registry) async throws -> PluginVersions {
+        guard let url = URL(string: "\(registry)/\(package.replacing("/", with: "%2f", maxReplacements: 1))") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        // The short form leaves out each version's readme and files.
+        request.setValue("application/vnd.npm.install-v1+json", forHTTPHeaderField: "Accept")
+        let settings = URLSessionConfiguration.ephemeral
+        // A boat with no way out can leave the request hanging for minutes.
+        settings.timeoutIntervalForResource = 15
+        let (data, response) = try await URLSession(configuration: settings).data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if status == 404 { return PluginVersions(.object([:])) }
+        guard let status, (200..<300).contains(status), let packument = try? JSON.parse(data), packument.object != nil else {
+            throw URLError(.badServerResponse)
+        }
+        return PluginVersions(packument)
+    }
+}

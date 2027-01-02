@@ -774,6 +774,75 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("reads the store on the new connection", within: 30) { session.installsAsked.isEmpty }
     }
 
+    /// The server is answered for, so that nothing is removed: the test servers keep what they have.
+    @Test func uninstallsChecksForUpdatesAndReadsVersions() async throws {
+        let package = "@signalk/set-system-time"
+        let (remove, store, refresh) = ("/skServer/appstore/remove/%40signalk/set-system-time", "/skServer/appstore/available/", "/skServer/appstore/refresh")
+        let way = try await Way(to: Live.addresses[1])
+        way.answer(remove, with: #""No such webapp or plugin available:\#(package)""#, status: 404)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        defer {
+            keeping.cancel()
+            session.stop()
+        }
+        await until("hears what the store has", within: 60) { !session.plugins.isStorePending }
+        let plugin = try #require(session.plugins.all.first { $0.id == package })
+        #expect(plugin.installed != nil && plugin.change == nil)
+        func asked(_ request: String) -> Int { way.asked.filter { $0 == request }.count }
+
+        // A refusal is the end of it.
+        await #expect(throws: ServerError.self) { try await session.uninstall(package, deletingData: false) }
+        #expect(session.installsAsked.isEmpty)
+        // A page in place of the server's answer is no answer, and the store, which lists the plugin, settles it.
+        way.answer(remove, with: #""<html>Sign in</html>""#)
+        await #expect(throws: ServerError.self) { try await session.uninstall(package, deletingData: false) }
+        #expect(session.installsAsked.isEmpty && asked("POST \(remove)") == 2)
+        #expect(way.body(of: remove)?.contains(#""deleteData":false"#) == true)
+
+        // Accepted, it is read from the store at once, and nothing else is asked for the plugin meanwhile.
+        way.answer(remove, with: #""Removing \#(package)...""#, after: 1)
+        way.answer("/skServer/restart", with: "{}")
+        let asking = Task { try await session.uninstall(package, deletingData: true) }
+        await until("asks for it") { session.installsAsked == [package] }
+        try await session.install(package, version: "9.9.9")
+        await session.restartServer()
+        #expect(asked("PUT /skServer/restart") == 0 && asked("POST /skServer/appstore/install-with-deps") == 0)
+        way.answer(store, with: #"{"available": [], "installed": [{"name": "\#(package)", "version": "1.0.0"}], "updates": [], "installing": [{"name": "\#(package)", "isRemove": true, "isRemoving": true}]}"#)
+        try await asking.value
+        #expect(way.body(of: remove)?.contains(#""deleteData":true"#) == true)
+        #expect(session.plugins.all.first { $0.id == package }?.change == Plugin.Change(step: .working, kind: .uninstall))
+        #expect(session.installsAsked.isEmpty && session.isInstalling)
+
+        // How much it saved, which the question about its data says.
+        way.answer("/skServer/appstore/datasize/%40signalk/set-system-time", with: #"{"totalBytes": 12345, "fileCount": 2, "hasData": true}"#)
+        let size = try await session.dataSize(of: package)
+        #expect(size.bytes == 12345 && size.hasData)
+
+        // Checking for updates has the server ask npm again, and reads the store after it.
+        way.answer(refresh, with: #"{"ok": true}"#)
+        let reads = asked("GET \(store)")
+        try await session.checkForUpdates()
+        #expect(asked("POST \(refresh)") == 1 && asked("GET \(store)") == reads + 1)
+        way.answer(refresh, with: #""<html>Sign in</html>""#)
+        await #expect(throws: ServerError.self) { try await session.checkForUpdates() }
+
+        // npm itself lists a package's versions. The stand-in answers for it.
+        way.answer("/@signalk%2fset-system-time", with: #"{"versions": {"1.0.0": {}, "1.1.0": {}, "2.0.0-beta.1": {}}, "dist-tags": {"latest": "1.1.0", "beta": "2.0.0-beta.1"}}"#)
+        let versions = try await PluginVersions.read(of: package, from: way.address)
+        #expect(versions.all == ["2.0.0-beta.1", "1.1.0", "1.0.0"] && versions.newest == "1.1.0")
+        #expect(way.asked.last == "GET /@signalk%2fset-system-time")
+        // One npm doesn't know has none, and anything else is no answer.
+        way.answer("/nothing-like-this", with: "{}", status: 404)
+        #expect(try await PluginVersions.read(of: "nothing-like-this", from: way.address).all.isEmpty)
+        way.answer("/nothing-like-this", with: "{}", status: 503)
+        await #expect(throws: (any Error).self) { try await PluginVersions.read(of: "nothing-like-this", from: way.address) }
+    }
+
     /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.
     @Test func readsTheLogAndChangesWhatAPluginRecords() async throws {
         let (plugin, list) = ("set-system-time", "/skServer/plugins")
@@ -1186,8 +1255,11 @@ private final class Way: @unchecked Sendable {
     private var lets = true
     private var pages: [String: (body: String, status: Int, delay: Double)] = [:]
     private var heard: [String] = []
+    private var sent: [String: String] = [:]
     /// What was asked since something was first answered in the server's place, as "GET /path".
     var asked: [String] { queue.sync { heard } }
+    /// What the last request to an address that was answered for sent with it.
+    func body(of path: String) -> String? { queue.sync { sent[path] } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
     var isOpen: Bool {
         get { queue.sync { lets } }
@@ -1239,9 +1311,27 @@ private final class Way: @unchecked Sendable {
                 return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
             }
             let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
-            queue.asyncAfter(deadline: .now() + page.delay) {
-                near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            whole(near, data) { [weak self] body in
+                guard let self else { return }
+                sent[String(words[1])] = body
+                queue.asyncAfter(deadline: .now() + page.delay) {
+                    near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+                }
             }
+        }
+    }
+
+    /// Reads what a request sends with it, which can come after its first piece.
+    private func whole(_ near: NWConnection, _ data: Data, then: @escaping (String) -> Void) {
+        let text = String(decoding: data, as: UTF8.self)
+        let parts = text.components(separatedBy: "\r\n\r\n")
+        let body = parts.dropFirst().joined(separator: "\r\n\r\n")
+        let length = text.split(separator: "\r\n").first { $0.lowercased().hasPrefix("content-length:") }
+            .flatMap { Int($0.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) }
+        guard parts.count < 2 || body.utf8.count < length ?? 0 else { return then(body) }
+        near.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] more, _, _, _ in
+            guard let self, let more else { return then(body) }
+            whole(near, data + more, then: then)
         }
     }
 

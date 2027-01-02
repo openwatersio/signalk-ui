@@ -147,11 +147,7 @@ struct PluginOffer: View {
     let required: [String]?
     /// The details are being asked for, so what comes along isn't known yet.
     let isAsking: Bool
-    /// What the details said when Install asked for them again.
-    @State private var learned: [String]?
-    @State private var isLearning = false
-    @State private var isConfirming = false
-    @State private var problem: String?
+    @State private var request: InstallRequest?
 
     var body: some View {
         Section {
@@ -171,52 +167,43 @@ struct PluginOffer: View {
         }
         // Signal K's own update is listed among the plugins when it fails, and is installed from Settings.
         if plugin.change?.step != .done, plugin.id != Plugin.serverPackage {
-            let comesAlong = plugin.comesAlong(among: session.plugins.all, required: required ?? learned ?? [])
-            // Asked, and not yet in what the server lists as changing.
-            let isStarting = session.installsAsked.contains(plugin.id)
+            MainInstallButton(plugin: plugin, version: plugin.version, isAsking: isAsking, request: $request).installs($request, required: required)
+        }
+    }
+}
+
+/// The one thing someone most likely came to a plugin's page to do: install it, or update it.
+struct MainInstallButton: View {
+    @Environment(Session.self) private var session
+    let plugin: Plugin
+    /// The version it installs. Nothing when there is none to install.
+    let version: String?
+    /// The store's details are being asked for, so what comes along isn't known yet.
+    var isAsking = false
+    @Binding var request: InstallRequest?
+
+    var body: some View {
+        // Asked, and not yet in what the server lists as changing.
+        let isStarting = session.installsAsked.contains(plugin.id) || request != nil
+        let words = plugin.changeInProgress
+        if words != nil || version?.isEmpty == false {
             Section {
                 Group {
                     // While it's happening, the button stays where it was pressed and says so.
-                    if let words = plugin.changeInProgress {
+                    if let words {
                         Button {} label: { WideLabel(words, isBusy: true) }.disabled(true)
-                    } else if !plugin.version.isEmpty {
-                        Button { begin() } label: { WideLabel("Install", isBusy: isStarting || isLearning) }
-                            // A restart would cut it off.
-                            .disabled(isStarting || isAsking || isLearning || session.serverRestart?.isUnderWay == true)
+                    } else if let version {
+                        Button { request = InstallRequest(plugin: plugin, version: version) } label: {
+                            WideLabel(plugin.installed == nil ? "Install" : "Update", isBusy: isStarting)
+                        }
+                        // A restart would cut it off.
+                        .disabled(isStarting || isAsking || session.serverRestart?.isUnderWay == true)
                     }
                 }
                 .mainButton()
                 .controlSize(.large)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
-            }
-            .confirm("Install \(plugin.name)?", isPresented: $isConfirming, message: Plugin.alongWith(comesAlong), action: "Install", role: nil) { install() }
-            .notice("Couldn’t install \(plugin.name)", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")
-        }
-    }
-
-    /// Asks before installing when something comes along. The server installs what the store's details say the plugin
-    /// requires, so without them nobody can be asked, and nothing is sent.
-    private func begin() {
-        Task {
-            var needed = required
-            if needed == nil {
-                isLearning = true
-                defer { isLearning = false }
-                do { needed = try await session.pluginDetail(plugin.id).requires ?? plugin.requires } catch {
-                    problem = (error as? ServerError)?.message ?? "Can’t reach the server."
-                    return
-                }
-                learned = needed
-            }
-            if plugin.comesAlong(among: session.plugins.all, required: needed ?? []).isEmpty { install() } else { isConfirming = true }
-        }
-    }
-
-    private func install() {
-        Task {
-            do { try await session.install(plugin.id, version: plugin.version) } catch {
-                problem = (error as? ServerError)?.message ?? "Can’t reach the server."
             }
         }
     }

@@ -182,7 +182,7 @@ public final class Session: Identifiable {
     public internal(set) var installsAsked: Set<String> = []
     /// Those of them that the server has answered, or whose answer was lost, with the version asked for and the
     /// connection it was asked on. The next reading of the store settles the ones it lists, and npm's log the others.
-    @ObservationIgnored var installsAnswered: [String: (version: String, link: ObjectIdentifier)] = [:]
+    @ObservationIgnored var installsAnswered: [String: (version: String?, link: ObjectIdentifier)] = [:]
     /// Counts the times both were forgotten, as at a sign-out, so that an answer from before changes nothing after.
     @ObservationIgnored var installsForgotten = 0
     @ObservationIgnored private var waitingForReturn: Task<Void, Never>?
