@@ -33,6 +33,9 @@ public struct SchemaForm: Sendable, Equatable {
         public let isRequired: Bool
         let schema: JSON
 
+        /// What could be entered, for a text that can also be anything else.
+        public var suggestions: [String] { schema["examples"]?.array?.compactMap(\.string) ?? [] }
+
         /// Whether a number below zero is allowed, which takes a keyboard with a minus.
         public var canBeNegative: Bool {
             (schema["minimum"]?.number ?? schema["exclusiveMinimum"]?.number ?? -1) < 0
@@ -169,7 +172,7 @@ public struct SchemaForm: Sendable, Equatable {
             if let most = schema["maxLength"]?.number, Double(text.unicodeScalars.count) > most {
                 return "Must NOT have more than \(written(most)) characters"
             }
-            if let pattern = schema["pattern"]?.string, text.range(of: pattern, options: .regularExpression) == nil {
+            if let pattern = schema["pattern"]?.string, !JavaScriptPattern.matches(pattern, text) {
                 return patternWords[field.id] ?? "Must match pattern \"\(pattern)\""
             }
             return nil

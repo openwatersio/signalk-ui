@@ -60,6 +60,7 @@ sealed class Screen(val address: String) {
     data object Connections : Screen("connections")
     /** One of them, by its ID. */
     data class Connection(val id: String) : Screen("connection $id")
+    data class ConnectionSettings(val id: String) : Screen("connection-settings $id")
     /** A device on a connection, by the source its data has. */
     data class Device(val source: String) : Screen("device $source")
     /** What a device sends. */
@@ -102,7 +103,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings
+    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings || this is ConnectionSettings
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -125,6 +126,7 @@ sealed class Screen(val address: String) {
             "plugin-all" -> AllPlugins
             "plugin-updates" -> PluginUpdates
             "connection" -> Connection(address.substringAfter(' '))
+            "connection-settings" -> ConnectionSettings(address.substringAfter(' '))
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
@@ -193,6 +195,11 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         // Back from another place leads to the first dashboard, whichever was open before.
         if (dashboard != null) startOver(Place.HOME)
         place = Place.HOME
+    }
+
+    /** Goes on with a page under another address, such as a connection's whose name changed, which is its ID. */
+    fun move(from: Screen, to: Screen) {
+        for (stack in stacks.values) for (index in stack.indices) if (stack[index] == from) stack[index] = to
     }
 
     /** Forgets a dashboard that is gone, or is the first now, so Back doesn't lead from the first to the first. */

@@ -24,7 +24,6 @@ struct SettingsFormPage: View {
     @State private var isSaving = false
     /// How many times Save found something wrong.
     @State private var checks = 0
-    @State private var isLeaving = false
     /// What saving would lose, while it is asked about.
     @State private var question: SettingsFile.Question?
 
@@ -55,17 +54,11 @@ struct SettingsFormPage: View {
         }
         .navigationTitle(file.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(isChanged)
-        .toolbar {
-            if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!isChanged || isSaving) }
-        }
-        .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
+        .savedByHand(isChanged: isChanged, isSaving: isSaving, problem: $saveProblem, save: save)
         .confirm(
             question?.title ?? "", isPresented: Binding { question != nil } set: { if !$0 { question = nil } },
             action: question?.action ?? ""
         ) { send() }
-        .notice("Couldn’t save", isPresented: Binding { saveProblem != nil } set: { if !$0 { saveProblem = nil } }, message: saveProblem ?? "")
         // Coming back from another tab shows the page again, with what someone had entered.
         .task { if loaded == nil { await load() } }
         // Someone signed out, or may no longer change the boat's settings.
@@ -116,5 +109,33 @@ struct SettingsFormPage: View {
             }
             isSaving = false
         }
+    }
+}
+
+extension View {
+    /// Save in the bar of a page with a form, and Cancel in place of Back while there are changes, which asks first.
+    func savedByHand(isChanged: Bool, isSaving: Bool, problem: Binding<String?>, save: @escaping () -> Void) -> some View {
+        modifier(SavedByHand(isChanged: isChanged, isSaving: isSaving, problem: problem, save: save))
+    }
+}
+
+private struct SavedByHand: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    let isChanged: Bool
+    let isSaving: Bool
+    /// Why it couldn’t be saved.
+    @Binding var problem: String?
+    let save: () -> Void
+    @State private var isLeaving = false
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden(isChanged)
+            .toolbar {
+                if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!isChanged || isSaving) }
+            }
+            .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
+            .notice("Couldn’t save", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")
     }
 }

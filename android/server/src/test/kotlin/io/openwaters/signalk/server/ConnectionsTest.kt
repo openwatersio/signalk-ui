@@ -1,6 +1,9 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.BoatConnection
+import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.healthOf
+import io.openwaters.signalk.core.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,6 +13,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import mockwebserver3.MockResponse
+import okhttp3.Headers.Companion.headersOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +53,7 @@ class ConnectionsTest {
     }
 
     private fun answer(path: String, body: String, status: Int = 200) { boat.instead[path] = { boat.json(body, status) } }
+    private fun json(text: String) = Json.parseToJsonElement(text) as JsonObject
     private fun Session.shown() = connections.value.list?.map { it.id to it.isEnabled }
 
     @Test fun enablesAConnectionAsItIsByNow() = runBlocking<Unit> {
@@ -61,6 +68,50 @@ class ConnectionsTest {
         assertEquals("PUT $LIST", sent)
         val expected = """{"id":"gps","type":"NMEA0183","enabled":false,"options":{"type":"udp","port":"10111"},"originalId":"gps"}"""
         assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(body))
+    }
+
+    @Test fun savesSettingsMadeOfWhatTheConnectionIsByNowUnderItsNewName() = runBlocking<Unit> {
+        answer(LIST, "[$gps]")
+        val session = signedIn()
+        session.loadConnections()
+        answer(LIST, "[${gps.replace("10110", "10111")}]")
+        val seen = mutableListOf<BoatConnection>()
+        val saved = session.saveConnection("gps") { now ->
+            seen += now
+            // The list can't be read again afterwards, so what was saved shows.
+            answer(LIST, """{"message":"Disk full"}""", 500)
+            json("""{"id":"mast","type":"NMEA0183","enabled":true,"logging":true,"options":{"type":"udp","port":2000},"originalId":"gps"}""")
+        }
+        assertEquals("mast", saved)
+        assertEquals("10111", seen.single().fields["options"]["port"].string)
+        val (sent, body) = boat.answers.single().split("/gps ")
+        assertEquals("PUT $LIST", sent)
+        assertEquals(json("""{"id":"mast","type":"NMEA0183","enabled":true,"logging":true,"options":{"type":"udp","port":2000},"originalId":"gps"}"""), json(body))
+        assertEquals(json("""{"id":"mast","type":"NMEA0183","enabled":true,"logging":true,"options":{"type":"udp","port":2000}}"""), session.connections.value.list!!.single().fields)
+    }
+
+    @Test fun readsTheServersPlainText() = runBlocking<Unit> {
+        answer(LIST, "[$gps]")
+        val session = signedIn()
+        boat.instead["$LIST/gps"] = { MockResponse(200, headersOf("Content-Type", "text/plain"), "Connection updated") }
+        assertEquals("gps", session.saveConnection("gps") { it.saved })
+        boat.instead["$LIST/gps"] = { MockResponse(401, headersOf("Content-Type", "text/html"), "Connection with ID 'mast' already exists") }
+        assertEquals("Connection with ID 'mast' already exists", runCatching { session.saveConnection("gps") { it.saved } }.exceptionOrNull()?.message)
+    }
+
+    @Test fun listsThePortsThatKeepTheirNamesFirst() = runBlocking<Unit> {
+        answer("/skServer/serialports", """{"byId":["/dev/serial/by-id/gps"],"byPath":["/dev/serial/by-path/1"],"byOpenPlotter":["/dev/ttyOP_gps"],
+            "serialports":[{"path":"/dev/ttyUSB0"},{"path":"/dev/ttyOP_gps"}]}""")
+        answer("/skServer/hasAnalyzer", "true")
+        val session = signedIn()
+        assertEquals(listOf("/dev/ttyOP_gps", "/dev/serial/by-id/gps", "/dev/serial/by-path/1", "/dev/ttyUSB0"), session.serialPorts())
+        assertTrue(session.hasCanboat())
+        answer("/skServer/serialports", "{}")
+        answer("/skServer/hasAnalyzer", "false")
+        assertEquals(emptyList<String>(), session.serialPorts())
+        assertFalse(session.hasCanboat())
+        answer("/skServer/serialports", "{}", 500)
+        assertTrue(runCatching { session.serialPorts() }.exceptionOrNull() is IOException)
     }
 
     @Test fun aChangeShowsWhenTheListCannotBeReadAgain() = runBlocking<Unit> {
@@ -81,6 +132,7 @@ class ConnectionsTest {
         session.loadConnections()
         for (id in listOf("gps", "by hand")) {
             assertEquals("The connection has changed.", runCatching { session.setEnabled(id, false) }.exceptionOrNull()?.message)
+            assertEquals("The connection has changed.", runCatching { session.saveConnection(id) { it.saved } }.exceptionOrNull()?.message)
         }
         assertEquals(emptyList<String>(), boat.answers)
     }

@@ -2,6 +2,8 @@ package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.Sources
+import io.openwaters.signalk.core.array
+import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.number
@@ -74,14 +76,53 @@ private suspend fun Session.readConnections(http: Http) {
 
 private suspend fun connectionsOn(http: Http) = (http.ask(CONNECTIONS) as? JsonArray ?: throw somethingElse()).mapNotNull(BoatConnection::from)
 
-/** Enables or disables a connection, and leaves the rest of it as it is by now. */
-suspend fun Session.setEnabled(id: String, isEnabled: Boolean) = changeConnections { http, before ->
-    // A save replaces the whole connection, and someone else can have changed it since the list was read.
+/** A connection as it is by now. A save replaces the whole of it, and someone else can have changed it since the list was read. */
+private suspend fun Session.connectionNow(id: String, http: Http, before: Int): BoatConnection {
     val now = connectionsOn(http).find { it.id == id }?.takeIf { it.isEditable } ?: throw ServerError(200, "The connection has changed.")
     checkStill(before, http)
+    return now
+}
+
+/** Enables or disables a connection, and leaves the rest of it as it is by now. */
+suspend fun Session.setEnabled(id: String, isEnabled: Boolean) = changeConnections { http, before ->
+    val now = connectionNow(id, http, before)
     val next = now.enabled(isEnabled)
     http.ask("$CONNECTIONS/${part(id)}", next.saved, method = "PUT");
     { list -> list.map { if (it.id == id) next else it } }
+}
+
+/**
+ * Saves a connection's settings, which can give it another name.
+ *
+ * @param settings makes what to send of the connection as it is by now.
+ * @return its ID from then on.
+ */
+suspend fun Session.saveConnection(id: String, settings: (now: BoatConnection) -> JsonObject): String {
+    var saved = id
+    changeConnections { http, before ->
+        val now = connectionNow(id, http, before)
+        val body = settings(now)
+        http.ask("$CONNECTIONS/${part(id)}", body, method = "PUT")
+        saved = body["id"].string ?: id
+        val next = BoatConnection(saved, JsonObject(now.fields + body - "originalId"));
+        { list -> list.map { if (it.id == id) next else it } }
+    }
+    return saved
+}
+
+/** The serial ports of the computer Signal K runs on. The names that stay the same after a restart come first. */
+suspend fun Session.serialPorts(): List<String> = askAboutConnections("/skServer/serialports").let { found ->
+    val named = listOf("byOpenPlotter", "byId", "byPath").flatMap { found[it].array }.mapNotNull { it.string }
+    (named + found["serialports"].array.mapNotNull { it["path"].string }).distinct()
+}
+
+/** Whether canboat's programs are on the computer Signal K runs on. */
+suspend fun Session.hasCanboat(): Boolean = askAboutConnections("/skServer/hasAnalyzer").bool == true
+
+private suspend fun Session.askAboutConnections(path: String): JsonElement = withContext(line) {
+    val http = reachable()
+    val before = era
+    http.ask(path).also { checkStill(before, http) }
 }
 
 suspend fun Session.removeConnection(id: String) = changeConnections { http, _ ->

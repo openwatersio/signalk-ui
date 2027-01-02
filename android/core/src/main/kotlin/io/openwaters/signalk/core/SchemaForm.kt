@@ -182,7 +182,7 @@ private fun wordsIn(file: SettingsFile, kind: String) =
 
 /** A plugin can have a pattern that Java can't read, which nothing meets. */
 private fun matches(pattern: String, text: String) = try {
-    Regex(pattern).containsMatchIn(text)
+    javaScriptRegex(pattern).containsMatchIn(text)
 } catch (_: PatternSyntaxException) {
     false
 }

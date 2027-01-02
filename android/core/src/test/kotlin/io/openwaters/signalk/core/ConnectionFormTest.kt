@@ -1,0 +1,143 @@
+package io.openwaters.signalk.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import java.io.File
+
+private fun contract(name: String) = Json.parseToJsonElement(File(System.getProperty("contract"), "connections/$name.json").readText())
+private fun form(c: JsonElement) = ConnectionForm(c["connection"]?.let(BoatConnection::from), c["ports"].array.map { it.string!! }, c["hasCanboat"].bool == true)
+private fun connections(list: JsonElement?) = list.array.map { BoatConnection.from(it)!! }
+
+/** Runs the web's cases for a connection's form, as its src/settings/connections.test.ts reads them. Null there is a setting that is empty. */
+@RunWith(Parameterized::class)
+class ConnectionCasesTest(@Suppress("unused") private val name: String, private val check: (JsonElement) -> Unit, private val case: JsonElement) {
+    @Test fun matchesTheWeb() = check(case)
+
+    companion object {
+        private fun schemaFor(c: JsonElement) = form(c).schema(JsonObject(c.fields.filterKeys { it == "type" || it == "kind" }))
+
+        private val checks: Map<String, (JsonElement) -> Unit> = mapOf(
+            "choices" to { c -> assertEquals(c["expected"], schemaFor(c)["properties"][c["setting"].string!!]["oneOf"]) },
+            "fields" to { c ->
+                val schema = schemaFor(c)
+                val shown = schema["properties"].fields
+                val expected = c["expected"]
+                assertEquals(expected["shows"].array.map { it.string }, shown.keys.toList())
+                assertEquals(expected["required"], schema["required"])
+                val defaults = (shown - setOf("type", "kind")).mapNotNull { (name, field) -> field["default"]?.let { name to it } }.toMap()
+                assertEquals(expected["defaults"], JsonObject(defaults))
+                val suggestions = form(c).suggestions.mapKeys { it.key.removePrefix(".") }.filter { (name, all) -> name in shown && all.isNotEmpty() }
+                assertEquals(expected["suggestions"].fields, suggestions.mapValues { (_, all) -> JsonArray(all.map(::JsonPrimitive)) })
+            },
+            "errors" to { c ->
+                val values = c["form"]!!.jsonObject
+                assertEquals(c["expected"].fields.mapValues { it.value.string }, form(c).form(values).errors(values).mapKeys { it.key.removePrefix(".") })
+            },
+            "toForm" to { c -> assertEquals(c["expected"], ConnectionForm.valuesOf(BoatConnection.from(c["connection"]!!)!!)) },
+            "toServer" to { c -> assertEquals(c["expected"], ConnectionForm.body(c["form"]!!.jsonObject, c["connection"]?.let(BoatConnection::from))) },
+            "choose" to { c ->
+                val values = c["values"]!!.jsonObject
+                assertEquals("A case starts complete", values, form(c).filled(values))
+                val (menu, choice) = c["change"].fields.entries.single()
+                assertEquals(c["expected"], form(c).entering(choice, menu, values))
+            },
+            "found" to { c ->
+                val others = c["existing"].array.map { BoatConnection(it.string!!, JsonObject(emptyMap())) }
+                assertEquals(c["expected"], ConnectionForm.valuesOfFound(BoatConnection.from(c["connection"]!!)!!, others))
+            },
+            "notAdded" to { c ->
+                assertEquals(c["expected"].array.map { it.string }, ConnectionForm.notAdded(connections(c["found"]), connections(c["existing"])).map { it.id })
+            },
+            "describeFound" to { c ->
+                val rows = ConnectionForm.describe(connections(c["found"]))
+                assertEquals(c["expected"].array.map { it["name"].string to it["line"].string }, rows.map { it.name to it.line })
+            },
+        )
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun cases(): List<Array<Any>> = contract("cases").fields.filterKeys { it != "about" }.flatMap { (list, cases) ->
+            val check = checks[list] ?: error("Nothing checks $list")
+            cases.array.map { arrayOf("$list ${it["name"].string}", check, it) }
+        }
+    }
+}
+
+/** What the web's cases don't say about a connection's form. */
+class ConnectionFormTest {
+    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
+    private fun connection(text: String) = BoatConnection.from(json(text))!!
+    private fun ConnectionForm.ids(values: JsonObject) = form(values).groups(values).flatMap { it.fields }.map { it.id.drop(1) }
+
+    private val server = connection("""{"id":"other","type":"SignalK","enabled":false,"options":{"type":"ws","host":"a","port":3000,"token":"abc"}}""")
+
+    @Test fun readsTheWebsTable() {
+        assertEquals(contract("kinds"), Json.parseToJsonElement(connectionKinds))
+        val ways = contract("kinds")["types"].fields.flatMap { (type, each) -> each["kinds"].fields.keys.map { type to it } }
+        val cases = contract("cases")["fields"].array.map { it["type"].string to it["kind"].string }
+        assertEquals("Every way of connecting has a case", emptyList<Any>(), ways - cases.toSet())
+    }
+
+    @Test fun aNewOneStartsAsTheFirstTypeAndItsFirstWay() {
+        val form = ConnectionForm()
+        assertEquals(json("""{"enabled":true,"logging":false,"type":"NMEA2000","kind":"ngt-1-canboatjs","baudrate":115200}"""), form.start())
+        assertEquals(listOf("id", "enabled", "logging", "type", "kind", "device", "baudrate"), form.ids(form.start()))
+    }
+
+    @Test fun aSavedOneIsEnabledElsewhereAndHasItsTokenHere() {
+        val form = ConnectionForm(server)
+        assertEquals(listOf("id", "logging", "type", "kind", "host", "port", "selfHandling", "token"), form.ids(form.start()))
+        val token = form.form(form.start()).groups(form.start()).single().fields.last()
+        assertEquals("Authentication token" to SchemaForm.Kind.Text(isSecret = true), token.title to token.kind)
+        assertFalse("token" in form.ids(form.entering(JsonPrimitive("tcp"), "kind", form.start())))
+        assertEquals("It stays as it is", JsonPrimitive(false), ConnectionForm.body(form.start(), server)["enabled"])
+    }
+
+    @Test fun aTokenIsKeptWithoutTheSpaceAroundIt() {
+        val form = ConnectionForm(server)
+        assertEquals(JsonPrimitive("xyz"), form.entering(JsonPrimitive(" xyz\n"), "token", form.start())["token"])
+        assertEquals(JsonNull, form.entering(JsonPrimitive(" "), "token", form.start())["token"])
+    }
+
+    @Test fun whatSomeoneEmptiedStaysEmpty() {
+        val form = ConnectionForm()
+        val emptied = form.entering(null, "baudrate", form.start())
+        assertEquals(JsonNull, emptied["baudrate"])
+        assertEquals(emptied, form.filled(emptied))
+        assertFalse("baudrate" in emptied.withoutEmpty())
+    }
+
+    @Test fun choosingWhatIsChosenChangesNothing() {
+        val start = ConnectionForm(server).start()
+        for (menu in listOf("type", "kind")) assertEquals(start, ConnectionForm(server).entering(start[menu], menu, start))
+    }
+
+    @Test fun aTypeTheFormDoesNotHaveIsNotListed() {
+        val odd = connection("""{"id":"odd","type":"Execute","enabled":true,"logging":false,"options":{"command":"ls"}}""")
+        val form = ConnectionForm(odd)
+        assertEquals(mapOf(".type" to SchemaForm.NOT_LISTED), form.form(form.start()).errors(form.start()))
+        val chosen = form.entering(JsonPrimitive("NMEA0183"), "type", form.start())
+        assertEquals("serial", chosen["kind"].string)
+    }
+
+    @Test fun onlyAnotherServerThatCanBeAskedLacksAccess() {
+        fun lacks(options: String, type: String = "SignalK") = connection("""{"id":"a","type":"$type","options":$options}""").lacksAccess
+        assertTrue(lacks("""{"type":"ws","host":"a","port":3000}"""))
+        assertTrue(lacks("""{"type":"wss","host":"a","port":"3443","token":""}"""))
+        assertFalse(server.lacksAccess)
+        assertFalse(lacks("""{"type":"ws","port":3000}"""))
+        assertFalse(lacks("""{"type":"tcp","host":"a","port":8375}"""))
+        assertFalse(lacks("""{"type":"ws","host":"a","port":3000}""", type = "NMEA0183"))
+    }
+}

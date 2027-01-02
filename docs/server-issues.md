@@ -849,3 +849,12 @@ These would help other clients the most:
 - **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
 - **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.
+
+## A connection's setting that was saved can't be cleared
+
+- **Where:** `src/interfaces/providers.js`, the handler for `PUT /skServer/providers/:id`. It copies the settings in the request onto the stored ones with `Object.assign`, and clears only `talkerGroups` and `nmea0183eventSentences` when they are absent.
+- **What happens:** a save that leaves out a setting keeps the value the server had. A NavLink 2 connection saved with network port 1457, then saved again with no `port`, answers "Connection updated" and still has `port: 1457`.
+- **Evidence:** reproduced on a running 2.39.0 server.
+- **In this UI:** emptying an optional setting that has no default and saving leaves it as it was, on the web and in both apps, and the form shows the old value again.
+- **What would need to change:** the handler would replace the stored settings with the ones in the request, or take `null` as "no value".
+- **Status:** not reported upstream.

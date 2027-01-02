@@ -655,6 +655,68 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// An admin changes how a connection is set up, in the app itself, and puts it back.
+    @MainActor func testConnectionSettings() async throws {
+        let list = "/skServer/providers", id = "foremast"
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            if let left = try await boat.admin("GET", list) as? [[String: Any]], left.contains(where: { $0["id"] as? String == id }) {
+                try await boat.admin("DELETE", "\(list)/\(id)")
+            }
+        }
+        // Nothing sends to this one.
+        try await admin("POST", list, ["id": id, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": 41997]])
+        func isLogged() async throws -> Bool? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["logging"] as? Bool
+        }
+        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        let way = try await Way(to: servers[1])
+        way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        declineToSave()
+        go(to: "Settings")
+        openBoat()
+        let connections = labeled("Connections")
+        see(app.staticTexts["Signed in as admin"])
+        for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+        connections.tap()
+        see(labeled(id)).tap()
+        see(app.switches["Enabled"].firstMatch)
+        // The tab bar has a button with the same name.
+        see(app.collectionViews.buttons["Settings"].firstMatch).tap()
+
+        let bar = app.navigationBars["Settings"]
+        let save = see(bar.buttons["Save"])
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        XCTAssertFalse(app.switches["Enabled"].exists, "The connection’s own page has it")
+        let log = see(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Keep a data log'")).firstMatch)
+        picture("1 The form", after: 1)
+        for isOn in [true, false] {
+            log.switches.firstMatch.tap()
+            XCTAssertTrue(wait(within: 15) { save.isEnabled })
+            save.tap()
+            XCTAssertTrue(wait(within: 15) { !save.isEnabled && bar.buttons["Cancel"].exists == false }, "It never saved")
+            let isKept = try await isLogged()
+            XCTAssertEqual(isKept, isOn)
+        }
+
+        see(labeled("Connection method")).tap()
+        let tcp = see(labeled("TCP, from another device"))
+        picture("2 Ways of connecting", after: 1)
+        tcp.tap()
+        see(app.textFields["Address"])
+        save.tap()
+        see(app.staticTexts["Enter an address"])
+        picture("3 An error", after: 1)
+        bar.buttons["Cancel"].tap()
+        see(app.staticTexts["Leave without saving?"])
+        app.buttons["Leave"].tap()
+        see(app.switches["Enabled"].firstMatch)
+    }
+
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
     @MainActor func testConnections() async throws {
         let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"

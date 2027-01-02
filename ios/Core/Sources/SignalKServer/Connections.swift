@@ -9,6 +9,17 @@ public struct Connections: Sendable {
     /// How many updates come in over each connection every second, by its ID. Said while someone can see it.
     public internal(set) var rates: [String: Double] = [:]
 
+    /// What was renamed here, from the old ID to the new one.
+    var renames: [String: String] = [:]
+
+    /// What a connection goes by, for a page that was opened under the ID it had then.
+    public func id(now opened: String) -> String {
+        var id = opened, seen: Set<String> = []
+        // Another one can have taken the old ID since.
+        while list.value?.contains(where: { $0.id == id }) != true, seen.insert(id).inserted, let next = renames[id] { id = next }
+        return id
+    }
+
     mutating func hear(statistics: JSON?) {
         guard let all = statistics?["providerStatistics"]?.object else { return }
         let heard = Dictionary(all.entries.compactMap { id, one in one["deltaRate"]?.number.map { (id, $0) } }) { $1 }
@@ -66,6 +77,37 @@ extension Session {
             return { $0.map { $0.id == id ? next : $0 } }
         }
     }
+
+    /// Saves what someone entered in the form for a connection, which has it as it was when they started. What they didn't touch, and
+    /// whether it is enabled, stays as it is by now. Signal K then starts that connection again.
+    public func save(_ values: JSON, in form: ConnectionForm) async throws {
+        guard let started = form.connection else { return }
+        try await changeConnections { link in
+            let now = try await Self.connections(on: link).first { $0.id == started.id }
+            guard let now, now.isEditable else { throw ServerError(status: nil, message: "The connection has changed.") }
+            guard self.link === link else { throw CancellationError() }
+            let values = ConnectionForm.moved(values, from: started, to: now).writing(now.fields["enabled"], at: ["enabled"])
+            let form = ConnectionForm(now, ports: form.ports, hasCanboat: form.hasCanboat)
+            // What someone else saved can lack something that what was entered needs. The page has both once the list is read again.
+            guard form.schemaForm(for: values).errors(in: values).isEmpty else { throw ServerError(status: nil, message: "The connection has changed.") }
+            let body = form.body(for: values)
+            _ = try await link.json("\(Self.connectionsPath)/\(now.id.asPathPart)", method: "PUT", body: body)
+            guard let next = BoatConnection(body.writing(nil, at: ["originalId"])) else { return { $0 } }
+            if next.id != now.id, self.link === link { connections.renames[now.id] = next.id }
+            return { $0.map { $0.id == now.id ? next : $0 } }
+        }
+    }
+
+    /// The serial ports on Signal K's computer, with the names that stay the same after a restart first.
+    public func serialPorts() async throws -> [String] {
+        let found = try await reachable().json("/skServer/serialports")
+        var seen: Set<String> = []
+        let named = ["byOpenPlotter", "byId", "byPath"].flatMap { found[$0]?.array?.compactMap(\.string) ?? [] }
+        return (named + (found["serialports"]?.array?.compactMap { $0["path"]?.string } ?? [])).filter { seen.insert($0).inserted }
+    }
+
+    /// Whether canboat's programs are on Signal K's computer.
+    public func hasCanboat() async throws -> Bool { try await reachable().json("/skServer/hasAnalyzer").bool == true }
 
     public func removeConnection(_ id: String) async throws {
         try await changeConnections { link in

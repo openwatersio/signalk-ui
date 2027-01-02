@@ -6,6 +6,8 @@ import SwiftUI
 enum ConnectionStep: Hashable {
     case list
     case connection(String)
+    /// The form for a connection.
+    case settings(String)
     /// A device on a connection, by the source its data has.
     case device(String)
     /// What a device sends.
@@ -21,7 +23,8 @@ struct ConnectionsPage: View {
         Group {
             switch step {
             case .list: ConnectionList()
-            case .connection(let id): ConnectionView(id: id)
+            case .connection(let id): ConnectionView(opened: id)
+            case .settings(let id): ConnectionSettings(opened: id)
             case .device(let source): DeviceView(source: source)
             case .data(let source): DeviceData(source: source)
             case .value(let path): DataPage(step: .value(path))
@@ -34,7 +37,7 @@ struct ConnectionsPage: View {
 }
 
 /// Shows the connections once they have been read.
-private struct LoadedConnections<Content: View>: View {
+struct LoadedConnections<Content: View>: View {
     @Environment(Session.self) private var session
     @ViewBuilder let content: ([BoatConnection]) -> Content
 
@@ -101,7 +104,8 @@ private struct HealthText: View {
 private struct ConnectionView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
-    let id: String
+    /// The ID it had when the page was opened.
+    let opened: String
     /// What it is being changed to.
     @State private var enabling: Bool?
     @State private var isAskingToRemove = false
@@ -109,15 +113,16 @@ private struct ConnectionView: View {
     @State private var isOnTop = false
     @State private var problem: (title: String, why: String)?
 
+    private var id: String { session.connections.id(now: opened) }
+
     var body: some View {
         LoadedConnections { list in
             if isRemoving {
                 ProgressView()
             } else if let connection = list.first(where: { $0.id == id }) {
-                if connection.isEditable { details(connection) } else { setUpByHand }
+                if connection.isEditable { details(connection) } else { SetUpByHand { removal } }
             } else {
-                ContentUnavailableView(
-                    "There’s no such connection", systemImage: "questionmark.circle", description: Text("It may have been removed."))
+                NoSuchConnection()
             }
         }
         .navigationTitle(id)
@@ -146,17 +151,9 @@ private struct ConnectionView: View {
             if !sources.isEmpty {
                 Section("Devices") { ForEach(sources, id: \.self) { DeviceRow(source: $0) } }
             }
-            Section { NavigationLink("Settings", value: SettingsStep.settings(connection.page)) }
+            Section { NavigationLink("Settings", value: SettingsStep.connections(.settings(id))) }
             Section { removal }
         }
-    }
-
-    private var setUpByHand: some View {
-        ContentUnavailableView {
-            MessageLabel("This connection is set up by hand", systemImage: "wrench.and.screwdriver")
-        } description: {
-            Text("Its settings are more than this page can show. Change it in the settings file, or in the standard admin UI.")
-        } actions: { removal }
     }
 
     private var removal: some View { Button("Remove connection", role: .destructive) { isAskingToRemove = true } }
@@ -183,6 +180,25 @@ private struct ConnectionView: View {
     }
 
     private func say(_ title: String, _ error: any Error) { problem = (title, words(for: error)) }
+}
+
+struct NoSuchConnection: View {
+    var body: some View {
+        ContentUnavailableView(
+            "There’s no such connection", systemImage: "questionmark.circle", description: Text("It may have been removed."))
+    }
+}
+
+struct SetUpByHand<Actions: View>: View {
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        ContentUnavailableView {
+            MessageLabel("This connection is set up by hand", systemImage: "wrench.and.screwdriver")
+        } description: {
+            Text("Its settings are more than this page can show. Change it in the settings file, or in the standard admin UI.")
+        } actions: { actions }
+    }
 }
 
 private func words(for error: any Error) -> String { (error as? ServerError)?.message ?? "Can’t reach the server." }

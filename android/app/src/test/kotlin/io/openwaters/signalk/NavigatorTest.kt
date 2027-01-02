@@ -79,11 +79,20 @@ class NavigatorTest {
     }
 
     @Test fun aConnectionAndItsDeviceAreStillOpenLater() {
-        val pages = listOf(Screen.Boat, Screen.Connections, Screen.Connection("two words"), Screen.Device("a b.GP"), Screen.DeviceData("a b.GP"))
+        val pages = listOf(Screen.Boat, Screen.Connections, Screen.Connection("two words"), Screen.ConnectionSettings("two words"), Screen.Device("a b.GP"), Screen.DeviceData("a b.GP"))
         inData.go(Place.SETTINGS)
         pages.forEach(inData::open)
         val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(inData) }!!)!!
-        assertEquals(pages, restored.behind.takeLast(5))
+        assertEquals(pages, restored.behind.takeLast(pages.size))
+    }
+
+    @Test fun aConnectionWithAnotherNameKeepsItsPlace() {
+        inData.go(Place.SETTINGS)
+        listOf(Screen.Connections, Screen.Connection("gps"), Screen.ConnectionSettings("gps")).forEach(inData::open)
+        inData.move(Screen.Connection("gps"), Screen.Connection("mast"))
+        assertEquals(Screen.ConnectionSettings("gps"), inData.current)
+        inData.back()
+        assertEquals(listOf(Screen.Connections, Screen.Connection("mast")), inData.behind.takeLast(2))
     }
 
     @Test fun signingOutLeavesTheOpenApp() {
@@ -186,7 +195,7 @@ class NavigatorTest {
 
     /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
     @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
-        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"), Screen.PluginSettings("signalk-tides"))) {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"), Screen.PluginSettings("signalk-tides"), Screen.ConnectionSettings("two words"))) {
             assertTrue(form.isFullScreen)
             assertFalse(form.saysWhenLost)
         }

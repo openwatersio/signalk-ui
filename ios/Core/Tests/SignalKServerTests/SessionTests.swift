@@ -642,6 +642,83 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    @Test func savesAConnectionsSettingsAndItsName() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let admin = try await admin(), path = "/skServer/providers"
+        // Nothing sends to it.
+        let id = "test-\(UUID().uuidString.prefix(6))", renamed = "\(id)-b"
+        let made = try JSON.parse(#"{"id":"\#(id)","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"udp","port":"41999","talkerGroups":{"gps":["GP"]}}}"#)
+        _ = try await admin.json(path, method: "POST", body: made)
+        func there(_ id: String) async throws -> BoatConnection? { try await admin.json(path).array?.compactMap(BoatConnection.init).first { $0.id == id } }
+        await session.loadConnections()
+        let started = try #require(session.connections.list.value?.first { $0.id == id })
+        let values = ConnectionForm(started).start
+
+        // Someone else disables it, which the form knows nothing of.
+        _ = try await admin.json("\(path)/\(id)", method: "PUT", body: started.enabled(false).saved)
+        try await session.save(values.writing(.number(41998), at: ["port"]).writing(.string(renamed), at: ["id"]), in: ConnectionForm(started))
+        #expect(session.connections.id(now: id) == renamed && session.connections.id(now: renamed) == renamed)
+        #expect(session.connections.list.value?.contains { $0.id == renamed } == true)
+        #expect(try await there(id) == nil)
+        let after = try #require(try await there(renamed))
+        #expect(!after.isEnabled && after.options["port"] == .number(41998))
+        #expect(after.options["talkerGroups"] == started.options["talkerGroups"])
+
+        // A name that another one has is refused in the server's words.
+        _ = try await admin.json(path, method: "POST", body: made)
+        await #expect(throws: ServerError(status: 401, message: "Connection with ID '\(id)' already exists")) {
+            try await session.save(ConnectionForm(after).start.writing(.string(id), at: ["id"]), in: ConnectionForm(after))
+        }
+        #expect(session.connections.id(now: id) == id, "Another one has the name by now")
+
+        // Someone else makes it a serial port without one, while the form still has it as it was.
+        var serial = try #require(after.saved.object)
+        serial["options"] = .object(["type": "serial"])
+        _ = try await admin.json("\(path)/\(renamed)", method: "PUT", body: .object(serial))
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) {
+            try await session.save(ConnectionForm(after).start.writing(true, at: ["logging"]), in: ConnectionForm(after))
+        }
+        #expect(try await there(renamed)?.fields["logging"] == false)
+        try await session.removeConnection(renamed)
+        try await session.removeConnection(id)
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.save(values, in: ConnectionForm(started)) }
+    }
+
+    @Test func sendsAConnectionAsTheWebDoes() async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer("\(path)/by%20hand", with: "Connection updated")
+        way.answer("\(path)/gps", with: "Unable to save to settings file", status: 500)
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183","options":{"type":"udp"}},{"id":"by hand","editable":false}]"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await session.loadConnections()
+        let list = try #require(session.connections.list.value)
+        await #expect(throws: ServerError(status: 500, message: "Unable to save to settings file")) {
+            try await session.save(ConnectionForm(list[0]).start.writing("gps2", at: ["id"]), in: ConnectionForm(list[0]))
+        }
+        #expect(session.connections.id(now: "gps") == "gps" && session.connections.list.value?.map(\.id) == ["gps", "by hand"])
+        #expect(way.asked.contains("PUT \(path)/gps"))
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.save(ConnectionForm(list[1]).start, in: ConnectionForm(list[1])) }
+        #expect(!way.asked.contains { $0.hasPrefix("PUT") && $0.contains("hand") })
+    }
+
+    @Test func readsThePortsAndWhetherCanboatIsThere() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/serialports", with: #"{"byId":["/dev/serial/by-id/gps"],"byPath":["/dev/serial/by-path/1"],"byOpenPlotter":["/dev/ttyOP_gps"],"serialports":[{"path":"/dev/ttyUSB0"},{"path":"/dev/serial/by-id/gps"}]}"#)
+        way.answer("/skServer/hasAnalyzer", with: "true")
+        let session = try await busySession(way)
+        defer { session.stop() }
+        #expect(try await session.serialPorts() == ["/dev/ttyOP_gps", "/dev/serial/by-id/gps", "/dev/serial/by-path/1", "/dev/ttyUSB0"])
+        #expect(try await session.hasCanboat())
+        way.answer("/skServer/serialports", with: "{}")
+        way.answer("/skServer/hasAnalyzer", with: "false")
+        #expect(try await session.serialPorts().isEmpty)
+        #expect(try await !session.hasCanboat())
+        way.answer("/skServer/serialports", with: "<html>", status: 500)
+        await #expect(throws: ServerError.self) { try await session.serialPorts() }
+    }
+
     /// A list that can't be read says why, and one that was read before stays.
     @Test func saysWhyThereAreNoConnections() async throws {
         let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
