@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -293,6 +294,8 @@ class AnsweringTest {
 
     private fun clearAll() {
         compose.onNodeWithContentDescription("More").performClick()
+        // It is off until the boat has answered the last one.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Clear all") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Clear all").performClick()
     }
 
