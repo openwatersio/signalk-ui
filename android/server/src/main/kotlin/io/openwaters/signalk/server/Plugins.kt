@@ -145,8 +145,9 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
                 null
             }
             // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.
-            // A Signal K that is in another run by now, or that the app lost meanwhile, isn't the one the hold is for.
-            if (!isStill(before, http) || installHolders[id] !== install || startId != install.startId) throw IOException(Session.UNREACHABLE)
+            // A Signal K that is in another run by now, or that the app lost meanwhile, isn't the one the hold is for. One asked
+            // before Signal K had named its run is for whichever run answers.
+            if (!isStill(before, http) || installHolders[id] !== install || install.startId != null && startId != install.startId) throw IOException(Session.UNREACHABLE)
             // Without the server's own answer it can have taken it all the same.
             try {
                 val answer = http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
@@ -165,6 +166,9 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             throw error
         }
         install.isLost = unanswered != null
+        // A run that said hello while this was asked can be the one that took it: the connection the app had can have been
+        // to a run that was gone. Its name is the one to go by until a run is heard from.
+        install.startId = startId
         install.isAnswered = true
         // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
         if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }

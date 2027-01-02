@@ -691,6 +691,68 @@ class PluginsTest {
         coroutineContext.cancelChildren()
     }
 
+    @Test fun aRunThatSaysHelloWhileAnInstallIsAskedIsTakenForTheOneThatHasIt() = runBlocking<Unit> {
+        boat.startId = "first"
+        answer(LIST, "[]")
+        val leftOut = """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}"""
+        answer(STORE, leftOut)
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val install = "/skServer/appstore/install-with-deps"
+        val log = "/skServer/appstore/installLog/wind"
+        answer(log, """{"error":"No install log for wind"}""", 404)
+        // The run the app knew is gone, on a connection that hasn't noticed. The one that takes the install asks npm first,
+        // and says hello to the app before it answers.
+        val release = CountDownLatch(1)
+        boat.instead[install] = {
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"queued":["wind"]}""")
+        }
+        val asked = async { runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) } }
+        withTimeout(10.seconds) { while (boat.asked.none { it == install }) delay(20) }
+        boat.startId = "second"
+        session.connectAgain()
+        release.countDown()
+        asked.await()
+        session.lookUp(log)
+        assertEquals(setOf("wind"), session.installs.value)
+        // What Signal K sends of the boat is word from the run as much as what it says of itself.
+        val held = withContext(session.line) { session.installHolders["wind"] as Session.Install }
+        assertFalse(held.isRunKnown)
+        boat.socket!!.send("""{"context":"vessels.self","updates":[]}""")
+        withTimeout(10.seconds) { while (!withContext(session.line) { held.isRunKnown }) delay(20) }
+        // A package the store lists as under way stays held through a restart: the store that lists it is the new run's.
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","version":"1.0.0","isInstalling":true}]}""")
+        boat.startId = "third"
+        session.connectAgain()
+        session.reloadHousekeeping()
+        session.until { state -> state.plugins.all.any { it.id == "wind" && it.change != null } }
+        assertEquals(setOf("wind"), session.installs.value)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anInstallIsNotSentOnceTheAppLostSignalKWhileNpmsLogWasRead() = runBlocking<Unit> {
+        boat.startId = "first"
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val release = CountDownLatch(1)
+        boat.instead["/skServer/appstore/installLog/wind"] = {
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"error":"No install log for wind"}""", 404)
+        }
+        val asked = async { runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull() }
+        withTimeout(10.seconds) { while (session.installs.value.isEmpty()) delay(20) }
+        // The connection closes, and the next one can be to another run.
+        boat.socket!!.close(1001, null)
+        withTimeout(10.seconds) { while (withContext(session.line) { session.startId } != null) delay(20) }
+        release.countDown()
+        assertTrue(asked.await() is IOException)
+        assertEquals(0, boat.answers.count { "install-with-deps" in it })
+        coroutineContext.cancelChildren()
+    }
+
     @Test fun anInstallAskedBetweenConnectionsIsOfTheRunTheNextOneNamesAndARestartEndsAHoldWhoseLogCannotBeRead() = runBlocking<Unit> {
         boat.startId = "first"
         answer(LIST, "[]")

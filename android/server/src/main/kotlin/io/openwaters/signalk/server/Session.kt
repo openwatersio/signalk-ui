@@ -351,7 +351,7 @@ class Session(
     /**
      * Whether Signal K has restarted since an install was asked, and so has forgotten it. A connection that was lost and
      * found again says nothing of that: the phone can have changed networks, and the run has the name it had. One whose
-     * run isn't known has taken the name of every run that said hello since, so it is never in another.
+     * run isn't known takes the name the app has when it is answered and of every run that says hello after, so it is never in another.
      */
     private fun hasRestartedSince(install: Install) = startId.let { now -> now != null && install.startId != null && now != install.startId }
 
