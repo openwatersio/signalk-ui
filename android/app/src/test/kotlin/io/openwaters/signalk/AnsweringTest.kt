@@ -725,11 +725,27 @@ class AnsweringTest {
         go("Notifications")
         // Back leads through what was open to the dashboard it began on.
         for (page in listOf(Screen.Data(""), Screen.Dashboard("page-3"))) {
-            compose.runOnIdle { back.onBackPressed() }
+            compose.onNodeWithContentDescription("Back").performClick()
             compose.waitForIdle()
             assertEquals(page, navigator.current)
         }
         shows("Tanks")
+    }
+
+    /** A value can be opened from a dashboard, and again from an alarm about it. */
+    @Test fun theSamePageCanBeOpenTwice() {
+        arrive()
+        compose.runOnIdle { back.onBackPressed(); navigator.open(Screen.Data("navigation")) }
+        compose.waitForIdle()
+        go("Notifications")
+        compose.runOnIdle { navigator.open(Screen.Data("navigation")) }
+        compose.waitForIdle()
+        for (page in listOf(Screen.Notifications, Screen.Data("navigation"), Screen.Home)) {
+            compose.runOnIdle { back.onBackPressed() }
+            compose.waitForIdle()
+            assertEquals(page, navigator.current)
+        }
+        shows("Home")
     }
 
     @Test fun touchingTheDashboardListsThemAll() {

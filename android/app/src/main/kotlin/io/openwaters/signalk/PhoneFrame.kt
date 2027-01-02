@@ -59,6 +59,8 @@ import kotlin.math.roundToInt
 class PhoneFrame(
     /** The way to Notifications, in the corner of every other page. */
     val bell: (@Composable () -> Unit)?,
+    /** The way out of a place, which opened over another page. */
+    val back: (() -> Unit)?,
     /** An alarm or a lost connection, at the foot of every page. */
     val line: @Composable () -> Unit,
     /** What a dashboard has under it. */
@@ -74,9 +76,11 @@ val LocalPhoneFrame = compositionLocalOf<PhoneFrame?> { null }
 @Composable
 fun PhoneFoot() {
     val frame = LocalPhoneFrame.current ?: return
+    // Something empty here would take away the room a page leaves for the system's own bar.
+    val row = frame.row ?: return frame.line()
     Column {
         frame.line()
-        frame.row?.let { BottomRow(it) }
+        BottomRow(row)
     }
 }
 

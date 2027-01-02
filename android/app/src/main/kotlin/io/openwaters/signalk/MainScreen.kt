@@ -191,11 +191,17 @@ private fun PhonePage(
     val finding = rememberSearchBarState()
     val scope = rememberCoroutineScope()
     val frame = PhoneFrame(
-        bell = if (screen == Screen.Notifications) null else ({
+        // Adding a boat and a form have their own way to close, and leaving them halfway would lose what was entered.
+        bell = if (screen == Screen.Notifications || screen.isFullScreen && !screen.isApp) null else ({
             IconButton(places.notifications.go) {
-                BadgedBox({ Waiting(waiting()) }) { Icon(painterResource(R.drawable.ic_notifications), "Notifications") }
+                // The button is as large at any text size, and cuts off what is outside it.
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.2f))) {
+                    BadgedBox({ Waiting(waiting()) }) { Icon(painterResource(R.drawable.ic_notifications), "Notifications") }
+                }
             }
         }),
+        back = (navigator::back).takeIf { !isDashboard && Place.entries.any { it.start == screen } },
         // Notifications has the open boat's own.
         line = { PhoneNotice(servers, session, hasOwn = !screen.isNotification, screen.saysWhenLost, isOverRow = isDashboard, onAlarm) },
         row = if (!isDashboard) null else PhoneRow(

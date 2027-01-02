@@ -33,7 +33,7 @@ The ones at the top matter most.
 | **Dim text at Night** | Second lines and help are about 3:1 against their background. Both platforms expect 4.5:1 for small text, and their accessibility checks say so | The same token as the web | Lighten the muted Night color, or keep it for text that is large or repeats something. One token changes all three |
 | **Web apps with a sign-in of their own,** such as KIP | Signing out of the boat leaves someone signed in there | Signing out clears what the boat's web apps saved, and says so | Ask those apps to use the server's own sign-in, and decide what signing out clears on a shared browser |
 | **Finding an app** in a launcher over Home | Both platforms have their own search | Search on Home, over every installed app | Keep the name "Find an app", and treat the launcher as search and not as a place |
-| **A bar for a lost connection across the top** | iOS has a place for this above a tab bar, where it doesn't move the page | An iPad uses that place, and an iPhone has a line at the foot of the page. Android uses a bar at the top | Nothing for the connection. Decide whether an alarm on another boat deserves the same bar or a louder one |
+| **A bar for a lost connection across the top** | iOS has a place for this above a tab bar, where it doesn't move the page | An iPad uses that place, and a phone has a line at the foot of the page. An Android tablet uses a bar at the top | Nothing for the connection. Decide whether an alarm on another boat deserves the same bar or a louder one |
 | **Components named after how they look:** `Card`, `Disclosure`, `Select`, a toast | Each platform draws them differently, so the name hides what is meant | A grouped list, a row that expands, a menu or a list, a message in place | Describe each by what it's for in [the component table](design-system.md#components): choose one, tell, ask, show more |
 | **A sentence of help under a field,** such as "Leave it empty to keep the current one." | A phone's form is a short list, and a sentence under every field doubles its length | Only the line that says what a permission allows, and the reason something can't be changed | Which help a form needs to be filled in, and which only describes the field |
 | **Links inside a sentence of help** | Too small to touch, and neither platform's list footer is made for it | Plain text | Give the destination a row of its own |
@@ -60,7 +60,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
-| More on a phone opens upward from its button, with what comes next in the menu nearest to the button | An iPhone has [no More](../specs/navigation.md#on-a-phone). In a narrow window of an iPad it is the system's own page, from the top down | A sheet, from the top down in the menu's order: the rest of the dashboards, a line, then Data and Settings. A sheet doesn't grow out of the button |
+| More on a phone opens upward from its button, with what comes next in the menu nearest to the button | An iPhone has [no More](../specs/navigation.md#on-a-phone). In a narrow window of an iPad it is the system's own page, from the top down | A phone has no More either. Its list of dashboards is a sheet, from the top down in the menu's order, since a sheet doesn't grow out of the button |
 | A dashboard's icon is one of sixteen drawings | The system's symbol with the same meaning, and the web's drawing for the anchor, which it lacks | Material's symbol with the same meaning, and the web's drawing for the engine and the fish, which it lacks |
 | Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
 
@@ -70,7 +70,7 @@ Someone who moves from one to the other should find the same things in the same 
 
 | What | iOS | Android | Settle on |
 | --- | --- | --- | --- |
-| **An alarm on another boat** | A red line at the foot of an iPhone's page, and a quiet one with a red icon in an iPad's tab bar | A solid red bar across the top | The same weight on both: a red line in each platform's own place, with the boat's name first |
+| **An alarm on another boat** | A red line at the foot of an iPhone's page, and a quiet one with a red icon in an iPad's tab bar | A solid red line at the foot of a phone's page, and a bar across the top of a tablet | The same weight on both: a red line in each platform's own place, with the boat's name first |
 | **A boat that needs a sign-in** | A message with a button, then a sheet | The ways in take the place of the page | The ways in at once |
 | **An empty page** | An icon over the words | Words alone | The icon on both |
 | **An emergency's icon** | A flashing light | A star | One shape by meaning, in the [icon table](design-system.md#icons) |

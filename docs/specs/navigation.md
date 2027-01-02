@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web, except for [the layout on a phone](#on-a-phone). The apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. The iPhone has the layout on a phone. Until it is built on the web and Android, a phone there has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web, except for [the layout on a phone](#on-a-phone). The apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Both have the layout on a phone. Until it is built on the web, a phone's browser has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -82,7 +82,7 @@ There is no separate screen for arranging them. That would change them away from
 
 Notifications is a place in the menu, just before Settings, on every screen wider than a phone. On a phone it is a bell in the top right corner. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
 
-That is its one place on every page. The menu stays put when the page changes, and so does the bell: it is always last, in the corner, and a page's own buttons are to the left of it. An open app has it too. Only [editing](#editing-the-dashboards) hides it.
+That is its one place on every page. The menu stays put when the page changes, and so does the bell: it is always last, in the corner, and a page's own buttons are to the left of it. An open app has it too. [Editing](#editing-the-dashboards) hides it, and so does what opens over a page with its own way to close it, such as adding a boat or a form.
 
 A message over the page can lead there too. An alarm shows over an open app by itself.
 

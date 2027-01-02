@@ -97,7 +97,8 @@ fun Page(
     val frame = LocalPhoneFrame.current
     val isSmall = isShort || frame?.row != null
     val scroll = if (isSmall) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val back = @Composable { if (onBack != null) BackButton(onBack) }
+    val leave = onBack ?: frame?.back
+    val back = @Composable { if (leave != null) BackButton(leave) }
     val buttons: @Composable RowScope.() -> Unit = {
         actions()
         frame?.bell?.invoke()
