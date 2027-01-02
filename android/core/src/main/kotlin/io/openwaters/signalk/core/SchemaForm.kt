@@ -95,7 +95,8 @@ data class SchemaForm(
     }
 
     /**
-     * The values with the schema's defaults filled in, for the settings that show.
+     * The values with the schema's defaults filled in, for the settings that show. A required switch with no default
+     * starts off.
      *
      * @param isPlugin a plugin's settings start as the standard admin UI starts them: a menu of titled choices at the
      * first, and a default of null as none. The web's src/settings/defaults.ts does the same.
@@ -120,6 +121,9 @@ data class SchemaForm(
                 if (held != null) continue
                 val given = field.schema["default"]?.takeUnless { isPlugin && it is JsonNull }
                 val start = given ?: field.schema["oneOf"].array.firstOrNull()?.get("const").takeIf { isPlugin }
+                    // A switch shows off where nothing is set, and a required one has to be saved as something. The web's form
+                    // library starts one at false too, which SettingsForm.test.tsx holds it to.
+                    ?: JsonPrimitive(false).takeIf { field.kind == Kind.Toggle && field.isRequired }
                 if (start != null) filled = filled.write(field.path, start)
             }
             if (filled === before) return filled
