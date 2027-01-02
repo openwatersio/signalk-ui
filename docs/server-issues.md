@@ -375,6 +375,16 @@ These would help other clients the most:
 - **What would need to change:** the list would take `requires` from what the server has already saved from npm, and say when it doesn't know. The install would say what comes along before it starts, or refuse until the client has agreed to it.
 - **Status:** not reported upstream.
 
+## A plugin whose update failed is no longer listed as having one
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1655 to 1699](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1655-L1699), `getModulesInfo`. A package that npm has worked on since Signal K started goes in `installing`, and only one that hasn't is looked at for `updates` and `installed`. The same lists are in `GET /skServer/appstore/available/` and the `APP_STORE_CHANGED` event.
+- **What happens:** after an update fails, the plugin is in `installing` with `installFailed`, and in `available`. It isn't in `updates`, though the newer version is still there to install, or in `installed`, though the old one still runs. A removal that failed does the same. It stays so until another try succeeds or Signal K restarts, because [the record of what npm did](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1856) is only in memory.
+- **How a client can tell:** the plugin's entry in `installing` and `available` has both `version`, the newest, and `installedVersion`, so a client can compare the two. Whether its updates are disabled by `PLUGINS_WITH_UPDATE_DISABLED` is said [only in `updates`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1438-L1445).
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** Updates still lists the plugin, with "Update failed" and without "Try again". When no other plugin has an update, the heading over it is "Updated". The plugin's page says "Update failed." and has no Update button. A version can still be installed from Versions in its menu.
+- **What would need to change:** a plugin that is installed and has a newer version would be in `updates` and `installed` after a failed update or removal, as well as in `installing`.
+- **Status:** not reported upstream.
+
 ## A device can choose its own permission, whatever the approver picks
 
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
