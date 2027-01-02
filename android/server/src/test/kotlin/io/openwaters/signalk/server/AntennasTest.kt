@@ -22,7 +22,7 @@ class AntennasTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val boat = FakeBoat("urn:wren", isLocked = false)
     private val file = SettingsFile.all.getValue("antennas")
-    private val position = "/signalk/v1/api/vessels/self/navigation/position"
+    private val sources = "/skServer/positionSources"
     private val store = object : ServerStore {
         override fun load() = emptyList<SavedServer>()
         override fun save(servers: List<SavedServer>) = Unit
@@ -42,18 +42,31 @@ class AntennasTest {
         return session
     }
 
-    @Test fun offersTheSourcesThatReportAPosition() = runBlocking<Unit> {
+    private fun offers(vararg sources: String) = mapOf("positionSources" to sources.toList())
+
+    @Test fun offersTheReceiversThatSignalKHears() = runBlocking<Unit> {
         val session = open()
         val answer = session.load(file)
-        // Nothing has reported a position yet.
-        assertEquals(mapOf("positionSources" to listOf("serial.GP")), session.choices(file, answer))
-        boat.instead[position] = { boat.json("""{"value":{},"${'$'}source":"n2k.1"}""") }
-        assertEquals(mapOf("positionSources" to listOf("n2k.1", "serial.GP")), session.choices(file, answer))
-        boat.instead[position] = { boat.json("""{"${'$'}source":"n2k.1","values":{"n2k.2":{},"n2k.1":{}}}""") }
-        assertEquals(mapOf("positionSources" to listOf("n2k.1", "n2k.2", "serial.GP")), session.choices(file, answer))
+        // Nothing reports a position, and the antenna that is set up is quiet.
+        boat.instead[sources] = { boat.json("[]") }
+        assertEquals(offers("serial.GP"), session.choices(file, answer))
+        boat.instead[sources] = { boat.json("""["n2k.2","gnss1.ccrp","n2k.1"]""") }
+        assertEquals(offers("n2k.1", "n2k.2", "serial.GP"), session.choices(file, answer))
         boat.asked.clear()
         assertEquals(emptyMap<String, List<String>>(), session.choices(SettingsFile.all.getValue("timeouts"), answer))
-        assertEquals(false, position in boat.asked)
+        assertEquals(false, sources in boat.asked)
+    }
+
+    @Test fun aListOfReceiversThatDidNotComeIsAFailedLoad() = runBlocking<Unit> {
+        val session = open()
+        val answer = session.load(file)
+        suspend fun why() = (runCatching { session.choices(file, answer) }.exceptionOrNull() as? ServerError)?.message
+        boat.instead[sources] = { boat.json("""{"error":"Broken"}""", 500) }
+        assertEquals("Broken", why())
+        for (other in listOf("""{"error":"upstream unavailable"}""", "<!doctype html><title>Marina</title>", "[1]")) {
+            boat.instead[sources] = { boat.json(other) }
+            assertEquals(other, "Signal K answered with something else.", why())
+        }
     }
 
     @Test fun anAnswerThatIsNotAboutAntennasIsAFailedLoad() = runBlocking<Unit> {

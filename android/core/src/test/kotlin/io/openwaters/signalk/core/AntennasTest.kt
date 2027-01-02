@@ -53,6 +53,22 @@ class AntennasTest {
     @Test fun offersSourcesThatReportAPositionAndQuietOnesAlreadySetUp() =
         assertEquals(listOf("n2k.115", "n2k.3", "serial.GP"), Antennas.sourcesFor(listOf("n2k.3", "n2k.115"), settings))
 
+    @Test fun offersOnlyWhatIsSetUpWhenNothingReports() = assertEquals(listOf("n2k.115", "serial.GP"), Antennas.sourcesFor(emptyList(), settings))
+
+    @Test fun leavesOutThePositionsThatSignalKCorrected() {
+        assertEquals(listOf("n2k.115", "serial.GP"), Antennas.sourcesFor(listOf("gnss1.ccrp", "n2k.115"), settings))
+        // One that an antenna already has stays, or the form would say that it isn't listed.
+        val saved = json("""{"correction":"both","sensors":[{"sensorId":"gnss2","${'$'}source":"gnss1.ccrp"}]}""")
+        assertEquals(listOf("gnss1.ccrp", "n2k.115"), Antennas.sourcesFor(listOf("gnss1.ccrp", "gnss2.ccrp", "n2k.115"), saved))
+    }
+
+    @Test fun readsOnlyAListOfSources() {
+        fun read(answer: String) = Antennas.reporting(Json.parseToJsonElement(answer))
+        assertEquals(listOf("n2k.115", "serial.GP"), read("""["n2k.115","serial.GP"]"""))
+        assertEquals(emptyList<String>(), read("[]"))
+        for (other in listOf("{}", """{"error":"upstream unavailable"}""", "null", "\"<!doctype html>\"", "[1]", """["n2k.115",null]""")) assertEquals(other, null, read(other))
+    }
+
     private val antennas get() = form.groups(values).flatMap { it.fields }.single { it.kind is SchemaForm.Kind.List }
 
     @Test fun drawsTheAntennasAsAList() {

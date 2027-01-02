@@ -3,6 +3,10 @@ import Foundation
 /// How the form of the GPS antennas maps to what the server keeps, which the page's file leaves to code. The web's is in
 /// src/settings/antennas.ts.
 public enum Antennas {
+    /// What Signal K adds to an antenna's name for the source of the position it corrected. An antenna with that source
+    /// does nothing.
+    private static let corrected = ".ccrp"
+
     /// Whether an answer is about the antennas. Any other would draw as no antennas, and saving that would remove them all.
     static func isAnswer(_ loaded: JSON) -> Bool { loaded["correction"]?.string != nil && loaded["sensors"]?.array != nil }
 
@@ -49,14 +53,16 @@ public enum Antennas {
         return .object(["correction": form["correction"] ?? "off", "sensors": .array(sensors)])
     }
 
-    /// The sources that the value of `navigation.position` came from.
-    public static func reporting(_ position: JSON) -> [String] {
-        (position["values"]?.object?.keys ?? []) + [position["$source"]?.string].compactMap(\.self)
+    /// The receivers in the server's answer, or nothing when it is an answer about something else.
+    public static func reporting(_ answer: JSON) -> [String]? {
+        guard let listed = answer.array else { return nil }
+        let sources = listed.compactMap(\.string)
+        return sources.count == listed.count ? sources : nil
     }
 
-    /// The sources that report a position, and any already set up that are quiet right now.
+    /// The receivers that report a position, and any already set up that are quiet right now.
     public static func sources(reporting: [String], in loaded: JSON) -> [String] {
         let saved = (loaded["sensors"]?.array ?? []).compactMap { $0["$source"]?.string }.filter { !$0.isEmpty }
-        return Set(reporting + saved).sorted()
+        return Set(reporting.filter { !$0.hasSuffix(corrected) } + saved).sorted()
     }
 }

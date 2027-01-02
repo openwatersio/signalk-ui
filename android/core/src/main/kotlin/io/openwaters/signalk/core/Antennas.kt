@@ -12,6 +12,9 @@ import kotlin.math.abs
 object Antennas {
     const val NAME = "antennas"
 
+    /** What Signal K adds to an antenna's name for the source of the position it corrected. An antenna with that source does nothing. */
+    private const val CORRECTED = ".ccrp"
+
     /** Signal K always answers with both, and with an empty list when there are no antennas. */
     fun canRead(loaded: JsonElement): Boolean = loaded["correction"].string != null && loaded["sensors"] is JsonArray
 
@@ -51,9 +54,12 @@ object Antennas {
         )
     }
 
-    /** Sources that report a position, and any already set up that are quiet right now. */
+    /** The receivers in the server's answer, or nothing when it is an answer about something else. */
+    fun reporting(answer: JsonElement): List<String>? = (answer as? JsonArray)?.map { it.string ?: return null }
+
+    /** Receivers that report a position, and any already set up that are quiet right now. */
     fun sourcesFor(reporting: List<String>, loaded: JsonElement): List<String> =
-        (reporting + loaded["sensors"].array.mapNotNull { it["\$source"].string }.filter { it.isNotEmpty() }).distinct().sorted()
+        (reporting.filter { !it.endsWith(CORRECTED) } + loaded["sensors"].array.mapNotNull { it["\$source"].string }.filter { it.isNotEmpty() }).distinct().sorted()
 
     /** Written as the server writes it, such as 4 and not 4.0. */
     private fun numberOf(value: Double) = Json.parseToJsonElement(plain(value))

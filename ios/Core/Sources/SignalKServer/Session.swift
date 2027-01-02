@@ -825,10 +825,11 @@ public final class Session: Identifiable {
     /// The named lists that a page's settings choose from, by name.
     public func choices(for file: SettingsFile, in loaded: JSON) async throws -> [String: [String]] {
         guard file.convert == "antennas" else { return [:] }
-        // A boat that has no position yet still has the sources already set up.
-        let position = try? await reachable().json("/signalk/v1/api/vessels/self/navigation/position")
-        try Task.checkCancellation()
-        return ["positionSources": Antennas.sources(reporting: Antennas.reporting(position ?? .null), in: loaded)]
+        // Every receiver heard in the last minute. The position itself has only the ones that won by priority.
+        guard let reporting = Antennas.reporting(try await reachable().json("/skServer/positionSources")) else {
+            throw ServerError(status: nil, message: "The server answered with something else.")
+        }
+        return ["positionSources": Antennas.sources(reporting: reporting, in: loaded)]
     }
 
     /// Sends a page of settings, and remembers the restart that it waits for, which the page or the server's answer names.
