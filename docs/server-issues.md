@@ -46,7 +46,7 @@ These would help other clients the most:
 - **Where:** `PUT /signalk/v1/unitpreferences/config` replaces `config.json`. There is no field update or patch, unlike application data.
 - **What happens:** a client has to read the file, change the preset and write it all back. Two admins saving at once lose whichever change lands first, along with anything else in the file.
 - **In this UI:** it reads and writes back, and stops if the read fails. Each person's own preset is saved as a JSON Patch on application data, which the server applies under a file lock.
-- **Custom presets too:** `PUT /presets/custom/:name` replaces the whole preset with no version check, so two admins editing one preset at once lose whichever save lands first.
+- **Custom presets too:** `PUT /presets/custom/:name` replaces the whole preset with no version check, so two admins editing one preset at once lose whichever save lands first. Saving one that another admin deleted makes it again. The web UI reads the list of presets right before it saves, and stops if the preset is gone or if another has its name. A change in the moment between those two requests isn't noticed, and neither is one to the preset's units while someone edits it.
 
 ## A connection can only be saved whole
 
@@ -145,7 +145,7 @@ These would help other clients the most:
 - **Where:** `PUT /signalk/v1/unitpreferences/presets/custom/:name` refuses only `metric`, `imperial-us` and `imperial-uk`. The server has six built-in presets, and it looks a name up among custom presets first.
 - **What happens:** a custom preset saved as `nautical-metric` takes the built-in one's place for everyone, and the presets list shows both under one name. Upload refuses every built-in name, so only `PUT` lets it through.
 - **Evidence:** found by reading the code, not yet reproduced.
-- **In this UI:** a copy gets an ID no preset uses. An imported file replaces the custom preset it's named after, once asked, and one named after a built-in preset gets an ID of its own. Both wait for the list of presets, so they know which IDs are taken.
+- **In this UI:** a copy gets an ID no preset uses. An imported file replaces the custom preset it's named after, once asked, and one named after a built-in preset gets an ID of its own. Both read the list of presets right before they save, so they know which IDs are taken.
 
 ## Only admins can change one kind of value
 
