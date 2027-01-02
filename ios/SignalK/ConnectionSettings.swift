@@ -38,6 +38,9 @@ struct ConnectionSettings: View {
                 NoSuchConnection()
             } else if started != nil {
                 settings
+            } else {
+                // A page that draws nothing never appears, and then never takes the connection either.
+                ProgressView()
             }
         }
         .navigationTitle("Settings")

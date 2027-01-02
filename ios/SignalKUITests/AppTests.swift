@@ -312,7 +312,7 @@ final class AppTests: XCTestCase {
             picture("9b More of it", after: 1)
             app.swipeDown()
         }
-        open(app.buttons[hasWebUI ? "Home background" : "Standard admin UI"].firstMatch, to: app.webViews.firstMatch)
+        open(app.buttons[hasWebUI ? "Background" : "Standard admin UI"].firstMatch, to: app.webViews.firstMatch)
         see(app.webViews.staticTexts[hasWebUI ? "Background" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
         if hasWebUI {
@@ -698,7 +698,9 @@ final class AppTests: XCTestCase {
         see(labeled(id)).tap()
         see(app.switches["Enabled"].firstMatch)
         // The tab bar has a button with the same name.
-        see(app.collectionViews.buttons["Settings"].firstMatch).tap()
+        let settings = see(app.collectionViews.buttons["Settings"].firstMatch)
+        picture("0 The connection", after: 1)
+        settings.tap()
 
         let bar = app.navigationBars["Settings"]
         let save = see(bar.buttons["Save"])
@@ -1597,7 +1599,7 @@ final class AppTests: XCTestCase {
         signIn()
         go(to: "Settings")
         openBoat()
-        open(app.buttons["Home background"].firstMatch, to: app.webViews.firstMatch)
+        open(app.buttons["Background"].firstMatch, to: app.webViews.firstMatch)
         let delay = see(app.webViews.textFields["Delay"])
         delay.tap()
         delay.typeText("3")
