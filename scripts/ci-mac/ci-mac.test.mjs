@@ -464,7 +464,7 @@ it('agrees with the workflows on names', () => {
 it('lets test runs wait for their turn without a runner, and cancels none', () => {
   const workflow = readFileSync('.github/workflows/native.yml', 'utf8')
   const job = workflow.split(/^ {2}(?=[\w-]+:$)/m).find((each) => each.startsWith('find-mac:'))
-  expect(job).toMatch(/ {4}concurrency:\n {6}group: find-mac-\$\{\{ inputs\.app \|\| 'tests' \}\}\n {6}queue: max\n/)
+  expect(job).toMatch(/ {4}concurrency:\n {6}group: find-mac\n {6}queue: max\n/)
 })
 
 describe('a run whose tests lost our Mac', () => {
