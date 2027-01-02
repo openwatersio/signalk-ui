@@ -45,7 +45,14 @@ data class SchemaForm(
         data class Text(val isSecret: Boolean) : Kind
         data class Number(val isWhole: Boolean) : Kind
         data object Toggle : Kind
-        data class Choice(val options: List<Option>) : Kind
+        data class Choice(val options: kotlin.collections.List<Option>) : Kind
+        /**
+         * A list of values that are all described alike.
+         *
+         * @param item what the schema says of each of them.
+         * @param isGroup whether each is a group of settings, which has a form of its own, or one setting.
+         */
+        data class List(val item: JsonObject, val isGroup: Boolean) : Kind
     }
 
     data class Option(val value: JsonElement, val title: String)
@@ -76,7 +83,7 @@ data class SchemaForm(
                     if ("properties" in child || child["type"].string == "object") {
                         flush()
                         add(child, path + name, titled)
-                    } else kindOf(child, name)?.let { kind ->
+                    } else (listKind(child, name) ?: kindOf(child, name))?.let { kind ->
                         loose += Field(path + name, titled, child["description"].string, kind, name in required, child)
                     }
                 }
@@ -99,7 +106,18 @@ data class SchemaForm(
         repeat(10) {
             val before = filled
             for (field in groups(before).flatMap { it.fields }) {
-                if (filled.read(field.path) != null) continue
+                // What was saved where a group is now, such as by an older version of a plugin, isn't written over.
+                if (field.path.indices.drop(1).any { filled.read(field.path.take(it))?.let { above -> above !is JsonObject } == true }) continue
+                val held = filled.read(field.path)
+                if (field.kind is Kind.List) {
+                    // A list that isn't there is an empty one, which the standard admin UI gives plugins, and many would crash without it.
+                    val items = held as? JsonArray ?: (if (held == null) field.schema["default"] as? JsonArray ?: JsonArray(emptyList()) else null) ?: continue
+                    val form = itemForm(field)
+                    val whole = if (form == null) items else JsonArray(items.map { if (it is JsonObject) form.filled(it, isPlugin) else it })
+                    if (whole != held) filled = filled.write(field.path, whole)
+                    continue
+                }
+                if (held != null) continue
                 val given = field.schema["default"]?.takeUnless { isPlugin && it is JsonNull }
                 val start = given ?: field.schema["oneOf"].array.firstOrNull()?.get("const").takeIf { isPlugin }
                 if (start != null) filled = filled.write(field.path, start)
@@ -109,14 +127,77 @@ data class SchemaForm(
         return filled
     }
 
-    /** What is wrong, by the setting's `id` and in the order they show, for the settings that show. */
-    fun errors(values: JsonElement): Map<String, String> =
-        groups(values).flatMap { it.fields }.mapNotNull { field -> error(field, values.read(field.path))?.let { field.id to it } }.toMap()
+    /**
+     * What is wrong, by the setting's `id` and in the order they show, for the settings that show. What is wrong in an item
+     * of a list is by the list's `id`, the item's place and the setting's `id` in it, such as ".servers.0.host".
+     */
+    fun errors(values: JsonElement): Map<String, String> = groups(values).flatMap { it.fields }.flatMap { field ->
+        val value = values.read(field.path)
+        // Only a list that isn't there at all is empty. Anything else in its place is none.
+        if (field.kind is Kind.List && value != null && value !is JsonArray) return@flatMap listOf(field.id to "Must be array")
+        if (field.kind !is Kind.List || value !is JsonArray) return@flatMap listOfNotNull(error(field, value)?.let { field.id to it })
+        val form = itemForm(field)
+        value.flatMapIndexed { index, item ->
+            val at = "${field.id}.$index"
+            when {
+                form == null -> listOfNotNull(itemError(itemField(field, item, index), item)?.let { at to it })
+                item !is JsonObject -> listOf(at to "Must be object")
+                else -> form.errors(item).map { (id, words) -> "$at$id" to words }
+            }
+        }
+    }.toMap()
+
+    /**
+     * An item that was added and not filled in is nothing, which is none of what the list holds. Nor is an empty text a
+     * number or, unless it is listed, a choice. A setting outside a list that is empty isn't saved, and an item is.
+     */
+    private fun itemError(one: Field, item: JsonElement): String? = when (val kind = one.kind) {
+        is Kind.Number -> if (item is JsonNull || item.string == "") (if (kind.isWhole) "Must be integer" else "Must be number") else error(one, item)
+        is Kind.Choice -> if (kind.options.any { isSame(it.value, item) }) null else NOT_LISTED
+        else -> if (item is JsonNull) "Must be string" else error(one, item)
+    }
+
+    /** The form of one item of a list whose items are groups of settings. */
+    fun itemForm(list: Field): SchemaForm? = (list.kind as? Kind.List)?.takeIf { it.isGroup }?.let { SchemaForm(it.item, requiredWords = requiredWords) }
+
+    /** The one setting that an item is, in a list of plain values. It is called as the item is. */
+    fun itemField(list: Field, value: JsonElement?, index: Int): Field {
+        val item = (list.kind as Kind.List).item
+        return Field(list.path, itemName(list, value, index), null, kindOf(item, list.path.last())!!, isRequired = false, item)
+    }
+
+    /** An item to add to a list: a group with its defaults, and a plain value with its default or still to fill in. */
+    fun newItem(list: Field, isPlugin: Boolean = false): JsonElement {
+        itemForm(list)?.let { return it.filled(JsonObject(emptyMap()), isPlugin) }
+        val item = (list.kind as Kind.List).item
+        return item["default"]?.takeUnless { isPlugin && it is JsonNull } ?: item["oneOf"].array.firstOrNull()?.get("const").takeIf { isPlugin } ?: JsonNull
+    }
+
+    /**
+     * What to call one item of a list: its own name if it has one, or the first text in it. A default says nothing about
+     * which item it is, so it isn't used. Nor is a secret, which a heading would show, or text the schema doesn't list,
+     * which might be one. Without a name it is numbered, as what the schema calls each one. The web's is `itemName` in
+     * src/settings/schema.ts.
+     */
+    fun itemName(list: Field, value: JsonElement?, index: Int): String {
+        val item = (list.kind as Kind.List).item
+        val texts = (value as? JsonObject).orEmpty().mapNotNull { (name, held) ->
+            val listed = item["properties"][name] as? JsonObject ?: return@mapNotNull null
+            val text = held.string?.takeIf { it.isNotBlank() && it != listed["default"].string } ?: return@mapNotNull null
+            if (listed["format"].string == "password" || SECRET.containsMatchIn(name)) null else name to text
+        }
+        (texts.find { NAMES_IT.containsMatchIn(it.first) } ?: texts.firstOrNull())?.let { return it.second }
+        return "${item["title"].string?.ifEmpty { null } ?: "Item"} ${index + 1}"
+    }
 
     private fun error(field: Field, value: JsonElement?): String? {
-        if (value == null || value is JsonNull || value.string == "") return if (field.isRequired) requiredWords[field.path.last()] ?: "Required" else null
+        // Typing a setting empty takes it away. An empty text that is there is a default or was saved, and the schema's rules hold for it.
+        val isHeldEmpty = value.string == "" && field.kind is Kind.Text && !field.isRequired
+        if (value == null || value is JsonNull || value.string == "" && !isHeldEmpty) return if (field.isRequired) requiredWords[field.path.last()] ?: "Required" else null
         fun limit(name: String) = field.schema[name].number
         return when (field.kind) {
+            // What is wrong in its items is said of each of them.
+            is Kind.List -> if (value is JsonArray) null else "Must be array"
             is Kind.Choice -> if (field.kind.options.any { isSame(it.value, value) }) null else NOT_LISTED
             Kind.Toggle -> if (value.bool == null) "Must be boolean" else null
             is Kind.Number -> {
@@ -157,6 +238,19 @@ data class SchemaForm(
 }
 
 private val SECRET = Regex("passw|passphrase|secret|token|api_?key", RegexOption.IGNORE_CASE)
+
+/** The settings an item is likely called by. */
+private val NAMES_IT = Regex("name|title|label", RegexOption.IGNORE_CASE)
+
+/** A list whose items are all one setting this form draws, or all one group of settings. */
+private fun listKind(schema: JsonObject, name: String): SchemaForm.Kind.List? {
+    if (schema["type"].string != "array") return null
+    val item = schema["items"] as? JsonObject ?: return null
+    val isGroup = "properties" in item || item["type"].string == "object"
+    // A switch is on or off, and an item that was only added is neither.
+    val one = if (isGroup) null else kindOf(item, name)?.takeUnless { it == SchemaForm.Kind.Toggle }
+    return if (isGroup || one != null) SchemaForm.Kind.List(item, isGroup) else null
+}
 
 private fun kindOf(schema: JsonObject, name: String): SchemaForm.Kind? {
     fun plainText(value: JsonElement) = value.string ?: value.text
@@ -206,6 +300,19 @@ fun enteredNumber(typed: String): JsonElement? {
     return Json.parseToJsonElement(plain(number))
 }
 
+/**
+ * What was wrong in the items of a list, once they are in other places, so that it stays with its own item.
+ *
+ * @param list the list's `id`.
+ * @param from for each place, where its item was, or nothing for one that is new.
+ */
+fun Map<String, String>.withItemsMoved(list: String, from: List<Int?>): Map<String, String> = entries.mapNotNull { (id, words) ->
+    val rest = id.removePrefix("$list.").takeIf { id.startsWith("$list.") } ?: return@mapNotNull id to words
+    val was = rest.substringBefore('.').toIntOrNull() ?: return@mapNotNull id to words
+    val place = from.indexOf(was).takeIf { it >= 0 } ?: return@mapNotNull null
+    "$list.$place${rest.removePrefix(was.toString())}" to words
+}.toMap()
+
 /** A value as someone types it: a number without ".0", and text as it is. */
 val JsonElement.entry: String get() = string ?: if (number != null) text else ""
 
@@ -238,12 +345,18 @@ enum class PluginSettings {
         /** Rules about a value that the form doesn't check for a choice, which is only checked to be one of those offered. */
         private val CHECKED = NUMBERS + "pattern"
 
-        private fun isDrawn(group: JsonObject, isRoot: Boolean = true): Boolean {
+        /** What a schema can say of a list. How many items it may have, and that they differ, the form doesn't check. */
+        private val LISTED = setOf("type", "title", "description", "items", "default")
+
+        /** @param inList whether the group is an item of a list, which has no lists of its own here. */
+        private fun isDrawn(group: JsonObject, isRoot: Boolean = true, inList: Boolean = false): Boolean {
             // A group's own default would have to be put together with those of its settings.
             if (group.keys.any { it !in DRAWN } || "oneOf" in group || "enum" in group || "default" in group || "format" in group) return false
             if (group["type"]?.let { it.string == "object" } == false) return false
             // The web has a button to add settings to a group that allows others.
             if ("additionalProperties" in group && group["additionalProperties"].bool != false) return false
+            // An item that was saved with more than the schema lists would have to be refused, which the form doesn't check.
+            if (inList && "additionalProperties" in group) return false
             if ("required" in group && group["required"] !is JsonArray) return false
             // A group is saved once something in it is, so the form can't say that one must be there, or what one that isn't would need.
             if (!isRoot && ("required" in group || "description" in group)) return false
@@ -251,8 +364,26 @@ enum class PluginSettings {
             val required = group["required"].array.mapNotNull { it.string }
             return settings.isNotEmpty() && settings.all { (name, setting) ->
                 when {
-                    setting !is JsonObject || setting.keys.any { it !in DRAWN } -> false
-                    "properties" in setting || setting["type"].string == "object" -> name !in required && isDrawn(setting, isRoot = false)
+                    setting !is JsonObject -> false
+                    setting["type"].string == "array" -> !inList && isList(setting, name)
+                    else -> isSetting(setting, name, isRequired = name in required, inList)
+                }
+            }
+        }
+
+        /**
+         * A list of one kind of thing: a setting the form draws, or a group of them. An item that is a group is there
+         * once it is added, so it can say what it needs.
+         */
+        private fun isList(list: JsonObject, name: String): Boolean {
+            if (list.keys.any { it !in LISTED } || "default" in list && list["default"] !is JsonArray) return false
+            val item = list["items"] as? JsonObject ?: return false
+            return if ("properties" in item || item["type"].string == "object") isDrawn(item, isRoot = true, inList = true) else isSetting(item, name, isRequired = false, inList = true) && listKind(list, name) != null
+        }
+
+        private fun isSetting(setting: JsonObject, name: String, isRequired: Boolean, inList: Boolean): Boolean = when {
+                    setting.keys.any { it !in DRAWN } -> false
+                    "properties" in setting || setting["type"].string == "object" -> !isRequired && isDrawn(setting, isRoot = false, inList = inList)
                     "format" in setting && setting["format"].string != "password" -> false
                     "required" in setting || "additionalProperties" in setting -> false
                     // Older drafts wrote some rules another way, such as an "exclusiveMinimum" of true.
@@ -260,8 +391,6 @@ enum class PluginSettings {
                     "type" in setting && setting["type"].string == null -> false
                     ("oneOf" in setting || "enum" in setting) && !isChoice(setting) -> false
                     else -> kindOf(setting, name) != null
-                }
-            }
         }
 
         /** Choices written as plain values, or each as one value with a title, that are all different. */
@@ -272,8 +401,17 @@ enum class PluginSettings {
                 if (options.any { it !is JsonObject || "const" !in it || it.keys.any { key -> key != "const" && key != "title" } }) return false
                 options.map { it["const"]!! }
             }
+            // A choice of another type than the setting's is one the schema refuses, and one with no plain type says more than a menu can.
+            val fits: (JsonElement) -> Boolean = when (setting["type"]) {
+                null -> { value -> value is JsonPrimitive }
+                JsonPrimitive("string") -> { value -> value.string != null }
+                JsonPrimitive("number") -> { value -> value.number != null }
+                JsonPrimitive("integer") -> { value -> value.number?.let { it % 1 == 0.0 } == true }
+                JsonPrimitive("boolean") -> { value -> value.bool != null }
+                else -> { _ -> false }
+            }
             // The form takes null for a setting nobody filled in, so it can't save null as a choice.
-            return values.isNotEmpty() && values.none { it is JsonNull } && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
+            return values.isNotEmpty() && values.all(fits) && values.none { it is JsonNull } && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
         }
     }
 }
