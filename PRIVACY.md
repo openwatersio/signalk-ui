@@ -17,13 +17,17 @@ The apps connect to the servers in your list, on your boat's network or over the
 
 Whoever runs a server can see your requests to it, and decides what it keeps. That includes the demo boat, which sees your IP address like any website does. When a server's address starts with `http://`, the connection isn't encrypted, and others on the network may be able to read it.
 
-## Plugin icons and pictures
+## Plugins
 
 A server's admin can see plugins in the apps, with their icons. Most icons come from the server itself.
 
 On an iPhone or iPad, when the server doesn't have a plugin's icon, the app gets it from the web address the server gives for it. That is usually a public site that holds the files of published plugins, such as `unpkg.com`. The site can see your IP address and which icon was asked for, which can show what is installed on your boat or which plugins you looked at. The app sends it no cookies and nothing about your sign-in. On Android the app itself gets icons only from your server.
 
 On both, some pages about plugins are your server's own web pages, shown inside the app. They can load icons, screenshots and other pictures from sites like that one.
+
+When you open the list of a plugin's versions, your device asks npm, the service most plugins are published on, at `registry.npmjs.org`. npm can see your IP address and which plugin you looked at. The request has nothing about your sign-in.
+
+When your server's own web page makes one of these requests, the other site can also see the address the app uses for your server.
 
 ## Apps from your server
 
