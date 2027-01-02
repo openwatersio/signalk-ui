@@ -194,7 +194,8 @@ suspend fun Session.updatePlugin(id: String, shown: String? = null, limitMs: Lon
             ).also { updateOffers = it }
             val version = offers.read.await()[id]?.ifEmpty { null }
             // One the store no longer offers, or offers another version of than was agreed to, is shown as what it is now.
-            if (version == null || shown != null && version != shown) return@async readStore(reachable()).let {}
+            // When that can't be read, the page still shows what was asked for, so it is told.
+            if (version == null || shown != null && version != shown) return@async readStore(reachable())?.let { throw it } ?: Unit
             /** Whether the answer is still what the app knows: nothing newer came in, or what did says the same of this plugin. */
             fun stands(): Boolean {
                 if (era != before) return false

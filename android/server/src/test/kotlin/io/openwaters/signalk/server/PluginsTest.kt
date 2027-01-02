@@ -777,6 +777,32 @@ class PluginsTest {
         // Someone who was shown another version than the store has by now agreed to that one, so nothing is sent.
         session.updatePlugin("signalk-wind", shown = "1.9.0", newsMs = 200)
         assertEquals(1, sent().size)
+        // When what the store has by now can't then be read for the page, the update says so.
+        val newer = """{"available":[],"installed":[],"updates":[{"name":"signalk-wind","version":"3.0.0"}],"installing":[]}"""
+        reads.set(0)
+        boat.instead[STORE] = { if (reads.incrementAndGet() == 1) boat.json(newer) else boat.json("""{"message":"Disk full"}""", 500) }
+        assertEquals("Disk full", runCatching { session.updatePlugin("signalk-wind", shown = "2.0.0", newsMs = 200) }.exceptionOrNull()?.message)
+        assertEquals(1, sent().size)
+        // Another read of the store that overtakes the answer, with no news from Signal K, counts as news does.
+        answer(STORE, offer)
+        session.reloadHousekeeping()
+        session.until { state -> state.plugins.all.any { it.installed?.update == "2.0.0" } }
+        reads.set(0)
+        boat.instead[STORE] = {
+            when (reads.incrementAndGet()) {
+                1 -> {
+                    runBlocking {
+                        session.reloadHousekeeping()
+                        session.until { state -> state.plugins.all.none { it.hasUpdate } }
+                    }
+                    boat.json(offer)
+                }
+                else -> boat.json(gone)
+            }
+        }
+        session.updatePlugin("signalk-wind", newsMs = 200)
+        assertEquals(1, sent().size)
+        assertTrue(reads.get() >= 3)
         // What an install was decided on is asked once more right before it is sent.
         assertEquals("It didn’t answer.", runCatching { session.installPlugin("signalk-tides", "1.0.0", ifStill = { false }) }.exceptionOrNull()?.message)
         assertEquals(1, sent().size)
