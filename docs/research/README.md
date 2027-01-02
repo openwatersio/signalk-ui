@@ -9,6 +9,7 @@ Each note is true as of the date of its evidence. A note is corrected when new e
 | Note | The question it answers | Evidence from |
 | --- | --- | --- |
 | [Signal K's admin UI](signal-k/admin-ui.md) | What does the stock admin UI do, page by page, and what can a new one add? | by 2026-12-20 |
+| [Charts and map plugins](signal-k/charts-and-map-plugins.md) | What do the chart apps offer, what do plugins use from them, and how do other charting apps connect? | 2026-12-25 |
 | [Platform constraints](signal-k/platform-constraints.md) | What can a plugin do on a released server? | by 2026-12-20, some by 2026-12-31 |
 | [Signal K UI ecosystem](signal-k/signalk-ui-ecosystem.md) | What do KIP, Skip, Freeboard-SK and the other apps do, and how can each be extended? | 2026-12-20 |
 
