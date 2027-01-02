@@ -46,13 +46,11 @@ struct SchemaFormRows: View {
             EntryRow(title: field.title) {
                 Group {
                     if isSecret {
-                        SecureField(field.title, text: text, prompt: Text(""))
+                        SecureField(field.title, text: text)
                     } else {
-                        TextField(field.title, text: text, prompt: Text(""))
+                        TextField(field.title, text: text)
                     }
                 }
-                // An empty prompt would leave the field without a name.
-                .accessibilityLabel(field.title)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             } under: {
@@ -126,10 +124,9 @@ private struct NumberField: View {
     @State private var text = ""
 
     var body: some View {
-        TextField(title, text: $text, prompt: Text(""))
+        TextField(title, text: $text)
             // The pads for numbers have no minus.
             .keyboardType(canBeNegative ? .numbersAndPunctuation : isWhole ? .numberPad : .decimalPad)
-            .accessibilityLabel(title)
             .onChange(of: text) { _, text in
                 let entered = JSON.entered(number: text)
                 if entered != value { value = entered }

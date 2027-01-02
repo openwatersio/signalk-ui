@@ -51,7 +51,7 @@ The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manag
 
 ### The main menu, in order
 
-The design is in [navigation.md](specs/navigation.md). The web comes first, then both phone apps.
+The design is in [navigation.md](specs/navigation.md).
 
 | Step | Delivers | Waits for |
 | --- | --- | --- |
@@ -61,7 +61,10 @@ The design is in [navigation.md](specs/navigation.md). The web comes first, then
 | **4. Web: a narrow side menu, built** | [Icons with small names](specs/navigation.md#the-side-menu) on every screen wider than a phone | |
 | **5. iOS and Android: Settings in place of Account, built** | The boat's row and page, Boats, and Appearance and Alerts under "This iPhone" or "This phone" | Step 1 |
 | **6. iOS and Android: the bar over an open app, built** | Back, the app's name and a menu with the other places and "Reload", and one bar and one menu over a page of the web UI | Step 2 |
-| **7. iOS and Android: dashboards in the menu, built** | Each dashboard as a place, in the system's bar on iOS, and in a bar with a More of ours or a rail on Android. Editing them [where they show](specs/navigation.md#editing-the-dashboards) comes with editing dashboards in the apps | Step 3, and [dashboards in the apps](native/PLAN.md#stages) |
+| **7. iOS and Android: dashboards in the menu, built** | Each dashboard as a place, in the system's bar on iOS, and in a bar with a More of ours or a rail on Android. | Step 3, and [dashboards in the apps](native/PLAN.md#stages) |
+| **8. iOS and Android: the layout on a phone** | [The dashboard in the bottom row](specs/navigation.md#on-a-phone), between a menu and search, and the bell at the top | |
+| **9. iOS and Android: editing dashboards** | Adding, naming, ordering and removing them [where they show](specs/navigation.md#editing-the-dashboards), and arranging what is on them | Step 8 |
+| **10. Web: the layout on a phone** | The same layout in a browser on a phone | |
 
 ### Parity
 

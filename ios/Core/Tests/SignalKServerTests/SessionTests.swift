@@ -731,6 +731,34 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     /// Both come with Signal K, and neither has been set up on the test server.
+    /// Something else can answer in the server's place. A save made from that would leave a plugin without its settings.
+    @Test func savesNothingForAPluginFromAnAnswerThatIsNotTheList() async throws {
+        let (plugin, list) = ("signalk-n2kais-to-nmea0183", "/skServer/plugins")
+        let way = try await Way(to: Live.addresses[1])
+        way.answer("/nothing", with: "{}")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        defer { session.stop() }
+        for answer in [#""<html>Sign in</html>""#, "{}", #"[{"id": "another", "data": {}}]"#] {
+            way.answer(list, with: answer)
+            await #expect(throws: ServerError.self) { try await session.setEnabled(true, plugin: plugin) }
+        }
+        #expect(!way.asked.contains { $0.hasPrefix("POST \(list)/") })
+        // One listed without a place for what is saved isn't Signal K's list either, and a settings save goes the same way.
+        way.answer(list, with: #"[{"id": "\#(plugin)"}]"#)
+        await #expect(throws: ServerError.self) { try await session.save(plugin: plugin) { _ in .object(JSON.Object()) } }
+        #expect(!way.asked.contains { $0.hasPrefix("POST \(list)/") })
+        // A page in place of the server's answer to the save means nothing was saved.
+        way.answer(list, with: #"[{"id": "\#(plugin)", "data": {"enabled": false, "configuration": {}}}]"#)
+        way.answer("\(list)/\(plugin)/config", with: #""<html>Sign in to \#(list)/\#(plugin)/config</html>""#)
+        await #expect(throws: ServerError.self) { try await session.save(plugin: plugin) { $0 ?? .object(JSON.Object()) } }
+        await #expect(throws: ServerError.self) { try await session.setEnabled(false, plugin: plugin) }
+        #expect(way.asked.filter { $0 == "POST \(list)/\(plugin)/config" }.count == 2)
+    }
+
     @Test func turnsAPluginOnAndOff() async throws {
         let (plugin, package, list) = ("signalk-n2kais-to-nmea0183", "signalk-n2kais-to-nmea0183", "/skServer/plugins")
         let admin = try await admin()

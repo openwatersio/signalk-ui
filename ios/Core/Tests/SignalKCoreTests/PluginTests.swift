@@ -319,6 +319,13 @@ struct PluginTests {
         #expect(SchemaForm.startingConfiguration(lists)?.isSame(as: json(#"{"paths": [], "group": {"more": []}}"#)) == true)
         // A default of nothing is no default, as the standard admin UI has it.
         #expect(SchemaForm.startingConfiguration(json(#"{"properties": {"rate": {"type": "number", "default": null}}}"#)) == json("{}"))
+        // Where nothing is one of a required setting's choices, it stays the default, as on the web. The app's form has no
+        // way to show that choice, so the settings are asked for first.
+        let choosesNothing = json(#"{"required": ["unit"], "properties": {"unit": {"enum": [null, "m", "ft"], "default": null}}}"#)
+        #expect(SchemaForm.startingConfiguration(choosesNothing) == nil)
+        // Not required, it is no default, and the plugin starts without it.
+        let mayChoose = json(#"{"properties": {"unit": {"enum": [null, "m", "ft"], "default": null}}}"#)
+        #expect(SchemaForm.startingConfiguration(mayChoose) == json("{}"))
         let choice = #"""
             {"properties": {"mode": {"type": "string", "enum": ["tcp", "udp"], "default": "tcp"}},
              "dependencies": {"mode": {"oneOf": [
@@ -355,6 +362,15 @@ struct PluginTests {
         // A choice with a limit besides its list, and a titled choice that says more than its value.
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"n": {"type": "integer", "enum": [0, 1], "minimum": 1}}}"#), uiSchema: nil))
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"n": {"type": "string", "oneOf": [{"const": "a", "minLength": 2}, {"const": "bb"}]}}}"#), uiSchema: nil))
+        // A limit written as an older schema writes it, a choice of nothing, and two choices with one value.
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"n": {"type": "number", "minimum": 0, "exclusiveMinimum": true}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"oneOf": [{"const": null, "title": "None"}, {"const": "auto"}]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": [null, "auto"]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"oneOf": [{"const": "a"}, {"const": "a", "title": "A"}]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": [{"a": 1, "b": 2}, {"b": 2, "a": 1}]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": ["a", "b"], "oneOf": [{"const": "a"}, {"const": "b"}]}}}"#), uiSchema: nil))
+        // A group that may hold more than it names, where the web has a button to add them.
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "additionalProperties": true, "properties": {"a": {"type": "string"}}}}}"#), uiSchema: nil))
         // What a group says about itself: how many settings it holds, what it starts as, that nothing else may be in it.
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "maxProperties": 1, "properties": {"a": {"type": "boolean"}}}}}"#), uiSchema: nil))
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "default": {"port": 2000}, "properties": {"port": {"type": "number"}}}}}"#), uiSchema: nil))
