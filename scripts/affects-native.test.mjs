@@ -58,7 +58,12 @@ it('tests an app when what runs its tests changes', () => {
   for (const file of ['.github/workflows/native.yml', 'scripts/affects-native.sh', 'mise.toml'])
     expect(affects(file), file).toEqual(['ios', 'android'])
   expect(affects('scripts/test-logs/gradle.mjs')).toEqual(['android'])
-  for (const file of ['scripts/test-logs/xcode.mjs', 'scripts/start-simulator.sh', 'scripts/slim-simulator.sh', 'scripts/secure-proxy.mjs'])
+  for (const file of [
+    'scripts/test-logs/xcode.mjs',
+    'scripts/start-simulator.sh',
+    'scripts/slim-simulator.sh',
+    'scripts/secure-proxy.mjs'
+  ])
     expect(affects(file), file).toEqual(['ios'])
   expect(affects('scripts/test-logs/log.mjs')).toEqual(['ios', 'android'])
 })
