@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.core.BoatNotification
@@ -50,7 +51,7 @@ private class Standing(val session: Session, val boat: String, val title: String
 /**
  * The alarms to say something about, the most urgent first.
  *
- * @param hasOwn whether the open boat's count, where nothing else on the page says that there are any.
+ * @param hasOwn whether the open boat's count, wherever the page doesn't list them itself.
  * @param besides the key of the open boat's alarm that the page is about.
  */
 @Composable
@@ -66,15 +67,14 @@ private fun standingsOf(servers: Servers, open: Session, hasOwn: Boolean, beside
 }
 
 /**
- * What stands above every page beside the main menu: an alarm the menu can't show, and a connection that is gone. The open
- * boat's count is on the menu, which is little to go by for someone who looks at a web app.
+ * What stands above every page beside the main menu: an alarm, and a connection that is gone.
  *
  * @return whether anything does, and so takes the place of the space behind the clock.
  */
 @Composable
 @Suppress("ComposableNaming") // It draws, and says whether it did.
-fun Notices(servers: Servers, open: Session, isAppOpen: Boolean, isLost: Boolean, onAlarm: (Session, BoatNotification) -> Unit): Boolean {
-    val alarms = standingsOf(servers, open, hasOwn = isAppOpen)
+fun Notices(servers: Servers, open: Session, hasOwn: Boolean, besides: String?, isLost: Boolean, onAlarm: (Session, BoatNotification) -> Unit): Boolean {
+    val alarms = standingsOf(servers, open, hasOwn, besides)
     if (alarms.isEmpty() && !isLost) return false
     // The clock and battery keep the page's color behind them, since they can't be read on every bar's.
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -146,7 +146,8 @@ private fun Notice(
         ) {
             icon()
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium)
+                // A long one would leave the page no room.
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (onClick == null) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 if (more > 0) Text("and $more more", style = MaterialTheme.typography.bodySmall)
             }
             if (onClose != null) IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") }

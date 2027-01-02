@@ -167,9 +167,14 @@ fun MainScreen(
         Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
             // The menu at the side has already made room for a camera there.
             Column(if (menu in RAILS) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier) {
-                // What fills the screen covers the foot of a phone's page as well.
+                // Notifications lists the open boat's own, and an alarm's page is about that one. What fills the screen covers
+                // both, and the foot of a phone's page as well.
                 val isCovered = (!navigator.opensOver || full.view != null) &&
-                    Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }, isLost = isLost && !navigator.current.saysWhenLost, onAlarm)
+                    Notices(
+                        servers, open, hasOwn = navigator.current != Screen.Notifications || full.view != null,
+                        besides = (navigator.current as? Screen.Alarm)?.key.takeIf { full.view == null },
+                        isLost = isLost && !navigator.current.saysWhenLost, onAlarm,
+                    )
                 val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
                 Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.

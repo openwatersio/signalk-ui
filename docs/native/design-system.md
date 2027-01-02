@@ -223,7 +223,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | The list | A `List` with the name and one line of status, and the address when two have the same name. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the names of the boats nearby, and a link to enter an address | A full screen, the same |
 | Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Back forgets the boat just added | The same |
-| An alarm on another boat | Its name and the most urgent alarm in a red line above the row at the bottom of an iPhone, which has the open boat's alarms too, or in the slot of an iPad's tab bar. It opens the alarm, with how many more there are and a button that closes it | The same, in a red line at the foot of a phone's page, or a bar above a tablet's |
+| An alarm on any boat | The boat's name and its most urgent alarm, on every page but the list in Notifications, which has the open boat's own. It is a red line above the row at the bottom of an iPhone, or in the slot of an iPad's tab bar. It opens the alarm, with how many more there are and a button that closes it | The same, in a red line at the foot of a phone's page, or a bar above a tablet's |
 
 With one server saved, nothing mentions switching. First run is the same as adding a boat, with a page before it that says to join the boat's Wi-Fi. A link to the demo is on every page that looks for a boat, on the first run and later, and puts the demo in the list when it isn't there. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.
 

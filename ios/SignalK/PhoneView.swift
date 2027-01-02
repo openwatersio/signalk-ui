@@ -112,7 +112,7 @@ extension EnvironmentValues {
 struct PhonePage: ViewModifier {
     var hasBell = true
     /// Whether the page lists what the open boat raises, so only another boat's has a line there.
-    var hasOwn = false
+    var listsOwn = false
     /// The alarm the page is about, by its id.
     var alarm: String?
     /// An open app keeps its line above the keyboard by itself.
@@ -141,10 +141,10 @@ struct PhonePage: ViewModifier {
 
     private var line: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            if let alarm = servers.alarm(isAppOpen: !hasOwn, besides: alarm) {
+            if let alarm = servers.alarm(hasOwn: !listsOwn, besides: alarm) {
                 AlarmLine(alarm: alarm.first, more: alarm.more).padding(.horizontal).padding(.bottom, 8)
             } else if session.isLost(at: timeline.date) {
-                StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
+                StatusLine(text: StatusLine.lost, systemImage: "wifi.exclamationmark", color: .secondary)
                     .frame(minHeight: 44).glassEffect(.regular, in: .capsule).padding(.horizontal).padding(.bottom, 8)
             }
         }

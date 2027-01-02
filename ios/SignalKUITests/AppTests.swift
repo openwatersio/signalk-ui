@@ -2336,6 +2336,43 @@ final class AppTests: XCTestCase {
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
     }
 
+    /// The open boat's own, on every page that doesn't list them.
+    @MainActor func testAlarmOnTheOpenBoat() async throws {
+        for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        try await raise("navigation.anchor", "alarm", "Anchor dragging")
+        let line = labeled("Aurora: Anchor dragging")
+        see(line)
+        picture("1 On a dashboard", after: 1)
+        go(to: "Data")
+        see(line)
+        see(app.buttons["Aurora: Anchor dragging"]).tap()
+        see(app.buttons["Acknowledge"])
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5 * patience), "The page is about that one")
+        // Another one has its line there.
+        try await raise("mob", "emergency", "")
+        see(labeled("Aurora: Man overboard"))
+        picture("2 Another alarm", after: 1)
+        goBack()
+        XCTAssertTrue(labeled("Aurora: Man overboard").waitForNonExistence(timeout: 5 * patience), "The list has it")
+        go(to: "Home")
+        see(labeled("Aurora: Man overboard, and 1 more"))
+        app.buttons["Close"].tap()
+        see(line)
+        // At the foot of an open app, which keeps its room.
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.firstMatch)
+        see(line)
+        picture("3 Over a web app", after: 3)
+        XCTAssertGreaterThan(line.frame.minY, app.frame.maxY * 0.75, "It covers the app")
+        for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
+        XCTAssertTrue(line.waitForNonExistence(timeout: 15 * patience), "It has ended")
+    }
+
     /// What a test raised, which ends with it even when a check fails first.
     @MainActor private var raised: Set<String> = []
 

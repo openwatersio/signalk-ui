@@ -21,6 +21,9 @@ enum Step: Hashable {
         }
     }
 
+    /// The alarm it is about, by its id.
+    var alarm: String? { if case .notification(.alarm(let id)) = self { id } else { nil } }
+
     /// Whether it closes for someone who is no admin.
     var isForAdmins: Bool {
         switch self {
@@ -109,7 +112,7 @@ private struct PlacePage: View {
         switch place {
         case .data: DataPage(step: .level("")).modifier(PhonePage())
         case .plugins: PluginsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage())
-        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, hasOwn: true))
+        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, listsOwn: true))
         case .settings: SettingsPage().modifier(PhonePage())
         case .home, .dashboard: EmptyView()
         }
