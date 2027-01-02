@@ -23,6 +23,12 @@ class HistoryTest {
 
     @Test fun isUnknownUntilTheServerSays() = assertNull(Housekeeping().history)
 
+    @Test fun countsWhatTheServerSaysAlsoWhenItSaysTheSameAgain() {
+        val event = Json.parseToJsonElement("""{"type":"HISTORYPROVIDERS","data":{"ids":["influx"],"defaultId":"influx","configuredAvailable":true}}""")
+        val once = Housekeeping().hear(event)
+        assertEquals(listOf(1, 2), listOf(once, once.hear(event)).map { it.history?.events })
+    }
+
     @Test fun saysToEnableTheChosenPluginOnlyWhenItIsDisabled() {
         val choice = choice(emptyList(), off)
         assertEquals("InfluxDB isn’t running", choice.noneTitle)

@@ -10,11 +10,17 @@ data class HistoryProviders(
     /** The one an admin chose, which may not be running. */
     val chosen: String?,
     val isChosenAvailable: Boolean,
+    /** How many times the server has said so, this one included. A page that misses one still sees that there was one. */
+    val events: Int,
 ) {
     companion object {
-        /** @param data what comes with the server's event about them. */
-        fun from(data: JsonElement) = HistoryProviders(
+        /**
+         * @param data what comes with the server's event about them.
+         * @param before what the server said last.
+         */
+        fun from(data: JsonElement, before: HistoryProviders?) = HistoryProviders(
             data["ids"].array.mapNotNull { it.string }, data["defaultId"].string?.ifEmpty { null }, data["configuredId"].string?.ifEmpty { null }, data["configuredAvailable"].bool == true,
+            events = (before?.events ?: 0) + 1,
         )
     }
 }

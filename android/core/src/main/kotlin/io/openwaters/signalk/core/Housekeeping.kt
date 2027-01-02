@@ -51,7 +51,7 @@ data class Housekeeping private constructor(
         val data = event["data"] ?: return this
         return when (event["type"].string) {
             "PROVIDERSTATUS" -> copy(statuses = data.array.mapNotNull(Status::from))
-            "HISTORYPROVIDERS" -> copy(history = HistoryProviders.from(data))
+            "HISTORYPROVIDERS" -> copy(history = HistoryProviders.from(data, history))
             // It leaves out what can be installed. Before that is known, the answer on its way says all of this too.
             "APP_STORE_CHANGED" -> copy(store = store?.let { Store.from(data, it.names, it.isOffline) })
             else -> this

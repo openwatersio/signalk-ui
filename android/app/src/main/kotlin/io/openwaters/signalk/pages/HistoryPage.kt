@@ -10,8 +10,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,22 +57,22 @@ internal fun HistoryList(choice: HistoryChoice?, canChoose: Boolean, onBack: () 
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
     var isSaving by remember { mutableStateOf(false) }
-    // What someone picked shows until the server has answered and said what is in use, which can be another one.
     var picked by remember { mutableStateOf<String?>(null) }
-    // The server can say so before it answers.
-    var isHeard by remember { mutableStateOf(false) }
+    // How many times the server had said what is in use when someone picked.
+    var eventsBefore by remember { mutableIntStateOf(0) }
     val said = choice?.said
-    LaunchedEffect(said) { if (!isSaving) picked = null else if (said?.chosen == picked) isHeard = true }
-    val current = picked?.takeIf { said != null && it in said.ids } ?: said?.inUse
+    // What someone picked shows while it is saved, and then until the server says what is in use, which can be another one.
+    // The server can have said so before it answered.
+    val current = picked?.takeIf { said != null && it in said.ids && (isSaving || said.events == eventsBefore) } ?: said?.inUse
 
     fun choose(id: String) {
         // Choosing the one that stands in for another keeps it.
         if (isSaving || id == current && choice?.missing == null) return
         picked = id
+        eventsBefore = said?.events ?: 0
         isSaving = true
-        isHeard = false
         scope.launch {
-            if (!failure.whenFailing("Couldn’t save") { onChoose(id) } || isHeard) picked = null
+            if (!failure.whenFailing("Couldn’t save") { onChoose(id) }) picked = null
             isSaving = false
         }
     }

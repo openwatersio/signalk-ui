@@ -24,7 +24,7 @@ object BoatSettings {
             )),
             Group("Data", listOfNotNull(
                 page("Connections", "connections"), page("Source priority", "priority"), page("Data timeouts", "timeouts"), page("Units", "units"),
-                page("History", "history").takeIf { saysWhoKeepsHistory(version) },
+                Page("History", HISTORY_PAGE).takeIf { saysWhoKeepsHistory(version) },
             )),
             Group("Server", listOf(
                 page("Network", "network"), page("Server log", "server-log"), page("Data logs", "data-logs"), page("Backups", "backups"),

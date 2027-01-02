@@ -41,12 +41,13 @@ class HistoryPageTest {
         Json.parseToJsonElement("[]"),
     ).installed
     private var choice by mutableStateOf<HistoryChoice?>(null)
+    private var events = 0
     private val opened = mutableListOf<Screen>()
     private val sent = mutableListOf<String>()
     private var answer = CompletableDeferred<Unit>()
 
     private fun say(ids: List<String>, inUse: String? = ids.firstOrNull(), chosen: String? = inUse, isAvailable: Boolean = true) {
-        choice = HistoryChoice(HistoryProviders(ids, inUse, chosen, isAvailable), installed, isListKnown = true)
+        choice = HistoryChoice(HistoryProviders(ids, inUse, chosen, isAvailable, events = ++events), installed, isListKnown = true)
     }
 
     private fun show(canChoose: Boolean = true) = compose.setContent {
@@ -125,16 +126,32 @@ class HistoryPageTest {
         row("InfluxDB").assertIsSelected()
     }
 
-    @Test fun anEventAboutSomethingElseLeavesTheChoiceUntilTheAnswer() {
+    @Test fun anEventDuringTheSaveLeavesTheChoiceUntilTheAnswer() {
         say(listOf("influx", "parquet"))
         show()
         row("Parquet").performClick()
         say(listOf("influx", "parquet", "kip"))
         row("Parquet").assertIsSelected()
         answer.complete(Unit)
-        row("Parquet").assertIsSelected()
+        // From then on the page goes by what the server said last.
+        row("InfluxDB").assertIsSelected()
         say(listOf("influx", "parquet", "kip"), inUse = "parquet")
         row("Parquet").assertIsSelected()
+    }
+
+    /** The page only draws the last of them, which is the same as what it showed before. */
+    @Test fun anotherAdminsChoiceRightAfterThisOneShows() {
+        say(listOf("influx", "parquet"))
+        show()
+        row("Parquet").performClick()
+        row("Parquet").assertIsSelected()
+        compose.runOnUiThread {
+            say(listOf("influx", "parquet"), inUse = "parquet")
+            say(listOf("influx", "parquet"), inUse = "influx")
+        }
+        answer.complete(Unit)
+        row("InfluxDB").assertIsSelected()
+        row("Parquet").assertIsNotSelected()
     }
 
     @Test fun aChoiceGoesBackWhenItIsNotSaved() {
