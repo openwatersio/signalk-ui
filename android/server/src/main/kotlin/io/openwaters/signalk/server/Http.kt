@@ -39,8 +39,13 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
     private fun request(path: String) = Request.Builder().url(url + path).header("Accept", "application/json")
         .apply { token?.let { header("Authorization", "Bearer $it") } }
 
-    /** The answer. Some endpoints answer in plain text, which comes back as a string. */
-    suspend fun ask(path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST"): JsonElement {
+    /**
+     * The answer. Some endpoints answer in plain text, which comes back as a string.
+     *
+     * @param limitMs how long the server may take over its answer, where that is longer than for most requests.
+     */
+    suspend fun ask(path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST", limitMs: Long? = null): JsonElement {
+        val client = if (limitMs == null) client else client.newBuilder().readTimeout(java.time.Duration.ofMillis(limitMs)).build()
         val content = if (method == "GET") null else body?.text?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody()
         val request = request(path).method(method, content)
         val (status, text) = client.newCall(request.build()).answer()

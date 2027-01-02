@@ -24,10 +24,12 @@ import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.pages.PluginDetails
 import io.openwaters.signalk.pages.PluginList
 import io.openwaters.signalk.server.NeedsSettings
+import io.openwaters.signalk.server.STORE_OFFLINE
 import io.openwaters.signalk.server.ServerError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,7 +56,7 @@ class PluginsPageTest {
     private var answer = CompletableDeferred<Unit>()
 
     private fun showList(plugins: Plugins = listed, error: String? = null) = compose.setContent {
-        SignalKTheme(Look.LIGHT) { PluginList(plugins, error, {}, onCheck = { did += "check"; answer.await() }) { did += "$it" } }
+        SignalKTheme(Look.LIGHT) { PluginList(plugins, error, {}, onCheck = { isAsked -> did += if (isAsked) "check" else "refresh"; answer.await() }) { did += "$it" } }
     }
 
     private fun showOne(id: String, plugins: Plugins = listed, isPending: Boolean = false, error: String? = null) = compose.setContent {
@@ -79,7 +81,7 @@ class PluginsPageTest {
         compose.onNodeWithText("Chart").performClick()
         compose.onNodeWithContentDescription("Install a plugin").performClick()
         compose.onNodeWithContentDescription("1 update available").performClick()
-        assertEquals(listOf("Plugin(id=chart)", "Web(page=/plugins/add)", "Web(page=/plugins/updates)"), did)
+        assertEquals(listOf("Plugin(id=chart)", "AddPlugin(query=)", "PluginUpdates"), did)
     }
 
     @Test fun aSearchNarrowsTheListAndOffersTheWholeStoreWhenNothingMatches() {
@@ -91,7 +93,7 @@ class PluginsPageTest {
         compose.onNode(hasSetTextAction()).performTextInput(" sounder ")
         compose.onNodeWithText("Nothing installed matches “depth sounder”").assertIsDisplayed()
         compose.onNodeWithText("Search all plugins").performClick()
-        assertEquals(listOf("Web(page=/plugins/add?q=depth%20sounder%20)"), did)
+        assertEquals(listOf("AddPlugin(query=depth sounder)"), did)
         compose.onNodeWithContentDescription("Clear").performClick()
         compose.onNodeWithText("Chart").assertIsDisplayed()
     }
@@ -130,7 +132,7 @@ class PluginsPageTest {
         error = null
         compose.onNodeWithText("No plugins yet").assertIsDisplayed()
         compose.onNodeWithText("Install a plugin").performClick()
-        assertEquals(listOf("Web(page=/plugins/add)"), did)
+        assertEquals(listOf("AddPlugin(query=)"), did)
     }
 
     @Test fun checkingForUpdatesSaysOnlyWhenItFails() {
@@ -141,6 +143,12 @@ class PluginsPageTest {
         compose.onNodeWithText("Couldn’t check for updates").assertIsDisplayed()
         compose.onNodeWithText("The store is away.").assertIsDisplayed()
         assertEquals(listOf("check"), did)
+        // A server that couldn't reach the store is said in the web's words.
+        compose.onNodeWithText("Close").performClick()
+        answer = CompletableDeferred<Unit>().apply { completeExceptionally(ServerError(503, STORE_OFFLINE)) }
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Check for updates").performClick()
+        compose.onNodeWithText("This needs the internet.").assertIsDisplayed()
     }
 
     @Test fun aPluginsPageHasItsSwitchHowItIsDoingAndTheWaysOn() {
@@ -154,9 +162,24 @@ class PluginsPageTest {
         compose.onNodeWithContentDescription("wind enabled").assertIsOff().assertIsNotEnabled()
         answer.complete(Unit)
         for (row in listOf("Data", "Log", "About")) compose.onNodeWithText(row).performClick()
-        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "Web(page=/plugins/signalk-wind/log)", "Web(page=/plugins/signalk-wind/about)"), did)
+        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "PluginAbout(id=signalk-wind)"), did)
         // It has no settings.
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
+    }
+
+    @Test fun aPluginsMenuOpensItsVersionsWhenTheStoreListsIt() {
+        val store = """{"available":[],"installed":[{"name":"signalk-wind","version":"1.0.0","installedVersion":"1.0.0"}],"updates":[],"installing":[]}"""
+        showOne("signalk-wind", listed.withStore(Json.parseToJsonElement(store)))
+        compose.onNodeWithContentDescription("More").performClick()
+        // Its checks are a row of About.
+        compose.onAllNodesWithText("Checks").assertCountEquals(0)
+        compose.onNodeWithText("Versions").performClick()
+        assertEquals(listOf("PluginVersions(id=signalk-wind)"), did)
+    }
+
+    @Test fun aPluginTheStoreDoesNotListHasNoVersionsToChoose() {
+        showOne("signalk-wind")
+        compose.onAllNodesWithContentDescription("More").assertCountEquals(0)
     }
 
     @Test fun aPluginThatNeedsSettingsSaysSoAndStaysOff() {
@@ -188,10 +211,10 @@ class PluginsPageTest {
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
     }
 
-    @Test fun oneOnItsWayOpensTheWebUIsPage() {
+    @Test fun oneOnItsWayOpensItsPageWhichSaysSo() {
         showList()
         compose.onNodeWithText("Coming").performClick()
-        assertEquals(listOf("Web(page=/plugins/signalk-coming)"), did)
+        assertEquals(listOf("Plugin(id=signalk-coming)"), did)
     }
 
     @Test fun oneThatCannotRunHasNoSwitch() {
@@ -212,7 +235,8 @@ class PluginsPageTest {
     @Test fun pullingTheListDownChecksForUpdates() {
         showList()
         compose.onNodeWithText("Installed").performTouchInput { swipeDown(endY = centerY + 1500f) }
-        compose.waitUntil(5_000) { did == listOf("check") }
+        // Which isn't asking for the check: a boat with no internet couldn't answer, and that is nothing to say to someone who refreshed.
+        compose.waitUntil(5_000) { did == listOf("refresh") }
         answer.completeExceptionally(ServerError(500, "The store is away."))
         compose.onNodeWithText("Couldn’t check for updates").assertIsDisplayed()
     }
@@ -224,7 +248,7 @@ class PluginsPageTest {
     }
 
     @Test fun settingsTheAppCannotDrawOpenTheWebUIsPage() {
-        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"}}}}"""
+        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","minItems":1,"items":{"type":"string"}}}}"""
         showOne("signalk-lists", Plugins().withLists(Json.parseToJsonElement("[${plugin("lists", more = lists)}]"), Json.parseToJsonElement("[]")))
         compose.onNodeWithText("Settings").performClick()
         assertEquals(listOf("Web(page=/plugins/signalk-lists)"), did)
