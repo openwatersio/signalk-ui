@@ -28,8 +28,12 @@ import okhttp3.WebSocketListener
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
-/** The server's refusal, in its own words when it gave any that are for a person. */
-class ServerError(val status: Int, message: String) : IOException(message)
+/**
+ * The server's refusal, in its own words when it gave any that are for a person.
+ *
+ * @param hasReason whether the answer gave its reason in JSON, as Signal K does. Something in between that gave up, such as a proxy, has a page, a line of text or nothing to say.
+ */
+class ServerError(val status: Int, message: String, val hasReason: Boolean = true) : IOException(message)
 
 /**
  * The server's words for turning a request away are for programs, and one of them is part of a web page. Most come with
@@ -71,7 +75,7 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
     private fun jsonFrom(response: Response): JsonElement {
         val text = response.body.string()
         val json = parse(text) ?: JsonPrimitive(text)
-        if (!response.isSuccessful) throw ServerError(response.code, plainly(response.code, messageFrom(json, text)).ifEmpty { "Signal K answered with an error (${response.code})." })
+        if (!response.isSuccessful) throw messageFrom(json, text).let { ServerError(response.code, plainly(response.code, it).ifEmpty { "Signal K answered with an error (${response.code})." }, hasReason = json is JsonObject && it.isNotEmpty()) }
         return json
     }
 

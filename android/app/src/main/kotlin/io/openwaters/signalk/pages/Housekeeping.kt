@@ -141,7 +141,7 @@ fun RestartSignalK(session: Session, title: String, house: HousekeepingState, is
     var isAsking by rememberSaveable { mutableStateOf(false) }
     val progress = house.restart.progress
     if (progress != null) Row(progress, index, count, end = { RestartSpinner() })
-    else Row(title, index, count, { isAsking = true }.takeIf { isConnected && !house.housekeeping.isChanging })
+    else Row(title, index, count, { isAsking = true }.takeIf { isConnected && !house.housekeeping.isChanging && !house.isHolding })
     if (isAsking) RestartQuestion(session) { isAsking = false }
 }
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -153,6 +154,19 @@ class PluginStorePageTest {
         answer.complete(Unit)
         plugins = installed.hear(Json.parseToJsonElement("""{"type":"APP_STORE_CHANGED","data":{"installing":[{"name":"signalk-zz-tides","isInstalling":true}],"installed":[],"updates":[]}}"""))
         compose.onNodeWithText("Installing…").assertIsNotEnabled()
+    }
+
+    @Test fun oneThatWasAskedForAndTheStoreLeavesOutSaysThatItIsBeingInstalled() {
+        // A server that can't reach npm's search sends no news of a first install, and lists it nowhere.
+        plugins = installed.holding("signalk-zz-tides", catalog!!.all.single { it.id == "signalk-zz-tides" })
+        isInstalling = true
+        showOne("signalk-zz-tides")
+        compose.onNodeWithText("Installing…").assertIsNotEnabled()
+        compose.onAllNodesWithText("Install").assertCountEquals(0)
+        // Once npm's log has a result, or the app has connected again, it is as the store says.
+        plugins = plugins.letGo("signalk-zz-tides")
+        isInstalling = false
+        compose.onNodeWithText("Install").assertIsEnabled()
     }
 
     @Test fun installsOneThatNeedsNothingElseAtOnceAndSaysWhenTheServerRefuses() {

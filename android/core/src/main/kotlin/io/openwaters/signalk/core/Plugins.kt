@@ -183,8 +183,20 @@ enum class PluginFilter(val label: String, /** What the list says when it leaves
  * It keeps what the store says about the packages that are installed or changing, and leaves the rest of the store out.
  */
 @ConsistentCopyVisibility
-data class Plugins private constructor(private val packages: Packages, private val statuses: List<JsonElement>) {
+data class Plugins private constructor(private val packages: Packages, private val statuses: List<JsonElement>, private val held: Map<String, Plugin?> = emptyMap()) {
     constructor() : this(Packages(null, null, null), emptyList())
+
+    /**
+     * With a package someone here asked to install, of which the server hasn't said yet what became. It counts as being
+     * installed until it is let go, so that a restart that waits for it has its reason on screen.
+     *
+     * @param known what was last known of it. The store can leave out one that is installed for the first time, as a
+     * server without the internet does, and it then stays listed as this.
+     */
+    fun holding(id: String, known: Plugin?) = if (id in held) this else copy(held = held + (id to known))
+
+    /** Without the hold on a package, once the server has said what became of its install. */
+    fun letGo(id: String) = if (id in held) copy(held = held - id) else this
 
     /** The answers to /skServer/plugins and /skServer/webapps. */
     fun withLists(plugins: JsonElement, webapps: JsonElement) = copy(packages = Packages(plugins.array, webapps.array, packages.store))
@@ -229,15 +241,26 @@ data class Plugins private constructor(private val packages: Packages, private v
      * What is installed or changing, without what each plugin says about how it is doing. It is the same for as long as
      * a list made of the packages would be.
      */
-    val packaged: List<Any?> by lazy { packages.list.filter { it.installed != null || it.change != null }.map { listOf(it.id, it.installed?.version, it.installed?.update, it.change) } }
+    val packaged: List<Any?> by lazy { listed.filter { it.installed != null || it.change != null }.map { listOf(it.id, it.installed?.version, it.installed?.update, it.change) } }
 
     /** The server hasn't said yet what is installed. */
     val isPending get() = packages.plugins == null
 
+    /** The packages, with the ones that are held as being installed. How far the store says one is comes first. How an earlier try ended doesn't. */
+    private val listed: List<Plugin> by lazy {
+        if (held.isEmpty()) return@lazy packages.list
+        val known = packages.list.mapTo(mutableSetOf()) { it.id }
+        val leftOut = held.filterKeys { it !in known }.values.filterNotNull().map { it.copy(change = null) }
+        (packages.list + leftOut).sortedWith { a, b -> NAMES.compare(a.name, b.name) }.map {
+            if (it.id !in held || it.change?.step in listOf(PluginChange.Step.WAITING, PluginChange.Step.WORKING)) it
+            else it.copy(change = PluginChange(PluginChange.Step.WORKING, if (it.installed == null) PluginChange.Kind.INSTALL else PluginChange.Kind.UPDATE))
+        }
+    }
+
     /** Every package that is installed or changing, by name, with what each plugin says now. */
     val all: List<Plugin> by lazy {
         val statusOf = statuses.filter { it["statusType"].string == "plugin" }.associateBy { it["id"].string }
-        packages.list.map { found ->
+        listed.map { found ->
             val status = found.installed?.pluginId?.let(statusOf::get) ?: return@map found
             found.copy(installed = found.installed.copy(status = Plugin.Status(
                 status["message"].string, status["type"].string == "error", status["lastError"].string, status["lastErrorTimeStamp"].string,
@@ -389,7 +412,7 @@ data class Plugins private constructor(private val packages: Packages, private v
                 val failing = changing.filter { isFailedInstall(it.second) }
                 val says = store["available"] is JsonArray && store["storeAvailable"].bool != false
                 val failed = if (says) failedUpdates(store) else {
-                    failing.filter { it.first !in before?.refused.orEmpty() }.mapNotNull { (id, entry) -> (before?.failedUpdates?.get(id) ?: entry["version"].string)?.let { id to it } }.toMap()
+                    failing.filter { it.first !in before?.refused.orEmpty() }.mapNotNull { (id, entry) -> (before?.failedUpdates?.get(id) ?: entry["pendingVersion"].string ?: entry["version"].string)?.let { id to it } }.toMap()
                 }
                 val refused = failing.mapTo(mutableSetOf()) { it.first }.apply { if (says) removeAll(failed.keys) else retainAll(before?.refused.orEmpty()) }
                 return Store(entries, installed.associate { (id, entry) -> id to entry["installedVersion"].string }, list("updates").toMap(), changing.toMap(), failed, refused, isOffline)

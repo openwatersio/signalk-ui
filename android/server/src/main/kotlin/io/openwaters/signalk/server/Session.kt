@@ -192,10 +192,12 @@ data class HousekeepingState(
     val restart: Restart? = null,
     /** Why each notice that someone dismissed is still there, by its ID. */
     val undismissed: Map<String, String> = emptyMap(),
+    /** An install was asked for and isn't known to be over, also one the store doesn't list. A restart would cut it off. */
+    val isHolding: Boolean = false,
 ) {
     val notices get() = housekeeping.notices
-    /** What the row about a restart names. It stays while one is on its way. */
-    val waitingForRestart get() = housekeeping.waitingForRestart
+    /** What the row about a restart names. It stays while one is on its way, and isn't there while a restart can't be asked for. */
+    val waitingForRestart get() = if (isHolding) null else housekeeping.waitingForRestart
     val count get() = notices.size + if (waitingForRestart == null) 0 else 1
 }
 
@@ -286,6 +288,154 @@ class Session(
      * off, and asking again would queue them twice.
      */
     val installs: StateFlow<Set<String>> = installsNow
+
+    /**
+     * One request to install a version of a package, from when it is asked until the server has said what became of it.
+     *
+     * @param startId what Signal K called the run the app knew when this was asked, then the one it knows when this is
+     * answered, and every one that says hello until [isRunKnown]. Signal K forgets its queue and its logs when it restarts.
+     * @param askedAt when it was asked, by [now].
+     */
+    internal class Install(val version: String, var startId: String?, val askedAt: Long) {
+        /**
+         * Whether [startId] is known to be the run that was asked. The name the app had can be of a run that is gone, on
+         * a connection that hasn't noticed: until the run is heard from after it was asked, the next name is taken for it.
+         */
+        var isRunKnown = false
+        /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
+        var isAnswered = false
+        /** Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to. */
+        var isLost = false
+        /** The finished log Signal K had for the package before this was asked. It keeps that one until npm begins again, so it says nothing of this try. */
+        var earlier: JsonElement? = null
+    }
+
+    /** Counts a package as being installed from here on, listed as it was last known. */
+    internal fun hold(id: String, version: String): Install {
+        val install = Install(version, startId, now())
+        installHolders[id] = install
+        installsNow.update { it + id }
+        _housekeeping.update { it.copy(isHolding = true) }
+        val known = pluginsNow.value.plugins.all.find { it.id == id } ?: catalogNow.value.catalog?.all?.find { it.id == id }
+        pluginsNow.update { it.copy(plugins = it.plugins.holding(id, known)) }
+        return install
+    }
+
+    /**
+     * What Signal K calls the run it is in, which it says when a connection opens: `serverStartId` in its hello, from
+     * its src/index.ts. Every Signal K that takes an install with what it requires says it; both came with 2.28.0.
+     * Nothing while no connection is open, since the next one can be to another run.
+     */
+    internal var startId: String? = null
+        private set
+
+    /** Signal K's first words on a connection. */
+    private fun hearHello(message: JsonElement) {
+        if (message["self"] == null) return
+        val id = message["serverStartId"].string
+        startId = id
+        // One whose run isn't known went to whichever run answers now: the name the app had can have been of one that was gone.
+        for (holder in installHolders.values) (holder as? Install)?.let {
+            if (it.isAnswered && !it.isRunKnown) {
+                it.startId = id
+                it.isRunKnown = id != null
+            }
+        }
+    }
+
+    /** A run that says something after an install was asked of it is the one that has it. */
+    private fun hearFrom(run: String) {
+        for (holder in installHolders.values) (holder as? Install)?.let { if (it.isAnswered && it.startId == run) it.isRunKnown = true }
+    }
+
+    /**
+     * Whether Signal K has restarted since an install was asked, and so has forgotten it. A connection that was lost and
+     * found again says nothing of that: the phone can have changed networks, and the run has the name it had. One whose
+     * run isn't known takes the name the app has when it is answered and of every run that says hello after, so it is never in another.
+     */
+    private fun hasRestartedSince(install: Install) = startId.let { now -> now != null && install.startId != null && now != install.startId }
+
+    /** Ends a request's hold on its package. Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now. */
+    internal fun letGo(id: String, holder: Any) {
+        if (!installHolders.remove(id, holder)) return
+        installsNow.update { it - id }
+        _housekeeping.update { it.copy(isHolding = installsNow.value.isNotEmpty()) }
+        pluginsNow.update { it.copy(plugins = it.plugins.letGo(id)) }
+    }
+
+    /** How long after asking an install whose answer was lost, and that npm never began on, is held. */
+    internal var lookupLimitMs = LOOKUP_LIMIT_MS
+
+    /** Where Signal K has what npm said about a package. */
+    internal fun installLog(id: String) = "/skServer/appstore/installLog/" + id.split("/").joinToString("/") { part(it) }
+
+    /** The packages the store lists as waiting or under way. */
+    private fun atWork(store: JsonElement?) = store["installing"].array.filter { it["isWaiting"].bool == true || it["isInstalling"].bool == true }.mapNotNullTo(mutableSetOf()) { it["name"].string }
+
+    /**
+     * Lets go of the installs that Signal K took and that the store lists as over: it then says how each ended. One it
+     * still works on stays held, since a later answer can leave it out. The copy of the store that a server without the
+     * internet keeps is from before the install, and says nothing of it. Neither does the store of one whose answer was
+     * lost, which can be the end of an earlier try.
+     *
+     * @param store the store's whole answer, or its news of a change.
+     */
+    private fun settleListed(store: JsonElement?) {
+        if (store["fromCache"].bool == true) return
+        val atWork = atWork(store)
+        val changing = store["installing"].array.mapNotNullTo(mutableSetOf()) { it["name"].string }
+        for ((id, holder) in installHolders.toMap()) {
+            val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
+            // One the store lists as waiting or under way has reached Signal K, whatever became of its answer.
+            if (id in atWork) install.isLost = false
+            if (!install.isLost && id in changing && id !in atWork) letGo(id, install)
+        }
+    }
+
+    /**
+     * Looks up what became of the installs the store doesn't list as changing. A server that can't reach the store, or
+     * was refused part of it, leaves out one that is being installed for the first time, and sends no news of it. npm's
+     * own log then says when it has finished with the version that was asked for. Signal K has no log for one until npm
+     * begins, and keeps the log of an earlier try, so one without a log, with a log for another version, or with the
+     * log it had before this was asked, can be waiting its turn. That holds until Signal K restarts, which empties its queue.
+     *
+     * One whose answer was lost may never have reached Signal K, and then nothing above ends it. It is let go once
+     * Signal K has had longer than it can take to look a package up ([lookupLimitMs]), npm has not begun on the package
+     * since, and the store, which isn't its saved copy, doesn't list it as waiting or under way.
+     *
+     * @param store the store's answer, or nothing from a server with its store turned off.
+     */
+    private suspend fun settleUnlisted(http: Http, store: JsonElement?) {
+        val atWork = if (store["fromCache"].bool == true) emptySet() else atWork(store)
+        val before = era
+        for ((id, holder) in installHolders.toMap()) {
+            val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
+            if (id in atWork) continue
+            // A Signal K that restarted has forgotten it, whatever its logs say now.
+            if (hasRestartedSince(install)) {
+                letGo(id, install)
+                continue
+            }
+            val said = try {
+                http.ask(installLog(id))
+            } catch (error: ServerError) {
+                // Anything but Signal K's own "no log", a 404 with its reason, says nothing about the install.
+                if (error.status != 404 || !error.hasReason) continue
+                null
+            } catch (_: IOException) {
+                continue
+            }
+            if (!isStill(before, http)) return
+            // Without a log, or with only the one from before, npm has not begun on the package since it was asked.
+            val isNeverBegun = said == null || said == install.earlier
+            val isGivenUp = install.isLost && isNeverBegun && store["fromCache"].bool != true && now() - install.askedAt > lookupLimitMs
+            val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version && it != install.earlier }
+            // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
+            val isOver = log?.containsKey("code") == true
+            if (isOver || isGivenUp) letGo(id, install)
+        }
+    }
+
     /** What the plugin store offers, once [loadCatalog] has read it. */
     val catalog: StateFlow<CatalogState> = catalogNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
@@ -471,9 +621,16 @@ class Session(
                     }
                 }
                 follow()
-                for (message in stream.messages) receive(message)
+                var run: String? = null
+                for (message in stream.messages) {
+                    if (message["self"] != null) run = message["serverStartId"].string else run?.let(::hearFrom)
+                    receive(message)
+                }
             } finally {
-                if (this@Session.stream === stream) this@Session.stream = null
+                if (this@Session.stream === stream) {
+                    this@Session.stream = null
+                    startId = null
+                }
                 coroutineContext[Job]?.children?.forEach { it.cancel() }
                 _data.update { it.copy(isOld = true) }
                 // Nothing more is coming that an alert should wait for.
@@ -496,6 +653,7 @@ class Session(
         if (message["updates"] !is JsonArray) {
             // Only the server's first message says who it is, and its time is the one to go by.
             if (message["self"] != null) timeOf(message["timestamp"].string)?.let { boatAhead = it - System.currentTimeMillis() }
+            hearHello(message)
             return
         }
         val delta = Delta.from(message)
@@ -1121,17 +1279,25 @@ class Session(
                     // An event that was missed would leave a change on its way forever. A restart reads for itself, and this
                     // would make its answer an old one.
                     val isRestarting = _housekeeping.value.restart == Restart.Asking
-                    if ((state.isChanging || !isStoreCurrent) && !storing.isActive && !isRestarting) storing = launch { readStore(http) }
+                    // The server sends no news of an install its store leaves out, so what became of one that is held is looked up.
+                    val isHolding = installHolders.values.any { (it as? Install)?.isAnswered == true }
+                    if ((state.isChanging || !isStoreCurrent || isHolding) && !storing.isActive && !isRestarting) storing = launch { readStore(http) }
                     // The server doesn't tell anyone that another admin dismissed one.
                     if (state.hasFailures && looks % LOOKS_PER_REREAD == 0) launch { readDismissed(http) }
                     forgetWhatIsOver(http)
                 }
             }
+            var run: String? = null
             for (message in stream.messages) {
+                if (message["self"] != null) run = message["serverStartId"].string else run?.let(::hearFrom)
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
-                    if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    hearHello(message)
+                    if (message["type"].string == "APP_STORE_CHANGED") {
+                        storeEvents++
+                        settleListed(message["data"])
+                    }
                     keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
@@ -1217,10 +1383,13 @@ class Session(
             store = NO_STORE
         }
         if (problem == null) onAnswer(answer)
+        if (isStoreCurrent) settleListed(answer)
         if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
         if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
         storeProblem = problem?.let(::wordsFor)
         sayWhatIsWrong()
+        // The logs are asked for once the answer is kept, since news that arrives meanwhile would be older than it.
+        if (isStoreCurrent) settleUnlisted(http, answer)
         return problem
     }
 

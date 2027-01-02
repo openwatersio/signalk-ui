@@ -110,12 +110,15 @@ const val CATALOG_AGE_MS = 10 * 60_000L
 
 /**
  * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered.
- * Until the store lists the change, or has had [newsMs] to do so, the package is among [Session.installs]: a restart
- * waits for it, and asking for it again does nothing.
+ * From here on the package is among [Session.installs] and listed as being installed: a restart waits for it, and
+ * asking for it again does nothing. It is let go once the store lists how it ended. One the store doesn't list as
+ * changing, or whose answer was lost, is let go once npm's log has a result for this version, or once Signal K has
+ * restarted. One whose answer was lost and that npm never began on is let go after [LOOKUP_LIMIT_MS].
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
+ * @param newsMs how long the store has to list the change after an answer that was lost, before that is said.
  * @param backMs how long a connection that was lost meanwhile has to come back.
- * @throws IOException when the server refused, or when it didn't answer and the store doesn't list the change either.
+ * @throws IOException when the server refused, when npm's log for the package couldn't be read first, or when it didn't answer and the store doesn't list the change either.
  */
 suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS, backMs: Long = INSTALL_LIMIT_MS) {
     scope.async(line) {
@@ -125,32 +128,56 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         val http = reachable()
         val before = era
         // What the store says of it: how a change is going, and the version once npm is done before the answer got here.
-        fun seen() = pluginsNow.value.plugins.all.find { it.id == id }.let { it?.change to it?.installed?.version }
+        // The hold counts it as being installed whatever the store says, so it is left out.
+        fun seen() = pluginsNow.value.plugins.letGo(id).all.find { it.id == id }.let { it?.change to it?.installed?.version }
         val was = seen()
-        val holder = Any()
-        installHolders[id] = holder
-        installsNow.update { it + id }
-        try {
-            // Without an answer the server can have taken it all the same.
-            val unanswered = try {
-                http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
+        val install = hold(id, version)
+        val unanswered = try {
+            // An earlier try at this version has left its log, which would read as the end of this one.
+            install.earlier = try {
+                val log = http.ask(installLog(id))
+                // Something else answering in Signal K's place says nothing of its log.
+                if (log !is JsonObject) throw ServerError(502, ELSE)
+                log.takeIf { it.containsKey("code") }
+            } catch (error: ServerError) {
+                // Signal K answers 404 with its reason when it has none. A boat that can't say, or something in between that has no
+                // such page, isn't asked to install, since nothing could then tell this try from the earlier one.
+                if (error.status != 404 || !error.hasReason) throw error
                 null
+            }
+            // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.
+            // A Signal K that is in another run by now, or that the app lost meanwhile, isn't the one the hold is for. One asked
+            // before Signal K had named its run is for whichever run answers.
+            if (!isStill(before, http) || installHolders[id] !== install || install.startId != null && startId != install.startId) throw IOException(Session.UNREACHABLE)
+            // Without the server's own answer it can have taken it all the same.
+            try {
+                val answer = http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
+                // Signal K says what it queued, the package among it (`res.json({ queued: toInstall })` in its
+                // src/interfaces/appstore.js). Something else answering in its place says nothing of what Signal K did.
+                if ((answer["queued"] as? JsonArray)?.any { it.string == id } == true) null else ServerError(200, ELSE)
             } catch (error: IOException) {
-                if (error is ServerError) throw error
+                // Signal K answers 500 with its reason, in JSON, when it can't look the package up, as without the internet, and
+                // has then queued nothing. Something in between that gave up waiting has a page, a line of text or nothing to say.
+                if (error is ServerError && (error.status < 500 || error.status == 500 && error.hasReason)) throw error
                 error
             }
-            // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
-            if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }
-            val back = if (era == before && state.value.url != null) reachable() else null
-            if (back != null) {
-                readStore(back)
-                if (withTimeoutOrNull(newsMs) { pluginsNow.first { seen() != was } } != null) return@async
-            }
-            unanswered?.let { throw it }
-        } finally {
-            // Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now.
-            if (installHolders.remove(id, holder)) installsNow.update { it - id }
+        } catch (error: Throwable) {
+            // Nothing was asked, Signal K refused, or something went wrong here: nothing is on its way.
+            letGo(id, install)
+            throw error
         }
+        install.isLost = unanswered != null
+        // A run that said hello while this was asked can be the one that took it: the connection the app had can have been
+        // to a run that was gone. Its name is the one to go by until a run is heard from.
+        install.startId = startId
+        install.isAnswered = true
+        // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
+        if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }
+        val back = if (era == before && state.value.url != null) reachable() else null
+        if (back != null) readStore(back)
+        if (unanswered == null) return@async
+        if (back != null && withTimeoutOrNull(newsMs) { pluginsNow.first { seen() != was } } != null) return@async
+        throw unanswered
     }.await()
 }
 
@@ -188,6 +215,16 @@ const val INSTALL_LIMIT_MS = 60_000L
 
 /** How long the store has to list an install that was asked for. */
 const val NEWS_LIMIT_MS = 10_000L
+
+/**
+ * Longer than Signal K 2.39.0 can take between a request to install and queueing it, which is 2,557 seconds of waiting
+ * on the network at most. It searches npm for three keywords at once, up to 20 pages of 60 seconds each (its
+ * modules.ts, NPM_SEARCH_TIMEOUT_MS and NPM_SEARCH_MAX_PAGES), then asks npm about installed packages the search left
+ * out, twice 15 seconds (interfaces/appstore.js, installedNotInSearch): 1,230 seconds. It does all of that again for
+ * the package's detail, whose own fetches add 97 seconds (npm-metadata.ts, icon-probe.ts, icon-bytes.ts, detail.ts,
+ * github-releases.ts).
+ */
+const val LOOKUP_LIMIT_MS = 50 * 60_000L
 
 /** A plugin that was never set up has settings that only a person can fill in, so it wasn't started. */
 class NeedsSettings : IOException()

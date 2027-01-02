@@ -220,8 +220,9 @@ class PluginUpdatesPageTest {
     }
 
     @Test fun anUpdateThatFailedWithoutTheInternetCanBeTriedAgainAndIsNotUpdated() {
-        // What Signal K 2.39.0 says when it can't reach npm: nothing on offer, and what failed is still among what is changing.
-        plugins = lists.withStore(store("", """{"name":"signalk-wind","version":"2.0.0","installFailed":true}""", ""","storeAvailable":false"""))
+        // What Signal K 2.39.0 says when it can't reach npm: nothing on offer, and what failed is still among what is changing, as
+        // the version that is installed with the one that was asked for beside it.
+        plugins = lists.withStore(store("", """{"name":"signalk-wind","version":"1.0.0","installedVersion":"1.0.0","pendingVersion":"2.0.0","installFailed":true}""", ""","storeAvailable":false"""))
         show()
         compose.onNodeWithText("1 available").assertIsDisplayed()
         compose.onNodeWithText("Update failed").assertIsDisplayed()
@@ -231,7 +232,7 @@ class PluginUpdatesPageTest {
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("update signalk-wind 2.0.0"), did)
         // One that failed with nothing to try again is not updated either.
-        plugins = lists.withStore(store("", """{"name":"signalk-wind","version":"1.0.0","installFailed":true},{"name":"signalk-depth","version":"1.5.0","isInstalling":false}"""))
+        plugins = lists.withStore(store("", """{"name":"signalk-wind","version":"1.0.0","installedVersion":"1.0.0","pendingVersion":"1.0.0","installFailed":true},{"name":"signalk-depth","version":"1.5.0","isInstalling":false}"""))
         compose.onNodeWithText("Update failed").assertIsDisplayed()
         compose.onNodeWithText("Needs restart").assertIsDisplayed()
         compose.onAllNodesWithText("Updated").assertCountEquals(0)

@@ -86,6 +86,8 @@ class PluginVersionsSessionTest {
             taken.await(20, TimeUnit.SECONDS)
             json("""{"queued":["signalk-wind"]}""")
         }
+        // What Signal K says when npm has no log for a package.
+        "/skServer/appstore/installLog/signalk-wind" -> json("""{"error":"No install log for signalk-wind"}""", 404)
         else -> json("{}", 404)
     }
 
