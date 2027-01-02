@@ -224,6 +224,14 @@ These would help other clients the most:
 - **In this UI:** Backups says that including plugins and apps saves reinstalling them.
 - **Status:** not reported upstream.
 
+## A restore says it is complete when a copy failed
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/restore`.
+- **What happens:** the server starts the copy of every chosen file without waiting for any, then checks `hasError`, which only a copy's callback sets later. So it always goes on to "Installing Plugins" and sends `Complete`, and a copy's `error` status arrives before or after that. The copies that didn't fail have replaced their files by then. It passes ncp `stopOnErr`, but ncp reads `stopOnError`, so ncp gathers the errors in a list, which has no `message`, and the `error` status can come without one. The server sends only the last status to a page that connects, so one that connects after `Complete` never hears of the error. A restore that it refuses, for a backup it no longer has, still goes on to list the backup's files, and sends an `error` status about that to every page.
+- **Evidence:** read in 2.39.0.
+- **In this UI:** Backups keeps an error heard for a restore, whichever side of `Complete` it arrives on, says "Couldn’t restore it" with the server's words when it gives any, and doesn't ask for a restart for it. A page that connects afterwards goes by the last status alone.
+- **Status:** not reported upstream.
+
 ## Source priority isn't restored
 
 - **Where:** `src/serverroutes.ts`, `safeFiles` in `listSafeRestoreFiles`. It lists the files a restore may put back, and `priorities.json` isn't among them.

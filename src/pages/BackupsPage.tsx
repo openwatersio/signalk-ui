@@ -111,7 +111,10 @@ function Restore() {
               ))}
             </ul>
             {restore.isSuccess && status?.state === 'error' && (
-              <p className="mt-2 text-sm text-destructive">{status.message}</p>
+              <p className="mt-2 text-sm text-destructive">
+                {/* Signal K doesn't always say why. */}
+                Couldn’t restore it{status.message ? `: ${status.message}` : ''}
+              </p>
             )}
             <div className="mt-4 flex items-center justify-end gap-2">
               {isWorking && (

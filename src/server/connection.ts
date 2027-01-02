@@ -1,7 +1,15 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
-import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
+import {
+  cameBackWithoutLive,
+  cameLive,
+  isWaitingFor,
+  needsNoRestartFor,
+  needsRestartFor,
+  wentAway,
+  willRestart
+} from '@/app/waiting'
 import { applyDelta, asMeta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forget as forgetSeen } from '@/data/seen'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
@@ -15,7 +23,7 @@ import {
   type BoatNotification
 } from '@/notifications/model'
 import { request, ServerError } from './http'
-import { queries } from './queries'
+import { queries, restoreAfter } from './queries'
 import type {
   AccessRequest,
   DebugSettings,
@@ -299,6 +307,8 @@ const LIST = 'list'
  * When the server comes back after being away, everything is fetched again.
  */
 class Connection {
+  /** The restore being heard about is what asked for a restart, so its failing takes that back. */
+  private askedForRestore?: number
   private socket?: WebSocket
   private client?: QueryClient
   private retry?: ReturnType<typeof setTimeout>
@@ -530,8 +540,22 @@ class Connection {
         client.setQueryData(queries.discovered.queryKey, data as FoundConnection[])
         break
       case 'RESTORESTATUS':
-        client.setQueryData(queries.restore.queryKey, data as RestoreStatus)
-        if ((data as RestoreStatus).state === 'Complete') needsRestartFor('Restored backup')
+        {
+          const kept = client.getQueryData(queries.restore.queryKey)
+          const restore = restoreAfter(kept, data as RestoreStatus)
+          client.setQueryData(queries.restore.queryKey, restore)
+          // A restore that starts here empties what is kept, and one from elsewhere names its first file.
+          if (kept == null || restore.state === 'Copying Files') this.askedForRestore = undefined
+          if (restore.state === 'Complete') {
+            // An earlier restore that worked keeps its request whatever becomes of this one.
+            const isOwn = this.askedForRestore !== undefined || !isWaitingFor('Restored backup')
+            const at = needsRestartFor('Restored backup')
+            if (isOwn) this.askedForRestore = at
+          } else if (restore.state === 'error' && this.askedForRestore !== undefined) {
+            needsNoRestartFor('Restored backup', this.askedForRestore)
+            this.askedForRestore = undefined
+          }
+        }
         break
       case 'LOG_CLEARED':
         this.log = []

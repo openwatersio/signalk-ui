@@ -637,6 +637,91 @@ test('records more detail in the server log', async ({ page }) => {
   await expect(page.getByRole('switch', { name: 'signalk-server:api:course' })).not.toBeChecked()
 })
 
+for (const [order, said] of [
+  ['before', ['error', 'Complete']],
+  ['after', ['Complete', 'error']]
+] as const) {
+  test(`keeps the error of a restore that failed ${order} Signal K said it was done`, async ({ page }) => {
+    // Signal K's answers and what it says of the restore are made up, so nothing is restored.
+    let stream: { send: (message: string) => void } | undefined
+    await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+      const server = socket.connectToServer()
+      server.onMessage((message) => socket.send(message))
+      stream = socket
+    })
+    const say = (state: string, message: string) =>
+      stream!.send(JSON.stringify({ type: 'RESTORESTATUS', from: 'signalk-server', data: { state, message } }))
+    await page.route('**/skServer/validateBackup', (route) => route.fulfill({ body: '["settings.json"]' }))
+    await page.route('**/skServer/restore', (route) => route.fulfill({ status: 202 }))
+
+    await page.goto('#/settings/backups')
+    const backup = { name: 'a.backup', mimeType: 'application/zip', buffer: Buffer.from('') }
+    await page.getByLabel('Backup file').setInputFiles(backup)
+    await page.getByRole('button', { name: 'Restore' }).click()
+    await expect(page.getByText('Starting')).toBeVisible()
+    say('Copying Files', 'Copying settings.json')
+    say('Installing Plugins', '')
+    for (const state of said) say(state, state === 'error' ? 'ENOSPC: no space left on device' : 'Please restart')
+    await expect(page.getByText('Couldn’t restore it: ENOSPC: no space left on device')).toBeVisible()
+    await expect(page.getByText('Restored. Restart Signal K to use it.')).toHaveCount(0)
+    await expect(restartBar(page)).toHaveCount(0)
+
+    // Trying again starts over, and one that works says so.
+    await page.getByRole('button', { name: 'Restore' }).click()
+    await expect(page.getByText('ENOSPC: no space left on device')).toHaveCount(0)
+    say('Copying Files', 'Copying settings.json')
+    say('Installing Plugins', '')
+    say('Complete', 'Please restart')
+    await expect(page.getByText('Restored. Restart Signal K to use it.')).toBeVisible()
+    await expect(restartBar(page)).toContainText('Restored backup')
+
+    // One that fails after that, without a word of why, leaves the restart that the one before asked for.
+    await page.getByLabel('Backup file').setInputFiles(backup)
+    await page.getByRole('button', { name: 'Restore' }).click()
+    say('Copying Files', 'Copying settings.json')
+    say('Installing Plugins', '')
+    for (const state of said) stream!.send(JSON.stringify({ type: 'RESTORESTATUS', data: { state } }))
+    await expect(page.getByText('Couldn’t restore it', { exact: true })).toBeVisible()
+    await expect(restartBar(page)).toContainText('Restored backup')
+  })
+}
+
+test('keeps the restart a restore asked for when Signal K refuses the next one', async ({ page }) => {
+  let stream: { send: (message: string) => void } | undefined
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    const server = socket.connectToServer()
+    server.onMessage((message) => socket.send(message))
+    stream = socket
+  })
+  const say = (state: string, message: string) =>
+    stream!.send(JSON.stringify({ type: 'RESTORESTATUS', from: 'signalk-server', data: { state, message } }))
+  let isRefused = false
+  await page.route('**/skServer/validateBackup', (route) => route.fulfill({ body: '["settings.json"]' }))
+  await page.route('**/skServer/restore', (route) =>
+    route.fulfill(isRefused ? { status: 400, body: 'restore file does not exist' } : { status: 202 })
+  )
+  const backup = { name: 'a.backup', mimeType: 'application/zip', buffer: Buffer.from('') }
+
+  await page.goto('#/settings/backups')
+  await page.getByLabel('Backup file').setInputFiles(backup)
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByText('Starting')).toBeVisible()
+  say('Copying Files', 'Copying settings.json')
+  say('Installing Plugins', '')
+  say('Complete', 'Please restart')
+  await expect(restartBar(page)).toContainText('Restored backup')
+
+  // Signal K refuses a backup it no longer has, and still sends an error about it, without naming a file.
+  isRefused = true
+  await page.getByLabel('Backup file').setInputFiles(backup)
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByText('Couldn’t restore it')).toBeVisible()
+  say('error', 'ENOENT: no such file or directory')
+  say('Installing Plugins', '')
+  await expect(page.getByText('Restored. Restart Signal K to use it.')).toHaveCount(0)
+  await expect(restartBar(page)).toContainText('Restored backup')
+})
+
 test('backs up and restores', async ({ page }) => {
   await page.goto('#/settings/backups')
   const download = page.waitForEvent('download')
