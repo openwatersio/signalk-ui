@@ -10,13 +10,18 @@ import org.junit.Test
 
 class HttpTest {
     @Test fun saysARefusalInWordsForAPerson() {
-        for (words in listOf("Unauthorized", "bad auth token")) assertEquals("You’re signed out.", plainly(words))
+        for (words in listOf("Unauthorized", "bad auth token")) assertEquals("You’re signed out.", plainly(401, words))
         val page = "You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>"
-        for (words in listOf(page, "Permission Denied")) assertEquals("You don’t have permission.", plainly(words))
+        for (words in listOf(page, "Permission Denied")) assertEquals("You don’t have permission.", plainly(401, words))
+        for (words in listOf("Unauthorised", "Unauthorized")) assertEquals("You don’t have permission.", plainly(403, words))
     }
 
     @Test fun leavesWhatElseTheServerSays() {
-        for (words in listOf("Invalid username/password", "Restart not allowed", "unauthorized", "Unauthorized plugin", "")) assertEquals(words, plainly(words))
+        for (words in listOf("Invalid username/password", "Restart not allowed", "unauthorized", "Unauthorized plugin", "")) {
+            for (status in listOf(401, 403)) assertEquals(words, plainly(status, words))
+        }
+        for (words in listOf("Unauthorized", "bad auth token", "Permission Denied")) assertEquals(words, plainly(500, words))
+        assertEquals("bad auth token", plainly(403, "bad auth token"))
     }
 
     /** What the server answers a refused request with, and what the app then says. */
@@ -25,8 +30,10 @@ class HttpTest {
             Triple(401, "Unauthorized", "You’re signed out."),
             Triple(401, "bad auth token", "You’re signed out."),
             Triple(401, """{"error":"Permission Denied"}""", "You don’t have permission."),
-            // Signed in, and not allowed to write: what the server's Bluetooth API answers.
-            Triple(403, """{"message":"Unauthorized"}""", "Unauthorized"),
+            // What the newer APIs answer a change with, to someone signed in who may not make it and to someone who isn't.
+            Triple(403, """{"state":"FAILED","statusCode":403,"message":"Unauthorised"}""", "You don’t have permission."),
+            Triple(403, """{"message":"Unauthorized"}""", "You don’t have permission."),
+            Triple(403, "Security already enabled", "Security already enabled"),
             Triple(401, "You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>", "You don’t have permission."),
             Triple(401, """{"statusCode":401,"message":"Invalid username/password"}""", "Invalid username/password"),
             Triple(401, "\"Restart not allowed\"", "Restart not allowed"),

@@ -32,10 +32,13 @@ import kotlin.coroutines.resumeWithException
 class ServerError(val status: Int, message: String) : IOException(message)
 
 /**
- * The server's words for turning a request away are for programs, and one of them is part of a web page. They come with
- * status 401; part of the server answers 403 "Unauthorized" to someone who is signed in and may not write.
+ * The server's words for turning a request away are for programs, and one of them is part of a web page. Most come with
+ * status 401. Its newer APIs refuse a change with 403 and a word that reads as though nobody were signed in, which they
+ * also say to someone who is.
  */
-internal fun plainly(message: String) = when {
+internal fun plainly(status: Int, message: String) = when {
+    status == 403 && (message == "Unauthorised" || message == "Unauthorized") -> "You don’t have permission."
+    status != 401 -> message
     message == "Unauthorized" || message == "bad auth token" -> "You’re signed out."
     // The second is what it says to whoever asks for JSON alone, as this app does.
     message.startsWith("You do not have permission") || message == "Permission Denied" -> "You don’t have permission."
@@ -58,7 +61,7 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         val request = request(path).method(method, content)
         val (status, text) = client.newCall(request.build()).answer()
         val json = parse(text) ?: JsonPrimitive(text)
-        if (status !in 200..299) throw ServerError(status, messageFrom(json, text).let { if (status == 401) plainly(it) else it }.ifEmpty { "Signal K answered with an error ($status)." })
+        if (status !in 200..299) throw ServerError(status, plainly(status, messageFrom(json, text)).ifEmpty { "Signal K answered with an error ($status)." })
         return json
     }
 
