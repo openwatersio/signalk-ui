@@ -132,36 +132,36 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         fun seen() = pluginsNow.value.plugins.letGo(id).all.find { it.id == id }.let { it?.change to it?.installed?.version }
         val was = seen()
         val install = hold(id, version)
-        // An earlier try at this version has left its log, which would read as the end of this one.
-        install.earlier = try {
-            http.ask(installLog(id)).takeIf { (it as? JsonObject)?.containsKey("code") == true }
-        } catch (error: IOException) {
-            // Signal K answers 404 when it has none. A boat that can't say isn't asked to install, since nothing could then tell this try from the earlier one.
-            if (error !is ServerError || error.status != 404) {
-                letGo(id, install)
-                throw error
-            }
-            null
-        }
-        // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.
-        if (!isStill(before, http) || installHolders[id] !== install) {
-            letGo(id, install)
-            throw IOException(Session.UNREACHABLE)
-        }
-        install.sentAt = now()
-        // Without the server's own answer it can have taken it all the same.
         val unanswered = try {
-            val answer = http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
-            // Signal K says what it queued. Something else answering in its place says nothing of what Signal K did.
-            if (answer["queued"] is JsonArray) null else ServerError(200, ELSE)
-        } catch (error: IOException) {
-            // Signal K answers 500 with its reason, in JSON, when it can't look the package up, as without the internet, and
-            // has then queued nothing. Something in between that gave up waiting has a page, a line of text or nothing to say.
-            if (error is ServerError && (error.status < 500 || error.status == 500 && error.hasReason)) {
-                letGo(id, install)
-                throw error
+            // An earlier try at this version has left its log, which would read as the end of this one.
+            install.earlier = try {
+                val log = http.ask(installLog(id))
+                // Something else answering in Signal K's place says nothing of its log.
+                if (log !is JsonObject) throw ServerError(502, ELSE)
+                log.takeIf { it.containsKey("code") }
+            } catch (error: ServerError) {
+                // Signal K answers 404 when it has none. A boat that can't say isn't asked to install, since nothing could then tell this try from the earlier one.
+                if (error.status != 404) throw error
+                null
             }
-            error
+            // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.
+            if (!isStill(before, http) || installHolders[id] !== install) throw IOException(Session.UNREACHABLE)
+            // Without the server's own answer it can have taken it all the same.
+            try {
+                val answer = http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
+                // Signal K says what it queued, the package among it (`res.json({ queued: toInstall })` in its
+                // src/interfaces/appstore.js). Something else answering in its place says nothing of what Signal K did.
+                if ((answer["queued"] as? JsonArray)?.any { it.string == id } == true) null else ServerError(200, ELSE)
+            } catch (error: IOException) {
+                // Signal K answers 500 with its reason, in JSON, when it can't look the package up, as without the internet, and
+                // has then queued nothing. Something in between that gave up waiting has a page, a line of text or nothing to say.
+                if (error is ServerError && (error.status < 500 || error.status == 500 && error.hasReason)) throw error
+                error
+            }
+        } catch (error: Throwable) {
+            // Nothing was asked, Signal K refused, or something went wrong here: nothing is on its way.
+            letGo(id, install)
+            throw error
         }
         install.isLost = unanswered != null
         install.isAnswered = true
@@ -219,9 +219,6 @@ const val NEWS_LIMIT_MS = 10_000L
  * github-releases.ts).
  */
 const val LOOKUP_LIMIT_MS = 50 * 60_000L
-
-/** How much later than an install was sent Signal K must say it started to count as restarted since. It says how long it has run every five seconds. */
-internal const val RESTART_MARGIN_MS = 10_000L
 
 /** A plugin that was never set up has settings that only a person can fill in, so it wasn't started. */
 class NeedsSettings : IOException()

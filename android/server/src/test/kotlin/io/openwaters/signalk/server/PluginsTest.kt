@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -466,12 +467,10 @@ class PluginsTest {
         assertTrue(boat.answers.toString(), boat.answers.none { "/skServer/restart" in it })
         first.await()
         assertEquals(1, asks.get())
-        // It is held while npm works on it. The answer was lost, so npm's log says when it has ended.
+        // It is held while npm works on it. The answer was lost, but the store listed it as under way, so it reached
+        // Signal K, and the store says when it has ended.
         assertEquals(setOf("wind"), session.installs.value)
         answer(STORE, """{"available":[],"installed":[{"name":"wind","version":"1.0.0"}],"updates":[],"installing":[{"name":"wind","pendingVersion":"1.0.0"}]}""")
-        session.reloadHousekeeping()
-        assertEquals(setOf("wind"), session.installs.value)
-        answer("/skServer/appstore/installLog/wind", """{"log":"added 1 package","version":"1.0.0","code":0}""")
         session.reloadHousekeeping()
         withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         release.countDown()
@@ -520,10 +519,16 @@ class PluginsTest {
         answer(install, "Internal Server Error", 500)
         assertTrue(runCatching { session.installPlugin("kelp", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
         assertEquals(setOf("wind", "depth", "kelp"), session.installs.value)
-        // An answer that doesn't say what Signal K queued isn't Signal K's, whatever its status.
+        // An answer that doesn't say that Signal K queued the package isn't Signal K's, whatever its status.
         answer(install, """{"ok":true}""")
         assertEquals("Signal K answered with something else.", runCatching { session.installPlugin("sonar", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
-        assertEquals(setOf("wind", "depth", "kelp", "sonar"), session.installs.value)
+        answer(install, """{"queued":["wind"]}""")
+        assertEquals("Signal K answered with something else.", runCatching { session.installPlugin("radar", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
+        assertEquals(setOf("wind", "depth", "kelp", "sonar", "radar"), session.installs.value)
+        // Nor is a page where npm's log is asked for Signal K's log, and then nothing is asked.
+        answer("/skServer/appstore/installLog/sails", "<html>Sign in</html>")
+        assertEquals("Signal K answered with something else.", runCatching { session.installPlugin("sails", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
+        assertEquals(setOf("wind", "depth", "kelp", "sonar", "radar"), session.installs.value)
         coroutineContext.cancelChildren()
     }
 
@@ -615,7 +620,6 @@ class PluginsTest {
         val session = looking()
         session.until { !it.plugins.isPending }
         val install = "/skServer/appstore/install-with-deps"
-        answer(install, """{"queued":["wind"]}""")
         val log = "/skServer/appstore/installLog/wind"
         // npm that a signal ended has a code of nothing, which is a result too.
         answer(log, """{"error":"No install log for wind"}""", 404)
@@ -643,40 +647,28 @@ class PluginsTest {
         coroutineContext.cancelChildren()
     }
 
-    @Test fun aSignalKThatGivesItsRunsNoNameHasRestartedWhenItHasRunForLessTimeThanSinceTheInstallWasSent() = runBlocking<Unit> {
+    @Test fun anInstallAskedBetweenConnectionsIsOfTheRunTheNextOneNamesAndARestartEndsAHoldWhoseLogCannotBeRead() = runBlocking<Unit> {
+        boat.startId = "first"
         answer(LIST, "[]")
         answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
         val session = looking()
         session.until { !it.plugins.isPending }
-        val start = session.now()
-        session.uptime = { start }
-        /** Signal K says how long it has run, and the app has heard it. */
-        suspend fun runFor(seconds: Int) {
-            boat.eventSocket!!.send("""{"type":"SERVERSTATISTICS","data":{"uptime":$seconds,"providerStatistics":{"gps":{"deltaRate":$seconds}}}}""")
-            withTimeout(10.seconds) { session.connections.first { it.rates["gps"] == seconds.toDouble() } }
-        }
-        answer("/skServer/appstore/install-with-deps", """{"queued":["wind"]}""")
         val log = "/skServer/appstore/installLog/wind"
         answer(log, """{"error":"No install log for wind"}""", 404)
-        session.installPlugin("wind", "1.0.0")
-        // An hour into its run, and still in it after the app connected again a minute later.
-        runFor(3600)
+        // Signal K restarted, and the install is asked before it has said which run this is.
+        boat.startId = "second"
+        session.leave()
+        val install = withContext(session.line) { session.hold("wind", "1.0.0").also { it.isAnswered = true } }
+        assertNull(install.startId)
+        session.reconnect()
+        withTimeout(20.seconds) { session.state.first { it.url != null } }
+        withTimeout(20.seconds) { while (install.startId == null) delay(20) }
         session.lookUp(log)
         assertEquals(setOf("wind"), session.installs.value)
-        session.uptime = { start + 60_000 }
+        // The next run has forgotten it, which counts though its log can't be read.
+        answer(log, """{"message":"No"}""", 503)
+        boat.startId = "third"
         session.connectAgain()
-        runFor(3660)
-        session.lookUp(log)
-        assertEquals(setOf("wind"), session.installs.value)
-        // One that started within moments of the install being sent can be the one that took it.
-        session.uptime = { start + 65_000 }
-        session.connectAgain()
-        runFor(60)
-        session.lookUp(log)
-        assertEquals(setOf("wind"), session.installs.value)
-        // One that started well after it was sent has forgotten it.
-        session.connectAgain()
-        runFor(20)
         session.reloadHousekeeping()
         withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         coroutineContext.cancelChildren()
@@ -732,11 +724,22 @@ class PluginsTest {
         answer(log("wind"), """{"message":"No"}""", 503)
         read()
         assertEquals(all, session.installs.value)
-        // With no log, or only the earlier try's, nothing is to come. The one Signal K answered for is.
+        // With only the earlier try's log, nothing is to come. The one Signal K answered for is, and so is the one its store
+        // listed as waiting: that reached Signal K, which sets no limit on how long one waits behind another.
         answer(log("wind"), none, 404)
         answer(log("tides"), earlier)
         read()
-        assertEquals(setOf("depth"), session.installs.value)
+        assertEquals(setOf("depth", "wind"), session.installs.value)
+        // One with no log that the store never listed is let go too.
+        answer(install, "<html>Bad gateway</html>", 502)
+        answer(log("kelp"), none, 404)
+        session.uptime = { start }
+        assertTrue(runCatching { session.installPlugin("kelp", "1.0.0", newsMs = 100) }.exceptionOrNull() is IOException)
+        read()
+        assertEquals(setOf("depth", "wind", "kelp"), session.installs.value)
+        session.uptime = { start + LOOKUP_LIMIT_MS + 1_000 }
+        read()
+        assertEquals(setOf("depth", "wind"), session.installs.value)
         coroutineContext.cancelChildren()
     }
 

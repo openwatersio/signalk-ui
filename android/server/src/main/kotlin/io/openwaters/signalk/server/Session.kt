@@ -292,12 +292,11 @@ class Session(
     /**
      * One request to install a version of a package, from when it is asked until the server has said what became of it.
      *
-     * @param startId what Signal K called the run it was in when this was asked, if it says. It forgets its queue and its logs when it restarts.
+     * @param startId what Signal K called the run it was in when this was asked. One asked between connections takes the
+     * next one's. Signal K forgets its queue and its logs when it restarts.
      * @param askedAt when it was asked, by [now].
      */
-    internal class Install(val version: String, val startId: String?, val askedAt: Long) {
-        /** When the request went to Signal K, by [now]. */
-        var sentAt = askedAt
+    internal class Install(val version: String, var startId: String?, val askedAt: Long) {
         /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
         var isAnswered = false
         /** Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to. */
@@ -318,28 +317,26 @@ class Session(
     }
 
     /**
-     * What Signal K calls the run it is in, which it says when a connection opens (`serverStartId` in its hello, from
-     * src/index.ts, in 2.28.0 and later). Another one is a Signal K that restarted.
+     * What Signal K calls the run it is in, which it says when a connection opens: `serverStartId` in its hello, from
+     * its src/index.ts. Every Signal K that takes an install with what it requires says it; both came with 2.28.0.
+     * Nothing while no connection is open, since the next one can be to another run.
      */
     private var startId: String? = null
-    /**
-     * When Signal K started, by [now], from how long it says it has run (`uptime` in SERVERSTATISTICS, from its
-     * src/deltastats.ts). Each reading is late by as long as it took to get here, so the earliest on a connection counts.
-     */
-    private var startedAt: Long? = null
 
     /** Signal K's first words on a connection. */
     private fun hearHello(message: JsonElement) {
-        if (message["self"] != null) startId = message["serverStartId"].string
+        if (message["self"] == null) return
+        val id = message["serverStartId"].string
+        startId = id
+        // One asked before Signal K said which run this is went out on this connection.
+        for (holder in installHolders.values) (holder as? Install)?.let { if (it.startId == null) it.startId = id }
     }
 
     /**
-     * Whether Signal K has restarted since an install was sent, and so has forgotten it. A connection that was lost and
-     * found again says nothing of that: the phone can have changed networks. One that gives its runs no name says how
-     * long it has run.
+     * Whether Signal K has restarted since an install was asked, and so has forgotten it. A connection that was lost and
+     * found again says nothing of that: the phone can have changed networks, and the run has the name it had.
      */
-    private fun hasRestartedSince(install: Install) =
-        if (install.startId != null) startId != install.startId else startedAt?.let { it > install.sentAt + RESTART_MARGIN_MS } == true
+    private fun hasRestartedSince(install: Install) = startId.let { now -> now != null && install.startId != null && now != install.startId }
 
     /** Ends a request's hold on its package. Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now. */
     internal fun letGo(id: String, holder: Any) {
@@ -371,8 +368,10 @@ class Session(
         val atWork = atWork(store)
         val changing = store["installing"].array.mapNotNullTo(mutableSetOf()) { it["name"].string }
         for ((id, holder) in installHolders.toMap()) {
-            val install = (holder as? Install)?.takeIf { it.isAnswered && !it.isLost } ?: continue
-            if (id in changing && id !in atWork) letGo(id, install)
+            val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
+            // One the store lists as waiting or under way has reached Signal K, whatever became of its answer.
+            if (id in atWork) install.isLost = false
+            if (!install.isLost && id in changing && id !in atWork) letGo(id, install)
         }
     }
 
@@ -394,6 +393,11 @@ class Session(
         val before = era
         for ((id, holder) in installHolders.toMap()) {
             val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
+            // A Signal K that restarted has forgotten it, whatever its store and its logs say now.
+            if (hasRestartedSince(install)) {
+                letGo(id, install)
+                continue
+            }
             if (id in atWork) continue
             val said = try {
                 http.ask(installLog(id))
@@ -411,7 +415,7 @@ class Session(
             val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version && it != install.earlier }
             // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
             val isOver = log?.containsKey("code") == true
-            if (isOver || isGivenUp || hasRestartedSince(install)) letGo(id, install)
+            if (isOver || isGivenUp) letGo(id, install)
         }
     }
 
@@ -602,7 +606,10 @@ class Session(
                 follow()
                 for (message in stream.messages) receive(message)
             } finally {
-                if (this@Session.stream === stream) this@Session.stream = null
+                if (this@Session.stream === stream) {
+                    this@Session.stream = null
+                    startId = null
+                }
                 coroutineContext[Job]?.children?.forEach { it.cancel() }
                 _data.update { it.copy(isOld = true) }
                 // Nothing more is coming that an alert should wait for.
@@ -1233,7 +1240,6 @@ class Session(
             isStoreCurrent = false
             listsProblem = null
             storeProblem = null
-            startedAt = null
             keepHouse { it.resume(now()) }
             var listing = launch { readLists(http) }
             var storing = launch { readStore(http) }
@@ -1262,10 +1268,8 @@ class Session(
             }
             for (message in stream.messages) {
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
-                else if (message["type"].string == "SERVERSTATISTICS") {
-                    message["data"]["uptime"].number?.let { seconds -> startedAt = minOf(startedAt ?: Long.MAX_VALUE, now() - (seconds * 1000).toLong()) }
-                    connectionsNow.update { it.hear(message["data"]) }
-                } else {
+                else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
+                else {
                     hearHello(message)
                     if (message["type"].string == "APP_STORE_CHANGED") {
                         storeEvents++

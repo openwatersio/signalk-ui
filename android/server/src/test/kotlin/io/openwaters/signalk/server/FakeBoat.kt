@@ -138,7 +138,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 request.method != "GET" -> {
                     answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
                     if (request.method == "PUT") requests = "[]"
-                    if (path.endsWith("/install-with-deps")) json("""{"queued":[]}""") else json("\"Request updated\"")
+                    // Signal K says what it queued, which is at least the package it was asked for.
+                    if (path.endsWith("/install-with-deps")) json("""{"queued":[${Json.parseToJsonElement(request.body!!.utf8())["name"]}]}""") else json("\"Request updated\"")
                 }
                 path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")
