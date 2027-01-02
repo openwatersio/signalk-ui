@@ -62,7 +62,7 @@ function Versions({ plugin: e }: { plugin: Plugin }) {
   const shown = showsAll ? all : recent
   const isOlder = !!chosen && !!installed && compareVersions(chosen, installed) < 0
   // Nothing else can start while npm is busy with this plugin.
-  const isBusy = install.isPending || e.change?.step === 'working' || e.change?.step === 'waiting'
+  const isBusy = install.isPending || install.isFinding || e.change?.step === 'working' || e.change?.step === 'waiting'
   return (
     <>
       <Lead>
@@ -84,7 +84,8 @@ function Versions({ plugin: e }: { plugin: Plugin }) {
                   size="sm"
                   disabled={isBusy}
                   aria-label={`Install ${version}`}
-                  onClick={() => setChosen(version)}
+                  // The question says what comes along, which its details are asked for first.
+                  onClick={() => void install.find().then((others) => others && setChosen(version))}
                 >
                   Install
                 </Button>
