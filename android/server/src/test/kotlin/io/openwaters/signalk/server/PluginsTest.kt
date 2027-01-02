@@ -605,6 +605,15 @@ class PluginsTest {
         withTimeout(20.seconds) { state.first { it.url != null } }
     }
 
+    private val said = AtomicInteger()
+
+    /** Signal K says something, as it does every few seconds, and the app has heard it. */
+    private suspend fun Session.hearSignalK() {
+        val rate = said.incrementAndGet()
+        boat.eventSocket!!.send("""{"type":"SERVERSTATISTICS","data":{"providerStatistics":{"gps":{"deltaRate":$rate}}}}""")
+        withTimeout(10.seconds) { connections.first { it.rates["gps"] == rate.toDouble() } }
+    }
+
     /** Has the held installs looked up, and waits until npm's log for one was asked for again. */
     private suspend fun Session.lookUp(log: String) {
         val logs = boat.asked.count { it == log }
@@ -634,6 +643,7 @@ class PluginsTest {
         session.installPlugin("depth", "1.0.0")
         answer(install, "<html>Bad gateway</html>", 502)
         assertTrue(runCatching { session.installPlugin("tides", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
+        session.hearSignalK()
         // The phone changed networks. Signal K is in the run it was in, so both can still begin.
         session.connectAgain()
         session.lookUp(depth)
@@ -644,6 +654,40 @@ class PluginsTest {
         session.connectAgain()
         session.reloadHousekeeping()
         withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // The run the app knew can have been gone when it asked, on a connection that hadn't noticed. Until that run is
+        // heard from again, the next one is taken for the one that was asked, and only the one after it has forgotten.
+        boat.instead.remove(install)
+        session.installPlugin("depth", "1.0.0")
+        boat.startId = "third"
+        session.connectAgain()
+        session.lookUp(depth)
+        assertEquals(setOf("depth"), session.installs.value)
+        boat.startId = "fourth"
+        session.connectAgain()
+        session.reloadHousekeeping()
+        withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // One whose run was heard from after it was asked is known to be of that run, and the next run has forgotten it.
+        session.installPlugin("depth", "1.0.0")
+        session.hearSignalK()
+        boat.startId = "later"
+        session.connectAgain()
+        session.reloadHousekeeping()
+        withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // Signal K is in another run by the time npm's log was read, so nothing is sent.
+        val release = CountDownLatch(1)
+        boat.instead[log] = {
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"error":"No install log for wind"}""", 404)
+        }
+        val sent = boat.answers.count { "install-with-deps" in it }
+        val late = async { runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull() }
+        withTimeout(10.seconds) { while (session.installs.value.isEmpty()) delay(20) }
+        boat.startId = "fifth"
+        session.connectAgain()
+        release.countDown()
+        assertTrue(late.await() is IOException)
+        assertEquals(sent, boat.answers.count { "install-with-deps" in it })
+        assertEquals(emptySet<String>(), session.installs.value)
         coroutineContext.cancelChildren()
     }
 

@@ -145,7 +145,8 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
                 null
             }
             // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.
-            if (!isStill(before, http) || installHolders[id] !== install) throw IOException(Session.UNREACHABLE)
+            // A Signal K that is in another run by now, or that the app lost meanwhile, isn't the one the hold is for.
+            if (!isStill(before, http) || installHolders[id] !== install || startId != install.startId) throw IOException(Session.UNREACHABLE)
             // Without the server's own answer it can have taken it all the same.
             try {
                 val answer = http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)

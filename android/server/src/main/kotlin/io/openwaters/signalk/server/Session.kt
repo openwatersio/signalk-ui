@@ -297,6 +297,11 @@ class Session(
      * @param askedAt when it was asked, by [now].
      */
     internal class Install(val version: String, var startId: String?, val askedAt: Long) {
+        /**
+         * Whether [startId] is known to be the run that was asked. The name the app had can be of a run that is gone, on
+         * a connection that hasn't noticed: until the run is heard from after it was asked, the next name is taken for it.
+         */
+        var isRunKnown = false
         /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
         var isAnswered = false
         /** Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to. */
@@ -321,20 +326,32 @@ class Session(
      * its src/index.ts. Every Signal K that takes an install with what it requires says it; both came with 2.28.0.
      * Nothing while no connection is open, since the next one can be to another run.
      */
-    private var startId: String? = null
+    internal var startId: String? = null
+        private set
 
     /** Signal K's first words on a connection. */
     private fun hearHello(message: JsonElement) {
         if (message["self"] == null) return
         val id = message["serverStartId"].string
         startId = id
-        // One asked before Signal K said which run this is went out on this connection.
-        for (holder in installHolders.values) (holder as? Install)?.let { if (it.startId == null) it.startId = id }
+        // One whose run isn't known went to whichever run answers now: the name the app had can have been of one that was gone.
+        for (holder in installHolders.values) (holder as? Install)?.let {
+            if (it.isAnswered && !it.isRunKnown) {
+                it.startId = id
+                it.isRunKnown = id != null
+            }
+        }
+    }
+
+    /** A run that says something after an install was asked of it is the one that has it. */
+    private fun hearFrom(run: String) {
+        for (holder in installHolders.values) (holder as? Install)?.let { if (it.isAnswered && it.startId == run) it.isRunKnown = true }
     }
 
     /**
      * Whether Signal K has restarted since an install was asked, and so has forgotten it. A connection that was lost and
-     * found again says nothing of that: the phone can have changed networks, and the run has the name it had.
+     * found again says nothing of that: the phone can have changed networks, and the run has the name it had. One whose
+     * run isn't known has taken the name of every run that said hello since, so it is never in another.
      */
     private fun hasRestartedSince(install: Install) = startId.let { now -> now != null && install.startId != null && now != install.startId }
 
@@ -393,12 +410,12 @@ class Session(
         val before = era
         for ((id, holder) in installHolders.toMap()) {
             val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
-            // A Signal K that restarted has forgotten it, whatever its store and its logs say now.
+            if (id in atWork) continue
+            // A Signal K that restarted has forgotten it, whatever its logs say now.
             if (hasRestartedSince(install)) {
                 letGo(id, install)
                 continue
             }
-            if (id in atWork) continue
             val said = try {
                 http.ask(installLog(id))
             } catch (error: ServerError) {
@@ -604,7 +621,11 @@ class Session(
                     }
                 }
                 follow()
-                for (message in stream.messages) receive(message)
+                var run: String? = null
+                for (message in stream.messages) {
+                    if (message["self"] != null) run = message["serverStartId"].string else run?.let(::hearFrom)
+                    receive(message)
+                }
             } finally {
                 if (this@Session.stream === stream) {
                     this@Session.stream = null
@@ -1266,7 +1287,9 @@ class Session(
                     forgetWhatIsOver(http)
                 }
             }
+            var run: String? = null
             for (message in stream.messages) {
+                if (message["self"] != null) run = message["serverStartId"].string else run?.let(::hearFrom)
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
