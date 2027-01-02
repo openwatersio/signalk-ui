@@ -83,28 +83,36 @@ struct SchemaFormRows: View {
 }
 
 /// One row for something typed: its name at the leading end and what is typed at the trailing end, as the system's own
-/// settings have it. The system puts the field under the name when the text is large.
+/// settings have it, with the field under the name when the text is large. A long name takes more lines, as a
+/// plugin's often needs, which `LabeledContent` has no room for.
 private struct EntryRow<Entry: View, Under: View>: View {
     let title: String
     @ViewBuilder let entry: Entry
     @ViewBuilder let under: Under
     @FocusState private var isTyping: Bool
     @Environment(\.dynamicTypeSize) private var textSize
+    /// The least room for what is typed, beside its name.
+    @ScaledMetric private var room = 96.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            LabeledContent {
-                // At the largest text sizes the system puts the field under its name, where it starts at the leading end.
-                entry.multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing).focused($isTyping)
-            } label: {
-                // The field says the name to a screen reader.
-                Text(title).accessibilityHidden(true)
+            if textSize.isAccessibilitySize {
+                name
+                entry.multilineTextAlignment(.leading).focused($isTyping)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    name
+                    entry.multilineTextAlignment(.trailing).focused($isTyping).frame(minWidth: room)
+                }
             }
             under
         }
         .contentShape(.rect)
         .onTapGesture { isTyping = true }
     }
+
+    // The field says the name to a screen reader.
+    private var name: some View { Text(title).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
 }
 
 /// A number as someone types it. What they typed stays as they typed it, so "1." isn't rewritten while they go on.

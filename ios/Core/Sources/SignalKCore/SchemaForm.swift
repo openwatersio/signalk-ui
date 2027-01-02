@@ -118,13 +118,16 @@ public struct SchemaForm: Sendable, Equatable {
     }
 
     /// The values with the schema's defaults filled in, for the settings that show.
-    public func filled(_ values: JSON) -> JSON {
+    ///
+    /// - Parameter firstChoices: Whether a menu of titled choices starts at its first, as the standard admin UI starts
+    ///   a plugin's. A page of the boat's settings leaves it unset until someone chooses.
+    public func filled(_ values: JSON, firstChoices: Bool = false) -> JSON {
         var filled = values
         // A default can bring up more settings with defaults of their own, and each pass goes one step further.
         for _ in 0..<10 {
             var changed = false
             for field in groups(for: filled).flatMap(\.fields) where filled.read(field.path) == nil {
-                guard let value = field.schema["default"] else { continue }
+                guard let value = field.schema["default"] ?? (firstChoices ? field.schema["oneOf"]?.array?.first?["const"] : nil) else { continue }
                 filled = filled.writing(value, at: field.path)
                 changed = true
             }
@@ -180,10 +183,20 @@ public struct SchemaForm: Sendable, Equatable {
 extension SchemaForm {
     /// Whether the form shows every setting a schema describes. One with a list, or with settings that depend on each
     /// other in a way the form doesn't follow, has more than it can show.
-    public static func showsAll(_ schema: JSON) -> Bool {
+    ///
+    /// - Parameter checked: Whether it also has to check every limit the schema puts on a setting, as a form that
+    ///   saves what someone typed has to.
+    public static func showsAll(_ schema: JSON, checked: Bool = false) -> Bool {
         let unknown = ["$ref", "allOf", "anyOf", "oneOf", "if", "then", "else", "not", "patternProperties", "dependentSchemas", "dependentRequired"]
         if unknown.contains(where: { schema[$0] != nil }) { return false }
         if let more = schema["additionalProperties"], more != .bool(false), more != .bool(true) { return false }
+        if checked {
+            // A group can say things too, such as how many settings it may hold, or what it starts as.
+            guard (schema.object?.keys ?? []).allSatisfy(groupWords.contains) else { return false }
+            // What is saved can hold settings the schema doesn't mention, which stay when the form saves. Where it may
+            // hold more, the web has a button to add them.
+            if schema["additionalProperties"] != nil { return false }
+        }
         let own = Set((schema["properties"]?.object?.entries ?? []).map(\.key))
         var settings = schema["properties"]?.object?.entries ?? []
         for (choice, rule) in schema["dependencies"]?.object?.entries ?? [] {
@@ -203,11 +216,54 @@ extension SchemaForm {
                 guard brought.allSatisfy({ $0.value["properties"] == nil && $0.value["type"] != "object" }) else { return false }
                 settings += brought
             }
+            if checked {
+                // Whatever someone can choose has to be a choice the schema has exactly one branch for.
+                guard let setting = schema["properties"]?[choice], case .choice(let choices)? = kind(of: setting, named: choice),
+                    choices.allSatisfy({ one in branches.filter { fits($0, choice, one.value) }.count == 1 })
+                else { return false }
+            }
         }
         return settings.allSatisfy { name, child in
-            if child["properties"] != nil || child["type"] == "object" { return showsAll(child) }
+            if child["properties"] != nil || child["type"] == "object" { return showsAll(child, checked: checked) }
             if let choices = child["oneOf"]?.array, !choices.allSatisfy({ $0["const"] != nil }) { return false }
+            if checked {
+                // A default of nothing that the repair left is a value to save, and the form takes nothing as not filled in.
+                if child["default"] == .null { return false }
+                let isChoice = child["enum"] != nil || child["oneOf"] != nil
+                let words = isChoice ? choiceWords : limits
+                guard (child.object?.keys ?? []).allSatisfy({ words.contains($0) || (!isChoice && $0 == "format" && child[$0] == "password") }) else { return false }
+                // A limit that isn't a number, as an older schema writes some, is one the form doesn't check.
+                let numbers = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength"]
+                if numbers.contains(where: { child[$0] != nil && child[$0]?.number == nil }) { return false }
+                // The form takes nothing as not filled in, so it can't save a choice of nothing. Two choices with one
+                // value can't be told apart. One with both kinds of list shows one and is checked by both.
+                if child["enum"] != nil, child["oneOf"] != nil { return false }
+                let values = child["enum"]?.array ?? child["oneOf"]?.array?.compactMap { $0["const"] } ?? []
+                if values.contains(.null) || values.enumerated().contains(where: { index, value in values[..<index].contains { $0.isSame(as: value) } }) {
+                    return false
+                }
+                // A choice says nothing but its value and its name.
+                guard (child["oneOf"]?.array ?? []).allSatisfy({ ($0.object?.keys ?? []).allSatisfy(["const", "title", "description"].contains) }) else {
+                    return false
+                }
+            }
             return !["$ref", "anyOf", "allOf", "if", "then", "else", "not"].contains { child[$0] != nil } && kind(of: child, named: name) != nil
+        }
+    }
+
+    /// Whether a branch is the one for a choice that was made.
+    private static func fits(_ branch: JSON, _ choice: String, _ made: JSON) -> Bool {
+        branch["properties"]?[choice]?["const"] == made || branch["properties"]?[choice]?["enum"]?.array?.contains(made) == true
+    }
+
+    /// Whether each choice that was made is one the schema has settings for, as the schema asks.
+    private static func choicesAreKnown(_ schema: JSON, _ path: [String], in values: JSON) -> Bool {
+        for (choice, rule) in schema["dependencies"]?.object?.entries ?? [] {
+            guard let made = values.read(path + [choice]) else { continue }
+            if (rule["oneOf"]?.array ?? []).filter({ fits($0, choice, made) }).count != 1 { return false }
+        }
+        return (schema["properties"]?.object?.entries ?? []).allSatisfy { name, child in
+            child["properties"] == nil || choicesAreKnown(child, path + [name], in: values)
         }
     }
 
@@ -221,16 +277,144 @@ extension SchemaForm {
         return choices.contains { $0.object == nil || allowsNothing($0) }
     }
 
+    /// A plugin's schema without what would leave a form that saves what nobody set, as the web repairs it in
+    /// src/settings/defaults.ts: a default of nothing, which the standard admin UI takes as no default, a list of
+    /// choices with nothing in it, such as devices a plugin only finds once it runs, and a required setting that
+    /// isn't described. A setting keeps a default of nothing only where it is required and can be nothing.
+    static func repaired(_ schema: JSON) -> JSON {
+        guard var result = schema.object else { return schema }
+        func settings(of part: JSON) -> JSON? {
+            guard let settings = part["properties"]?.object else { return nil }
+            let required = part["required"]?.array ?? []
+            var kept = JSON.Object()
+            for (name, child) in settings.entries {
+                guard var setting = repaired(child).object else {
+                    kept[name] = child
+                    continue
+                }
+                for choices in ["enum", "oneOf", "anyOf"] where setting[choices]?.array?.isEmpty == true { setting[choices] = nil }
+                if child["default"] == .null, !(required.contains(.string(name)) && allowsNothing(child)) { setting["default"] = nil }
+                kept[name] = .object(setting)
+            }
+            return .object(kept)
+        }
+        if let own = settings(of: schema) { result["properties"] = own }
+        var described = Set(result["properties"]?.object?.keys ?? [])
+        if var choices = schema["dependencies"]?.object {
+            for (choice, rule) in choices.entries {
+                guard var rule = rule.object, let branches = rule["oneOf"]?.array else { continue }
+                rule["oneOf"] = .array(
+                    branches.map { branch in
+                        guard var branch = branch.object, let brought = settings(of: .object(branch)) else { return branch }
+                        branch["properties"] = brought
+                        described.formUnion(brought.object?.keys ?? [])
+                        return .object(branch)
+                    })
+                choices[choice] = .object(rule)
+            }
+            result["dependencies"] = .object(choices)
+        }
+        if let required = schema["required"]?.array, schema["properties"]?.object != nil {
+            result["required"] = .array(required.filter { $0.string.map(described.contains) ?? true })
+        }
+        return .object(result)
+    }
+
+    /// What a setting's schema can say that the form draws or checks.
+    /// A pattern isn't among them: the web checks one as JavaScript reads it, which isn't how this does.
+    private static let limits: Set = [
+        "type", "title", "description", "default", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "examples",
+        "$comment"
+    ]
+    /// What a choice can say. The form checks that its value is one of the choices, and no other limit.
+    private static let choiceWords: Set = ["type", "title", "description", "default", "enum", "oneOf", "examples", "$comment"]
+    /// What a group, or the whole schema, can say.
+    private static let groupWords: Set = ["type", "title", "description", "properties", "required", "dependencies", "additionalProperties", "$comment", "$schema"]
+
+    /// A plugin's schema as a form. Plugins often leave out that their settings are an object.
+    public static func plugin(_ schema: JSON?) -> SchemaForm {
+        SchemaForm(schema: repaired(.object((schema?.object ?? JSON.Object()).merging(["type": "object"]))))
+    }
+
+    /// Whether this form can stand in for the web's for a plugin's settings. Where the plugin says how its form is
+    /// drawn, with a `uiSchema`, only the web's form follows that.
+    public static func drawsPlugin(_ schema: JSON?, uiSchema: JSON?) -> Bool {
+        let form = plugin(schema)
+        let hasHints = uiSchema.map { $0 != .null && $0.object?.keys.isEmpty != true } ?? false
+        return !hasHints && form.schema["properties"]?.object?.keys.isEmpty == false && showsAll(form.schema, checked: true)
+    }
+
+    /// What a save sends: what is saved by now, with its defaults, and on it each setting someone changed in the form.
+    /// Someone else can have saved other settings since the form opened, and those stay. What a choice made in the
+    /// form brought up is in the form already, from ``revealing(_:since:)``.
+    ///
+    /// - Parameters:
+    ///   - basis: What the form started from.
+    ///   - typed: The form as it is now.
+    ///   - fresh: What the server has saved by now.
+    public func changes(from basis: JSON, to typed: JSON, onto fresh: JSON?) -> JSON {
+        var result = pluginValues(from: fresh)
+        // Only what shows counts: a setting of a choice that is no longer made keeps what was saved for it.
+        for field in groups(for: typed).flatMap(\.fields) {
+            let now = typed.read(field.path)
+            if now != basis.read(field.path) { result = result.writing(now, at: field.path) }
+        }
+        // Emptying the last setting of a group takes the group's place with it.
+        return withGroups(result)
+    }
+
+    /// The values with the defaults of the settings that a choice has just brought up, as a plugin's form fills them.
+    /// A setting that was there before keeps what it has, so one that someone emptied stays empty.
+    ///
+    /// - Parameter before: The values before the choice was made.
+    public func revealing(_ values: JSON, since before: JSON) -> JSON {
+        let shown = Set(groups(for: before).flatMap(\.fields).map(\.id))
+        var values = values
+        // What a choice brings can be a choice that brings more.
+        for _ in 0..<10 {
+            var changed = false
+            for field in groups(for: values).flatMap(\.fields) where !shown.contains(field.id) && values.read(field.path) == nil {
+                guard let value = field.schema["default"] ?? field.schema["oneOf"]?.array?.first?["const"] else { continue }
+                values = values.writing(value, at: field.path)
+                changed = true
+            }
+            if !changed { break }
+        }
+        return values
+    }
+
+    /// What a plugin's form starts from: what is saved, with the defaults the standard admin UI fills in, and a place
+    /// for each group of settings.
+    public func pluginValues(from saved: JSON?) -> JSON {
+        withGroups(filled(saved?.object == nil ? .object(JSON.Object()) : saved!, firstChoices: true))
+    }
+
+    /// Whether a plugin's form is back at what it started from. Emptying the last setting of a group takes the group's
+    /// place out of what was typed, which is no change.
+    public func isUnchanged(_ typed: JSON, from begun: JSON) -> Bool { withGroups(typed).isSame(as: begun) }
+
+    /// The values with a place for each group of settings, which a plugin can read a setting from without checking.
+    private func withGroups(_ values: JSON) -> JSON {
+        var values = values
+        func addGroups(_ schema: JSON, _ path: [String]) {
+            for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
+                if values.read(path + [name]) == nil { values = values.writing(.object(JSON.Object()), at: path + [name]) }
+                addGroups(child, path + [name])
+            }
+        }
+        addGroups(schema, [])
+        return values
+    }
+
     /// What a plugin starts with the first time it is enabled: its defaults, with a place for each group of settings and
     /// an empty list for each list, as the web and the standard admin UI give it. Nothing when it needs a setting that
     /// has no default, or when its schema says more than this form can check.
     public static func startingConfiguration(_ schema: JSON?) -> JSON? {
         var lists: [[String]] = []
         var isKnown = true
-        /// The schema without its lists, and without a default of nothing, which the standard admin UI takes as no default.
+        /// The schema without its lists, which start empty.
         func plain(_ schema: JSON, _ path: [String]) -> JSON {
             guard var result = schema.object, let settings = schema["properties"]?.object else { return schema }
-            let required = schema["required"]?.array?.compactMap(\.string) ?? []
             var kept = JSON.Object()
             for (name, child) in settings.entries {
                 if child["type"] == "array" {
@@ -240,49 +424,15 @@ extension SchemaForm {
                     lists.append(path + [name])
                     continue
                 }
-                var setting = plain(child, path + [name])
-                if child["default"] == .null, !(required.contains(name) && allowsNothing(child)), var without = setting.object {
-                    without["default"] = nil
-                    setting = .object(without)
-                }
-                kept[name] = setting
+                kept[name] = plain(child, path + [name])
             }
             result["properties"] = .object(kept)
-            // What a choice brings is read the same way. A list or a group there stays, and is more than the form checks.
-            if var choices = schema["dependencies"]?.object {
-                for (choice, rule) in choices.entries {
-                    guard var rule = rule.object, let branches = rule["oneOf"]?.array else { continue }
-                    rule["oneOf"] = .array(branches.map { $0["properties"]?.object?.entries.contains { ["array", "object"].contains($0.value["type"]?.string) || $0.value["properties"] != nil } == true ? $0 : plain($0, path) })
-                    choices[choice] = .object(rule)
-                }
-                result["dependencies"] = .object(choices)
-            }
             return .object(result)
         }
-        /// Whether each choice that was made is one the schema has settings for, as the schema asks.
-        func choicesAreKnown(_ schema: JSON, _ path: [String], in values: JSON) -> Bool {
-            for (choice, rule) in schema["dependencies"]?.object?.entries ?? [] {
-                guard let made = values.read(path + [choice]) else { continue }
-                let fitting = (rule["oneOf"]?.array ?? []).filter { branch in
-                    branch["properties"]?[choice]?["const"] == made || branch["properties"]?[choice]?["enum"]?.array?.contains(made) == true
-                }
-                if fitting.count != 1 { return false }
-            }
-            return (schema["properties"]?.object?.entries ?? []).allSatisfy { name, child in
-                child["properties"] == nil || choicesAreKnown(child, path + [name], in: values)
-            }
-        }
-        let schema = plain(.object((schema?.object ?? JSON.Object()).merging(["type": "object"])), [])
+        let schema = plain(plugin(schema).schema, [])
         guard isKnown, showsAll(schema) else { return nil }
         let form = SchemaForm(schema: schema)
-        var filled = form.filled(.object(JSON.Object()))
-        func addGroups(_ schema: JSON, _ path: [String]) {
-            for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
-                if filled.read(path + [name]) == nil { filled = filled.writing(.object(JSON.Object()), at: path + [name]) }
-                addGroups(child, path + [name])
-            }
-        }
-        addGroups(schema, [])
+        var filled = form.pluginValues(from: nil)
         guard form.errors(in: filled).isEmpty, choicesAreKnown(schema, [], in: filled) else { return nil }
         for path in lists { filled = filled.writing(.array([]), at: path) }
         return filled

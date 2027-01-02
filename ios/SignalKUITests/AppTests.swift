@@ -872,6 +872,97 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(kept?.count, (before["configuration"] as? [String: Any])?.count, "What was saved for it stays")
     }
 
+    /// An admin changes a plugin's settings in the app's own form, and sets up one that never was, which enables it.
+    @MainActor func testPluginSettings() async throws {
+        let list = "/skServer/plugins", id = "sk-ais-status", fresh = "signalk-n2kais-to-nmea0183"
+        func saved(_ id: String) async throws -> [String: Any]? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["data"] as? [String: Any]
+        }
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        let answers = (try await saved(id), try await saved(fresh))
+        nonisolated(unsafe) let before = (try XCTUnwrap(answers.0), try XCTUnwrap(answers.1))
+        XCTAssertNil(before.1["configuration"], "It has been set up")
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            try await boat.admin("POST", "\(list)/\(id)/config", before.0)
+            try await boat.admin("POST", "\(list)/\(fresh)/config", before.1)
+        }
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Plugins")
+        // A row can be below the screen, and searching brings it up.
+        func open(_ name: String, finding words: String) {
+            let search = see(app.searchFields["Search installed plugins"])
+            search.tap()
+            search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + words)
+            see(labeled(name)).tap()
+        }
+        open("AIS Status Manager", finding: "status")
+        let margin = see(app.textFields["Confirmation max age margin"])
+        XCTAssertEqual(margin.value as? String, "1.1", "The default the plugin gives")
+        let save = app.navigationBars.buttons["Save"]
+        XCTAssertFalse(save.exists, "Nothing has changed yet")
+        picture("1 Settings", after: 1)
+        // The number ends the field, and so does the cursor when a tap lands after it in a field that has the keyboard.
+        margin.tap()
+        margin.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        margin.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "0")
+        see(save).tap()
+        see(says("Must be >= 0.1"))
+        picture("2 Wrong", after: 1)
+        margin.typeText(XCUIKeyboardKey.delete.rawValue + "1.3")
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.exists }, "It never saved")
+        var now = try await saved(id)
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["confirmMaxAgeRatio"] as? Double, 1.3)
+        XCTAssertEqual(now?["enabled"] as? Bool, true)
+        goBack()
+
+        // One that nobody set up shows its defaults, and saving them enables it.
+        open("N2K AIS to NMEA0183", finding: "n2k")
+        let toggle = see(app.switches["N2K AIS to NMEA0183 enabled"].firstMatch)
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertEqual(see(app.textFields["NMEA 0183 Out Events"]).value as? String, "nmea0183out")
+        picture("3 Not set up", after: 1)
+        see(app.navigationBars.buttons["Save and enable"]).tap()
+        XCTAssertTrue(wait(within: 15) { toggle.value as? String == "1" }, "It never enabled it")
+        now = try await saved(fresh)
+        XCTAssertEqual(now?["enabled"] as? Bool, true)
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["events"] as? String, "nmea0183out")
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["sendSelf"] as? Bool, false)
+        XCTAssertFalse(app.navigationBars.buttons["Save and enable"].exists)
+        picture("4 Enabled", after: 1)
+
+        // What someone else saves while the form is being changed stays: only the setting changed here is sent.
+        let events = see(app.textFields["NMEA 0183 Out Events"])
+        // One tap: a second one on a word chooses it, and typing would take its place. The cursor is wherever it landed.
+        events.tap()
+        events.typeText("2")
+        let changed = try XCTUnwrap(events.value as? String)
+        XCTAssertEqual(changed.count, "nmea0183out2".count)
+        try await admin("POST", "\(list)/\(fresh)/config", ["enabled": true, "configuration": ["events": "nmea0183out", "sendSelf": true]])
+        // The app hears that the plugins changed and reads the list again, as it would from another admin's save.
+        try await Task.sleep(for: .seconds(3))
+        see(save).tap()
+        XCTAssertTrue(wait(within: 15) { !save.exists }, "It never saved")
+        now = try await saved(fresh)
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["events"] as? String, changed)
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["sendSelf"] as? Bool, true, "It undid what someone else saved")
+
+        // One whose settings are a list opens the web's form.
+        goBack()
+        open("UDP NMEA0183 Sender", finding: "udp")
+        see(app.switches["UDP NMEA0183 Sender enabled"].firstMatch)
+        XCTAssertTrue(app.collectionViews.buttons["Settings"].exists, "Nothing leads to its settings")
+        XCTAssertFalse(app.navigationBars.buttons["Save and enable"].exists)
+        picture("5 Settings on the web", after: 1)
+    }
+
     /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.
     @MainActor func testUnitPresets() async throws {
         let presets = "/signalk/v1/unitpreferences/presets"
