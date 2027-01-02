@@ -5,7 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -32,6 +31,7 @@ import io.openwaters.signalk.core.ServerLog
 import io.openwaters.signalk.core.about
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.string
 import io.openwaters.signalk.group
 import io.openwaters.signalk.server.PluginRecording
 import io.openwaters.signalk.server.Session
@@ -100,7 +100,8 @@ internal fun PluginLog(
                 Recording(PluginRecording.DEBUG, "Debug logging", running["data"]["enableDebug"].bool == true)
             })
         },
-        if (running == null || pluginId == null) null else { index, count ->
+        // Signal K keeps no data log for a WebAssembly plugin, and takes the switch without saying so.
+        if (running == null || pluginId == null || running["type"].string == "wasm") null else { index, count ->
             Row("Keep a data log", index, count, line = { Text(if (keepsLogs == false) "Disabled in Settings › Data logs" else "Hourly files that can fill the disk") }, end = {
                 Recording(PluginRecording.DATA_LOG, "Keep a data log", keepsLogs != false && running["data"]["enableLogging"].bool == true, isEnabled = keepsLogs == true)
             })

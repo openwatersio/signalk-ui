@@ -151,4 +151,13 @@ class PluginLogPageTest {
         compose.waitForIdle()
         assertEquals(before, top("tides line 100"))
     }
+
+    @Test fun aWebAssemblyPluginThatRunsHasDebugLoggingAndNoDataLog() {
+        show(plugins = Plugins().withLists(
+            Json.parseToJsonElement("""[{"id":"tides","packageName":"signalk-tides","name":"Tides","version":"1.0.0","type":"wasm","state":"running","data":{"enabled":true}}]"""),
+            Json.parseToJsonElement("[]"),
+        ))
+        compose.onNodeWithText("Debug logging").assertIsDisplayed()
+        compose.onNodeWithText("Keep a data log").assertDoesNotExist()
+    }
 }

@@ -64,7 +64,7 @@ Built last, after the web's own redesign.
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |
 | `plugins/:id/checks` | Its checks | Behind |
-| `plugins/:id/log` | Its log | Done. The newest line is first, and someone reading further down keeps their place. The web follows the end of a box that scrolls |
+| `plugins/:id/log` | Its log | Done. The newest line is first, and someone reading further down keeps their place. The web follows the end of a box that scrolls. A WebAssembly plugin has no data-log switch, since Signal K keeps none for it |
 
 ## Behavior
 
