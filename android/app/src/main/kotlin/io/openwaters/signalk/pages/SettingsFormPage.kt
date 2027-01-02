@@ -2,6 +2,7 @@ package io.openwaters.signalk.pages
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,7 +37,7 @@ import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
 /** The pages the app draws itself. The rest of the boat's settings open in the web UI. */
-private val FORMS = listOf("boat", "antennas", "timeouts")
+private val FORMS = listOf("boat", "antennas", "timeouts", "data-logs")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
@@ -51,10 +52,12 @@ private class Loaded(file: SettingsFile, val answer: JsonObject, choices: Map<St
 /**
  * A page of the boat's settings that is a file: it reads what the server has, draws the file's form, and saves what
  * someone changed. The web's page for the same file is src/settings/ServerSettingsForm.tsx.
+ *
+ * @param under what the page has under the form.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) {
+fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit = {}, under: LazyListScope.() -> Unit = {}, onClose: () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
@@ -93,6 +96,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
         scope.launch {
             try {
                 session.save(file.body(values, from.answer), file, file.restart(values, from.answer))
+                onSaved()
                 // What the server now has is what the next save starts from.
                 load()
             } catch (error: IOException) {
@@ -128,7 +132,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
 
     BackHandler(isChanged || isSaving) { if (!isSaving) isLeaving = true }
     SchemaFormPage(
-        loaded?.form, entry, list, isEnabled = !isSaving, fixed = file.fixed,
+        loaded?.form, entry, list, isEnabled = !isSaving, fixed = file.fixed, under = under,
         bar = {
             TopAppBar(
                 { Text(file.title) },

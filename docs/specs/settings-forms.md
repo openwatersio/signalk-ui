@@ -1,6 +1,6 @@
 # Settings pages as files
 
-**Status: built on the web for seven pages, and in the apps for three.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat, GPS antennas and Data timeouts from the files, and open the rest in the web UI.
+**Status: built on the web for seven pages, and in the apps for four.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat, GPS antennas, Data timeouts and Data logs from the files, and open the rest in the web UI.
 
 A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and so do each app's, on the copy in `contract/settings` from the web commit the app is pinned to.
 

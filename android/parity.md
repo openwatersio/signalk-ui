@@ -22,7 +22,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
 | `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat, GPS antennas and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat, GPS antennas, Data timeouts and Data logs itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
 | `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Done. Drawn from the same file as the web's page. Each antenna is a row that opens a page of its own with a button to remove it, where the web's opens in place, and its drag handle moves it. "Add" makes another and opens it. An antenna without a source is numbered, whatever its side |
@@ -36,7 +36,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |
 | `settings/server-log/detail` | Debugging | Behind |
-| `settings/data-logs` | Data logs | Behind |
+| `settings/data-logs` | Data logs | Done. The form is a full screen with Close and Save. Download all is the first row of the files, since a list’s header has no button here. A file is saved where someone chooses, on the system’s own screen |
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Done. The form is a full screen with Close and Save. A source is put in order by the handle at the end of its row, as on the web, and TalkBack moves it with the row’s Move up and Move down actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |

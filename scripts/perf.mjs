@@ -72,8 +72,8 @@ const GRAPHS = [
   widget('graph', value('environment.wind.speedApparent'), '2x1'),
   ...NUMBERS.slice(0, 3).map((at) => widget('number', value(at)))
 ]
-const dashboard = (items, background) => ({
-  pages: [{ id: 'perf', name: 'Perf', items }],
+const dashboard = (items, background, spacing) => ({
+  pages: [{ id: 'perf', name: 'Perf', items, spacing }],
   ...(background && { background })
 })
 const NO_PHOTO = { kind: 'none' }
@@ -84,6 +84,7 @@ const SCENARIOS = {
   'home-default': { home: {}, address: '#/' },
   'home-24-widgets': { home: dashboard(MANY), address: '#/' },
   'home-24-no-photo': { home: dashboard(MANY, NO_PHOTO), address: '#/' },
+  'home-24-touching': { home: dashboard(MANY, undefined, 'none'), address: '#/' },
   'home-1-widget': { home: dashboard([widget('number', value(NUMBERS[0]))], NO_PHOTO), address: '#/' },
   'home-empty': { home: dashboard([], NO_PHOTO), address: '#/' },
   'home-graphs': { home: dashboard(GRAPHS, NO_PHOTO), address: '#/' },

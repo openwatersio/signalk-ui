@@ -78,13 +78,14 @@ internal fun SchemaForm.rowOnPage(id: String, values: JsonObject): Int? = rowOf(
  *
  * @param form nothing until there is one to show.
  * @param bar the form's own bar, with what closes and saves it.
+ * @param under what the page has under the form, and an item's page doesn't.
  * @param instead what shows without a form.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SchemaFormPage(
     form: SchemaForm?, entry: FormEntry, rows: LazyListState, isEnabled: Boolean, bar: @Composable () -> Unit,
-    fixed: Set<String> = emptySet(), isPlugin: Boolean = false, instead: @Composable (PaddingValues) -> Unit = {},
+    fixed: Set<String> = emptySet(), isPlugin: Boolean = false, under: LazyListScope.() -> Unit = {}, instead: @Composable (PaddingValues) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val itemRows = rememberLazyListState()
@@ -122,6 +123,7 @@ internal fun SchemaFormPage(
                 },
                 onItems = entry::put,
             ) { path, value -> entry.values = entry.values.writing(value, path) }
+            under()
         } else {
             val (list, index) = item.list to item.index
             val at = "${list.id}.$index"
