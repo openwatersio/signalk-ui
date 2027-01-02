@@ -309,7 +309,7 @@ Each dashboard has its own spacing, chosen in its "…" menu while editing. The 
 
 | Spacing | What it does |
 | --- | --- |
-| **None** | Panes and widgets touch each other and the edges of the page, with a thin line between them. They have no rounded corners, and widgets no surface of their own, except over a photo, where their glass keeps them readable |
+| **None** | Panes and widgets touch each other and the edges of the page, with one thin line between two, fainter over a photo and on the dark page. They have no rounded corners, and widgets no surface of their own. Over a photo one sheet of glass behind all the widgets keeps them readable, and an empty space shows the photo |
 | **Tight** | 8 px between panes and widgets, and between them and the edges of the page. A new dashboard starts with it |
 | **Loose** | The same with 16 px. A dashboard saved by version 0.1 or 0.2 has it until someone chooses, since those had more space than tight |
 

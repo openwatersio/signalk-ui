@@ -101,6 +101,8 @@ export interface TileProps {
   /** The other pages, for carrying this to one of them. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
+  /** The sides it has to draw a line on, where nothing beside it does. */
+  open?: string
 }
 
 /** An app's icon or a widget, which opens what it shows. While editing, touching it offers what can be done with it. */
@@ -121,7 +123,8 @@ export function Tile({
   onPane,
   onIcon,
   others,
-  onCarry
+  onCarry,
+  open
 }: TileProps) {
   const [isOpen, setIsOpen] = useState(false)
   // A menu left open when editing ends would open by itself the next time.
@@ -157,6 +160,8 @@ export function Tile({
     <li ref={setNodeRef} style={style} className={cn('flex min-w-0', className)}>
       <div
         style={isEditing ? wiggle(item.id, widget ? 0.4 : 1) : undefined}
+        // Picked up, it is beside nothing.
+        data-open={isDragging ? 'left top' : open}
         className={cn(
           'relative flex w-full motion-reduce:animate-none',
           widget && LINES,

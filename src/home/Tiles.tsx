@@ -9,10 +9,11 @@ import { typeOf } from '@/widgets/catalog'
 import { sizeOf, type Context } from '@/widgets/slots'
 import { drawnAt, type Places } from './places'
 import { sizesOf } from './arrange'
-import { ResizeHandles, Steps, useSpot } from './Board'
+import { ResizeHandles, Steps, useSheet, useSpot } from './Board'
 import { useHold } from './drag'
 import { SPANS } from './grid'
 import { canShow, isOn, move, moveTo, pageName, putApp, remove, replace, type Shown } from './layout'
+import { openSides, useLaidOut } from './lines'
 import type { AppItem, FrameItem, LayoutPage, WidgetItem } from './model'
 import { Tile, type TileProps } from './Tile'
 
@@ -84,6 +85,7 @@ export function Grid({
   onAppSettings
 }: GridProps) {
   const { sensors, pickUp, letGo } = useHold(isEditing, onEdit)
+  const { list, boxes, style } = useLaidOut(shown, className)
   const items = pages[on]?.items ?? []
   const at = (id: unknown) => items.findIndex((item) => item.id === id)
   const swap = (one: Shown, neighbor?: Shown) =>
@@ -100,12 +102,13 @@ export function Grid({
       }}
     >
       <SortableContext items={shown.map(({ item }) => item.id)} strategy={rectSortingStrategy}>
-        <ul className={className}>
+        <ul ref={list} data-sheet style={style} className={cn('relative', className)}>
           {shown.map((one, index) => (
             <SortableTile
               key={one.item.id}
               {...tileProps(one, { pages, on, context, isEditing, onChange, onSettings, onAppSettings })}
               isFixed={!isEditing && !onEdit}
+              open={boxes.has(one.item.id) ? openSides(boxes.get(one.item.id)!, boxes.values()) : undefined}
               onResize={(item, size) => onChange(replace(pages, { ...item, size }))}
               moves={
                 <>
@@ -149,10 +152,11 @@ function SortableTile({
 export function PlacedTiles({ shown, places, ...props }: TilesProps & { shown: Shown[]; places: Places }) {
   // Read and tabbed through as they are placed.
   const at = ({ item }: Shown) => places.get(item.id) ?? [0, 0]
+  const sheet = useSheet(shown.flatMap(({ item }) => (item.type === 'widget' ? [item.id] : [])))
   const inOrder = [...shown].sort((a, b) => at(a)[1] - at(b)[1] || at(a)[0] - at(b)[0])
   return (
     // No box of its own, so the tiles are placed on the board.
-    <ul>
+    <ul {...sheet}>
       {inOrder.map((one) => (
         <PlacedTile key={one.item.id} {...tileProps(one, props)} />
       ))}
@@ -160,13 +164,14 @@ export function PlacedTiles({ shown, places, ...props }: TilesProps & { shown: S
   )
 }
 
-function PlacedTile(props: Omit<ComponentProps<typeof Tile>, 'drag' | 'moves'>) {
+function PlacedTile(props: Omit<ComponentProps<typeof Tile>, 'drag' | 'moves' | 'open'>) {
   const { item } = props.shown
-  const { place, style, className, ...drag } = useSpot(item.id)
+  const { place, style, className, open, ...drag } = useSpot(item.id)
   return (
     <Tile
       {...props}
       drag={drag}
+      open={open}
       style={style}
       className={className}
       size={place && (item.type === 'widget' ? drawnAt(place, sizesOf(item)) : '1x1')}
