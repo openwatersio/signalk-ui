@@ -327,7 +327,7 @@ internal fun PluginDetails(
                 })
             },
             pluginId?.let { { index, count -> Row("Data", index, count, { onOpen(Screen.Web("/data?source=${webPart(it)}")) }) } },
-            pluginId?.let { { index, count -> Row("Log", index, count, { onOpen(Screen.Web(pluginPage(id, "log"))) }) } },
+            pluginId?.let { { index, count -> Row("Log", index, count, { onOpen(Screen.PluginLog(id)) }) } },
             { index, count ->
                 Row(
                     "About", index, count, { onOpen(Screen.Web(pluginPage(id, "about"))) },
