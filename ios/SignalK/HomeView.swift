@@ -156,9 +156,10 @@ struct DashboardPage: View {
         let (across, down) = (grid?.columns ?? columns, max(grid?.rows ?? 0, bottom))
         let spacing: CGFloat = switch shown.spacing { case .none: 0; case .tight: 8; case .loose: 16 }
         let hasPane = placed.contains { if case .pane = $0.content { true } else { false } }
-        // A whole dashboard fills the screen. One too short for rows that can be read scrolls, and a pane can do with less.
-        let least = (hasPane ? 75 : 96) * rowHeight / 124
-        let room = height - spacing - (hasPhoto ? 44 : 0)
+        // A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter,
+        // unless an icon is among them, whose name needs the room.
+        let least = (hasPane && placed.allSatisfy(\.hasSurface) ? 75 : 96) * rowHeight / 124
+        let room = height - spacing - (hasPhoto ? PhotoCredit.height : 0)
         let row = grid == nil ? rowHeight + spacing : max(least, room / CGFloat(down))
         // Only what has a surface has lines around it.
         let places = placed.filter(\.hasSurface).map(\.place)
@@ -204,9 +205,15 @@ struct DashboardPage: View {
         case .item(let item): tile(item, isWhole: isWhole)
         case .pane(let app?, _):
             NavigationLink(value: Step.app(app)) {
-                VStack(spacing: 12) {
-                    AppIcon(app: app, size: 96)
-                    Text(app.name).font(.headline).multilineTextAlignment(.center)
+                // Smaller in a short pane, so there is room for the name.
+                ViewThatFits(in: .vertical) {
+                    ForEach([96.0, 48], id: \.self) { size in
+                        VStack(spacing: 12) {
+                            // A new one when the pane is given another app, or the icon would stay.
+                            AppIcon(app: app, size: size).id(app)
+                            Text(app.name).font(.headline).multilineTextAlignment(.center)
+                        }
+                    }
                 }
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

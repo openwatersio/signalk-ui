@@ -54,6 +54,14 @@ class HomeTest {
         assertEquals("As a list", listOf("b", "w"), dashboards.first().listed(4).map { it.id })
     }
 
+    /** As the web reads it, an id counts once. */
+    @Test fun aWidgetSavedTwiceIsThereOnce() {
+        fun widget(at: String) = """{"type":"widget","id":"w","widget":"number","places":{"8x6":$at}}"""
+        val home = Json.parseToJsonElement("""{"pages":[{"items":[${widget("[0,0,2,2]")},${widget("[4,0,2,2]")}]},{"items":[${widget("[0,0,1,1]")}]}]}""")
+        val placed = Home.of(emptyList(), home, null).dashboards(null).map { it.placed(DashboardGrid.WIDE) }
+        assertEquals(listOf(listOf(DashboardPlace(0, 0, 2, 2)), emptyList()), placed.map { each -> each.map { it.place } })
+    }
+
     @Test fun eachDashboardHasItsOwnNumbers() {
         fun speed(id: String) = """{"type":"widget","id":"$id","widget":"number","paths":{"value":{"path":"navigation.speedOverGround"}}}"""
         val home = Json.parseToJsonElement("""{"pages":[{"items":[${speed("one")}]},{"name":"Sailing","icon":"sailboat","items":[${speed("two")}]}]}""")

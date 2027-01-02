@@ -161,7 +161,7 @@ fun HomePage(
                     // Nothing opens while the dashboards are changed.
                     val open = if (editing == null) onApp else ({})
                     arranged.Show(padding) { content ->
-                        if (content is Dashboard.Content.Pane) Pane(content, open) { AppIcon(it, url, isConnected = state.url != null, pictures, size = 96.dp) }
+                        if (content is Dashboard.Content.Pane) Pane(content, open) { app, size -> AppIcon(app, url, isConnected = state.url != null, pictures, size) }
                         else when (val item = (content as Dashboard.Content.Item).item) {
                             is Home.Item.App -> AppTile(item.app, isCentered = arranged.grid != null, open) {
                                 AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp)
@@ -204,18 +204,19 @@ private fun Credited(modifier: Modifier = Modifier, message: @Composable () -> U
 /** What to show in this much room: a whole dashboard, or a list of what is on it. */
 private class Arranged(shown: Dashboard?, width: Dp, height: Dp, scale: Float) {
     // The largest text has no room in the cells of a whole dashboard, so there it is a list, as on a phone.
-    val grid = if (scale > 1.5f) null else DashboardGrid.fitting(width.value, height.value)
+    private val isLarge = scale >= 1.5f
+    val grid = if (isLarge) null else DashboardGrid.fitting(width.value, height.value)
     val rowHeight = 124.dp * scale.coerceAtLeast(1f)
     // Four on every phone, where the web has three on a narrow one. The largest text needs wider ones.
-    val columns = grid?.columns ?: if (scale > 1.5f) (width / (rowHeight * 0.9f)).toInt().coerceAtLeast(2) else 4
+    val columns = grid?.columns ?: if (isLarge) (width / (rowHeight * 0.9f)).toInt().coerceAtLeast(2) else 4
     val placed = grid?.let { shown?.placed(it) } ?: shown?.listed(columns).orEmpty()
     val spacing = when (shown?.spacing) { Dashboard.Spacing.NONE -> 0.dp; Dashboard.Spacing.TIGHT -> 8.dp; else -> 16.dp }
     val rows = maxOf(grid?.rows ?: 0, placed.maxOfOrNull { it.place.row + it.place.height } ?: 0)
 
-    /** A whole dashboard fills the screen. One too short for rows that can be read scrolls, and a pane can do with less. */
+    /** A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter, unless an icon is among them, whose name needs the room. */
     fun rowIn(room: Dp): Dp {
         if (grid == null) return rowHeight + spacing
-        val least = rowHeight * (if (placed.any { it.content is Dashboard.Content.Pane }) 75 / 124f else 96 / 124f)
+        val least = rowHeight * (if (placed.any { it.content is Dashboard.Content.Pane } && placed.all { it.hasSurface }) 75 / 124f else 96 / 124f)
         return maxOf(least, room / rows)
     }
 }
@@ -241,15 +242,16 @@ private fun Arranged.Show(padding: PaddingValues, thing: @Composable (Dashboard.
 
 /** An app that runs in place on the web. Here a touch opens it. */
 @Composable
-private fun Pane(pane: Dashboard.Content.Pane, onApp: (BoatApp) -> Unit, icon: @Composable (BoatApp) -> Unit) = TileSurface {
+private fun Pane(pane: Dashboard.Content.Pane, onApp: (BoatApp) -> Unit, icon: @Composable (BoatApp, Dp) -> Unit) = TileSurface {
     val app = pane.app
     if (app == null) Message("${pane.name} isn’t here", "It may have been disabled or uninstalled.")
-    else Column(
-        Modifier.clickable(role = Role.Button) { onApp(app) }.fillMaxSize().padding(16.dp),
-        Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-    ) {
-        icon(app)
-        Text(app.name, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    else BoxWithConstraints(Modifier.clickable(role = Role.Button) { onApp(app) }) {
+        // Smaller in a short pane, so there is room for the name.
+        val size = if (maxHeight < 200.dp) 48.dp else 96.dp
+        Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            icon(app, size)
+            Text(app.name, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        }
     }
 }
 

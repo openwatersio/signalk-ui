@@ -1131,6 +1131,21 @@ class AnsweringTest {
         assertEquals(1.5f, one.height / two.height, 0.02f)
     }
 
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xxxhdpi")
+    fun aWidgetCanBeSavedTallerThanAnythingCanBeMeasured() {
+        home = """{"home":{"pages":[{"items":[{"type":"widget","id":"One","widget":"number","options":{"label":"One"},"paths":{"value":{"path":"a.b"}},"places":{"8x6":[0,0,1,1000]}}]}]}}"""
+        arrive()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("One", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land", fontScale = 1.5f)
+    fun aTabletHasAListOfThemAtLargeText() {
+        wholeDashboard()
+        assertFalse(isThere("Gone isn’t here"))
+        assertEquals(tile("One").height, tile("Two").height, 1f)
+    }
+
     @Test fun aPhoneHasAListOfThem() {
         wholeDashboard()
         assertFalse(isThere("Gone isn’t here"))

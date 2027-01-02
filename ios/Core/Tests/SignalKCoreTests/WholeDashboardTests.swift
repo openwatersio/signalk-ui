@@ -33,4 +33,12 @@ import Testing
         if case .item(let item) = placed[2].content { #expect(item.size == .wide) }
         #expect(dashboards[0].listed(columns: 4).map(\.id) == ["b", "w"])
     }
+
+    /// As the web reads it, an id counts once.
+    @Test func hasAWidgetSavedTwiceOnce() throws {
+        func widget(_ at: String) -> String { #"{"type":"widget","id":"w","widget":"number","places":{"8x6":\#(at)}}"# }
+        let pages = "{\"pages\":[{\"items\":[\(widget("[0,0,2,2]")),\(widget("[4,0,2,2]"))]},{\"items\":[\(widget("[0,0,1,1]"))]}]}"
+        let placed = Home(installed: [], own: try JSON.parse(Data(pages.utf8)), boat: nil).dashboards(nil).map { $0.placed(on: .wide) }
+        #expect(placed.map { $0.map(\.place) } == [[DashboardPlace(0, 0, 2, 2)], []])
+    }
 }

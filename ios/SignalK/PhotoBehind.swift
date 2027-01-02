@@ -135,6 +135,7 @@ private struct Backdrop: View {
 
 /// Who took the photo, which Pexels asks to be shown with it, and a way to the next one.
 struct PhotoCredit: View {
+    static let height: CGFloat = 44
     @Environment(\.hasPhoto) private var hasPhoto
     @Environment(\.credited) private var credited
     @AppStorage("photosSkipped") private var skipped = 0
@@ -152,7 +153,7 @@ struct PhotoCredit: View {
                 }
             }
             // As tall before there is one, so nothing moves when it comes.
-            .frame(minHeight: 44)
+            .frame(minHeight: Self.height)
             .font(.caption)
             .foregroundStyle(.quiet)
             .onPhoto()

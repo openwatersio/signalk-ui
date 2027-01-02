@@ -93,7 +93,9 @@ fun Board(
         val placed = children.zip(places).map { (child, place) ->
             val width = across(place.column + place.width) - across(place.column) - 2 * inset
             val height = down(place.row + place.height) - down(place.row) - 2 * inset
-            child.measure(Constraints.fixed(width.coerceAtLeast(0), height.coerceAtLeast(0)))
+            val (w, h) = width.coerceAtLeast(0) to height.coerceAtLeast(0)
+            // A place can be saved with hundreds of rows, which is taller than Compose can measure.
+            child.measure(Constraints.fitPrioritizingWidth(w, w, h, h))
         }
         layout(constraints.maxWidth, down(rows)) {
             placed.zip(places).forEach { (child, place) -> child.placeRelative(across(place.column) + inset, down(place.row) + inset) }
