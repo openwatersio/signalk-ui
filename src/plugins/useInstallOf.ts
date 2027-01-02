@@ -32,13 +32,14 @@ const comingAlong = (e: Plugin, all: Plugin[], detail?: StoreDetail) =>
 /** Says so when the server refuses. What goes wrong later, while npm works, shows on the plugin's page. */
 export function useInstallOf(e: Plugin) {
   const { mutateAsync, isPending } = useInstall()
-  const { all } = usePlugins()
+  const { all, catalog } = usePlugins()
   const client = useQueryClient()
   const detail = useQuery(queries.detail(e.id))
   const [isFinding, setIsFinding] = useState(false)
-  const refused = (error: Error) =>
-    toast.error(`Couldn’t ${e.installed ? 'update' : 'install'} ${e.name}`, { description: error.message })
-  const start = (version: string) => void mutateAsync({ name: e.id, version }).catch(refused)
+  const refused = (why: string) =>
+    toast.error(`Couldn’t ${e.installed ? 'update' : 'install'} ${e.name}`, { description: why })
+  const start = (version: string) =>
+    void mutateAsync({ name: e.id, version }).catch((error: Error) => refused(whyNot(error, catalog.isOffline)))
   /** What the server installs first, without asking, whether this is an install or an update. */
   const comesAlong = comingAlong(e, all, detail.data)
   /**
@@ -57,7 +58,7 @@ export function useInstallOf(e: Plugin) {
       if (said?.name !== e.id || !Array.isArray(said.requires)) throw new ServerError(200, NOT_AN_ANSWER)
       return comingAlong(e, all, said as StoreDetail)
     } catch (error) {
-      refused(error as Error)
+      refused((error as Error).message)
       return undefined
     } finally {
       setIsFinding(false)
@@ -69,3 +70,10 @@ export function useInstallOf(e: Plugin) {
 /** For the question asked before installing. */
 export const alongWith = (others: { name: string }[]) =>
   `It needs ${new Intl.ListFormat('en').format(others.map((o) => o.name))}, which ${others.length > 1 ? 'are' : 'is'} installed with it.`
+
+/**
+ * Why an install or update couldn't start. While Signal K can't reach the plugin store it answers a request to install
+ * with the error of its own failed search, which says nothing to a person. What it says of anything else stays.
+ */
+export const whyNot = (error: Error, isOffline: boolean) =>
+  isOffline && error instanceof ServerError && error.status === 500 ? 'This needs the internet.' : error.message

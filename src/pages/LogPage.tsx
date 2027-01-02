@@ -46,7 +46,9 @@ function Log({ plugin: e }: { plugin: Plugin }) {
 function Recording({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed']>['plugin']> }) {
   const save = useSavePlugin(plugin.id)
   // The server keeps no plugin's data log while this is off, whatever the plugin's own switch says.
-  const isAllowed = useQuery(queries.serverSettings).data?.options.enablePluginLogging !== false
+  // Until it has answered, the switch waits.
+  const { data: settings } = useQuery(queries.serverSettings)
+  const isAllowed = settings?.options.enablePluginLogging !== false
   const set = (options: { enableDebug: boolean } | { enableLogging: boolean }) =>
     save.mutate(
       { ...plugin.data, ...options },
@@ -78,7 +80,7 @@ function Recording({ plugin }: { plugin: NonNullable<NonNullable<Plugin['install
             <Switch
               id="data-log"
               checked={isAllowed && !!plugin.data?.enableLogging}
-              disabled={save.isPending || !isAllowed}
+              disabled={save.isPending || !settings || !isAllowed}
               onCheckedChange={(enableLogging) => set({ enableLogging })}
             />
           }

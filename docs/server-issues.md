@@ -317,7 +317,15 @@ These would help other clients the most:
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
 - **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with plugins missing, or none at all, and the server keeps that answer for a minute.
 - **Evidence:** on signalk-server 2.38.2, with the `signalk:modules:npm` debug log on, several servers searching at once were refused with status 429. The catalog of one of them came back empty.
-- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. After "Check for updates" such an answer reads as a check that worked. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **Status:** not reported upstream.
+
+## A refresh of the store can answer from a search made before it
+
+- **Where:** `src/interfaces/appstore.js`, `POST /skServer/appstore/refresh`, and `src/modules.ts`, `modulesByKeyword`, `searchInFlight` and `distTagsCache`.
+- **What happens:** the refresh clears the saved catalog and details, but not the searches of npm that the server keeps in memory for a minute, nor one that is still under way. The next `GET /skServer/appstore/available/` can answer from a search made before the refresh, so `storeAvailable` can say that the store was reached after the internet went, or that it wasn't after the internet came back. The newest version of each package, from npm's dist-tags, is kept for a minute in the same way (`distTagsCache`), so a check right after a release can still return the old version.
+- **Evidence:** read in 2.39.0. `resetModuleCaches` clears both, and only the server's tests call it.
+- **In this UI:** "Check for updates" goes by `storeAvailable` in the answer after the refresh, so within a minute of an earlier search it can say "Checked for updates" without the internet, or "This needs the internet." with it, or say "Checked for updates" and not list an update released in that minute.
 - **Status:** not reported upstream.
 
 ## Some saves are answered in text that is labeled as a web page
@@ -709,6 +717,42 @@ These would help other clients the most:
 - **What would need to change:** leave both files out of a backup made with security disabled, and make a new key when security is enabled again. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
+## The first admin's choice to let anyone view data is dropped
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity`, on a server that started with `--securityenabled` and no users, as the Docker image does.
+- **What happens:** `allow_readonly: true` is read only when security is disabled. Otherwise the admin is made, the answer is 200 "Security enabled", and `allow_readonly` stays false.
+- **Evidence:** reproduced on 2.39.0. The same request saved `allow_readonly: true` on a server with security disabled, and false on one started with `--securityenabled`. The standard admin UI has the checkbox in both cases.
+- **In this UI:** the form leaves the choice out there.
+- **What would need to change:** set `allow_readonly` from the request in both cases.
+- **Status:** not reported upstream.
+
+## A first admin that couldn't be saved can sign in until a restart
+
+- **Where:** `src/tokensecurity.ts`, `addUser`, which adds the user to the configuration in use before `POST /skServer/enableSecurity` saves it.
+- **What happens:** when the save fails, as on a full disk, the answer is 500 "Unable to save security configuration change". The admin can sign in all the same, and is gone after a restart.
+- **Evidence:** reproduced on 2.39.0, on a server started with `--securityenabled`, no users and a configuration folder it couldn't write to. The next sign-in answered 200, and there was no `security.json`.
+- **In this UI:** the sign-in page shows what Signal K said about the save.
+- **What would need to change:** use the new configuration only once it is saved.
+- **Status:** not reported upstream.
+
+## Making the first admin depends on how the server started
+
+- **Where:** `POST /skServer/enableSecurity` in `src/serverroutes.ts`, and `noUsers` in `getLoginStatus` in `src/tokensecurity.ts`.
+- **What happens:** the same request makes the first admin on a server with security enabled, and enables security on one with it disabled, from the next restart. A client can't say which it means, so a page that was open while that changed can enable security for everyone. The request exists only when there were no users as the server started, and is refused with "Security already enabled" once an admin was made in that run. `loginStatus` doesn't know that. When the last user is removed, it says `noUsers` again, and no admin can be made until a restart.
+- **Evidence:** read in the code of 2.25, 2.30, 2.38 and 2.39, not reproduced.
+- **In this UI:** the form for the first admin reads `loginStatus` right before it sends, and sends nothing when security is disabled. A restart between the two isn't noticed. The UI doesn't let anyone remove the last admin.
+- **What would need to change:** let the request say whether it is to enable security, and look at the users there are now instead of the ones at the start.
+- **Status:** not reported upstream.
+
+## Single sign-on can leave a new server without an admin
+
+- **Where:** `src/oidc/oidc-auth.ts`, `findOrCreateOIDCUser`, and `POST /skServer/enableSecurity` in `src/serverroutes.ts`.
+- **What happens:** on a server with security enabled, single sign-on set up and no users, the first person to sign in that way gets an account. With the defaults it is read-only, unless a group or `defaultPermission` says otherwise. `enableSecurity` then answers 403 "Security already enabled", so nobody can become an admin without changing the server's settings or files.
+- **Evidence:** read in the code of 2.39.0, not reproduced.
+- **In this UI:** the form for the first admin has no single sign-on button, and neither has the standard admin UI's. The address `/signalk/v1/auth/oidc/login` still works for anyone who opens it.
+- **What would need to change:** refuse to make a user who isn't an admin while there is no admin, or let `enableSecurity` make one for as long as there is none.
+- **Status:** not reported upstream.
+
 ## The server won't restart itself with security disabled
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.
@@ -772,6 +816,15 @@ These would help other clients the most:
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
 - **In this UI:** new connections are saved with it on, except one over UDP without an address. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it, and so does one over UDP when it gets its first address. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
 - **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
+- **Status:** not reported upstream.
+
+## A connection is saved without the network port it needs
+
+- **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which checks no option, and `tcp.ts` and `udp.ts` in `packages/streams`, which pass the port on as it is.
+- **What happens:** the answer is "Connection added". Over UDP, Signal K then listens on any free port, another one after each restart, so nothing that is sent to it arrives. Over TCP, connecting throws `ERR_MISSING_ARGS`, which is only in the server's log.
+- **Evidence:** reproduced on 2.39.0 by adding a Yacht Devices gateway over UDP, Signal K over UDP, and a Yacht Devices gateway over TCP, each without a port. The server kept running, and started again with all three.
+- **In this UI:** the form asks for a port wherever it has no default to send. The standard admin UI doesn't. A connection that was saved without one is asked for it at the next save, and the switch on Connections works without.
+- **What would need to change:** the server would refuse a connection that can't work without a port, or say on the connection that it has none.
 - **Status:** not reported upstream.
 
 ## A Maretron gateway's password can end up in the log

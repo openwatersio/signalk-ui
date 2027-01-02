@@ -329,6 +329,32 @@ test('drags the items of a list in a plugin’s settings into order', async ({ p
     })
 })
 
+test('says that checking for updates needs the internet when Signal K couldn’t reach the store', async ({ page }) => {
+  // The store is reachable when the page opens, so that what the check says comes from asking again.
+  let isReachable = true
+  await page.route('**/skServer/appstore/refresh', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), storeAvailable: isReachable } })
+  })
+  const opened = page.waitForResponse('**/skServer/appstore/available/')
+  await page.goto('#/plugins')
+  const check = async () => {
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Check for updates' }).click()
+  }
+  await opened
+  isReachable = false
+  await check()
+  await expect(page.getByText('Couldn’t check for updates')).toBeVisible()
+  await expect(page.getByText('This needs the internet.')).toBeVisible()
+  await expect(page.getByText('Checked for updates')).toHaveCount(0)
+
+  isReachable = true
+  await check()
+  await expect(page.getByText('Checked for updates')).toBeVisible()
+})
+
 test('the list leads to the updates', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
@@ -392,6 +418,22 @@ test('turns the data log on from the log page', async ({ page }) => {
   expect(plugins.find((p: { id: string }) => p.id === 'udp-nmea-sender').data.enableLogging).toBe(true)
   await dataLog.click()
   await expect(dataLog).not.toBeChecked()
+})
+
+test('holds the data log’s switch until the server says whether it keeps any', async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/settings', async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin/log')
+  const dataLog = page.getByRole('switch', { name: 'Keep a data log' })
+  await expect(page.getByRole('switch', { name: 'Debug logging' })).toBeEnabled()
+  await expect(dataLog).toBeDisabled()
+  answer()
+  await expect(dataLog).toBeEnabled()
 })
 
 test('says when uninstalling is refused', async ({ page }) => {
@@ -535,6 +577,52 @@ test('offers an update again after it failed', async ({ page }) => {
   // The test server's KIP needs a plugin that isn't installed, which is asked about first.
   await page.getByRole('alertdialog').getByRole('button', { name: 'Update' }).click()
   await expect.poll(() => asked).toEqual([{ name: '@mxtommy/kip', version: '99.0.0' }])
+})
+
+test('offers a failed update again without the internet, and says what it needs', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // Signal K's answer without the internet: nothing on offer and no updates, and the failed one among what is
+  // changing, with the installed version as its own and the version that failed.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    const failed = { ...was, installedVersion: was.version, pendingVersion: '99.0.0', installFailed: true }
+    await route.fulfill({
+      response,
+      json: { ...store, storeAvailable: false, available: [], updates: [], installing: [failed] }
+    })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', (route) =>
+    route.fulfill({ status: 500, json: { error: 'fetch failed' } })
+  )
+  await page.goto('#/plugins/updates')
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Update failed')
+  await expect(page.getByRole('heading', { name: '1 available' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Updated' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Update KIP' }).click()
+  await expect(page.getByText('Couldn’t update KIP')).toBeVisible()
+  await expect(page.getByText('This needs the internet.')).toBeVisible()
+  await expect(page.getByText('fetch failed')).toHaveCount(0)
+})
+
+test('has no heading over an update that failed and can’t be tried again', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // A Signal K too old to name the version that failed, without the internet.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    const failed = { ...was, installedVersion: was.version, installFailed: true }
+    await route.fulfill({
+      response,
+      json: { ...store, storeAvailable: false, available: [], updates: [], installing: [failed] }
+    })
+  })
+  await page.goto('#/plugins/updates')
+  await expect(page.getByRole('main')).toContainText('Update failed')
+  await expect(page.getByRole('main').getByRole('heading')).toHaveText(['Updates'])
 })
 
 test('shows what npm said when an install fails', async ({ page }) => {
