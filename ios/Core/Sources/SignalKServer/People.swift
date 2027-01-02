@@ -20,18 +20,7 @@ extension Session {
         return link
     }
 
-    public func people() async throws -> People { try await people(on: reached()) }
-
-    private func people(on link: Connection) async throws -> People {
-        guard let users = BoatUser.all(try await link.json("\(Self.security)/users")) else { throw Self.otherAnswer }
-        guard users.isEmpty else { return People(users: users, isTurningOff: false) }
-        // A server older than 2.25 has no such address, and can't disable security either.
-        do {
-            return People(users: users, isTurningOff: try await link.json("\(Self.security)/hasBackup")["hasBackup"]?.bool == true)
-        } catch let error as ServerError where error.status == 404 {
-            return People(users: users, isTurningOff: false)
-        }
-    }
+    public func people() async throws -> People { try await SecurityRequests(reached()).people() }
 
     public func accessDevices() async throws -> [AccessDevice] {
         guard let devices = AccessDevice.all(try await reached().json("\(Self.security)/devices")) else { throw Self.otherAnswer }
@@ -76,8 +65,7 @@ extension Session {
     /// - Parameter name: The user who is about to be removed or to lose admin, which the server allows of its last admin too.
     private func change(_ path: String, _ method: String, _ body: JSON.Object? = nil, keeping name: String? = nil) async throws {
         let link = try reached()
-        let people = try await people(on: link)
-        if people.isTurningOff { throw ServerError(status: nil, message: "Signal K has to restart first.") }
+        let people = try await SecurityRequests(link).checkStillOn()
         if let why = people.users.first(where: { $0.id == name })?.whyKeep(among: people.users, me: access?.name) {
             throw ServerError(status: nil, message: why)
         }

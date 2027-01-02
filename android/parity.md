@@ -22,7 +22,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
 | `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat, Data timeouts and Security itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
 | `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
@@ -31,7 +31,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/users/:id` | One user | Done. The form is a full screen with Close and Save, which closes once it is saved, and Remove user is the bar’s menu |
 | `settings/devices` | Devices | Done |
 | `settings/devices/:id` | One device | Done. The form is a full screen with Close and Save, which closes once it is saved, and Remove device is the bar’s menu |
-| `settings/security` | Security | Behind |
+| `settings/security` | Security | Done. Drawn from the same file as the web's page, as a full screen with Close and Save. When the server refuses to enable security, the reason shows above the button, where the web has a toast. A name for the first admin is checked as one for a new user is, so “New” is refused too. Starting over keeps the title Security, since the page says below it that security is disabled |
 | `settings/network` | Network | Behind |
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |

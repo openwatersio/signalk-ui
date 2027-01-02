@@ -318,17 +318,17 @@ final class AppTests: XCTestCase {
             goBack()
             goBack()
             // What isn't saved yet isn't lost by going back.
-            // It is further down than fits, and a list only has the rows near what shows.
-            app.swipeUp()
-            see(app.buttons["Data logs"].firstMatch).tap()
-            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
-            let before = folder.value as? String
-            folder.tap()
-            folder.typeText("3")
+            see(app.buttons["GPS antennas"].firstMatch).tap()
+            see(app.webViews.buttons["Add to Antennas"]).tap()
+            // Only the antenna that was just added is open.
+            let field = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'From the bow'")).firstMatch)
+            let before = field.value as? String
+            field.tap()
+            field.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && field.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
@@ -337,7 +337,7 @@ final class AppTests: XCTestCase {
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
-            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
+            XCTAssertTrue(appears(field, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -349,12 +349,11 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
+            XCTAssertTrue(appears(field, within: 5) && field.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
             see(app.navigationBars["Aurora"])
-            app.swipeDown()
         } else {
             goBack()
         }
@@ -651,6 +650,89 @@ final class AppTests: XCTestCase {
             see(says("Data timeouts")).tap()
             see(app.textFields["Timeout (seconds)"])
             picture("7 Data timeouts, \(look)", after: 1)
+        }
+    }
+
+    /// Security is drawn from its file and saves to the boat, and disabling it asks for the password. The boat is shared with
+    /// other tests, so the right one is never given.
+    @MainActor func testSecurity() async throws {
+        let config = "/skServer/security/config"
+        let answer = try await admin("GET", config)
+        nonisolated(unsafe) let settings = try XCTUnwrap(answer as? [String: Any])
+        let before = settings["allowNewUserRegistration"] as? Bool ?? false
+        let server = Boat(address: servers[1])
+        addTeardownBlock { try await server.admin("PUT", config, settings) }
+        func says(_ words: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        }
+        func toggle(_ name: String) -> XCUIElement { app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+        func openSecurity() {
+            go(to: "Settings")
+            openBoat()
+            see(app.staticTexts["Signed in as admin"])
+            let row = app.buttons["Security"].firstMatch
+            for _ in 0..<4 where !appears(row, within: 2) || !row.isHittable { app.swipeUp() }
+            row.tap()
+            see(app.navigationBars["Security"])
+            see(toggle("Allow anyone to view data"))
+        }
+        /// A list only has the rows near what shows.
+        func reach(_ element: XCUIElement) -> XCUIElement {
+            for _ in 0..<4 where !appears(element, within: 1) || !element.isHittable { app.swipeUp() }
+            return see(element)
+        }
+
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        openSecurity()
+        let save = see(app.navigationBars["Security"].buttons["Save"])
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        see(says("Session expiration"))
+        picture("1 Security", after: 1)
+        let requests = reach(toggle("Allow people to request accounts"))
+        XCTAssertEqual(requests.value as? String, before ? "1" : "0")
+        requests.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 5) { save.isEnabled }, "The switch changed nothing")
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let now = try await admin("GET", config) as? [String: Any]
+        XCTAssertEqual(now?["allowNewUserRegistration"] as? Bool, !before)
+        XCTAssertEqual(now?["allow_readonly"] as? Bool, settings["allow_readonly"] as? Bool)
+
+        _ = reach(toggle("Allow devices to request access"))
+        see(reach(app.textFields["Allowed websites"]))
+        let disable = reach(app.buttons["Disable security"])
+        picture("2 The rest of it", after: 1)
+        disable.tap()
+        let question = see(app.alerts["Disable security?"])
+        XCTAssertFalse(question.buttons["Disable"].isEnabled, "It can be sent without a password")
+        picture("3 Before disabling", after: 1)
+        let password = see(question.secureTextFields.firstMatch)
+        password.tap()
+        password.typeText("not the password")
+        question.buttons["Disable"].tap()
+        // The system can offer to keep the password, over the question.
+        let wrong = says("That password isn’t right."), notNow = app.buttons["Not Now"]
+        XCTAssertTrue(wait(within: 15) { wrong.exists || notNow.exists }, "It says nothing")
+        if notNow.exists { declineToSave() }
+        see(wrong)
+        picture("4 A wrong password", after: 1)
+        app.alerts["Disable security?"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience))
+        let users = try await admin("GET", "/skServer/security/users") as? [Any]
+        XCTAssertEqual(users?.isEmpty, false, "Security was disabled")
+        see(disable)
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            launch(["appearance": look], isFresh: false)
+            openSecurity()
+            picture("5 Security, \(look)", after: 1)
+            reach(app.buttons["Disable security"]).tap()
+            see(app.secureTextFields.firstMatch)
+            picture("6 Before disabling, \(look)", after: 1)
+            app.buttons["Cancel"].firstMatch.tap()
         }
     }
 

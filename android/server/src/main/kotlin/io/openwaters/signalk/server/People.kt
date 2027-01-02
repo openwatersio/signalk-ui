@@ -29,17 +29,24 @@ private const val SECURITY = "/skServer/security"
 
 private fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
-private suspend fun people(ask: Ask): People {
+internal suspend fun people(ask: Ask): People {
     val users = BoatUser.all(ask("$SECURITY/users", null, "GET")) ?: throw ServerError(200, "Signal K answered with something else.")
     if (users.isNotEmpty()) return People(users, isTurningOff = false)
-    return try {
-        People(users, ask("$SECURITY/hasBackup", null, "GET")["hasBackup"].bool == true)
-    } catch (error: ServerError) {
-        // A server older than 2.25 has no such address, and can't disable security either.
-        if (error.status != 404) throw error
-        People(users, isTurningOff = false)
-    }
+    return People(users, isTurningOff = hasBackup(ask) == true)
 }
+
+/** Whether the server kept the users and devices from before security was disabled. */
+internal suspend fun hasBackup(ask: Ask): Boolean? = try {
+    ask("$SECURITY/hasBackup", null, "GET")["hasBackup"].bool
+} catch (error: ServerError) {
+    // A server older than 2.25 has no such address, and can't disable security either.
+    if (error.status != 404) throw error
+    null
+}
+
+/** Who can sign in, unless a change to security would stop the server from answering anyone. */
+internal suspend fun checkSecurityIsOn(ask: Ask) =
+    people(ask).also { if (it.isTurningOff) throw ServerError(409, "Signal K has to restart first.") }
 
 suspend fun Session.people() = ask { people(it) }
 
@@ -80,8 +87,7 @@ suspend fun Session.removeDevice(id: String) = change("devices/${part(id)}", "DE
 private suspend fun Session.change(path: String, method: String, body: Map<String, String>? = null, keeping: String? = null) {
     val me = state.value.access?.name
     ask { ask ->
-        val people = people(ask)
-        if (people.isTurningOff) throw ServerError(409, "Signal K has to restart first.")
+        val people = checkSecurityIsOn(ask)
         people.users.find { it.id == keeping }?.whyKeep(people.users, me)?.let { throw ServerError(409, it) }
         ask("$SECURITY/$path", body?.let { JsonObject(it.mapValues { (_, value) -> JsonPrimitive(value) }) }, method)
     }

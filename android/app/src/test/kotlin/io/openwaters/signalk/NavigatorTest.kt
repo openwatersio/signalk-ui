@@ -38,6 +38,7 @@ class NavigatorTest {
     @Test fun theAppDrawsTwoPagesOfTheBoatsSettings() {
         assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
         assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
+        assertEquals(Screen.Form("security"), settingsScreen("/settings/security"))
         assertEquals(Screen.Web("/settings/network"), settingsScreen("/settings/network"))
         assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
     }

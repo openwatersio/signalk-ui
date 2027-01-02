@@ -823,6 +823,8 @@ public final class Session: Identifiable {
     /// Sends a page of settings, and remembers the restart that it waits for.
     public func save(_ body: JSON, of file: SettingsFile, restart: String?) async throws {
         let link = try reachable()
+        if file.isSecurity { try await SecurityRequests(link).checkStillOn() }
+        guard self.link === link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         _ = try await link.json(file.saveTo, method: file.saveMethod, body: body)
         if let restart { keepHouse(link) { $0.needsRestart(for: restart) } }
     }
@@ -1045,7 +1047,7 @@ public final class Session: Identifiable {
     private static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     /// Every change is also a look at which plugins fail.
-    private func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
+    func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
         guard self.link === link else { return }
         var next = housekeeping
         change(&next)

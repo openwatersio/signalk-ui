@@ -106,6 +106,7 @@ import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SecurityPage
 import io.openwaters.signalk.pages.SettingsFormPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
@@ -409,7 +410,9 @@ private fun Destination(
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         // What closes it can come again while it goes, and would close the page behind it.
-        is Screen.Form -> SettingsFile.all[screen.name]?.let { file -> SettingsFormPage(session, file) { if (navigator.current == screen) back() } }
+        is Screen.Form -> SettingsFile.all[screen.name]?.let { file ->
+            if (file == SettingsFile.security) SecurityPage(session, leave) else SettingsFormPage(session, file, onClose = leave)
+        }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }

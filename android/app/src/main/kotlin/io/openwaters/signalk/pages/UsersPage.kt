@@ -80,7 +80,7 @@ internal fun <T> SecurityOn(
     }
     val shown = if (isOpen) Answer.SecurityDisabled else answer
     if (shown is Answer.Known) content(shown.value)
-    else frame { modifier -> Unready(shown, what, onRetry = { answer = null; tries++ }, onEnable = { onOpen(Screen.Web("/settings/security")) }, modifier) }
+    else frame { modifier -> Unready(shown, what, onRetry = { answer = null; tries++ }, onEnable = { onOpen(settingsScreen("/settings/security")) }, modifier) }
 }
 
 /** Takes whoever may no longer change the boat's settings back from the page it is on. */

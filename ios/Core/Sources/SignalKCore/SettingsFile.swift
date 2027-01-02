@@ -16,6 +16,9 @@ public struct SettingsFile: Sendable, Equatable {
     /// The settings an app shows and can't change, by their `id` in the form. A new MMSI makes the boat another one to the app.
     public var fixed: Set<String> { address == "/settings/boat" ? [".mmsi"] : [] }
 
+    /// Whether it changes who is let in, which has to wait while security is being disabled.
+    public var isSecurity: Bool { address == "/settings/security" }
+
     public var address: String { json["address"]?.string ?? "" }
     public var title: String { json["title"]?.string ?? "" }
     /// Where the server's answer comes from.

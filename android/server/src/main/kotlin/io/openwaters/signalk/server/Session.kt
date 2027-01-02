@@ -697,12 +697,17 @@ class Session(
 
     /** Sends a page of settings, and remembers the restart that it waits for. */
     suspend fun save(body: JsonObject, file: SettingsFile, restart: String?) {
-        // It goes on when whoever saved has left the page.
-        scope.async(line) {
+        ask { ask ->
             val before = era
-            reachable().ask(file.saveTo, body, file.saveMethod)
-            if (restart != null && era == before) keepHouse { it.needsRestart(restart) }
-        }.await()
+            if (file == SettingsFile.security) checkSecurityIsOn(ask)
+            ask(file.saveTo, body, file.saveMethod)
+            if (restart != null) needsRestart(restart, since = before)
+        }
+    }
+
+    /** @param since the [era] in which what waits for the restart was sent. */
+    internal fun needsRestart(name: String, since: Int) {
+        if (era == since) keepHouse { it.needsRestart(name) }
     }
 
     /** Takes one out of sight on this device. Nothing changes on the boat. */
@@ -1326,7 +1331,7 @@ class Session(
     // Signing in
 
     /** Makes sure the boat at the address in use is still this one, right before sending something secret. */
-    private suspend fun verified(url: String): Http {
+    internal suspend fun verified(url: String): Http {
         if (state.value.url != url) throw IOException(UNREACHABLE)
         val reached = clients.identify(url, saved.value.certificates[url])
         if (reached is Reached.Boat && reached.self == saved.value.self) return http(url, token = null)
