@@ -679,12 +679,12 @@ class AnsweringTest {
 
     private fun top(words: String) = compose.onNode(hasText(words) and hasClickAction()).getBoundsInRoot().top
 
-    @Test fun twoDashboardsFillThePhonesBarWithTheRest() {
+    @Test fun twoDashboardsLeaveAnAdminsPluginsAndSettingsToMore() {
         dashboards("Sailing")
         arrive()
         see("Sailing")
-        for (place in listOf("Home", "Sailing", "Data", "Notifications", "Settings")) button(place).assertIsDisplayed()
-        assertEquals(false, isThere("More"))
+        for (place in listOf("Home", "Sailing", "Data", "Notifications", "More")) button(place).assertIsDisplayed()
+        for (place in listOf("Plugins", "Settings")) assertEquals(place, false, isThere(place))
         button("Sailing").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Sailing")).fetchSemanticsNodes().size == 2 }
         // Back leads to the first dashboard, which is headed by the boat's name.
@@ -698,10 +698,10 @@ class AnsweringTest {
         arrive()
         see("Electrical")
         for (place in listOf("Home", "Sailing", "Electrical", "Notifications", "More")) button(place).assertIsDisplayed()
-        for (place in listOf("Tanks", "Data", "Settings")) assertEquals(place, false, isThere(place))
+        for (place in listOf("Tanks", "Data", "Plugins", "Settings")) assertEquals(place, false, isThere(place))
         button("More").performClick()
         see("Passage")
-        val inMore = listOf("Tanks", "Engines", "Anchor", "Passage", "Data", "Settings")
+        val inMore = listOf("Tanks", "Engines", "Anchor", "Passage", "Data", "Plugins", "Settings")
         assertEquals("From the top down in the menu's order", inMore, inMore.sortedBy(::top))
         button("Engines").performClick()
         compose.waitUntil(10_000) { navigator.current == Screen.Dashboard("page-5") }
@@ -767,6 +767,7 @@ class AnsweringTest {
     @Test fun onlyNotificationsHasTheCountInAnAppsMenu() {
         dashboards("Notifications")
         arrive()
+        button("More").performClick()
         compose.onNodeWithText("Settings").performClick()
         see("Wren")
         compose.onNode(hasText("Wren") and hasClickAction()).performClick()

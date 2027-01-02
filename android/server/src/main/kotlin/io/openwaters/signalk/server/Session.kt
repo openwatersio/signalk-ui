@@ -258,6 +258,10 @@ class Session(
     internal val connectionsNow = MutableStateFlow(ConnectionsState())
     /** How instruments reach Signal K, for an admin. Read once something shows it. */
     val connections: StateFlow<ConnectionsState> = connectionsNow.asStateFlow()
+    /** Changed from Plugins.kt too. */
+    internal val pluginsNow = MutableStateFlow(PluginsState())
+    /** The packages on the boat, for an admin. They are read along with [housekeeping], while someone follows that. */
+    val plugins: StateFlow<PluginsState> = pluginsNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
     internal var connectionReads = 0
     internal var sourceNameReads = 0
@@ -427,6 +431,7 @@ class Session(
                 if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else {
                     _housekeeping.value = HousekeepingState()
                     connectionsNow.value = ConnectionsState()
+                    pluginsNow.value = PluginsState()
                 }
                 launch {
                     while (true) {
@@ -1092,6 +1097,7 @@ class Session(
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
                     keepHouse { it.hear(message) }
+                    pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
             }
             coroutineContext[Job]?.children?.forEach { it.cancel() }
@@ -1123,7 +1129,7 @@ class Session(
     }
 
     /** Reads which plugins and web apps are installed. */
-    private suspend fun readLists(http: Http) {
+    internal suspend fun readLists(http: Http) {
         val read = ++listReads
         val before = era
         areListsCurrent = false
@@ -1137,13 +1143,15 @@ class Session(
         if (read != listReads || !isStill(before, http)) return
         if (lists != null) {
             keepHouse { it.withPlugins(lists[0]).withWebapps(lists[1]) }
+            pluginsNow.update { it.copy(plugins = it.plugins.withLists(lists[0], lists[1])) }
             areListsCurrent = true
         }
+        pluginsNow.update { it.copy(error = problem) }
         listsProblem = problem
         sayWhatIsWrong()
     }
 
-    private suspend fun readStore(http: Http) {
+    internal suspend fun readStore(http: Http) {
         val read = ++storeReads
         val heard = storeEvents
         val before = era
@@ -1164,6 +1172,7 @@ class Session(
             store = NO_STORE
         }
         if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
+        if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
         storeProblem = problem?.let(::wordsFor)
         sayWhatIsWrong()
     }
@@ -1366,6 +1375,7 @@ class Session(
         waitingForReturn?.cancel()
         dismissalReads++
         _housekeeping.value = HousekeepingState()
+        pluginsNow.value = PluginsState()
         connectionReads++
         sourceNameReads++
         connectionsNow.value = ConnectionsState()

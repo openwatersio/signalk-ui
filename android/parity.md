@@ -54,12 +54,12 @@ Built last, after the web's own redesign.
 
 | Address | Page | State |
 | --- | --- | --- |
-| `plugins` | Plugins | Behind |
+| `plugins` | Plugins | Behind. An admin has Plugins in the main menu. The list is the web's: what is new, what needs setup and what is installed, each saying how it is doing, with the search, the filter and Check for updates. A logo that isn't on the boat shows as its category's icon. Install and the updates button open the web UI's pages, and "Update all" is only there |
 | `plugins/add` | Finding one | Behind |
 | `plugins/add/all` | All of them | Behind |
 | `plugins/add/category/:index` | A category | Behind |
 | `plugins/updates` | Updates | Behind |
-| `plugins/:id` | One plugin | Behind |
+| `plugins/:id` | One plugin | Behind. The switch, the status with the last problem, and what a change or a missing server feature needs are the app's. A plugin with settings nobody filled in starts with its defaults when they are enough, and says to fill in the settings when the app can't tell. Settings, Data, Log and About open the web UI's pages. No History, and no Update, Versions, Website or Uninstall |
 | `plugins/:id/about` | About it | Behind |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |
