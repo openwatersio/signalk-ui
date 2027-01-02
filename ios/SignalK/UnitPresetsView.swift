@@ -222,7 +222,7 @@ private struct UnitPresetForm: View {
     private var named: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        FormSheet(title: title, hasChanges: named != nameBefore || categories != before, isBusy: isBusy, onSave: save) {
+        FormSheet(title: title, hasChanges: named != nameBefore || !JSON.object(categories).isSame(as: .object(before)), isBusy: isBusy, onSave: save) {
             if let problem { Section { Problem(problem) } }
             if !isCustom, let description = preset["description"]?.string, !description.isEmpty {
                 Section { Text(description).foregroundStyle(.secondary) }
@@ -290,10 +290,11 @@ private struct UnitPresetForm: View {
     }
 
     private func save() {
-        nameProblem = named.isEmpty ? "Give it a name" : UnitPresets.isTaken(named, by: isCustom ? id : nil, in: read.list) ? "Another preset has this name" : nil
+        // Whether another preset has the name is the boat's to say when it saves: the list here is as old as the sheet.
+        nameProblem = named.isEmpty ? "Give it a name" : nil
         if let nameProblem { return AccessibilityNotification.Announcement(nameProblem).post() }
         if isCustom {
-            change("save") { try await session.save(unitPreset: id, UnitPresets.changed(preset, name: named, categories: categories)) }
+            change("save") { try await session.save(changedUnitPreset: id, UnitPresets.changed(preset, name: named, categories: categories)) }
         } else {
             let copy = UnitPresets.copied(preset, from: title, name: named, categories: categories)
             change("save it") { try await session.save(unitPreset: nil, copy) }
@@ -308,7 +309,10 @@ private struct UnitPresetForm: View {
             do {
                 try await change()
                 dismiss()
-            } catch is CancellationError { dismiss() } catch {
+            } catch is CancellationError { dismiss() } catch let error as ServerError where error.message == UnitPresets.nameTaken {
+                nameProblem = error.message
+                AccessibilityNotification.Announcement(error.message).post()
+            } catch {
                 let why = "Couldn’t \(what). \(reason(error))"
                 problem = why
                 AccessibilityNotification.Announcement(why).post()

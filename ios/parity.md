@@ -45,8 +45,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings open in the web UI |
 | `settings/connections/:id/devices/:device` | A device on a connection | Done. What it sends is on a page of its own. A name given here doesn't show in Data yet |
 | `settings/history` | History | Behind |
-| `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. A preset is imported from a file through the system's own screen |
-| `settings/units/:id` | One set of units | Behind. An admin changes or deletes a preset in a sheet, and one of the server's own is saved as a new preset. Any preset is exported to a file |
+| `settings/units` | Units | Done. The default and the presets, reached from Preferred units and from the boat's settings. A preset is imported from a file through the system's own screen |
+| `settings/units/:id` | One set of units | Done. An admin changes or deletes a preset in a sheet, and one of the server's own is saved as a new preset. Any preset is exported to a file. The sheet shows the preset as it was when it opened, and a save asks the boat first whether it is still there and its name still free |
 
 ## Plugins
 
