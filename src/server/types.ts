@@ -8,7 +8,10 @@ export interface LoginStatus {
   readOnlyAccess?: boolean
   username?: string
   userLevel?: 'readonly' | 'readwrite' | 'admin' | string
+  /** Security is on and nobody has an account, as when Signal K's Docker image first starts. Whoever comes makes the first admin. */
   noUsers?: boolean
+  /** Making the first admin takes the code Signal K printed when it started, as it does from an internet address. */
+  securitySetupCodeRequired?: boolean
   /** Security was turned on since Signal K started, and starts when it next does. */
   securityWasEnabled?: boolean
   /** Whether someone without an account can ask an admin for one. */
@@ -25,7 +28,8 @@ export interface PluginOptions {
   enabled?: boolean
   enableDebug?: boolean
   enableLogging?: boolean
-  configuration?: Record<string, unknown>
+  /** The server keeps what it is sent, and a plugin can save null. That is the same as none. */
+  configuration?: Record<string, unknown> | null
   [key: string]: unknown
 }
 
@@ -83,7 +87,7 @@ export interface StoreEntry {
     rawMetrics?: { stars?: number; downloadsPerWeek?: number }
   }
   updateDisabled?: boolean
-  /** Present while something is being installed or removed, and after it until the server restarts. */
+  /** The version an install or update puts in: present while it waits or runs, and after it until the server restarts. A removal has none. Signal K names it since 2.31. */
   pendingVersion?: string
   isWaiting?: boolean
   isInstalling?: boolean
@@ -114,6 +118,12 @@ export interface StoreDetail {
   /** The author's release notes. `synthesized` is only a list of version numbers. */
   changelog?: string
   changelogFormat?: 'markdown' | 'synthesized'
+  /**
+   * Other plugins this one names. Always there, and what an install goes by: the list of all plugins has them only now
+   * and then. Empty too when the server couldn't ask npm, and then the install brings nothing along either.
+   */
+  requires?: Named[]
+  recommends?: Named[]
   indicators?: {
     checks?: Check[]
     rawMetrics?: { stars?: number; downloadsPerWeek?: number; openIssues?: number; contributors?: number }
@@ -124,6 +134,9 @@ export interface StoreDetail {
   storeAvailable?: boolean
   fetchedAt?: number
 }
+
+/** A plugin that another names: by its package in the list of all plugins, and with more in one plugin's details. */
+export type Named = string | { name: string; installed?: boolean }
 
 /** One automatic check of a plugin, by the plugin registry or by the server itself. */
 export interface Check {

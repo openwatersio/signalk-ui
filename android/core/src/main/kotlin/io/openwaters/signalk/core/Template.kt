@@ -204,13 +204,17 @@ internal class Template(val id: String, val name: String, val icon: String, val 
 
         private val PARTS = Regex("""\d+|\D+""")
 
-        /** By name whatever the capitals, and by size where there are numbers in it, so 2 comes before 10. Small letters come first. */
+        /**
+         * By name whatever the capitals, and by size where there are numbers in it, so 2 comes before 10. Small letters come
+         * first, and then what differs only in how a number is written goes by its characters.
+         */
         private val IN_ORDER = Comparator<String> { one, other ->
-            val parts = PARTS.findAll(one).map { it.value }.toList().zip(PARTS.findAll(other).map { it.value }.toList())
-            parts.firstNotNullOfOrNull { (a, b) ->
-                val order = if (a[0].isDigit() && b[0].isDigit()) a.toBigInteger().compareTo(b.toBigInteger()) else a.compareTo(b, ignoreCase = true)
-                order.takeIf { it != 0 }
-            } ?: one.length.compareTo(other.length).takeIf { it != 0 } ?: other.compareTo(one)
+            val (ones, others) = listOf(one, other).map { name -> PARTS.findAll(name).map { it.value }.toList() }
+            fun first(order: (String, String) -> Int) = ones.zip(others).firstNotNullOfOrNull { (a, b) ->
+                (if (a[0].isDigit() && b[0].isDigit()) a.toBigInteger().compareTo(b.toBigInteger()) else order(a, b)).takeIf { it != 0 }
+            }
+            first { a, b -> a.compareTo(b, ignoreCase = true) } ?: ones.size.compareTo(others.size).takeIf { it != 0 }
+                ?: first { a, b -> b.compareTo(a) } ?: one.compareTo(other)
         }
 
         private fun placed(item: Map<String, JsonElement>, place: DashboardPlace): JsonObject {

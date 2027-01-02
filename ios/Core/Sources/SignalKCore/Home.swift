@@ -289,13 +289,35 @@ func packageName(_ id: String, given: String?, fallback: String? = nil) -> Strin
 }
 
 /// "Signal K Tides" becomes "Tides". "SignalK to SeaTalk" stays, since "to SeaTalk" isn't a name.
-private func withoutPrefix(_ name: String) -> String {
-    let tidy = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    return tidy.replacing(/^(?i:signal ?k[- ]+)(?=[A-Z0-9])/, with: "")
+func withoutPrefix(_ name: String) -> String {
+    let name = tidy(name)
+    // The store has hundreds of names, and few start this way.
+    guard name.prefix(6).lowercased() == "signal" else { return name }
+    return name.replacing(/^(?i:signal ?k[- ]+)(?=[A-Z0-9])/, with: "")
 }
 
-private func nameFromPackage(_ id: String) -> String {
-    let words = id.replacing(/^@[^\/]+\//, with: "").replacing(/^signalk-/, with: "")
-        .replacing(/-(plugin|signalk)$/, with: "").replacing(/[-_]+/, with: " ")
+/// With one space between words, and none around them.
+func tidy(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+func nameFromPackage(_ id: String) -> String {
+    var name = Substring(id)
+    // Without whose it is, and without saying that it is a plugin for Signal K.
+    if name.hasPrefix("@"), let slash = name.firstIndex(of: "/"), slash > name.index(after: name.startIndex) { name = name[name.index(after: slash)...] }
+    if name.hasPrefix("signalk-") { name = name.dropFirst(8) }
+    for ending in ["-plugin", "-signalk"] where name.hasSuffix(ending) {
+        name = name.dropLast(ending.count)
+        break
+    }
+    var words = ""
+    var isBetween = false
+    for character in name {
+        if character == "-" || character == "_" {
+            if !isBetween { words.append(" ") }
+            isBetween = true
+        } else {
+            words.append(character)
+            isBetween = false
+        }
+    }
     return words.prefix(1).uppercased() + words.dropFirst()
 }

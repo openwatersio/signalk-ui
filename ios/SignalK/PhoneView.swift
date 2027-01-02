@@ -18,7 +18,7 @@ struct PhoneView: View {
     /// Whether the dashboard came from further on in the list, so it slides in from there.
     @State private var isForward = true
 
-    private static let places = [MenuPlace.data, .settings]
+    private var places: [MenuPlace] { [.data] + (session.access?.isAdmin == true ? [.plugins] : []) + [.settings] }
 
     private var index: Int { editing?.index ?? dashboards.firstIndex { $0.place == place } ?? 0 }
     private var shown: MenuPlace { dashboards[index] }
@@ -41,7 +41,7 @@ struct PhoneView: View {
                 if editing == nil { ToolbarItem(placement: .topBarLeading) { BoatName() }.sharedBackgroundVisibility(.hidden) }
                 // The dashboard's name is in the row at the bottom.
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                ToolbarItem(placement: .bottomBar) { OtherPlaces(places: Self.places) { path.go(to: $0) }.tint(.primary).disabled(editing != nil) }
+                ToolbarItem(placement: .bottomBar) { OtherPlaces(places: places) { path.go(to: $0) }.tint(.primary).disabled(editing != nil) }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
                 ToolbarItem(placement: .bottomBar) { Switcher(dashboards: dashboards, index: index, show: show) }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
@@ -58,7 +58,7 @@ struct PhoneView: View {
             .steps()
         }
         .environment(\.isPhone, true)
-        .environment(\.places, Self.places)
+        .environment(\.places, places)
         .environment(\.place, Binding { path.lazy.compactMap { if case .place(let place) = $0 { place } else { nil } }.last ?? shown.place } set: { go(to: $0) })
         .onChange(of: session.state) { path.close(for: session.state) }
         .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path.removeAll(where: \.isForAdmins) } }
@@ -68,8 +68,8 @@ struct PhoneView: View {
         }
         // An earlier version, or a tablet, can have been left at a place that isn't a dashboard.
         .onAppear {
-            guard [.data, .notifications, .settings].contains(place) else { return }
-            path.go(to: place)
+            guard [.data, .plugins, .notifications, .settings].contains(place) else { return }
+            go(to: place)
             place = .home
         }
     }
@@ -98,7 +98,10 @@ struct PhoneView: View {
         case .home, .dashboard:
             path = []
             place = destination
-        case .data, .notifications, .settings: path.go(to: destination)
+        case .data, .plugins, .notifications, .settings:
+            // Someone else can have signed in since it was left there. Until the boat has said who may do what, the page waits for that.
+            if session.access?.isAdmin == false, Step.place(destination).isForAdmins { return }
+            path.go(to: destination)
         }
     }
 

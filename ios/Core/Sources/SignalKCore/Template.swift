@@ -173,8 +173,13 @@ struct Template {
         switch one.compare(other, options: [.numeric, .caseInsensitive]) {
         case .orderedAscending: true
         case .orderedDescending: false
-        // Small letters come first, as the web has them.
-        case .orderedSame: one > other
+        // As the web has them, small letters come first, and then what differs only in how a number is written goes by its characters.
+        case .orderedSame:
+            switch one.compare(other, options: .numeric) {
+            case .orderedAscending: false
+            case .orderedDescending: true
+            case .orderedSame: one < other
+            }
         }
     }
 
