@@ -329,6 +329,32 @@ test('drags the items of a list in a plugin’s settings into order', async ({ p
     })
 })
 
+test('says that checking for updates needs the internet when Signal K couldn’t reach the store', async ({ page }) => {
+  // The store is reachable when the page opens, so that what the check says comes from asking again.
+  let isReachable = true
+  await page.route('**/skServer/appstore/refresh', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), storeAvailable: isReachable } })
+  })
+  const opened = page.waitForResponse('**/skServer/appstore/available/')
+  await page.goto('#/plugins')
+  const check = async () => {
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Check for updates' }).click()
+  }
+  await opened
+  isReachable = false
+  await check()
+  await expect(page.getByText('Couldn’t check for updates')).toBeVisible()
+  await expect(page.getByText('This needs the internet.')).toBeVisible()
+  await expect(page.getByText('Checked for updates')).toHaveCount(0)
+
+  isReachable = true
+  await check()
+  await expect(page.getByText('Checked for updates')).toBeVisible()
+})
+
 test('the list leads to the updates', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
