@@ -298,6 +298,31 @@
       "expected": {}
     },
     {
+      "name": "takes a warning without an end that is about to start as a storm",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T15:00:00Z"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "takes an end that is null for no end",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T15:00:00Z",
+          "endTime": null
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
       "name": "reads a low barometer as a storm",
       "now": "2026-06-21T12:00:00Z",
       "environment": {
@@ -388,11 +413,36 @@
       }
     },
     {
+      "name": "reads the sea from the wind over the ground before apparent wind",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "wind": {
+          "speedOverGround": {
+            "value": 16
+          },
+          "speedApparent": {
+            "value": 4
+          }
+        }
+      },
+      "expected": {
+        "sea": "heavy"
+      }
+    },
+    {
       "name": "reads what a moored boat is doing",
       "now": "2026-06-21T12:00:00Z",
       "state": "Moored",
       "expected": {
         "activity": "docked"
+      }
+    },
+    {
+      "name": "reads what an anchored boat is doing",
+      "now": "2026-06-21T12:00:00Z",
+      "state": "anchored",
+      "expected": {
+        "activity": "anchored"
       }
     },
     {

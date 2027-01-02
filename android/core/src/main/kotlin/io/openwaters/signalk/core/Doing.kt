@@ -9,6 +9,9 @@ private val STATES = mapOf(
 )
 private val AT_REST = setOf("anchored", "moored", "aground", "not-under-way")
 
+/** The values that [doing] takes. */
+val DOING_PATHS = listOf("navigation.state", "navigation.speedOverGround", "navigation.courseOverGroundTrue")
+
 /** What the boat is doing, in a few words, with its speed and course when it is moving. Nothing when it doesn't say. */
 val BoatData.doing: String?
     get() {

@@ -5,7 +5,7 @@ import java.math.MathContext
 import java.math.RoundingMode
 
 /** A fixed number of decimals, as JavaScript's `toFixed` gives it. */
-internal fun fixed(value: Double, decimals: Int): String {
+fun fixed(value: Double, decimals: Int): String {
     val size = BigDecimal(value).abs().setScale(decimals, RoundingMode.HALF_UP).toPlainString()
     return if (value < 0) "-$size" else size
 }

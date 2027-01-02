@@ -1111,6 +1111,50 @@ class ServersTest {
         assertTrue(session.data.value.isOld)
     }
 
+    /** A Home of apps alone asks for no more than the line under the boat's name takes. */
+    @Test fun followsWhatTheBoatIsDoingWithoutTheRest() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        val doing = launch { session.doing.collect {} }
+        until { boat.sent.any { "courseOverGroundTrue" in it } }
+        boat.say("navigation.speedOverGround", "3")
+        withTimeout(5.seconds) { session.doing.first { it == "Under way · 5.8 kn" } }
+        assertFalse(boat.sent.any { "\"*\"" in it })
+        assertTrue(session.data.value.isLoading && session.data.value.data.items.isEmpty())
+        val all = launch { session.data.collect {} }
+        withTimeout(5.seconds) { session.data.first { !it.isLoading } }
+        all.cancel()
+        until { boat.sent.dropWhile { "unsubscribe" !in it }.any { "courseOverGroundTrue" in it } }
+        assertTrue(session.data.value.isOld)
+        boat.say("navigation.speedOverGround", "4")
+        withTimeout(5.seconds) { session.doing.first { it == "Under way · 7.8 kn" } }
+        doing.cancel()
+    }
+
+    @Test fun asksAgainForPhotosUntilTheBoatHasSaid() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val asked = AtomicInteger()
+        suspend fun read(body: String, status: Int = 200): Int {
+            boat.instead["/signalk-ui/backgrounds"] = { asked.incrementAndGet(); boat.json(body, status) }
+            session.loadPhotos()
+            return session.photos.value.photos.all.size
+        }
+        // One that is still starting has no such page yet.
+        assertEquals(0, read("{}", 404))
+        assertEquals(0, read("{}", 429))
+        assertEquals(0, read("""{"error":"Busy"}"""))
+        assertEquals(1, read("""{"photos":[{"id":1,"brightness":0.5}]}"""))
+        assertEquals(1, read("""{"photos":[]}"""))
+        assertEquals(4, asked.get())
+        // The list is asked for again once a photo fails, and a busy boat doesn't take it away.
+        boat.instead["/signalk-ui/backgrounds"] = { asked.incrementAndGet(); boat.json("""{"error":"Busy"}""") }
+        session.failed(session.photos.value.photos.all.first(), 503)
+        assertEquals(5, asked.get())
+        assertEquals(1, session.photos.value.photos.all.size)
+    }
+
     /** What it said before can be from long ago by the time someone reads it again. */
     @Test fun dataIsOldOnceTheConnectionIsLost() = runBlocking<Unit> {
         val boat = boat(isLocked = false)

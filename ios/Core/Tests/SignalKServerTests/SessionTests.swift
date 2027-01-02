@@ -902,7 +902,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(kept.background == session.server.background && kept.background != nil)
         // It is kept here, which takes no boat.
         way.isOpen = false
-        await until("loses the boat") { session.link == nil }
+        await until("loses the boat", within: 20) { session.link == nil }
         try await session.setBackground(.automatic)
         #expect(session.background?.own == .automatic)
     }

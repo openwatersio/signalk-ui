@@ -2970,6 +2970,30 @@
       "expected": "Under way · 6.2 kn · 000°"
     },
     {
+      "name": "rounds half a degree down to 000",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 0.008726646259971648,
+          "meta": {
+            "units": "rad",
+            "displayUnits": {
+              "targetUnit": "degree",
+              "formula": "value * 57.29577951308231",
+              "symbol": "°",
+              "displayFormat": "0.0",
+              "override": {}
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 6.2 kn · 000°"
+    },
+    {
       "name": "turns a course below zero around",
       "items": [
         {

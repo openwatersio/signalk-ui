@@ -9,6 +9,7 @@ import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.BoatNotifications
 import io.openwaters.signalk.core.Climbs
 import io.openwaters.signalk.core.Conditions
+import io.openwaters.signalk.core.DOING_PATHS
 import io.openwaters.signalk.core.Delta
 import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Home
@@ -26,7 +27,9 @@ import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
+import io.openwaters.signalk.core.doing
 import io.openwaters.signalk.core.fields
+import io.openwaters.signalk.core.fixed
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.number
 import io.openwaters.signalk.core.string
@@ -51,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -239,8 +243,11 @@ data class PhotosState(val photos: Photos = Photos(), private val scene: Scene? 
     fun shown(background: ChosenBackground?, look: Look, skipped: Int): Shown? {
         if (look == Look.NIGHT || scene == null) return null
         val (photo, isChosen) = photos.shown(background?.current ?: return null, scene, skipped, sceneAt) ?: return null
-        return Shown(photo, isChosen, photo.dim(scene.light, look))
+        return Shown(photo, isChosen, dim(photo, look))
     }
+
+    /** How much black to lay over a photo, from 0 to 1. */
+    fun dim(photo: Photo, look: Look) = photo.dim(scene?.light, look)
 }
 
 /** The apps on the boat's server, and what is on Home. */
@@ -285,6 +292,9 @@ class Session(
     private val _data = MutableStateFlow(DataState())
     /** Follows the boat's data while anyone collects it. */
     val data: StateFlow<DataState> = _data.asStateFlow()
+    private val _doing = MutableStateFlow<String?>(null)
+    /** What the boat is doing, in a few words, kept current while anyone collects it. Nothing when it doesn't say. */
+    val doing: StateFlow<String?> = _doing.asStateFlow()
     private val _unitDefinitions = MutableStateFlow<JsonElement?>(null)
     /** The server's units, with a formula for each. Read along with the data. */
     val unitDefinitions: StateFlow<JsonElement?> = _unitDefinitions.asStateFlow()
@@ -321,8 +331,8 @@ class Session(
         private set
     private var loading: Job? = null
     private var followsConditions = false
-    private var followsData = false
-    private var isDataWanted = false
+    private var following = Following.NOTHING
+    private var wanted = Following.NOTHING
     private var redraw: Job? = null
     /** Those heard on this connection. The server sends every one it has when asked, so any it dropped while away go. */
     private var heard = BoatNotifications()
@@ -450,7 +460,7 @@ class Session(
             feed.forgetMeta()
             asked.clear()
             followsConditions = false
-            followsData = false
+            following = Following.NOTHING
             heard = heard.startOver()
             hasHeardAll = false
             hasRestarted()
@@ -542,7 +552,7 @@ class Session(
             readPartUnits()
             readUnitsSoon()
         }
-        if (!followsData) return
+        if (following == Following.NOTHING) return
         feed.add(delta)
         redrawSoon()
     }
@@ -551,7 +561,9 @@ class Session(
         if (redraw?.isActive != true) redraw = scope.launch(line) {
             delay(DATA_REDRAW_MS.milliseconds)
             feed.apply(System.currentTimeMillis())
-            _data.update { it.copy(data = feed.data) }
+            _doing.value = feed.data.doing
+            // Of what the boat is doing alone there is only part of the boat to show.
+            if (following != Following.DOING) _data.update { it.copy(data = feed.data) }
         }
     }
 
@@ -576,7 +588,7 @@ class Session(
         } while (feed.metaChanges(path) != changes)
         _state.update { it.copy(about = it.about + (path to Meta(fields))) }
         feed.setMeta(path, Meta(fields))
-        if (followsData) redrawSoon()
+        if (following != Following.NOTHING) redrawSoon()
     }
 
     /** Your own unit preferences, or the boat's when you have none. */
@@ -598,7 +610,7 @@ class Session(
             val preset = own ?: read("$UNITS_API/active") ?: return@launch
             val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), definitions, read("$UNITS_API/primary-categories"))
             feed.prefer(units)
-            if (followsData) redrawSoon()
+            if (following != Following.NOTHING) redrawSoon()
         }
     }
 
@@ -963,28 +975,41 @@ class Session(
 
     // Data
 
-    private suspend fun followWhileRead() = _data.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { isRead ->
+    /** How much of the boat's data comes as it changes, from least to most. What it is doing takes three values, where a busy boat has hundreds. */
+    private enum class Following { NOTHING, DOING, EVERYTHING }
+
+    private suspend fun followWhileRead() = combine(_data.subscriptionCount, _doing.subscriptionCount) { data, doing ->
+        if (data > 0) Following.EVERYTHING else if (doing > 0) Following.DOING else Following.NOTHING
+    }.distinctUntilChanged().collectLatest { asked ->
         // Going from one page to the next leaves a moment with no reader.
-        if (!isRead) delay(LINGER_MS.milliseconds)
-        isDataWanted = isRead
+        if (asked < wanted) delay(LINGER_MS.milliseconds)
+        wanted = asked
         follow()
     }
 
     private fun follow() {
         val stream = stream ?: return
-        if (isDataWanted == followsData) return
-        followsData = isDataWanted
-        if (isDataWanted) {
-            // Every update, as it happens. A period would resend old values, which hides a source that has stopped.
-            subscribe(stream, "*")
-            loadData()
-        } else {
+        val before = following
+        if (wanted == before) return
+        following = wanted
+        if (before == Following.EVERYTHING) {
             stopLoading()
             _data.update { it.copy(isOld = true) }
+        }
+        if (wanted < before) {
             // The only unsubscribe the server accepts. It ends every subscription, so the others start again.
             stream.send(request("*", "unsubscribe", JsonObject(mapOf("path" to JsonPrimitive("*")))))
             if (followsConditions) subscribe(stream, *Conditions.PATHS.toTypedArray())
             subscribe(stream, NOTIFICATIONS)
+        }
+        when (wanted) {
+            Following.NOTHING -> Unit
+            Following.DOING -> subscribe(stream, *DOING_PATHS.toTypedArray())
+            // Every update, as it happens. A period would resend old values, which hides a source that has stopped.
+            Following.EVERYTHING -> {
+                subscribe(stream, "*")
+                loadData()
+            }
         }
     }
 
@@ -999,6 +1024,7 @@ class Session(
                 val tree = http(url).ask("$SELF_API?displayUnitsOverride=true")
                 feed.load(tree, System.currentTimeMillis())
                 _data.value = DataState(feed.data, isLoading = false)
+                _doing.value = feed.data.doing
             } catch (error: IOException) {
                 feed.stopLoading()
                 _data.update { it.copy(isLoading = false, error = wordsFor(error)) }
@@ -1149,18 +1175,22 @@ class Session(
         }
     }
 
-    /** The plugin lists the photos. A server without it has none, and answers with a page that isn't found. */
+    /**
+     * The plugin lists the photos. A server without it has none, and answers with a page that isn't found. So does one that is
+     * still starting, and any other answer says nothing of the photos, so both are asked again.
+     */
     suspend fun loadPhotos() = withContext(line) {
         if (arePhotosCurrent) return@withContext
         val before = era
         val http = http(state.value.url ?: return@withContext)
         val list = try { http.ask(Photo.LIST) } catch (error: IOException) {
-            if (error !is ServerError || error.status >= 500) return@withContext
+            if ((error as? ServerError)?.status != 404) return@withContext
             null
         }
-        if (!isStill(before, http)) return@withContext
-        _photos.update { it.copy(photos = it.photos.with(Photos.listed(list))) }
-        arePhotosCurrent = true
+        if (!isStill(before, http) || list != null && list["photos"] !is JsonArray) return@withContext
+        val photos = Photos.listed(list)
+        _photos.update { it.copy(photos = it.photos.with(photos)) }
+        arePhotosCurrent = photos.isNotEmpty()
     }
 
     /** The forecast and the warnings need a weather plugin, and a boat without one answers with an error, read as nothing. */
@@ -1172,7 +1202,8 @@ class Session(
         val environment = ask("$SELF_API/environment")
         val doing = ask("$SELF_API/navigation/state/value")
         val at = ask("$SELF_API/navigation/position/value").await()
-        val here = at["latitude"].number?.let { latitude -> at["longitude"].number?.let { "lat=$latitude&lon=$it" } }
+        // Plain decimals, which a number near zero isn't by itself.
+        val here = at["latitude"].number?.let { latitude -> at["longitude"].number?.let { "lat=${fixed(latitude, 6)}&lon=${fixed(it, 6)}" } }
         val forecast = here?.let { ask("$WEATHER_API/forecasts/point?$it&count=12") }
         val warnings = here?.let { ask("$WEATHER_API/warnings?$it") }
         val now = System.currentTimeMillis()
@@ -1568,6 +1599,7 @@ class Session(
         feed = Feed()
         heard = BoatNotifications()
         _data.value = DataState()
+        _doing.value = null
         _unitDefinitions.value = null
         unitReads++
         sampleReads++

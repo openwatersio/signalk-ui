@@ -1,6 +1,7 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
@@ -93,7 +94,7 @@ data class Scene(val parts: Map<String, String> = emptyMap()) {
             // A warning that doesn't say when it ends counts for the moment it starts. A time that can't be read is never soon.
             if (warnings.any {
                     val from = timeOf(it["startTime"].string)
-                    val to = timeOf((it["endTime"] ?: it["startTime"]).string)
+                    val to = timeOf((it["endTime"].takeUnless { end -> end is JsonNull } ?: it["startTime"]).string)
                     from != null && to != null && isSoon(from, to)
                 }) return "storm"
             val coming = forecast.filter { isSoon(it.at, it.at + HOUR_MS) }.map { it.sky }

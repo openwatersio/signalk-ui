@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +54,15 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 /** The photo behind the dashboards, and the way to the next one. */
-class PhotoBehind(val shown: PhotosState.Shown, val onNext: () -> Unit)
+class PhotoBehind(
+    val shown: PhotosState.Shown,
+    /** The one on the screen, which is the one before while the next is on its way. None until the first has come. */
+    val drawn: Photo? = null,
+    /** How much black is over that, from 0 to 1. */
+    val dim: Double = shown.dim,
+    val onDrawn: (Photo) -> Unit = {},
+    val onNext: () -> Unit = {},
+)
 
 /** None on the plain page. An open page only reads this, since it is made just once. */
 val LocalPhoto = compositionLocalOf<PhotoBehind?> { null }
@@ -66,6 +75,7 @@ fun photoBehind(session: Session, isShown: Boolean): PhotoBehind? {
     val kept = LocalContext.current.getSharedPreferences("device", Context.MODE_PRIVATE)
     // How many photos someone moved on past on this device.
     var skipped by remember { mutableIntStateOf(kept.getInt(SKIPPED, 0)) }
+    var drawn by remember(session) { mutableStateOf<Photo?>(null) }
     val look = MaterialTheme.look
     val home by session.home.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
@@ -76,19 +86,19 @@ fun photoBehind(session: Session, isShown: Boolean): PhotoBehind? {
     }
     if (home.home == null || state.trouble != null || state.connection == Connection.LOCKED) return null
     val shown = remember(photos, home.background, look, skipped) { photos.shown(home.background, look, skipped) } ?: return null
-    return PhotoBehind(shown) {
+    return PhotoBehind(shown, drawn, drawn?.let { photos.dim(it, look) } ?: shown.dim, onDrawn = { drawn = it }) {
         skipped++
         kept.edit { putInt(SKIPPED, skipped) }
     }
 }
 
-/** A dashboard with the photo behind it, or as it is without one. */
+/** A dashboard with the photo behind it, or as it is without one. It is the same page either way, so a switch that waits for the boat still does when a photo comes. */
 @Composable
-fun OverPhoto(session: Session, pictures: ImageLoader, content: @Composable () -> Unit) {
-    val photo = LocalPhoto.current ?: return content()
+fun OverPhoto(backdrop: @Composable (PhotoBehind) -> Unit, content: @Composable () -> Unit) {
+    val photo = LocalPhoto.current
     Box(Modifier.fillMaxSize()) {
-        Backdrop(session, photo.shown.photo, photo.shown.dim, pictures)
-        OnPhotoTheme(content)
+        if (photo != null) backdrop(photo)
+        PhotoTheme(isOn = photo != null, content)
     }
 }
 
@@ -96,32 +106,34 @@ private val SHADE = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f
 
 /** The photo, as large as the screen, over its average color until it has come. The last one stays until then. */
 @Composable
-private fun Backdrop(session: Session, photo: Photo, dim: Double, pictures: ImageLoader) {
+fun Backdrop(session: Session, behind: PhotoBehind, pictures: ImageLoader) {
+    val photo = behind.shown.photo
     val saved by session.saved.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isStill = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-    var last by remember { mutableStateOf<String?>(null) }
-    val key = "${session.id} ${photo.id}"
+    fun keyOf(photo: Photo) = "${session.id} ${photo.id}"
+    val key = keyOf(photo)
+    val address = state.url ?: saved.addresses.first()
     // One that couldn't load while the boat was away is asked for again once it is back.
-    val isConnected = state.url != null
-    val request = remember(key, isConnected) {
-        ImageRequest.Builder(context).data(saved.addresses.first() + photo.path).memoryCacheKey(key).placeholderMemoryCacheKey(last)
+    var isWaiting by remember(key) { mutableStateOf(false) }
+    val request = remember(key, address) {
+        ImageRequest.Builder(context).data(address + photo.path).memoryCacheKey(key).placeholderMemoryCacheKey(behind.drawn?.let(::keyOf))
             .crossfade(if (isStill) 0 else 1000).build()
     }
     Box(Modifier.fillMaxSize().background(remember(photo) { colorOf(photo.color) })) {
-        AsyncImage(
+        key(isWaiting && state.url != null) { AsyncImage(
             request, contentDescription = null, pictures, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onSuccess = { last = key },
+            onSuccess = { behind.onDrawn(photo) },
             onError = { failure ->
                 val why = failure.result.throwable
                 val status = if (why is HttpException) why.response.code else if (why is IOException) null else 200
                 // Without the boat nothing is known of the photo.
-                if (state.url != null) scope.launch { session.failed(photo, status) }
+                if (state.url == null) isWaiting = true else scope.launch { session.failed(photo, status) }
             },
-        )
-        Box(Modifier.fillMaxSize().background(SHADE).background(Color.Black.copy(alpha = dim.toFloat())))
+        ) }
+        Box(Modifier.fillMaxSize().background(SHADE).background(Color.Black.copy(alpha = behind.dim.toFloat())))
     }
 }
 
@@ -131,18 +143,20 @@ private fun colorOf(text: String) = text.removePrefix("#").toIntOrNull(16)?.let 
 /** Words that sit straight on the photo, if there is one. */
 @Composable
 fun OnPhoto(content: @Composable () -> Unit) =
-    if (LocalPhoto.current == null) content() else ProvideTextStyle(LocalTextStyle.current.copy(shadow = onPhoto), content)
+    ProvideTextStyle(if (LocalPhoto.current == null) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = onPhoto), content)
 
 /** Who took the photo, which Pexels asks to be shown with it, and a way to the next one. */
 @Composable
 fun PhotoCredit(modifier: Modifier = Modifier) {
     val photo = LocalPhoto.current ?: return
-    val page = photo.shown.photo.page
     val browser = LocalUriHandler.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    // As tall before there is one, so nothing moves when it comes.
+    Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        val drawn = photo.drawn ?: return@Row
+        val page = drawn.page
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         Text(
-            "Photo by ${photo.shown.photo.by}",
+            "Photo by ${drawn.by}",
             (if (page == null) Modifier else Modifier.clickable(role = Role.Button) { runCatching { browser.openUri(page) } }).heightIn(min = 48.dp).wrapContentHeight(),
             color = quiet, style = MaterialTheme.typography.labelMedium.copy(shadow = onPhoto),
         )

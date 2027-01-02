@@ -121,18 +121,20 @@ private val typography = Typography().run {
 }
 
 /**
- * The colors of a page with a photo behind it, in the light ones as well: white on dark. The page itself and its title bar are
+ * The colors of a page with a photo behind it, if there is one, in the light ones as well: white on dark. The page itself and its title bar are
  * clear, and what sits on the photo lets a little of it through.
  */
 @Composable
-fun OnPhotoTheme(content: @Composable () -> Unit) {
+fun PhotoTheme(isOn: Boolean, content: @Composable () -> Unit) {
     val dark = colorScheme(Look.DARK)
     val quiet = Color.White.copy(alpha = 0.8f)
     val colors = dark.copy(
         background = Color.Transparent, surface = Color.Transparent, onBackground = Color.White, onSurface = Color.White, onSurfaceVariant = quiet,
         surfaceContainer = Color(0xCC101822),
     )
-    CompositionLocalProvider(LocalLook provides Look.DARK, LocalContentColor provides Color.White) { MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography, content = content) }
+    CompositionLocalProvider(
+        LocalLook provides if (isOn) Look.DARK else MaterialTheme.look, LocalContentColor provides if (isOn) Color.White else LocalContentColor.current,
+    ) { MaterialTheme(colorScheme = if (isOn) colors else MaterialTheme.colorScheme, typography = MaterialTheme.typography, content = content) }
 }
 
 /** The edge words need that sit straight on a photo. */

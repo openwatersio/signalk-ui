@@ -20,7 +20,7 @@ class PhotosTest {
         assertEquals(emptyList<Photo>(), Photos.listed(Json.parseToJsonElement("\"<html>\"")))
     }
 
-    @Test fun onlyABrowserIsSentToAPhotosPage() {
+    @Test fun aPhotosPageIsOnTheWeb() {
         fun page(url: String) = Photo.from(Json.parseToJsonElement("""{"id":1,"brightness":0.5,"url":"$url"}"""))!!.page
         assertEquals("https://www.pexels.com/photo/1/", page("https://www.pexels.com/photo/1/"))
         assertNull(page("tel:112"))
