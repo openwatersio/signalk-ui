@@ -19,6 +19,12 @@ public struct HistoryProviders: Sendable, Equatable {
     public let inUse: Provider?
     /// The one chosen, when it isn't running. It may not be installed any more.
     let missing: Provider?
+
+    /// The one to mark as chosen. One that only stands in for another isn't, so that choosing it is a change too.
+    public var chosen: String? { missing == nil ? inUse?.id : nil }
+    /// Whether choosing it changes anything, and the server would take it.
+    public func canChoose(_ id: String) -> Bool { id != chosen && all.contains { $0.id == id } }
+    public var canChange: Bool { all.contains { canChoose($0.id) } }
 }
 
 /// What the page for choosing who keeps history shows.
@@ -27,10 +33,8 @@ public enum HistoryPage: Sendable, Equatable {
     case tooOld
     case waiting
     case nothing(Nothing)
-    /// - Parameters:
-    ///   - notice: Why the one in use isn't the one chosen.
-    ///   - canChange: With one to choose from there is nothing to change, unless it is standing in for another.
-    case choice(HistoryProviders, notice: Notice?, canChange: Bool)
+    /// - Parameter notice: Why the one in use isn't the one chosen.
+    case choice(HistoryProviders, notice: Notice?)
 
     /// No plugin keeps any, and where that can be changed.
     public struct Nothing: Sendable, Equatable {
@@ -64,14 +68,14 @@ public enum HistoryPage: Sendable, Equatable {
                     action: missing?.page == nil ? "Find a plugin" : missing!.name, page: missing?.page ?? "/plugins/add?q=history"))
             return
         }
-        let notice = missing.map { missing in
-            let standIn = "so \(providers.inUse?.name ?? "") is in use for now."
-            return missing.isInstalled
+        guard let missing, let inUse = providers.inUse else { self = .choice(providers, notice: nil); return }
+        let standIn = "so \(inUse.name) is in use for now."
+        let notice =
+            missing.isInstalled
                 ? Notice(
                     text: "\(missing.name) \(missing.away), \(standIn)" + (missing.isDisabled ? " \(missing.name) takes over when it’s enabled." : ""),
                     page: missing.page)
                 : Notice(text: "The chosen plugin isn’t installed, \(standIn) Choose one to keep.", page: nil)
-        }
-        self = .choice(providers, notice: notice, canChange: providers.all.count > 1 || missing != nil)
+        self = .choice(providers, notice: notice)
     }
 }

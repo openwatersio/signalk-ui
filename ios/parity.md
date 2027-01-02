@@ -44,7 +44,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/connections/new` | A new connection | Behind. Opens in the web UI, already signed in |
 | `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings open in the web UI |
 | `settings/connections/:id/devices/:device` | A device on a connection | Done. What it sends is on a page of its own. A name given here doesn't show in Data yet |
-| `settings/history` | History | Done. What the choice is for is under it, and isn’t shown when there is nothing to choose. While another plugin stands in for the chosen one, the whole line that says so opens the chosen one’s page, where the web has a link on its name. A plugin’s page and Find a plugin open in the web UI, already signed in. A choice that isn’t saved says why under it. |
+| `settings/history` | History | Done. The plugins are a list to choose from in place of a menu, with none marked while another stands in for the chosen one. The line that says what the choice is for shows only with the choice. Touching anywhere on the notice about a stand-in opens the chosen plugin's page, and not only its name. A plugin's page and Find a plugin open in the web UI, already signed in. A choice that isn't saved says why under the list |
 | `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. A preset is imported from a file through the system's own screen |
 | `settings/units/:id` | One set of units | Behind. An admin changes or deletes a preset in a sheet, and one of the server's own is saved as a new preset. Any preset is exported to a file |
 

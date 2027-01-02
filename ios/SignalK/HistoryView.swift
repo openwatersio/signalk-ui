@@ -24,7 +24,7 @@ struct HistoryView<Step: Hashable>: View {
                 ContentUnavailableView {
                     MessageLabel(nothing.title, systemImage: "clock.arrow.circlepath")
                 } description: { Text(nothing.text) } actions: { NavigationLink(nothing.action, value: plugins(nothing.page)) }
-            case .choice(let providers, let notice, let canChange):
+            case .choice(let providers, let notice):
                 List {
                     if let notice {
                         Section {
@@ -32,12 +32,15 @@ struct HistoryView<Step: Hashable>: View {
                         }
                     }
                     Section {
-                        Picker("History provider", selection: Binding { saving ?? providers.inUse?.id } set: { choose($0, now: providers.inUse?.id) }) {
+                        Picker("History provider", selection: Binding { saving ?? providers.chosen } set: { choose($0, from: providers) }) {
                             ForEach(providers.all) { Text($0.name).tag(Optional($0.id)) }
                         }
-                        .disabled(saving != nil || !canChange)
+                        // Rows, since a menu can't show that none is chosen while one stands in.
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(saving != nil || !providers.canChange)
                         if let problem { Problem(problem) }
-                    } footer: { Text("Which plugin to use for trends and past trips.") }
+                    } header: { Text("History provider") } footer: { Text("Which plugin to use for trends and past trips.") }
                 }
             }
         }
@@ -52,8 +55,8 @@ struct HistoryView<Step: Hashable>: View {
     /// Plugins are pages of the web UI.
     private func plugins(_ page: String) -> Step { step(.page(page, named: "Plugins", hasWebUI: session.hasWebUI != false)) }
 
-    private func choose(_ id: String?, now: String?) {
-        guard let id, saving == nil, id != now else { return }
+    private func choose(_ id: String?, from providers: HistoryProviders) {
+        guard let id, saving == nil, providers.canChoose(id) else { return }
         (saving, problem) = (id, nil)
         Task { [session] in
             do { try await session.choose(historyProvider: id) } catch {

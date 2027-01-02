@@ -669,9 +669,9 @@ final class AppTests: XCTestCase {
         app.swipeUp()
         see(app.buttons["History"]).tap()
         see(app.navigationBars["History"])
-        let provider = see(labeled("History provider"))
-        XCTAssertTrue(provider.label.contains("KIP") || (provider.value as? String)?.contains("KIP") == true || app.staticTexts["KIP"].exists)
-        XCTAssertFalse(provider.isEnabled, "There is only one")
+        see(app.staticTexts["History provider"])
+        // The row that is marked, which can't be touched since there is only one.
+        see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'KIP' AND selected == YES AND enabled == NO")).firstMatch)
         see(app.staticTexts["Which plugin to use for trends and past trips."])
         picture("1 History", after: 1)
     }

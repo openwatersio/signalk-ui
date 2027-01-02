@@ -11,6 +11,9 @@ object BoatSettings {
     /** Where the web UI has Signal K's version and its update. */
     const val VERSION_PAGE = "/settings/server?setting=version"
 
+    /** Where an admin chooses which plugin keeps history. */
+    const val HISTORY_PAGE = "/settings/history"
+
     /** @param version Signal K's, once it is known. */
     fun groups(isSecure: Boolean, version: String?): List<Group> {
         fun page(title: String, name: String) = Page(title, "/settings/$name")

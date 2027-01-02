@@ -24,7 +24,7 @@ data class HistoryProviders(
  *
  * @param isListKnown whether [installed] is what the server has. Without it, a warning about a plugin that is installed beats silence about it.
  */
-class HistoryChoice(private val said: HistoryProviders, installed: List<Plugin>, isListKnown: Boolean) {
+class HistoryChoice(val said: HistoryProviders, installed: List<Plugin>, isListKnown: Boolean) {
     /** @param plugin what is known of it, for the way to its page. */
     data class Provider(val id: String, val name: String, val isInstalled: Boolean, val plugin: Plugin?) {
         val isDisabled get() = plugin?.installed?.state == Plugin.State.OFF

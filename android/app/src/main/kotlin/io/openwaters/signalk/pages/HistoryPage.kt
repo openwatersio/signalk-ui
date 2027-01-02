@@ -10,6 +10,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,17 +57,22 @@ internal fun HistoryList(choice: HistoryChoice?, canChoose: Boolean, onBack: () 
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
     var isSaving by remember { mutableStateOf(false) }
-    // What someone picked shows until the server says what is in use.
-    var picked by remember(choice?.inUse?.id) { mutableStateOf<String?>(null) }
-    val current = picked ?: choice?.inUse?.id
+    // What someone picked shows until the server has answered and said what is in use, which can be another one.
+    var picked by remember { mutableStateOf<String?>(null) }
+    // The server can say so before it answers.
+    var isHeard by remember { mutableStateOf(false) }
+    val said = choice?.said
+    LaunchedEffect(said) { if (!isSaving) picked = null else if (said?.chosen == picked) isHeard = true }
+    val current = picked?.takeIf { said != null && it in said.ids } ?: said?.inUse
 
     fun choose(id: String) {
         // Choosing the one that stands in for another keeps it.
         if (isSaving || id == current && choice?.missing == null) return
         picked = id
         isSaving = true
+        isHeard = false
         scope.launch {
-            if (!failure.whenFailing("Couldn’t save") { onChoose(id) }) picked = null
+            if (!failure.whenFailing("Couldn’t save") { onChoose(id) } || isHeard) picked = null
             isSaving = false
         }
     }

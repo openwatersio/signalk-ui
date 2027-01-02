@@ -62,4 +62,13 @@ class HistoryTest {
         assertEquals("influx", session.housekeeping.value.housekeeping.history?.inUse)
         coroutineContext.cancelChildren()
     }
+
+    @Test fun onlyTheServersYesCountsAsSaved() = runBlocking<Unit> {
+        val session = looking()
+        for (answer in listOf("<!doctype html><title>Sign in</title>", """{"state":"FAILED"}""", "\"COMPLETED\"")) {
+            boat.instead["/signalk/v2/api/history/_providers/_default/influx"] = { boat.json(answer) }
+            assertEquals(answer, "Signal K answered with something else.", runCatching { session.chooseHistoryProvider("influx") }.exceptionOrNull()?.message)
+        }
+        coroutineContext.cancelChildren()
+    }
 }

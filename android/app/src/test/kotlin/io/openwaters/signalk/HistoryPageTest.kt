@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.openwaters.signalk.core.BoatSettings
 import io.openwaters.signalk.core.HistoryChoice
 import io.openwaters.signalk.core.HistoryProviders
 import io.openwaters.signalk.core.Look
@@ -99,6 +100,43 @@ class HistoryPageTest {
         assertEquals(listOf("parquet"), sent)
     }
 
+    @Test fun oneThatStopsAfterTheAnswerLeavesTheOneInUse() {
+        say(listOf("influx", "parquet"))
+        show()
+        row("Parquet").performClick()
+        answer.complete(Unit)
+        row("Parquet").assertIsSelected()
+        say(listOf("influx"), chosen = "parquet")
+        row("Parquet").assertDoesNotExist()
+        row("InfluxDB").assertIsSelected()
+        // It is back, and the server uses it again only once it says so.
+        say(listOf("influx", "parquet"), chosen = "parquet")
+        row("InfluxDB").assertIsSelected()
+    }
+
+    @Test fun oneThatStopsBeforeTheAnswerLeavesTheOneInUse() {
+        say(listOf("influx", "parquet"))
+        show()
+        row("Parquet").performClick()
+        say(listOf("influx"), chosen = "parquet")
+        row("InfluxDB").assertIsSelected()
+        answer.complete(Unit)
+        say(listOf("influx", "parquet"), chosen = "parquet")
+        row("InfluxDB").assertIsSelected()
+    }
+
+    @Test fun anEventAboutSomethingElseLeavesTheChoiceUntilTheAnswer() {
+        say(listOf("influx", "parquet"))
+        show()
+        row("Parquet").performClick()
+        say(listOf("influx", "parquet", "kip"))
+        row("Parquet").assertIsSelected()
+        answer.complete(Unit)
+        row("Parquet").assertIsSelected()
+        say(listOf("influx", "parquet", "kip"), inUse = "parquet")
+        row("Parquet").assertIsSelected()
+    }
+
     @Test fun aChoiceGoesBackWhenItIsNotSaved() {
         say(listOf("influx", "parquet"))
         show()
@@ -122,7 +160,8 @@ class HistoryPageTest {
     }
 
     @Test fun itsAddressOpensIt() {
-        assertEquals(Screen.History, settingsScreen("/settings/history"))
+        assertEquals(Screen.History, settingsScreen(BoatSettings.HISTORY_PAGE))
+        assertEquals("/settings/history", BoatSettings.HISTORY_PAGE)
         assertEquals(Screen.History, Screen.at(Screen.History.address))
     }
 }

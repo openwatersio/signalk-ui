@@ -23,6 +23,8 @@ public struct Housekeeping: Sendable, Equatable {
     private var store: Store?
     private(set) var statuses: [Status]?
     private var history: History?
+    /// How many times the server has said who keeps history, so that an answer can tell whether it was overtaken.
+    public private(set) var historyEvents = 0
     /// What admins have dismissed, by the names their notices go by.
     public private(set) var dismissed: Set<String>?
     /// The store was asked and couldn't say, so nothing waits for its answer.
@@ -58,7 +60,9 @@ public struct Housekeeping: Sendable, Equatable {
             let heard = (data.array ?? []).compactMap(Status.init)
             if heard == statuses { return }
             statuses = heard
-        case "HISTORYPROVIDERS": history = History(data)
+        case "HISTORYPROVIDERS":
+            history = History(data)
+            historyEvents += 1
         // It leaves out what can be installed. Before that is known, the answer on its way says all of this too.
         case "APP_STORE_CHANGED": if let before = store { store = Store(data, names: before.names, isOffline: before.isOffline) }
         default: return
@@ -244,9 +248,11 @@ public struct Housekeeping: Sendable, Equatable {
             inUse: history.inUse.map(provider), missing: history.isChosenAvailable ? nil : history.chosen.map(provider))
     }
 
-    /// The server took someone's choice, and its event that says so is still on its way.
-    public mutating func chose(historyProvider id: String) {
-        guard let history, history.ids.contains(id) else { return }
+    /// The server took someone's choice, and its event that says so can still be on its way. One that came since the choice was
+    /// sent says what is true by now, which can be another admin's choice.
+    /// - Parameter events: What `historyEvents` was when the choice was sent.
+    public mutating func chose(historyProvider id: String, after events: Int) {
+        guard events == historyEvents, let history, history.ids.contains(id) else { return }
         self.history = History(ids: history.ids, inUse: id, chosen: id, isChosenAvailable: true)
     }
 

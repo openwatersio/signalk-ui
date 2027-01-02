@@ -27,7 +27,7 @@ import Testing
         return HistoryPage(version: "2.38.2", providers: try housekeeping(history, plugins: plugins).historyProviders)
     }
 
-    private func notice(_ page: HistoryPage) -> HistoryPage.Notice? { if case .choice(_, let notice, _) = page { notice } else { nil } }
+    private func notice(_ page: HistoryPage) -> HistoryPage.Notice? { if case .choice(_, let notice) = page { notice } else { nil } }
 
     @Test func saysToEnableTheChosenPluginOnlyWhenItIsDisabled() throws {
         #expect(
@@ -95,7 +95,7 @@ import Testing
     }
 
     @Test func offersAChoiceWhenThereIsOne() throws {
-        func canChange(_ page: HistoryPage) -> Bool? { if case .choice(_, _, let canChange) = page { canChange } else { nil } }
+        func canChange(_ page: HistoryPage) -> Bool? { if case .choice(let providers, _) = page { providers.canChange } else { nil } }
         #expect(canChange(try open(["influx"], influx(enabled: true), isAvailable: true)) == false)
         #expect(canChange(try open(["influx", "parquet"], influx(enabled: true), isAvailable: true)) == true)
         let replaced = try open(["parquet"], "[]")
@@ -103,13 +103,53 @@ import Testing
         #expect(notice(replaced) == .init(text: "The chosen plugin isn’t installed, so parquet is in use for now. Choose one to keep.", page: nil))
     }
 
+    /// Keeping the one in use is a choice while it only stands in for another.
+    @Test func letsSomeoneKeepTheStandIn() throws {
+        func providers(_ page: HistoryPage) throws -> HistoryProviders {
+            guard case .choice(let providers, _) = page else { throw CancellationError() }
+            return providers
+        }
+        let standing = try providers(open(["parquet"], influx(enabled: true)))
+        #expect(standing.chosen == nil)
+        #expect(standing.canChoose("parquet"))
+        #expect(!standing.canChoose("influx"), "It isn't running")
+        let chosen = try providers(open(["influx", "parquet"], influx(enabled: true), isAvailable: true))
+        #expect(chosen.chosen == "influx")
+        #expect(!chosen.canChoose("influx"))
+        #expect(chosen.canChoose("parquet"))
+    }
+
+    @Test func namesNoStandInWhenNoneAnswers() throws {
+        for id in [#""defaultId":"","#, ""] {
+            let history = try housekeeping(#"{"ids":["parquet"],\#(id)"configuredId":"gone","configuredAvailable":false}"#, plugins: "[]")
+            let providers = try #require(history.historyProviders)
+            #expect(HistoryPage(version: "2.38.2", providers: providers) == .choice(providers, notice: nil))
+        }
+    }
+
+    /// Another admin chose again before the answer to this one's choice came.
+    @Test func aLateAnswerLeavesWhatTheServerSaidSince() throws {
+        func says(_ id: String) throws -> JSON {
+            try JSON.parse(#"{"type":"HISTORYPROVIDERS","data":{"ids":["a","b"],"defaultId":"\#(id)","configuredId":"\#(id)","configuredAvailable":true}}"#)
+        }
+        var housekeeping = Housekeeping()
+        housekeeping.hear(event: try says("a"))
+        let sent = housekeeping.historyEvents
+        housekeeping.hear(event: try says("b"))
+        housekeeping.hear(event: try says("a"))
+        housekeeping.chose(historyProvider: "b", after: sent)
+        #expect(housekeeping.historyProviders?.chosen == "a")
+        housekeeping.chose(historyProvider: "b", after: housekeeping.historyEvents)
+        #expect(housekeeping.historyProviders?.chosen == "b")
+    }
+
     @Test func listsThemByNameAndTakesAChoice() throws {
         var housekeeping = try housekeeping(
             #"{"ids":["parquet","influx"],"defaultId":"parquet","configuredId":"gone","configuredAvailable":false}"#, plugins: influx(enabled: true))
         #expect(housekeeping.historyProviders?.all.map(\.name) == ["parquet", "InfluxDB"])
-        housekeeping.chose(historyProvider: "gone")
+        housekeeping.chose(historyProvider: "gone", after: housekeeping.historyEvents)
         #expect(housekeeping.historyProviders?.inUse?.id == "parquet")
-        housekeeping.chose(historyProvider: "influx")
+        housekeeping.chose(historyProvider: "influx", after: housekeeping.historyEvents)
         #expect(housekeeping.historyProviders?.inUse?.name == "InfluxDB")
         #expect(housekeeping.historyProviders?.missing == nil)
     }

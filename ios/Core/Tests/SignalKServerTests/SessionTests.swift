@@ -889,8 +889,12 @@ private func admin(_ index: Int = 0) async throws -> Connection {
 
         way.answer(path, with: #"{"statusCode":500,"state":"FAILED","message":"Failed to save settings: disk full"}"#, status: 500)
         await #expect(throws: ServerError(status: 500, message: "Failed to save settings: disk full")) { try await session.choose(historyProvider: "kip") }
-        way.answer(path, with: "<html>")
-        await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) { try await session.choose(historyProvider: "kip") }
+        for answer in ["<html>", #"{"state":"FAILED","message":"No"}"#, #"{"error":"No"}"#] {
+            way.answer(path, with: answer)
+            await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) {
+                try await session.choose(historyProvider: "kip")
+            }
+        }
         await #expect(throws: ServerError(status: 400, message: "Provider a/b not found!")) { try await session.choose(historyProvider: "a/b") }
         #expect(session.housekeeping.historyProviders?.inUse?.id == "kip")
         keeping.cancel()

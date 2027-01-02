@@ -155,7 +155,7 @@ data class Housekeeping private constructor(
         // One that was uninstalled isn't coming back. Without the list, a warning about one that is beats silence about it.
         val lost = nameOf(chosen) ?: chosen.takeIf { !hasPlugins } ?: return null
         val line = history.inUse?.let { "${nameOf(it) ?: it} is answering for now" } ?: "Nothing else can answer"
-        return Notice("history", Notice.Kind.HISTORY, "$lost isn’t keeping history", line, "/settings/history")
+        return Notice("history", Notice.Kind.HISTORY, "$lost isn’t keeping history", line, BoatSettings.HISTORY_PAGE)
     }
 
     /** What a restart would finish. One would cut off a change on its way, so there is nothing until all of them are over. */

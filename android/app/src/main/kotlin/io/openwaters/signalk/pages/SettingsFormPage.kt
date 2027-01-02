@@ -36,6 +36,7 @@ import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
+import io.openwaters.signalk.core.BoatSettings
 import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.holdsSameAs
@@ -54,7 +55,7 @@ private val FORMS = listOf("boat", "timeouts")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
-    if (address == "/settings/history") Screen.History else FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
+    if (address == BoatSettings.HISTORY_PAGE) Screen.History else FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
 
 /** What the server answered, with the form and the values it gives. */
 private class Loaded(file: SettingsFile, val answer: JsonObject) {
