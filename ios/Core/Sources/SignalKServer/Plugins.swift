@@ -75,17 +75,24 @@ extension Session {
     /// How many of the log's lines are kept, as the web keeps.
     private static let logLines = 1000
 
-    /// Keeps the server's recent log in ``log`` until the task is cancelled or the connection is another. The server
-    /// sends it, then each new line, only to a connection that asks, so it is asked for only while someone looks at it.
+    /// Keeps the server's recent log in ``log`` until the task is cancelled, the connection is another, or the server
+    /// refuses. The server sends it, then each new line, only to a connection that asks, so it is asked for only while
+    /// someone looks at it. What was read stays, through a lost connection too, until ``forgetLog()``.
     public func keepLog() async {
         guard let link, access?.isAdmin == true else { return }
         logReader += 1
         let reader = logReader
-        defer { if logReader == reader { (log, logRefusal) = ([], nil) } }
-        while !Task.isCancelled, self.link === link, logRefusal == nil {
+        logRefusal = nil
+        while !Task.isCancelled, self.link === link, logReader == reader, logRefusal == nil {
             try? await hearLog(link, reader)
             try? await Task.sleep(for: Self.retry)
         }
+    }
+
+    /// Forgets the log, once nobody looks at it.
+    public func forgetLog() {
+        logReader += 1
+        (log, logRefusal) = ([], nil)
     }
 
     private func hearLog(_ link: Connection, _ reader: Int) async throws {
@@ -136,7 +143,8 @@ extension Session {
         let earlier = pluginChange
         pluginChange = gate
         defer { open.finish() }
-        if let earlier { for await _ in earlier {} }
+        // In a task of its own, so that a caller that is cancelled still waits its turn.
+        if let earlier { await Task { for await _ in earlier {} }.value }
         let link = try reachable()
         // A save replaces everything saved for the plugin, and someone else can have changed it since the list was read.
         // Something else can answer in the server's place, and a save made from that would leave the plugin without its settings.

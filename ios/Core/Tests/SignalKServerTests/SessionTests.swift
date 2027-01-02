@@ -714,6 +714,9 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.log.allSatisfy { !$0.text.contains("\u{1b}") })
         reading.cancel()
         await reading.value
+        // What was read stays for a page that is still open, and goes when the page does.
+        #expect(!session.log.isEmpty)
+        session.forgetLog()
         #expect(session.log.isEmpty)
 
         // The store has nothing about a plugin nobody published, whether or not the server can reach it.

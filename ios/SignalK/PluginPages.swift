@@ -127,13 +127,13 @@ struct PluginAboutPage: View {
         }
         if !plugin.categories.isEmpty { Fact("Categories", plugin.categories.joined(separator: ", ")) }
         if let npm = plugin.npm.flatMap(URL.init) {
-            Link(destination: npm) { LabeledContent { Text(plugin.id).multilineTextAlignment(.trailing) } label: { Text("Package").foregroundStyle(Color.primary) } }
+            Link(destination: npm) { LabeledContent { Text(plugin.id).multilineTextAlignment(.trailing).foregroundStyle(.tint) } label: { Text("Package").foregroundStyle(Color.primary) } }
         } else {
             Fact("Package", plugin.id)
         }
         if let website = (detail?.website ?? plugin.website).flatMap(URL.init), let host = website.host() {
             Link(destination: website) {
-                LabeledContent { Text(host.replacingOccurrences(of: "www.", with: "")) } label: { Text("Website").foregroundStyle(Color.primary) }
+                LabeledContent { Text(host.replacingOccurrences(of: "www.", with: "")).foregroundStyle(.tint) } label: { Text("Website").foregroundStyle(Color.primary) }
             }
         }
     }
@@ -366,6 +366,7 @@ struct PluginLogPage: View {
             allowsDataLogs = await allowed
             await reading
         }
+        .onDisappear { session.forgetLog() }
     }
 
     private func record(_ recording: Session.Recording, _ running: Plugin.Running) {
