@@ -24,6 +24,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -111,8 +112,8 @@ class DashboardEditing private constructor(private val from: SavedDashboards, pr
 }
 
 /** What is being changed on one boat, and what comes of it. */
-class Editor(private val session: Session, private val navigator: Navigator, private val scope: CoroutineScope) {
-    var now by mutableStateOf<DashboardEditing?>(null)
+class Editor(private val session: Session, edited: MutableState<DashboardEditing?>, private val navigator: Navigator, private val scope: CoroutineScope) {
+    var now by edited
         private set
     var isSaving by mutableStateOf(false)
         private set
@@ -132,8 +133,6 @@ class Editor(private val session: Session, private val navigator: Navigator, pri
         val end = { finish(editing, isSaved = false); go() }
         if (editing.isChanged) asked = end else end()
     }
-
-    fun forget() { now = null; asked = null }
 
     fun cancel() { now?.let { finish(it, isSaved = false) } }
 

@@ -37,7 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -160,15 +162,17 @@ private fun DashboardList(dashboards: List<MenuPlace>, shown: Int, onClose: () -
     }
 }
 
-/** Every dashboard while they are changed, each with a handle, and a row to add another. */
+/** Every dashboard while they are changed, each with a handle, and a row to add another. It opens in full, or that row could be out of sight. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditedList(dashboards: List<MenuPlace>, editing: DashboardEditing, onClose: () -> Unit) = ModalBottomSheet(onClose) {
+private fun EditedList(dashboards: List<MenuPlace>, editing: DashboardEditing, onClose: () -> Unit) = ModalBottomSheet(
+    onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+) {
     val order = rememberReordering(gap = 0f, { editing.dashboards.ids }, editing::move)
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Column(Modifier.selectableGroup()) {
             dashboards.zip(editing.dashboards.ids) { each, id ->
-                key(id) { Listed(each, id == editing.shown, order.row(id), isLifted = order.isDragged(id), onClose) { order.Handle(id) } }
+                key(id) { Listed(each, id == editing.shown, with(order) { Modifier.row(id) }, isLifted = order.isDragged(id), onClose) { order.Handle(id) } }
             }
         }
         ListItem(

@@ -232,7 +232,7 @@ private fun Group(names: Map<String, String>, now: () -> SourceGroup, onChange: 
             key(source) {
                 Item(
                     names[source] ?: source, index + 1, count,
-                    order.row(source).alpha(if (group.isInactive) 0.6f else 1f),
+                    with(order) { Modifier.row(source) }.alpha(if (group.isInactive) 0.6f else 1f),
                     line = source.takeIf { it in names }, isLifted = order.isDragged(source),
                     leading = { Text("${index + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium.steady) },
                 ) { order.Handle(source) }

@@ -42,7 +42,7 @@ class Reordering internal constructor(private val gap: Float, private val keys: 
     }
 
     /** Goes on the row itself, which a screen reader reads as one. */
-    fun row(key: String): Modifier = Modifier.zIndex(if (isDragged(key)) 1f else 0f).onSizeChanged { heights[key] = it.height }
+    fun Modifier.row(key: String): Modifier = zIndex(if (isDragged(key)) 1f else 0f).onSizeChanged { heights[key] = it.height }
         .graphicsLayer { translationY = if (isDragged(key)) offset else 0f }
         .semantics { customActions = moves(key).map { (label, move) -> CustomAccessibilityAction(label) { move(); true } } }
 

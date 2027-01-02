@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web, except for [the layout on a phone](#on-a-phone). The apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Both have the layout on a phone. Until it is built on the web, a phone's browser has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web, except for [the layout on a phone](#on-a-phone). The apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** Both edit the dashboards where someone has arranged them, except for what is on one, and have the layout on a phone. Until it is built on the web, a phone's browser has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. Where there is room for it at the side or along the top, it is the same on the web, iPad and Android, and it stays in sight. [A phone](#on-a-phone) has the dashboards under their name in the bottom row, Notifications as a bell, and the rest behind a button. The phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -71,6 +71,7 @@ There is no separate screen for arranging them. That would change them away from
 | **Change another one** | Touch it in the menu. It opens, still being edited, and takes the changes along |
 
 - **On a phone the list of dashboards also has "Add a dashboard",** at its end, while editing. The menu and search can't be opened then.
+- **The apps don't drag in a menu at the side or along the top,** which is the system's own there. "Move earlier" and "Move later" order them. "Add a dashboard" is in the "…" menu there, since nothing else can be added yet.
 - **On a phone the bell makes room for the name while editing.** A notification still pops up when it arrives, below the top row, so it never covers Done. An alarm keeps its line.
 - **The others make way** for a dashboard that is being dragged.
 - **Outside editing nothing in the menu can be dragged,** so a touch that slips still opens the place it was on.

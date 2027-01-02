@@ -43,9 +43,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -144,9 +146,9 @@ fun MainScreen(
     navigator.opensOver = !window.isShort && NavigationSuiteScaffoldDefaults.navigationSuiteType(window) !in RAILS
     val home by open.home.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val editor = remember(open) { Editor(open, navigator, scope) }
-    // What one person was changing isn't the next one's.
-    LaunchedEffect(editor, state.access?.name) { editor.forget() }
+    // Android makes the screen again when it turns dark, which mustn't lose what someone is changing. It isn't the next person's, though.
+    val edited = retain(open, state.access?.name) { mutableStateOf<DashboardEditing?>(null) }
+    val editor = remember(edited) { Editor(open, edited, navigator, scope) }
     val places = placesOf(editor.shown(home.home), isWhole = !home.isPartial && editor.now == null, navigator, editor.now) { go -> leaving.leave { editor.leave(go) } }
     val inAppsMenu by rememberUpdatedState((if (navigator.opensOver) listOf(places.data, places.settings) else places.all).filterNot { it.isOpen })
     // Counted here, so a page that opens meanwhile says so at once.
