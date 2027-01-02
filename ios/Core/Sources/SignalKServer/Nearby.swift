@@ -2,6 +2,7 @@
 import Foundation
 import Network
 import Observation
+import SignalKCore
 import dnssd
 
 /// Boats that announce themselves on this network.
@@ -102,26 +103,66 @@ public final class Nearby {
             service: Service(name: name, type: type, domain: domain))
     }
 
-    /// Where a boat is, by name, since its number can change every time the network starts.
+    /// Where a boat is, by name, since its number can change every time the network starts. A name that can't be written in
+    /// an address, such as one with a space in it, gives way to the number.
     public nonisolated static func address(of boat: Boat) async -> String? {
-        guard let (host, port) = await resolve(boat.service) else { return nil }
+        guard let found = await resolve(boat.service) else { return nil }
         let isSecure = boat.service.type.hasPrefix("_signalk-https")
-        let usual = isSecure ? 443 : 80
-        return "\(isSecure ? "https" : "http")://\(host)" + (port == usual ? "" : ":\(port)")
+        let name = String(found.host.lowercased().trimmingSuffix(while: { $0 == "." }))
+        if let address = address(isSecure: isSecure, host: name, port: found.port) { return address }
+        return await first { reference, context in
+            // On the network the boat answered from: another may have a host of the same name.
+            DNSServiceGetAddrInfo(
+                reference, 0, found.network, DNSServiceProtocol(kDNSServiceProtocol_IPv4), found.host,
+                { _, flags, _, error, _, address, _, context in
+                    guard error == kDNSServiceErr_NoError, flags & kDNSServiceFlagsAdd != 0, let address, let context else { return }
+                    var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                    guard getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0
+                    else { return }
+                    Unmanaged<Box<String>>.fromOpaque(context).takeUnretainedValue().continuation.yield(String(cString: text))
+                }, context)
+        } where: { (number: String) in
+            address(isSecure: isSecure, host: number, port: found.port)
+        }
     }
 
-    private nonisolated static func resolve(_ service: Service) async -> (host: String, port: Int)? {
-        let answers = AsyncStream<(String, Int)> { continuation in
+    /// By the same rules as an address someone types, so one that can't be used isn't tried. Those rules read what follows
+    /// a `/`, `?` or `#` as no part of the host, so the address has to come back whole.
+    nonisolated static func address(isSecure: Bool, host: String, port: Int) -> String? {
+        let scheme = isSecure ? "https" : "http"
+        let whole = "\(scheme)://\(host)" + (port == (isSecure ? 443 : 80) ? "" : ":\(port)")
+        guard case .tries(let tries) = Address("\(scheme)://\(host):\(port)"), tries == [whole] else { return nil }
+        return whole
+    }
+
+    /// A service's host, written as DNS writes it, its port, and the network it answered from.
+    private nonisolated static func resolve(_ service: Service) async -> Found? {
+        await first { reference, context in
+            DNSServiceResolve(
+                reference, 0, 0, service.name, service.type, service.domain,
+                { _, _, network, error, _, host, port, _, _, context in
+                    guard error == kDNSServiceErr_NoError, let host, let context else { return }
+                    Unmanaged<Box<Found>>.fromOpaque(context).takeUnretainedValue().continuation
+                        .yield(Found(host: String(cString: host), port: Int(UInt16(bigEndian: port)), network: network))
+                }, context)
+        } where: { (found: Found) in found }
+    }
+
+    private struct Found: Sendable {
+        let host: String
+        let port: Int
+        let network: UInt32
+    }
+
+    /// The first answer of use to a question put to the system's DNS, or nothing when none comes in time.
+    private nonisolated static func first<Answer: Sendable, Result>(
+        _ ask: (UnsafeMutablePointer<DNSServiceRef?>, UnsafeMutableRawPointer) -> DNSServiceErrorType,
+        where use: (Answer) -> Result?
+    ) async -> Result? {
+        let answers = AsyncStream<Answer> { continuation in
             let box = Unmanaged.passRetained(Box(continuation))
             var reference: DNSServiceRef?
-            let error = DNSServiceResolve(
-                &reference, 0, 0, service.name, service.type, service.domain,
-                { _, _, _, error, _, host, port, _, _, context in
-                    guard error == kDNSServiceErr_NoError, let host, let context else { return }
-                    let name = String(cString: host).lowercased().trimmingSuffix(while: { $0 == "." })
-                    Unmanaged<Box>.fromOpaque(context).takeUnretainedValue().continuation
-                        .yield((String(name), Int(UInt16(bigEndian: port))))
-                }, box.toOpaque())
+            let error = ask(&reference, box.toOpaque())
             guard error == kDNSServiceErr_NoError, let reference else {
                 box.release()
                 continuation.finish()
@@ -138,13 +179,13 @@ public final class Nearby {
             }
             queue.asyncAfter(deadline: .now() + Connection.patience) { continuation.finish() }
         }
-        for await answer in answers { return answer }
+        for await answer in answers { if let result = use(answer) { return result } }
         return nil
     }
 
-    private final class Box: Sendable {
-        let continuation: AsyncStream<(String, Int)>.Continuation
-        init(_ continuation: AsyncStream<(String, Int)>.Continuation) { self.continuation = continuation }
+    private final class Box<Answer: Sendable>: Sendable {
+        let continuation: AsyncStream<Answer>.Continuation
+        init(_ continuation: AsyncStream<Answer>.Continuation) { self.continuation = continuation }
     }
 }
 
