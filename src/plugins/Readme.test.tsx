@@ -34,6 +34,7 @@ it.each([
   ['set-it-up--run-it', 'Set it up & run it'],
   ['-wiring', '🔌 Wiring'],
   ['%C3%A4nderungen', 'Änderungen'],
+  ['Änderungen', 'Änderungen'],
   ['the-title-1', 'The title'],
   ['notes-1', 'Notes', 1],
   ['by-hand', 'Placed by the author'],
@@ -88,16 +89,28 @@ it.each([
   expect(window.location.href).toBe(address)
 })
 
-it('leads to the place of a heading it doesn’t show, and back from a footnote', () => {
+it('leads to the place of the title it doesn’t show, and back from a footnote', () => {
   const places: string[] = []
   vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
     places.push(this.id)
   })
-  render(<Readme text={'# Plugin\n\n[Go](#wiring) and so on[^é].\n\n# Wiring\n\nRed to red.\n\n[^é]: Really.'} />)
+  render(<Readme text={'Hello.\n\n# Plugin\n\n[Go](#plugin) and so on[^é].\n\n[^é]: Really.'} />)
   for (const name of ['Go', '1', '↩']) fireEvent.click(screen.getByRole('link', { name }))
   expect(places).toEqual([
-    'user-content-wiring',
+    'user-content-plugin',
     'user-content-user-content-fn-%C3%A9',
     'user-content-user-content-fnref-%C3%A9'
   ])
+})
+
+it('shows every heading but the title, which the page already has', () => {
+  const text = '<div align="center"><h1>Plugin</h1></div>\n\n# Install\n\n## By hand\n\n# Use'
+  const shown = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+  const { rerender } = render(<Readme text={text} />)
+  expect(shown()).toEqual(['Install', 'By hand', 'Use'])
+  rerender(<Readme text={text} keepsTitles />)
+  expect(shown()).toEqual(['Plugin', 'Install', 'By hand', 'Use'])
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  rerender(<Readme text={'## Before you start\n\n# Disconnect the power'} />)
+  expect(shown()).toEqual(['Before you start', 'Disconnect the power'])
 })

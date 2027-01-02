@@ -25,13 +25,14 @@ import {
   type WrapIfAdditionalTemplateProps
 } from '@rjsf/utils'
 import { Plus, Trash2 } from 'lucide-react'
-import Markdown from 'react-markdown'
+import Markdown, { type Components } from 'react-markdown'
 import { cn } from 'cn'
 import { Card } from '@/components/Card'
 import { Section } from '@/components/Page'
 import { MoveHandle, SortableList, useSortableRow } from '@/components/Sortable'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AuthorsLink, nameHeadings } from '@/plugins/AuthorsLink'
 import { Disclosure } from './Disclosure'
 import { FieldContext, useLeftEmpty } from './empty'
 import { FindContext, SoughtContext } from './find'
@@ -49,10 +50,15 @@ import { useSought } from './useSought'
 /** More groups than this at the top level are closed to begin with. */
 const MANY_GROUPS = 6
 
+const REHYPE = [nameHeadings]
+const COMPONENTS: Components = { a: ({ href, title, children }) => <AuthorsLink {...{ href, title, children }} /> }
+
 const Description = ({ children }: { children?: ReactNode }) =>
   typeof children === 'string' ? (
     <div className="readme">
-      <Markdown>{children}</Markdown>
+      <Markdown rehypePlugins={REHYPE} components={COMPONENTS}>
+        {children}
+      </Markdown>
     </div>
   ) : (
     children
