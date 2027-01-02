@@ -294,21 +294,16 @@ interface Environment {
 const number = (leaf?: Leaf) => (typeof leaf?.value === 'number' ? leaf.value : undefined)
 const text = (leaf?: Leaf) => (typeof leaf?.value === 'string' ? leaf.value : '')
 
-/**
- * Everything the boat knows that sets the photo. The forecast and warnings from the server's weather API need a weather
- * plugin, and a boat without one answers with an error, read as nothing.
- */
-const readings = async (now = Date.now()): Promise<Readings> => {
-  const [environment, state, at] = await Promise.all([
-    ask<Environment>(`${SELF}/environment`),
-    ask<unknown>(`${SELF}/navigation/state/value`),
-    ask<{ latitude: number; longitude: number }>(`${SELF}/navigation/position/value`)
-  ])
-  const where = at ? `lat=${at.latitude}&lon=${at.longitude}` : undefined
-  const [forecast, warnings] = await Promise.all([
-    where ? ask<Forecast[]>(`/signalk/v2/api/weather/forecasts/point?${where}&count=12`) : null,
-    where ? ask<Warning[]>(`/signalk/v2/api/weather/warnings?${where}`) : null
-  ])
+/** What the boat's server answers about itself and the weather. Each part is missing when it has none. */
+export interface Answers {
+  environment?: Environment | null
+  /** `navigation.state`. */
+  state?: unknown
+  forecast?: unknown
+  warnings?: unknown
+}
+
+export function readingsFrom({ environment, state, forecast, warnings }: Answers, now: number): Readings {
   const outlook = environment?.forecast
   const published: Forecast | undefined = outlook && {
     date: new Date(now).toISOString(),
@@ -326,9 +321,27 @@ const readings = async (now = Date.now()): Promise<Readings> => {
     waves: number(environment?.water?.waveSignificantHeight),
     water: number(environment?.water?.temperature),
     moon: number(environment?.moon?.fraction),
-    forecast: [...(published ? [published] : []), ...(Array.isArray(forecast) ? forecast : [])],
-    warnings: Array.isArray(warnings) ? warnings : undefined
+    forecast: [...(published ? [published] : []), ...(Array.isArray(forecast) ? (forecast as Forecast[]) : [])],
+    warnings: Array.isArray(warnings) ? (warnings as Warning[]) : undefined
   }
+}
+
+/**
+ * Everything the boat knows that sets the photo. The forecast and warnings from the server's weather API need a weather
+ * plugin, and a boat without one answers with an error, read as nothing.
+ */
+const readings = async (now = Date.now()): Promise<Readings> => {
+  const [environment, state, at] = await Promise.all([
+    ask<Environment>(`${SELF}/environment`),
+    ask<unknown>(`${SELF}/navigation/state/value`),
+    ask<{ latitude: number; longitude: number }>(`${SELF}/navigation/position/value`)
+  ])
+  const where = at ? `lat=${at.latitude}&lon=${at.longitude}` : undefined
+  const [forecast, warnings] = await Promise.all([
+    where ? ask(`/signalk/v2/api/weather/forecasts/point?${where}&count=12`) : null,
+    where ? ask(`/signalk/v2/api/weather/warnings?${where}`) : null
+  ])
+  return readingsFrom({ environment, state, forecast, warnings }, now)
 }
 
 // How many photos this browser has skipped past, kept so the choice holds after a reload.
