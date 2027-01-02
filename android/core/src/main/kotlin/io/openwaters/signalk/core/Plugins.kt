@@ -53,6 +53,8 @@ data class Plugin(
     val requires: List<String> = emptyList(),
     /** Packages its author suggests to go with it. */
     val recommends: List<String> = emptyList(),
+    /** Whether the store offers it. One that came from elsewhere shares no more than a name with what npm has. */
+    val isListed: Boolean = false,
     val downloadsPerWeek: Double = 0.0,
     val stars: Double = 0.0,
     /** Whether the registry saw it start. Nothing when it hasn't tried, or couldn't tell. */
@@ -319,6 +321,7 @@ data class Plugins private constructor(private val packages: Packages, private v
                 line = starter?.line ?: lineOf(about, name),
                 category = starter?.category ?: entry["categories"].array.firstNotNullOfOrNull { CATALOG_CATEGORIES[it.string] },
                 inStarterSet = starter != null,
+                isListed = entry != null,
                 // The server only serves a plugin's own files once it has started with it.
                 icon = entry["installedIconUrl"].words?.takeIf { version != null } ?: iconOf(webapp) ?: entry["appIcon"].words,
                 author = entry["author"].string.orEmpty().replace(Regex("\\s*[<(].*$"), ""),
