@@ -192,6 +192,8 @@ class AnsweringTest {
             path == "/skServer/security/access/requests" -> json(requests)
             path.startsWith("/skServer/security/access/requests/") -> json("\"Request updated\"").also { requests = "[]" }
             path == "/signalk/v1/api/vessels/self" -> json("{}")
+            // What Signal K says when npm has no log for a package.
+            path.startsWith("/skServer/appstore/installLog/") -> json("""{"error":"No install log"}""", 404)
             else -> json("{}", 404)
         }
     }
