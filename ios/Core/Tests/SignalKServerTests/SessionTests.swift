@@ -851,6 +851,14 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let detail = try? await session.pluginDetail("@signalk/nothing-like-this")
         #expect(detail?.hasChecks != true)
         #expect(detail?.readme == nil)
+
+        // A log that is still read when someone signs out isn't there for the next person.
+        let last = UUID()
+        let again = Task { await session.keepLog(for: last) }
+        await until("the log is read again") { !session.log.isEmpty }
+        session.signOut()
+        #expect(session.log.isEmpty)
+        again.cancel()
         keeping.cancel()
     }
 

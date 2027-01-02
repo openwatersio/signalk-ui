@@ -216,8 +216,8 @@ struct PluginChecksPage: View {
             }
             .navigationTitle("Checks")
         }
-        .task(id: asked) {
-            problem = nil
+        .task(id: "\(id) \(asked)") {
+            (problem, detail) = (nil, nil)
             do { detail = try await session.pluginDetail(id) } catch { problem = (error as? ServerError)?.message ?? "Can’t reach the server." }
         }
     }
