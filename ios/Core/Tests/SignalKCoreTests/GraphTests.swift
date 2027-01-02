@@ -140,6 +140,15 @@ struct HistoryTests {
         #expect(try past(question, [nil], #""<html>""#).lines[0].average.allSatisfy { $0 == nil })
     }
 
+    @Test func knowsTheProviderOnceTheServerHasSaid() throws {
+        var housekeeping = Housekeeping()
+        #expect(housekeeping.historyProvider == nil)
+        for (id, known) in [("null", ""), (#""lake""#, "lake")] {
+            housekeeping.hear(event: try JSON.parse(Data(#"{"type": "HISTORYPROVIDERS", "data": {"defaultId": \#(id)}}"#.utf8)))
+            #expect(housekeeping.historyProvider == known)
+        }
+    }
+
     @Test func averagesAnAngleAsADirection() throws {
         let heading = GraphLine(path: "navigation.headingTrue", isAngle: true)
         var seen = SeenValues()

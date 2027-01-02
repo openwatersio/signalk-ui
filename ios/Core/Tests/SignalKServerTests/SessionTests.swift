@@ -98,6 +98,17 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(other.path, with: #"{"message": "Not found"}"#, status: 404)
         await session.followHistory(other)
         #expect(way.asked.filter { $0 == "GET \(other.path)" }.count == 1)
+        // One that says it has no provider isn't asked at all.
+        await session.followHistory(HistoryQuestion([GraphLine(path: "c")], span: 3600, provider: ""))
+        #expect(!way.asked.contains { $0.contains("paths=c") })
+
+        // Two graphs of the same wait for one answer.
+        let same = HistoryQuestion([GraphLine(path: "d")], span: 3600)
+        way.answer(same.path, with: #"{"values": [], "data": []}"#, after: 0.3)
+        let both = (0..<2).map { _ in Task { await session.followHistory(same) } }
+        try await Task.sleep(for: .seconds(0.6))
+        for one in both { one.cancel() }
+        #expect(way.asked.filter { $0 == "GET \(same.path)" }.count == 1)
         session.signOut()
         #expect(values().isEmpty)
         session.stop()

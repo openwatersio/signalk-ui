@@ -457,6 +457,7 @@ class Session(
                     if (wantsUnitSamples) readUnitSamples(http)
                 }
                 if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else {
+                    history.forgetProviders()
                     _housekeeping.value = HousekeepingState()
                     connectionsNow.value = ConnectionsState()
                     pluginsNow.value = PluginsState()

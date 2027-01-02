@@ -113,7 +113,10 @@ public final class Session: Identifiable {
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
-    public private(set) var link: Connection?
+    public private(set) var link: Connection? {
+        // What was on its way over the last one never ends here.
+        didSet { historyAsked = [:] }
+    }
     /// Whether the boat has been checked since the device last could have changed networks.
     public private(set) var isConfirmed = false
 
@@ -137,7 +140,7 @@ public final class Session: Identifiable {
     @ObservationIgnored private var isFollowing = false
     /// What this device has seen of the values its graphs show. A graph is drawn again when a value changes, so nothing follows this.
     @ObservationIgnored private var seen = SeenValues()
-    /// When the History API was last asked each question.
+    /// When the History API last answered each question. One on its way has the far future, and isn't asked again meanwhile.
     @ObservationIgnored private var historyAsked: [HistoryQuestion: Date] = [:]
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -1004,20 +1007,23 @@ public final class Session: Identifiable {
         guard let link, question.provider != "" else { return }
         let pause = max(Self.askHistoryEvery, question.step / 1000)
         while !Task.isCancelled, self.link === link {
-            let wait = pause - (historyAsked[question].map { Date.now.timeIntervalSince($0) } ?? pause)
+            let wait = min(pause, pause - (historyAsked[question].map { Date.now.timeIntervalSince($0) } ?? pause))
             if wait > 0 {
                 // Another graph of the same may have asked by then.
                 try? await Task.sleep(for: .seconds(wait))
                 continue
             }
-            historyAsked[question] = .now
+            historyAsked[question] = .distantFuture
             do {
                 let answer = question.read(try await link.json(question.path, within: Self.historyLimit))
                 if self.link !== link { return }
                 histories[question] = answer
+                historyAsked[question] = .now
             } catch is CancellationError {
-                historyAsked[question] = nil
+                if self.link === link { historyAsked[question] = nil }
             } catch {
+                if self.link !== link { return }
+                historyAsked[question] = .now
                 // Any other failure can pass.
                 if let status = (error as? ServerError)?.status, Self.noHistory.contains(status) { return }
             }

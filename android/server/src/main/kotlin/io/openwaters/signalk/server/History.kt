@@ -23,13 +23,15 @@ private const val ASK_EVERY_MS = 60_000L
 private val NO_HISTORY = setOf(404, 501)
 
 /** The past of the values that graphs show: what the server kept of them, and what this device has seen. */
-class History(private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val ask: suspend (String) -> JsonElement) {
+class History(
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val askEvery: Long = ASK_EVERY_MS, private val ask: suspend (String) -> JsonElement,
+) {
     private val _answers = MutableStateFlow(emptyMap<HistoryQuestion, HistoryAnswer>())
     /** What the server's History API answered, by what was asked of it. */
     val answers: StateFlow<Map<HistoryQuestion, HistoryAnswer>> = _answers.asStateFlow()
     private val seen = SeenValues()
-    /** When each was last asked, by [now]. */
-    private val asked = mutableMapOf<HistoryQuestion, Long>()
+    /** When each was last answered, by [now]. One on its way has none yet, and isn't asked again meanwhile. */
+    private val asked = mutableMapOf<HistoryQuestion, Long?>()
     /** Counts the boats and the people it was for, since an answer for one isn't for the next. */
     private var era = 0
     private val _provider = MutableStateFlow<String?>(null)
@@ -50,7 +52,7 @@ class History(private val now: () -> Long = { System.nanoTime() / 1_000_000 }, p
         while (true) {
             val wait = synchronized(asked) {
                 if (era != before) return
-                waitFor(question).also { if (it <= 0) asked[question] = now() }
+                waitFor(question).also { if (it <= 0) asked[question] = null }
             }
             if (wait > 0) {
                 // Another graph of the same may have asked by then.
@@ -60,22 +62,33 @@ class History(private val now: () -> Long = { System.nanoTime() / 1_000_000 }, p
             try {
                 val answer = question.read(ask(question.path))
                 synchronized(asked) { if (era == before) _answers.update { it + (question to answer) } }
+                end(question, before)
             } catch (error: CancellationException) {
                 synchronized(asked) { if (era == before) asked -= question }
                 throw error
             } catch (error: ServerError) {
+                end(question, before)
                 if (error.status in NO_HISTORY) return
             } catch (_: IOException) {
                 // It can pass, and the next answer may come.
+                end(question, before)
             }
         }
     }
 
-    /** How long until it may be asked again, in milliseconds. */
-    private fun waitFor(question: HistoryQuestion) = asked[question]?.let { it + maxOf(ASK_EVERY_MS, question.step.toLong()) - now() } ?: 0
+    private fun end(question: HistoryQuestion, before: Int) = synchronized(asked) { if (era == before) asked[question] = now() }
+
+    /** How long until it is worth another look, in milliseconds. */
+    private fun waitFor(question: HistoryQuestion): Long {
+        val pause = maxOf(askEvery, question.step.toLong())
+        return if (question !in asked) 0 else asked[question]?.let { it + pause - now() } ?: pause
+    }
 
     /** Hears which providers the server has. */
     internal fun hear(providers: JsonElement?) { _provider.value = providers["defaultId"].string.orEmpty() }
+
+    /** Only an admin hears of them. */
+    internal fun forgetProviders() { _provider.value = null }
 
     internal fun forget() = synchronized(asked) {
         era++

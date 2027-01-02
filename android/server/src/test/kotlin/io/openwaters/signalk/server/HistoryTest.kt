@@ -3,6 +3,8 @@ package io.openwaters.signalk.server
 import io.openwaters.signalk.core.GraphLine
 import io.openwaters.signalk.core.HistoryQuestion
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -23,7 +25,7 @@ class HistoryTest {
     /** A minute has passed by every look at the clock. */
     private fun history(ask: suspend (String) -> JsonElement): History {
         var clock = 0L
-        return History(now = { clock += 60_000; clock }, ask)
+        return History(now = { clock += 60_000; clock }, ask = ask)
     }
 
     private fun <T> within(what: suspend kotlinx.coroutines.CoroutineScope.() -> T) = runBlocking { withTimeout(10.seconds) { what() } }
@@ -60,14 +62,22 @@ class HistoryTest {
         assertEquals(asked[0], asked[1])
     }
 
-    @Test fun twoGraphsOfTheSameAskOnce() = within {
-        // Real time passes here, and a minute is long.
-        var asked = 0
-        val history = History(now = { 0 }) { asked++; answer }
-        val following = List(2) { launch { history.follow(question) } }
-        kotlinx.coroutines.delay(200)
-        following.forEach { it.cancel() }
-        assertEquals(1, asked)
+    @Test fun twoGraphsOfTheSameAskAsOne() = within {
+        for (takes in listOf(0L, 150L)) {
+            var (asked, onTheirWay) = 0 to 0
+            val history = History(askEvery = 100) {
+                asked++
+                assertEquals("on their way", 1, ++onTheirWay)
+                delay(takes)
+                onTheirWay--
+                answer
+            }
+            val following = List(2) { launch { history.follow(question.copy(span = 1.0)) } }
+            delay(350)
+            following.forEach { it.cancelAndJoin() }
+            // At the start and after each pause, and fewer on a busy machine.
+            assertTrue("$asked", asked in 1..4)
+        }
     }
 
     @Test fun anAnswerForTheLastBoatIsNotForTheNext() = within {
