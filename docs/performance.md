@@ -116,13 +116,14 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 ### Smaller costs
 
 - **Glass over a page that moves.** The blur behind the menu and buttons is drawn again when what is under it changes. Over a dashboard at rest the photo adds 4 and the glass 1.6.
+- **One sheet of glass costs Chromium less than many.** With no space between them, widgets share one sheet over a photo. 24 of them on it cost 12 to 13, and 20 to 22 with glass behind each. WebKit as Playwright ships it doesn't draw the blur in its pictures, and has 14 to 18 against 13 to 14.
 - **A name fitted to its tile is measured on every draw.** One with several wordings is tried in the page until one fits, each time its text changes. A widget's numbers are not: where they go is worked out from the widths of the font's characters in [metrics.ts](../src/widgets/metrics.ts), which takes under 0.2 ms a widget. A page of 24 widgets is laid out about twice a second and has about 35 style passes.
 - **One value draws all of Home again.** Every 500 ms the whole page renders: 3 commits and about 1,150 component renders a second with 24 widgets, closed menus and dialogs among them. It costs well under 1% of a core here. A slow tablet may tell another story, and none was measured.
 
 ### Not a cause
 
 - **Timers and animation loops.** None runs on. The ones there are tick every second or slower, or end.
-- **The graph.** Three graphs and three numbers cost what a Home with no widgets and the same stream costs. A graph keeps at most a week of 30 second steps for each line.
+- **The graph.** Three graphs and three numbers cost what a Home with no widgets and the same stream costs. A graph keeps at most a week of 30 second steps and an hour of 2.5 second steps for each line. One of five minutes is drawn again every 2.5 seconds when nothing changes, which shows in no figure: measured in turn, graphs of an hour cost 9.4 and 10.0 and graphs of five minutes 9.9 and 10.2.
 - **Growth.** Over five minutes each on 24 widgets, on Data and on the graphs, the memory in use, the number of elements and the number of listeners ended where they began.
 
 ## What costs more than it should

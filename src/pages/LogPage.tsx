@@ -34,7 +34,8 @@ function Log({ plugin: e }: { plugin: Plugin }) {
           htmlFor="everything"
           end={<Switch id="everything" checked={everything} onCheckedChange={setEverything} />}
         />
-        {e.installed?.plugin && <Recording plugin={e.installed.plugin} />}
+        {/* The server takes no options for one that can't run, so these could only fail. */}
+        {e.installed?.plugin && !e.installed.cantRun && <Recording plugin={e.installed.plugin} />}
       </Card>
       <LogLines lines={lines} className="mt-4" />
     </Page>
@@ -45,7 +46,9 @@ function Log({ plugin: e }: { plugin: Plugin }) {
 function Recording({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed']>['plugin']> }) {
   const save = useSavePlugin(plugin.id)
   // The server keeps no plugin's data log while this is off, whatever the plugin's own switch says.
-  const isAllowed = useQuery(queries.serverSettings).data?.options.enablePluginLogging !== false
+  // Until it has answered, the switch waits.
+  const { data: settings } = useQuery(queries.serverSettings)
+  const isAllowed = settings?.options.enablePluginLogging !== false
   const set = (options: { enableDebug: boolean } | { enableLogging: boolean }) =>
     save.mutate(
       { ...plugin.data, ...options },
@@ -66,19 +69,23 @@ function Recording({ plugin }: { plugin: NonNullable<NonNullable<Plugin['install
           />
         }
       />
-      <Row
-        title="Keep a data log"
-        line={isAllowed ? 'Hourly files that can fill the disk' : 'Disabled in Settings › Data logs'}
-        htmlFor="data-log"
-        end={
-          <Switch
-            id="data-log"
-            checked={isAllowed && !!plugin.data?.enableLogging}
-            disabled={save.isPending || !isAllowed}
-            onCheckedChange={(enableLogging) => set({ enableLogging })}
-          />
-        }
-      />
+      {/* Signal K writes the data log for Node.js plugins only, in src/interfaces/plugins.ts. Its route for a WebAssembly
+          plugin's options, in src/wasm/loader/plugin-routes.ts, answers that it saved and drops this one. */}
+      {plugin.type !== 'wasm' && (
+        <Row
+          title="Keep a data log"
+          line={isAllowed ? 'Hourly files that can fill the disk' : 'Disabled in Settings › Data logs'}
+          htmlFor="data-log"
+          end={
+            <Switch
+              id="data-log"
+              checked={isAllowed && !!plugin.data?.enableLogging}
+              disabled={save.isPending || !settings || !isAllowed}
+              onCheckedChange={(enableLogging) => set({ enableLogging })}
+            />
+          }
+        />
+      )}
     </>
   )
 }

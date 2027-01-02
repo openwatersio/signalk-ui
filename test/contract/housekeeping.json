@@ -1,5 +1,5 @@
 {
-  "about": "What Signal K itself needs an admin for. `failing` says which plugins have failed for long enough to tell someone. Each case starts with one look at what the server says in `start`, then looks every five seconds through each span, which lasts its `seconds` while the server `says` that. A span with `off` has the plugins turned off meanwhile, and one that `isLost` passes without a look, with the connection back at its end. `undecided` ones reported an error too recently to say, and `recovered` ones have worked for long enough that failing again is news. `over` says whether what someone dismissed is over, given the server’s answers, the plugins that have `recovered`, and whether the store could say. `notices` has the rows on Notifications from first to last, given the server’s answers, the plugins that are `failing`, and what is `dismissed`. `restart` has what a restart would finish, as it is said; null asks for nothing.",
+  "about": "What Signal K itself needs an admin for. `failing` says which plugins have failed for long enough to tell someone. Each case starts with one look at what the server says in `start`, then looks every five seconds through each span, which lasts its `seconds` while the server `says` that. A span with `off` has the plugins turned off meanwhile, and one that `isLost` passes without a look, with the connection back at its end. `undecided` ones reported an error too recently to say, and `recovered` ones have worked for long enough that failing again is news. `over` says whether what someone dismissed is over, given the server’s answers, the plugins that have `recovered`, and whether the store could say. `notices` has the rows on Notifications from first to last, given the server’s answers, the plugins that are `failing`, and what is `dismissed`. In the store’s answer a plugin that is changing, or whose change failed, is among `installing` and not among `installed` or `updates`, as Signal K lists it. `restart` has what a restart would finish, as it is said; null asks for nothing.",
   "failing": [
     {
       "name": "counts after more than a minute",
@@ -1382,41 +1382,70 @@
       ],
       "webapps": [],
       "store": {
-        "available": [],
-        "installed": [],
-        "updates": [
+        "available": [
           {
             "name": "a",
-            "version": "1.1.0"
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
+            "installFailed": true
           },
           {
             "name": "b",
-            "version": "1.1.0"
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
+            "isInstalling": true
           },
           {
             "name": "c",
-            "version": "1.1.0"
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0"
           },
           {
             "name": "d",
             "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "updateDisabled": true
+          }
+        ],
+        "installed": [
+          {
+            "name": "d",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "updateDisabled": true
+          }
+        ],
+        "updates": [
+          {
+            "name": "d",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
             "updateDisabled": true
           }
         ],
         "installing": [
           {
             "name": "a",
-            "version": "1.0.0",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
             "installFailed": true
           },
           {
             "name": "b",
-            "version": "1.0.0",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
             "isInstalling": true
           },
           {
             "name": "c",
-            "version": "1.0.0"
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0"
           }
         ],
         "storeAvailable": true
@@ -1438,6 +1467,240 @@
           "title": "1 plugin has an update",
           "line": "A",
           "to": "/plugins/updates"
+        }
+      ]
+    },
+    {
+      "name": "counts an update that failed with the others",
+      "plugins": [
+        {
+          "id": "a",
+          "packageName": "a",
+          "name": "A",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "e",
+          "packageName": "e",
+          "name": "E",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [
+          {
+            "name": "a",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
+            "installFailed": true
+          },
+          {
+            "name": "e",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0"
+          }
+        ],
+        "installed": [
+          {
+            "name": "e",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0"
+          }
+        ],
+        "updates": [
+          {
+            "name": "e",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0"
+          }
+        ],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.1.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "change a",
+          "kind": "installs",
+          "title": "Couldn’t update A",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/a"
+        },
+        {
+          "id": "updates",
+          "kind": "updates",
+          "title": "2 plugins have updates",
+          "line": "A and E",
+          "to": "/plugins/updates"
+        }
+      ]
+    },
+    {
+      "name": "counts an update that failed while the store can’t be reached",
+      "plugins": [
+        {
+          "id": "a",
+          "packageName": "a",
+          "name": "A",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "e",
+          "packageName": "e",
+          "name": "E",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [
+          {
+            "name": "e",
+            "version": "1.0.0",
+            "installedVersion": "1.0.0"
+          }
+        ],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.1.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": false
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "change a",
+          "kind": "installs",
+          "title": "Couldn’t update A",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/a"
+        },
+        {
+          "id": "updates",
+          "kind": "updates",
+          "title": "1 plugin has an update",
+          "line": "A",
+          "to": "/plugins/updates"
+        }
+      ]
+    },
+    {
+      "name": "leaves out a failed update with no version to offer again",
+      "plugins": [
+        {
+          "id": "a",
+          "packageName": "a",
+          "name": "A",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "b",
+          "packageName": "b",
+          "name": "B",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "c",
+          "packageName": "c",
+          "name": "C",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "2.0.0-beta.1",
+            "installFailed": true
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "installedVersion": "1.0.0",
+            "installFailed": true
+          },
+          {
+            "name": "c",
+            "version": "1.0.0",
+            "installedVersion": "1.0.0",
+            "pendingVersion": "1.0.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": false
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "change a",
+          "kind": "installs",
+          "title": "Couldn’t update A",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/a"
+        },
+        {
+          "id": "change b",
+          "kind": "installs",
+          "title": "Couldn’t update B",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/b"
+        },
+        {
+          "id": "change c",
+          "kind": "installs",
+          "title": "Couldn’t update C",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/c"
         }
       ]
     },

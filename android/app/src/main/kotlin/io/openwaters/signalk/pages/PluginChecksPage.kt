@@ -78,11 +78,8 @@ internal fun PluginCheckList(name: String, checks: Result<PluginChecks>?, onBack
             }
             !found.hasAny -> item { Message("No checks", "Nothing has tested $name automatically.", Modifier.fillParentMaxHeight(0.7f)) }
             else -> {
-                // The web's words for details the server had saved, under what they are about.
-                val saved = if (!found.isSaved) "" else {
-                    val on = found.savedAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it)) }
-                    "\n\nThe plugin store can’t be reached. These details were saved ${if (on != null) "on $on" else "earlier"} and may be out of date."
-                }
+                // Under what the details are about.
+                val saved = savedNotice(found)?.let { "\n\n$it" }.orEmpty()
                 val lead = (if (found.isTested || found.run != null) "What the Signal K plugin registry found when it tried $name: whether it works, not whether it suits your boat."
                 else "The Signal K plugin registry hasn’t tried $name yet. This is what Signal K can tell from its package alone, which says little about whether it works.") + saved
                 if (found.checks.isNotEmpty()) group(found.checks, footer = lead) { check, index ->
@@ -148,3 +145,13 @@ private fun Mark(result: PluginChecks.Result, size: Int = 24) = Icon(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     },
 )
+
+/** The web's words for details the server couldn't ask the store for and had saved. Nothing when they are new. */
+internal fun savedNotice(checks: PluginChecks): String? {
+    if (!checks.isSaved) return null
+    val on = checks.savedAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it)) }
+    return "The plugin store can’t be reached. These details were saved ${if (on != null) "on $on" else "earlier"} and may be out of date."
+}
+
+/** A day as the store writes it, the way the person reads one. Nothing for what isn't a day. */
+internal fun longDate(written: String) = runCatching { DateFormat.getDateInstance(DateFormat.LONG).format(Date.from(Instant.parse(written))) }.getOrNull()

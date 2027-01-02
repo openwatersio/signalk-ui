@@ -24,6 +24,136 @@ test('opens an address from an earlier release after signing in', async ({ page 
   await expect(page.getByLabel('Search installed plugins')).toHaveValue('udp')
 })
 
+test.describe('a boat with security on and no users', () => {
+  const ASKS = 'Enter the setup code the server printed to its console output when it started'
+  const sent: unknown[] = []
+  /** Takes the name this server's admin has, so that signing in after it is real. */
+  async function startWithoutUsers(page: Page, { code, isPublic = false }: { code?: string; isPublic?: boolean } = {}) {
+    sent.length = 0
+    let isMade = false
+    await page.route('**/skServer/loginStatus', (route) =>
+      isMade
+        ? route.continue()
+        : route.fulfill({
+            json: {
+              status: 'notLoggedIn',
+              readOnlyAccess: isPublic,
+              authenticationRequired: true,
+              allowNewUserRegistration: true,
+              oidcEnabled: true,
+              oidcLoginUrl: '/signalk/v1/auth/oidc/login',
+              noUsers: true,
+              ...(code && { securitySetupCodeRequired: true })
+            }
+          })
+    )
+    await page.route('**/skServer/enableSecurity', (route) => {
+      const body = route.request().postDataJSON() as { setupCode?: string }
+      sent.push(body)
+      if (code && body.setupCode !== code) return route.fulfill({ status: 403, body: ASKS })
+      isMade = true
+      return route.fulfill({ body: 'Security enabled' })
+    })
+  }
+  const create = (page: Page) => page.getByRole('button', { name: 'Create an admin account' })
+
+  test('makes the first admin, and goes on to the page that was opened', async ({ page }) => {
+    await startWithoutUsers(page)
+    await page.goto('./#/settings/users')
+    await expect(page.getByRole('heading', { name: 'Create an admin account' })).toBeVisible()
+    // Nobody is there to answer one.
+    await expect(page.getByRole('button', { name: 'Request an account' })).toHaveCount(0)
+    // It could take the place of the first admin.
+    await expect(page.getByRole('link', { name: 'Sign in with' })).toHaveCount(0)
+    await expect(page.getByLabel('Setup code')).toHaveCount(0)
+    await page.getByLabel('Username').fill('New')
+    await page.getByLabel('Password').fill('admin')
+    await create(page).click()
+    await expect(page.getByRole('alert')).toHaveText('Use a name other than “new”, without slashes')
+    expect(sent).toEqual([])
+    await page.getByLabel('Username').fill('admin ')
+    await create(page).click()
+    await expect(page.getByRole('link', { name: /^admin \(you\)/ })).toBeVisible()
+    await expect(page).toHaveURL(/#\/settings\/users$/)
+    expect(sent).toEqual([{ userId: 'admin', password: 'admin' }])
+  })
+
+  // Signal K would take the same request, and enable security for everyone.
+  test('sends nothing when security is disabled by now', async ({ page }) => {
+    await startWithoutUsers(page)
+    await page.goto('./')
+    await page.getByLabel('Username').fill('admin')
+    await page.getByLabel('Password').fill('admin')
+    await page.route('**/skServer/loginStatus', (route) =>
+      route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
+    )
+    await create(page).click()
+    await expect(page.getByText('Security is disabled', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Create an admin account' })).toHaveCount(0)
+    expect(sent).toEqual([])
+  })
+
+  test('lets someone go on without an account where anyone can look', async ({ page }) => {
+    await startWithoutUsers(page, { isPublic: true })
+    await page.goto('./#/sign-in')
+    await expect(page.getByRole('heading', { name: 'Create an admin account' })).toBeVisible()
+    await page.getByRole('link', { name: 'Continue without signing in' }).click()
+    await expect(page).toHaveURL(/#\/$/)
+    await expect(page.getByRole('heading', { name: 'Create an admin account' })).toHaveCount(0)
+  })
+
+  // The last is made in another tab.
+  for (const [what, status, why] of [
+    ['couldn’t be saved', 500, 'Unable to save security configuration change'],
+    ['was made in the meantime', 403, 'Security already enabled']
+  ] as const)
+    test(`says on the sign-in page what went wrong when an admin ${what}`, async ({ page }) => {
+      await startWithoutUsers(page)
+      await page.goto('./')
+      await expect(page.getByRole('heading', { name: 'Create an admin account' })).toBeVisible()
+      await page.route('**/skServer/enableSecurity', async (route) => {
+        await page.unroute('**/skServer/loginStatus')
+        await route.fulfill({ status, body: why })
+      })
+      await page.getByLabel('Username').fill('admin')
+      await page.getByLabel('Password').fill('admin')
+      await create(page).click()
+      await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveText(why)
+    })
+
+  test('leaves it to the admin to sign in when that fails after the account is made', async ({ page }) => {
+    await startWithoutUsers(page)
+    await page.goto('./#/settings/users')
+    await page.route('**/signalk/v1/auth/login', (route) => route.fulfill({ status: 429, body: 'Too many attempts' }))
+    await page.getByLabel('Username').fill('admin')
+    await page.getByLabel('Password').fill('admin')
+    await create(page).click()
+    await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText('Too many attempts')
+    await page.unroute('**/signalk/v1/auth/login')
+    await page.getByLabel('Username').fill('admin')
+    await page.getByLabel('Password').fill('admin')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('link', { name: /^admin \(you\)/ })).toBeVisible()
+    await expect(page).toHaveURL(/#\/settings\/users$/)
+  })
+
+  test('asks for the setup code when Signal K does, and keeps its refusal on the form', async ({ page }) => {
+    await startWithoutUsers(page, { code: '0123456789ab' })
+    await page.goto('./')
+    await page.getByLabel('Username').fill('admin')
+    await page.getByLabel('Password').fill('admin')
+    await page.getByLabel('Setup code').fill('wrong')
+    await create(page).click()
+    await expect(page.getByRole('alert')).toHaveText(ASKS)
+    await expect(page.getByLabel('Password')).toHaveValue('admin')
+    await page.getByLabel('Setup code').fill('0123456789ab')
+    await create(page).click()
+    await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  })
+})
+
 test.describe('someone without an account', () => {
   const SECURITY = '/skServer/security'
   let admin: BrowserContext

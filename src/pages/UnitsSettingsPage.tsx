@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
@@ -11,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import {
   importTarget,
   readPresetFile,
-  unitQueries,
   useSavePreset,
   useSetBoatUnits,
   useUnitChoice,
@@ -67,23 +65,32 @@ export function UnitsSettingsPage() {
   )
 }
 
+type NamedPreset = Preset & { name: string }
+
 /** Adds a preset from a file, such as one exported from another boat. One with a custom preset's name can replace it. */
 function Import() {
   const input = useRef<HTMLInputElement>(null)
-  const listQuery = useQuery(unitQueries.presets)
-  const save = useSavePreset()
+  const fail = (error: Error) => toast.error('Couldn’t import it', { description: error.message })
+  const save = useSavePreset(fail)
   const sayUnfinished = useSayPresetUnfinished()
-  const [replacing, setReplacing] = useState<{ id: string; preset: Preset }>()
-  const store = (id: string, preset: Preset) =>
+  const [replacing, setReplacing] = useState<{ fileName: string; preset: NamedPreset; id: string; title: string }>()
+  /** `agreed` is the preset someone said yes to replacing. If the file would now replace another, that is asked too. */
+  const store = (fileName: string, preset: NamedPreset, agreed?: string) => {
+    let name = preset.name
     save.mutate(
-      { id, preset },
-      {
-        onSuccess: (warning) => {
-          sayUnfinished(`Imported ${preset.name ?? id}`, warning)
-        },
-        onError: (error) => toast.error('Couldn’t import it', { description: error.message })
-      }
+      (list) => {
+        const target = importTarget(fileName, preset, list)
+        if (target.replaces && target.id !== agreed) {
+          const title = list.custom?.find((p) => p.name === target.id)?.displayName ?? target.id
+          setReplacing({ fileName, preset, id: target.id, title })
+          return undefined
+        }
+        name = target.preset.name
+        return target
+      },
+      { onSuccess: (saved) => saved && sayUnfinished(`Imported ${name}`, saved.warning) }
     )
+  }
   return (
     <Section>
       <Card>
@@ -96,25 +103,18 @@ function Import() {
           onChange={async (event) => {
             const file = event.target.files?.[0]
             event.target.value = ''
-            if (!file || !listQuery.data) return
+            if (!file) return
             try {
-              const target = importTarget(file.name, await readPresetFile(file), listQuery.data)
-              if (target.replaces) setReplacing(target)
-              else store(target.id, target.preset)
+              store(file.name, await readPresetFile(file))
             } catch (error) {
-              toast.error('Couldn’t import it', { description: (error as Error).message })
+              fail(error as Error)
             }
           }}
         />
         <ActionText
           title="Import a preset"
           action={
-            <Button
-              variant="secondary"
-              // Without the list, a file could replace a preset without asking, or hide a built-in one.
-              disabled={save.isPending || !listQuery.isSuccess}
-              onClick={() => input.current?.click()}
-            >
+            <Button variant="secondary" disabled={save.isPending} onClick={() => input.current?.click()}>
               <Upload /> Choose file
             </Button>
           }
@@ -124,9 +124,9 @@ function Import() {
       </Card>
       <Confirm
         open={!!replacing}
-        title={`Replace ${listQuery.data?.custom?.find((p) => p.name === replacing?.id)?.displayName ?? replacing?.id}?`}
+        title={`Replace ${replacing?.title}?`}
         action="Replace"
-        onConfirm={() => replacing && store(replacing.id, replacing.preset)}
+        onConfirm={() => replacing && store(replacing.fileName, replacing.preset, replacing.id)}
         onClose={() => setReplacing(undefined)}
       >
         Anyone who uses it will see the units from the file.
