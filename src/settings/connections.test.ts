@@ -53,6 +53,26 @@ function shownIn(schema: RJSFSchema, chosen: { type?: string; kind?: string }) {
 const sent = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 
 describe('the form', () => {
+  // Nothing else would say that the file has a name wrong: the form would show a setting without a title.
+  it('is made of settings that are there', () => {
+    type Way = { fields: string[]; optional?: string[]; defaults?: object }
+    const ways: Way[] = Object.values(kinds.types).flatMap((type) => Object.values<Way>(type.kinds))
+    const shown = [
+      ...[...ways, kinds.playback as Way].flatMap(({ fields, optional = [], defaults = {} }) => [
+        ...fields,
+        ...optional,
+        ...Object.keys(defaults)
+      ]),
+      ...kinds.required,
+      ...kinds.requiredWithoutDefault
+    ]
+    expect(shown.filter((name) => !(name in kinds.fields))).toEqual([])
+    const { pattern, required } = kinds.errors
+    const places = Object.keys({ ...kinds.common, ...kinds.fields })
+    expect(places).toEqual(expect.arrayContaining(Object.keys(required)))
+    expect(places.map((name) => `.${name}`)).toEqual(expect.arrayContaining(Object.keys(pattern)))
+  })
+
   type Choices = Given & { type?: string; kind?: string; setting: string; expected: unknown }
   it.each(settings.choices as Choices[])('$name', ({ type, kind, setting, expected, ...given }) => {
     expect(shownIn(schemaOf(given), { type, kind }).shows[setting]!.oneOf).toEqual(expected)
@@ -87,7 +107,9 @@ describe('the form', () => {
   type Errors = Given & { form: Record<string, unknown>; expected: object }
   it.each(settings.errors as Errors[])('$name', ({ form, expected, ...given }) => {
     const schema = schemaOf(given)
-    const { errors } = validator.validateFormData(form, schema, undefined, (found) => explainErrors(explainRest(found)))
+    const { errors } = validator.validateFormData(filled(form), schema, undefined, (found) =>
+      explainErrors(explainRest(found))
+    )
     expect(Object.fromEntries(errors.map(({ property, message }) => [property!.replace('.', ''), message]))).toEqual(
       expected
     )

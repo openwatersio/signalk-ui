@@ -71,9 +71,9 @@ The page's `restart` is asked for after every save. A setting's `x-restart` is a
 | `manualSelf` | The title for a boat set by hand in the standard admin UI, which is only a choice for a connection that has it |
 | `errors` | Words for a pattern that isn't met and for a required setting that is empty, as in a page's file |
 
-[connections.ts](../../src/settings/connections.ts) makes the form from the file, maps its values to what Signal K keeps, and says why each value that isn't obvious is there. A value a connection has that isn't one of a menu's choices stays a choice, so opening and saving changes nothing. A name made elsewhere that breaks the pattern is kept, and the pattern isn't checked for that connection.
+[connections.ts](../../src/settings/connections.ts) makes the form from the file, maps its values to what Signal K keeps, and says why each value that isn't obvious is there. In the menus for the way of connecting, another gateway's format, a file's format and the remote boat, a value the connection has that isn't one of the choices stays a choice, so opening and saving changes nothing. The type menu has no such choice. A connection of a type the form doesn't have, such as `Execute`, opens in the form with the type "Not set", and the first change to it fills in the first type. It can't be saved until a way of connecting is chosen too. A connection that Signal K says can't be edited, because someone built it from parts in the settings file, has no form. Its page says "This connection is set up by hand". A name made elsewhere that breaks the pattern is kept, and the pattern isn't checked for that connection.
 
-The patterns are read by three regular expression engines, so they have to be written in what all three take. A NUL is `\u0000`, because only JavaScript takes `\0`.
+The patterns are read by three regular expression engines, so they have to be written in what all three take. A NUL is `\u0000`, because only JavaScript takes `\0`. A pattern holds for the whole value, as JavaScript reads it: `$` is only the very end, so a line break there doesn't fit, and `\s` is every Unicode space. Java and ICU also take `$` before a line break at the end, and Java's `\s` is only the ASCII spaces. The `errors` cases below have a name and passwords that tell them apart, which hold the apps to JavaScript's reading.
 
 Choosing another type or way of connecting changes the values:
 
@@ -82,7 +82,7 @@ Choosing another type or way of connecting changes the values:
 - A setting that didn't show before gets its default, unless it has a value.
 - A setting that shows in both keeps its value. One that still equals the old default gets the new one, where there is one, and an empty one stays empty.
 
-A setting that is empty when the form is saved is sent as the default its way of connecting has. [The cases](../../test/contract/connection-settings.json) hold all of this. An app gets the file and its cases in `contract/connections`, as `kinds.json` and `cases.json`, from the web commit it is pinned to. `npm run tokens` then writes the file into the app's code as `connectionKinds`.
+A setting that is empty when the form is saved is sent as the default its way of connecting has. [The cases](../../test/contract/connection-settings.json) hold all of this. An app has the file and its cases in `contract/connections`, as `kinds.json` and `cases.json`, once it is pinned to a web commit that has them. `npm run tokens` then writes the file into the app's code as `connectionKinds`, and removes that again when the app is pinned to a commit without the file.
 
 ## In the apps
 

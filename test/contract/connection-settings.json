@@ -363,6 +363,74 @@
       ]
     },
     {
+      "name": "keeps a way to connect NMEA 2000 it doesn’t know, without the ones that need canboat",
+      "connection": {
+        "id": "odd",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery"
+        }
+      },
+      "type": "NMEA2000",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ngt-1-canboatjs",
+          "title": "Actisense NGT-1, over USB"
+        },
+        {
+          "const": "ikonvert-canboatjs",
+          "title": "Digital Yacht iKonvert, over USB"
+        },
+        {
+          "const": "ydwg02-usb-canboatjs",
+          "title": "Yacht Devices YDNU-02 or YDWG-02, over USB"
+        },
+        {
+          "const": "ydwg02-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over TCP"
+        },
+        {
+          "const": "ydwg02-udp-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over UDP"
+        },
+        {
+          "const": "navlink2-tcp-canboatjs",
+          "title": "Digital Yacht NavLink 2, over TCP"
+        },
+        {
+          "const": "w2k-1-n2k-ascii-canboatjs",
+          "title": "Actisense W2K-1, N2K ASCII"
+        },
+        {
+          "const": "w2k-1-n2k-actisense-canboatjs",
+          "title": "Actisense W2K-1, Actisense format"
+        },
+        {
+          "const": "canbus-canboatjs",
+          "title": "CAN bus on Signal K’s computer (SocketCAN)"
+        },
+        {
+          "const": "maretron-ipg-canboatjs",
+          "title": "Maretron IPG100, over TCP"
+        },
+        {
+          "const": "n2k-ip-gateway-canboatjs",
+          "title": "Another gateway, over TCP"
+        },
+        {
+          "const": "canboat-csv-canboatjs",
+          "title": "canboat-pipeline, over TCP"
+        },
+        {
+          "const": "mystery",
+          "title": "mystery"
+        }
+      ]
+    },
+    {
       "name": "offers what another gateway can send",
       "type": "NMEA2000",
       "kind": "n2k-ip-gateway-canboatjs",
@@ -1185,6 +1253,32 @@
       }
     },
     {
+      "name": "refuses a name with a non-breaking space",
+      "form": {
+        "id": "a\u00a0b",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses a name with a line break at its end",
+      "form": {
+        "id": "gps\n",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
       "name": "refuses “new” as a name",
       "form": {
         "id": "new",
@@ -1393,6 +1487,48 @@
       }
     },
     {
+      "name": "refuses a password with a line feed at its end",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret\n"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a carriage return at its end",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret\r"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a carriage return and a line feed at its end",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret\r\n"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
       "name": "refuses a password with a NUL",
       "form": {
         "type": "NMEA2000",
@@ -1415,6 +1551,19 @@
       },
       "expected": {
         "id": "Enter a name",
+        "host": "Enter an address"
+      }
+    },
+    {
+      "name": "asks for an address that someone emptied",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": null,
+        "port": 10110
+      },
+      "expected": {
         "host": "Enter an address"
       }
     },
@@ -1449,6 +1598,17 @@
         "type": "NMEA0183",
         "kind": "serial",
         "device": "/dev/ttyUSB0"
+      },
+      "expected": {}
+    },
+    {
+      "name": "doesn’t ask for a baud rate that someone emptied where there is a default",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0",
+        "baudrate": null
       },
       "expected": {}
     },

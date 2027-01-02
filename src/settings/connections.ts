@@ -5,8 +5,9 @@ import { isWebSocket } from './remoteAccess'
 import { explain } from './schema'
 
 /*
- * The form for a connection. What it is made of is in connection-kinds.json, which the native apps read too, and
- * test/contract/connection-settings.json holds what all three have to agree on. docs/specs/settings-forms.md describes both.
+ * The form for a connection. What it is made of is in connection-kinds.json, a file so that the native apps can read it
+ * too, and test/contract/connection-settings.json holds what all three have to agree on. docs/specs/settings-forms.md
+ * describes both.
  */
 
 /** A way of connecting, with the fields it needs. These follow what the server's streams accept. */
@@ -272,7 +273,7 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   // The server keeps what it has for anything left out.
   if ('password' in shown && sameKind && original.options?.password && !shown.password) shown.password = ''
   // Set by hand means the boat it names, which the form doesn't show.
-  if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
+  if (shown.selfHandling === RULES.manualSelf.const && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
   // Without it here, the server would keep the one it has.
   if (type === 'SignalK' && isWebSocket(kind) && (form.token || original?.options?.token))
     shown.token = form.token ?? ''

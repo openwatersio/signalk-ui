@@ -1,7 +1,7 @@
 // Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/plugins/starter-set.md it writes
 // the names we gave apps, from src/data/metadata.json the defaults for metadata, and from src/data/abbreviations.json the
 // short names of values, all as Swift and Kotlin. With --check it only says what is stale.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -175,6 +175,13 @@ ${names.map(([path, short]) => `    ${quoted(path)} to ${quoted(short)},`).join(
 )
 `
 
+/** JSON as text in Swift, which reads `"#` as the end of it and `\#` as an escape. In Kotlin's, JSON never has the end. */
+function swiftText(json) {
+  const [wrong] = /.{0,40}["\\]#.{0,40}/.exec(json) ?? []
+  if (wrong) throw new Error(`Swift can't hold JSON with "# or \\# in it, as here: ${wrong}`)
+  return `#"${json}"#`
+}
+
 /** The built-in widgets, in the order the web lists them. */
 const widgetsIn = (file) =>
   JSON.parse(text(file)).map((id) => JSON.stringify(JSON.parse(text(file.replace('index.json', `${id}.json`)))))
@@ -184,7 +191,7 @@ const swiftWidgets = (widgets) => `// ${generatedWidgets}
 
 /// The built-in widgets, each as its file has it.
 let builtInWidgets: [String] = [
-${widgets.map((widget) => `    #"${widget}"#`).join(',\n')}
+${widgets.map((widget) => `    ${swiftText(widget)}`).join(',\n')}
 ]
 `
 
@@ -209,7 +216,7 @@ const swiftForms = (forms) => `// ${generatedForms}
 
 /// The pages of settings, each as its file has it.
 let settingsFiles: [String: String] = [
-${forms.map(([name, form]) => `    "${name}": #"${form}"#`).join(',\n')}
+${forms.map(([name, form]) => `    "${name}": ${swiftText(form)}`).join(',\n')}
 ]
 `
 
@@ -229,7 +236,7 @@ const generatedConnections = 'Generated from src/settings/connection-kinds.json 
 const swiftConnections = (kinds) => `// ${generatedConnections}
 
 /// What the form for a connection is made of, as its file has it.
-let connectionKinds = #"${kinds}"#
+let connectionKinds = ${swiftText(kinds)}
 `
 
 const kotlinConnections = (kinds) => `// ${generatedConnections}
@@ -326,8 +333,19 @@ const outputs = [
 
 let isStale = false
 for (const { from, to, read, write } of outputs) {
-  if (!existsSync(path.join(root, from))) continue
   const target = path.join(root, to)
+  // An app pinned to a commit from before the web had the file has nothing to read, and its code can be from a newer pin.
+  if (!existsSync(path.join(root, from))) {
+    if (!existsSync(target)) continue
+    if (process.argv.includes('--check')) {
+      console.error(`${to} is left from a newer pin: there is no ${from}. Run npm run tokens.`)
+      isStale = true
+    } else {
+      rmSync(target)
+      console.log(`Removed ${to}`)
+    }
+    continue
+  }
   const made = write(read(from))
   if (existsSync(target) && readFileSync(target, 'utf8') === made) continue
   if (process.argv.includes('--check')) {
