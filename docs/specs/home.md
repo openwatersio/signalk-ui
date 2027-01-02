@@ -123,7 +123,7 @@ Until someone chooses, the photo suits what the boat reports:
 | Setting | Water temperature: warm is the tropics and cold the high latitudes |
 | Moon | `environment.moon.fraction`, at night |
 
-Foul weather on its way wins over a fair sky now. The photos that fit best take turns, one a day, and a button beside the credit moves on to the next. At night only dim photos are chosen. From dusk to dawn any photo is dimmed to the same limit, and so is one on a boat that doesn't say how light it is, when the colors are Dark.
+Foul weather on its way wins over a fair sky now. A forecast step applies from its time until the next step's, and the last for as long as the steps are apart, or an hour when it is the only one. The fair sky is what the boat publishes as the weather now, then the step that applies now, then the next one when it starts within a step from now and within 12 hours; a forecast that ended or has yet to start says nothing of the sky. The photos that fit best take turns, one a day, and a button beside the credit moves on to the next. At night only dim photos are chosen. From dusk to dawn any photo is dimmed to the same limit, and so is one on a boat that doesn't say how light it is, when the colors are Dark.
 
 ### Choosing
 
