@@ -419,6 +419,10 @@ import Testing
 
     @Test(arguments: Case.all("housekeeping", "restart")) func restart(_ c: Case) {
         #expect(housekeeping(c).waitingForRestart == c.expected.string)
+        // While this app holds an install that Signal K may not list yet, nothing asks for a restart.
+        var holding = housekeeping(c)
+        holding.isHolding = true
+        #expect(holding.waitingForRestart == nil && holding.isChanging)
     }
 }
 
