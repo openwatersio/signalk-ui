@@ -29,17 +29,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Heading
 import io.openwaters.signalk.Message
+import io.openwaters.signalk.MoveHandle
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
-import io.openwaters.signalk.rememberReordering
 import io.openwaters.signalk.core.Priorities
 import io.openwaters.signalk.core.SourceGroup
 import io.openwaters.signalk.server.Connection
@@ -50,6 +52,7 @@ import io.openwaters.signalk.server.priorities
 import io.openwaters.signalk.server.savePriorities
 import io.openwaters.signalk.server.sourceGroups
 import io.openwaters.signalk.server.sourceNames
+import io.openwaters.signalk.rememberRowOrder
 import io.openwaters.signalk.steady
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -220,7 +223,7 @@ private fun Group(names: Map<String, String>, now: () -> SourceGroup, onChange: 
     val group = now()
     val latest by rememberUpdatedState(now)
     val change by rememberUpdatedState(onChange)
-    val order = rememberReordering(with(LocalDensity.current) { ListItemDefaults.SegmentedGap.toPx() }, { latest().sources }) { source, by ->
+    val order = rememberRowOrder({ latest().sources }) { source, by ->
         latest().let { change(it.copy(sources = Priorities.move(it.sources, it.sources.indexOf(source), by))) }
     }
 
@@ -230,12 +233,14 @@ private fun Group(names: Map<String, String>, now: () -> SourceGroup, onChange: 
         SwitchRow("Enabled", !group.isInactive, 0, count) { change(latest().copy(isInactive = !it)) }
         group.sources.forEachIndexed { index, source ->
             key(source) {
+                val moves = order.moves(source)
                 Item(
                     names[source] ?: source, index + 1, count,
-                    with(order) { Modifier.row(source) }.alpha(if (group.isInactive) 0.6f else 1f),
-                    line = source.takeIf { it in names }, isLifted = order.isDragged(source),
+                    with(order) { Modifier.movedAs(source) }.alpha(if (group.isInactive) 0.6f else 1f)
+                        .semantics { customActions = moves.map { (label, move) -> CustomAccessibilityAction(label) { move(); true } } },
+                    line = source.takeIf { it in names }, isLifted = order.dragged == source,
                     leading = { Text("${index + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium.steady) },
-                ) { order.Handle(source) }
+                ) { MoveHandle(order, source) }
             }
         }
     }

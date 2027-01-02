@@ -104,13 +104,14 @@ internal class Removal(
  * @param action the words on the button that sends it.
  * @param failure what comes before the reason when it wasn't sent.
  * @param isValid is asked when someone sends it, and shows what is wrong under the fields.
+ * @param isSaidByField is told why it wasn't sent, and answers whether the first field shows that, in place of the top of the form.
  * @param otherProblem what went wrong with something on the page that isn't sent with the rest.
  * @param more something else to do with what the form is about, by its name, first in the menu.
  */
 @Composable
 internal fun FormPage(
     title: String, action: String, failure: String, isChanged: Boolean, onBack: () -> Unit, onSend: suspend () -> Unit,
-    isValid: () -> Boolean = { true }, removal: Removal? = null, otherProblem: String? = null, more: Pair<String, () -> Unit>? = null,
+    isValid: () -> Boolean = { true }, isSaidByField: (IOException) -> Boolean = { false }, removal: Removal? = null, otherProblem: String? = null, more: Pair<String, () -> Unit>? = null,
     fields: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -122,7 +123,9 @@ internal fun FormPage(
     var isChecking by remember { mutableStateOf(false) }
     var removalText by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun run(failure: String, what: suspend () -> Unit) {
+    val scroll = rememberScrollState()
+
+    fun run(failure: String, isSaid: (IOException) -> Boolean = { false }, what: suspend () -> Unit) {
         if (isBusy) return
         isBusy = true
         focus.clearFocus()
@@ -132,7 +135,9 @@ internal fun FormPage(
                 what()
                 onBack()
             } catch (error: IOException) {
-                problem = "$failure ${error.words}"
+                if (!isSaid(error)) problem = "$failure ${error.words}"
+                // The first field can be out of sight too.
+                else launch { scroll.animateScrollTo(0) }
             } finally {
                 isBusy = false
             }
@@ -140,14 +145,13 @@ internal fun FormPage(
     }
 
     val problems = listOfNotNull(problem, otherProblem)
-    val scroll = rememberScrollState()
     // They are at the top, which can be out of sight on a long form.
     LaunchedEffect(problems) { if (problems.isNotEmpty()) scroll.animateScrollTo(0) }
     // What is on its way goes on without this page, so there is nothing to lose.
     val asks = isChanged && !isBusy
     BackHandler(asks) { isLeaving = true }
     ClosablePage(title, onClose = { if (asks) isLeaving = true else onBack() }, actions = {
-        TextButton({ if (isValid()) run(failure, onSend) }, enabled = !isBusy && !isChecking) { Text(action) }
+        TextButton({ if (isValid()) run(failure, isSaidByField, onSend) }, enabled = !isBusy && !isChecking) { Text(action) }
         if (removal != null || more != null) More(more, removal, enabled = !isBusy && !isChecking) {
             val textNow = removal?.textNow
             if (removal == null) Unit
@@ -185,7 +189,7 @@ internal fun FormPage(
         }
     }
     if (isLeaving) Ask("Leave without saving?", "Your changes to these settings will be lost.", "Leave", "Keep editing", onClose = { isLeaving = false }, onBack)
-    if (isRemoving && removal != null) Ask(removal.title, removalText ?: removal.text, removal.confirm, "Cancel", onClose = { isRemoving = false }) { run(removal.failure, removal.remove) }
+    if (isRemoving && removal != null) Ask(removal.title, removalText ?: removal.text, removal.confirm, "Cancel", onClose = { isRemoving = false }) { run(removal.failure, what = removal.remove) }
 }
 
 @Composable

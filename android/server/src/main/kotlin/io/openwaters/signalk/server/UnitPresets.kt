@@ -89,7 +89,10 @@ internal suspend fun defaultNow(ask: Ask): String? {
     return config["activePreset"].string
 }
 
-/** Saves a custom preset, new or changed. Even a failed save may have been stored, so the list is read again either way. */
+/** Saves a change to a custom preset, which must still be there. */
+suspend fun Session.saveChangedUnitPreset(id: String, preset: JsonObject) = changePresets { saveChangedPreset(it, presetNotes, id, preset) }
+
+/** Saves a preset from a file under [id], in place of one that has it. */
 suspend fun Session.saveUnitPreset(id: String, preset: JsonObject) = changePresets { savePreset(it, presetNotes, id, preset) }
 
 /** Saves a preset as a new one, under an ID nothing has now. */
@@ -108,13 +111,20 @@ suspend fun Session.setDefaultUnits(id: String) = withContext(NonCancellable) {
     presetNotes.clear()
 }
 
-/** The change, what it left undone and reading the presets again all go on when whoever asked has left the page. */
+/**
+ * The change, what it left undone and reading the presets again all go on when whoever asked has left the page. Even a failed
+ * change may have been stored, so they are read again either way. What each looks like can only be new once something was sent.
+ */
 private suspend fun Session.changePresets(change: suspend (Ask) -> String?) = ask { ask ->
+    var wasSent = false
     try {
-        presetNotes.unfinished.value = change(ask)
+        presetNotes.unfinished.value = change { path, body, method ->
+            if (method != "GET") wasSent = true
+            ask(path, body, method)
+        }
     } finally {
         loadUnits()
-        loadUnitSamples()
+        if (wasSent) loadUnitSamples()
     }
 }
 
@@ -126,8 +136,20 @@ private suspend fun Session.changePresets(change: suspend (Ask) -> String?) = as
 internal suspend fun saveNewPreset(ask: Ask, notes: UnitPresetNotes, preset: JsonObject): String? {
     val name = preset["name"].string.orEmpty()
     val list = presets(ask)
-    if (UnitPresets.isTaken(name, null, list)) throw ServerError(409, "Another preset has this name")
+    if (UnitPresets.isTaken(name, null, list)) throw ServerError(409, UnitPresets.NAME_TAKEN)
     return savePreset(ask, notes, UnitPresets.id(name, UnitPresets.ids(list)), preset)
+}
+
+/**
+ * The list is read right before, since another admin may have deleted the preset or given another one its new name since the
+ * form opened. Saving then would make it again, or leave two with one name. As with a new one, the moment between is not
+ * covered, and neither is what another admin changed in the preset itself (see docs/server-issues.md).
+ */
+internal suspend fun saveChangedPreset(ask: Ask, notes: UnitPresetNotes, id: String, preset: JsonObject): String? {
+    val list = presets(ask)
+    if (list["custom"].array.none { it["name"].string == id }) throw ServerError(404, "There’s no such preset")
+    if (UnitPresets.isTaken(preset["name"].string.orEmpty(), id, list)) throw ServerError(409, UnitPresets.NAME_TAKEN)
+    return savePreset(ask, notes, id, preset)
 }
 
 internal suspend fun savePreset(ask: Ask, notes: UnitPresetNotes, id: String, preset: JsonObject): String? {
