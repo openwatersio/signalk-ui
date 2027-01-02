@@ -1,16 +1,22 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.LogLine
 import io.openwaters.signalk.core.Plugin
+import io.openwaters.signalk.core.ServerLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -168,6 +174,72 @@ class PluginsTest {
         session.until { !it.plugins.isPending }
         answer(STORE, """{"message":"The store is away"}""", 500)
         assertEquals("The store is away", runCatching { session.checkForUpdates() }.exceptionOrNull()?.message)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun savesAPluginsSettingsWithItsOtherOptionsAsTheyAreByNow() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"configuration":{"port":1}}""")}]")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        // Someone else turned its log on since.
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"enableLogging":true,"configuration":{"port":1}}""")}]")
+        session.savePluginSettings("tides", Json.parseToJsonElement("""{"port":2}""") as JsonObject, enables = false)
+        assertEquals("""POST $LIST/tides/config {"enabled":false,"enableLogging":true,"configuration":{"port":2}}""", boat.answers.single())
+        boat.answers.clear()
+        answer(LIST, "[${plugin("tides", "null")}]")
+        session.savePluginSettings("tides", Json.parseToJsonElement("""{"port":3}""") as JsonObject, enables = true)
+        assertEquals("""POST $LIST/tides/config {"configuration":{"port":3},"enabled":true}""", boat.answers.single())
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun turnsAPluginsLogsOnWithItsOtherOptionsAsTheyAre() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":true,"configuration":{"port":1}}""")}]")
+        answer("/skServer/settings", """{"options":{"enablePluginLogging":false}}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        session.setPluginRecording("tides", PluginRecording.DEBUG, true)
+        assertEquals("""POST $LIST/tides/config {"enabled":true,"configuration":{"port":1},"enableDebug":true}""", boat.answers.single())
+        assertEquals(false, session.keepsPluginLogs())
+        answer("/skServer/settings", """{"options":{}}""")
+        assertEquals(true, session.keepsPluginLogs())
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun readsTheServersLogWhileSomeoneAsksForItAndKeepsItsLinesWhenTheConnectionIsLost() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        boat.logs += """{"type":"LOG","data":{"ts":"10:00","row":"signalk-tides started"}}"""
+        boat.logs += """{"type":"LOG","data":{"ts":"10:01","row":"tides failed","isError":true}}"""
+        val session = looking()
+        val seen = Channel<ServerLog>(Channel.CONFLATED)
+        val reading = launch { session.serverLog().collect { seen.send(it) } }
+        suspend fun until(isIt: (ServerLog) -> Boolean) = withTimeout(20.seconds) { seen.receiveAsFlow().first(isIt) }
+        val read = until { it.lines.size == 2 }
+        assertEquals(listOf(LogLine("10:00", "signalk-tides started", id = 0), LogLine("10:01", "tides failed", isError = true, id = 1)), read.lines)
+        assertTrue(read.isLive)
+        // The lines stay while nothing comes, and the server's own start the log over when it is back.
+        boat.logs.clear()
+        boat.logs += """{"type":"LOG","data":{"ts":"10:05","row":"signalk-server started"}}"""
+        boat.logSocket!!.close(1001, null)
+        assertEquals(2, until { !it.isLive }.lines.size)
+        assertEquals(listOf(LogLine("10:05", "signalk-server started", id = 2)), until { it.isLive && it.lines.size == 1 }.lines)
+        boat.logSocket!!.send("""{"type":"LOG_CLEARED"}""")
+        assertEquals(emptyList<LogLine>(), until { it.lines.isEmpty() }.lines)
+        reading.cancel()
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun savesOfAPluginsOptionsWaitForEachOther() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":true}""")}]")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        // The server answers with what was saved last, as Signal K does.
+        boat.instead[LIST] = { boat.json("[${plugin("tides", boat.answers.lastOrNull()?.substringAfter("config ") ?: """{"enabled":true}""")}]") }
+        val debug = async { session.setPluginRecording("tides", PluginRecording.DEBUG, true) }
+        val data = async { session.setPluginRecording("tides", PluginRecording.DATA_LOG, true) }
+        debug.await()
+        data.await()
+        assertEquals(2, boat.answers.size)
+        assertTrue(boat.answers.last(), """"enableDebug":true""" in boat.answers.last() && """"enableLogging":true""" in boat.answers.last())
         coroutineContext.cancelChildren()
     }
 }

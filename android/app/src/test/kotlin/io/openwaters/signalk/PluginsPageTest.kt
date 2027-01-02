@@ -153,11 +153,10 @@ class PluginsPageTest {
         compose.onNodeWithContentDescription("wind enabled").assertIsOn().performClick()
         compose.onNodeWithContentDescription("wind enabled").assertIsOff().assertIsNotEnabled()
         answer.complete(Unit)
-        for (row in listOf("Data", "Log", "About", "Settings")) compose.onNodeWithText(row).performClick()
-        assertEquals(
-            listOf("wind false", "Web(page=/data?source=wind)", "Web(page=/plugins/signalk-wind/log)", "Web(page=/plugins/signalk-wind/about)", "Web(page=/plugins/signalk-wind)"),
-            did,
-        )
+        for (row in listOf("Data", "Log", "About")) compose.onNodeWithText(row).performClick()
+        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "Web(page=/plugins/signalk-wind/about)"), did)
+        // It has no settings.
+        compose.onAllNodesWithText("Settings").assertCountEquals(0)
     }
 
     @Test fun aPluginThatNeedsSettingsSaysSoAndStaysOff() {
@@ -216,6 +215,19 @@ class PluginsPageTest {
         compose.waitUntil(5_000) { did == listOf("check") }
         answer.completeExceptionally(ServerError(500, "The store is away."))
         compose.onNodeWithText("Couldn’t check for updates").assertIsDisplayed()
+    }
+
+    @Test fun settingsTheAppDrawsOpenItsFormAndTheRestTheWebUIsPage() {
+        showOne("signalk-depth")
+        compose.onNodeWithText("Settings").performClick()
+        assertEquals(listOf("PluginSettings(id=signalk-depth)"), did)
+    }
+
+    @Test fun settingsTheAppCannotDrawOpenTheWebUIsPage() {
+        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"}}}}"""
+        showOne("signalk-lists", Plugins().withLists(Json.parseToJsonElement("[${plugin("lists", more = lists)}]"), Json.parseToJsonElement("[]")))
+        compose.onNodeWithText("Settings").performClick()
+        assertEquals(listOf("Web(page=/plugins/signalk-lists)"), did)
     }
 
     @Test fun aPluginThatIsGoneSaysSo() {

@@ -55,13 +55,13 @@ import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
-import io.openwaters.signalk.core.ServerLog
+import io.openwaters.signalk.core.ServerLogging
 import io.openwaters.signalk.covered
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.clearServerLog
 import io.openwaters.signalk.server.logRequests
 import io.openwaters.signalk.server.logsRequests
-import io.openwaters.signalk.server.serverLog
+import io.openwaters.signalk.server.serverLogging
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -72,8 +72,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @param count how many there have been, with those that are no longer kept, so each line has a number that stays.
  */
-internal data class HeardLines(val lines: List<ServerLog.Line> = emptyList(), val count: Int = 0) {
-    operator fun plus(line: ServerLog.Line) = HeardLines(ServerLog.adding(line, lines), count + 1)
+internal data class HeardLines(val lines: List<ServerLogging.Line> = emptyList(), val count: Int = 0) {
+    operator fun plus(line: ServerLogging.Line) = HeardLines(ServerLogging.adding(line, lines), count + 1)
 }
 
 /** What Signal K logs, as it happens. */
@@ -82,13 +82,13 @@ fun ServerLogPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit
     val state by session.state.collectAsStateWithLifecycle()
     AdminsOnly(session, onBack)
     var heard by remember(session) { mutableStateOf<HeardLines?>(null) }
-    var debug by remember(session) { mutableStateOf<ServerLog.Debug?>(null) }
+    var debug by remember(session) { mutableStateOf<ServerLogging.Debug?>(null) }
     var logsRequests by remember(session) { mutableStateOf<Boolean?>(null) }
     HearServerLog(session, lines = true, onEnd = { debug = null }) {
         when (it) {
-            is ServerLog.Event.Logged -> heard = (heard ?: HeardLines()) + it.line
-            ServerLog.Event.Cleared -> heard = HeardLines()
-            is ServerLog.Event.Debugging -> debug = it.debug
+            is ServerLogging.Event.Logged -> heard = (heard ?: HeardLines()) + it.line
+            ServerLogging.Event.Cleared -> heard = HeardLines()
+            is ServerLogging.Event.Debugging -> debug = it.debug
         }
     }
     LaunchedEffect(session, state.url) {
@@ -110,7 +110,7 @@ fun ServerLogPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit
  * @param onEnd is told each time it stops listening. What it heard of the settings can be out of date from then on.
  */
 @Composable
-internal fun HearServerLog(session: Session, lines: Boolean, onEnd: () -> Unit, onEvent: (ServerLog.Event) -> Unit) {
+internal fun HearServerLog(session: Session, lines: Boolean, onEnd: () -> Unit, onEvent: (ServerLogging.Event) -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val hear by rememberUpdatedState(onEvent)
     val end by rememberUpdatedState(onEnd)
@@ -119,7 +119,7 @@ internal fun HearServerLog(session: Session, lines: Boolean, onEnd: () -> Unit, 
         if (state.url != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 try {
-                    session.serverLog(lines).collect { hear(it) }
+                    session.serverLogging(lines).collect { hear(it) }
                 } catch (_: IOException) {
                     // The boat's own connection says whether Signal K is there.
                 } finally {
@@ -139,7 +139,7 @@ internal fun HearServerLog(session: Session, lines: Boolean, onEnd: () -> Unit, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ServerLogLines(
-    heard: HeardLines?, debug: ServerLog.Debug?, logsRequests: Boolean?, onBack: () -> Unit, onDebug: () -> Unit,
+    heard: HeardLines?, debug: ServerLogging.Debug?, logsRequests: Boolean?, onBack: () -> Unit, onDebug: () -> Unit,
     onLogRequests: suspend (Boolean) -> Unit, onClear: suspend () -> Unit,
 ) {
     val failure = remember { Failure() }
@@ -188,7 +188,7 @@ private fun Lines(heard: HeardLines, inside: PaddingValues) {
 }
 
 @Composable
-private fun LogLine(line: ServerLog.Line) {
+private fun LogLine(line: ServerLogging.Line) {
     val timeColor = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
         buildAnnotatedString {
@@ -202,7 +202,7 @@ private fun LogLine(line: ServerLog.Line) {
 
 @Composable
 private fun More(
-    debug: ServerLog.Debug?, logsRequests: Boolean?, failure: Failure, onDebug: () -> Unit, onLogRequests: suspend (Boolean) -> Unit, onClear: suspend () -> Unit,
+    debug: ServerLogging.Debug?, logsRequests: Boolean?, failure: Failure, onDebug: () -> Unit, onLogRequests: suspend (Boolean) -> Unit, onClear: suspend () -> Unit,
 ) = Box {
     val scope = rememberCoroutineScope()
     var isOpen by remember { mutableStateOf(false) }
@@ -212,7 +212,7 @@ private fun More(
     val canChange = logsRequests != null && saving == null
     IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
     DropdownMenu(isOpen, { isOpen = false }) {
-        DropdownMenuItem({ TwoLines("Debug logging", (debug ?: ServerLog.Debug()).line) }, { isOpen = false; onDebug() })
+        DropdownMenuItem({ TwoLines("Debug logging", (debug ?: ServerLogging.Debug()).line) }, { isOpen = false; onDebug() })
         DropdownMenuItem(
             { TwoLines("Log each request", "From every page and app") },
             {

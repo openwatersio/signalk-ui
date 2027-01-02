@@ -26,7 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import io.openwaters.signalk.core.Look
-import io.openwaters.signalk.core.ServerLog
+import io.openwaters.signalk.core.ServerLogging
 import io.openwaters.signalk.core.text
 import io.openwaters.signalk.pages.Answer
 import io.openwaters.signalk.pages.DebugLoggingList
@@ -68,7 +68,7 @@ class ServerLogPageTest {
     private val did = mutableListOf<String>()
     private var answer = CompletableDeferred<Unit>()
     private var heard by mutableStateOf<HeardLines?>(HeardLines())
-    private var debug by mutableStateOf<ServerLog.Debug?>(ServerLog.Debug())
+    private var debug by mutableStateOf<ServerLogging.Debug?>(ServerLogging.Debug())
     private var logsRequests by mutableStateOf<Boolean?>(true)
     private var parts by mutableStateOf<Answer<List<String>>?>(Answer.Known(listOf("signalk-server:api", "express:router")))
 
@@ -87,9 +87,9 @@ class ServerLogPageTest {
         settings = remember { DebugSettings(scope, { did += "remember $it"; answer.await() }, { did += it.text; answer.await() }).apply { hear(debug) } }
         SignalKTheme(Look.LIGHT) { DebugLoggingList(settings, parts, { did += "retry" }, { did += "back" }) }
     }
-    private fun hear(debug: ServerLog.Debug?) = compose.runOnIdle { settings.hear(debug) }
+    private fun hear(debug: ServerLogging.Debug?) = compose.runOnIdle { settings.hear(debug) }
 
-    private fun log(vararg texts: String) = compose.runOnIdle { for (text in texts) heard = heard!! + ServerLog.Line("Jan 01 22:51:51", text) }
+    private fun log(vararg texts: String) = compose.runOnIdle { for (text in texts) heard = heard!! + ServerLogging.Line("Jan 01 22:51:51", text) }
     private fun line(text: String) = compose.onNodeWithText("Jan 01 22:51:51  $text")
     private fun more() = compose.onNodeWithContentDescription("More").performClick()
     private fun requests() = compose.onNode(hasText("Log each request") and isToggleable())
@@ -106,7 +106,7 @@ class ServerLogPageTest {
     }
 
     @Test fun followsTheNewestUntilSomeoneScrollsUp() {
-        heard = (1..ServerLog.LIMIT).fold(HeardLines()) { all, it -> all + ServerLog.Line("Jan 01 22:51:51", "line $it") }
+        heard = (1..ServerLogging.LIMIT).fold(HeardLines()) { all, it -> all + ServerLogging.Line("Jan 01 22:51:51", "line $it") }
         showLog()
         line("line 1000").assertIsDisplayed()
         // More than one can come before the page is drawn again, and the oldest go.
@@ -130,7 +130,7 @@ class ServerLogPageTest {
         showLog()
         more()
         compose.onNodeWithText("Useful when reporting a problem", substring = true).assertExists()
-        debug = ServerLog.Debug(listOf("a", "b"))
+        debug = ServerLogging.Debug(listOf("a", "b"))
         compose.onNodeWithText("For 2 parts of Signal K", substring = true).assertExists()
         compose.onNodeWithText("Debug logging").performClick()
         assertEquals(listOf("debug"), did)
@@ -177,7 +177,7 @@ class ServerLogPageTest {
     }
 
     @Test fun aPartThatIsBeingChangedHoldsTheOthers() {
-        debug = ServerLog.Debug(listOf("by:hand"))
+        debug = ServerLogging.Debug(listOf("by:hand"))
         showParts()
         part("by:hand").assertIsOn()
         part("express:router").assertIsOff().performClick()
@@ -202,7 +202,7 @@ class ServerLogPageTest {
     @Test fun aFailedChangeLeavesWhatTheServerSaidSince() {
         showParts()
         part("express:router").performClick()
-        hear(ServerLog.Debug(listOf("signalk-server:api")))
+        hear(ServerLogging.Debug(listOf("signalk-server:api")))
         answer.completeExceptionally(ServerError(400, "No."))
         compose.onNodeWithText("Close").performClick()
         part("signalk-server:api").assertIsOn()
@@ -279,7 +279,7 @@ class ServerLogPageTest {
         showParts()
         part("Keep logging after a restart").assertIsNotEnabled()
         part("express:router").assertIsNotEnabled()
-        hear(ServerLog.Debug(isRemembered = true))
+        hear(ServerLogging.Debug(isRemembered = true))
         part("express:router").assertIsEnabled()
         part("Keep logging after a restart").assertIsOn().performClick().assertIsOff()
         assertEquals(listOf("remember false"), did)

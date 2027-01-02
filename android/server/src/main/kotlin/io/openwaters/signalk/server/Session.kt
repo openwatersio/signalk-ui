@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -268,6 +269,8 @@ class Session(
 
     /** Everything below is only touched here, one step at a time. */
     internal val line = dispatcher.limitedParallelism(1)
+    /** A save of a plugin's options reads them and then replaces them all, so one finishes before the next reads. */
+    internal val pluginSaves = Mutex()
     private var running: Job? = null
     @Volatile private var isWanted = false
     private var stream: Stream? = null
@@ -1515,7 +1518,7 @@ class Session(
         private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private val NO_STORE = JsonObject(mapOf("installing" to JsonArray(emptyList()), "storeAvailable" to JsonPrimitive(false)))
         private const val UNREACHABLE = "Can’t reach Signal K."
-        private const val RETRY_MS = 2000L
+        internal const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */
         private const val LOCKED_RETRY_MS = 30_000L
         private const val ASK_EVERY_MS = 3000L

@@ -1,7 +1,7 @@
 package io.openwaters.signalk.server
 
-import io.openwaters.signalk.core.ServerLog
-import io.openwaters.signalk.core.ServerLog.Event
+import io.openwaters.signalk.core.ServerLogging
+import io.openwaters.signalk.core.ServerLogging.Event
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** What the server logs, and what an admin changes about it. */
-class ServerLogTest {
+class ServerLoggingTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = object : ServerStore {
         override fun load() = emptyList<SavedServer>()
@@ -55,9 +55,9 @@ class ServerLogTest {
             """{"type":"LOG","data":{"ts":"Jan 01 22:51:51","row":"It broke","isError":true}}""", """{"type":"LOG_CLEARED"}""",
         )
         val session = admin()
-        val heard = withTimeout(20.seconds) { session.serverLog(lines = true).take(4).toList() }
+        val heard = withTimeout(20.seconds) { session.serverLogging(lines = true).take(4).toList() }
         assertEquals(
-            listOf(Event.Cleared, Event.Debugging(ServerLog.Debug(listOf("a", "b"), true)), Event.Logged(ServerLog.Line("Jan 01 22:51:51", "It broke", true)), Event.Cleared), heard,
+            listOf(Event.Cleared, Event.Debugging(ServerLogging.Debug(listOf("a", "b"), true)), Event.Logged(ServerLogging.Line("Jan 01 22:51:51", "It broke", true)), Event.Cleared), heard,
         )
         until { ask in boat.sent && boat.eventSocket == null }
     }
@@ -65,13 +65,13 @@ class ServerLogTest {
     @Test fun debugLoggingDoesNotAskForTheLines() = runBlocking<Unit> {
         boat.events += """{"type":"DEBUG_SETTINGS","data":{"debugEnabled":"","rememberDebug":false}}"""
         val session = admin()
-        assertEquals(Event.Debugging(ServerLog.Debug()), withTimeout(20.seconds) { session.serverLog(lines = false).first() })
+        assertEquals(Event.Debugging(ServerLogging.Debug()), withTimeout(20.seconds) { session.serverLogging(lines = false).first() })
         assertFalse(ask in boat.sent)
     }
 
     @Test fun sendsEachChangeAsTheWebDoes() = runBlocking<Unit> {
         val session = admin()
-        session.setDebug(ServerLog.Debug(listOf("a")).body("b", true))
+        session.setDebug(ServerLogging.Debug(listOf("a")).body("b", true))
         session.rememberDebug(true)
         session.clearServerLog()
         assertNull(session.housekeeping.value.waitingForRestart)

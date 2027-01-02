@@ -1,60 +1,38 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
-/** What Signal K logs, and which of its parts log more. The web's page is src/pages/ServerLogPage.tsx. */
-object ServerLog {
-    /** As many lines as the web keeps. */
-    const val LIMIT = 1000
+/**
+ * A line of the server's log.
+ *
+ * @property id tells it from every other line read over the same connection, also from one that says the same.
+ */
+data class LogLine(val time: String, val text: String, val isError: Boolean = false, val id: Long = 0) {
+    companion object {
+        /** The server colors its log for a terminal. */
+        private val COLORS = Regex("\u001b\\[[0-9;]*m")
 
-    /** One thing the server logged, at a time written as the server wrote it. */
-    data class Line(val time: String, val text: String, val isError: Boolean = false)
-
-    /** Which parts of Signal K log more than usual, named the way the server names them, such as signalk-server:api:course. */
-    data class Debug(val enabled: List<String> = emptyList(), val isRemembered: Boolean = false) {
-        /** What it is once a part is turned on or off. */
-        fun setting(part: String, isEnabled: Boolean) =
-            copy(enabled = if (!isEnabled) enabled.filter { it != part } else if (part in enabled) enabled else enabled + part)
-
-        /** What the server takes for the whole list. */
-        fun body(part: String, isEnabled: Boolean): JsonElement =
-            JsonObject(mapOf("value" to JsonPrimitive(setting(part, isEnabled).enabled.joinToString(","))))
-
-        /** What leads to them says how many log more. */
-        val line get() = if (enabled.isEmpty()) "Useful when reporting a problem" else "For ${enabled.size} ${if (enabled.size == 1) "part" else "parts"} of Signal K"
-
-        /** The parts to list. Ones turned on by hand may not be known to the server yet. */
-        fun parts(known: List<String>, matching: String = ""): List<String> =
-            (enabled + known).distinct().filter { it.contains(matching.trim(), ignoreCase = true) }.sorted()
+        /** @param data what a "LOG" event brings. */
+        fun of(data: JsonElement?, id: Long = 0) =
+            LogLine(data["ts"].string.orEmpty(), data["row"].string.orEmpty().replace(COLORS, "").trimEnd(), data["isError"].bool == true, id)
     }
+}
 
-    /** What the server says on its stream that these pages show. */
-    sealed interface Event {
-        data class Logged(val line: Line) : Event
-        data object Cleared : Event
-        data class Debugging(val debug: Debug) : Event
+/** How many lines are kept for someone who reads the log, as the web's src/server/connection.ts keeps. */
+const val LOG_LINES = 1000
 
-        companion object {
-            /** Null for anything else the server says. */
-            fun from(message: JsonElement): Event? {
-                val data = message["data"]
-                return when (message["type"].string) {
-                    "LOG" -> data["row"].string?.let { Logged(Line(data["ts"].string.orEmpty(), plain(it), data["isError"].bool == true)) }
-                    "LOG_CLEARED" -> Cleared
-                    "DEBUG_SETTINGS" -> Debugging(Debug(data["debugEnabled"].string.orEmpty().split(',').filter { it.isNotEmpty() }.distinct(), data["rememberDebug"].bool == true))
-                    else -> null
-                }
-            }
-        }
-    }
+/**
+ * The server's log as far as it was read.
+ *
+ * @property isLive whether new lines arrive. Without that, having no lines says nothing about the log.
+ */
+data class ServerLog(val lines: List<LogLine> = emptyList(), val isLive: Boolean = false)
 
-    private val COLORS = Regex("\u001b\\[[0-9;]*m")
-
-    /** The server colors what it logs for a terminal. */
-    fun plain(row: String) = row.replace(COLORS, "").trimEnd()
-
-    /** The lines with one more, without the oldest once there are too many. */
-    fun adding(line: Line, lines: List<Line>) = (lines + line).takeLast(LIMIT)
+/**
+ * The lines about one plugin, as the web's src/plugins/log.ts finds them. The server labels what a plugin logs with its
+ * package name or its own ID. Some lines, such as the rest of a crash report, have no label.
+ */
+fun List<LogLine>.about(packageName: String, pluginId: String?): List<LogLine> {
+    val labels = listOfNotNull(packageName, pluginId).map { Regex("(^|[^\\w/-])${Regex.escape(it)}($|[^\\w/-])", RegexOption.IGNORE_CASE) }
+    return filter { line -> labels.any { it.containsMatchIn(line.text) } }
 }

@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.R
-import io.openwaters.signalk.core.ServerLog
+import io.openwaters.signalk.core.ServerLogging
 import io.openwaters.signalk.group
 import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Session
@@ -58,21 +58,21 @@ import java.io.IOException
  */
 internal class DebugSettings(private val scope: CoroutineScope, private val onRemember: suspend (Boolean) -> Unit, private val onSet: suspend (JsonElement) -> Unit) {
     /** Missing until the server has said it, and nothing can be changed before that. What the server says counts as new even if it is the same. */
-    var now by mutableStateOf<ServerLog.Debug?>(null, referentialEqualityPolicy())
+    var now by mutableStateOf<ServerLogging.Debug?>(null, referentialEqualityPolicy())
         private set
     private var isChanging by mutableStateOf(false)
     val canChange get() = now != null && !isChanging
     val failure = Failure()
 
     /** @param debug what the server says, or null once it is no longer listened to. */
-    fun hear(debug: ServerLog.Debug?) {
+    fun hear(debug: ServerLogging.Debug?) {
         now = debug
     }
 
     fun remember(remembers: Boolean) = change({ it.copy(isRemembered = remembers) }) { onRemember(remembers) }
     fun set(part: String, isEnabled: Boolean) = change({ it.setting(part, isEnabled) }) { onSet(it.body(part, isEnabled)) }
 
-    private fun change(to: (ServerLog.Debug) -> ServerLog.Debug, send: suspend (before: ServerLog.Debug) -> Unit) {
+    private fun change(to: (ServerLogging.Debug) -> ServerLogging.Debug, send: suspend (before: ServerLogging.Debug) -> Unit) {
         val before = now ?: return
         if (isChanging) return
         val next = to(before)
@@ -96,7 +96,7 @@ fun DebugLoggingPage(session: Session, onBack: () -> Unit) {
     var parts by remember(session) { mutableStateOf<Answer<List<String>>?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     val isConnecting = state.url == null && state.connection == Connection.CONNECTING
-    HearServerLog(session, lines = false, onEnd = { settings.hear(null) }) { if (it is ServerLog.Event.Debugging) settings.hear(it.debug) }
+    HearServerLog(session, lines = false, onEnd = { settings.hear(null) }) { if (it is ServerLogging.Event.Debugging) settings.hear(it.debug) }
     LaunchedEffect(session, state.url, isConnecting, tries) {
         if (isConnecting || parts is Answer.Known) return@LaunchedEffect
         parts = try {
@@ -111,7 +111,7 @@ fun DebugLoggingPage(session: Session, onBack: () -> Unit) {
 @Composable
 internal fun DebugLoggingList(settings: DebugSettings, parts: Answer<List<String>>?, onRetry: () -> Unit, onBack: () -> Unit) {
     val search = rememberTextFieldState()
-    val known = settings.now ?: ServerLog.Debug()
+    val known = settings.now ?: ServerLogging.Debug()
     val found = if (parts is Answer.Known) remember(known, parts, search.text) { known.parts(parts.value, search.text.toString()) } else emptyList()
     ListPage("Debug logging", onBack) {
         // Someone searching is looking for a part.
