@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -263,6 +264,23 @@ class Session(
     internal val pluginsNow = MutableStateFlow(PluginsState())
     /** The packages on the boat, for an admin. They are read along with [housekeeping], while someone follows that. */
     val plugins: StateFlow<PluginsState> = pluginsNow.asStateFlow()
+    internal val catalogNow = MutableStateFlow(CatalogState())
+    /** The read of the store's offer that is under way, which everyone who asks meanwhile waits for. */
+    internal var catalogRead: Deferred<Unit>? = null
+    /** When the store's offer was last read, by [now]. None when it wasn't, or is to be read again: that clock starts near nothing. */
+    internal var catalogReadAt: Long? = null
+    /** How often Check for updates has made the store's offer old. */
+    internal var catalogChecks = 0
+    internal val installsNow = MutableStateFlow(emptySet<String>())
+    /** Which request holds each of them, so that one from before a change of boat or of who is signed in lets go of nothing. */
+    internal val installHolders = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    /**
+     * The packages whose install or update was asked for and that the store may not list yet. A restart would cut them
+     * off, and asking again would queue them twice.
+     */
+    val installs: StateFlow<Set<String>> = installsNow
+    /** What the plugin store offers, once [loadCatalog] has read it. */
+    val catalog: StateFlow<CatalogState> = catalogNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
     internal var connectionReads = 0
     internal var sourceNameReads = 0
@@ -435,6 +453,9 @@ class Session(
                     _housekeeping.value = HousekeepingState()
                     connectionsNow.value = ConnectionsState()
                     pluginsNow.value = PluginsState()
+                    catalogNow.value = CatalogState()
+        installHolders.clear()
+        installsNow.value = emptySet()
                 }
                 launch {
                     while (true) {
@@ -722,6 +743,7 @@ class Session(
         val path = "/signalk/v2/api/notifications/${part(id)}"
         scope.async(line) {
             val http = reachable()
+            val live = stream
             if (answer != Answer.CLEAR) return@async http.ask("$path/${answer.name.lowercase()}", method = "POST").let {}
             // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
             // worse, and that someone acknowledged that too, which has a time of its own.
@@ -736,6 +758,10 @@ class Session(
             val status = now["status"]
             // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
             // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
+            // While the boat is away, what was heard last says nothing of now. It is kept for the screen. The stream goes
+            // first when the connection ends, before the rest has been put away, and a boat that came back has another.
+            val isHere = live != null && stream === live && state.value.connection == Connection.OPEN && state.value.url == http.url
+            if (!isHere) throw IOException(UNREACHABLE)
             val heardNow = heard.ordered.find { it.id == id }
             val isSame = status["acknowledged"].bool == true && status["acknowledgedAt"].string == notification.acknowledgedAt &&
                 heardNow?.canClear == true && heardNow.acknowledgedAt == notification.acknowledgedAt
@@ -1111,7 +1137,9 @@ class Session(
     private fun keepHouse(change: (Housekeeping) -> Housekeeping) = _housekeeping.update { it.copy(housekeeping = change(it.housekeeping).look(now())) }
 
     /** It only goes forward, whatever someone does to the phone's clock. */
-    private fun now() = System.nanoTime() / 1_000_000
+    /** How long the machine has run, in milliseconds, where that is what its clock counts. A test sets it. */
+    internal var uptime: () -> Long = { System.nanoTime() / 1_000_000 }
+    internal fun now() = uptime()
 
     /** Counts the times each list was asked for, since only the last answer is current. */
     private var listReads = 0
@@ -1290,7 +1318,7 @@ class Session(
                 // Without an answer, that install could be under way.
                 if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
                 val now = _housekeeping.value
-                if (now.housekeeping.isChanging || (isWaiting && now.waitingForRestart == null)) return@async say(null)
+                if (now.housekeeping.isChanging || installsNow.value.isNotEmpty() || (isWaiting && now.waitingForRestart == null)) return@async say(null)
                 val boat = reachable()
                 isSent = true
                 withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { boat.ask("/skServer/restart", method = "PUT") } ?: throw IOException()
@@ -1385,6 +1413,9 @@ class Session(
         dismissalReads++
         _housekeeping.value = HousekeepingState()
         pluginsNow.value = PluginsState()
+        catalogNow.value = CatalogState()
+        installHolders.clear()
+        installsNow.value = emptySet()
         connectionReads++
         sourceNameReads++
         connectionsNow.value = ConnectionsState()
@@ -1521,7 +1552,7 @@ class Session(
         /** The server drops a request after an hour, and doesn't say so. */
         private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private val NO_STORE = JsonObject(mapOf("installing" to JsonArray(emptyList()), "storeAvailable" to JsonPrimitive(false)))
-        private const val UNREACHABLE = "Can’t reach Signal K."
+        internal const val UNREACHABLE = "Can’t reach Signal K."
         internal const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */
         private const val LOCKED_RETRY_MS = 30_000L

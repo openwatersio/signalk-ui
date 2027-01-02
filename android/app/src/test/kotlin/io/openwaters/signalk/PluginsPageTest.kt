@@ -80,7 +80,7 @@ class PluginsPageTest {
         compose.onNodeWithText("Chart").performClick()
         compose.onNodeWithContentDescription("Install a plugin").performClick()
         compose.onNodeWithContentDescription("1 update available").performClick()
-        assertEquals(listOf("Plugin(id=chart)", "Web(page=/plugins/add)", "Web(page=/plugins/updates)"), did)
+        assertEquals(listOf("Plugin(id=chart)", "AddPlugin(query=)", "Web(page=/plugins/updates)"), did)
     }
 
     @Test fun aSearchNarrowsTheListAndOffersTheWholeStoreWhenNothingMatches() {
@@ -92,7 +92,7 @@ class PluginsPageTest {
         compose.onNode(hasSetTextAction()).performTextInput(" sounder ")
         compose.onNodeWithText("Nothing installed matches “depth sounder”").assertIsDisplayed()
         compose.onNodeWithText("Search all plugins").performClick()
-        assertEquals(listOf("Web(page=/plugins/add?q=depth%20sounder%20)"), did)
+        assertEquals(listOf("AddPlugin(query=depth sounder)"), did)
         compose.onNodeWithContentDescription("Clear").performClick()
         compose.onNodeWithText("Chart").assertIsDisplayed()
     }
@@ -131,7 +131,7 @@ class PluginsPageTest {
         error = null
         compose.onNodeWithText("No plugins yet").assertIsDisplayed()
         compose.onNodeWithText("Install a plugin").performClick()
-        assertEquals(listOf("Web(page=/plugins/add)"), did)
+        assertEquals(listOf("AddPlugin(query=)"), did)
     }
 
     @Test fun checkingForUpdatesSaysOnlyWhenItFails() {
@@ -195,10 +195,10 @@ class PluginsPageTest {
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
     }
 
-    @Test fun oneOnItsWayOpensTheWebUIsPage() {
+    @Test fun oneOnItsWayOpensItsPageWhichSaysSo() {
         showList()
         compose.onNodeWithText("Coming").performClick()
-        assertEquals(listOf("Web(page=/plugins/signalk-coming)"), did)
+        assertEquals(listOf("Plugin(id=signalk-coming)"), did)
     }
 
     @Test fun oneThatCannotRunHasNoSwitch() {

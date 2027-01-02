@@ -44,6 +44,18 @@ data class Plugin(
     val deprecated: String?,
     val installed: Installed?,
     val change: PluginChange?,
+    /** The newest version the store has. Nothing when the store doesn't list it. */
+    val version: String = "",
+    /** When that version came out, as the store writes it. */
+    val updated: String? = null,
+    /** Packages the server installs along with it. */
+    val requires: List<String> = emptyList(),
+    /** Packages its author suggests to go with it. */
+    val recommends: List<String> = emptyList(),
+    val downloadsPerWeek: Double = 0.0,
+    val stars: Double = 0.0,
+    /** Whether the registry saw it start. Nothing when it hasn't tried, or couldn't tell. */
+    val starts: Boolean? = null,
 ) {
     data class Installed(
         val version: String,
@@ -116,6 +128,9 @@ data class Plugin(
             PluginChange.Step.WORKING -> Words(change.kind.working, isBusy = true)
             null -> if (installed?.state == State.OFF) Words("Disabled") else null
         }
+
+    /** What ends its row among what the store offers: how a change to it is going, or that the boat has it. */
+    val storeMark: Words? get() = if (change != null) mark else if (installed != null) Words("Installed") else null
 }
 
 /** Which of the installed plugins a list shows. */
@@ -166,6 +181,19 @@ data class Plugins private constructor(private val packages: Packages, private v
         }
     }
 
+    /** What the store offers, from its whole answer to /skServer/appstore/available, with what is installed of it by now. */
+    fun catalog(store: JsonElement): Catalog {
+        val listed = store["available"].array.orEmpty().mapNotNullTo(mutableSetOf()) { it["name"].string }
+        val all = packages.offered(store)
+        return Catalog(all, all.mapNotNullTo(mutableSetOf()) { it.id.takeIf { id -> id !in listed } })
+    }
+
+    /**
+     * What is installed or changing, without what each plugin says about how it is doing. It is the same for as long as
+     * a list made of the packages would be.
+     */
+    val packaged: List<Any?> by lazy { packages.list.filter { it.installed != null || it.change != null }.map { listOf(it.id, it.installed?.version, it.installed?.update, it.change) } }
+
     /** The server hasn't said yet what is installed. */
     val isPending get() = packages.plugins == null
 
@@ -208,22 +236,38 @@ data class Plugins private constructor(private val packages: Packages, private v
 
     /** What the server last said, with the list made of it once and kept. */
     private class Packages(val plugins: List<JsonElement>?, val webapps: List<JsonElement>?, val store: Store?) {
-        val list: List<Plugin> by lazy {
-            fun named(list: List<JsonElement>?, key: String) = list.orEmpty().mapNotNull { one -> (one as? JsonObject)?.let { found -> found[key].string?.let { it to found } } }.toMap()
-            val pluginOf = named(plugins, "packageName")
-            val webappOf = named(webapps, "name")
-            val names = Collator.getInstance().apply { strength = Collator.PRIMARY }
-            (pluginOf.keys + webappOf.keys + store?.entries?.keys.orEmpty() - HIDDEN)
-                .map { plugin(it, store?.entries?.get(it), pluginOf[it], webappOf[it]) }
-                .sortedWith { a, b -> names.compare(a.name, b.name) }
+        private val pluginOf by lazy { named(plugins, "packageName") }
+        private val webappOf by lazy { named(webapps, "name") }
+
+        /**
+         * Everything the store offers, from its whole answer, with what that answer and the server's lists say is
+         * installed or changing. What is installed and the store doesn't list is among them, as it is on the web.
+         */
+        fun offered(store: JsonElement): List<Plugin> {
+            val changing = named(store["installing"].array, "name")
+            val onServer = named(store["installed"].array, "name")
+            val offered = (named(store["available"].array, "name") - HIDDEN).map { (id, entry) ->
+                plugin(id, entry, pluginOf[id], webappOf[id], changing[id] ?: this.store?.changing?.get(id), onServer[id]["installedVersion"].string ?: this.store?.installed?.get(id))
+            }
+            val ids = offered.mapTo(mutableSetOf()) { it.id }
+            return (offered + list.filter { it.installed != null && it.id !in ids }).sortedWith { a, b -> NAMES.compare(a.name, b.name) }
         }
 
-        private fun plugin(id: String, entry: JsonObject?, plugin: JsonObject?, webapp: JsonObject?): Plugin {
+        val list: List<Plugin> by lazy {
+            (pluginOf.keys + webappOf.keys + store?.entries?.keys.orEmpty() - HIDDEN)
+                .map { plugin(it, store?.entries?.get(it), pluginOf[it], webappOf[it]) }
+                .sortedWith { a, b -> NAMES.compare(a.name, b.name) }
+        }
+
+        private fun plugin(
+            id: String, entry: JsonObject?, plugin: JsonObject?, webapp: JsonObject?,
+            changing: JsonObject? = store?.changing?.get(id), onServer: String? = store?.installed?.get(id),
+        ): Plugin {
             val starter = StarterSet.entries[id]
             val about = entry["description"].words ?: plugin["description"].words ?: webapp["description"].words ?: ""
             val name = BoatApp.nameOf(id, entry["displayName"].words ?: webapp["signalk"]["displayName"].words, plugin["name"].string)
             // An empty version is one the server has, and still says that nothing is installed.
-            val version = (plugin["version"].string ?: webapp["version"].string ?: store?.installed?.get(id))?.ifEmpty { null }
+            val version = (plugin["version"].string ?: webapp["version"].string ?: onServer)?.ifEmpty { null }
             val update = store?.updates?.get(id)
             val isBlocked = update["updateDisabled"].bool == true
             return Plugin(
@@ -249,7 +293,16 @@ data class Plugins private constructor(private val packages: Packages, private v
                         blockedUpdate = update["version"].words.takeIf { isBlocked },
                     )
                 },
-                change = store?.changing?.get(id)?.let { changeOf(it, isInstalled = version != null) },
+                change = changing?.let { changeOf(it, isInstalled = version != null) },
+                version = entry["version"].words ?: version.orEmpty(),
+                updated = entry["updated"].words,
+                requires = entry["requires"].array.mapNotNull { it.string },
+                recommends = entry["recommends"].array.mapNotNull { it.string },
+                downloadsPerWeek = entry["indicators"]["rawMetrics"]["downloadsPerWeek"].number ?: 0.0,
+                stars = entry["indicators"]["rawMetrics"]["stars"].number ?: 0.0,
+                starts = START_CHECKS.map { check -> entry["indicators"]["checks"].array.find { it["id"].string == check }["status"].string }.let { checks ->
+                    if (checks.all { it == "ok" }) true else if ("fail" in checks) false else null
+                },
             )
         }
     }
@@ -277,6 +330,14 @@ data class Plugins private constructor(private val packages: Packages, private v
     }
 
     private companion object {
+        /** Names in the order a person expects, whatever their case or accents. */
+        val NAMES: Collator get() = Collator.getInstance().apply { strength = Collator.PRIMARY }
+
+        /** What the registry checks to see that a plugin starts. */
+        val START_CHECKS = listOf("compatible", "loads", "activates")
+
+        fun named(list: List<JsonElement>?, key: String) = list.orEmpty().mapNotNull { one -> (one as? JsonObject)?.let { found -> found[key].string?.let { it to found } } }.toMap()
+
         /** Not plugins: the standard admin UI, which this app stands in for, and Signal K itself, which the store lists among what is changing while it updates. */
         val HIDDEN = setOf("@signalk/server-admin-ui", "signalk-server")
         /** The server reports which plugins it comes with, but not web apps. */
