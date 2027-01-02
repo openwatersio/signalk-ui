@@ -360,10 +360,10 @@ These would help other clients the most:
 
 - **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.
 - **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused, and the answer still says `storeAvailable: true`.
-- **When npm's search can't be reached,** the same is true of every first install. The server [goes through only what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and answers 200 with `storeAvailable: false`. It also [sends no `APP_STORE_CHANGED` event](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1786-L1817), so a client isn't told when an install begins or ends.
+- **When npm's search can't be reached,** the same is true of every first install. The server [goes through only what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and answers 200 with `storeAvailable: false`. It also [sends no `APP_STORE_CHANGED` event](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1786-L1817), so a client isn't told when an install begins or ends. A new install asked for meanwhile is [refused with a 500](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L559-L563) that carries only the error of the failed request. Within a minute of the last search that worked it is accepted instead, and then fails in npm.
 - **An install that waits its turn can't be found at all.** `GET /skServer/appstore/installLog/<name>` [answers 404](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L305-L309) until npm begins with the package, which is also what it answers for an install that never arrived. If npm already worked on the package since Signal K started, it answers with that earlier log and `code`.
 - **Evidence:** read in 2.39.0. Not reproduced on a running server.
-- **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. A client can't put this right by remembering what it saw: it would have to guess when an install it can no longer see is over, and a wrong guess withholds the restart.
+- **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. The web doesn't remember an install that is left out. A client that does can't always know when it is over: npm's log says so once npm has run, and an install that waits its turn has none. So it can hold back a restart that nothing stands in the way of.
 - **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart. It would also say that an install is waiting.
 - **Status:** not reported upstream.
 
@@ -413,18 +413,19 @@ These would help other clients the most:
 - **What happens:** the saved details are what `GET /skServer/appstore/plugin/:name` [answers with when npm can't be reached](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L424-L449). After a refresh on a boat without the internet it answers 503 until the boat is online again, for installed plugins too, whose details are otherwise kept for as long as they are installed. `GET /skServer/appstore/icon/:name` has no icons to give either.
 - **The saved list** makes little difference. When npm's search can't be reached, `GET /skServer/appstore/available/` [answers with what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and doesn't read it.
 - **Evidence:** read in 2.39.0, not reproduced.
-- **In this UI:** "Check for updates" asks for this refresh. Without the internet, a plugin's description, pictures and checks are gone afterwards.
+- **In this UI:** "Check for updates" asks for this refresh. Without the internet, a plugin's description, pictures and checks can't be loaded afterwards.
 - **What would need to change:** keep what is saved until npm has answered, and replace it then.
 - **Status:** not reported upstream.
 
-## A removal that waits its turn isn't listed as one
+## The saved store list can bring back old installs
 
-- **Where:** [`src/interfaces/appstore.js`, lines 1656 to 1662](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1656-L1662), `getModulesInfo`. `isRemove` is set only once npm [has begun with the package](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1663-L1684).
-- **What happens:** a removal asked for while npm is busy is in `installing` with `isWaiting` and nothing that says it is a removal. An update that waits looks almost the same.
-- **How a client can tell:** an update that waits has `pendingVersion`, and a removal doesn't. So an installed plugin with `isWaiting` and no `pendingVersion` is waiting to be removed.
-- **Evidence:** read in 2.39.0, not reproduced.
-- **In this UI:** the web takes it for an update, so the plugin is on the Updates page as "Waiting", and its menu still offers Uninstall.
-- **What would need to change:** `isRemove` on the entry from when the removal is asked for.
+- **Where:** [`src/appstore/offline.ts`, lines 71 to 99](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/appstore/offline.ts#L71-L99), `buildOfflineResponse`. It answers with the last saved list, however old, and replaces only `installed` with what is installed now. `installing` and `updates` stay as they were saved.
+- **What happens:** an install, update or removal that was over when the list was saved is in `installing` again after Signal K restarts, as though it still needed a restart or had just failed. 2.39.0 [saves the list only while npm has nothing to do](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L374-L381). Earlier versions, such as [2.38.2](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/interfaces/appstore.js#L332-L337), save it at any time, so after an upgrade an entry can also say that npm is at work or that an install is waiting.
+- **When:** only if [making the list fails](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L390-L395) for a reason other than npm being out of reach, which [has an answer of its own](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366). So it should be rare.
+- **How a client can tell:** such an answer has `fromCache: true` and a `cacheAge` in milliseconds.
+- **Evidence:** read in 2.39.0 and 2.38.2, not reproduced.
+- **In this UI:** the web goes by `installing` in such an answer too, so it can show an old change as under way or as waiting for a restart.
+- **What would need to change:** `installing` would come from what the server knows now, as `installed` does.
 - **Status:** not reported upstream.
 
 ## A device can choose its own permission, whatever the approver picks
