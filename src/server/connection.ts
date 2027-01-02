@@ -308,7 +308,7 @@ const LIST = 'list'
  */
 class Connection {
   /** The restore being heard about is what asked for a restart, so its failing takes that back. */
-  private askedForRestore = false
+  private askedForRestore?: number
   private socket?: WebSocket
   private client?: QueryClient
   private retry?: ReturnType<typeof setTimeout>
@@ -545,14 +545,15 @@ class Connection {
           const restore = restoreAfter(kept, data as RestoreStatus)
           client.setQueryData(queries.restore.queryKey, restore)
           // A restore that starts here empties what is kept, and one from elsewhere names its first file.
-          if (kept == null || restore.state === 'Copying Files') this.askedForRestore = false
+          if (kept == null || restore.state === 'Copying Files') this.askedForRestore = undefined
           if (restore.state === 'Complete') {
             // An earlier restore that worked keeps its request whatever becomes of this one.
-            this.askedForRestore ||= !isWaitingFor('Restored backup')
-            needsRestartFor('Restored backup')
-          } else if (restore.state === 'error' && this.askedForRestore) {
-            needsNoRestartFor('Restored backup')
-            this.askedForRestore = false
+            const isOwn = this.askedForRestore !== undefined || !isWaitingFor('Restored backup')
+            const at = needsRestartFor('Restored backup')
+            if (isOwn) this.askedForRestore = at
+          } else if (restore.state === 'error' && this.askedForRestore !== undefined) {
+            needsNoRestartFor('Restored backup', this.askedForRestore)
+            this.askedForRestore = undefined
           }
         }
         break

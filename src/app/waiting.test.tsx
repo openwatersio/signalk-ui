@@ -143,15 +143,28 @@ describe('settings waiting for a restart', () => {
   })
 
   it('withdraws one that turned out not to be needed, and leaves the others', () => {
+    vi.useFakeTimers({ now: 100_000 })
     const { result } = renderHook(useWaiting)
-    act(() => needsRestartFor('Security'))
-    act(() => needsRestartFor('Restored backup'))
+    act(() => void needsRestartFor('Security'))
+    let asked = 0
+    act(() => void (asked = needsRestartFor('Restored backup')))
     expect(isWaitingFor('Restored backup')).toBe(true)
-    act(() => needsNoRestartFor('Restored backup'))
+    act(() => needsNoRestartFor('Restored backup', asked))
     expect(isWaitingFor('Restored backup')).toBe(false)
     expect(result.current.map((w) => w.name)).toEqual(['Security'])
     expect(localStorage.getItem('signalk-ui.waiting.Restored backup')).toBeNull()
-    act(() => needsNoRestartFor('Restored backup'))
-    expect(result.current.map((w) => w.name)).toEqual(['Security'])
+  })
+
+  it('leaves one that was asked for again since', () => {
+    vi.useFakeTimers({ now: 100_000 })
+    const { result } = renderHook(useWaiting)
+    let asked = 0
+    act(() => void (asked = needsRestartFor('Restored backup')))
+    // Another restore, here or in another tab, asks for the same restart later.
+    vi.setSystemTime(200_000)
+    act(() => void needsRestartFor('Restored backup'))
+    act(() => needsNoRestartFor('Restored backup', asked))
+    expect(result.current.map((w) => w.name)).toEqual(['Restored backup'])
+    expect(localStorage.getItem('signalk-ui.waiting.Restored backup')).toBe('200000')
   })
 })

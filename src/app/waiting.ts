@@ -82,15 +82,19 @@ export function needsRestartFor(name: string) {
   save(name, at)
   waiting = [...(current() ?? waiting).filter((w) => w.name !== name), { name, at }]
   notifyAll()
+  return at
 }
 /** Whether something saved under this name waits for a restart. */
 export const isWaitingFor = (name: string) => (current() ?? waiting).some((w) => w.name === name)
-/** Call to take back what was just asked for, such as for a restore that turned out to have failed. */
-export function needsNoRestartFor(name: string) {
-  const asked = (current() ?? waiting).filter((w) => w.name === name)
-  if (!asked.length) return
-  for (const w of asked) forget(w)
-  waiting = (current() ?? waiting).filter((w) => w.name !== name)
+/**
+ * Call to take back what `needsRestartFor` asked for at the time it gave, such as for a restore that turned out to have
+ * failed. One asked for again since, here or in another tab, stays.
+ */
+export function needsNoRestartFor(name: string, at: number) {
+  const asked = (current() ?? waiting).find((w) => w.name === name && w.at === at)
+  if (!asked) return
+  forget(asked)
+  waiting = (current() ?? waiting).filter((w) => w !== asked && !(w.name === name && w.at === at))
   notifyAll()
 }
 /** Drops what was saved before a time when Signal K has started since. */
