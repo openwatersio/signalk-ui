@@ -1339,6 +1339,57 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(credit.waitForNonExistence(timeout: 5), "A photo that nobody wants")
     }
 
+    /// A boat nobody has arranged has a dashboard for each kind of thing it reports.
+    @MainActor func testDashboardsABoatStartsWith() async throws {
+        let way = try await Way(to: servers[0])
+        for whose in ["user", "global"] { way.answer("/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0", with: "{}") }
+        func value(_ value: Double, _ units: String) -> [String: Any] {
+            ["value": value, "$source": "a", "timestamp": "2026-01-01T00:00:00Z", "meta": ["units": units]]
+        }
+        func engine(_ turns: Double) -> [String: Any] {
+            ["revolutions": value(turns, "Hz"), "coolantTemperature": value(352, "K"), "oilPressure": value(380_000, "Pa")]
+        }
+        func level(_ level: Double) -> [String: Any] { ["currentLevel": value(level, "ratio")] }
+        let tree: [String: Any] = [
+            "navigation": ["speedOverGround": value(3.2, "m/s"), "courseOverGroundTrue": value(1.2, "rad")],
+            "environment": ["depth": ["belowTransducer": value(8.4, "m")], "wind": ["speedApparent": value(7.1, "m/s")]],
+            "electrical": [
+                "batteries": [
+                    "house": ["voltage": value(13.1, "V"), "capacity": ["stateOfCharge": value(0.82, "ratio")], "current": value(-4.2, "A")],
+                    "starter": ["voltage": value(12.7, "V")]
+                ],
+                "solar": ["cabin": ["panelPower": value(180, "W"), "current": value(12, "A")]]
+            ],
+            "tanks": ["fuel": ["0": level(0.63)], "freshWater": ["0": level(0.41), "1": level(0.9)], "wasteWater": ["0": level(0.22)]],
+            "propulsion": ["port": engine(28), "starboard": engine(27.5)]
+        ]
+        let whole = String(data: try JSONSerialization.data(withJSONObject: tree), encoding: .utf8)!
+        way.answer("/signalk/v1/api/vessels/self?displayUnitsOverride=true", with: whole)
+
+        for (index, look) in (isForPictures ? ["light", "dark", "night"] : ["light"]).enumerated() {
+            if index > 0 { app.terminate() }
+            launch(["appearance": look], isFresh: index == 0)
+            if index == 0 {
+                connect(to: way.address)
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+            }
+            go(to: "Home")
+            see(app.buttons["Speed over ground"])
+            picture("Home \(look)", after: 3)
+            if isPhone, isForPictures {
+                dashboard.tap()
+                picture("Dashboards \(look)", after: 2)
+                see(app.collectionViews.buttons["Home"].firstMatch).tap()
+            }
+            for (place, widget) in [("Underway", "Depth below transducer"), ("Electrical", "Starter battery"), ("Tanks", "Fuel tank"), ("Engines", "Port engine")] {
+                go(to: place)
+                see(app.buttons[widget].firstMatch)
+                picture("\(place) \(look)", after: 1)
+            }
+        }
+    }
+
     /// Each dashboard someone made on the web is a place in the menu. On a phone they are behind the name of the one that shows.
     @MainActor func testDashboardsInTheMenu() async throws {
         let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"
