@@ -84,6 +84,11 @@ struct BackupsView: View {
                 }
             }
         }
+        // The next time, the page starts over. A restore that is still working shows then.
+        .onDisappear {
+            if restore.isDone { checked = nil }
+            session.forgetRestore()
+        }
         .onChange(of: restore.isDone) { _, isDone in
             if isDone { AccessibilityNotification.Announcement("Restored. Restart Signal K to use it.").post() }
         }

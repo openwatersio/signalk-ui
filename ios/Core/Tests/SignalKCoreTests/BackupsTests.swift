@@ -84,6 +84,16 @@ import Testing
         #expect(restore.isWorking && restore.progress == "Starting")
     }
 
+    /// Another device can ask for a restore of its own.
+    @Test func whatComesAfterTheEndIsAnotherRestores() throws {
+        var restore = accepted()
+        for state in ["Copying Files", "Complete"] { _ = restore.hear(try status(state)) }
+        for state in ["Copying Files", "error"] {
+            _ = restore.hear(try status(state))
+            #expect(restore.isDone && !restore.isWorking && restore.problem == nil)
+        }
+    }
+
     /// The server says that it is working before it says that it is complete.
     @Test func aLoneCompleteIsNoSuccess() throws {
         var restore = accepted()

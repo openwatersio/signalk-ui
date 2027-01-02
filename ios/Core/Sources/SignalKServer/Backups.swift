@@ -25,8 +25,8 @@ extension Session {
         return CheckedBackup(names: names, cookie: cookies.first { $0.name == "restoreSession" }.map { "\($0.name)=\($0.value)" })
     }
 
-    /// The page has shown how the last restore ended.
-    public func forgetRestore() { restoring.forget() }
+    /// The page has shown how the last restore ended. One that is still working stays.
+    public func forgetRestore() { if !restoring.isWorking { restoring.forget() } }
 
     /// Starts to put back what was chosen. `restoring` says how that goes.
     ///

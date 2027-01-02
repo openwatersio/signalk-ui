@@ -254,7 +254,7 @@ These would help other clients the most:
 - **Where:** `src/serverroutes.ts`, `POST /skServer/restore`.
 - **What happens:** a restore sent without the `restoreSession` cookie from `validateBackup` is answered with 400, and the server then also sends `RESTORESTATUS` with state `error` about an undefined path. It keeps that status and sends it to each page that connects.
 - **Evidence:** reproduced on 2.39.0.
-- **In this UI:** the web looks at the status only after its own restore was accepted. The apps also drop a `Complete` that comes without a working state before it, and such an `error` until the server has answered their request, since the server repeats the last restore's end on each new connection and that can arrive while the request is on its way. No status says which restore it is about, so two restores close together can still be mixed up.
+- **In this UI:** the web looks at the status only after its own restore was accepted. The apps also wait for the boat's events before they ask, and drop an end that comes without a working state before it (the iPhone app a `Complete` always, the Android app until the server has answered its request), since the server repeats the last restore's end on each new connection and that can arrive while the request is on its way. No status says which restore it is about, so two restores close together can still be mixed up.
 - **Status:** not reported upstream.
 
 ## Source priority isn't restored

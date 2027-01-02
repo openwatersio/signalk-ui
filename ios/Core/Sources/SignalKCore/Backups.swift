@@ -107,8 +107,8 @@ public struct Restore: Sendable, Equatable {
         // how it ended, so an end that comes first is the last one's. Only a failure to read the backup it unpacked comes
         // alone, after the answer.
         if status == nil, said.isComplete || step == .asking && said.hasFailed { return }
-        // After a failure the server goes on, and says that it is complete.
-        if status?.hasFailed != true { status = said }
+        // After a failure the server goes on, and says that it is complete. After an end, what it says is another restore's.
+        if status?.isOver != true { status = said }
     }
 
     public var isDone: Bool { step == .accepted && status?.isComplete == true }

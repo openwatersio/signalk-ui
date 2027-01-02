@@ -110,7 +110,7 @@ public final class Session: Identifiable {
     public private(set) var serverRestart: Restart?
     /// How the restore that was last asked for here is going.
     public internal(set) var restoring = Restore()
-    /// The connection that the server's events come on, once it has said something.
+    /// The connection that the server's events come on, once the server has repeated its last ones there.
     @ObservationIgnored private var events: URLSessionWebSocketTask?
     var hearsEvents: Bool { events != nil }
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
@@ -1018,10 +1018,7 @@ public final class Session: Identifiable {
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
-                if events !== socket {
-                    events = socket
-                    restoring.lose()
-                }
+                noteOpening(of: socket, by: message)
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
@@ -1067,6 +1064,14 @@ public final class Session: Identifiable {
         change(&next)
         next.look(at: Self.now)
         if next != housekeeping { housekeeping = next }
+    }
+
+    /// To whoever connects, the server repeats the last event of each kind, an earlier restore's among them. Then it sends
+    /// this one, which it can also have repeated before.
+    func noteOpening(of socket: URLSessionWebSocketTask, by message: JSON) {
+        guard events !== socket, message["type"]?.string == "DEBUG_SETTINGS" else { return }
+        events = socket
+        restoring.lose()
     }
 
     /// A restore that worked waits for a restart, whoever asked for it. One that is over before anyone listens says only

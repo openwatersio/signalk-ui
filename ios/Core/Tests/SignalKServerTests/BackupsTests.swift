@@ -45,9 +45,38 @@ import Testing
         #expect(String(decoding: asked.body, as: UTF8.self) == #"{"resources/":true}"#)
     }
 
+    @MainActor private func session() -> Session {
+        Session(SavedServer(name: "Boat", arrival: Arrival(address: "http://127.0.0.1:9", vessel: "vessels.a")), secrets: NoSecrets())
+    }
+
+    /// An earlier restore's end is among what the server repeats first.
+    @MainActor @Test func hearsEventsOnceTheServerHasRepeatedItsLast() throws {
+        let session = session(), link = Connection(address: "http://127.0.0.1:9")
+        let socket = try link.stream()
+        defer { socket.cancel() }
+        for kind in ["VESSEL_INFO", "RESTORESTATUS"] {
+            session.noteOpening(of: socket, by: .object(["type": .string(kind)]))
+            #expect(!session.hearsEvents)
+        }
+        session.noteOpening(of: socket, by: .object(["type": "DEBUG_SETTINGS"]))
+        #expect(session.hearsEvents)
+    }
+
+    @MainActor @Test func forgetsARestoreOnlyOnceItIsOver() throws {
+        let session = session()
+        session.restoring.ask()
+        session.restoring.accept()
+        session.forgetRestore()
+        #expect(session.restoring.isWorking)
+        session.restoring.lose()
+        #expect(session.restoring.problem != nil)
+        session.forgetRestore()
+        #expect(session.restoring.problem == nil)
+    }
+
     /// Without a boat to ask, so nothing was sent.
     @MainActor @Test func refusesAFileOfAnotherNameBeforeSendingIt() async throws {
-        let session = Session(SavedServer(name: "Boat", arrival: Arrival(address: "http://127.0.0.1:9", vessel: "vessels.a")), secrets: NoSecrets())
+        let session = session()
         await #expect(throws: ServerError(status: nil, message: "A backup’s name starts with “signalk-” and ends with “.backup”.")) {
             _ = try await session.check(backup: URL(filePath: "/tmp/photos.zip"))
         }
