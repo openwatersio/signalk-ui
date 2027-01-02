@@ -9,9 +9,10 @@ export function useTurnOn(plugin: ServerPlugin) {
     if (enabled && options.configuration === undefined) {
       // Many plugins crash when started without any settings, so a first start gets the defaults.
       // The file is gone when an update of this UI replaced it while the page was open, and can't load while Signal K is away.
-      const defaults = await import('./defaults').catch(
-        (error: Error) => void toast.error('Couldn’t save', { description: error.message })
-      )
+      const defaults = await import('./defaults').catch((error: Error) => {
+        console.error(error)
+        toast.error('Couldn’t save', { description: error.message })
+      })
       if (!defaults) return
       const { configuration, isComplete } = defaults.startingConfiguration(plugin.schema)
       if (!isComplete) {
