@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -158,7 +159,7 @@ fun MainScreen(
     val inBar = MainMenu.countInBar(places.before.size).takeIf { !isRail } ?: places.before.size
     val hidden = if (inBar < places.before.size) places.before.drop(inBar) + places.settings else emptyList()
     var isMoreOpen by remember { mutableStateOf(false) }
-    val more = MenuPlace("More", R.drawable.ic_more, isOpen = hidden.any { it.isOpen }) { isMoreOpen = true }
+    val more = MenuPlace("more", "More", R.drawable.ic_more, isOpen = hidden.any { it.isOpen }) { isMoreOpen = true }
     val bar = places.before.take(inBar) + places.notifications + if (hidden.isEmpty()) places.settings else more
     val rail = when {
         !isRail -> null
@@ -179,8 +180,12 @@ fun MainScreen(
         // Material's own rail scrolls all of its places, and Notifications has to stay in sight.
         if (isRail) Rail(menu == NavigationSuiteType.NavigationRail, places.before, listOf(places.notifications, places.settings), places.dashboards.size, item, label)
         NavigationSuiteScaffold(
-            layoutType = if (isRail) NavigationSuiteType.None else menu,
-            navigationSuiteItems = { for (place in bar) item(selected = place.isOpen, onClick = place.go, icon = { item(place) }, label = { label(place) }) },
+            navigationItems = {
+                for (place in bar) key(place.key) {
+                    NavigationSuiteItem(place.isOpen, place.go, { item(place) }, { label(place) }, navigationSuiteType = menu)
+                }
+            },
+            navigationSuiteType = if (isRail) NavigationSuiteType.None else menu,
         ) {
             // The menu at the side has already made room for a camera there.
             val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
@@ -211,8 +216,13 @@ fun MainScreen(
     }
 }
 
-/** A place in the main menu. */
-private class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
+/**
+ * A place in the main menu.
+ *
+ * @param key keeps a touch with the place it began on when the boat's dashboards arrive and move the others along. Every list
+ * of places needs it, right in its loop: inside what the loop calls, it does nothing.
+ */
+private class MenuPlace(val key: String, val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
 /** The main menu in order: the dashboards, Data and an admin's Plugins, then Notifications and Settings. */
 private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, plugins: MenuPlace?, val notifications: MenuPlace, val settings: MenuPlace) {
@@ -233,10 +243,11 @@ private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator:
     LaunchedEffect(home, isWhole, navigator.dashboard) {
         if (home != null && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
     }
-    fun place(to: Place) = MenuPlace(to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
+    fun place(to: Place) = MenuPlace(to.name, to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
     return MenuPlaces(
         dashboards.mapIndexed { index, each ->
-            MenuPlace(each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
+            // The first can get another id when the boat's arrive, and stays the first.
+            MenuPlace(if (index == 0) Place.HOME.name else "dashboard ${each.id}", each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
                 leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
             }
         },
@@ -294,10 +305,10 @@ private fun Rail(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
             before.forEachIndexed { index, each ->
                 if (index == dashboards && dashboards > 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                place(each)
+                key(each.key) { place(each) }
             }
         }
-        foot.forEach { place(it) }
+        foot.forEach { key(it.key) { place(it) } }
     }
 }
 
@@ -312,13 +323,15 @@ private fun More(hidden: List<MenuPlace>, dashboards: Int, onClose: () -> Unit) 
     Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
         hidden.forEachIndexed { index, each ->
             if (index == dashboards && dashboards > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ListItem(
-                Modifier.selectable(each.isOpen, role = Role.Tab) { onClose(); each.go() },
-                leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
-                colors = ListItemDefaults.colors(
-                    containerColor = if (each.isOpen) MaterialTheme.colorScheme.secondaryContainer else BottomSheetDefaults.ContainerColor,
-                ),
-            ) { Text(each.label) }
+            key(each.key) {
+                ListItem(
+                    Modifier.selectable(each.isOpen, role = Role.Tab) { onClose(); each.go() },
+                    leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (each.isOpen) MaterialTheme.colorScheme.secondaryContainer else BottomSheetDefaults.ContainerColor,
+                    ),
+                ) { Text(each.label) }
+            }
         }
     }
 }
@@ -375,10 +388,12 @@ private fun Destination(
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     // Back leads to the place an app was opened from.
     val places: @Composable (() -> Unit) -> Unit = { close ->
-        for (place in menu().filterNot { it.isOpen }) DropdownMenuItem(
-            { Text(place.label) }, { close(); place.go() },
-            trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
-        )
+        for (place in menu().filterNot { it.isOpen }) key(place.key) {
+            DropdownMenuItem(
+                { Text(place.label) }, { close(); place.go() },
+                trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
+            )
+        }
     }
     when (screen) {
         Screen.Home, is Screen.Dashboard -> HomePage(
