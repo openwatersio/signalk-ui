@@ -524,6 +524,8 @@ final class AppTests: XCTestCase {
     /// The boat stops knowing the sign-in while the app is open, as when it runs out.
     @MainActor func testLosingASignIn() async throws {
         let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("application/json", "{}")
         let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
         launch()
         connect(to: way.address)
@@ -539,6 +541,63 @@ final class AppTests: XCTestCase {
         see(app.buttons["Sign in with a password"])
         go(to: "Home")
         see(app.staticTexts["Your access ended"])
+    }
+
+    /// The sign-in ends while someone saves a form. The form stays under a sign-in, with what they entered.
+    @MainActor func testSigningInAgainKeepsAForm() async throws {
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("application/json", "{}")
+        let presets = "/signalk/v1/unitpreferences/presets"
+        let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
+        let number = Int.random(in: 1000...9999)
+        let (named, id) = ("Winter \(number)", "winter-\(number)")
+        let server = Boat(address: servers[1])
+        addTeardownBlock { _ = try? await server.admin("DELETE", "\(presets)/custom/\(id)") }
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(says("Preferred units")).tap()
+        // Large text puts it under the choices.
+        let manage = app.buttons["Manage units…"]
+        for _ in 0..<5 where !manage.isHittable { app.swipeUp() }
+        see(manage).tap()
+        see(labeled("Nautical (Metric)")).tap()
+        let name = see(app.textFields["Name"])
+        name.tap()
+        name.typeText(named)
+        let save = app.navigationBars.buttons["Save"]
+
+        // The boat stops knowing the sign-in, and turns the save away.
+        way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
+        way.pages[presets] = ("401 text/plain", "bad auth token")
+        save.tap()
+        see(app.staticTexts["Sign in to save your changes"])
+        picture("1 Signing in again", after: 1)
+        XCTAssertEqual(app.textFields["User name"].value as? String, "admin")
+        way.pages["/skServer/loginStatus"] = nil
+        way.pages[presets] = nil
+        let password = see(app.secureTextFields["Password"])
+        password.tap()
+        password.typeText("admin\n")
+        declineToSave()
+
+        // The form is as it was, and now it saves.
+        XCTAssertTrue(wait(within: 20) { !app.staticTexts["Sign in to save your changes"].exists }, "The sign-in stayed")
+        XCTAssertEqual(see(app.textFields["Name"]).value as? String, named)
+        XCTAssertTrue(wait(within: 20) { save.isHittable })
+        save.tap()
+        see(labeled(named))
+        let made = try await admin("GET", "\(presets)/\(id)") as? [String: Any]
+        XCTAssertEqual(made?["name"] as? String, named)
     }
 
     @MainActor func testChoosingUnits() async throws {

@@ -11,6 +11,8 @@ import WebKit
 final class Servers {
     private(set) var sessions: [Session] = []
     private(set) var openID: UUID?
+    /// The root and every sheet over it, in the order they opened. The last is what someone sees, and only it can open another.
+    var layers: [UUID] = []
     /// Where in the menu to go next, such as after touching an alert.
     var destination: Place?
     /// The notification someone touched, for its page to open.

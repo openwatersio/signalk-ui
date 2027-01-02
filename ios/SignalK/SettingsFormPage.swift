@@ -56,6 +56,7 @@ struct SettingsFormPage: View {
         .navigationTitle(file.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isChanged)
+        .unsaved(isChanged)
         .toolbar {
             if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
             ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!isChanged || isSaving) }

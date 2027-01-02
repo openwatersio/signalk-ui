@@ -7,8 +7,10 @@ public struct ServerError: Error, Sendable, Equatable {
     public let status: Int?
     public let message: String
 
-    /// The server's words for turning a request away are for programs, and one of them is part of a web page.
-    public static func plainly(_ message: String) -> String {
+    /// The server's words for turning a request away are for programs, and one of them is part of a web page. Only a 401
+    /// is about who is signed in: Signal K says "Unauthorized" with a 403 to someone who is signed in, too.
+    public static func plainly(_ message: String, status: Int?) -> String {
+        guard status == 401 else { return message }
         if message == "Unauthorized" || message == "bad auth token" { return "You’re signed out." }
         // The second is what it says to whoever asks for JSON alone, as this app does.
         if message.hasPrefix("You do not have permission") || message == "Permission Denied" { return "You don’t have permission." }
@@ -98,9 +100,10 @@ public final class Connection: Sendable {
 
     private static func message(in data: Data, status: Int) -> String {
         let json = try? JSON.parse(data)
-        if let message = json?["message"]?.string ?? json?["error"]?.string { return ServerError.plainly(message) }
+        if let message = json?["message"]?.string ?? json?["error"]?.string { return ServerError.plainly(message, status: status) }
         let text = String(decoding: data.prefix(200), as: UTF8.self)
-        return ServerError.plainly(json == nil && !text.isEmpty && !text.hasPrefix("<") ? text : HTTPURLResponse.localizedString(forStatusCode: status))
+        return ServerError.plainly(
+            json == nil && !text.isEmpty && !text.hasPrefix("<") ? text : HTTPURLResponse.localizedString(forStatusCode: status), status: status)
     }
 
     /// The live connection for the boat's data. The caller resumes and closes it.
