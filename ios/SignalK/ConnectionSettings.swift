@@ -54,10 +54,6 @@ struct ConnectionSettings: View {
                 SchemaFormRows(form: rows, values: entered, errors: errors, pushed: [".kind"])
                 if ConnectionForm.sendsToken(values) {
                     SchemaFormRows(form: ConnectionForm.tokenForm, values: entered, errors: [:])
-                    if session.hasWebUI == true, ConnectionForm.withoutEmpty(values)["token"] == nil, let page = started?.connection.page {
-                        // The web UI asks the saved server, and keeps waiting for its answer.
-                        Section { NavigationLink("Request access", value: SettingsStep.settings(page)).disabled(!form.isSavedServer(values)) }
-                    }
                 }
             }
             .disabled(isSaving)

@@ -69,11 +69,14 @@ class ConnectionSettingsPageTest {
     @Volatile private var list = """[{"id":"plotter","type":"NMEA0183","enabled":false,"logging":false,"options":{"type":"tcp","host":"10.0.0.5","port":10110,"talkerGroups":{"gps":["GP"]}}}]"""
     @Volatile private var refusal: String? = null
     private val ports = CountDownLatch(1)
+    /** Holds back the answer to a save. */
+    @Volatile private var hold: CountDownLatch? = null
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var navigator: Navigator
 
     @After fun close() {
         ports.countDown()
+        hold?.countDown()
         scope.cancel()
         boat.close()
     }
@@ -100,6 +103,7 @@ class ConnectionSettingsPageTest {
 
     private fun save(path: String, body: String): MockResponse {
         val text = headersOf("Content-Type", "text/plain")
+        hold?.await(20, TimeUnit.SECONDS)
         refusal?.let { return MockResponse(500, text, it) }
         saves += "$path $body"
         val saved = Json.parseToJsonElement(body)
@@ -199,6 +203,29 @@ class ConnectionSettingsPageTest {
         assertEquals("/skServer/providers/plotter", sent().first)
         compose.waitForIdle()
         assertEquals(listOf(Screen.Connections, Screen.Connection("chart")), navigator.behind.takeLast(2))
+    }
+
+    @Test fun anotherNameIsKeptWhenAnAlarmOpensBeforeItIsSaved() {
+        open()
+        val answer = CountDownLatch(1).also { hold = it }
+        field("Name").performTextReplacement("chart")
+        save()
+        compose.runOnIdle { navigator.showNotifications("0") }
+        compose.waitUntil(10_000) { !isThere("Connection method") }
+        answer.countDown()
+        compose.waitUntil(10_000) { saves.isNotEmpty() && Screen.Connection("plotter") !in settingsPages() }
+        assertEquals(listOf(Screen.Connections, Screen.Connection("chart"), Screen.ConnectionSettings("chart")), settingsPages().takeLast(3))
+        compose.runOnIdle { navigator.go(Place.SETTINGS) }
+        see("Connection method")
+        field("chart").assertExists()
+        assertFalse(isThere("There’s no such connection"))
+    }
+
+    /** What is open under Settings, wherever someone is. */
+    private fun settingsPages(): List<Screen> = compose.runOnIdle {
+        val place = navigator.place
+        navigator.go(Place.SETTINGS.takeIf { it != place } ?: return@runOnIdle navigator.behind)
+        navigator.behind.also { navigator.go(place) }
     }
 
     @Test fun aSaveThatFailsSaysWhyAndKeepsWhatWasTyped() {

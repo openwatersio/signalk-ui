@@ -151,7 +151,13 @@ private struct ConnectionView: View {
             if !sources.isEmpty {
                 Section("Devices") { ForEach(sources, id: \.self) { DeviceRow(source: $0) } }
             }
-            Section { NavigationLink("Settings", value: SettingsStep.connections(.settings(id))) }
+            Section {
+                NavigationLink("Settings", value: SettingsStep.connections(.settings(id)))
+                if connection.lacksAccess, session.hasWebUI == true {
+                    // The web UI asks, and keeps waiting for the answer.
+                    NavigationLink("Request access", value: SettingsStep.settings(connection.page))
+                }
+            }
             Section { removal }
         }
     }

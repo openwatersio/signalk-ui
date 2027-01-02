@@ -18,6 +18,12 @@ public struct BoatConnection: Sendable, Equatable {
     /// One with a pipeline of its own is set up by hand, in Signal K's settings file.
     public var isEditable: Bool { fields["editable"]?.bool != false }
 
+    /// Whether it is to another Signal K server that can be asked for access, and has none yet.
+    public var lacksAccess: Bool {
+        let values = ConnectionForm.withoutEmpty(ConnectionForm.values(of: self))
+        return ConnectionForm.sendsToken(values) && values["host"] != nil && values["port"] != nil && values["token"] == nil
+    }
+
     /// The web UI's address for it.
     public var page: String { "\(Self.listPage)/\(id.asWebPathPart)" }
     public static let listPage = "/settings/connections"

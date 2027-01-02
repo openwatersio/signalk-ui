@@ -135,13 +135,16 @@ struct ConnectionFormTests {
         #expect(ConnectionForm.moved(ConnectionForm(old).start, from: old, to: new) == ConnectionForm(new).start)
     }
 
-    @Test func asksOnlyTheServerThatIsSaved() throws {
-        let form = ConnectionForm(try connection(Self.server)), start = form.start
-        #expect(form.isSavedServer(start))
-        #expect(!form.isSavedServer(start.writing("b", at: ["host"])))
-        #expect(!form.isSavedServer(start.writing("wss", at: ["kind"])))
-        #expect(!form.isSavedServer(start.writing(true, at: ["selfsignedcert"])))
-        #expect(!ConnectionForm().isSavedServer(start))
+    @Test func onlyAnotherServerThatCanBeAskedLacksAccess() throws {
+        func lacks(_ options: String, type: String = "SignalK") throws -> Bool {
+            try connection(#"{"id":"a","type":"\#(type)","options":\#(options)}"#).lacksAccess
+        }
+        #expect(try lacks(#"{"type":"ws","host":"a","port":3000}"#))
+        #expect(try lacks(#"{"type":"wss","host":"a","port":"3443","token":""}"#))
+        #expect(try !lacks(#"{"type":"ws","host":"a","port":3000,"token":"abc"}"#))
+        #expect(try !lacks(#"{"type":"ws","port":3000}"#))
+        #expect(try !lacks(#"{"type":"tcp","host":"a","port":8375}"#))
+        #expect(try !lacks(#"{"type":"ws","host":"a","port":3000}"#, type: "NMEA0183"))
     }
 
     @Test func aTokenIsASecretWithoutTheSpacesAroundIt() throws {
@@ -154,16 +157,51 @@ struct ConnectionFormTests {
     }
 }
 
-/// What JavaScript answers, for what the system's regular expressions read another way.
+/// Every answer here is what `new RegExp(pattern, 'u').test(text)` gives. Android's JavaScriptPatternTest has the same.
 struct JavaScriptPatternTests {
-    @Test(arguments: [
-        ("^a$", "a\n", false), ("^a$", "a", true), (#"^\$[$]$"#, "$$", true),
-        (#"^\s$"#, "\u{FEFF}", true), (#"^\s$"#, "\u{85}", false), (#"^\S$"#, "\u{85}", true), (#"^[^\s]$"#, "\u{FEFF}", false), (#"^[\S]$"#, "a", true),
-        (#"^\d$"#, "٣", false), (#"^\D$"#, "٣", true), (#"^\w$"#, "é", false), (#"^[\W]$"#, "é", true),
-        ("^.$", "\u{85}", true), ("^.$", "\u{2028}", false), ("^[.]$", "a", false), ("^.$", "😀", true),
-        ("^[[a]$", "[", true), ("^[a&&b]$", "&", true), (#"^\\s$"#, #"\s"#, true), ("^a\r$", "a\r\n", false)
-    ])
-    func matches(_ pattern: String, _ text: String, _ expected: Bool) {
-        #expect(JavaScriptPattern.matches(pattern, text) == expected, "\(pattern)")
+    private func check(_ pattern: String, takes: [String], refuses: [String], sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect((takes + refuses).filter { JavaScriptPattern.matches(pattern, $0) } == takes, "\(pattern)", sourceLocation: sourceLocation)
+        #expect(throws: Never.self, sourceLocation: sourceLocation) { try NSRegularExpression(pattern: JavaScriptPattern.translated(pattern)) }
+    }
+
+    @Test func theEndIsTheEndOfTheText() { check("^a$", takes: ["a"], refuses: ["a\n", "a\r\n", "a\u{85}", "a\u{2028}"]) }
+
+    @Test func aDollarThatIsWrittenOutOrInBracketsIsADollar() {
+        check(#"^a\$$"#, takes: ["a$"], refuses: ["a"])
+        check("^[$]$", takes: ["$"], refuses: ["a", ""])
+    }
+
+    @Test func whiteSpaceIsWhatUnicodeSays() {
+        let spaces = [" ", "\t", "\u{B}", "\u{A0}", "\u{1680}", "\u{2003}", "\u{2028}", "\u{202F}", "\u{3000}", "\u{FEFF}"]
+        let others = ["\u{85}", "\u{200B}", "\u{180E}", "a"]
+        check(#"^\s$"#, takes: spaces, refuses: others)
+        check(#"^[x\s]$"#, takes: spaces, refuses: others)
+        check(#"^\S$"#, takes: others, refuses: spaces)
+        check(#"^[^\s]$"#, takes: others, refuses: spaces)
+        check(#"^[^\S]$"#, takes: spaces, refuses: others)
+    }
+
+    @Test func digitsAndLettersAreTheOnesOfAscii() {
+        check(#"^\d$"#, takes: ["7"], refuses: ["٧", "a"])
+        check(#"^[\D]$"#, takes: ["٧", "a"], refuses: ["7"])
+        check(#"^\w$"#, takes: ["a", "_", "7"], refuses: ["é", "-"])
+        check(#"^\W$"#, takes: ["é", "-"], refuses: ["a"])
+        check(#"\bb"#, takes: ["éb", "a b"], refuses: ["ab"])
+        check(#"\Bb"#, takes: ["ab"], refuses: ["éb"])
+    }
+
+    @Test func aDotIsAnythingButTheEndOfALine() { check("^.$", takes: ["a", "\u{85}", "😀"], refuses: ["\n", "\r", "\u{2028}", "\u{2029}"]) }
+
+    @Test func bracketsHoldWhatIsInThem() {
+        check("^[a&&b]$", takes: ["a", "&", "b"], refuses: ["c"])
+        check("^[[a]$", takes: ["[", "a"], refuses: ["b"])
+        check(#"^[\]a]$"#, takes: ["]", "a"], refuses: ["b"])
+        check("a[]", takes: [], refuses: ["a", "a]"])
+        check("^[^]$", takes: ["\n", "😀"], refuses: [""])
+    }
+
+    @Test func readsACharacterByItsNumber() {
+        check(#"^\u{1F600}$"#, takes: ["😀"], refuses: ["u"])
+        check(#"^[\u0041\0]$"#, takes: ["A", "\0"], refuses: ["0"])
     }
 }

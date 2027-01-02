@@ -456,7 +456,11 @@ private fun Destination(
         Screen.SourcePriority -> SourcePriorityPage(session, leave, navigator::open)
         Screen.Connections -> ConnectionsPage(session, back, navigator::open)
         is Screen.Connection -> ConnectionPage(session, screen.id, back, navigator::open)
-        is Screen.ConnectionSettings -> ConnectionSettingsPage(session, screen.id, leave) { navigator.move(Screen.Connection(screen.id), Screen.Connection(it)) }
+        is Screen.ConnectionSettings -> ConnectionSettingsPage(session, screen.id, leave) {
+            navigator.move(Screen.Connection(screen.id), Screen.Connection(it))
+            // The open one closes. One that an alarm covers is still there on the way back.
+            if (navigator.current != screen) navigator.move(screen, Screen.ConnectionSettings(it))
+        }
         is Screen.Device -> DevicePage(session, screen.source, back) { navigator.open(Screen.DeviceData(screen.source)) }
         is Screen.DeviceData -> DeviceDataPage(session, screen.source, back, openData)
     }

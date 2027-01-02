@@ -47,7 +47,9 @@ import io.openwaters.signalk.server.hasCanboat
 import io.openwaters.signalk.server.loadConnections
 import io.openwaters.signalk.server.saveConnection
 import io.openwaters.signalk.server.serialPorts
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
@@ -85,8 +87,11 @@ fun ConnectionSettingsPage(session: Session, id: String, onClose: () -> Unit, on
     val connection = opened
     when {
         connection != null -> ConnectionSettingsForm(connection, ports, hasCanboat, onClose) { settings ->
-            val saved = session.saveConnection(id, settings)
-            if (saved != id) onRenamed(saved)
+            // An alarm can open over the page before the answer comes, and the way back still needs the new name.
+            withContext(NonCancellable) {
+                val saved = session.saveConnection(id, settings)
+                if (saved != id) onRenamed(saved)
+            }
         }
         list == null -> Unread(session, id, connections.error, onClose)
         else -> WithoutSettings(id, list.find { it.id == id }, onClose)

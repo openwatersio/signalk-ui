@@ -42,7 +42,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
 | `settings/connections` | Connections | Done |
 | `settings/connections/new` | A new connection | Behind. Opens in the web UI, already signed in |
-| `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings are a page of their own, drawn from the same table as the web's form. Asking another Signal K server for access opens the web UI's page of the connection, and what that server allows shows only there |
+| `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings are a page of their own, drawn from the same table as the web's form. Asking another Signal K server for access opens the web UI, from a row under Settings that shows while the connection has no token. The app doesn't say which permission a token has, or that the other server refuses it |
 | `settings/connections/:id/devices/:device` | A device on a connection | Done. What it sends is on a page of its own. A name given here doesn't show in Data yet |
 | `settings/history` | History | Behind |
 | `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. A preset is imported from a file through the system's own screen |

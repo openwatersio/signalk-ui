@@ -253,17 +253,6 @@ public struct ConnectionForm: Sendable, Equatable {
         values["type"] == "SignalK" && (values["kind"] == "ws" || values["kind"] == "wss")
     }
 
-    /// Whether the saved connection has the server that is in the values, which is the one the web UI's page asks.
-    public func isSavedServer(_ values: JSON) -> Bool {
-        guard let connection else { return false }
-        func server(_ values: JSON) -> [String]? {
-            guard Self.sendsToken(values), Self.isSet(values["host"]), Self.isSet(values["port"]) else { return nil }
-            return ["kind", "host", "port"].map { Self.plain(values[$0]) } + [String(Self.isSet(values["selfsignedcert"]))]
-        }
-        let saved = server(Self.values(of: connection))
-        return saved != nil && saved == server(values)
-    }
-
     fileprivate static func plain(_ value: JSON?) -> String { value.map { $0.string ?? $0.text } ?? "undefined" }
 }
 
