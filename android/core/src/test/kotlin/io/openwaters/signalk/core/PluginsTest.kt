@@ -163,4 +163,97 @@ class PluginsTest {
         assertEquals(emptyList<Any>(), shown("wind", PluginFilter.OFF))
         assertEquals(emptyList<Any>(), shown("nothing like it", PluginFilter.ALL))
     }
+
+    @Test fun saysWhichVersionsAnUpdateGoesBetweenAndWhichPluginsHaveOne() {
+        val lists = plugins(plugin("wind") + "," + plugin("depth") + "," + plugin("tides") + "," + plugin("same"))
+        val found = lists.withStore(store(
+            updates = entry("wind", """"version":"2.0.0"""") + "," + entry("depth", """"version":"1.5.0""""),
+            installing = entry("depth", """"pendingVersion":"1.4.0","isInstalling":false,"installFailed":true""") + "," + entry("tides", """"pendingVersion":"3.0.0","isInstalling":true"""),
+        ))
+        fun versions(id: String) = found.all.first { it.id == id }.versions
+        assertEquals("1.0.0 to 2.0.0", versions("wind"))
+        // Trying again after a failure goes to the newest.
+        assertEquals("1.0.0 to 1.5.0", versions("depth"))
+        assertEquals("1.0.0 to 3.0.0", versions("tides"))
+        assertEquals("1.0.0", versions("same"))
+        assertEquals(listOf("depth", "tides", "wind"), found.updates.map { it.id })
+        assertTrue(found.knowsUpdates)
+        // Without the internet the server says so, and its news of a change leaves that as it was.
+        val offline = lists.withStore(json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}"""))
+        assertFalse(offline.knowsUpdates)
+        assertFalse(offline.hear(json("""{"type":"APP_STORE_CHANGED","data":{"installing":[],"installed":[],"updates":[]}}""")).knowsUpdates)
+        assertFalse(lists.knowsUpdates)
+        // Before the store has answered nothing is known, and news of a change doesn't say.
+        assertTrue(lists.isStorePending)
+        val event = json("""{"type":"APP_STORE_CHANGED","data":{"installing":[],"installed":[],"updates":[]}}""")
+        assertTrue(lists.hear(event).hear(event).isStorePending)
+        assertFalse(offline.isStorePending)
+        assertFalse(found.isStorePending)
+    }
+
+    @Test fun anUpdateThatFailedIsStillAnUpdateThoughTheServerNoLongerListsItAsOne() {
+        val lists = Plugins().withLists(
+            Json.parseToJsonElement("""[{"id":"wind","packageName":"signalk-wind","name":"Wind","version":"1.0.0","data":{"enabled":true},"schema":{}},{"id":"depth","packageName":"signalk-depth","name":"Depth","version":"3.0.0","data":{},"schema":{}}]"""),
+            Json.parseToJsonElement("[]"),
+        )
+        // What Signal K 2.39.0 says after a failure: the package is in `installing` and `available`, in neither `updates` nor `installed`.
+        val failed = """{"available":[{"name":"signalk-wind","version":"2.0.0","installedVersion":"1.0.0"},{"name":"signalk-depth","version":"3.0.0","installedVersion":"3.0.0"}],"installed":[],"updates":[],
+            "installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true},{"name":"signalk-depth","version":"3.0.0","installFailed":true}]}"""
+        val after = lists.withStore(Json.parseToJsonElement(failed))
+        val wind = after.all.single { it.id == "signalk-wind" }
+        assertEquals("2.0.0", wind.installed?.update)
+        assertTrue(wind.hasUpdate)
+        assertEquals("1.0.0 to 2.0.0", wind.versions)
+        // One that has nothing newer to go to failed at something else: it is listed, with nothing to try again.
+        assertEquals(listOf("signalk-depth", "signalk-wind"), after.updates.map { it.id })
+        assertFalse(after.all.single { it.id == "signalk-depth" }.hasUpdate)
+        assertEquals(mapOf("signalk-wind" to "2.0.0"), failedUpdates(Json.parseToJsonElement(failed)))
+    }
+
+    @Test fun anUpdateThatFailedWithoutTheInternetCanStillBeTriedAgain() {
+        val lists = Plugins().withLists(
+            Json.parseToJsonElement("""[{"id":"wind","packageName":"signalk-wind","name":"Wind","version":"1.0.0","data":{"enabled":true},"schema":{}},{"id":"depth","packageName":"signalk-depth","name":"Depth","version":"3.0.0","data":{},"schema":{}},{"id":"tides","packageName":"signalk-tides","name":"Tides","version":"1.0.0","data":{},"schema":{}}]"""),
+            Json.parseToJsonElement("[]"),
+        )
+        // What Signal K 2.39.0 says when it can't reach npm: nothing on offer, and what failed is still among what is changing.
+        val offline = Json.parseToJsonElement(
+            """{"available":[],"installed":[],"updates":[],"storeAvailable":false,"installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true},{"name":"signalk-depth","version":"3.0.0","installFailed":true},{"name":"signalk-tides","version":"2.0.0","installFailed":true,"isRemove":true}]}""",
+        )
+        fun Plugins.one(id: String) = all.single { it.id == id }
+        // An app that starts then has only the version that failed to go by.
+        val started = lists.withStore(offline)
+        assertEquals("2.0.0", started.one("signalk-wind").installed?.update)
+        assertEquals("1.0.0 to 2.0.0", started.one("signalk-wind").versions)
+        // What failed at the version that is installed, or at being removed, has nothing to try again.
+        assertFalse(started.one("signalk-depth").hasUpdate)
+        assertFalse(started.one("signalk-tides").hasUpdate)
+        // What the store last offered stands, which can be newer than what failed.
+        val online = """{"available":[{"name":"signalk-wind","version":"2.5.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true}]}"""
+        val kept = lists.withStore(Json.parseToJsonElement(online)).withStore(offline)
+        assertEquals("2.5.0", kept.one("signalk-wind").installed?.update)
+        // The server's news of the failure says nothing of what is on offer either.
+        val news = Json.parseToJsonElement("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true}]}}""")
+        assertEquals("2.0.0", lists.withStore(Json.parseToJsonElement("""{"available":[],"installed":[],"updates":[],"installing":[]}""")).hear(news).one("signalk-wind").installed?.update)
+        // With the internet back the store's word counts again: nothing newer is nothing to try.
+        val back = """{"available":[{"name":"signalk-wind","version":"1.0.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true}]}"""
+        val refused = kept.withStore(Json.parseToJsonElement(back))
+        assertFalse(refused.one("signalk-wind").hasUpdate)
+        // Losing the internet again, or news of a change, doesn't bring back what the store had nothing newer for.
+        assertFalse(refused.withStore(offline).one("signalk-wind").hasUpdate)
+        assertFalse(refused.hear(news).withStore(offline).one("signalk-wind").hasUpdate)
+        // One the server says not to update isn't offered again.
+        assertEquals(emptyMap<String, String>(), failedUpdates(Json.parseToJsonElement(online.replace(""""installedVersion":"1.0.0"""", """"installedVersion":"1.0.0","updateDisabled":true"""))))
+    }
+
+    @Test fun signalKsOwnUpdateIsNotAPlugin() {
+        // What Signal K 2.39.0 lists of itself while it installs its own update: one entry among what is changing, and nowhere else.
+        val itself = """{"name":"signalk-server","version":"99.0.0","isPlugin":false,"isWebapp":false,"npmUrl":null"""
+        for (how in listOf(""""isInstalling":true""", """"isWaiting":true""", """"installFailed":true""")) {
+            val found = plugins(plugin("wind"), store = """{"available":[],"installed":[],"updates":[],"installing":[$itself,$how}]}""")
+            assertEquals(how, listOf("wind"), found.all.map { it.id })
+            assertEquals(how, listOf("Installed"), found.groups("", PluginFilter.ALL).map { it.title })
+            assertEquals(how, emptyList<Any>(), found.groups("server", PluginFilter.ALL))
+            assertEquals(how, emptyList<Any>(), found.groups("", PluginFilter.PROBLEMS))
+        }
+    }
 }

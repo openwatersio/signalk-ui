@@ -220,6 +220,8 @@ class NavigatorTest {
             assertFalse(form.saysWhenLost)
         }
         assertEquals(Screen.PluginSettings("@signalk/tides"), Screen.at(Screen.PluginSettings("@signalk/tides").address))
+        assertEquals(Screen.PluginLog("@signalk/tides"), Screen.at(Screen.PluginLog("@signalk/tides").address))
+        for (store in listOf(Screen.AddPlugin(), Screen.AddPlugin("anchor alarm"), Screen.PluginCategory(3), Screen.AllPlugins, Screen.PluginUpdates, Screen.PluginVersions("@scope/signalk-tides"), Screen.PluginChecks("signalk-tides"), Screen.PluginAbout("@scope/signalk-tides"))) assertEquals(store, Screen.at(store.address))
         assertFalse(Screen.Users.saysWhenLost)
         assertTrue(Screen.StandardAdmin.saysWhenLost)
         assertTrue(Screen.AddServer.saysWhenLost)

@@ -52,7 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -169,11 +172,15 @@ private fun DashboardList(dashboards: List<MenuPlace>, shown: Int, onClose: () -
 private fun EditedList(dashboards: List<MenuPlace>, editing: DashboardEditing, onClose: () -> Unit) = ModalBottomSheet(
     onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
 ) {
-    val order = rememberReordering(gap = 0f, { editing.dashboards.ids }, editing::move)
+    val order = rememberRowOrder({ editing.dashboards.ids }, gap = 0.dp, editing::move)
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Column(Modifier.selectableGroup()) {
             dashboards.zip(editing.dashboards.ids) { each, id ->
-                key(id) { Listed(each, id == editing.shown, with(order) { Modifier.row(id) }, isLifted = order.isDragged(id), onClose) { if (editing.count > 1) order.Handle(id) } }
+                key(id) {
+                    val moves = order.moves(id).map { (label, move) -> CustomAccessibilityAction(label) { move(); true } }
+                    val row = with(order) { Modifier.movedAs(id) }.semantics { customActions = moves }
+                    Listed(each, id == editing.shown, row, isLifted = order.dragged == id, onClose) { if (editing.count > 1) MoveHandle(order, id) }
+                }
             }
         }
         ListItem(
