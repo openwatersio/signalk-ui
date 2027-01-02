@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { needsRestartFor, sawUptime, useWaiting, wentAway } from './waiting'
+import { isWaitingFor, needsNoRestartFor, needsRestartFor, sawUptime, useWaiting, wentAway } from './waiting'
 
 describe('settings waiting for a restart', () => {
   afterEach(() => {
@@ -139,6 +139,19 @@ describe('settings waiting for a restart', () => {
     act(() => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'signalk-ui.waiting.Other' }))
     })
+    expect(result.current.map((w) => w.name)).toEqual(['Security'])
+  })
+
+  it('withdraws one that turned out not to be needed, and leaves the others', () => {
+    const { result } = renderHook(useWaiting)
+    act(() => needsRestartFor('Security'))
+    act(() => needsRestartFor('Restored backup'))
+    expect(isWaitingFor('Restored backup')).toBe(true)
+    act(() => needsNoRestartFor('Restored backup'))
+    expect(isWaitingFor('Restored backup')).toBe(false)
+    expect(result.current.map((w) => w.name)).toEqual(['Security'])
+    expect(localStorage.getItem('signalk-ui.waiting.Restored backup')).toBeNull()
+    act(() => needsNoRestartFor('Restored backup'))
     expect(result.current.map((w) => w.name)).toEqual(['Security'])
   })
 })

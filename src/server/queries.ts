@@ -930,6 +930,15 @@ export const useCheckBackup = () =>
     }
   })
 
+/**
+ * What is known of a restore once Signal K says more about it. Signal K starts every copy without waiting for it and
+ * says "Complete" whatever becomes of them, so a copy's error arrives before or after that, and the error is what stays.
+ * It names every file it copies before the first copy can fail, so a file named after an error belongs to a new restore,
+ * started somewhere else.
+ */
+export const restoreAfter = (kept: RestoreStatus | null | undefined, heard: RestoreStatus) =>
+  kept?.state === 'error' && heard.state !== 'Copying Files' ? kept : heard
+
 /** Copies what was chosen from the checked backup. Progress arrives in `queries.restore`. */
 export function useRestore() {
   const client = useQueryClient()
