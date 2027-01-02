@@ -97,7 +97,8 @@ class DashboardEditing private constructor(private val from: SavedDashboards, pr
     /** The dashboard to show once the editing has ended, or none for the first. */
     fun dashboard(isSaved: Boolean): String? {
         val ids = (if (isSaved) draft else from).ids
-        return (shown.takeIf { it in ids } ?: began).takeIf { it in ids.drop(1) }
+        // Without saving, one that was removed is there again.
+        return (shown.takeIf { it in ids && (isSaved || began in draft.ids) } ?: began).takeIf { it in ids.drop(1) }
     }
 
     companion object {

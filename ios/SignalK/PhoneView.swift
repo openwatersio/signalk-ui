@@ -31,7 +31,7 @@ struct PhoneView: View {
                     .id("\(session.id) \(editing?.shown ?? shown.place.id)")
                     .transition(isStill ? .opacity : .push(from: isForward ? .trailing : .leading))
             }
-            .modifier(DashboardTools(dashboard: shown.dashboard, canAddHere: false))
+            .modifier(DashboardTools(dashboard: shown.dashboard, isBesidePlaces: false))
             // The name takes the room of the bell while it is changed.
             .modifier(PhonePage(hasBell: editing == nil))
             // What Back says on the next page.
@@ -109,13 +109,15 @@ struct PhoneView: View {
     }
 }
 
-private struct Searching: ViewModifier {
+/// Search on a dashboard, which makes way while it is edited, since what it finds leads away from the changes.
+struct Searching: ViewModifier {
     let isOn: Bool
+    var prompt: String?
     @Binding var text: String
     @Binding var isPresented: Bool
 
     func body(content: Content) -> some View {
-        if isOn { content.searchable(text: $text, isPresented: $isPresented).searchToolbarBehavior(.minimize) } else { content }
+        if isOn { content.searchable(text: $text, isPresented: $isPresented, prompt: prompt.map { Text($0) }).searchToolbarBehavior(.minimize) } else { content }
     }
 }
 

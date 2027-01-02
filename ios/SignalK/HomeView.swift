@@ -16,13 +16,20 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             DashboardPage(dashboard: dashboard, isFirst: isFirst, path: $path, search: isSearching ? search : nil)
-                .modifier(BoatTitle(name: isFirst ? nil : session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name, isNaming: editing != nil))
+                .navigationTitle(title)
                 .modifier(DashboardTools(dashboard: dashboard))
                 // Home can leave apps out, and this is how to reach those.
-                .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
+                .modifier(Searching(isOn: editing == nil, prompt: "Find an app", text: $search, isPresented: $isSearching))
                 .steps()
         }
         .onChange(of: session.state) { path.close(for: session.state) }
+    }
+
+    private var title: String {
+        // The name's field is there then, which a title would repeat.
+        if editing != nil { return "" }
+        let own = isFirst ? nil : session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name
+        return own ?? session.server.name
     }
 }
 
@@ -164,40 +171,6 @@ struct DashboardPage: View {
             }
         }
     }
-}
-
-/// The boat's name as the title. With several boats, a button beside it switches: a large title can't be a menu, and one
-/// drawn by hand is missing from VoiceOver.
-private struct BoatTitle: ViewModifier {
-    @Environment(Session.self) private var session
-    @Environment(Servers.self) private var servers
-    @Environment(\.isNight) private var isNight
-    @State private var isEditing = false
-    /// A dashboard's own name, for every one but the first.
-    let name: String?
-    /// The name's field is there then, which a title would repeat.
-    let isNaming: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .navigationTitle(isNaming ? "" : name ?? session.server.name)
-            .toolbar {
-                if servers.sessions.count > 1, !isNaming {
-                    ToolbarItem(placement: .primaryAction) {
-                        // A menu is drawn outside the Night colors, in white, so at night a sheet of ours does its job.
-                        if isNight {
-                            Button("Switch boats", systemImage: icon) { isEditing = true }
-                        } else {
-                            Menu("Switch boats", systemImage: icon) { ServerChoices { isEditing = true } }
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $isEditing) { NavigationStack { ServersView(isSheet: true) }.themed() }
-            .onChange(of: servers.timesTouched) { isEditing = false }
-    }
-
-    private let icon = "arrow.left.arrow.right"
 }
 
 struct ServerChoices: View {

@@ -2213,9 +2213,14 @@ final class AppTests: XCTestCase {
         see(app.buttons["Sign in with a password"]).tap()
         signIn()
         see(app.staticTexts["Freeboard-SK"])
-        // Through Home's title, which is about the boat that is open.
-        see(app.buttons["Switch boats"]).tap()
-        see(app.buttons["Boats"]).tap()
+        if isPhone {
+            see(app.buttons["Switch boats"]).tap()
+            see(app.buttons["Boats"]).tap()
+        } else {
+            // With one boat there is nothing to switch to.
+            go(to: "Settings")
+            see(app.buttons["Boats"]).tap()
+        }
         see(app.buttons["Add a boat"]).tap()
         // It can be closed from any step.
         openAddress()
@@ -2234,10 +2239,11 @@ final class AppTests: XCTestCase {
         seeBoat("Wren")
         go(to: "Home")
         picture("2 Home with two boats", after: 1)
+        if !isPhone { see(app.buttons["More"].firstMatch).tap() }
         see(app.buttons["Switch boats"]).tap()
-        see(app.buttons["Boats"])
+        let aurora = see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Aurora'")).firstMatch)
         picture("3 Switching")
-        app.buttons["Aurora"].firstMatch.tap()
+        aurora.tap()
         seeBoat("Aurora")
         app.terminate()
 
