@@ -12,6 +12,7 @@ import Testing
         "ladder": ["levels", "clock"],
         "notifications": ["read", "apply", "order", "names", "limits"],
         "home": ["apps", "shown", "starters", "grid", "widgets", "status"],
+        "templates": ["starts", "found"],
         "backgrounds": ["conditions", "shown", "dims"],
         "housekeeping": ["failing", "over", "notices", "restart"],
         "connections": ["titles", "health", "devices", "details", "data"],
@@ -280,6 +281,28 @@ import Testing
     }
 }
 
+/// A boat that reports these.
+private func reporting(_ values: [(String, JSON)]) -> BoatData {
+    var data = BoatData()
+    _ = data.apply(
+        Delta(object(["updates": .array([object(["values": .array(values.map { object(["path": .string($0), "value": $1]) })])])])), now: 0)
+    return data
+}
+
+@Suite struct TemplateContract {
+    @Test(arguments: Case.all("templates", "starts")) func starts(_ c: Case) {
+        let apps = WebApp.all(.array(c.paths("apps").map { object(["name": .string($0)]) }))
+        let home = Home(installed: apps, own: c["lastUsed"].map { object(["lastUsed": $0]) }, boat: nil)
+        #expect(Template.startPages(reporting(c["reports"]!.object!.entries), chart: home.chart) == c.expected.array)
+    }
+
+    @Test(arguments: Case.all("templates", "found")) func found(_ c: Case) {
+        let data = reporting(c["reports"]!.object!.entries)
+        let saved = SavedDashboards(c["pages"]!)
+        #expect(zip(saved.pages, saved.ids).map { Template.asOrdinary($0, id: $1, data) } == c.expected.array)
+    }
+}
+
 @Suite struct HomeContract {
     @Test(arguments: Case.all("home", "apps")) func apps(_ c: Case) {
         let apps = WebApp.all(c["webapps"]!).map {
@@ -295,7 +318,7 @@ import Testing
     }
 
     @Test(arguments: Case.all("home", "starters")) func starters(_ c: Case) {
-        #expect(Home.starters(Set(c.paths("paths"))) == c.paths("expected"))
+        #expect(Home.starters(reporting(c.paths("paths").map { ($0, JSON.number(1)) })) == c.paths("expected"))
     }
 
     @Test(arguments: Case.all("home", "grid")) func grid(_ c: Case) {
@@ -363,9 +386,8 @@ import Testing
 }
 
 @Test func aStarterHasAValueWhereOneOfItsPathsDoes() {
-    let speeds: Set = ["navigation.speedOverGround", "navigation.speedThroughWater"]
-    #expect(Home.starters(speeds, live: ["navigation.speedThroughWater"]) == ["navigation.speedThroughWater"])
-    #expect(Home.starters(speeds, live: []) == ["navigation.speedOverGround"])
+    #expect(Home.starters(reporting([("navigation.speedOverGround", .null), ("navigation.speedThroughWater", .number(1))])) == ["navigation.speedThroughWater"])
+    #expect(Home.starters(reporting([("navigation.speedThroughWater", .null), ("navigation.speedOverGround", .null)])) == ["navigation.speedOverGround"])
 }
 
 @Suite struct ServersContract {
@@ -501,4 +523,26 @@ import Testing
         }
         #expect(JSON.array(groups) == c.expected)
     }
+}
+
+@Test func aHomeNobodyArrangedHasWhatTheBoatReports() {
+    let home = Home(installed: WebApp.all(.array([object(["name": "@signalk/freeboard-sk"])])), own: nil, boat: nil)
+    #expect(home.dashboards(nil).map(\.name) == ["Home"])
+    let engines = (1...25).map { ("propulsion.\($0).revolutions", JSON.number(1)) }
+    let dashboards = home.dashboards(reporting(engines))
+    #expect(dashboards.map(\.name) == ["Home", "Underway", "Engines", "Dashboard 4"])
+    #expect(dashboards.map(\.icon) == ["home", "sailboat", "engine", nil])
+    // The chart that the web shows in place is its icon here.
+    #expect(dashboards[1].items.map(\.id) == ["@signalk/freeboard-sk"])
+    #expect(dashboards[3].items.map(\.id) == ["engines:propulsion.25"])
+}
+
+@Test func aDashboardSavedByItsTemplateWaitsForTheBoat() {
+    let pages: [JSON] = [object(["id": "one", "preset": "engines", "items": .array([])]), object(["id": "two", "items": .array([])])]
+    let home = Home(installed: [], own: object(["pages": .array(pages)]), boat: nil)
+    #expect(home.readsData)
+    #expect(home.dashboards(nil).map(\.isWaiting) == [true, false])
+    let found = home.dashboards(reporting([("propulsion.port.revolutions", .number(1))]))
+    #expect(found.map { $0.items.map(\.id) } == [["one:engines:propulsion.port"], []])
+    #expect(found.map(\.isWaiting) == [false, false])
 }

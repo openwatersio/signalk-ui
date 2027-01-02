@@ -30,7 +30,7 @@ struct HomeView: View {
     private var title: String {
         // The name's field is there then, which a title would repeat.
         if editing != nil { return "" }
-        let own = isFirst ? nil : session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name
+        let own = isFirst ? nil : session.dashboards.first { $0.id == dashboard }?.name
         return own ?? session.server.name
     }
 }
@@ -89,17 +89,21 @@ struct DashboardPage: View {
 
     private var hasFailed: Bool { if case .failed = session.home { true } else { false } }
 
+    /// Every dashboard, with the changes while someone makes any.
+    private var all: [Dashboard] { editing.map { $0.home?.dashboards(session.data.value) ?? [] } ?? session.dashboards }
+
     /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
-    /// apps before that is known would make them jump.
+    /// apps before that is known would make them jump. So would what was added to a template.
     private var items: [Home.Item]? {
         guard let home = editing?.home ?? session.home.value else { return nil }
-        if case .waiting = session.data, !home.isArranged { return nil }
-        let all = home.dashboards(session.data.value)
-        return (all.first { $0.id == dashboard } ?? all.first)?.items
+        let all = all
+        let shown = all.first { $0.id == dashboard } ?? all.first
+        if case .waiting = session.data, !home.isArranged || shown?.isWaiting == true { return nil }
+        return shown?.items
     }
 
     private var isOnlyHome: Bool {
-        let all = (editing?.home ?? session.home.value)?.dashboards(nil) ?? []
+        let all = all
         return all.count < 2 && all.first?.name ?? "Home" == "Home"
     }
 

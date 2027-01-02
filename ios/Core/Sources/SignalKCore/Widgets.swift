@@ -13,11 +13,6 @@ public struct Widget: Sendable, Equatable {
         kind = fields["widget"].map { $0.string ?? $0.text } ?? "undefined"
     }
 
-    /// A number for one of the boat's values.
-    init(number path: String) {
-        self.init(id: "start:\(path)", .object(["widget": "number", "paths": .object(["value": .object(["path": .string(path)])])]))
-    }
-
     /// How many columns and rows it takes.
     public var size: CellSize {
         let file = WidgetFile.all[kind]
@@ -44,6 +39,16 @@ public struct CellSize: Sendable, Hashable {
     init?(_ name: String) {
         guard let size = ["1x1": Self.small, "2x1": .wide, "1x2": .tall, "2x2": .large][name] else { return nil }
         self = size
+    }
+
+    /// The size a widget is drawn at in a place: the largest it comes in that the place has room for.
+    static func drawn(in place: DashboardPlace, from sizes: [CellSize]) -> CellSize {
+        func rank(_ size: CellSize) -> Int {
+            size.columns * size.rows * 2 + ((size.columns > size.rows) == (place.width >= place.height) ? 1 : 0)
+        }
+        let fitting = sizes.filter { place.width >= $0.columns && place.height >= $0.rows }
+        // Of two that are as good, the one that is listed first.
+        return fitting.reduce(nil) { best, size in best.map { rank($0) >= rank(size) } == true ? best : size } ?? sizes.first ?? .small
     }
 }
 

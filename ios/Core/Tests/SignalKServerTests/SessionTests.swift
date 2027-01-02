@@ -761,6 +761,26 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"])
     }
 
+    /// Nobody arranged Home on this boat, so what it reports decides which dashboards there are.
+    @Test func showsADashboardForEachKindOfThingTheBoatHas() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        for path in [Self.ownHome, Self.boatHome] { way.answer(path, with: "{}") }
+        let engine = #"{"propulsion":{"port":{"revolutions":{"value":30,"$source":"a","timestamp":"2026-01-01T00:00:00Z"}}}}"#
+        way.answer("/signalk/v1/api/vessels/self?displayUnitsOverride=true", with: engine)
+        let session = try await busySession(way)
+        await until("knows some may be missing") { session.isMissingDashboards }
+        #expect(session.dashboards.map(\.name) == ["Home"])
+        let reading = Task { await session.readData() }
+        await until("finds the engine") { session.dashboards.contains { $0.name == "Engines" } }
+        #expect(!session.isMissingDashboards)
+        let engines = session.dashboards.first { $0.name == "Engines" }?.items.map(\.id) ?? []
+        #expect(engines.contains("engines:propulsion.port"))
+        // They stay in the menu when nothing reads the data any more.
+        reading.cancel()
+        await session.loadHome()
+        #expect(session.dashboards.contains { $0.name == "Engines" })
+    }
+
     /// The dashboards on a boat where only they are made up.
     private func arranged(_ way: Way, login: String? = nil) async throws -> Session {
         way.answer(Self.ownHome, with: "{}")

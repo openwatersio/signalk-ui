@@ -37,7 +37,7 @@ import SwiftUI
     var index: Int { draft.ids.firstIndex(of: shown) ?? 0 }
     var name: String { draft.pages[index]["name"]?.string ?? "" }
     var defaultName: String { SavedDashboards.defaultName(at: index) }
-    /// Whether nothing is on it. One that an early version saved from a template has what the template finds, which only the web shows.
+    /// Whether nothing is on it. One that was saved by the name of its template has what that finds, also when it finds nothing now.
     var isEmpty: Bool { draft.pages[index]["items"]?.array?.isEmpty ?? true && draft.pages[index]["preset"] == nil }
     var canSaveForEveryone: Bool { isChanged && session.canSaveForEveryone }
 
