@@ -118,13 +118,16 @@ public struct SchemaForm: Sendable, Equatable {
     }
 
     /// The values with the schema's defaults filled in, for the settings that show.
-    public func filled(_ values: JSON) -> JSON {
+    ///
+    /// - Parameter firstChoices: Whether a menu of titled choices starts at its first, as the standard admin UI starts
+    ///   a plugin's. A page of the boat's settings leaves it unset until someone chooses.
+    public func filled(_ values: JSON, firstChoices: Bool = false) -> JSON {
         var filled = values
         // A default can bring up more settings with defaults of their own, and each pass goes one step further.
         for _ in 0..<10 {
             var changed = false
             for field in groups(for: filled).flatMap(\.fields) where filled.read(field.path) == nil {
-                guard let value = field.schema["default"] else { continue }
+                guard let value = field.schema["default"] ?? (firstChoices ? field.schema["oneOf"]?.array?.first?["const"] : nil) else { continue }
                 filled = filled.writing(value, at: field.path)
                 changed = true
             }
@@ -180,7 +183,10 @@ public struct SchemaForm: Sendable, Equatable {
 extension SchemaForm {
     /// Whether the form shows every setting a schema describes. One with a list, or with settings that depend on each
     /// other in a way the form doesn't follow, has more than it can show.
-    public static func showsAll(_ schema: JSON) -> Bool {
+    ///
+    /// - Parameter checked: Whether it also has to check every limit the schema puts on a setting, as a form that
+    ///   saves what someone typed has to.
+    public static func showsAll(_ schema: JSON, checked: Bool = false) -> Bool {
         let unknown = ["$ref", "allOf", "anyOf", "oneOf", "if", "then", "else", "not", "patternProperties", "dependentSchemas", "dependentRequired"]
         if unknown.contains(where: { schema[$0] != nil }) { return false }
         if let more = schema["additionalProperties"], more != .bool(false), more != .bool(true) { return false }
@@ -205,10 +211,46 @@ extension SchemaForm {
             }
         }
         return settings.allSatisfy { name, child in
-            if child["properties"] != nil || child["type"] == "object" { return showsAll(child) }
+            if child["properties"] != nil || child["type"] == "object" { return showsAll(child, checked: checked) }
             if let choices = child["oneOf"]?.array, !choices.allSatisfy({ $0["const"] != nil }) { return false }
+            if checked, !(child.object?.entries ?? []).allSatisfy({ limits.contains($0.key) || ($0.key == "format" && $0.value == "password") }) {
+                return false
+            }
             return !["$ref", "anyOf", "allOf", "if", "then", "else", "not"].contains { child[$0] != nil } && kind(of: child, named: name) != nil
         }
+    }
+
+    /// What a setting's schema can say that the form draws or checks.
+    private static let limits: Set = [
+        "type", "title", "description", "default", "enum", "oneOf", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength",
+        "maxLength", "pattern", "examples", "$comment"
+    ]
+
+    /// A plugin's schema as a form. Plugins often leave out that their settings are an object.
+    public static func plugin(_ schema: JSON?) -> SchemaForm {
+        SchemaForm(schema: .object((schema?.object ?? JSON.Object()).merging(["type": "object"])))
+    }
+
+    /// Whether this form can stand in for the web's for a plugin's settings. Where the plugin says how its form is
+    /// drawn, with a `uiSchema`, only the web's form follows that.
+    public static func drawsPlugin(_ schema: JSON?, uiSchema: JSON?) -> Bool {
+        let form = plugin(schema)
+        let hasHints = uiSchema.map { $0 != .null && $0.object?.keys.isEmpty != true } ?? false
+        return !hasHints && form.schema["properties"]?.object?.keys.isEmpty == false && showsAll(form.schema, checked: true)
+    }
+
+    /// What a plugin's form starts from: what is saved, with the defaults the standard admin UI fills in, and a place
+    /// for each group of settings.
+    public func pluginValues(from saved: JSON?) -> JSON {
+        var values = filled(saved?.object == nil ? .object(JSON.Object()) : saved!, firstChoices: true)
+        func addGroups(_ schema: JSON, _ path: [String]) {
+            for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
+                if values.read(path + [name]) == nil { values = values.writing(.object(JSON.Object()), at: path + [name]) }
+                addGroups(child, path + [name])
+            }
+        }
+        addGroups(schema, [])
+        return values
     }
 
     /// What a plugin starts with the first time it is enabled: its defaults, with a place for each group of settings and
@@ -266,14 +308,7 @@ extension SchemaForm {
         let schema = plain(.object((schema?.object ?? JSON.Object()).merging(["type": "object"])), [])
         guard isKnown, showsAll(schema) else { return nil }
         let form = SchemaForm(schema: schema)
-        var filled = form.filled(.object(JSON.Object()))
-        func addGroups(_ schema: JSON, _ path: [String]) {
-            for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
-                if filled.read(path + [name]) == nil { filled = filled.writing(.object(JSON.Object()), at: path + [name]) }
-                addGroups(child, path + [name])
-            }
-        }
-        addGroups(schema, [])
+        var filled = form.pluginValues(from: nil)
         guard form.errors(in: filled).isEmpty, choicesAreKnown(schema, [], in: filled) else { return nil }
         for path in lists { filled = filled.writing(.array([]), at: path) }
         return filled

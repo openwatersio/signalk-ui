@@ -336,7 +336,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Switch` | `Toggle` | `Switch` |
 | `Checkbox` | `Toggle` in a list | `Checkbox` |
 | `Select` | `Picker` in the `.menu` style, or a pushed list when long | In settings, a row with the choice under its title, which opens a dialog of radio buttons. `ExposedDropdownMenuBox` in a form |
-| `Input`, `Textarea` | One row: the name at the leading end in `LabeledContent` and a plain `TextField` at the trailing end, as in the system's Settings. Help goes under the name, and what is wrong goes under both, in the same row. `axis: .vertical` for long text | `OutlinedTextField` |
+| `Input`, `Textarea` | One row: the name at the leading end and a plain `TextField` at the trailing end, as in the system's Settings. A name too long for its part of the row takes more lines and is never cut off. Help goes under the name, and what is wrong goes under both, in the same row. `axis: .vertical` for long text | `OutlinedTextField` |
 | `SearchField` | `.searchable` | `SearchBar` |
 | The source filter, shown as a chip | A search token | `InputChip` |
 | `DropdownMenu` | `Menu`, `.contextMenu` | `DropdownMenu` |
@@ -361,7 +361,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.
 
-A control is the system's own, as it comes. Nothing is drawn around or behind it to make it look like a field or a button. A row stacks only where the system stacks it, at large text sizes.
+A control is the system's own, as it comes. Nothing is drawn around or behind it to make it look like a field or a button. A row stacks only where the system stacks it, at large text sizes. A long name wraps beside its control.
 
 Material's `LoadingIndicator` is still experimental in 1.5, so Android uses the standard spinner.
 

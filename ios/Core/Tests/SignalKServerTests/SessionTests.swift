@@ -701,6 +701,16 @@ private func admin(_ index: Int = 0) async throws -> Connection {
             #expect(try await saved(plugin)?["enabled"] == false)
             #expect(try await saved(plugin)?["configuration"]?["events"] == "nmea0183out", "What was saved for it stays")
 
+            // Saving its settings leaves it as it is, disabled, since it has been set up.
+            try await session.save(configuration: try JSON.parse(#"{"events": "other", "sendSelf": true}"#), plugin: plugin)
+            #expect(try await saved(plugin)?.isSame(as: try JSON.parse(#"{"enabled": false, "configuration": {"events": "other", "sendSelf": true}}"#)) == true)
+            #expect(listed()?.installed?.plugin?.json["data"]?["configuration"]?["events"] == "other")
+            // Saving the settings of one that never was set up enables it.
+            _ = try await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
+            try await session.save(configuration: try JSON.parse(#"{"events": "nmea0183out", "sendSelf": false}"#), plugin: plugin)
+            #expect(try await saved(plugin)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"events": "nmea0183out", "sendSelf": false}}"#)) == true)
+            await #expect(throws: ServerError.self) { try await session.save(configuration: .object(JSON.Object()), plugin: "nothing-like-this") }
+
             // One whose settings are a list starts with an empty one.
             try await session.setEnabled(true, plugin: sender)
             #expect(try await saved(sender)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"destinations": []}}"#)) == true)

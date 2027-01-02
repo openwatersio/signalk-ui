@@ -445,6 +445,9 @@ public struct Plugins: Sendable {
     /// Those being installed, updated or removed, or that were since Signal K started.
     public private(set) var changed: [Plugin] = []
 
+    /// The plugins that can answer questions about the past, by their own IDs, and the one answering now.
+    public private(set) var history: (ids: [String], inUse: String?) = ([], nil)
+
     public init() {}
 
     /// The store can't say what there is to install, as without the internet.
@@ -479,6 +482,10 @@ public struct Plugins: Sendable {
             if data == statuses { return false }
             statuses = data
             say()
+        case "HISTORYPROVIDERS":
+            let heard = (data["ids"]?.array?.compactMap(\.string) ?? [], data["defaultId"]?.string.flatMap { $0.isEmpty ? nil : $0 })
+            if heard == history { return false }
+            history = heard
         case "APP_STORE_CHANGED":
             // It leaves out what can be installed.
             guard var known = store?.object, let heard = data.object else { return false }

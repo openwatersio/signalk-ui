@@ -333,6 +333,55 @@ struct PluginTests {
         #expect(SchemaForm.startingConfiguration(json(nothing)) == json(#"{"mode": "tcp"}"#))
     }
 
+    // MARK: - Its settings
+
+    @Test func drawsTheSettingsItCanShowAndCheck() {
+        let simple = json(#"{"properties": {"port": {"type": "number", "title": "Port", "minimum": 1, "default": 10110}, "name": {"type": "string", "maxLength": 20}}}"#)
+        #expect(SchemaForm.drawsPlugin(simple, uiSchema: nil))
+        #expect(SchemaForm.drawsPlugin(simple, uiSchema: json("{}")))
+        #expect(SchemaForm.drawsPlugin(json(#"{"properties": {"key": {"type": "string", "format": "password"}, "group": {"type": "object", "properties": {"on": {"type": "boolean"}}}}}"#), uiSchema: nil))
+        // A plugin that says how its form is drawn gets the web's, which follows that.
+        #expect(!SchemaForm.drawsPlugin(simple, uiSchema: json(#"{"port": {"ui:widget": "hidden"}}"#)))
+        // Nothing to draw, a list, and limits the form doesn't check.
+        #expect(!SchemaForm.drawsPlugin(nil, uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"paths": {"type": "array", "items": {"type": "string"}}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"step": {"type": "number", "multipleOf": 5}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"mail": {"type": "string", "format": "email"}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"group": {"type": "object", "properties": {"fixed": {"type": "string", "readOnly": true}}}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"heading": {"type": "null", "title": "More"}}}"#), uiSchema: nil))
+    }
+
+    @Test func startsAPluginsFormAsTheStandardAdminUIDoes() {
+        let schema = json(
+            #"""
+            {"properties": {
+              "port": {"type": "number", "default": 10110},
+              "mode": {"type": "string", "oneOf": [{"const": "tcp", "title": "TCP"}, {"const": "udp", "title": "UDP"}]},
+              "unit": {"type": "string", "enum": ["m", "ft"]},
+              "advanced": {"type": "object", "properties": {"retry": {"type": "boolean", "default": true}}},
+              "empty": {"type": "object", "properties": {"name": {"type": "string"}}}}}
+            """#)
+        let form = SchemaForm.plugin(schema)
+        // A menu of titled choices starts at its first, and one of plain values starts unset.
+        #expect(form.pluginValues(from: nil).isSame(as: json(#"{"port": 10110, "mode": "tcp", "advanced": {"retry": true}, "empty": {}}"#)))
+        // What is saved stays, with settings the schema doesn't mention.
+        let saved = json(#"{"port": 2000, "mode": "udp", "other": [1, 2]}"#)
+        #expect(form.pluginValues(from: saved).isSame(as: json(#"{"port": 2000, "mode": "udp", "other": [1, 2], "advanced": {"retry": true}, "empty": {}}"#)))
+        // A page of the boat's settings leaves a menu unset.
+        #expect(form.filled(json("{}"))["mode"] == nil)
+    }
+
+    @Test func hearsWhichPluginsKeepHistory() {
+        var plugins = Plugins()
+        var heard = plugins.hear(event: json(#"{"type": "HISTORYPROVIDERS", "data": {"ids": ["signalk-to-influxdb2", "kip"], "defaultId": "kip", "configuredAvailable": true}}"#))
+        #expect(heard)
+        #expect(plugins.history.ids == ["signalk-to-influxdb2", "kip"])
+        #expect(plugins.history.inUse == "kip")
+        heard = plugins.hear(event: json(#"{"type": "HISTORYPROVIDERS", "data": {"ids": ["signalk-to-influxdb2", "kip"], "defaultId": "kip"}}"#))
+        #expect(!heard)
+    }
+
     @Test func doesNotStartWithoutWhatItNeeds() {
         // A setting it requires has no default.
         #expect(SchemaForm.startingConfiguration(json(#"{"required": ["host"], "properties": {"host": {"type": "string"}}}"#)) == nil)

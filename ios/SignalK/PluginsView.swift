@@ -203,9 +203,18 @@ private struct ProblemMark: View {
 private struct PluginPage: View {
     @Environment(Session.self) private var session
     let id: String
+    @Environment(\.dismiss) private var dismiss
     /// What it is being changed to.
     @State private var enabling: Bool?
     @State private var problem: String?
+    /// The settings as someone has changed them. Nothing until they change one, so what the server has shows.
+    @State private var typed: JSON?
+    @State private var errors: [String: String] = [:]
+    @State private var isSaving = false
+    @State private var saveProblem: String?
+    /// How many times Save found something wrong.
+    @State private var checks = 0
+    @State private var isLeaving = false
 
     var body: some View {
         Group {
@@ -228,7 +237,87 @@ private struct PluginPage: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// The settings the app draws itself, for a plugin whose schema its form can show and check.
+    private struct Settings {
+        let id: String
+        let form: SchemaForm
+        /// What the server has, with the defaults the standard admin UI fills in.
+        let saved: JSON
+        /// It has never been set up and isn't enabled, so saving also enables it.
+        let isFirstTime: Bool
+
+        init?(_ running: Plugin.Running) {
+            let json = running.json
+            guard SchemaForm.drawsPlugin(json["schema"], uiSchema: json["uiSchema"]) else { return nil }
+            id = running.id
+            form = .plugin(json["schema"])
+            let configuration = json["data"]?["configuration"]
+            saved = form.pluginValues(from: configuration)
+            isFirstTime = (configuration ?? .null) == .null && !running.isEnabled
+        }
+    }
+
+    private func isChanged(_ settings: Settings?) -> Bool {
+        guard let settings, let typed else { return false }
+        // Taking a value out and putting it back moves it to the end, which is no change.
+        return !typed.isSame(as: settings.saved)
+    }
+
     private func details(_ plugin: Plugin, _ installed: Plugin.Installed) -> some View {
+        let settings = installed.plugin.flatMap { plugin.hasOwnScreen ? nil : Settings($0) }
+        let isChanged = isChanged(settings)
+        return ScrollViewReader { scroll in
+            rows(plugin, installed, settings)
+                .disabled(isSaving)
+                .onChange(of: checks) {
+                    // The first thing that is wrong may be off the screen.
+                    if let first = firstWrong(settings) { withAnimation { scroll.scrollTo(first.id, anchor: .center) } }
+                }
+        }
+        .navigationTitle(plugin.name)
+        .navigationBarBackButtonHidden(isChanged)
+        .toolbar {
+            if let settings {
+                if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
+                if isChanged || settings.isFirstTime {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(settings.isFirstTime ? "Save and enable" : "Save") { save(settings) }.disabled(isSaving)
+                    }
+                }
+            }
+        }
+        .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
+        .notice("Couldn’t save", isPresented: Binding { saveProblem != nil } set: { if !$0 { saveProblem = nil } }, message: saveProblem ?? "")
+    }
+
+    private func firstWrong(_ settings: Settings?) -> SchemaForm.Field? {
+        guard let settings else { return nil }
+        return settings.form.groups(for: typed ?? settings.saved).flatMap(\.fields).first { errors[$0.id] != nil }
+    }
+
+    private func save(_ settings: Settings) {
+        let values = typed ?? settings.saved
+        errors = settings.form.errors(in: values)
+        if let first = firstWrong(settings) {
+            checks += 1
+            AccessibilityNotification.Announcement("\(first.title): \(errors[first.id] ?? "")").post()
+            return
+        }
+        isSaving = true
+        Task {
+            do {
+                try await session.save(configuration: values, plugin: settings.id)
+                // What the server now has is what the form shows.
+                (typed, errors) = (nil, [:])
+            } catch is CancellationError {
+            } catch {
+                saveProblem = (error as? ServerError)?.message ?? "Can’t reach the server."
+            }
+            isSaving = false
+        }
+    }
+
+    private func rows(_ plugin: Plugin, _ installed: Plugin.Installed, _ settings: Settings?) -> some View {
         List {
             Section {
                 HStack(spacing: 16) {
@@ -271,6 +360,16 @@ private struct PluginPage: View {
                 if let status = installed.status { StatusRow(status: status, isEnabled: installed.plugin?.isEnabled == true) }
                 if let running = installed.plugin {
                     if let data = session.pluginsPage("/data?source=\(running.id.asWebPathPart)") { NavigationLink("Data", value: data) }
+                    if session.plugins.history.ids.contains(running.id), let history = session.pluginsPage("/settings/history", named: "Settings") {
+                        NavigationLink(value: history) {
+                            LabeledContent {
+                                Text(session.plugins.history.inUse == running.id ? "In use" : "Not in use")
+                            } label: {
+                                Text("History")
+                                Text("Keeps history")
+                            }
+                        }
+                    }
                     if let log = session.pluginsPage(plugin.address("log")) { NavigationLink("Log", value: log) }
                 }
                 if let about = session.pluginsPage(plugin.address("about")) {
@@ -284,11 +383,20 @@ private struct PluginPage: View {
                     }
                 }
             }
-            if installed.plugin != nil, let settings = session.pluginsPage(plugin.address()) {
-                Section { NavigationLink("Settings", value: settings) }
+            if let running = installed.plugin {
+                if let settings {
+                    if let about = settings.form.schema["description"]?.string, !about.isEmpty {
+                        Section { Text(about).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    SchemaFormRows(form: settings.form, values: Binding { typed ?? settings.saved } set: { typed = $0 }, errors: errors)
+                } else if !plugin.hasOwnScreen, running.json["schema"]?["properties"]?.object?.keys.isEmpty != false {
+                    Section { Text("No settings").foregroundStyle(.secondary) }
+                } else if let web = session.pluginsPage(plugin.address()) {
+                    // Its own settings screen is a web page, and so is the web's form for what this one can't show.
+                    Section { NavigationLink("Settings", value: web) }
+                }
             }
         }
-        .navigationTitle(plugin.name)
     }
 
     private func enable(_ isEnabled: Bool, _ running: Plugin.Running) {
