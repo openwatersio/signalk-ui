@@ -19,6 +19,10 @@ jobs:
     name: Check, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Without --deterministic-exit-code, firejail ends with the status of whichever process ends last. That can be one
+      # a test left running, and then a failing test passes.
+      SANDBOX: firejail --quiet --noprofile --deterministic-exit-code --net=none --read-only=/home --read-only=/etc --read-only=/var --
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -29,17 +33,36 @@ jobs:
           node-version-file: mise.toml
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - run: npm run check
 
-      - run: npm test
+      # The Signal K plugin registry builds and tests each release like this, and its score depends on both passing: in a
+      # copy outside /home, without a network, and in this many seconds. See checkSourceTests in its test-harness/runner.ts,
+      # in https://github.com/SignalK/signalk-plugin-registry.
+      - name: Install firejail
+        run: |
+          sudo apt-get update -qq -o Acquire::Retries=3
+          sudo apt-get install -y -qq -o Acquire::Retries=3 firejail
 
-      - run: npm run build
+      - run: cp -a . /tmp/source
+
+      - run: $SANDBOX timeout --verbose --kill-after=10s 120s npm run build
+        working-directory: /tmp/source
+
+      - run: $SANDBOX timeout --verbose --kill-after=10s 60s npm test
+        working-directory: /tmp/source
 
       - run: npm pack --dry-run
+        working-directory: /tmp/source
 
-  # A pull request that changes only the native apps, their tools or the docs skips the browser tests. Pushes to main always run everything.
+      - name: Check that the demo can be deployed
+        working-directory: /tmp/source
+        run: |
+          npm ci --ignore-scripts --prefix demo
+          npm run deploy --prefix demo -- --dry-run
+
+  # A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests. Pushes to main always run everything.
   changes:
     name: Can it affect the web UI?
     if: github.event_name == 'pull_request'
@@ -61,14 +84,21 @@ jobs:
           echo "web=$(scripts/affects-web.sh <<< "$files")" | tee -a "$GITHUB_OUTPUT"
 
   # Runs the built UI against a Signal K server installed for the run,
-  # including a real install, restart and uninstall of an add-on.
+  # including a real install, restart and uninstall of a plugin. Each part takes
+  # a third of the tests, on a machine of its own.
   e2e:
-    name: Browser tests
+    name: Browser tests, part ${{ matrix.part }}
     needs: changes
     # Runs unless the check above says it doesn't need to. A skipped job counts as passed.
     if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A slow download of Chromium can take 5 minutes, and Playwright stops the tests after 22.
+    timeout-minutes: 30
+    strategy:
+      # Otherwise the first part that fails hides what the others would have found.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -83,12 +113,64 @@ jobs:
 
       - run: npx playwright install --with-deps chromium
 
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
       - if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+      # An upload of nothing leaves the log of an earlier try in place, which would then pass for this one's.
+      - if: always()
+        run: mkdir -p test-logs/browser && echo "$GITHUB_RUN_ATTEMPT" > test-logs/browser/attempt
+
+      # However the run ends, so that one stopped at its time limit can be looked into.
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: browser-part-${{ matrix.part }}
+          path: test-logs/browser/
+          if-no-files-found: ignore
+          # The next job puts them together, also when one part is run again, which GitHub allows for 30 days.
+          retention-days: 30
+          overwrite: true
+
+  # The one check to look at. It joins the parts' logs, which npm run test:compare reads.
+  browser:
+    name: Browser tests
+    needs: [changes, e2e]
+    if: ${{ always() && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: browser-part-*
+          path: test-logs/parts/
+
+      - run: node scripts/test-logs/join.mjs browser 3
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-logs-browser
+          path: test-logs/browser/
+          # Parts that fail before their tests start leave no logs.
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
+
+      - run: '[[ $PARTS == success ]]'
+        env:
+          PARTS: ${{ needs.e2e.result }}

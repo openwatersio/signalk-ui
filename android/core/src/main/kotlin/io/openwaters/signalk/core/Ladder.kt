@@ -7,7 +7,10 @@ import java.time.format.DateTimeParseException
 enum class Attention { LISTED, SHOWN, ASKING, SOUNDING, REACHING_OUT }
 
 /** How hard to try about one notification, and whether that may make a sound. */
-data class Attempt(val attention: Attention, val makesSound: Boolean)
+data class Attempt(val attention: Attention, val makesSound: Boolean) {
+    /** The same for a device that can't answer: one that arrives once, and never insists. */
+    val plain get() = copy(attention = minOf(attention, Attention.SHOWN))
+}
 
 private class Step(val afterMs: Long, val attention: Attention)
 

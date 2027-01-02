@@ -1,0 +1,946 @@
+package io.openwaters.signalk
+
+import android.app.Application
+import android.os.Looper
+import android.view.View
+import android.webkit.ValueCallback
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.core.app.ApplicationProvider
+import io.openwaters.signalk.alerts.Alerts
+import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.pages.FullScreen
+import io.openwaters.signalk.pages.Leaving
+import io.openwaters.signalk.server.Clients
+import io.openwaters.signalk.server.SavedServer
+import io.openwaters.signalk.server.ServerStore
+import io.openwaters.signalk.server.Servers
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.Headers.Companion.headersOf
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Answering an alarm and a request for access, from the pages of the app. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [36], qualifiers = "w411dp-h891dp-port")
+class AnsweringTest {
+    @get:Rule val compose = createComposeRule()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val boat = MockWebServer()
+    private val answers = CopyOnWriteArrayList<String>()
+    @Volatile private var acknowledging = 200
+    @Volatile private var requests = """[{"requestId":"1","accessIdentifier":"abc","accessDescription":"Galley tablet","requestedPermissions":true,"permissions":"readwrite"}]"""
+    @Volatile private var isAcknowledged = false
+    @Volatile private var isSilenced = false
+    @Volatile private var level = "emergency"
+    @Volatile private var plugins: String? = null
+    @Volatile private var installing = "[]"
+    @Volatile private var dismissed = "{}"
+    @Volatile private var dismissing = 200
+    @Volatile private var hasAlarm = true
+    @Volatile private var canClear = false
+    @Volatile private var clearing = 200
+    /** Whether the boat still has it as acknowledged when asked, whatever it sent before. */
+    @Volatile private var isStillAcknowledged = true
+    @Volatile private var id = "7"
+    @Volatile private var acknowledgedAt = "2026-06-01T10:01:00Z"
+    /** Signal K keeps the time of the last acknowledgement on one that got worse. */
+    @Volatile private var keepsTheTime = false
+    /** What the boat says when asked about it, where that isn't what it last sent. */
+    @Volatile private var asked: String? = null
+    /** Happens when the boat is asked about it, before its answer gets here. */
+    @Volatile private var onAsked: (() -> Unit)? = null
+    private val asks = AtomicInteger()
+    @Volatile private var hasWebUI = true
+    @Volatile private var webapps = 200
+    @Volatile private var canRestart = true
+    /** What the web saved of Home for whoever is signed in. */
+    @Volatile private var home = "{}"
+    private val full = FullScreen()
+    private val leaving = Leaving()
+    /** The last question about the page that got an answer. */
+    private var answered: ValueCallback<String>? = null
+    private lateinit var back: OnBackPressedDispatcher
+    private lateinit var navigator: Navigator
+    private lateinit var servers: Servers
+    private val sockets = CopyOnWriteArrayList<WebSocket>()
+
+    @After fun close() {
+        scope.cancel()
+        boat.close()
+    }
+
+    private fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
+
+    private fun mob() = """{"context":"vessels.urn:wren","updates":[{"${'$'}source":"gps","timestamp":"2026-06-01T10:00:00Z","values":[{"path":"notifications.mob",
+        "value":{"state":"$level","id":"$id","method":["sound"],"message":"","status":${status()}}}]}]}"""
+
+    private fun status(isAcknowledged: Boolean = this.isAcknowledged) =
+        """{"canAcknowledge":true,"canSilence":true,"canClear":$canClear,"silenced":$isSilenced,"acknowledged":$isAcknowledged${if (isAcknowledged || keepsTheTime) ""","acknowledgedAt":"$acknowledgedAt"""" else ""}}"""
+
+    private fun answer(request: RecordedRequest, login: String): MockResponse {
+        val path = request.url.encodedPath
+        if (request.method != "GET") answers += "$path ${request.body?.utf8().orEmpty()}".trim()
+        return when {
+            path == "/signalk" -> json("""{"endpoints":{"v1":{}}}""")
+            path == "/signalk/v1/stream" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
+                    webSocket.send("""{"name":"signalk-server","self":"vessels.urn:wren"}""")
+                    if (request.url.queryParameter("serverevents") == "all") webSocket.send("""{"type":"PROVIDERSTATUS","data":[]}""")
+                }
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if ("requestId" !in text) return
+                    sockets += webSocket
+                    if (hasAlarm) webSocket.send(mob())
+                    webSocket.send("""{"requestId":"all-notified","state":"COMPLETED","statusCode":404}""")
+                }
+            }).build()
+            path == "/skServer/plugins" && plugins != null -> json(plugins!!)
+            path == "/skServer/webapps" -> json("[]", webapps)
+            path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json(home)
+            path == "/signalk/v1/applicationData/global/signalk-ui/1.0.0" -> json("{}")
+            path == "/ui/" && hasWebUI -> json("<!doctype html>")
+            path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
+            path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
+                if (request.method != "GET" && dismissing != 200) return json("""{"message":"Disk full"}""", dismissing)
+                if (request.method != "GET") dismissed = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
+                json(dismissed)
+            }
+            path == "/skServer/restart" && !canRestart -> json("""{"message":"Disk full"}""", 500).newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
+            path == "/skServer/restart" -> json("\"Restarting...\"")
+            path == "/skServer/loginStatus" -> json(login)
+            path == "/signalk/v2/api/notifications/7/acknowledge" -> {
+                isAcknowledged = acknowledging == 200
+                if (isAcknowledged) sockets.forEach { it.send(mob()) }
+                json("{}", acknowledging)
+            }
+            path == "/signalk/v2/api/notifications/7/silence" -> {
+                isSilenced = true
+                sockets.forEach { it.send(mob()) }
+                json("{}")
+            }
+            path == "/signalk/v2/api/notifications/7" && request.method == "GET" -> {
+                asks.incrementAndGet()
+                val answer = asked ?: """{"value":{"state":"$level","id":"7","status":${status(isAcknowledged && isStillAcknowledged)}}}"""
+                val then = onAsked
+                then?.invoke()
+                when {
+                    !hasAlarm -> json("{}", 404)
+                    then != null -> json(answer).newBuilder().headersDelay(500, TimeUnit.MILLISECONDS).build()
+                    else -> json(answer)
+                }
+            }
+            path == "/signalk/v2/api/notifications/7" -> {
+                if (clearing == 200) {
+                    hasAlarm = false
+                    sockets.forEach { it.send(mob().replace(""""state":"$level"""", """"state":"normal"""")) }
+                }
+                json("{}", clearing)
+            }
+            path == "/skServer/security/access/requests" -> json(requests)
+            path.startsWith("/skServer/security/access/requests/") -> json("\"Request updated\"").also { requests = "[]" }
+            path == "/signalk/v1/api/vessels/self" -> json("{}")
+            else -> json("{}", 404)
+        }
+    }
+
+    private fun arrive(login: String = """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}""", first: String = "Man overboard") {
+        boat.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = answer(request, login)
+        }
+        boat.start()
+        val url = boat.url("/").toString().removeSuffix("/")
+        servers = Servers(object : ServerStore {
+            override fun load() = listOf(SavedServer(id = "0", self = "urn:wren", name = "Wren", addresses = listOf(url)))
+            override fun save(servers: List<SavedServer>) = Unit
+            override var openId: String? = "0"
+        }, Clients(), scope).apply { isRunning = true }
+        val alerts = Alerts(ApplicationProvider.getApplicationContext()) {}
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            navigator = rememberNavigator()
+            SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} }
+        }
+        // A dashboard can have the same name, and comes before it.
+        compose.onAllNodes(hasText("Notifications")).onLast().performClick()
+        see(first)
+    }
+
+    private fun isThere(words: String) = compose.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    private fun see(words: String) = compose.waitUntil(10_000) { isThere(words) }
+    private fun button(words: String) = compose.onNode(hasText(words) and hasClickAction() and !SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+
+    @Test fun aSwipeShowsTheAnswerAndATouchSendsIt() {
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Acknowledge")
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Acknowledge") and hasClickAction()).performClick()
+        see("acknowledged")
+        assertEquals(listOf("/signalk/v2/api/notifications/7/acknowledge"), answers.toList())
+        compose.waitUntil(5_000) { !isThere("Acknowledge") }
+    }
+
+    private val clears = listOf("/signalk/v2/api/notifications/7")
+    private fun arriveAcknowledged() {
+        level = "alarm"
+        canClear = true
+        isAcknowledged = true
+        requests = "[]"
+        arrive()
+    }
+    /** Not far enough to do anything but show what is behind the row. */
+    private fun swipeALittle() = compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft(centerX + 80.dp.toPx(), centerX - 60.dp.toPx()) }
+
+    @Test fun aShortSwipeShowsClearAndATouchClears() {
+        arriveAcknowledged()
+        swipeALittle()
+        see("Clear")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Clear") and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears, answers.toList())
+    }
+
+    @Test fun aLongSwipeClears() {
+        arriveAcknowledged()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears, answers.toList())
+    }
+
+    @Test fun aLongSwipeOnlyShowsTheAnswersToOneThatWaits() {
+        level = "alarm"
+        canClear = true
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Acknowledge")
+        compose.waitForIdle()
+        assertEquals(false, isThere("Clear"))
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun oneTheBoatDoesNotLetAnyoneClearHasNoClear() {
+        level = "alarm"
+        isAcknowledged = true
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals(false, isThere("Clear"))
+        compose.onAllNodes(hasContentDescription("More")).assertCountEquals(0)
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun oneThatGotWorseIsNotCleared() {
+        arriveAcknowledged()
+        isStillAcknowledged = false
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Couldn’t clear it. It may have ended, or been answered somewhere else.")
+        assertEquals(emptyList<String>(), answers.toList())
+        see("Man overboard")
+    }
+
+    private fun clearAll() {
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Clear all").performClick()
+    }
+
+    @Test fun oneThatGotWorseWhileTheBoatWasAskedIsNotCleared() {
+        arriveAcknowledged()
+        // The answer was on its way when it got worse, and Signal K keeps the time on it.
+        onAsked = {
+            isAcknowledged = false
+            keepsTheTime = true
+            level = "emergency"
+            sockets.forEach { it.send(mob()) }
+        }
+        asked = """{"value":{"state":"alarm","id":"7","status":${status()}}}"""
+        clearAll()
+        see("Couldn’t clear it. It may have ended, or been answered somewhere else.")
+        assertEquals(emptyList<String>(), answers.toList())
+        see("Emergency")
+    }
+
+    @Test fun oneAcknowledgedAgainSinceIsNotCleared() {
+        arriveAcknowledged()
+        asked = """{"value":{"state":"alarm","id":"7","status":${status().replace(acknowledgedAt, "2026-06-01T10:05:00Z")}}}"""
+        clearAll()
+        see("Couldn’t clear it. It may have ended, or been answered somewhere else.")
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun oneThatHasEndedNeedsNoClear() {
+        arriveAcknowledged()
+        asked = """{"value":{"state":"normal","id":"7","status":${status()}}}"""
+        clearAll()
+        compose.waitUntil(10_000) { asks.get() == 1 }
+        hasAlarm = false
+        clearAll()
+        compose.waitUntil(10_000) { asks.get() == 2 }
+        compose.waitForIdle()
+        assertEquals(false, isThere("Couldn’t clear"))
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    /** As far as [part] of the row, with a finger that goes slowly and lifts. */
+    private fun swipe(part: Float, lifts: Boolean = true, then: TouchInjectionScope.() -> Unit = {}) =
+        compose.onNodeWithText("Man overboard").performTouchInput {
+            down(Offset(right - 8.dp.toPx(), centerY))
+            // The first of it only tells a swipe from a touch.
+            moveBy(Offset(-viewConfiguration.touchSlop, 0f))
+            repeat(10) { moveBy(Offset(-width * part / 10, 0f), 50) }
+            then()
+            if (lifts) up()
+        }
+
+    @Test fun aSwipeShortOfHalfTheRowOnlyShowsClear() {
+        arriveAcknowledged()
+        swipe(0.45f)
+        see("Clear")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), answers.toList())
+        assertEquals(0, asks.get())
+    }
+
+    @Test fun aSwipePastHalfTheRowClears() {
+        arriveAcknowledged()
+        swipe(0.55f)
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears, answers.toList())
+    }
+
+    @Test fun aSwipeTheSystemTookAwayDoesNotClear() {
+        arriveAcknowledged()
+        swipe(0.8f, lifts = false) { cancel() }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals(0, asks.get())
+        assertEquals(emptyList<String>(), answers.toList())
+        see("Man overboard")
+    }
+
+    @Test fun aSwipeASecondFingerJoinedDoesNotClear() {
+        arriveAcknowledged()
+        swipe(0.8f, lifts = false) {
+            // On what is left of the row, since Clear is under the middle by now.
+            down(1, Offset(left + 8.dp.toPx(), centerY))
+            up(1)
+            up(0)
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals(0, asks.get())
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun aSwipeIsForTheOneItBeganOn() {
+        arriveAcknowledged()
+        swipeALittle()
+        see("Clear")
+        // Another was raised at the same path.
+        id = "8"
+        sockets.forEach { it.send(mob()) }
+        compose.waitUntil(10_000) { !isThere("Clear") }
+        swipeALittle()
+        see("Clear")
+        // It got worse, so the same touch would acknowledge it.
+        isAcknowledged = false
+        keepsTheTime = true
+        sockets.forEach { it.send(mob()) }
+        compose.waitUntil(10_000) { !isThere("Clear") }
+        compose.waitForIdle()
+        assertEquals(false, isThere("Acknowledge"))
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun anOpenSwipeClosesWhenItGetsWorse() {
+        level = "alarm"
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Acknowledge")
+        level = "emergency"
+        sockets.forEach { it.send(mob()) }
+        see("Emergency")
+        compose.waitUntil(10_000) { !isThere("Acknowledge") }
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
+    @Test fun clearAllIsInTheMenuAndSaysWhatItCouldNot() {
+        arriveAcknowledged()
+        clearing = 500
+        clearAll()
+        see("Couldn’t clear it")
+        clearing = 200
+        clearAll()
+        compose.waitUntil(10_000) { !isThere("Man overboard") }
+        assertEquals(clears + clears, answers.toList())
+        compose.onAllNodes(hasContentDescription("More")).assertCountEquals(0)
+    }
+
+    @Test fun anAcknowledgedAlarmsPageHasClearInWords() {
+        arriveAcknowledged()
+        compose.onNodeWithText("Man overboard").performClick()
+        see("Clear")
+        // It takes no press at first, where Acknowledge was a moment ago.
+        button("Clear").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.mainClock.advanceTimeBy(1_100)
+        button("Clear").performClick()
+        see("This has ended")
+        assertEquals(clears, answers.toList())
+    }
+
+    @Test fun anAlarmHasBothAnswersAndSilenceLeavesTheOther() {
+        level = "alarm"
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Silence")
+        see("Acknowledge")
+        compose.onNodeWithText("Man overboard").performClick()
+        see("Silence")
+        button("Silence").performClick()
+        see("Alarm · silenced")
+        assertEquals(listOf("/signalk/v2/api/notifications/7/silence"), answers.toList())
+        compose.waitUntil(5_000) { !isThere("Silence") }
+        see("Acknowledge")
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-port")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aSmallScreenWithLargeTextPutsBothAnswersUnderTheTitle() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        level = "alarm"
+        arrive()
+        see("Galley tablet wants access")
+        val before = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Silence")
+        compose.waitForIdle()
+        val title = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
+        val (silence, acknowledge) = listOf("Silence", "Acknowledge").map { compose.onNode(hasText(it) and hasClickAction()).getBoundsInRoot() }
+        assertEquals(before, title)
+        assertTrue("$silence under $title", title.bottom <= silence.top && silence.right <= acknowledge.left)
+        assertTrue("$silence, $acknowledge", listOf(silence, acknowledge).all { it.height >= 47.dp && it.width > 100.dp })
+    }
+
+    @Test fun aFailedDismissalSaysWhy() {
+        needMuch()
+        dismissing = 500
+        hasAlarm = false
+        requests = "[]"
+        arrive(first = "$longName can’t run")
+        compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
+        see("Dismiss")
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Couldn’t dismiss it. Disk full")
+    }
+
+    @Test fun anAlarmsPageSaysWhyAnAnswerDidNotCount() {
+        acknowledging = 404
+        arrive()
+        compose.onNodeWithText("Man overboard").performClick()
+        see("Acknowledge")
+        button("Acknowledge").performClick()
+        see("Couldn’t acknowledge it. It may have ended, or been answered somewhere else.")
+        acknowledging = 200
+        button("Acknowledge").performClick()
+        see("acknowledged")
+        assertEquals(false, isThere("Couldn’t"))
+    }
+
+    @Test fun aRequestStartsWithWhatWasAskedFor() {
+        arrive()
+        see("Galley tablet wants access")
+        compose.onNodeWithText("Galley tablet wants access").performClick()
+        see("Approve")
+        see("Never expires")
+        compose.onNodeWithText("Read and write").performClick()
+        see("Read only")
+        compose.onNodeWithText("Read only").performClick()
+        see("Can see the boat’s data")
+        compose.onNodeWithText("Approve").performClick()
+        compose.waitUntil(5_000) { !isThere("Galley tablet") && isThere("Man overboard") }
+        assertEquals(listOf("""/skServer/security/access/requests/abc/approved {"permissions":"readonly","expiration":"NEVER"}"""), answers.toList())
+    }
+
+    private val longName = "Weather Forecast Plus"
+    private fun needMuch() {
+        plugins = """[{"id":"wasm","packageName":"wasm","name":"$longName","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"""
+        installing = """[{"name":"wind","displayName":"Wind"}]"""
+    }
+
+    @Test fun whatSignalKNeedsComesAfterTheBoatAndRequests() {
+        needMuch()
+        arrive()
+        // Each of the four comes from an answer of its own.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        val tops = listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "$longName can’t run")
+            .map { compose.onNodeWithText(it).getBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test fun theKindsHaveNoHeadings() {
+        needMuch()
+        arrive()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        listOf("Boat", "Access requests", "Signal K").forEach { compose.onAllNodes(hasText(it)).assertCountEquals(0) }
+    }
+
+    // Only this mode knows how wide words are.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aSwipedTitleStaysWholeBesideDismiss() {
+        needMuch()
+        hasAlarm = false
+        requests = "[]"
+        arrive(first = "$longName can’t run")
+        val title = compose.onNode(hasText("$longName can’t run"), useUnmergedTree = true)
+        val before = title.getBoundsInRoot()
+        compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
+        see("Dismiss")
+        compose.waitForIdle()
+        val after = title.getBoundsInRoot()
+        assertEquals(before.left, after.left)
+        assertTrue("$before to $after", after.height > before.height)
+        assertTrue(after.right <= compose.onNode(hasText("Dismiss") and hasClickAction()).getBoundsInRoot().left)
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { !isThere("can’t run") }
+        // The row goes before the boat is asked.
+        compose.waitUntil(5_000) { answers.isNotEmpty() }
+        assertTrue(answers.single().startsWith("/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"))
+    }
+
+    @Test fun aNoticesPageDismissesWithoutASwipe() {
+        needMuch()
+        dismissing = 500
+        arrive()
+        see("$longName can’t run")
+        compose.onNodeWithText("$longName can’t run").performClick()
+        see("WebAssembly is disabled")
+        // It is there once the app knows the boat has the page it leads to.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Plugins") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Couldn’t dismiss it. Disk full")
+        dismissing = 200
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Man overboard")
+        assertEquals(false, isThere("can’t run"))
+    }
+
+    @Test fun aRestartAsksFirst() {
+        needMuch()
+        arrive()
+        see("Restart Signal K to finish")
+        compose.onNodeWithText("Restart Signal K to finish").performClick()
+        see("Restart Signal K?")
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        see("Restarting Signal K…")
+        assertEquals("/skServer/restart", answers.single())
+    }
+
+    private fun openBoat() {
+        compose.onNode(hasText("Settings") and hasClickAction()).performClick()
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+    }
+
+    /** Waits for it too. What is below the screen isn't drawn, so [see] can't. */
+    private fun scrollTo(words: String) {
+        val list = compose.onNode(hasScrollToNodeAction()).assertExists()
+        compose.waitUntil("$words is in the list", 10_000) {
+            try {
+                list.performScrollToNode(hasText(words))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+    }
+
+    @Test fun anAdminHasTheBoatsSettingsAndCanRestartIt() {
+        arrive()
+        openBoat()
+        see("GPS antennas")
+        scrollTo("Up to date")
+        scrollTo("Restart Signal K")
+        compose.onNodeWithText("Restart Signal K").performClick()
+        see("Restart Signal K?")
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        see("Restarting Signal K…")
+        assertEquals("/skServer/restart", answers.single())
+    }
+
+    @Test fun aRestartThatFailsSaysSoOnAnyPage() {
+        canRestart = false
+        arrive()
+        openBoat()
+        scrollTo("Restart Signal K")
+        compose.onNodeWithText("Restart Signal K").performClick()
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        compose.onNode(hasText("Data") and hasClickAction()).performClick()
+        see("Couldn’t restart Signal K")
+    }
+
+    @Test fun withSecurityDisabledNobodySignsInAndSignalKCantRestartItself() {
+        arrive("""{"status":"notLoggedIn","authenticationRequired":false}""")
+        openBoat()
+        see("Security is disabled, so nobody signs in")
+        see("GPS antennas")
+        scrollTo("Server features")
+        for (words in listOf("Users", "Restart Signal K", "Sign in")) assertEquals(false, isThere(words))
+    }
+
+    @Test fun withoutTheWebUITheSettingsAreInTheStandardOne() {
+        hasWebUI = false
+        arrive()
+        openBoat()
+        see("Standard admin UI")
+        assertEquals(false, isThere("GPS antennas"))
+    }
+
+    @Test fun someoneWhoIsNoAdminHasNoneOfTheBoatsSettings() {
+        arrive("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"readwrite","username":"crew"}""")
+        openBoat()
+        compose.waitForIdle()
+        for (words in listOf("GPS antennas", "Standard admin UI")) assertEquals(false, isThere(words))
+    }
+
+    @Test fun nothingRestartsWhileAnotherInstalls() {
+        needMuch()
+        installing = """[{"name":"wind","displayName":"Wind"},{"name":"moon","displayName":"Moon","isInstalling":true}]"""
+        arrive()
+        see("can’t run")
+        assertEquals(false, isThere("Restart Signal K"))
+    }
+
+    @Test fun aVisitorHasNothingToAnswer() {
+        arrive("""{"status":"notLoggedIn","authenticationRequired":true,"readOnlyAccess":true}""")
+        assertEquals(false, isThere("wants access"))
+        // A screen reader offers what a swipe does.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).assertCountEquals(0)
+        compose.onNodeWithText("Man overboard").performClick()
+        compose.onNodeWithContentDescription("Back").assertExists()
+        see("Emergency")
+        assertEquals(false, isThere("Acknowledge"))
+        assertEquals(false, isThere("Silence"))
+    }
+
+    private fun dashboards(vararg names: String) {
+        home = """{"home":{"pages":[{"items":[]},${names.joinToString(",") { """{"name":"$it","items":[]}""" }}]}}"""
+    }
+
+    /** A dashboard takes the place in the menu that Data had, under a finger that is already down. */
+    private fun touchDataWhileADashboardArrives(vararg names: String) {
+        // Or what it read first could still come after what is read below.
+        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
+        assertFalse(isThere("Passage"))
+        button("Data").performTouchInput { down(center) }
+        dashboards(*names)
+        runBlocking { servers.open.value!!.reloadHome() }
+        see("Passage")
+        button("Data").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(Place.DATA, navigator.place)
+    }
+
+    @Test fun aTouchOnTheBarStaysWithItsPlace() {
+        arrive()
+        touchDataWhileADashboardArrives("Passage")
+    }
+
+    @Test @Config(qualifiers = "w900dp-h411dp-land")
+    fun aTouchOnTheRailStaysWithItsPlace() {
+        arrive()
+        touchDataWhileADashboardArrives("Passage")
+    }
+
+    @Test fun aTouchInMoreStaysWithItsPlace() {
+        dashboards("Sailing", "Electrical", "Tanks")
+        arrive()
+        see("More")
+        button("More").performClick()
+        see("Tanks")
+        touchDataWhileADashboardArrives("Sailing", "Electrical", "Tanks", "Passage")
+    }
+
+    @Test fun aTouchInAnAppsMenuStaysWithItsPlace() {
+        arrive()
+        openStandardAdmin()
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("More").performClick()
+        see("Reload")
+        touchDataWhileADashboardArrives("Passage")
+    }
+
+    private fun top(words: String) = compose.onNode(hasText(words) and hasClickAction()).getBoundsInRoot().top
+
+    @Test fun twoDashboardsFillThePhonesBarWithTheRest() {
+        dashboards("Sailing")
+        arrive()
+        see("Sailing")
+        for (place in listOf("Home", "Sailing", "Data", "Notifications", "Settings")) button(place).assertIsDisplayed()
+        assertEquals(false, isThere("More"))
+        button("Sailing").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Sailing")).fetchSemanticsNodes().size == 2 }
+        // Back leads to the first dashboard, which is headed by the boat's name.
+        compose.runOnIdle { back.onBackPressed() }
+        see("Wren")
+        assertEquals(Screen.Home, navigator.current)
+    }
+
+    @Test fun moreHasWhatThePhonesBarHasNoRoomFor() {
+        dashboards("Sailing", "Electrical", "Tanks", "Engines", "Anchor", "Passage")
+        arrive()
+        see("Electrical")
+        for (place in listOf("Home", "Sailing", "Electrical", "Notifications", "More")) button(place).assertIsDisplayed()
+        for (place in listOf("Tanks", "Data", "Settings")) assertEquals(place, false, isThere(place))
+        button("More").performClick()
+        see("Passage")
+        val inMore = listOf("Tanks", "Engines", "Anchor", "Passage", "Data", "Settings")
+        assertEquals("From the top down in the menu's order", inMore, inMore.sortedBy(::top))
+        button("Engines").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Dashboard("page-5") }
+        // The sheet is closed, and the dashboard is headed by its own name.
+        compose.waitUntil(10_000) { !isThere("Passage") }
+        see("Engines")
+        compose.runOnIdle { navigator.go(Place.DATA); navigator.back() }
+        assertEquals(Screen.Home, navigator.current)
+        // An alarm someone touches in the system's shade opens with nothing over it.
+        button("More").performClick()
+        see("Passage")
+        compose.runOnIdle { navigator.showNotifications("wren", "notifications.mob gps.1 2") }
+        compose.waitUntil(10_000) { !isThere("Passage") }
+    }
+
+    @Test fun aDashboardThatIsGoneShowsTheFirstAndBackLeaves() {
+        dashboards("Sailing")
+        arrive()
+        see("Sailing")
+        compose.runOnIdle { navigator.goToDashboard("gone") }
+        compose.waitUntil(10_000) { navigator.dashboard == null }
+        assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land")
+    fun notificationsStaysInSightBesideAPhoneOnItsSide() {
+        dashboards("Sailing", "Electrical", "Tanks", "Engines", "Anchor", "Passage")
+        arrive()
+        see("Sailing")
+        assertEquals(false, isThere("More"))
+        for (place in listOf("Notifications", "Settings")) button(place).assertIsDisplayed()
+        button("Data").assertIsNotDisplayed()
+        button("Data").performScrollTo().assertIsDisplayed()
+        for (place in listOf("Notifications", "Settings")) button(place).assertIsDisplayed()
+    }
+
+    @Test fun aPageOfTheBoatKeepsTheMainMenuAndHasOneOfItsOwn() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
+        for (words in listOf("Reload", "Help", "Standard admin UI")) button(words).assertExists()
+        for (place in Place.entries) compose.onAllNodes(hasText(place.label) and hasClickAction()).assertCountEquals(1)
+        button("Standard admin UI").performClick()
+        sayWhetherUnsaved(false)
+        // It is no page of the web UI, and leads nowhere else.
+        compose.onNodeWithText("Standard admin UI").assertExists()
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Reload").performClick()
+        assertFalse(isThere("Help"))
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(5_000) { leaving.page != null }
+        compose.onNodeWithContentDescription("Back").performClick()
+        sayWhetherUnsaved(false)
+        see("GPS antennas")
+    }
+
+    private fun openStandardAdmin() {
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Standard admin UI").performClick()
+        sayWhetherUnsaved(false)
+    }
+
+    /** A dashboard can be called anything. */
+    @Test fun onlyNotificationsHasTheCountInAnAppsMenu() {
+        dashboards("Notifications")
+        arrive()
+        openStandardAdmin()
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("More").performClick()
+        see("Reload")
+        compose.onAllNodes(hasText("Notifications") and hasClickAction()).assertCountEquals(2)
+        compose.onNode(hasText("Notifications") and hasContentDescription("attention", substring = true)).assertExists()
+    }
+
+    private fun assertAnAppHasTheScreen() {
+        arrive()
+        openStandardAdmin()
+        // Its menu has the places the main menu had, but for the one it was opened from.
+        see("Wren: Man overboard")
+        assertFalse(isThere("Data"))
+        compose.onNodeWithContentDescription("More").performClick()
+        for (words in listOf("Home", "Data", "Notifications", "Reload")) button(words).assertExists()
+        assertFalse(isThere("Settings"))
+        compose.onNode(hasText("Notifications") and hasContentDescription("attention", substring = true)).assertExists()
+        button("Data").performClick()
+        compose.waitUntil(5_000) { !isThere("Standard admin UI") }
+        // Coming back finds it open.
+        compose.onNode(hasText("Settings") and hasClickAction()).performClick()
+        see("Standard admin UI")
+        assertFalse(isThere("Data"))
+    }
+
+    @Test fun anAppHasTheScreenAndTheOtherPlacesInItsMenu() = assertAnAppHasTheScreen()
+
+    @Test @Config(qualifiers = "w900dp-h411dp-land")
+    fun anAppHasTheScreenOnAPhoneOnItsSide() = assertAnAppHasTheScreen()
+
+    /** The page's answer. There is no browser here to run its scripts. */
+    private fun sayWhetherUnsaved(isUnsaved: Boolean) {
+        val asked = { leaving.page?.let { shadowOf(it).lastEvaluatedJavascriptCallback } }
+        compose.waitUntil(5_000) { asked().let { it != null && it != answered } }
+        compose.runOnIdle { asked()!!.also { answered = it }.onReceiveValue("$isUnsaved") }
+    }
+
+    @Test fun everyWayOutOfAPageOfTheBoatAsksFirstWhileItIsUnsaved() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.waitUntil(5_000) { leaving.page != null }
+        val page = leaving.page
+        val ways = listOf<() -> Unit>(
+            { compose.onNodeWithContentDescription("Back").performClick() },
+            { compose.runOnIdle { back.onBackPressed() } },
+            { compose.onNode(hasText("Data") and hasClickAction()).performClick() },
+            { compose.onNodeWithContentDescription("More").performClick(); button("Help").performClick() },
+            { compose.onNodeWithContentDescription("More").performClick(); button("Reload").performClick() },
+        )
+        for (leave in ways) {
+            leave()
+            sayWhetherUnsaved(true)
+            see("Leave without saving?")
+            button("Keep editing").performClick()
+            compose.waitUntil(5_000) { !isThere("Leave without saving?") }
+            assertEquals(page, leaving.page)
+        }
+        // Someone who went on to an alarm meanwhile stays there.
+        compose.onNodeWithContentDescription("Back").performClick()
+        val late = shadowOf(page!!).lastEvaluatedJavascriptCallback
+        compose.runOnIdle { leaving.forget(); late.onReceiveValue("false"); late.onReceiveValue("true") }
+        compose.waitForIdle()
+        assertEquals(page, leaving.page)
+        assertFalse(isThere("Leave without saving?"))
+        // A page that hangs says nothing, and one that was only busy says it too late.
+        compose.onNode(hasText("Data") and hasClickAction()).performClick()
+        compose.runOnIdle { shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS) }
+        see("Leave without saving?")
+        sayWhetherUnsaved(false)
+        assertEquals(page, leaving.page)
+        button("Leave").performClick()
+        compose.waitUntil(5_000) { leaving.page == null }
+        assertFalse(isThere("Leave without saving?"))
+    }
+
+    @Test fun aLateAnswerLeavesTheAlarmSomeoneOpened() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.waitUntil(5_000) { leaving.page != null }
+        see("Wren: Man overboard")
+        val page = shadowOf(leaving.page!!)
+        compose.onNodeWithContentDescription("Back").performClick()
+        val late = page.lastEvaluatedJavascriptCallback
+        // The answer comes before anything is drawn again.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Wren: Man overboard").performClick()
+        compose.runOnUiThread { late.onReceiveValue("false") }
+        compose.mainClock.autoAdvance = true
+        see("Acknowledge")
+    }
+
+    @Test fun anAppWhoseBoatDoesNotSayWhatItHasCanBeAskedForAgain() {
+        webapps = 500
+        arrive()
+        compose.runOnIdle { navigator.go(Place.HOME); navigator.open(Screen.App("kip")) }
+        compose.onNodeWithContentDescription("More").performClick()
+        webapps = 200
+        button("Reload").performClick()
+        see("This app isn’t here")
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Data").assertExists()
+        assertFalse(isThere("Reload"))
+    }
+
+    @Test fun anAppThatFillsTheScreenHidesTheMainMenu() {
+        arrive()
+        compose.runOnIdle { full.show(View(ApplicationProvider.getApplicationContext())) {} }
+        compose.waitUntil(5_000) { !isThere("Data") }
+        compose.runOnIdle { full.hide() }
+        see("Data")
+    }
+}

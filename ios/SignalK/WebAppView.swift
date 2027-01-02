@@ -3,50 +3,119 @@ import SignalKServer
 import SwiftUI
 import WebKit
 
-/// An app from the boat, with the whole screen but for the way back.
+/// An app from the boat, with the whole screen but for a bar of ours. The web UI's own pages keep the main menu.
 struct WebAppView: View {
     let app: WebApp
     @Environment(Session.self) private var session
     @Environment(Servers.self) private var servers
     @Environment(\.isNight) private var isNight
     @Environment(\.openURL) private var openURL
-    @State private var page = WebAppPage()
+    @Environment(\.openApps) @Binding private var openApps: Set<UUID>
+    @Environment(\.place) @Binding private var place: Place
+    @Environment(\.places) private var places
+    @State private var page: WebAppPage
+    @Environment(\.dismiss) private var dismiss
+    /// What to do once someone agrees to lose what isn't saved.
+    @State private var leaving: (() -> Void)?
+    @State private var id = UUID()
+    /// What its menu leads to.
+    @State private var other: WebApp?
+
+    /// - Parameter tab: a page that another one of the app's opened.
+    init(app: WebApp, tab: WebAppPage? = nil) {
+        self.app = app
+        _page = State(initialValue: tab ?? WebAppPage())
+    }
+
+    private var files: WebAppFiles { .of(session.id) }
 
     var body: some View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
             if let failure = page.failure {
                 ContentUnavailableView {
-                    Label("Couldn’t open \(app.name)", systemImage: "exclamationmark.triangle")
+                    MessageLabel("Couldn’t open \(app.name)", systemImage: "exclamationmark.triangle")
                 } description: { Text(failure) } actions: {
                     Button("Try again", action: reload).mainButton()
                 }
             } else {
-                WebPageView(page: page).ignoresSafeArea(edges: [.horizontal, .bottom]).reddenedAtNight(isNight)
+                WebPageView(page: page, onArrival: files.look).ignoresSafeArea(edges: app.isWebUI ? .horizontal : [.horizontal, .bottom]).reddenedAtNight(isNight)
                 if page.isLoading { ProgressView() }
             }
         }
-        // The menu is hidden here, and with it every other sign of an alarm.
+        // It stays above the keyboard, which covers the line that other pages have there.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let alarm = servers.alarm(isMenuCovered: true) {
+            if let alarm = servers.alarm(isAppOpen: true) {
                 AlarmLine(alarm: alarm.first, more: alarm.more).padding(.vertical, 4).background(.bar)
             }
         }
         .navigationTitle(app.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(app.isWebUI ? .automatic : .hidden, for: .tabBar)
+        // The system's own way back can't ask first.
+        .navigationBarBackButtonHidden(page.isUnsaved)
         .toolbar {
-            if page.isDownloading {
+            if page.isUnsaved {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.backward") { leaving = { dismiss() } }
+                }
+            }
+            if files.isDownloading {
                 ToolbarItem(placement: .primaryAction) { ProgressView().accessibilityLabel("Downloading") }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Reload", systemImage: "arrow.clockwise", action: reload)
+                Menu("More", systemImage: "ellipsis") {
+                    if !app.isWebUI {
+                        // Back leads to the place it was opened from.
+                        ForEach(places.filter { $0.place != place }) { other in
+                            Button { place = other.place } label: {
+                                other.label
+                                // A menu shows no badge.
+                                if other.place == .notifications, session.waitingCount > 0 {
+                                    Text(session.waitingCount == 1 ? "1 needs attention" : "\(session.waitingCount) need attention")
+                                }
+                            }
+                        }
+                        Divider()
+                    }
+                    Button("Reload", systemImage: "arrow.clockwise", action: page.isUnsaved ? { leaving = reload } : reload)
+                    if app.isWebUI {
+                        Divider()
+                        Button("Help", systemImage: "questionmark.circle") { other = .help }
+                        if session.access?.isAdmin == true { Button("Standard admin UI", systemImage: "wrench.adjustable") { other = .standardAdmin } }
+                    }
+                }
             }
         }
-        // The sign-in goes to the page only while the right boat is known to be at its address.
-        .task(id: "\(session.isConfirmed) \(session.link?.address ?? "") \(session.token ?? "")") {
+        .onChange(of: session.link.map { [$0.address, session.token] }, initial: true) {
+            if session.link != nil { files.belong(to: session.token) }
+        }
+        .alert("Leave without saving?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, presenting: leaving) { leave in
+            Button("Leave", role: .destructive, action: leave)
+            Button("Keep editing", role: .cancel) {}
+        } message: { _ in Text("Your changes to these settings will be lost.") }
+        .navigationDestination(item: $other) { WebAppView(app: $0) }
+        .navigationDestination(item: $page.tab) { WebAppView(app: app, tab: $0).id($0) }
+        .onAppear {
             page.openElsewhere = { openURL($0) }
-            await page.follow(session, app: app)
+            page.keepFollowing(session, app: app)
+        }
+        // Filling the screen covers the line above, and isn't seen through the Night colors.
+        .onChange(of: servers.alarmsNow, initial: true) { before, now in
+            page.hasAlarm = !now.isEmpty
+            // The same one with less to say, or less urgent, is no news.
+            let hasNews = now.contains { key, alarm in before[key].map { alarm.level > $0.level || alarm.isAnother(than: $0) } ?? true }
+            if hasNews { makeWay() }
+            files.look()
+        }
+        .onChange(of: isNight, initial: true) { page.canFill = !isNight }
+        // Someone touched a notification, which opens another page under it.
+        .onChange(of: servers.timesTouched) { makeWay() }
+        .onChange(of: servers.destination) { makeWay() }
+        .onAppear { openApps.insert(id) }
+        .onDisappear {
+            openApps.remove(id)
+            page.end()
         }
         .task(id: page.attempt) {
             try? await Task.sleep(for: .seconds(20))
@@ -54,6 +123,11 @@ struct WebAppView: View {
             guard !Task.isCancelled, session.link == nil else { return }
             page.giveUp("Can’t reach \(session.server.name). Check that this device is on the boat’s network.")
         }
+    }
+
+    private func makeWay() {
+        leaving = nil
+        page.makeWay()
     }
 
     private func reload() {
@@ -65,19 +139,29 @@ struct WebAppView: View {
 }
 
 private struct WebPageView: UIViewRepresentable {
-    let page: WebAppPage
+    /// Knows when it comes on the screen.
+    final class Frame: UIView {
+        var onArrival: () -> Void = {}
+        override func didMoveToWindow() { if window != nil { onArrival() } }
+    }
 
-    func makeUIView(context: Context) -> UIView {
-        let frame = UIView()
+    let page: WebAppPage
+    let onArrival: () -> Void
+
+    func makeUIView(context: Context) -> Frame {
+        let frame = Frame()
+        frame.onArrival = onArrival
         frame.backgroundColor = .systemBackground
         return frame
     }
 
-    func updateUIView(_ frame: UIView, context: Context) {
-        guard let view = page.view, view.superview !== frame else { return }
+    func updateUIView(_ frame: Frame, context: Context) {
+        // While it fills the screen, WebKit has it in a window of its own and puts it back by itself.
+        guard let view = page.view, view.superview !== frame, view.fullscreenState == .notInFullscreen else { return }
         view.frame = frame.bounds
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         frame.addSubview(view)
+        onArrival()
     }
 }
 
@@ -90,14 +174,43 @@ final class WebAppPage: NSObject {
     /// Counts the times it started waiting, so each gets its own time to answer.
     private(set) var attempt = 0
     private(set) var failure: String?
-    /// The files on their way, and where each is kept until someone has chosen what to do with it.
-    private var downloads: [WKDownload: URL] = [:]
-    var isDownloading: Bool { !downloads.isEmpty }
+    /// Whether the page may fill the screen, which is offered or left out as in a browser. A page that loads while it may not
+    /// has no way to ask until it loads again.
+    @ObservationIgnored var canFill = true {
+        didSet {
+            view?.configuration.preferences.isElementFullscreenEnabled = canFill
+            if !canFill { leaveFullScreen() }
+        }
+    }
+    /// Whether an alarm shows, which nothing may cover. Filling the screen then ends as soon as it has begun. Were it left
+    /// out instead, a page that loads during an alarm would go without it afterwards.
+    @ObservationIgnored var hasAlarm = false {
+        didSet { opener?.hasAlarm = hasAlarm }
+    }
+    @ObservationIgnored private var filling: NSKeyValueObservation?
     @ObservationIgnored var openElsewhere: (URL) -> Void = { _ in }
+    /// The page this one opened in a new tab, which shows over it.
+    var tab: WebAppPage?
+    @ObservationIgnored private var isTab = false
+    @ObservationIgnored private weak var opener: WebAppPage?
+    /// The last tab, which is still on the screen for a moment after it was closed.
+    @ObservationIgnored private weak var lastTab: WebAppPage?
+    /// Whether it is the answer to a form, which can't be asked for again without sending the form again.
+    @ObservationIgnored private var isForForm = false
+    /// The same of the page on its way.
+    @ObservationIgnored private var isNextForForm = false
+    /// The same of what WebKit asked about last, which can be a place on the page that shows.
+    @ObservationIgnored private var isAskedForForm = false
+    /// Where the last form was sent from.
+    @ObservationIgnored private var form: URL?
+    /// What the page is asking, until someone has answered.
+    @ObservationIgnored private var questions: [UUID: (UIAlertController, CheckedContinuation<Bool, Never>)] = [:]
     @ObservationIgnored private var link: Connection?
     @ObservationIgnored private var start: URL?
     /// Whether the view has a page of its own to load again. Until then `reload()` does nothing there.
     @ObservationIgnored private var hasArrived = false
+    /// Whether the view waits for its first page, which needs its sign-in first.
+    @ObservationIgnored private var isBlank = false
     /// Who the page was opened as. It holds what that person could see, so it never outlasts them.
     @ObservationIgnored private var token: String?
     /// The page has to be asked for again once the boat is there. It was without its sign-in and may have connected again as
@@ -105,23 +218,77 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var isDue = false
 
     @ObservationIgnored private var server: UUID?
+    @ObservationIgnored private var following: Task<Void, Never>?
     private static let all = NSHashTable<WebAppPage>.weakObjects()
 
     /// The name the server's own sign-in uses for its cookie.
     private static let cookie = "JAUTHENTICATION"
 
-    func follow(_ session: Session, app: WebApp) async {
+    /// Tells the web UI that this app has the main menu and the way back, so it leaves out its own. Versions up to 0.3.0
+    /// don't know about that, so their menu is hidden for them.
+    private static let webUIScript = """
+        if (location.pathname.startsWith('\(WebApp.webUI)')) {
+          document.documentElement.dataset.inApp = ''
+          const style = document.createElement('style')
+          style.textContent = 'nav[aria-label="Main"] { display: none !important }'
+          document.documentElement.append(style)
+          // It marks its page while something there isn't saved.
+          new MutationObserver(() => webkit.messageHandlers.unsaved.postMessage('unsaved' in document.documentElement.dataset))
+            .observe(document.documentElement, { attributeFilter: ['data-unsaved'] })
+        }
+        """
+
+    /// Whether a page of the web UI has changes that leaving it would lose.
+    private(set) var isUnsaved = false
+
+    /// WebKit keeps what it tells, which would keep the page and its view for good.
+    private final class Unsaved: NSObject, WKScriptMessageHandler {
+        weak var page: WebAppPage?
+        init(_ page: WebAppPage) { self.page = page }
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            // A tab it opened tells this too.
+            guard let page, message.webView === page.view else { return }
+            page.isUnsaved = message.body as? Bool == true
+        }
+    }
+
+    /// Gives the page its sign-in only while the right boat is known to be at its address. The page goes on asking the boat on
+    /// its own while another tab shows, so this lasts as long as the page and not only while it is on the screen.
+    func keepFollowing(_ session: Session, app: WebApp) {
+        guard following == nil else { return }
+        following = Task { [weak self] in
+            var last: [String?]?
+            for await now in Observations({ [session.isConfirmed ? "here" : nil, session.link?.address, session.token] }) where now != last {
+                last = now
+                await self?.follow(session, app: app)
+            }
+        }
+    }
+
+    deinit { following?.cancel() }
+
+    private func follow(_ session: Session, app: WebApp) async {
         // While the same network only drops the connection, the page keeps its sign-in and connects again by itself.
         if session.isConfirmed, session.link == nil { return }
+        let asked = session.token
         let store = WKWebsiteDataStore(forIdentifier: session.id)
-        for cookie in await store.httpCookieStore.allCookies() where cookie.name == Self.cookie {
-            await store.httpCookieStore.deleteCookie(cookie)
+        // WebKit gives its cookies and its network hardly any time while none of its views is on the screen. On a busy device
+        // the cookies then took most of a minute.
+        if view == nil, !isTab { showBlank(store, app: app) }
+        // What went wrong before is in its place.
+        if isBlank, failure != nil, session.link != nil { startWaiting() }
+        let signIns = await store.httpCookieStore.allCookies().filter { $0.name == Self.cookie }
+        // Another page of the app can be using the right one, and would be nobody in between.
+        let address = session.link.flatMap { URL(string: $0.address) }
+        let current = signIns.first {
+            $0.value == session.token && $0.domain == address?.host() && $0.path == "/" && $0.isSecure == (address?.scheme == "https")
         }
+        for cookie in signIns where cookie != current { await store.httpCookieStore.deleteCookie(cookie) }
         guard let link = session.link, let url = URL(string: link.address + app.open), let host = url.host() else {
             if token != nil { isDue = true }
             return
         }
-        if let token = session.token {
+        if current == nil, let token = session.token {
             var properties: [HTTPCookiePropertyKey: Any] = [
                 .name: Self.cookie, .value: token, .domain: host, .path: "/", .sameSitePolicy: HTTPCookieStringPolicy.sameSiteStrict,
                 HTTPCookiePropertyKey("HttpOnly"): true
@@ -129,35 +296,92 @@ final class WebAppPage: NSObject {
             if url.scheme == "https" { properties[.secure] = true }
             if let cookie = HTTPCookie(properties: properties) { await store.httpCookieStore.setCookie(cookie) }
         }
-        if Task.isCancelled { return }
+        // The boat went away or someone signed out meanwhile, which comes next.
+        if Task.isCancelled || !session.isConfirmed || session.link?.address != link.address || session.token != asked { return }
         let hasMoved = self.link?.address != link.address
+        // The page that opened it starts again for someone else or at another address, and a tab of its goes.
+        if isTab, view == nil || hasMoved || token != session.token { return close() }
         self.link = link
-        if view != nil, token != session.token { close() }
+        if view != nil, !isBlank, token != session.token { close() }
         token = session.token
+        WebAppFiles.of(session.id).belong(to: token)
         defer { isDue = false }
-        if view != nil, !hasMoved {
-            if isDue || failure != nil { reload() }
+        if view != nil, !isBlank, !hasMoved {
+            // A form that failed says so until someone has read it.
+            // What isn't saved stays, and saving it has the sign-in again.
+            if isDue || failure != nil, hasArrived || !isForForm, !isUnsaved { reload() }
+            // A save that failed meanwhile leaves changes behind, and nothing is on its way then.
+            else if isUnsaved { isLoading = false }
             return
         }
-        if view == nil {
-            let configuration = WKWebViewConfiguration()
-            configuration.websiteDataStore = store
-            configuration.allowsInlineMediaPlayback = true
-            let view = WKWebView(frame: .zero, configuration: configuration)
-            // The page draws its own background, and until then white would flash at night.
-            view.isOpaque = false
-            view.backgroundColor = .clear
-            view.navigationDelegate = self
-            view.uiDelegate = self
-            view.scrollView.contentInsetAdjustmentBehavior = .never
-            self.view = view
-        }
+        if view == nil { showBlank(store, app: app) }
+        isBlank = false
         server = session.id
         Self.all.add(self)
         start = url
         hasArrived = false
+        isForForm = false
         reload()
+        // The view came on the screen before it was known whose it is, which is when a file that waits looks for one.
+        WebAppFiles.of(session.id).look()
     }
+
+    /// A view with nothing in it, for the page that follows once its sign-in is there.
+    private func showBlank(_ store: WKWebsiteDataStore, app: WebApp) {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = store
+        configuration.allowsInlineMediaPlayback = true
+        configuration.preferences.isElementFullscreenEnabled = canFill
+        if app.isWebUI {
+            configuration.userContentController.addUserScript(
+                WKUserScript(source: Self.webUIScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            configuration.userContentController.add(Unsaved(self), name: "unsaved")
+        }
+        isBlank = true
+        show(WKWebView(frame: .zero, configuration: configuration))
+    }
+
+    private func show(_ view: WKWebView) {
+        // The page draws its own background, and until then white would flash at night.
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        self.view = view
+        filling = view.observe(\.fullscreenState) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                guard let self, let view = self.view else { return }
+                if self.hasAlarm, view.fullscreenState == .inFullscreen { self.leaveFullScreen() }
+                // A file that was offered over the full screen goes with it.
+                if view.fullscreenState == .notInFullscreen, let server = self.server { WebAppFiles.of(server).look() }
+            }
+        }
+    }
+
+    /// A page of the boat's in a tab of its own. WebKit loads it, and lets the two talk to each other.
+    private func open(_ url: URL, isForForm: Bool, with configuration: WKWebViewConfiguration) -> WKWebView {
+        let page = WebAppPage()
+        page.isTab = true
+        page.isForForm = isForForm
+        page.isAskedForForm = isForForm
+        page.opener = self
+        (page.link, page.token, page.server, page.start) = (link, token, server, url)
+        (page.canFill, page.hasAlarm, page.openElsewhere) = (canFill, hasAlarm, openElsewhere)
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        page.show(view)
+        Self.all.add(page)
+        tab = page
+        lastTab = page
+        return view
+    }
+
+    /// Closes a tab's page once it has gone from the screen. SwiftUI keeps it, and the page that opened it would go on
+    /// using it unseen.
+    func end() { if isTab, opener?.tab !== self { close() } }
+
+    /// Closes a tab.
+    private func leave() { if opener?.tab === self { opener?.tab = nil } }
 
     /// Takes out what the last person's web apps had fetched, and every cookie.
     ///
@@ -167,48 +391,58 @@ final class WebAppPage: NSObject {
         let settings: Set = [WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases]
         var types = WKWebsiteDataStore.allWebsiteDataTypes()
         if !andSettings { types.subtract(settings) }
-        try? FileManager.default.removeItem(at: files(of: server))
         await WKWebsiteDataStore(forIdentifier: server).removeData(ofTypes: types, modifiedSince: .distantPast)
     }
-
-    /// Where a server's downloads are kept until someone has chosen what to do with them.
-    private static func files(of server: UUID) -> URL {
-        kept.appending(path: server.uuidString, directoryHint: .isDirectory)
-    }
-    private static let kept = URL.temporaryDirectory.appending(path: "Web apps", directoryHint: .isDirectory)
 
     /// Closes a server's open pages. One left open would write back some of what is being cleared.
     static func close(_ server: UUID) {
         for page in all.allObjects where page.server == server { page.close() }
+        WebAppFiles.forget(server)
+    }
+
+    /// Where a boat's files can be offered: over one of its web apps on the screen, in the window that asked if that one is.
+    static func place(on server: UUID, as token: String?, preferring window: UIWindowScene?) -> UIViewController? {
+        let views = all.allObjects.filter { $0.server == server && $0.token == token }.compactMap(\.view)
+            .filter { $0.window?.windowScene?.activationState == .foregroundActive }
+        guard let view = views.first(where: { $0.window?.windowScene === window }) ?? views.first else { return nil }
+        var place = view.window?.rootViewController
+        // WebKit presents the full screen.
+        while let next = place?.presentedViewController, view.isDescendant(of: next.view) { place = next }
+        return place
     }
 
     /// Removes what is left of servers that are gone.
     static func keepOnly(_ servers: [UUID]) async {
         // WebKit crashes when this is the first thing it is asked, in iOS 27.3. Making a store starts it.
         _ = WKWebsiteDataStore.nonPersistent()
-        // Only what was cut short is still here when the app starts.
-        try? FileManager.default.removeItem(at: kept)
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !servers.contains(id) {
             try? await WKWebsiteDataStore.remove(forIdentifier: id)
         }
     }
 
     private func close() {
-        for (download, folder) in downloads {
-            download.delegate = nil
-            download.cancel()
-            remove(folder)
-        }
-        downloads = [:]
         view?.stopLoading()
-        view?.removeFromSuperview()
+        // The first time it fills the screen, WebKit only puts it back where it was. A page left there would go on as whoever
+        // was signed in.
+        clear()
+        for _ in 0..<2 { view?.removeFromSuperview() }
         view = nil
+        isBlank = false
+        isUnsaved = false
         wait()
+        leave()
     }
 
     /// Goes back to waiting for the boat. The page is asked for once it is there.
     func wait() {
+        // The form is still there on the page that sent it.
+        if isForForm, isTab { return leave() }
         isDue = true
+        // Whoever asked for the page again agreed to lose what wasn't saved, and can't add to it until then.
+        if isUnsaved {
+            isUnsaved = false
+            view?.evaluateJavaScript("document.documentElement.inert = true")
+        }
         startWaiting()
     }
 
@@ -219,8 +453,17 @@ final class WebAppPage: NSObject {
     }
 
     func reload() {
+        if isForForm, isTab { return leave() }
         startWaiting()
-        if hasArrived { view?.reload() } else if let start { view?.load(URLRequest(url: start)) }
+        if isBlank { return }
+        if hasArrived, !isForForm {
+            view?.reload()
+            return
+        }
+        guard var page = isForForm ? form ?? start : start else { return }
+        // WebKit loads nothing when only the part after # differs, as when a form's answer has the address of the form.
+        if isForForm, page.withoutFragment == view?.url?.withoutFragment { page = page.withoutFragment }
+        view?.load(URLRequest(url: page))
     }
 
     /// Says why nothing is there. A boat that comes back still opens the page.
@@ -234,6 +477,23 @@ final class WebAppPage: NSObject {
     private func isOurs(_ url: URL) -> Bool {
         guard let start else { return false }
         return url.scheme == start.scheme && url.host() == start.host() && url.port == start.port
+    }
+
+    func leaveFullScreen() { view?.closeAllMediaPresentations {} }
+
+    /// Takes away whatever covers the rest of the app. A question that was open counts as canceled.
+    func makeWay() {
+        opener?.makeWay()
+        clear()
+        if let server { WebAppFiles.of(server).putAway() }
+    }
+
+    private func clear() {
+        leaveFullScreen()
+        for (id, question) in questions {
+            question.0.presentingViewController?.dismiss(animated: true)
+            answer(id, false)
+        }
     }
 
     /// Whether the page made it, or it is on the boat.
@@ -251,9 +511,15 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         if action.shouldPerformDownload, let url = action.request.url, isFromHere(url) { return .download }
         guard let url = action.request.url, action.targetFrame?.isMainFrame != false else { return .allow }
-        if isOurs(url) || url.scheme == "about" || url.scheme == "blob" { return .allow }
+        if isOurs(url) || url.scheme == "about" || url.scheme == "blob" {
+            isAskedForForm = action.request.httpMethod != "GET"
+            if isAskedForForm, !isForForm { form = webView.url }
+            return .allow
+        }
         // Only something someone touched may leave the app. A page can't send them away on its own.
         if action.navigationType == .linkActivated, ["http", "https", "mailto", "tel"].contains(url.scheme) { openElsewhere(url) }
+        // A tab that only led there has nothing to show.
+        if !hasArrived { leave() }
         return .cancel
     }
 
@@ -267,16 +533,19 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { keep(download) }
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { keep(download) }
 
-    /// A link made for a new tab opens here, or in the browser when it leads elsewhere.
+    /// A new tab opens over the page, which is still there on the way back, or in the browser when it leads elsewhere.
     func webView(
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         if let url = action.request.url {
-            if isOurs(url) { webView.load(action.request) } else if ["http", "https"].contains(url.scheme) { openElsewhere(url) }
+            if isOurs(url) { return open(url, isForForm: action.request.httpMethod != "GET", with: configuration) }
+            if ["http", "https", "mailto", "tel"].contains(url.scheme) { openElsewhere(url) }
         }
         return nil
     }
+
+    func webViewDidClose(_ webView: WKWebView) { leave() }
 
     func webView(
         _ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge
@@ -285,9 +554,16 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         return link.trust.answer(challenge)
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { isNextForForm = isAskedForForm }
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        isNextForForm = isAskedForForm
+    }
+
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        isForForm = isNextForForm
         hasArrived = true
         isLoading = false
+        isUnsaved = false
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { fail(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { fail(error) }
@@ -308,69 +584,59 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo
     ) async -> Bool { await ask(message, choices: [("Cancel", false), ("OK", true)]) }
 
+    func webView(
+        _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo
+    ) async -> String? {
+        var field: UITextField?
+        let isGiven = await ask(prompt, choices: [("Cancel", false), ("OK", true)]) { alert in
+            alert.addTextField {
+                $0.text = defaultText
+                field = $0
+            }
+        }
+        return isGiven ? field?.text ?? "" : nil
+    }
+
+    /// Where the page is, or the tab that covers it. A page that is out of sight altogether has none.
+    private var window: UIWindow? { view?.window ?? lastTab?.window }
+
+    /// Whether an alarm shows, or a tab that a question would seem to come from.
+    private var isCovered: Bool { view != nil && (hasAlarm || tab != nil) }
+
     private var presenter: UIViewController? {
-        var presenter = view?.window?.rootViewController
+        var presenter = window?.rootViewController
         while let next = presenter?.presentedViewController { presenter = next }
         return presenter
     }
 
-    private func ask(_ message: String, choices: [(String, Bool)]) async -> Bool {
-        guard let presenter else { return false }
+    private func ask(_ message: String, choices: [(String, Bool)], with prepare: (UIAlertController) -> Void = { _ in }) async -> Bool {
+        // It would cover the alarm, and a page can ask again as often as it likes.
+        guard !isCovered, let presenter else { return false }
         return await withCheckedContinuation { answered in
-            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            for (title, answer) in choices {
-                alert.addAction(UIAlertAction(title: title, style: answer ? .default : .cancel) { _ in answered.resume(returning: answer) })
+            let (id, alert) = (UUID(), UIAlertController(title: nil, message: message, preferredStyle: .alert))
+            for (title, isYes) in choices {
+                alert.addAction(UIAlertAction(title: title, style: isYes ? .default : .cancel) { _ in self.answer(id, isYes) })
             }
+            prepare(alert)
+            questions[id] = (alert, answered)
             presenter.present(alert, animated: true)
         }
     }
-}
 
-extension WebAppPage: WKDownloadDelegate {
     private func keep(_ download: WKDownload) {
         guard let server else { return download.cancel { _ in } }
-        // A folder for each, so that two can have the same name.
-        downloads[download] = Self.files(of: server).appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        download.delegate = self
+        WebAppFiles.of(server).keep(download, from: link, as: token, in: (opener ?? self).window?.windowScene)
+        // A tab opened for a file has nothing to show.
+        if !hasArrived { leave() }
     }
 
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
-        // A file that isn't there comes with a page that says so, which isn't what anyone asked to save.
-        if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) { return nil }
-        guard let folder = downloads[download] else { return nil }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: suggestedFilename)
-    }
+    private func answer(_ id: UUID, _ isYes: Bool) { questions.removeValue(forKey: id)?.1.resume(returning: isYes) }
+}
 
-    func download(
-        _ download: WKDownload, respondTo challenge: URLAuthenticationChallenge
-    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard let link, challenge.protectionSpace.host == start?.host() else { return (.performDefaultHandling, nil) }
-        return link.trust.answer(challenge)
+extension URL {
+    fileprivate var withoutFragment: URL {
+        var parts = URLComponents(url: self, resolvingAgainstBaseURL: true)
+        parts?.fragment = nil
+        return parts?.url ?? self
     }
-
-    /// The system's own sheet saves it to Files or hands it to another app.
-    func downloadDidFinish(_ download: WKDownload) {
-        guard let folder = downloads.removeValue(forKey: download) else { return }
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        guard let view, let presenter, !files.isEmpty else { return remove(folder) }
-        let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
-        sheet.completionWithItemsHandler = { [self, weak sheet] activity, _, _, _ in
-            // It also says so when only the choice on the sheet was given up, and the sheet is still there.
-            if activity == nil || sheet?.presentingViewController == nil { remove(folder) }
-        }
-        // An iPad shows it beside what was touched, and a page doesn't say where that was.
-        sheet.popoverPresentationController?.sourceView = view
-        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
-        sheet.popoverPresentationController?.permittedArrowDirections = []
-        presenter.present(sheet, animated: true)
-    }
-
-    func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
-        guard let folder = downloads.removeValue(forKey: download) else { return }
-        remove(folder)
-        Task { _ = await ask("Couldn’t save the file", choices: [("OK", true)]) }
-    }
-
-    private func remove(_ folder: URL) { try? FileManager.default.removeItem(at: folder) }
 }

@@ -61,10 +61,11 @@ export default defineConfig(({ command, mode }) => {
       outDir: 'dist',
       license: { fileName: LICENSES },
       target: ['chrome111', 'safari16.4', 'firefox128'],
+      // gallery.html is only for working on this UI, so it isn't built.
       rollupOptions: { input: { main: 'index.html', panel: 'panel.html' } }
     },
     // Found up front, so opening a page for the first time doesn't reload it.
-    optimizeDeps: { entries: ['index.html', 'panel.html'] },
+    optimizeDeps: { entries: ['index.html', 'panel.html', 'gallery.html'] },
     server: {
       port: 5173,
       watch: { ignored: ['**/.signalk/**', '**/docs/research/**'] },
@@ -83,16 +84,41 @@ export default defineConfig(({ command, mode }) => {
               // A server on HTTPS marks its login cookie Secure, which the browser drops on http://localhost.
               if (cookies) res.headers['set-cookie'] = cookies.map((c) => ownCookie(c.replace(/;\s*secure/i, '')))
             })
-            proxy.on('proxyReq', (req) => serverCookies(req))
+            proxy.on('proxyReq', (req, from) => {
+              serverCookies(req)
+              // A server without security refuses a change from a page at another address, and the pages here are at
+              // the preview's. Only their requests go on as the server's own, so one from another site is still refused.
+              const { origin, host } = from.headers
+              if (origin && host && new Set([`http://${host}`, `https://${host}`]).has(origin))
+                req.setHeader('origin', new URL(server).origin)
+            })
             proxy.on('proxyReqWs', (req) => serverCookies(req))
           }
         }
       }
     },
     test: {
-      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'test/**/*.test.mjs'],
-      environment: 'jsdom',
-      setupFiles: ['src/test/setup.ts']
+      // Preparing a page takes longer than most tests, so only those that render get one. Another that needs it asks with
+      // `// @vitest-environment jsdom`.
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'components',
+            include: ['{src,gallery}/**/*.test.tsx'],
+            environment: 'jsdom',
+            setupFiles: ['src/test/setup.ts']
+          }
+        },
+        {
+          extends: true,
+          test: {
+            name: 'logic',
+            include: ['{src,gallery}/**/*.test.ts', '{scripts,test,demo}/**/*.test.mjs'],
+            environment: 'node'
+          }
+        }
+      ]
     }
   }
 })

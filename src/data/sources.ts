@@ -3,7 +3,7 @@ import type { Item } from './model'
 /**
  * A source reference, as in an item's `$source`, is the connection's ID followed by the device behind it:
  * `venus.com.victronenergy.tank.23` is device `com.victronenergy.tank.23` on connection `venus`, and `can0.115` is
- * NMEA 2000 address 115 on `can0`. An add-on's own data has no device part.
+ * NMEA 2000 address 115 on `can0`. A plugin's own data has no device part.
  */
 export const connectionOf = (ref: string) => ref.split('.')[0]!
 
@@ -11,6 +11,13 @@ export const deviceOf = (ref: string) => {
   const dot = ref.indexOf('.')
   return dot === -1 ? '' : ref.slice(dot + 1)
 }
+
+/**
+ * The source a device's address is for. A source with no device goes by its connection's name, and a device can have
+ * that name too, so its address says that it is the device.
+ */
+export const sourceAt = (connection: string, device: string, isDevice: boolean) =>
+  device !== connection || isDevice ? `${connection}.${device}` : connection
 
 /** Every source that reports something, by connection, each in order. */
 export function connectionsOf(items: Iterable<Item>): Map<string, string[]> {
@@ -126,4 +133,22 @@ export function deviceLine(ref: string, aliases: Record<string, string> = {}, in
     [maker !== name && maker, name !== id && (talker ? `Talker ${talker}` : id)].filter(Boolean).join(' · ') ||
     undefined
   )
+}
+
+/** What to call a source among its connection's devices. One with no device goes by its given name or its ID. */
+export const sourceTitle = (ref: string, aliases: Record<string, string> = {}, info?: DeviceInfo) =>
+  deviceOf(ref) ? deviceName(ref, aliases, info) : (aliases[ref] ?? ref)
+
+/** What the server knows about a device, as rows. */
+export function deviceDetails(info?: DeviceInfo) {
+  const n2k = info?.n2k
+  const all: [string, string | number | undefined][] = [
+    ['Manufacturer', n2k?.manufacturerCode],
+    ['Model', n2k?.modelId],
+    ['Instance', n2k?.deviceInstance],
+    ['Serial number', n2k?.modelSerialCode],
+    ['Software version', n2k?.softwareVersionCode],
+    ['Talker ID', info?.talker]
+  ]
+  return all.flatMap(([title, value]) => (value === undefined || value === '' ? [] : [[title, String(value)] as const]))
 }

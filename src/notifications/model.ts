@@ -41,11 +41,24 @@ export interface BoatNotification {
   acknowledgedAt?: string
   canSilence: boolean
   canAcknowledge: boolean
+  /** Whether someone can end it here. Signal K allows that only for one raised through its notifications API. */
+  canClear: boolean
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or anything else. */
+/**
+ * How urgent a state is, or nothing when it's fine. Signal K passes on whatever a plugin sends, so one it doesn't have
+ * a name for counts as a warning: something is wrong, and nobody knows how badly.
+ */
+function levelOf(state: unknown): UrgentLevel | undefined {
+  if (typeof state !== 'string') return undefined
+  const name = state.trim().toLowerCase()
+  if (!name || name === 'normal' || name === 'nominal') return undefined
+  return URGENT_LEVELS.find((level) => level === name) ?? 'warn'
+}
+
+/** Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or one without a state. */
 export function readNotification(
   path: string,
   value: unknown,
@@ -54,7 +67,7 @@ export function readNotification(
 ): BoatNotification | undefined {
   if (!path.startsWith(PREFIX) || !isObject(value)) return undefined
   if (HOUSEKEEPING.some((prefix) => path.startsWith(prefix))) return undefined
-  const level = URGENT_LEVELS.find((l) => l === value.state)
+  const level = levelOf(value.state)
   if (!level) return undefined
   const status = isObject(value.status) ? value.status : {}
   const id = typeof value.id === 'string' && value.id ? value.id : undefined
@@ -74,15 +87,19 @@ export function readNotification(
     isSilenced,
     isAcknowledged,
     acknowledgedAt: typeof status.acknowledgedAt === 'string' ? status.acknowledgedAt : undefined,
-    // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+    // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert chimes
+    // once, so there is nothing to silence.
     canSilence:
       id !== undefined &&
       status.canSilence === true &&
       hasSound &&
       !isSilenced &&
       !isAcknowledged &&
-      level !== 'emergency',
-    canAcknowledge: id !== undefined && status.canAcknowledge === true && !isAcknowledged
+      level !== 'emergency' &&
+      level !== 'alert',
+    canAcknowledge: id !== undefined && status.canAcknowledge === true && !isAcknowledged,
+    // Clearing can't be undone, so one that still waits for someone has to be acknowledged first.
+    canClear: id !== undefined && status.canClear === true && isAcknowledged
   }
 }
 
@@ -127,7 +144,7 @@ export const inOrder = (notifications: Iterable<BoatNotification>) =>
       inCodeOrder(a.key, b.key)
   )
 
-/** The most urgent one nobody has acknowledged, which is what the bell shows. */
+/** The most urgent one nobody has acknowledged, which gives Notifications its color in the menu. */
 export const mostUrgent = (notifications: readonly BoatNotification[]) =>
   inOrder(notifications).find((n) => !n.isAcknowledged)
 

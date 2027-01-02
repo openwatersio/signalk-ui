@@ -2,10 +2,13 @@ package io.openwaters.signalk.pages
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.MimeTypeMap
@@ -16,6 +19,7 @@ import android.webkit.WebView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,7 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -56,12 +63,12 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
     val files = remember(origin) { WebAppFiles(origin, context) }
     val chooser = rememberLauncherForActivityResult(StartActivityForResult()) {
         files.back()
-        files.chose(if (it.resultCode == Activity.RESULT_OK) it.data?.files() else null)
+        files.answered(it.resultCode == Activity.RESULT_OK, it.data?.files())
     }
     val saver = rememberLauncherForActivityResult(StartActivityForResult()) {
         files.back()
         val place = if (it.resultCode == Activity.RESULT_OK) it.data?.files()?.firstOrNull() else null
-        // The page is gone when the device was turned meanwhile, and the system may have made a file for it.
+        // The page is gone when Android has started the app again meanwhile, and the system may have made a file for it.
         if (!files.placed(place) && place != null) {
             context.discardEmpty(place)
             say(NOT_SAVED)
@@ -80,23 +87,52 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
     }
     files.showChooser = { show { chooser.launch(it) } }
     files.showSaver = { show { saver.launch(it) } }
+    files.showElsewhere = {
+        try {
+            context.startActivity(it)
+            files.leftAt = SystemClock.uptimeMillis()
+        } catch (_: RuntimeException) {
+            // There is no app for it, or the page made an address longer than Android can pass on, which it reports as this.
+        }
+    }
+    // Another app says nothing when someone comes back from it.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { files.wentAway() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { files.cameBack() }
     LaunchedEffect(files) { files.save(say) }
+    DisposableEffect(files) { onDispose(files::forgetTaken) }
     return files
 }
 
+/** Android puts this app behind the other one well within this. */
+private const val LEAVING_MS = 3_000L
+
 class WebAppFiles internal constructor(private val origin: String, private val context: Context) {
     /**
-     * Whether one of the system's screens is in front. Android counts this app as closed then, and soon takes its network
-     * away. A page that loaded again for that would lose the file someone is choosing for it.
+     * Whether one of the system's screens, or an app a link led to, is in front. Android counts this app as closed then, and soon takes its network
+     * away. A page that loaded again for that would lose the file someone is choosing for it, and whatever else they were at.
      */
     val isOut get() = out > 0
 
     /** How many are, since a download can come while someone is choosing a file. */
     internal var out by mutableIntStateOf(0)
 
-    /** An answer can be to a question from before the device was turned, which this one never asked. */
+    /** An answer can be to a question from before Android started the app again, which this one never asked. */
     internal fun back() {
         out = (out - 1).coerceAtLeast(0)
+    }
+
+    internal fun wentAway() {
+        val isDue = leftAt?.let { SystemClock.uptimeMillis() - it < LEAVING_MS } == true
+        leftAt = null
+        if (!isDue) return
+        isVisiting = true
+        out++
+    }
+
+    internal fun cameBack() {
+        if (isVisiting) back()
+        isVisiting = false
+        leftAt = null
     }
 
     /** Whether a file is being written. */
@@ -105,6 +141,11 @@ class WebAppFiles internal constructor(private val origin: String, private val c
     /** They say whether the device has such a screen. */
     internal var showChooser: (Intent) -> Boolean = { false }
     internal var showSaver: (Intent) -> Boolean = { false }
+    /** Opens what a link leads to in the app for it. Without one, nothing happens. */
+    internal var showElsewhere: (Intent) -> Unit = {}
+    /** When a link last led to one. It can open beside this app, which then stays in front, and leaving later is another matter. */
+    internal var leftAt: Long? = null
+    private var isVisiting = false
     private var asking: ValueCallback<Array<Uri>>? = null
     private var placing: CompletableDeferred<Uri?>? = null
     private val downloads = Channel<Download>(Channel.UNLIMITED)
@@ -116,10 +157,50 @@ class WebAppFiles internal constructor(private val origin: String, private val c
     fun choose(params: FileChooserParams, answer: ValueCallback<Array<Uri>>) {
         if (asking != null || placing != null) return answer.onReceiveValue(null)
         asking = answer
-        if (!showChooser(chooserFor(params.acceptTypes.orEmpty().toList(), params.mode == FileChooserParams.MODE_OPEN_MULTIPLE))) chose(null)
+        val accept = params.acceptTypes.orEmpty().toList()
+        val chooser = chooserFor(accept, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+        val cameras = camerasFor(accept).mapNotNull(::camera)
+        // A page can want the camera itself. A device without one still has files, and for either a picture or a video there is a choice to make.
+        if (params.isCaptureEnabled && cameras.size == 1 && showChooser(cameras.single())) return
+        val all = if (cameras.isEmpty()) chooser else Intent.createChooser(chooser, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, cameras.toTypedArray())
+        if (!showChooser(all)) answered(false, null)
     }
 
-    internal fun chose(files: Array<Uri>?) {
+    /** Where the camera would put what it takes for the question that is open. */
+    private val places = mutableMapOf<File, Uri>()
+    /** What the page was given. It reads that when it likes, so it stays as long as the page. */
+    private val given = mutableListOf<File>()
+
+    /** Nothing when the device is too full for it. */
+    private fun camera(action: String): Intent? {
+        val file = try {
+            val folder = File(context.cacheDir, CAMERA).apply { mkdirs() }
+            File.createTempFile("camera", if (action == MediaStore.ACTION_VIDEO_CAPTURE) ".mp4" else ".jpg", folder)
+        } catch (_: IOException) {
+            return null
+        }
+        val place = FileProvider.getUriForFile(context, "${context.packageName}.camera", file)
+        places[file] = place
+        return Intent(action).putExtra(MediaStore.EXTRA_OUTPUT, place).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            .apply { clipData = ClipData.newRawUri(null, place) }
+    }
+
+    /** A camera can leave a picture that someone decided against, so only an answer that says yes counts. */
+    internal fun answered(isChosen: Boolean, files: Array<Uri>?) {
+        val taken = if (isChosen) places.filterKeys { it.length() > 0 } else emptyMap()
+        (places.keys - taken.keys).forEach(File::delete)
+        places.clear()
+        given += taken.keys
+        chose(if (!isChosen) null else taken.values.toTypedArray().ifEmpty { files })
+    }
+
+    internal fun forgetTaken() {
+        (places.keys + given).forEach(File::delete)
+        places.clear()
+        given.clear()
+    }
+
+    private fun chose(files: Array<Uri>?) {
         asking?.onReceiveValue(files)
         asking = null
     }
@@ -239,9 +320,12 @@ class WebAppFiles internal constructor(private val origin: String, private val c
 /** What the names of downloads still on their way start with. */
 private const val KEPT = "web-app"
 
-/** Removes downloads that were cut short when the app ended. */
+/** Where the camera puts what someone takes for a web app, which res/xml/camera.xml lets it write to. */
+private const val CAMERA = "$KEPT-camera"
+
+/** Removes downloads that were cut short when the app ended, and what the camera took. */
 fun clearKeptDownloads(context: Context) {
-    context.cacheDir.listFiles { file -> file.name.startsWith(KEPT) }?.forEach(File::delete)
+    context.cacheDir.listFiles { file -> file.name.startsWith(KEPT) }?.forEach(File::deleteRecursively)
 }
 
 /** Half a file looks like a whole one, so what didn't fit is removed, unless something of someone's was there before. */
@@ -326,13 +410,25 @@ private fun Intent.files(): Array<Uri>? {
  * @param accept what the page takes, as types such as `text/csv` or endings such as `.gpx`.
  */
 internal fun chooserFor(accept: List<String>, isForSeveral: Boolean): Intent {
-    val wanted = accept.flatMap { it.split(",") }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    val types = wanted.map { if (it.startsWith(".")) MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.drop(1)) else it }.distinct()
+    val types = typesOf(accept)
     return Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, isForSeveral).apply {
         type = types.singleOrNull() ?: "*/*"
         // Android knows files by type alone. With an ending it has no type for, such as .gpx, it has to offer everything.
         if (types.size > 1 && null !in types) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
     }
+}
+
+/** The types a page takes, with nothing for an ending that Android has no type for. */
+private fun typesOf(accept: List<String>): List<String?> = accept.flatMap { it.split(",") }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    .map { if (it.startsWith(".")) MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.drop(1)) else it }.distinct()
+
+/** What the camera can take for a page that asks for pictures or videos. One that takes any file gets the files alone. */
+internal fun camerasFor(accept: List<String>): List<String> {
+    val types = typesOf(accept).filterNotNull()
+    return listOfNotNull(
+        MediaStore.ACTION_IMAGE_CAPTURE.takeIf { types.any { it == "image/*" || it == "image/jpeg" } },
+        MediaStore.ACTION_VIDEO_CAPTURE.takeIf { types.any { it == "video/*" || it == "video/mp4" } },
+    )
 }
 
 /** The system's screen for choosing where a file goes. It adds an ending of its own to a name that doesn't match the type. */

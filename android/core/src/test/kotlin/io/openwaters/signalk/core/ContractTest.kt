@@ -48,6 +48,30 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(conditions(c["expected"]), end)
                 },
             ),
+            "connections" to mapOf(
+                "titles" to { c ->
+                    assertEquals(c["expected"].string, BoatConnection.from(obj("id" to JsonPrimitive("a"), "type" to c["type"], "options" to obj("type" to c["kind"])))!!.kind)
+                },
+                "health" to { c ->
+                    val house = c["statuses"]?.let { Housekeeping().hear(obj("type" to "PROVIDERSTATUS", "data" to it)) } ?: Housekeeping()
+                    val health = house.healthOf(BoatConnection.from(c["connection"]!!)!!, c["rate"].number)
+                    assertEquals(c["expected"], obj("text" to health.text, "isProblem" to JsonPrimitive(health.isProblem)))
+                },
+                "devices" to { c ->
+                    val names = Sources(c["tree"], c["aliases"].fields.mapValues { it.value.string!! })
+                    val values = JsonObject(c["sources"].array.associate { it.string!! to obj("value" to JsonPrimitive(1)) })
+                    val heard = BoatData.from(obj("a" to obj("b" to obj("value" to JsonPrimitive(1), "values" to values)))).sourcesOn(c["connection"].string!!)
+                    assertEquals(c["expected"], JsonArray(heard.map { obj("source" to it, "title" to names.titleOf(it), "line" to JsonPrimitive(names.lineOf(it))) }))
+                },
+                "details" to { c ->
+                    val details = Sources(c["tree"]).detailsOf(c["source"].string!!)
+                    assertEquals(c["expected"], JsonArray(details.map { (title, value) -> JsonArray(listOf(JsonPrimitive(title), JsonPrimitive(value))) }))
+                },
+                "data" to { c ->
+                    val found = BoatData.from(c["boat"]!!).reportedBy(c["source"].string!!)
+                    assertEquals(c["expected"], JsonArray(found.map { obj("path" to it.path, "value" to it.value, "source" to it.source) }))
+                },
+            ),
             "data" to mapOf(
                 "flatten" to { c ->
                     val items = BoatData.flatten(c["tree"]!!)
@@ -144,7 +168,73 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 },
                 "shown" to { c ->
                     val installed = c["installed"].array.map { BoatApp(it.string!!, it.string!!, null, "/") }
-                    assertEquals(c["expected"].array.map { it.string }, BoatApp.shown(installed, c["own"], c["boat"]).map { it.id })
+                    assertEquals(c["expected"].array.map { it.string }, Home.of(installed, c["own"], c["boat"]).items(null).filterIsInstance<Home.Item.App>().map { it.id })
+                },
+                "starters" to { c ->
+                    assertEquals(c["expected"].array.map { it.string }, Home.starters(c["paths"].array.map { it.string!! }.toSet()))
+                },
+                "grid" to { c ->
+                    val places = placesOf(c["sizes"].array.map { CellSize.of(it.string)!! }, c["columns"].number!!.toInt())
+                    assertEquals(c["expected"].array.map { at -> at.array.map { it.number!!.toInt() } }, places.map { listOf(it.column, it.row) })
+                },
+                "widgets" to { c ->
+                    val widget = Widget("w", c["item"]!!)
+                    val drawing = BoatData.from(c["tree"]!!).draw(widget, c["definitions"])
+                    // The cases have the number that matters most: the one in the worst zone, or else the first that is reported.
+                    val file = WidgetFile.ALL[widget.kind]
+                    val reported = file?.slots.orEmpty().filter { it.id in drawing.slots }
+                    val id = (reported.find { drawing.level != null && drawing.slots[it.id]?.level == drawing.level } ?: reported.firstOrNull())?.id
+                    val main = drawing.slots[id]
+                    val word = file?.fields?.find { it.id == id }?.label ?: id?.takeIf { file!!.fields.any { it.of == id } }?.let(::pathName)
+                    val actual = mapOf(
+                        "size" to "${widget.size.columns}x${widget.size.rows}", "title" to drawing.title, "short" to drawing.short,
+                        "called" to drawing.called?.name?.lowercase(), "note" to drawing.note, "word" to word,
+                        "text" to main?.number?.text, "unit" to main?.unit,
+                        "side" to if (main?.number?.isSided == true) main.number.side?.name?.lowercase() ?: "null" else null,
+                        "state" to main?.level?.name?.lowercase(), "message" to main?.message,
+                        "isStale" to "true".takeIf { main?.isStale == true }, "opens" to main?.path,
+                    ).filterValues { it != null }
+                    assertEquals(c["expected"].fields.mapValues { it.value.string ?: it.value.text }.toSortedMap(), actual.toSortedMap())
+                },
+            ),
+            "housekeeping" to mapOf(
+                "failing" to { c ->
+                    fun statuses(json: JsonElement?) = json.array.mapNotNull(Housekeeping.Status::from)
+                    var now = 0L
+                    var watch = FailureWatch.after(null, statuses(c["start"]), { true }, now)
+                    for (span in c["spans"].array) {
+                        val end = now + span["seconds"].number!!.toLong() * 1000
+                        if (span["isLost"].bool == true) {
+                            now = end
+                            watch = watch.resume(now)
+                        }
+                        while (now < end) {
+                            now += 5000
+                            watch = FailureWatch.after(watch, statuses(span["says"]), { it !in strings(span["off"]) }, now)
+                        }
+                    }
+                    assertEquals(strings(c["failing"]), watch.failing)
+                    assertEquals(strings(c["undecided"]), watch.undecided)
+                    assertEquals(strings(c["recovered"]), watch.recovered(now))
+                },
+                "over" to { c ->
+                    assertEquals(c["expected"].bool, housekeeping(c).isOver(c["dismissed"].string!!, strings(c["recovered"]), c["hasStore"].bool!!))
+                },
+                "notices" to { c ->
+                    assertEquals(c["expected"], JsonArray(housekeeping(c).notices(strings(c["failing"])).map {
+                        obj("id" to it.id, "kind" to it.kind.name.lowercase(), "title" to it.title, "line" to it.line, "to" to it.page)
+                    }))
+                },
+                "restart" to { c -> assertEquals(c["expected"].string, housekeeping(c).waitingForRestart) },
+            ),
+            "settings" to mapOf(
+                "groups" to { c ->
+                    assertEquals(c["expected"], JsonArray(BoatSettings.groups(c["isSecure"].bool!!, c["version"].string).map { group ->
+                        JsonObject(listOfNotNull(
+                            group.title?.let { "title" to JsonPrimitive(it) }, if (group.hasVersion) "hasVersion" to JsonPrimitive(true) else null,
+                            "pages" to JsonArray(group.pages.map { obj("title" to it.title, "to" to it.address) }),
+                        ).toMap())
+                    }))
                 },
             ),
             "servers" to mapOf(
@@ -170,7 +260,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
         @Parameterized.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> {
             val files = File(System.getProperty("contract")).listFiles { file -> file.name.endsWith(".json") }!!
-            return files.filter { it.name != "tokens.json" }.sorted().flatMap { file ->
+            return files.filter { it.name !in setOf("tokens.json", "abbreviations.json") }.sorted().flatMap { file ->
                 val contract = Json.parseToJsonElement(file.readText())
                 contract.fields.filterKeys { it != "about" }.flatMap { (list, cases) ->
                     val check = checks[file.nameWithoutExtension]?.get(list) ?: error("Nothing checks $list in ${file.name}")
@@ -179,6 +269,14 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     }
                 }
             }
+        }
+
+        private fun strings(list: JsonElement?) = list.array.map { it.string!! }.toSet()
+
+        private fun housekeeping(c: JsonElement): Housekeeping {
+            fun event(type: String, field: String) = c[field]?.let { obj("type" to type, "data" to it) } ?: JsonObject(emptyMap())
+            return Housekeeping().withPlugins(c["plugins"]!!).withWebapps(c["webapps"] ?: JsonArray(emptyList())).withStore(c["store"])
+                .hear(event("PROVIDERSTATUS", "statuses")).hear(event("HISTORYPROVIDERS", "history")).withDismissed(strings(c["dismissed"]))
         }
 
         private fun conditions(json: JsonElement?) = Conditions(json["displayMode"], json["mode"], json["state"])
@@ -226,7 +324,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
             "path" to n.path, "source" to n.source, "id" to n.id, "level" to n.level.name.lowercase(),
             "message" to n.message, "timestamp" to n.timestamp, "createdAt" to n.createdAt, "hasSound" to n.hasSound,
             "isSilenced" to n.isSilenced, "isAcknowledged" to n.isAcknowledged, "acknowledgedAt" to n.acknowledgedAt,
-            "canSilence" to n.canSilence, "canAcknowledge" to n.canAcknowledge,
+            "canSilence" to n.canSilence, "canAcknowledge" to n.canAcknowledge, "canClear" to n.canClear,
         )
 
         /** Checks the fields the expected value has, and passes over any others the actual value has. */

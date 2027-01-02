@@ -1,0 +1,521 @@
+{
+  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has beside this file as <id>.json. `reported` lists the values the boat reports, by the id of the field, or by the id of a graph's line. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. A field marked `required` is drawn whether or not the boat reports it, with nothing in it, and any other field the boat doesn't report is left out. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn. A graph draws its own value, as a number and as a line, and every further line the boat reports; where its past comes from changes none of that.",
+  "cases": [
+    {
+      "name": "Number at 1x1, with everything reported",
+      "widget": "number",
+      "size": "1x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Number at 2x1, with everything reported",
+      "widget": "number",
+      "size": "2x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Level at 2x1, with everything reported",
+      "widget": "bar",
+      "size": "2x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Level at 1x2, with everything reported",
+      "widget": "bar",
+      "size": "1x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Level at 1x1, with everything reported",
+      "widget": "bar",
+      "size": "1x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Gauge at 2x2, with everything reported",
+      "widget": "gauge",
+      "size": "2x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Gauge at 1x1, with everything reported",
+      "widget": "gauge",
+      "size": "1x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Switch at 1x1, with everything reported",
+      "widget": "switch",
+      "size": "1x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Switch at 2x1, with everything reported",
+      "widget": "switch",
+      "size": "2x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Switch at 1x2, with everything reported",
+      "widget": "switch",
+      "size": "1x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Switch at 2x2, with everything reported",
+      "widget": "switch",
+      "size": "2x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Battery at 2x1, with everything reported",
+      "widget": "battery",
+      "size": "2x1",
+      "reported": ["charge", "voltage", "current", "power", "temperature"],
+      "shows": ["charge", "voltage", "current"],
+      "main": "charge"
+    },
+    {
+      "name": "Battery at 1x1, with everything reported",
+      "widget": "battery",
+      "size": "1x1",
+      "reported": ["charge", "voltage", "current", "power", "temperature"],
+      "shows": ["charge", "voltage"],
+      "main": "charge"
+    },
+    {
+      "name": "Battery at 2x2, with everything reported",
+      "widget": "battery",
+      "size": "2x2",
+      "reported": ["charge", "voltage", "current", "power", "temperature"],
+      "shows": ["charge", "voltage", "current", "power", "temperature"],
+      "main": "charge"
+    },
+    {
+      "name": "Tank at 1x2, with everything reported",
+      "widget": "tank",
+      "size": "1x2",
+      "reported": ["level", "volume"],
+      "shows": ["level", "volume"],
+      "main": "level"
+    },
+    {
+      "name": "Tank at 1x1, with everything reported",
+      "widget": "tank",
+      "size": "1x1",
+      "reported": ["level", "volume"],
+      "shows": ["level", "volume"],
+      "main": "level"
+    },
+    {
+      "name": "Tank at 2x1, with everything reported",
+      "widget": "tank",
+      "size": "2x1",
+      "reported": ["level", "volume"],
+      "shows": ["level", "volume"],
+      "main": "level"
+    },
+    {
+      "name": "Engine at 2x2, with everything reported",
+      "widget": "engine",
+      "size": "2x2",
+      "reported": ["revolutions", "coolant", "oil", "temperature", "alternator"],
+      "shows": ["revolutions", "coolant", "oil", "temperature", "alternator"],
+      "main": "revolutions"
+    },
+    {
+      "name": "Engine at 2x1, with everything reported",
+      "widget": "engine",
+      "size": "2x1",
+      "reported": ["revolutions", "coolant", "oil", "temperature", "alternator"],
+      "shows": ["revolutions", "coolant", "oil"],
+      "main": "revolutions"
+    },
+    {
+      "name": "Solar charger at 2x1, with everything reported",
+      "widget": "solar-charger",
+      "size": "2x1",
+      "reported": ["power", "current", "voltage", "panel"],
+      "shows": ["power", "current", "voltage"],
+      "main": "power"
+    },
+    {
+      "name": "Solar charger at 1x1, with everything reported",
+      "widget": "solar-charger",
+      "size": "1x1",
+      "reported": ["power", "current", "voltage", "panel"],
+      "shows": ["power", "current"],
+      "main": "power"
+    },
+    {
+      "name": "Solar charger at 2x2, with everything reported",
+      "widget": "solar-charger",
+      "size": "2x2",
+      "reported": ["power", "current", "voltage", "panel"],
+      "shows": ["power", "current", "voltage", "panel"],
+      "main": "power"
+    },
+    {
+      "name": "Charger at 2x1, with everything reported",
+      "widget": "charger",
+      "size": "2x1",
+      "reported": ["voltage", "current", "temperature"],
+      "shows": ["voltage", "current"]
+    },
+    {
+      "name": "Charger at 1x1, with everything reported",
+      "widget": "charger",
+      "size": "1x1",
+      "reported": ["voltage", "current", "temperature"],
+      "shows": ["voltage", "current"]
+    },
+    {
+      "name": "Alternator at 2x1, with everything reported",
+      "widget": "alternator",
+      "size": "2x1",
+      "reported": ["voltage", "current", "temperature"],
+      "shows": ["voltage", "current"]
+    },
+    {
+      "name": "Alternator at 1x1, with everything reported",
+      "widget": "alternator",
+      "size": "1x1",
+      "reported": ["voltage", "current", "temperature"],
+      "shows": ["voltage", "current"]
+    },
+    {
+      "name": "Number whose value the boat doesn’t report still draws it, with nothing in it",
+      "widget": "number",
+      "size": "1x1",
+      "reported": [],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Switch whose value the boat doesn’t report still draws it, and it can’t be used",
+      "widget": "switch",
+      "size": "1x1",
+      "reported": [],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Battery at 2x1 that reports no charge leads with its voltage",
+      "widget": "battery",
+      "size": "2x1",
+      "reported": ["voltage", "current", "power", "temperature"],
+      "shows": ["voltage", "current", "power"],
+      "main": "voltage"
+    },
+    {
+      "name": "Battery at 2x1 that reports only its voltage shows that alone",
+      "widget": "battery",
+      "size": "2x1",
+      "reported": ["voltage"],
+      "shows": ["voltage"],
+      "main": "voltage"
+    },
+    {
+      "name": "Battery at 1x1 that reports no charge leads with its voltage",
+      "widget": "battery",
+      "size": "1x1",
+      "reported": ["voltage", "current", "power", "temperature"],
+      "shows": ["voltage", "current"],
+      "main": "voltage"
+    },
+    {
+      "name": "Battery at 1x1 that reports only its voltage shows that alone",
+      "widget": "battery",
+      "size": "1x1",
+      "reported": ["voltage"],
+      "shows": ["voltage"],
+      "main": "voltage"
+    },
+    {
+      "name": "Battery at 2x2 that reports no charge leads with its voltage",
+      "widget": "battery",
+      "size": "2x2",
+      "reported": ["voltage", "current", "power", "temperature"],
+      "shows": ["voltage", "current", "power", "temperature"],
+      "main": "voltage"
+    },
+    {
+      "name": "Battery at 2x2 that reports only its voltage shows that alone",
+      "widget": "battery",
+      "size": "2x2",
+      "reported": ["voltage"],
+      "shows": ["voltage"],
+      "main": "voltage"
+    },
+    {
+      "name": "Battery at 2x1 with no current moves power up into its place",
+      "widget": "battery",
+      "size": "2x1",
+      "reported": ["charge", "voltage", "power", "temperature"],
+      "shows": ["charge", "voltage", "power"],
+      "main": "charge"
+    },
+    {
+      "name": "Battery at 2x1 with its temperature in an alarm zone shows it in place of the current",
+      "widget": "battery",
+      "size": "2x1",
+      "reported": ["charge", "voltage", "current", "power", "temperature"],
+      "states": {
+        "temperature": "alarm"
+      },
+      "shows": ["charge", "voltage", "temperature"],
+      "main": "charge"
+    },
+    {
+      "name": "Battery at 1x1 with its temperature in an alarm zone shows it in place of the voltage",
+      "widget": "battery",
+      "size": "1x1",
+      "reported": ["charge", "voltage", "current", "power", "temperature"],
+      "states": {
+        "temperature": "alarm"
+      },
+      "shows": ["charge", "temperature"],
+      "main": "charge"
+    },
+    {
+      "name": "Battery at 2x1 with its power and temperature both in a zone shows them in place of the voltage and current",
+      "widget": "battery",
+      "size": "2x1",
+      "reported": ["charge", "voltage", "current", "power", "temperature"],
+      "states": {
+        "power": "warn",
+        "temperature": "emergency"
+      },
+      "shows": ["charge", "power", "temperature"],
+      "main": "charge"
+    },
+    {
+      "name": "Battery at 2x2 with nothing reported draws no value",
+      "widget": "battery",
+      "size": "2x2",
+      "reported": [],
+      "shows": []
+    },
+    {
+      "name": "Tank at 1x1 with its volume in a warning zone shows the level and the volume",
+      "widget": "tank",
+      "size": "1x1",
+      "reported": ["level", "volume"],
+      "states": {
+        "volume": "warn"
+      },
+      "shows": ["level", "volume"],
+      "main": "level"
+    },
+    {
+      "name": "Tank at 1x2 that reports only its level shows that alone",
+      "widget": "tank",
+      "size": "1x2",
+      "reported": ["level"],
+      "shows": ["level"],
+      "main": "level"
+    },
+    {
+      "name": "Tank at 1x2 that reports only its volume shows that alone",
+      "widget": "tank",
+      "size": "1x2",
+      "reported": ["volume"],
+      "shows": ["volume"],
+      "main": "volume"
+    },
+    {
+      "name": "Tank at 2x1 that reports only its level shows that alone",
+      "widget": "tank",
+      "size": "2x1",
+      "reported": ["level"],
+      "shows": ["level"],
+      "main": "level"
+    },
+    {
+      "name": "Tank at 2x1 that reports only its volume shows that alone",
+      "widget": "tank",
+      "size": "2x1",
+      "reported": ["volume"],
+      "shows": ["volume"],
+      "main": "volume"
+    },
+    {
+      "name": "Engine at 2x2 that reports no revolutions leads with its coolant temperature",
+      "widget": "engine",
+      "size": "2x2",
+      "reported": ["coolant", "oil", "temperature", "alternator"],
+      "shows": ["coolant", "oil", "temperature", "alternator"],
+      "main": "coolant"
+    },
+    {
+      "name": "Engine at 2x1 with its alternator voltage in an alarm zone shows it in place of the oil pressure",
+      "widget": "engine",
+      "size": "2x1",
+      "reported": ["revolutions", "coolant", "oil", "temperature", "alternator"],
+      "states": {
+        "alternator": "alarm"
+      },
+      "shows": ["revolutions", "coolant", "alternator"],
+      "main": "revolutions"
+    },
+    {
+      "name": "Engine at 2x1 that reports only its revolutions shows the dial alone",
+      "widget": "engine",
+      "size": "2x1",
+      "reported": ["revolutions"],
+      "shows": ["revolutions"],
+      "main": "revolutions"
+    },
+    {
+      "name": "Solar charger at 1x1 that reports no panel power leads with its current",
+      "widget": "solar-charger",
+      "size": "1x1",
+      "reported": ["current", "voltage", "panel"],
+      "shows": ["current", "voltage"],
+      "main": "current"
+    },
+    {
+      "name": "Charger at 2x1 with its temperature in an alarm zone shows it in place of the current",
+      "widget": "charger",
+      "size": "2x1",
+      "reported": ["voltage", "current", "temperature"],
+      "states": {
+        "temperature": "alarm"
+      },
+      "shows": ["voltage", "temperature"]
+    },
+    {
+      "name": "Charger at 1x1 that reports no voltage shows its current and temperature",
+      "widget": "charger",
+      "size": "1x1",
+      "reported": ["current", "temperature"],
+      "shows": ["current", "temperature"]
+    },
+    {
+      "name": "Alternator at 2x1 that reports only its voltage shows that alone, as the main value",
+      "widget": "alternator",
+      "size": "2x1",
+      "reported": ["voltage"],
+      "shows": ["voltage"],
+      "main": "voltage"
+    },
+    {
+      "name": "Graph at 1x1 with one line shows its value",
+      "widget": "graph",
+      "size": "1x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x1 with a second line shows both",
+      "widget": "graph",
+      "size": "1x1",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 with one line shows its value",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 with a second line shows both",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x2 with one line shows its value",
+      "widget": "graph",
+      "size": "1x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x2 with a second line shows both",
+      "widget": "graph",
+      "size": "1x2",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x2 with one line shows its value",
+      "widget": "graph",
+      "size": "2x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x2 with a second line shows both",
+      "widget": "graph",
+      "size": "2x2",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x2 with three lines shows them all",
+      "widget": "graph",
+      "size": "2x2",
+      "reported": ["value", "value2", "value3"],
+      "shows": ["value", "value2", "value3"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x1 with three lines shows them all",
+      "widget": "graph",
+      "size": "1x1",
+      "reported": ["value", "value2", "value3"],
+      "shows": ["value", "value2", "value3"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 whose second line the boat doesn't report leaves it out and keeps the third",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": ["value", "value3"],
+      "shows": ["value", "value3"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 that the boat doesn't report still shows its own value, with nothing in it",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": [],
+      "shows": ["value"],
+      "main": "value"
+    }
+  ]
+}

@@ -24,12 +24,11 @@ nonisolated extension Color {
         self.init(.sRGB, red: red, green: green, blue: blue)
     }
 
-    /// The color that comes out as `rgb` when seen through a filter.
+    /// The color that comes out as `rgb` when seen through a filter. For one that is brighter than the filter, that is past white.
     init(rgb: UInt32, through filter: UInt32) {
         let (color, filter) = (parts(rgb), parts(filter))
         self.init(
-            .sRGB, red: min(color.red / filter.red, 1), green: min(color.green / filter.green, 1),
-            blue: min(color.blue / filter.blue, 1))
+            .sRGB, red: color.red / filter.red, green: color.green / filter.green, blue: color.blue / filter.blue)
     }
 }
 
@@ -109,11 +108,17 @@ extension View {
         grayscale(isNight ? 1 : 0)
     }
 
-    /// Asks before something that can't be undone. At night a sheet of ours asks, because the system's has white text.
+    /// Asks before something that can't be undone, or that others notice. At night a sheet of ours asks, because the system's has white text.
     func confirm(
-        _ title: String, isPresented: Binding<Bool>, message: String, action: String, perform: @escaping () -> Void
+        _ title: String, isPresented: Binding<Bool>, message: String = "", action: String, role: ButtonRole? = .destructive,
+        cancel: String = "Cancel", perform: @escaping () -> Void
     ) -> some View {
-        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, perform: perform))
+        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, role: role, cancel: cancel, perform: perform))
+    }
+
+    /// Says something that has to be read, in the same way.
+    func notice(_ title: String, isPresented: Binding<Bool>, message: String) -> some View {
+        modifier(Confirm(title: title, isPresented: isPresented, message: message))
     }
 }
 
@@ -121,26 +126,31 @@ private struct Confirm: ViewModifier {
     let title: String
     @Binding var isPresented: Bool
     let message: String
-    let action: String
-    let perform: () -> Void
+    var action: String?
+    var role: ButtonRole?
+    var cancel = "Cancel"
+    var perform: () -> Void = {}
+    private var close: String { action == nil ? "Close" : cancel }
     @Environment(\.isNight) private var isNight
 
     func body(content: Content) -> some View {
         content
             .alert(title, isPresented: Binding { isPresented && !isNight } set: { isPresented = $0 }) {
-                Button(action, role: .destructive, action: perform)
-                Button("Cancel", role: .cancel) {}
-            } message: { Text(message) }
+                if let action { Button(action, role: role, action: perform) }
+                Button(close, role: .cancel) {}
+            } message: { if !message.isEmpty { Text(message) } }
             .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
                 VStack(spacing: 16) {
                     Text(title).font(.headline)
-                    Text(message).font(.subheadline).foregroundStyle(.secondary)
-                    Button(action, role: .destructive) {
-                        isPresented = false
-                        perform()
+                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary) }
+                    if let action {
+                        Button(action, role: role) {
+                            isPresented = false
+                            perform()
+                        }
+                        .mainButton()
                     }
-                    .mainButton()
-                    Button("Cancel", role: .cancel) { isPresented = false }
+                    Button(close, role: .cancel) { isPresented = false }
                 }
                 .multilineTextAlignment(.center)
                 .padding()

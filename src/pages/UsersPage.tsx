@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
+import { useNames } from '@/lib/address'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
@@ -10,10 +11,11 @@ import { Loaded, Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { queries, useAddUser, useDeleteUser, useLogin, useUpdateUser } from '@/server/queries'
+import { queries, useAddUser, useDeleteUser, useIsTurningOff, useLogin, useUpdateUser } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
 import { explainErrors, newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -21,20 +23,26 @@ const PASSWORD = { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-p
 const userPath = (id: string) => `/settings/users/${encodeURIComponent(id)}`
 const failed = (what: string) => (problem: Error) => toast.error(`Couldn’t ${what}`, { description: problem.message })
 
+/** Until the restart, the server has no users to show or change. */
+export const TurningOff = () => <Message title="Security will be disabled when Signal K restarts" />
+
 /** Users only exist with security on. Without it, these pages say so and lead to turning it on. */
 export function SecurityOn({ children }: { children: ReactNode }) {
   const { data: login } = useLogin()
+  const isTurningOff = useIsTurningOff()
+  if (isTurningOff === undefined) return <Loading />
+  if (isTurningOff) return <TurningOff />
   if (login?.authenticationRequired) return children
   return (
     <Message
-      title="Security is off"
+      title="Security is disabled"
       action={
         <ButtonLink to="/settings/security" replace>
-          Turn on security
+          Enable security
         </ButtonLink>
       }
     >
-      Anyone on the boat’s network can change anything. Turn on security to have people sign in.
+      Anyone on the boat’s network can change anything. Enable security to have people sign in.
     </Message>
   )
 }
@@ -42,14 +50,17 @@ export function SecurityOn({ children }: { children: ReactNode }) {
 export function UsersPage() {
   const users = useQuery(queries.users)
   const me = useLogin().data?.username
+  const isTurningOff = useIsTurningOff()
   return (
     <Page
       title="Users"
-      back="/settings"
+      back={BOAT_ADDRESS}
       aside={
-        <ButtonLink to="/settings/users/new" variant="secondary" size="sm">
-          <Plus /> Add user
-        </ButtonLink>
+        isTurningOff === false && (
+          <ButtonLink to="/settings/users/new" variant="secondary" size="sm">
+            <Plus /> Add user
+          </ButtonLink>
+        )
       }
     >
       <SecurityOn>
@@ -103,7 +114,7 @@ export function NewUserPage() {
 }
 
 export function UserPage() {
-  const id = useParams().id!
+  const id = useNames().id!
   const users = useQuery(queries.users)
   const me = useLogin().data?.username
   const update = useUpdateUser()
@@ -112,6 +123,7 @@ export function UserPage() {
   const [isRemoving, setIsRemoving] = useState(false)
   // The password never comes back, so the form starts again after each save to clear it.
   const [saves, setSaves] = useState(0)
+  const isTurningOff = useIsTurningOff()
   const user = users.data?.find((u) => u.userId === id)
   const keep = user && users.data && whyKeep(user, users.data, me)
   return (
@@ -119,7 +131,8 @@ export function UserPage() {
       title={id}
       back="/settings/users"
       menu={
-        user && (
+        user &&
+        isTurningOff === false && (
           <DropdownMenuItem variant="destructive" disabled={!!keep} onClick={() => setIsRemoving(true)}>
             <Trash2 /> Remove user
           </DropdownMenuItem>

@@ -15,34 +15,36 @@ This document covers the second: what the sections are, what they're called, and
 
 **Main menu**
 
-- **Home**: the landing page for everyday users
+- **Home**: the landing page for everyday users, and the dashboard everyone starts with. The other dashboards are places beside it
 - **Data**: the home for the boat's data
   - Browse by path, in columns that drill down
   - Search and a source filter, which both narrow the same tree
 - **Plugins** (admins): what's installed, and a place to add more
-- **Settings** (admins)
-  - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
-  - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
-  - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
-  - **Users**
-  - **Devices**: the tablets, displays and apps that sign in
-  - **Security**: security on or off, public viewing, who can request access, and single sign-on under "Advanced"
-  - **Server**: a section on the Settings page itself, with the version and its update, then network, the server log, data logs, backups and server features
-  - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
+- **Settings**
+  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also the boat's settings, then the installed plugins, and restart at the end:
+    - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
+    - **Background**: the default
+    - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
+    - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
+    - **Users**
+    - **Devices**: the tablets, displays and apps that sign in
+    - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
+    - **Server**: a section on the boat's page itself, with the version and its update, then network, the server log, data logs, backups and server features
+    - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
+    - **Plugins**: the installed ones. Each opens its page in Plugins
+  - **On the first page itself**, for everyone: colors, the background, units and sound
+  - **In the More menu of every page**: Help, for everyone, and Restart Signal K and the standard admin UI, for admins
 
 **On every page**
 
-- **Notifications**: one place for everything on the boat that needs the crew's attention
-- **Current user**: preferences (including appearance, units and the Home background), help, restart (admins), sign in and sign out
+- **Notifications**: in the main menu, with a count of what is waiting. It is one place for everything on the boat that needs the crew's attention
 - **Search**: one search for the whole app. See [Search](#search)
 
-On a tablet or laptop the main menu runs down the side, with Home, Data and Plugins at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.
+The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds the dashboards, Home first, then Data, Plugins, Notifications and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. Notifications never goes into More. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
 
-On a phone the menu is a bar along the bottom with Home, Data, Plugins, Notifications and the account. Settings is in the account menu there.
+The bar at the top of each page holds Back, the page's actions, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
-The bar at the top of each page holds Back, the page's actions and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
-
-Plugins and Settings are for admins only. Other people see Home, Data, Notifications and the account.
+Plugins and the boat's settings are for admins only. Everyone has Home, Data, Notifications and Settings.
 
 ## Home
 
@@ -69,17 +71,17 @@ One search for the whole app: data paths, Settings pages, installed plugins and 
 - **Wide screens:** a search field in the bar at the top of every page.
 - **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
 
-Settings has a search of its own at the top of its first page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below it don't repeat the search. Plugins' settings aren't in it, and a long plugin form has a search box of its own.
+Settings has a search of its own at the top of its first page and of the boat's page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below them don't repeat the search. It finds the installed plugins and their single settings as well, and such a result opens the plugin's page in Plugins at that setting. A long plugin form also has a search box of its own.
 
 The search for the whole app comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
 
 ## Plugins
 
-One landing page with what you have and a place to add more. A plugin's settings and updates are on its own page here, not under Settings. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
+One landing page with what you have and a place to add more. A plugin's settings and updates are on its own page here. The boat's page in Settings lists the installed plugins, and its search finds their settings. Both lead to that page. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
 
 ## Notifications
 
-The goal is one place for everything on the boat that needs the crew's attention. It's one page, which the bell in the main menu opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
+The goal is one place for everything on the boat that needs the crew's attention. It's one page, which Notifications in the main menu opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
 
 | | Examples |
 | --- | --- |
@@ -90,17 +92,19 @@ The goal is one place for everything on the boat that needs the crew's attention
 
 | The boat is set up with | What you see |
 | --- | --- |
-| Security on, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
-| Security on, no public viewing | The sign-in page first |
-| Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security |
+| Security enabled, public viewing allowed | Home, without signing in. The boat's page in Settings has "Sign in" |
+| Security enabled, no public viewing | The sign-in page first |
+| Security disabled | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security, where an earlier admin can enable it again |
 
 A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
 
-When a person or device requests access, an admin answers it in Notifications.
+Where Security lets people request accounts, the sign-in page has [Request an account](features/signing-in.md#requesting-an-account).
+
+A device's request is answered in Notifications too.
 
 ## Where each page goes
 
-Every page in the stock UI.
+Every page in the stock UI. What is under **Settings** here is on the boat's page, the first row of Settings.
 
 | Today | In the new UI |
 | --- | --- |
@@ -110,22 +114,22 @@ Every page in the stock UI.
 | Data > Metadata | Folds into Data. Admins set metadata and alerts on the piece of data itself. Every alert is also listed under **Settings > Data > Alerts** |
 | Data > Connections | **Settings > Connections** |
 | Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
-| Data > Priorities | On the piece of data itself, and also under **Settings > Data > Priority** |
+| Data > Priorities | On the piece of data itself, and also under **Settings > Source priority** |
 | Data > Preferences: sensor offsets | **Settings > Boat**. Also visible in Data on each piece of data they affect, with a context menu link for admins to the settings page |
-| Data > Preferences: units | **User preferences** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
+| Data > Preferences: units | **Settings** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Plugins**, one landing page in the main menu, only visible to admins |
 | Apps & Plugins > Store: versions | **Versions** in a plugin's More menu. The list comes from npm, so it needs the internet |
 | Apps & Plugins > Store: changelog | **What's new** under a plugin's About, when its author has written release notes |
 | Apps & Plugins > Store: indicators | **Checks** under a plugin's About: what the plugin registry found, or what the server can tell from the package when the registry hasn't tried it, the author's test results on each kind of computer, and how much it's used. The composite score is left out |
-| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen plugin isn't running. A running plugin that keeps history links there from its own page |
+| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen plugin isn't keeping history, and History leads to that plugin's page. A running plugin that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | Each on the page about it. Ports, HTTPS and discovery are in **Settings > Server > Network**, with the technical ones under "Advanced". Request logging is with the server log, and API-only courses are with **Source priority** |
-| Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before turning off one this UI needs, and says how to get back |
+| Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before disabling one this UI needs, and says how to get back |
 | Server > Settings: Bluetooth | **Settings > Connections** |
 | Server > Settings: data logs | **Settings > Server > Data logs**, with the files |
-| Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Priority |
+| Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Source priority |
 | Server > Server Logs | **Settings > Server > Server log**, with search and filters, and the data logs alongside. Plugins and connections link to the log filtered to their own messages |
 | Server > Update | **Settings > Server**: the current version, and a button that installs its update. The [restart bar](features/settings.md#restarting) then finishes it. If the install can't update from here, it says to update the Docker image, or to update it the way it was installed. Notifications tells admins when an update is available. Plugin updates stay in Plugins |
 | Server > Backup/Restore | **Settings > Server > Backups**. The [restart bar](features/settings.md#restarting) finishes a restore. Automatic backups come later, and shouldn't only be saved on the boat's computer |
@@ -133,10 +137,10 @@ Every page in the stock UI.
 | Security > Users | **Settings > Users** |
 | Security > Devices | **Settings > Devices**, with clear names instead of IDs |
 | Security > Access Requests | **Notifications**, where an admin chooses the permission and, for a device, when it expires, and approves or denies. They have no page of their own |
-| Documentation | A **Help** link in the same menu as the current user. Pages also link to the part of the docs that explains them |
+| Documentation | **Help**, in the More menu of every page of Settings. Pages also link to the part of the docs that explains them |
 | Path Reference | **Settings > Developer tools**. Might be built into Data at some point later, low priority |
 | OpenApi, AsyncApi | **Settings > Developer tools** |
-| Login, Register | Through the current user link. See [Signing in](#signing-in) |
+| Login, Register | On the boat's page in Settings. See [Signing in](#signing-in) |
 
 ## Finding things
 
@@ -144,23 +148,23 @@ A check on the outline. Each should have one obvious answer.
 
 | I want to | I'd look in |
 | --- | --- |
-| Change a plugin's settings | Plugins |
+| Change a plugin's settings | Plugins. Also the boat's page in Settings, or its search |
 | Add my NMEA 2000 gateway | Settings > Connections |
 | See what one device sends | Data, filtered to that source. Also its page in Settings > Connections |
 | Find out why there's no wind | Data |
-| Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
+| Choose which GPS to use | Data, on position. Also Settings > Source priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
-| See depth in feet | Current user > Preferences |
-| Turn on dark or night colors | Current user > Preferences |
+| See depth in feet | Settings |
+| Turn on dark or night colors | Settings |
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the account menu |
+| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the "…" menu on every page of Settings, or the end of the boat's page |
 
 ## Open questions
 
 1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
-2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are separate sections of one list today, with access requests between them, and [notifications.md](specs/notifications.md) proposes the rest.
+2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are in one list today, the boat's first, then access requests, then Signal K's own, and [notifications.md](specs/notifications.md) proposes the rest.
 3. **Is there a "status" widget**, and where does it live?
 4. **What do admins land on?** Home is the landing page for everyday users.
 5. **How do you move between the plugin list and one plugin?** The list has to be easy to get around and the settings pleasant to read.

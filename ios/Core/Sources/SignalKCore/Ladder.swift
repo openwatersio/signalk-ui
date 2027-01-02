@@ -16,6 +16,9 @@ public struct Attempt: Sendable, Equatable {
         self.attention = attention
         self.makesSound = makesSound
     }
+
+    /// The same for a device that can't answer: one that arrives once, and never insists.
+    public var plain: Attempt { Attempt(min(attention, .shown), makesSound: makesSound) }
 }
 
 extension UrgentLevel {

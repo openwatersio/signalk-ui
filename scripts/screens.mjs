@@ -9,10 +9,10 @@
 // returns another that puts it back, and does its own cleaning up if it fails:
 //
 //   export default {
-//     Preferences: '#/preferences',
-//     'Account menu': async (page) => {
+//     Settings: '#/settings',
+//     'More menu': async (page) => {
 //       await page.goto('#/')
-//       await page.getByRole('button', { name: 'Account' }).click()
+//       await page.getByRole('button', { name: 'More' }).click()
 //     }
 //   }
 import { spawnSync } from 'node:child_process'

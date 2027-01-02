@@ -7,7 +7,7 @@ const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Save' })
 
 test('saves the boat, and keeps what was left empty empty', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Boat/ }).click()
   await page.getByLabel('Name').fill('Wren')
   await page.getByLabel('Length overall (m)').fill('11.6')
@@ -31,13 +31,18 @@ test('saves the boat, and keeps what was left empty empty', async ({ page }) => 
   const vessel = await (await page.request.get('/skServer/vessel')).json()
   expect(vessel).toMatchObject({ name: 'Wren', mmsi: '366123456', length: 11.6 })
   expect(vessel.draft).toBeUndefined()
+  // Nobody chose a menu, so none of its choices was saved.
+  await expect(page.getByRole('combobox', { name: 'Ship type' })).toContainText('Not set')
+  await expect(page.getByRole('combobox', { name: 'Hull' })).toContainText('Not set')
+  expect(vessel.aisShipType).toBeUndefined()
+  expect(vessel.hullType).toBeUndefined()
   // Home is headed by the boat's name.
   await page.getByRole('link', { name: 'Home' }).click()
   await expect(page.getByRole('heading', { name: 'Wren' })).toBeVisible()
 })
 
 test('places a GPS antenna', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^GPS antennas/ }).click()
   await page.getByRole('button', { name: /^Add/ }).click()
   await page.getByRole('combobox', { name: 'Source' }).click()
@@ -77,7 +82,7 @@ test('adds a user, changes them and removes them, but never the only admin', asy
   await expect(page.getByText('Not saved yet')).toHaveCount(0)
   await expect(page.getByLabel('New password')).toHaveValue('')
 
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Remove user' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page).toHaveURL(/#\/settings\/users$/)
@@ -85,7 +90,7 @@ test('adds a user, changes them and removes them, but never the only admin', asy
 
   await page.getByRole('link', { name: /^admin \(you\)/ }).click()
   await expect(page.getByText('This is you.')).toBeVisible()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Remove user' })).toBeDisabled()
 })
 
@@ -115,7 +120,7 @@ test.describe('access requests', () => {
     })
     expect(asked.status()).toBe(202)
 
-    await page.goto('#/settings')
+    await page.goto('#/settings/server')
     await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
     const card = page.getByRole('group', { name: 'Helm display wants access' })
     await card.getByRole('combobox', { name: 'Permission' }).click()
@@ -123,7 +128,7 @@ test.describe('access requests', () => {
     await card.getByRole('button', { name: 'Approve' }).click()
     await expect(card).toHaveCount(0)
 
-    await page.goto('#/settings')
+    await page.goto('#/settings/server')
     await page.getByRole('link', { name: /^Devices/ }).click()
     await expect(page.getByRole('link', { name: /^Helm display\s*Read and write · Never expires/ })).toBeVisible()
     await device.dispose()
@@ -178,6 +183,146 @@ test.describe('access requests', () => {
     await visitor.dispose()
   })
 
+  test('approves neither of two that ask under one name', async ({ page, playwright }) => {
+    const stranger = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const name = `${ASKING}${Date.now()}`
+    for (const data of [
+      { clientId: name, description: 'Spare tablet' },
+      { userId: name, password: 'a-password' }
+    ])
+      expect((await stranger.post('/signalk/v1/access/requests', { data })).status()).toBe(202)
+
+    await page.goto('#/notifications')
+    const person = page.getByRole('group', { name: `${name} wants an account` })
+    const device = page.getByRole('group', { name: 'Spare tablet wants access' })
+    await person.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('Another request uses the same name. Deny both, and they can ask again.')).toBeVisible()
+    await expect(person).toBeVisible()
+    await expect(device).toBeVisible()
+    // Signal K denies the first of them, whichever was meant, so both are denied together.
+    await person.getByRole('button', { name: 'Deny' }).click()
+    await expect(person).toHaveCount(0)
+    await expect(device).toHaveCount(0)
+    const devices = await (await page.request.get('/skServer/security/devices')).json()
+    expect(devices.filter((d: { clientId: string }) => d.clientId === name)).toEqual([])
+    await stranger.dispose()
+  })
+
+  test('denies one whose namesake has already gone', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Lone tablet' } })
+    await page.route('**/skServer/security/access/requests', async (route) => {
+      const all = await (await route.fetch()).json()
+      const gone = { requestId: 'gone', accessIdentifier: clientId, accessDescription: 'Gone tablet' }
+      await route.fulfill({ json: [...all, gone] })
+    })
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Lone tablet wants access' })
+    await expect(page.getByRole('group', { name: 'Gone tablet wants access' })).toBeVisible()
+    await card.getByRole('button', { name: 'Deny' }).click()
+    await expect(card).toHaveCount(0)
+    await expect(page.getByText('Couldn’t answer it')).toHaveCount(0)
+    await device.dispose()
+  })
+
+  test('denies one that the page doesn’t show, along with its namesake', async ({ page, playwright }) => {
+    const stranger = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const name = `${ASKING}${Date.now()}`
+    await stranger.post('/signalk/v1/access/requests', { data: { userId: name, password: 'one-password' } })
+    // Whatever the server says of the second never reaches the page.
+    await page.routeWebSocket(/serverevents/, () => {})
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: `${name} wants an account` })
+    await expect(card).toHaveCount(1)
+    await stranger.post('/signalk/v1/access/requests', { data: { userId: name, password: 'another-password' } })
+    await card.getByRole('button', { name: 'Deny' }).click()
+    await expect(card).toHaveCount(0)
+    const left = await (await page.request.get('/skServer/security/access/requests')).json()
+    expect(left.filter((r: { accessIdentifier: string }) => r.accessIdentifier === name)).toEqual([])
+    await stranger.dispose()
+  })
+
+  test('denies every one on the page with the name when the list can’t be read', async ({ page, playwright }) => {
+    const stranger = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const name = `${ASKING}${Date.now()}`
+    for (const password of ['one-password', 'another-password'])
+      await stranger.post('/signalk/v1/access/requests', { data: { userId: name, password } })
+    await page.goto('#/notifications')
+    const cards = page.getByRole('group', { name: `${name} wants an account` })
+    await expect(cards).toHaveCount(2)
+    await page.route('**/skServer/security/access/requests', (route) => route.abort())
+    await cards.first().getByRole('button', { name: 'Deny' }).click()
+    await expect(cards).toHaveCount(0)
+    const left = await (await page.request.get('/skServer/security/access/requests')).json()
+    expect(left.filter((r: { accessIdentifier: string }) => r.accessIdentifier === name)).toEqual([])
+    await stranger.dispose()
+  })
+
+  test('approves nothing when the request on the page is gone', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    const asked = await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Old tablet' } })
+    const { requestId } = await asked.json()
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Old tablet wants access' })
+    await expect(card).toBeVisible()
+    // Signal K drops one after an hour without saying so.
+    // Another can have the name by then, and the ID can be another's.
+    const others = [
+      { requestId: 'new', accessIdentifier: clientId, accessDescription: 'New tablet' },
+      { requestId, accessIdentifier: 'someone-else', accessDescription: 'Someone else' }
+    ]
+    await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ json: others }))
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('It has ended, or was answered somewhere else.')).toBeVisible()
+    await expect(card).toHaveCount(0)
+    const devices = await (await page.request.get('/skServer/security/devices')).json()
+    expect(devices.filter((d: { clientId: string }) => d.clientId === clientId)).toEqual([])
+    await device.dispose()
+  })
+
+  test('asks when a device’s access ends, even one that also names a person', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    const data = { clientId, userId: 'anna', password: 'a-password', description: 'Two-faced tablet' }
+    expect((await device.post('/signalk/v1/access/requests', { data })).status()).toBe(202)
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Two-faced tablet wants access' })
+    await card.getByRole('combobox', { name: 'Expiration' }).click()
+    await page.getByRole('option', { name: 'Expires after a week' }).click()
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(card).toHaveCount(0)
+    await page.goto('#/settings/devices')
+    await expect(page.getByRole('link', { name: /^Two-faced tablet\s*Read only · Expires / })).toBeVisible()
+    await device.dispose()
+  })
+
+  test('lists a device whose description isn’t words', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Tablet' } })
+    const approved = await page.request.put(`/skServer/security/access/requests/${clientId}/approved`, {
+      data: { permissions: 'readonly', expiration: 'NEVER' }
+    })
+    expect(approved.ok()).toBe(true)
+    // Signal K 2.38.2 keeps a number a device asked with. Given here, so that a server that refuses one passes too.
+    await page.route('**/skServer/security/devices', async (route) => {
+      const all: { clientId: string }[] = await (await route.fetch()).json()
+      await route.fulfill({ json: all.map((d) => (d.clientId === clientId ? { ...d, description: 7 } : d)) })
+    })
+
+    await page.goto('#/settings/devices')
+    await page.getByRole('link', { name: new RegExp(`^${clientId}`) }).click()
+    await expect(page.getByRole('heading', { level: 1, name: clientId })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+    await page.unroute('**/skServer/security/devices')
+    await page.getByRole('textbox', { name: 'Name' }).fill('Helm display')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Helm display' })).toBeVisible()
+    await device.dispose()
+  })
+
   test('says when access requests can’t be loaded', async ({ page }) => {
     await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ status: 500, body: 'Broken' }))
     await page.goto('#/notifications')
@@ -194,7 +339,7 @@ test.describe('access requests', () => {
 })
 
 test('saves network settings, which then wait for a restart', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   const before = await (await page.request.get('/skServer/settings')).json()
   await page.getByRole('link', { name: /^Network/ }).click()
   await page.getByRole('switch', { name: 'Compress live data' }).click()
@@ -246,7 +391,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
   await page.goto('#/settings/features')
   await page.getByRole('switch', { name: 'Plugins', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  const dialog = page.getByRole('alertdialog', { name: 'Turn off Plugins?' })
+  const dialog = page.getByRole('alertdialog', { name: 'Disable Plugins?' })
   await expect(dialog).toContainText('/admin/')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
@@ -261,7 +406,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
 
   await page.getByRole('switch', { name: 'Web apps' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await page.getByRole('button', { name: 'Turn off' }).click()
+  await page.getByRole('button', { name: 'Disable' }).click()
   await expect.poll(() => sent.length).toBe(2)
   expect(sent[1]).toMatchObject({ interfaces: { webapps: false } })
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -381,16 +526,86 @@ test('finds a setting from the Settings page, and goes to it', async ({ page }) 
   await expect(page.getByRole('switch', { name: 'Playground' })).not.toBeInViewport()
   await page.getByRole('button', { name: 'Back' }).click()
   await search.fill('submarine pizza')
-  await expect(page.getByRole('link', { name: 'Search plugins' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Search all plugins' })).toHaveAttribute(
+    'href',
+    '#/plugins/add?q=submarine%20pizza'
+  )
   await search.fill('units')
-  await page.getByRole('link', { name: /^Preferences/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Preferences' })).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /^Preferred units/ }).click()
+  await expect(page.getByRole('combobox', { name: 'Preferred units' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('Preferred units')
+  await expect(search).toHaveValue('')
+  // The first page has no Back of its own.
+  await page.goBack()
   await expect(search).toHaveValue('units')
   await search.fill('mmsi')
   await expect(page.getByRole('link', { name: /^MMSI\s*Boat/ })).toBeVisible()
   await search.press('Enter')
   await expect(page.getByLabel('MMSI')).toBeInViewport()
+})
+
+test('lists the plugins last on the boat’s page, over Restart, and each opens its own page', async ({ page }) => {
+  await page.goto('#/settings/server')
+  const group = page.locator('section', { has: page.getByRole('heading', { name: 'Plugins', exact: true }) })
+  const row = group.getByRole('link', { name: /^Course Provider/ })
+  await expect(row).toHaveAttribute('href', '#/plugins/%40signalk%2Fcourse-provider')
+  // One that isn't enabled says so, as it does in Plugins.
+  await expect(group.getByRole('link', { name: /^Set System Time/ })).toContainText('Disabled')
+  const main = page.locator('main')
+  const order = await main.evaluate((el) => (el as HTMLElement).innerText)
+  expect(order.indexOf('Server features')).toBeLessThan(order.indexOf('Course Provider'))
+  expect(order.lastIndexOf('Restart Signal K')).toBeGreaterThan(order.indexOf('Set System Time'))
+  await row.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(row).toBeVisible()
+})
+
+test('finds a plugin’s setting, and goes to it on the plugin’s page', async ({ page }) => {
+  await page.goto('#/settings/server')
+  const search = page.getByLabel('Search settings')
+  await search.fill('enable sound')
+  await page.getByRole('link', { name: /^Enable sound\s*Course Provider · Notifications/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Enable sound' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('Enable sound')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(search).toHaveValue('enable sound')
+  // By its name, and by what the server calls it.
+  await search.fill('course provider')
+  await expect(page.getByRole('link', { name: /^Course Provider/ })).toHaveCount(1)
+  await search.fill('course data provider built-in')
+  await search.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Course Provider' })).toBeVisible()
+})
+
+test('says when it couldn’t search the plugins’ settings', async ({ page }) => {
+  await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 500, body: 'No' }))
+  await page.goto('#/settings/server?q=enable%20sound')
+  await expect(page.getByText('Couldn’t search every setting')).toBeVisible()
+  await page.unroute('**/skServer/plugins')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('link', { name: /^Enable sound/ })).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
+})
+
+test('searches without the plugins while they are disabled as a server feature', async ({ page }) => {
+  await page.route('**/skServer/settings', async (route) => {
+    const response = await route.fetch()
+    const settings = await response.json()
+    await route.fulfill({ response, json: { ...settings, interfaces: { ...settings.interfaces, plugins: false } } })
+  })
+  // The plugins it listed before they were disabled are still kept, and aren't shown.
+  await page.goto('#/plugins')
+  await expect(page.getByRole('link', { name: /^Course Provider/ })).toBeVisible()
+  await page.route('**/skServer/plugins', (route) => route.fulfill({ status: 404, body: 'Not found' }))
+  // Without loading the page again, which would forget them.
+  await page.evaluate(() => (location.hash = '#/settings/server?q=submarine%20pizza'))
+  await expect(page.getByText('No settings match “submarine pizza”')).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toHaveCount(0)
+  await page.getByLabel('Search settings').fill('')
+  await expect(page.getByRole('link', { name: /^Server features/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toHaveCount(0)
 })
 
 test('says when it couldn’t search every setting', async ({ page }) => {
@@ -405,7 +620,7 @@ test('says when it couldn’t search every setting', async ({ page }) => {
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('link', { name: /^Compress live data/ })).toBeVisible()
   await page.getByLabel('Search settings').fill('-')
-  await expect(page.getByRole('heading', { name: 'People and devices' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Colors' })).toBeVisible()
 })
 
 test('records more detail in the server log', async ({ page }) => {
@@ -457,7 +672,7 @@ test('puts sources in order', async ({ page }) => {
         {
           id: 'gps1+gps2',
           matchedSavedId: null,
-          sources: ['gps1.GP', 'gps2.GP'],
+          sources: ['gps1.GP', 'gps2.GP', 'gps3.GP'],
           paths: ['navigation.position', 'navigation.speedOverGround']
         }
       ]
@@ -469,15 +684,71 @@ test('puts sources in order', async ({ page }) => {
     sent = route.request().postDataJSON()
     return route.fulfill({ json: { result: 'ok' } })
   })
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Source priority/ }).click()
   const group = page.getByRole('region', { name: 'Position and Speed over ground' })
-  await group.getByRole('button', { name: 'Move gps2.GP up' }).click()
+  await expect(group.getByRole('switch', { name: 'Enabled' })).toBeChecked()
+  const handle = (source: string) => group.getByRole('button', { name: `Move ${source}` })
+  const order = () =>
+    group.getByRole('button', { name: /^Move / }).evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))
+  const inOrder = (...sources: number[]) => expect.poll(order).toEqual(sources.map((n) => `Move gps${n}.GP`))
+  // Its menu is for those who can't drag.
+  await handle('gps1.GP').click()
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await handle('gps2.GP').click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await inOrder(2, 1, 3)
+  await expect(handle('gps2.GP')).toBeFocused()
+  // A key that has nowhere to move it changes nothing.
+  await page.keyboard.press('ArrowUp')
+  await expect(saveButton(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await inOrder(1, 2, 3)
+  await handle('gps1.GP').focus()
+  await page.keyboard.press('ArrowUp')
+  await handle('gps3.GP').focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(saveButton(page)).toHaveCount(0)
+  // The focus goes along, up and down.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await inOrder(3, 1, 2)
+  await expect(handle('gps3.GP')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await inOrder(1, 3, 2)
+  await expect(handle('gps3.GP')).toBeFocused()
+  await handle('gps2.GP').focus()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await inOrder(2, 1, 3)
+  await handle('gps3.GP').focus()
+  await page.keyboard.press('ArrowUp')
+  await inOrder(2, 3, 1)
+  const from = (await handle('gps2.GP').boundingBox())!
+  const to = (await handle('gps1.GP').boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + 4, { steps: 8 })
+  await page.mouse.up()
+  await inOrder(3, 1, 2)
+  // Letting go of it doesn't open its menu.
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  // The drag takes any click in the 50 ms after it, sooner than a person could make one.
+  await page.waitForTimeout(100)
+  // Its menu still opens from the keyboard.
+  await handle('gps2.GP').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu', { name: 'Move gps2.GP' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(handle('gps2.GP')).toBeFocused()
   await page.getByLabel('Delay (seconds)').fill('30')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(saveButton(page)).toHaveCount(0)
   expect(sent).toEqual({
-    groups: [{ id: 'gps1+gps2', sources: ['gps2.GP', 'gps1.GP'] }],
+    groups: [{ id: 'gps1+gps2', sources: ['gps3.GP', 'gps1.GP', 'gps2.GP'] }],
     overrides: {},
     defaults: { fallbackMs: 30_000 }
   })
@@ -485,14 +756,39 @@ test('puts sources in order', async ({ page }) => {
 
 test('asks before leaving an unsaved source priority', async ({ page }) => {
   await page.goto('#/settings/priority')
+  // The phone apps ask by themselves. This tells the iPhone app when, and Android's asks as a browser does.
+  const marked = page.locator('html[data-unsaved]')
+  await expect(page.getByLabel('Delay (seconds)')).toBeVisible()
+  await expect(marked).toHaveCount(0)
   await page.getByLabel('Delay (seconds)').fill('30')
+  await expect(marked).toHaveCount(1)
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  expect(await asks()).toBe(true)
   await page.getByRole('button', { name: 'Back' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
   await page.getByRole('button', { name: 'Back' }).click()
   await dialog.getByRole('button', { name: 'Leave' }).click()
-  await expect(page).toHaveURL(/#\/settings$/)
+  await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(marked).toHaveCount(0)
+  expect(await asks()).toBe(false)
+})
+
+test('asks once before a browser’s Back leaves an unsaved source priority', async ({ page }) => {
+  await page.goto('#/settings/server')
+  await page.getByRole('link', { name: /^Source priority/ }).click()
+  const delay = page.getByLabel('Delay (seconds)')
+  await delay.fill('30')
+  await page.goBack()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(delay).toHaveValue('30')
+  await page.goBack()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(dialog).toHaveCount(0)
 })
 
 test('saves data timeouts', async ({ page }) => {
@@ -507,8 +803,26 @@ test('saves data timeouts', async ({ page }) => {
   expect(settings.staleness).toMatchObject({ enforceDataTimeouts: true, defaultTimeout: 45 })
 })
 
+/** Holds what saves a connection until it's told to answer, and notes the page's title as soon as the address changes. */
+async function holdSave(page: Page, method: string) {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/providers{,/*}', async (route) => {
+    if (route.request().method() === method) await held
+    await route.fallback()
+  })
+  await page.evaluate(() => {
+    const replaceState = history.replaceState.bind(history)
+    history.replaceState = (...to) => {
+      replaceState(...to)
+      queueMicrotask(() => (document.body.dataset.titleOnArrival ??= document.querySelector('h1')?.textContent ?? ''))
+    }
+  })
+  return answer
+}
+
 test('adds a connection, changes it, turns it off and removes it', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Connections/ }).click()
   await page.getByRole('link', { name: 'Add connection' }).click()
   await page.getByLabel('Name').fill('plotter')
@@ -518,8 +832,15 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByRole('option', { name: 'TCP, from another device' }).click()
   await expect(page.getByLabel('Network port')).toHaveValue('10110')
   await page.getByLabel('Address').fill('127.0.0.1')
-  await page.getByRole('button', { name: 'Add connection' }).click()
+  const answer = await holdSave(page, 'POST')
+  await page.getByLabel('Network port').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Saving…')).toBeVisible()
+  await page.keyboard.type('9')
+  await expect(page.getByLabel('Network port')).toHaveValue('10110')
+  answer()
   await expect(page).toHaveURL(/#\/settings\/connections\/plotter$/)
+  await expect(page.locator('body')).toHaveAttribute('data-title-on-arrival', 'plotter')
 
   const read = async () =>
     ((await (await page.request.get('/skServer/providers')).json()) as { id: string; enabled?: boolean }[]).find(
@@ -537,16 +858,38 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   expect(await read()).toMatchObject({ options: { port: 10199 } })
 
   await page.getByRole('button', { name: 'Back' }).click()
-  await page.getByRole('switch', { name: 'plotter on' }).click()
+  await page.getByRole('switch', { name: 'plotter enabled' }).click()
   await expect.poll(async () => (await read())?.enabled).toBe(false)
-  await expect(page.getByRole('link', { name: /^plotter\s*Off/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^plotter\s*Disabled/ })).toBeVisible()
 
   await page.getByRole('link', { name: /^plotter/ }).click()
-  await page.getByRole('button', { name: 'More' }).click()
+  // The page before has a More button too, and stays a moment.
+  await expect(page.getByRole('heading', { name: 'plotter', level: 1 })).toBeVisible()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Remove connection' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page).toHaveURL(/#\/settings\/connections$/)
   expect(await read()).toBeUndefined()
+})
+
+test('renames a connection, and takes nothing typed while it does', async ({ page }) => {
+  const options = { type: 'tcp', host: '127.0.0.1', port: 10110 }
+  const added = await page.request.post('/skServer/providers', {
+    data: { id: 'radar', type: 'NMEA0183', enabled: false, options }
+  })
+  expect(added.ok()).toBe(true)
+  await page.goto('#/settings/connections/radar')
+  await page.getByLabel('Name').fill('sounder')
+  const answer = await holdSave(page, 'PUT')
+  await page.getByLabel('Network port').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Saving…')).toBeVisible()
+  await page.keyboard.type('9')
+  await expect(page.getByLabel('Network port')).toHaveValue('10110')
+  answer()
+  await expect(page).toHaveURL(/#\/settings\/connections\/sounder$/)
+  await expect(page.locator('body')).toHaveAttribute('data-title-on-arrival', 'sounder')
+  expect((await page.request.delete('/skServer/providers/sounder')).ok()).toBe(true)
 })
 
 test('chooses which plugin answers for history, and says when the chosen one is away', async ({ page }) => {
@@ -563,7 +906,7 @@ test('chooses which plugin answers for history, and says when the chosen one is 
     says({ ids, defaultId: 'two', configuredId, configuredAvailable: false })
     choose = () => says({ ids, defaultId: 'one', configuredId: 'one', configuredAvailable: true })
   })
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^History/ }).click()
   await expect(page.getByText(/isn’t running, so two is in use for now/)).toBeVisible()
   await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
@@ -589,9 +932,56 @@ test('leaves History out on a Signal K too old to say what keeps it', async ({ p
   await page.route('**/signalk', (route) =>
     route.fulfill({ json: { server: { id: 'signalk-server-node', version: '2.30.0' } } })
   )
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await expect(page.getByRole('link', { name: /^Data timeouts/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^History/ })).toBeHidden()
   await page.goto('#/settings/history')
   await expect(page.getByText('Needs a newer Signal K')).toBeVisible()
+})
+
+test('has Restart, Help and the standard admin UI in the menu of every page, after the page’s own', async ({
+  page
+}) => {
+  for (const [address, own] of [
+    ['', []],
+    ['/server', []],
+    ['/network', []],
+    ['/server-log', ['Clear the log']]
+  ] as const) {
+    // From a page without the menu, since the one before stays a moment.
+    await page.goto('#/notifications')
+    await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+    await page.goto(`#/settings${address}`)
+    await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
+    await expect(page.getByRole('menuitem')).toHaveText([...own, 'Restart Signal K', 'Help', 'Standard admin UI'])
+    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length ? 2 : 1)
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('leaves the menu, the way back and Help to a phone app that shows a page of it', async ({ page }) => {
+  // The apps mark the page once there is one to mark, and this can run before that.
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.goto('#/settings/users')
+  await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+
+  // Further in, the app's own way back would leave all of it.
+  await page.getByRole('link', { name: 'Add user' }).click()
+  await expect(page.getByRole('heading', { name: 'Add user', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
+
+  // What only this page can do stays with it.
+  await page.goto('#/settings/server-log')
+  await page.reload()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clear the log'])
 })

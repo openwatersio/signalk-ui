@@ -1,0 +1,29 @@
+# When merges come faster than our Mac can test them, only the newest is worth the wait. This stops the runs of older
+# commits on main that are still in line for a Mac. They show as cancelled, and never as passed.
+name: Older iOS runs
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  stop:
+    name: Stop those still in line
+    if: github.repository == 'openwatersio/signalk-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: node scripts/ios-runs.mjs stop-older
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}

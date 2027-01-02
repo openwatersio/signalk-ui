@@ -38,30 +38,35 @@ const STATES: Record<string, string> = {
   fishing: 'Fishing'
 }
 
+const STATE = 'navigation.state'
+const SPEED = 'navigation.speedOverGround'
+const COURSE = 'navigation.courseOverGroundTrue'
+/** Every path the status line is made of. */
+export const STATUS_PATHS = [STATE, SPEED, COURSE]
+
 /** Under way, by what the boat says it is doing, or by its speed when it doesn't say. */
 export function isUnderway(data: Data) {
-  const state = text(data, 'navigation.state')?.toLowerCase()
+  const state = text(data, STATE)?.toLowerCase()
   if (state && STATES[state]) return !NOT_UNDERWAY.has(state)
-  return (number(data, 'navigation.speedOverGround') ?? 0) > 0.5
+  return (number(data, SPEED) ?? 0) > 0.5
 }
 
 const TURN = 2 * Math.PI
 
 /** The course, whose degrees are said with three digits, from 000 up to 359. */
 function courseOf(data: Data) {
-  const path = 'navigation.courseOverGroundTrue'
-  const course = number(data, path)
+  const course = number(data, COURSE)
   if (course === undefined) return undefined
   const angle = course % TURN
-  const text = show(data, path, bearing, angle < 0 ? angle + TURN : angle)
+  const text = show(data, COURSE, bearing, angle < 0 ? angle + TURN : angle)
   return text?.replace(/^\d+(?=(\.\d+)?°$)/, (degrees) => (degrees === '360' ? '0' : degrees).padStart(3, '0'))
 }
 
 /** What the boat is doing, in a few words, with its speed and course when it is moving. */
 export function statusOf(data: Data) {
-  const state = STATES[text(data, 'navigation.state')?.toLowerCase() ?? '']
+  const state = STATES[text(data, STATE)?.toLowerCase() ?? '']
   if (!isUnderway(data)) return state
-  const speed = show(data, 'navigation.speedOverGround', knots)
+  const speed = show(data, SPEED, knots)
   return [state ?? 'Under way', speed, courseOf(data)].filter(Boolean).join(' · ')
 }
 

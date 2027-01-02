@@ -1,0 +1,535 @@
+{
+  "about": "The boat’s settings, as an admin sees them listed. Each case in `groups` has whether security is enabled and which `version` Signal K is, with null until it has said. `expected` has the groups from first to last. The first has no title. The one with `hasVersion` also has Signal K’s version, which comes first, and restarting it. Those aren’t pages. The boat has photos to put behind Home. Each page has its title and its address in the web UI.",
+  "groups": [
+    {
+      "name": "with security enabled",
+      "isSecure": true,
+      "version": "2.33.0",
+      "expected": [
+        {
+          "pages": [
+            {
+              "title": "Boat",
+              "to": "/settings/boat"
+            },
+            {
+              "title": "GPS antennas",
+              "to": "/settings/antennas"
+            },
+            {
+              "title": "Home background",
+              "to": "/settings/background"
+            }
+          ]
+        },
+        {
+          "title": "People and devices",
+          "pages": [
+            {
+              "title": "Users",
+              "to": "/settings/users"
+            },
+            {
+              "title": "Devices",
+              "to": "/settings/devices"
+            },
+            {
+              "title": "Security",
+              "to": "/settings/security"
+            }
+          ]
+        },
+        {
+          "title": "Data",
+          "pages": [
+            {
+              "title": "Connections",
+              "to": "/settings/connections"
+            },
+            {
+              "title": "Source priority",
+              "to": "/settings/priority"
+            },
+            {
+              "title": "Data timeouts",
+              "to": "/settings/timeouts"
+            },
+            {
+              "title": "Units",
+              "to": "/settings/units"
+            },
+            {
+              "title": "History",
+              "to": "/settings/history"
+            }
+          ]
+        },
+        {
+          "title": "Server",
+          "hasVersion": true,
+          "pages": [
+            {
+              "title": "Network",
+              "to": "/settings/network"
+            },
+            {
+              "title": "Server log",
+              "to": "/settings/server-log"
+            },
+            {
+              "title": "Data logs",
+              "to": "/settings/data-logs"
+            },
+            {
+              "title": "Backups",
+              "to": "/settings/backups"
+            },
+            {
+              "title": "Server features",
+              "to": "/settings/features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "with security disabled",
+      "isSecure": false,
+      "version": "2.33.0",
+      "expected": [
+        {
+          "pages": [
+            {
+              "title": "Boat",
+              "to": "/settings/boat"
+            },
+            {
+              "title": "GPS antennas",
+              "to": "/settings/antennas"
+            }
+          ]
+        },
+        {
+          "title": "People and devices",
+          "pages": [
+            {
+              "title": "Security",
+              "to": "/settings/security"
+            }
+          ]
+        },
+        {
+          "title": "Data",
+          "pages": [
+            {
+              "title": "Connections",
+              "to": "/settings/connections"
+            },
+            {
+              "title": "Source priority",
+              "to": "/settings/priority"
+            },
+            {
+              "title": "Data timeouts",
+              "to": "/settings/timeouts"
+            },
+            {
+              "title": "Units",
+              "to": "/settings/units"
+            },
+            {
+              "title": "History",
+              "to": "/settings/history"
+            }
+          ]
+        },
+        {
+          "title": "Server",
+          "hasVersion": true,
+          "pages": [
+            {
+              "title": "Network",
+              "to": "/settings/network"
+            },
+            {
+              "title": "Server log",
+              "to": "/settings/server-log"
+            },
+            {
+              "title": "Data logs",
+              "to": "/settings/data-logs"
+            },
+            {
+              "title": "Backups",
+              "to": "/settings/backups"
+            },
+            {
+              "title": "Server features",
+              "to": "/settings/features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "before the version is known",
+      "isSecure": true,
+      "version": null,
+      "expected": [
+        {
+          "pages": [
+            {
+              "title": "Boat",
+              "to": "/settings/boat"
+            },
+            {
+              "title": "GPS antennas",
+              "to": "/settings/antennas"
+            },
+            {
+              "title": "Home background",
+              "to": "/settings/background"
+            }
+          ]
+        },
+        {
+          "title": "People and devices",
+          "pages": [
+            {
+              "title": "Users",
+              "to": "/settings/users"
+            },
+            {
+              "title": "Devices",
+              "to": "/settings/devices"
+            },
+            {
+              "title": "Security",
+              "to": "/settings/security"
+            }
+          ]
+        },
+        {
+          "title": "Data",
+          "pages": [
+            {
+              "title": "Connections",
+              "to": "/settings/connections"
+            },
+            {
+              "title": "Source priority",
+              "to": "/settings/priority"
+            },
+            {
+              "title": "Data timeouts",
+              "to": "/settings/timeouts"
+            },
+            {
+              "title": "Units",
+              "to": "/settings/units"
+            },
+            {
+              "title": "History",
+              "to": "/settings/history"
+            }
+          ]
+        },
+        {
+          "title": "Server",
+          "hasVersion": true,
+          "pages": [
+            {
+              "title": "Network",
+              "to": "/settings/network"
+            },
+            {
+              "title": "Server log",
+              "to": "/settings/server-log"
+            },
+            {
+              "title": "Data logs",
+              "to": "/settings/data-logs"
+            },
+            {
+              "title": "Backups",
+              "to": "/settings/backups"
+            },
+            {
+              "title": "Server features",
+              "to": "/settings/features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a Signal K too old to say which plugins keep history",
+      "isSecure": true,
+      "version": "2.30.4",
+      "expected": [
+        {
+          "pages": [
+            {
+              "title": "Boat",
+              "to": "/settings/boat"
+            },
+            {
+              "title": "GPS antennas",
+              "to": "/settings/antennas"
+            },
+            {
+              "title": "Home background",
+              "to": "/settings/background"
+            }
+          ]
+        },
+        {
+          "title": "People and devices",
+          "pages": [
+            {
+              "title": "Users",
+              "to": "/settings/users"
+            },
+            {
+              "title": "Devices",
+              "to": "/settings/devices"
+            },
+            {
+              "title": "Security",
+              "to": "/settings/security"
+            }
+          ]
+        },
+        {
+          "title": "Data",
+          "pages": [
+            {
+              "title": "Connections",
+              "to": "/settings/connections"
+            },
+            {
+              "title": "Source priority",
+              "to": "/settings/priority"
+            },
+            {
+              "title": "Data timeouts",
+              "to": "/settings/timeouts"
+            },
+            {
+              "title": "Units",
+              "to": "/settings/units"
+            }
+          ]
+        },
+        {
+          "title": "Server",
+          "hasVersion": true,
+          "pages": [
+            {
+              "title": "Network",
+              "to": "/settings/network"
+            },
+            {
+              "title": "Server log",
+              "to": "/settings/server-log"
+            },
+            {
+              "title": "Data logs",
+              "to": "/settings/data-logs"
+            },
+            {
+              "title": "Backups",
+              "to": "/settings/backups"
+            },
+            {
+              "title": "Server features",
+              "to": "/settings/features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a test version that can say",
+      "isSecure": true,
+      "version": "2.31.0-beta.1",
+      "expected": [
+        {
+          "pages": [
+            {
+              "title": "Boat",
+              "to": "/settings/boat"
+            },
+            {
+              "title": "GPS antennas",
+              "to": "/settings/antennas"
+            },
+            {
+              "title": "Home background",
+              "to": "/settings/background"
+            }
+          ]
+        },
+        {
+          "title": "People and devices",
+          "pages": [
+            {
+              "title": "Users",
+              "to": "/settings/users"
+            },
+            {
+              "title": "Devices",
+              "to": "/settings/devices"
+            },
+            {
+              "title": "Security",
+              "to": "/settings/security"
+            }
+          ]
+        },
+        {
+          "title": "Data",
+          "pages": [
+            {
+              "title": "Connections",
+              "to": "/settings/connections"
+            },
+            {
+              "title": "Source priority",
+              "to": "/settings/priority"
+            },
+            {
+              "title": "Data timeouts",
+              "to": "/settings/timeouts"
+            },
+            {
+              "title": "Units",
+              "to": "/settings/units"
+            },
+            {
+              "title": "History",
+              "to": "/settings/history"
+            }
+          ]
+        },
+        {
+          "title": "Server",
+          "hasVersion": true,
+          "pages": [
+            {
+              "title": "Network",
+              "to": "/settings/network"
+            },
+            {
+              "title": "Server log",
+              "to": "/settings/server-log"
+            },
+            {
+              "title": "Data logs",
+              "to": "/settings/data-logs"
+            },
+            {
+              "title": "Backups",
+              "to": "/settings/backups"
+            },
+            {
+              "title": "Server features",
+              "to": "/settings/features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a later major version",
+      "isSecure": true,
+      "version": "3.0.0",
+      "expected": [
+        {
+          "pages": [
+            {
+              "title": "Boat",
+              "to": "/settings/boat"
+            },
+            {
+              "title": "GPS antennas",
+              "to": "/settings/antennas"
+            },
+            {
+              "title": "Home background",
+              "to": "/settings/background"
+            }
+          ]
+        },
+        {
+          "title": "People and devices",
+          "pages": [
+            {
+              "title": "Users",
+              "to": "/settings/users"
+            },
+            {
+              "title": "Devices",
+              "to": "/settings/devices"
+            },
+            {
+              "title": "Security",
+              "to": "/settings/security"
+            }
+          ]
+        },
+        {
+          "title": "Data",
+          "pages": [
+            {
+              "title": "Connections",
+              "to": "/settings/connections"
+            },
+            {
+              "title": "Source priority",
+              "to": "/settings/priority"
+            },
+            {
+              "title": "Data timeouts",
+              "to": "/settings/timeouts"
+            },
+            {
+              "title": "Units",
+              "to": "/settings/units"
+            },
+            {
+              "title": "History",
+              "to": "/settings/history"
+            }
+          ]
+        },
+        {
+          "title": "Server",
+          "hasVersion": true,
+          "pages": [
+            {
+              "title": "Network",
+              "to": "/settings/network"
+            },
+            {
+              "title": "Server log",
+              "to": "/settings/server-log"
+            },
+            {
+              "title": "Data logs",
+              "to": "/settings/data-logs"
+            },
+            {
+              "title": "Backups",
+              "to": "/settings/backups"
+            },
+            {
+              "title": "Server features",
+              "to": "/settings/features"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

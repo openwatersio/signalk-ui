@@ -1,5 +1,13 @@
 export type Look = 'light' | 'dark' | 'night'
 
+export const LOOKS = { light: 'Light', dark: 'Dark', night: 'Night' } as const satisfies Record<Look, string>
+
+/** Colors are in styles/theme.css. This only says which set the page uses. */
+export function showLook(look: Look) {
+  document.documentElement.dataset.theme = look
+  document.documentElement.classList.toggle('dark', look !== 'light')
+}
+
 /** What the boat says about the light outside and whether it is moving. */
 export interface Conditions {
   displayMode?: unknown

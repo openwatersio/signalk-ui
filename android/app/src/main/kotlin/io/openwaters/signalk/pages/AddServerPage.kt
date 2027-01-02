@@ -65,6 +65,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.openwaters.signalk.CenteredPage
 import io.openwaters.signalk.FORM_WIDTH
 import io.openwaters.signalk.MainButton
+import io.openwaters.signalk.Nearby
 import io.openwaters.signalk.NearbyBoat
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
@@ -77,6 +78,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** One question to a page. */
@@ -91,7 +93,7 @@ private enum class Step { FIND, CHOOSE, ADDRESS }
  */
 @Composable
 fun AddServerPage(
-    servers: Servers, onBack: (() -> Unit)?, nearby: (Context) -> Flow<List<NearbyBoat>> = ::nearbyBoats,
+    servers: Servers, onBack: (() -> Unit)?, nearby: (Context) -> Flow<Nearby> = ::nearbyBoats,
     onAdded: (boat: String, last: String?, asks: Boolean) -> Unit,
 ) {
     val isFirst = onBack == null
@@ -243,26 +245,35 @@ private class Asking(
 /** The boats on this network, or why there are none. */
 @Composable
 private fun Choose(
-    title: String, network: NetworkPermission, nearby: (Context) -> Flow<List<NearbyBoat>>, onBack: (() -> Unit)?, trying: String?, error: String?,
+    title: String, network: NetworkPermission, nearby: (Context) -> Flow<Nearby>, onBack: (() -> Unit)?, trying: String?, error: String?,
     onBoat: (NearbyBoat) -> Unit, links: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var searches by remember { mutableIntStateOf(0) }
-    val boats by produceState(emptyList<NearbyBoat>(), network.isGranted, searches) {
-        value = emptyList()
-        if (network.isGranted) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { nearby(context).collect { value = it } }
+    var searched by remember { mutableStateOf(Duration.ZERO) }
+    val around by produceState(Nearby(), network.isGranted, searches) {
+        value = Nearby()
+        searched = Duration.ZERO
+        // Each search starts over, since the phone can be on another network by the time someone comes back.
+        if (network.isGranted) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            value = Nearby()
+            searched = Duration.ZERO
+            launch {
+                delay(LONG_SEARCH)
+                searched = LONG_SEARCH
+                delay(LONG_LOOKUP - LONG_SEARCH)
+                searched = LONG_LOOKUP
+            }
+            nearby(context).collect { value = it }
+        }
     }
-    val hasSearchedForLong by produceState(false, network.isGranted, searches) {
-        value = false
-        delay(LONG_SEARCH)
-        value = true
-    }
+    val boats = around.boats
     when {
         network.isRefused -> CenteredPage("Can’t look for boats", "Allow nearby devices for Signal K in Android’s settings.", onBack, below = links) {
             MainButton("Open settings", { context.startActivity(appSettings(context)) })
         }
-        network.isGranted && boats.isEmpty() && hasSearchedForLong -> CenteredPage("No boats found", "Join the boat’s Wi-Fi, then try again.", onBack, below = links) {
+        network.isGranted && boats.isEmpty() && searched >= (if (around.isLookingUp) LONG_LOOKUP else LONG_SEARCH) -> CenteredPage("No boats found", "Join the boat’s Wi-Fi, then try again.", onBack, below = links) {
             MainButton("Try again", { searches++ })
         }
         else -> Page({ Text(title) }, onBack) { inside ->
@@ -301,6 +312,8 @@ private fun Mark() = Image(
 
 private const val HAS_LOOKED = "hasLooked"
 private val LONG_SEARCH = 6.seconds
+/** A boat has said that it is there, so it gets longer. One that answers later still shows up. */
+private val LONG_LOOKUP = 20.seconds
 private const val NOT_ALLOWED = "Signal K isn’t allowed to look for boats on your network."
 
 private fun appSettings(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())

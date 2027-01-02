@@ -3,7 +3,7 @@ import { saidOf, shareOf, type SlotData, type State } from './slots'
 
 /**
  * A widget's body, as data: a tree of parts from a closed list, which each renderer draws its own way. See "A tree
- * of primitives" in docs/specs/widgets.md. A body read from an add-on or from storage can hold anything, so every
+ * of primitives" in docs/specs/widgets.md. A body read from a plugin or from storage can hold anything, so every
  * field is checked where it is used and a part this version doesn't know is drawn as an empty box.
  */
 export interface Part {
@@ -108,6 +108,9 @@ export function slotsIn(body: unknown): string[] {
     // An operation names its slot in `slot`. A part names the slot it shows in `value`.
     if (typeof value.slot === 'string') found.add(value.slot)
     if (typeof value.is === 'string' && typeof value.value === 'string') found.add(value.value)
+    // A graph and its key name the slots of its further lines.
+    if ((value.is === 'graph' || value.is === 'keys' || value.is === 'figures') && Array.isArray(value.lines))
+      for (const line of value.lines) if (typeof line === 'string') found.add(line)
     Object.values(value).forEach(walk)
   }
   walk(body)

@@ -22,7 +22,7 @@ Search and the source filter narrow what is shown without leaving the page. Sear
 
 An alarm limit is added on the page of the value it watches. In the stock admin UI it is a zone, on the Metadata page. The limit says when to raise an alarm, how serious it is and what to tell the crew. When a value passes one, it shows in [Notifications](notifications.md). Limits are kept in Signal K, so other apps follow them too.
 
-A level's first limit on a value starts with both **Sound** and **On screen** on, and either can be turned off. Normal starts without sound. Signal K keeps that choice for each level on a value, so another limit at the same level shares it.
+A level's first limit on a value starts with both **Sound** and **On screen** on, and either can be disabled. Normal starts without sound. Signal K keeps that choice for each level on a value, so another limit at the same level shares it.
 
 <img src="../screenshots/data-alarm-limit.png" alt="A new alarm limit for depth below transducer" width="800">
 
@@ -46,7 +46,7 @@ People pause to stop things moving, so pausing adds nothing else to the page and
 | A value times out, or a vessel is no longer heard | It stays as it was until resuming |
 | Another vessel is opened | It is held from the moment it's opened, even if it was also open before the pause. Only your own boat, the vessel in view and the list are held when Pause is pressed |
 | A name, unit or alarm limit changes | It shows at once. Only values are held |
-| A notification is raised or answered | It shows at once, on the bell, on rows and on the value's page. Alarms never wait |
+| A notification is raised or answered | It shows at once, in the menu, on rows and on the value's page. Alarms never wait |
 | The connection is lost | The held values stay, with the usual notice that Signal K can't be reached. A vessel that isn't held yet waits for the connection, because what is left of its data is old. Pause can't be pressed until what's shown is current again |
 | Leaving Data, or reloading | It resumes. Coming back always shows live values |
 

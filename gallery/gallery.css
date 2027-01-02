@@ -1,0 +1,3 @@
+@import '../src/styles/theme.css';
+/* The app's own styles name only the classes in src, so none of the gallery's reach the build. */
+@source '.';

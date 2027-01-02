@@ -7,14 +7,22 @@ export class ServerError extends Error {
   }
 }
 
+/** What a read says when the answer is something other than what was asked for. */
+export const NOT_AN_ANSWER = 'Signal K answered with something else.'
+
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
+  /** Signal K answers this one with JSON, as it does every read. */
+  answersJson?: boolean
 }
 
 /** Every request to the server goes through here. `path` is absolute, such as `/skServer/plugins`. */
-export async function request<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  { method = 'GET', body, signal, answersJson = method === 'GET' }: Options = {}
+): Promise<T> {
   const response = await fetch(path, {
     method,
     signal,
@@ -33,7 +41,23 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
     // Some endpoints answer in plain text.
   }
   if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
+  // Signal K answers every read with JSON. Anything else came from something in between, such as a proxy with its
+  // sign-in page. Not every save can be told apart this way: Signal K answers some in plain text (docs/server-issues.md).
+  if (answersJson && !response.headers.get('Content-Type')?.includes('json'))
+    throw new ServerError(response.status, NOT_AN_ANSWER)
   return data as T
+}
+
+/**
+ * Whether the server has a page for a frame to show. `none` is no answer at all. One that leads elsewhere, or that can't
+ * be asked about without being read, is there.
+ */
+export async function hasPage(path: string, signal?: AbortSignal): Promise<'yes' | 'no' | 'none'> {
+  const response = await fetch(path, { method: 'HEAD', signal, credentials: 'same-origin', redirect: 'manual' }).catch(
+    () => undefined
+  )
+  if (!response) return 'none'
+  return response.ok || response.type === 'opaqueredirect' || [405, 501].includes(response.status) ? 'yes' : 'no'
 }
 
 function messageFrom(data: unknown): string {

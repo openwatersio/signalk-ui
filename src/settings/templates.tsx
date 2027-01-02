@@ -1,4 +1,13 @@
-import { createContext, use, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode
+} from 'react'
 import {
   getInputProps,
   getUiOptions,
@@ -15,16 +24,18 @@ import {
   type TemplatesType,
   type WrapIfAdditionalTemplateProps
 } from '@rjsf/utils'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import Markdown from 'react-markdown'
 import { cn } from 'cn'
 import { Card } from '@/components/Card'
 import { Section } from '@/components/Page'
+import { MoveHandle, SortableList, useSortableRow } from '@/components/Sortable'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Disclosure } from './Disclosure'
+import { FieldContext, useLeftEmpty } from './empty'
 import { FindContext, SoughtContext } from './find'
-import { hasErrors, isGroup, itemName, mentions, summaryOf, titleOf } from './schema'
+import { hasErrors, isGroup, itemName, mentions, NOT_LISTED, summaryOf, titleOf } from './schema'
 import { useSought } from './useSought'
 
 /*
@@ -140,6 +151,7 @@ function FieldTemplate(props: FieldTemplateProps) {
     description,
     rawDescription,
     errors,
+    rawErrors,
     help,
     displayLabel,
     schema,
@@ -149,6 +161,15 @@ function FieldTemplate(props: FieldTemplateProps) {
     formData
   } = props
   const { className: marked, ...sought } = useSought(id, use(SoughtContext) === id)
+  const isMenu = registry.schemaUtils.isSelect(schema)
+  // One saved earlier may no longer be among the choices, and the menu then shows none.
+  const isUnlisted =
+    isMenu && formData !== undefined && !optionsList(schema, uiSchema)?.some((o) => o.value === formData)
+  const { message, leave } = useLeftEmpty(
+    String(fieldPathId.path.at(-1)),
+    !!required,
+    formData === undefined || isUnlisted
+  )
   if (hidden) return <div hidden>{children}</div>
   if (isGroup(schema))
     return (
@@ -171,14 +192,10 @@ function FieldTemplate(props: FieldTemplateProps) {
   const isWide =
     ['textarea', 'checkboxes', 'radio'].includes(String(getUiOptions(uiSchema, registry.globalUiOptions).widget)) ||
     schema.type === 'array'
-  // A menu with something chosen can't go back to nothing, so there is nothing to require.
-  const isChosen =
-    registry.schemaUtils.isSelect(schema) && !!optionsList(schema, uiSchema)?.some((o) => o.value === formData)
   const text = (
     <span className="min-w-0 flex-1">
       <label htmlFor={id} className="block leading-snug break-words">
         {label}
-        {required && !isSwitch && !isChosen && <span className="text-muted-foreground"> (required)</span>}
       </label>
       {rawDescription && <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>}
       {help}
@@ -198,9 +215,14 @@ function FieldTemplate(props: FieldTemplateProps) {
         {displayLabel || isSwitch ? text : null}
         <div
           className={cn('min-w-0', isSwitch ? 'flex-none' : 'w-full', !isSwitch && !isWide && '@xl:w-72 @xl:flex-none')}
+          onBlur={({ currentTarget, target, relatedTarget }) => {
+            // Opening a menu takes the focus into it, and from one choice to the next, which isn't leaving it.
+            const isInMenu = !currentTarget.contains(target) || target.getAttribute('aria-expanded') === 'true'
+            if (!isInMenu && !currentTarget.contains(relatedTarget)) leave()
+          }}
         >
-          {children}
-          {errors}
+          <FieldContext value={{ isEmpty: !!message, leave }}>{children}</FieldContext>
+          {message && !rawErrors?.length ? <ErrorText id={id}>{isUnlisted ? NOT_LISTED : message}</ErrorText> : errors}
         </div>
       </div>
     </WrapIfAdditional>
@@ -260,9 +282,32 @@ function ArrayFieldTemplate({
   fieldPathId
 }: ArrayFieldTemplateProps) {
   const [justAdded, setJustAdded] = useState(false)
+  const ids = items.map((item) => String(item.key))
+  // RJSF gives a template only steps of one place. Each of its items carries what makes one.
+  const step = (items[0] as ReactElement<{ handleReorderItems?: Reorder }> | undefined)?.props.handleReorderItems
+  /** The item that was dropped, and the place it still has to reach. */
+  const droppedRef = useRef<{ id: string; to: number }>(undefined)
+  // One place at a time, each after RJSF has drawn the last: it moves an item's errors right only over one place.
+  const order = ids.join()
+  const stepOn = () => {
+    const dropped = droppedRef.current
+    const at = dropped ? ids.indexOf(dropped.id) : -1
+    if (!dropped || !step || at < 0 || at === dropped.to) droppedRef.current = undefined
+    else step(undefined, at, at + Math.sign(dropped.to - at))
+  }
+  const stepOnEvent = useEffectEvent(stepOn)
+  useEffect(() => stepOnEvent(), [order])
   const content = (
     <ListContext value={{ values: (formData as unknown[] | undefined) ?? [], justAdded }}>
-      {items}
+      <SortableList
+        ids={ids}
+        onMove={(from, to) => {
+          droppedRef.current = { id: ids[from]!, to }
+          stepOn()
+        }}
+      >
+        {items}
+      </SortableList>
       {canAdd && (
         <AddButton
           to={titleOf(title, schema, uiSchema)}
@@ -278,9 +323,12 @@ function ArrayFieldTemplate({
   return fieldPathId.path.length === 0 ? <Card>{content}</Card> : content
 }
 
+type Reorder = (event: undefined, from: number, to: number) => void
+
 function ArrayFieldItemTemplate({
   children,
   index,
+  itemKey,
   schema,
   uiSchema,
   buttonsProps: b,
@@ -290,63 +338,55 @@ function ArrayFieldItemTemplate({
   // RJSF gives an item's errors only to the field inside it, not to this or to the list.
   const errors = (children as ReactElement<{ errorSchema?: unknown }>).props.errorSchema
   const isOff = b.disabled || b.readonly
+  const canMove = hasToolbar && (b.hasMoveUp || b.hasMoveDown)
+  const { ref, style, isDragging, grip } = useSortableRow(itemKey, isOff || !canMove)
   const name = itemName(values[index], index, schema, uiSchema)
-  const buttons = hasToolbar && (
-    <>
-      {(b.hasMoveUp || b.hasMoveDown) && (
-        <>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Move ${name} up`}
-            title="Move up"
-            disabled={isOff || !b.hasMoveUp}
-            onClick={b.onMoveUpItem}
-          >
-            <ArrowUp />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Move ${name} down`}
-            title="Move down"
-            disabled={isOff || !b.hasMoveDown}
-            onClick={b.onMoveDownItem}
-          >
-            <ArrowDown />
-          </Button>
-        </>
-      )}
-      {b.hasRemove && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Remove ${name}`}
-          title="Remove"
-          disabled={isOff}
-          onClick={b.onRemoveItem}
-        >
-          <Trash2 />
-        </Button>
-      )}
-    </>
+  const handle = canMove && (
+    <MoveHandle
+      name={name}
+      index={index}
+      canUp={b.hasMoveUp}
+      canDown={b.hasMoveDown}
+      disabled={isOff}
+      grip={grip}
+      // Without the press, which RJSF would take the focus from.
+      onMove={(by) => (by < 0 ? b.onMoveUpItem() : b.onMoveDownItem())}
+    />
   )
+  const remove = hasToolbar && b.hasRemove && (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={`Remove ${name}`}
+      title="Remove"
+      disabled={isOff}
+      onClick={b.onRemoveItem}
+    >
+      <Trash2 />
+    </Button>
+  )
+  const dragged = isDragging && 'relative z-10 bg-card shadow-md'
   if (!isGroup(schema))
     return (
-      <div className="flex items-center gap-1 border-b py-2 pr-2 pl-4">
+      <div ref={ref} style={style} className={cn('flex items-center gap-1 border-b py-2 pr-2 pl-4', dragged)}>
         {children}
-        {buttons}
+        {remove}
+        {handle}
       </div>
     )
   return (
     <Disclosure
+      ref={ref}
+      style={style}
+      className={cn(dragged)}
       title={name}
       summary={summaryOf(values[index])}
+      end={handle}
       defaultOpen={justAdded && index === values.length - 1}
       isWrong={hasErrors(errors)}
     >
       {children}
-      <div className="flex justify-end border-t px-2 py-1">{buttons}</div>
+      {remove && <div className="flex justify-end border-t px-2 py-1">{remove}</div>}
     </Disclosure>
   )
 }
@@ -382,6 +422,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
     onBlur,
     onFocus
   } = props
+  const isWrong = use(FieldContext).isEmpty || !!rawErrors?.length
   const suggestions = Array.isArray(schema.examples) ? (schema.examples as unknown[]).map(String) : []
   const input = (
     <Input
@@ -389,8 +430,8 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
       id={id}
       name={htmlName || id}
       aria-label={label}
-      aria-invalid={!!rawErrors?.length}
-      aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
+      aria-invalid={isWrong}
+      aria-describedby={isWrong ? `${id}-error` : undefined}
       required={required}
       disabled={disabled}
       readOnly={readonly}
@@ -418,12 +459,14 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
   )
 }
 
+const ErrorText = ({ id, children }: { id: string; children: ReactNode }) => (
+  <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-destructive first-letter:uppercase">
+    {children}
+  </p>
+)
+
 const FieldErrorTemplate = ({ errors, fieldPathId }: FieldErrorProps) =>
-  errors?.length ? (
-    <p id={`${fieldPathId.$id}-error`} role="alert" className="mt-1.5 text-sm text-destructive first-letter:uppercase">
-      {errors.join('. ')}
-    </p>
-  ) : null
+  errors?.length ? <ErrorText id={fieldPathId.$id}>{errors.join('. ')}</ErrorText> : null
 
 const DescriptionFieldTemplate = ({ description }: DescriptionFieldProps) =>
   description ? <Description>{description}</Description> : null

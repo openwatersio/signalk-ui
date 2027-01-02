@@ -13,29 +13,99 @@ import io.openwaters.signalk.pages.Joining
 
 /** A page. Its [address] is what is kept while the app is away. */
 sealed class Screen(val address: String) {
+    /** The first dashboard. */
     data object Home : Screen("home")
+    /** Any other dashboard, by its id. */
+    data class Dashboard(val id: String) : Screen("dashboard $id")
     /** A web app on the boat, by its package name. */
     data class App(val id: String) : Screen("app $id")
     /** A level of the boat's data, or a value. An empty path is the top. */
     data class Data(val path: String) : Screen("data $path")
     data object Notifications : Screen("notifications")
-    data object Account : Screen("account")
+    /** One of the boat's notifications, by its key. */
+    data class Alarm(val key: String) : Screen("alarm $key")
+    /** Someone or something asking for access. */
+    data class Request(val id: String) : Screen("request $id")
+    /** One of Signal K's own notices, by its ID. */
+    data class Notice(val id: String) : Screen("notice $id")
+    /** The boat that is open, and what is set for this device. */
+    data object Settings : Screen("settings")
+    /** Who is signed in to the boat that is open, and its settings. */
+    data object Boat : Screen("boat")
+    data object Appearance : Screen("appearance")
     data object Servers : Screen("servers")
     data object AddServer : Screen("add")
     data object SignIn : Screen("sign-in")
     /** The ways into a boat. */
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
+    data object Units : Screen("units")
+    /** The ways instruments reach Signal K. */
+    data object Connections : Screen("connections")
+    /** One of them, by its ID. */
+    data class Connection(val id: String) : Screen("connection $id")
+    /** A device on a connection, by the source its data has. */
+    data class Device(val source: String) : Screen("device $source")
+    /** What a device sends. */
+    data class DeviceData(val source: String) : Screen("device-data $source")
+    /** The boat's sets of units, for an admin. */
+    data object UnitPresets : Screen("unit-presets")
+    /** One of them, by its ID. */
+    data class UnitPreset(val id: String) : Screen("unit-preset $id")
+    /** Who can sign in to the boat. */
+    data object Users : Screen("users")
+    data object NewUser : Screen("new-user")
+    /** One of them, by their user name. */
+    data class User(val id: String) : Screen("user $id")
+    /** What an admin gave access, which is not what a connection finds on the boat's network. */
+    data object AccessDevices : Screen("access-devices")
+    data class AccessDevice(val id: String) : Screen("access-device $id")
+    /** Which source Signal K prefers when several report the same thing. */
+    data object SourcePriority : Screen("source-priority")
+    /** Where the boat's settings are without the web UI. */
+    data object StandardAdmin : Screen("admin")
+    /** Signal K's documentation. */
+    data object Help : Screen("help")
+
+    /** A page of the web UI, by its address there, for what the app has no page of its own for. */
+    data class Web(val page: String) : Screen("web $page")
+
+    /** A page of the boat's settings that is a file, by its name. */
+    data class Form(val name: String) : Screen("form $name")
+
+    /** Whether it is a page from the boat. */
+    val isWeb get() = this is App || this is Web || this == StandardAdmin || this == Help
+
+    /** Whether it is an app with a bar of ours, whose menu has what the main menu does. The web UI's pages keep the main menu. */
+    val isApp get() = isWeb && this !is Web
 
     /** Whether the main menu makes room for it. */
-    val isFullScreen get() = this is App || this == AddServer || this == Join(Joining.ADDED)
+    val isFullScreen get() = isApp || this == AddServer || this == Join(Joining.ADDED) || isForm
+
+    /** Whether it says by itself that the boat can't be reached. A web page keeps its own connection, and a form has none to show. */
+    val saysWhenLost get() = isWeb || isFullScreen && !isForm
+
+    /** Whether it has fields to save together, which the main menu would lose. */
+    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
             "app" -> App(address.substringAfter(' '))
+            "dashboard" -> Dashboard(address.substringAfter(' '))
             "data" -> Data(address.substringAfter(' ', ""))
+            "alarm" -> Alarm(address.substringAfter(' '))
+            "request" -> Request(address.substringAfter(' '))
+            "notice" -> Notice(address.substringAfter(' '))
+            "form" -> Form(address.substringAfter(' '))
+            "user" -> User(address.substringAfter(' '))
+            "access-device" -> AccessDevice(address.substringAfter(' '))
+            "unit-preset" -> UnitPreset(address.substringAfter(' '))
+            "web" -> Web(address.substringAfter(' '))
+            "connection" -> Connection(address.substringAfter(' '))
+            "device" -> Device(address.substringAfter(' '))
+            "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
         }
     }
 }
@@ -45,7 +115,7 @@ enum class Place(val label: String, @param:DrawableRes val icon: Int, val start:
     HOME("Home", R.drawable.ic_home, Screen.Home),
     DATA("Data", R.drawable.ic_data, Screen.Data("")),
     NOTIFICATIONS("Notifications", R.drawable.ic_notifications, Screen.Notifications),
-    ACCOUNT("Account", R.drawable.ic_account, Screen.Account),
+    SETTINGS("Settings", R.drawable.ic_settings, Screen.Settings),
 }
 
 /** Where someone is in the app. Each place keeps its own way back, and Home is behind all of them. */
@@ -63,11 +133,28 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     val behind: List<Screen>
         get() = if (place == Place.HOME) stacks.getValue(place).toList() else listOf(Screen.Home) + stacks.getValue(place)
 
-    /** Touching the place that is already open goes back to its start. */
+    /** The dashboard that is open or was last, or none for the first. It is on top of the first, so Back leads there. */
+    val dashboard: String? get() = (stacks.getValue(Place.HOME).getOrNull(1) as? Screen.Dashboard)?.id
+
+    /** Touching the place that is already open goes back to its start. [Place.HOME] is the first dashboard. */
     fun go(to: Place) {
+        if (to == Place.HOME) return goToDashboard(null)
         if (to == place) return startOver(to)
         closeJoin()
         place = to
+    }
+
+    /** Goes to a dashboard, by its id, or to the first with none. Touching the open one again goes back to its start. */
+    fun goToDashboard(id: String?) {
+        val stack = stacks.getValue(Place.HOME)
+        if (place != Place.HOME) closeJoin()
+        // What was open on another dashboard closes with it.
+        val kept = if (id == dashboard && place != Place.HOME) stack.toList() else listOfNotNull(Screen.Home, id?.let(Screen::Dashboard))
+        if (stack.toList() != kept) {
+            stack.clear()
+            stack.addAll(kept)
+        }
+        place = Place.HOME
     }
 
     fun open(screen: Screen) {
@@ -77,19 +164,28 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
 
     fun back() {
         val stack = stacks.getValue(place)
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else place = Place.HOME
+        if (stack.size > 1) return stack.removeAt(stack.lastIndex).let { }
+        // Back from another place leads to the first dashboard, whichever was open before.
+        if (dashboard != null) startOver(Place.HOME)
+        place = Place.HOME
     }
 
+    /** Forgets a dashboard that is gone, or is the first now, so Back doesn't lead from the first to the first. */
+    fun leaveDashboard() = stacks.getValue(Place.HOME).removeAll { it is Screen.Dashboard }.let { }
+
     /** Leaves any web app, wherever someone is now. */
-    fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it is Screen.App } }
+    fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it.isWeb } }
 
     /** Leaving the ways into a boat closes them, or coming back would send the request for access again. */
     private fun closeJoin() = stacks.getValue(place).removeAll { it is Screen.Join }
 
-    fun showNotifications() {
+    /** Goes to a boat's Notifications, and on to the one someone touched, by its key. */
+    fun showNotifications(boat: String, key: String? = null) {
+        show(boat)
         closeJoin()
         startOver(Place.NOTIFICATIONS)
         place = Place.NOTIFICATIONS
+        if (key != null) open(Screen.Alarm(key))
     }
 
     /** Another boat has other pages, so nothing of the last one's stays open, whatever opened it. */
@@ -117,7 +213,7 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         startOver()
         place = Place.HOME
         if (boat == null) return
-        place = Place.ACCOUNT
+        place = Place.SETTINGS
         open(Screen.Servers)
         open(Screen.AddServer)
     }
@@ -135,8 +231,13 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
                 listOf(navigator.place.name, "${navigator.boat.orEmpty()} ${navigator.last.orEmpty()}") + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
             },
             restore = { kept ->
-                val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
-                Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
+                // What a release with other places kept can be handed to this one, which then starts at Home.
+                if (kept.drop(2).mapTo(mutableSetOf()) { it.substringBefore(' ') } != Place.entries.mapTo(mutableSetOf()) { it.name }) return@listSaver null
+                // So can a page this release doesn't have.
+                val screens = runCatching {
+                    kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
+                }.getOrNull() ?: return@listSaver null
+                Navigator(Place.entries.find { it.name == kept.first() } ?: return@listSaver null, screens, kept[1].substringBefore(' ').ifEmpty { null })
                     .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },
         )

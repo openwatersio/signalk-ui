@@ -1,11 +1,34 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { cn } from 'cn'
+import { LEVEL_NAMES } from '@/data/meta'
 import type { Size, WidgetItem } from '@/home/model'
-import { hasUnknownPart, isOff, PartView } from './Body'
+import { hasUnknownPart, isOff, PartView, StateMark } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
-import { optionsOf, readWidget, saidOf, sizeOf, type Context } from './slots'
-import { partFor } from './tree'
+import { useFitting } from './fit'
+import {
+  choiceFor,
+  directionOf,
+  optionsOf,
+  readWidget,
+  saidOf,
+  severityOf,
+  sizeOf,
+  type Context,
+  type Reading,
+  type SlotData
+} from './slots'
+import { partFor, slotsIn } from './tree'
+import type { WidgetType } from './types'
+
+/** What a widget draws at its size, with what the boat reports. */
+function bodyOf(item: WidgetItem, type: WidgetType | undefined, { absent, slots }: Reading) {
+  const size = sizeOf(item, type)
+  if (!type?.fields) return partFor(type?.body, size)
+  const graph = type.fields.find(({ show }) => show === 'graph')
+  const direction = directionOf(item, size, graph && slots[graph.id]?.isSided)
+  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state), direction)
+}
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */
 export function describe(item: WidgetItem, context: Context) {
@@ -14,14 +37,28 @@ export function describe(item: WidgetItem, context: Context) {
   const name = reading.name || type?.name || 'Widget'
   if (!type) return { name, text: 'Unknown widget' }
   if (!reading.isSet) return { name, text: 'Not set up' }
-  const values = Object.entries(reading.slots).flatMap(([slot, data]) =>
-    reading.absent.has(slot) || data.value === undefined ? [] : [saidOf(data)]
-  )
-  const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
+  // What something last was isn't how it stands.
+  const said = ({ value, raw, isStale }: SlotData) => value !== undefined || (typeof raw === 'boolean' && !isStale)
+  const has = (slot: string) => !reading.absent.has(slot) && !!reading.slots[slot] && said(reading.slots[slot])
+  const values = Object.entries(reading.slots).flatMap(([slot, data]) => {
+    if (!has(slot)) return []
+    const line = type.slots[slot]?.with
+    if (line) {
+      // A line of the graph's own value says nothing more about now, and any other is a value of its own.
+      if (data.path === reading.slots[line]?.path && data.source === reading.slots[line]?.source) return []
+      return [`${data.name} ${saidOf(data)}`]
+    }
+    const field = type.fields?.find(({ id }) => id === slot)
+    return [[field?.label, saidOf(data)].filter(Boolean).join(' ')]
+  })
+  // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
+  const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))
+  const text = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
+  const level = reading.state !== 'normal' && isOff(reading.state) && reading.state
   return {
     name,
-    text: [said, isOff(reading.state) && (reading.message || reading.state)].filter(Boolean).join(', '),
-    opens: reading.main?.choice
+    text: [text, ...(level ? [LEVEL_NAMES[level], reading.message] : [])].filter(Boolean).join(', '),
+    opens: (first && choiceFor(item, type, first)) || reading.main?.choice
   }
 }
 
@@ -35,7 +72,11 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const size = sizeOf(item, type)
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
-  const part = type?.fields ? layOut(type.fields, size, reading.absent) : partFor(type?.body, size)
+  const part = bodyOf(item, type, reading)
+  // The end of a device's name says which one it is, as in "Fresh water 2", unless it says what kind it is. A value's
+  // often says what is measured, which "Engine1 RPM" and "Engine2 RPM" share.
+  const noun = type?.device?.noun.toLowerCase()
+  const keepsEnd = !!noun && !(reading.short ?? reading.name).trim().toLowerCase().endsWith(noun)
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div
@@ -44,24 +85,33 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
       data-state={reading.state}
       style={{ containerType: 'size' }}
       className={cn(
-        'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left text-card-foreground shadow-card',
+        'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left font-widget font-medium text-card-foreground shadow-card',
+        // With no space around it, it is a part of the page. Over a photo its glass stays, so it can be read.
+        'in-data-[spacing=none]:rounded-none in-data-[spacing=none]:shadow-none in-[html:not([data-photo])_[data-spacing=none]]:bg-transparent',
         // What the server stopped hearing no longer reads as now.
         reading.isStale && 'opacity-55'
       )}
     >
       {!type || (!part && !hasNothing) ? (
         <Note title={options.label ?? 'Widget'}>
-          {/* Naming the kind tells someone which add-on is missing. */}“{String(item.widget)}” isn’t available here.
+          {/* Naming the kind tells someone which plugin is missing. */}“{String(item.widget)}” isn’t available here.
         </Note>
       ) : !reading.isSet ? (
-        <Note title={type.name}>{type.device ? `Choose a ${type.device.noun}` : 'Choose a value'}</Note>
+        <Note title={type.name}>{`Choose ${withArticle(type.device?.title ?? 'Value')}`}</Note>
       ) : hasNothing ? (
         <Note title={reading.name || type.name}>Not reported right now</Note>
       ) : (
         <>
-          <Name short={reading.short} show={options.name}>
-            {reading.name}
-          </Name>
+          <span className="flex flex-none items-start gap-1">
+            {/* A name on two lines keeps the mark's room at all times, so a mark never wraps it anew and moves the number. */}
+            <span className={cn('min-w-0 flex-1', options.name === 'full' && !isOff(reading.state) && 'mr-5')}>
+              <Name short={reading.short} show={options.name} keepsEnd={keepsEnd}>
+                {reading.name}
+              </Name>
+            </span>
+            {/* Shorter to the layout than the name beside it, so the row is as tall without it. */}
+            <StateMark state={reading.state} className="-mt-px -mb-1 size-4 flex-none" />
+          </span>
           <span className="mt-1.5 flex min-h-0 flex-1 flex-col">
             <PartView
               part={part}
@@ -99,8 +149,18 @@ interface PreviewProps {
 export function Preview({ item, context, size, scale = 1 }: PreviewProps) {
   const [width, height] = BOXES[size]
   return (
-    <span aria-hidden className="pointer-events-none block flex-none" style={{ width, height, zoom: scale }}>
-      <Widget item={{ ...item, size }} context={context} />
+    // Inert, so a control in it can't be reached by a key either: a picture of a switch must never be the switch.
+    <span
+      aria-hidden
+      inert
+      className="pointer-events-none block flex-none"
+      style={{ width: width * scale, height: height * scale }}
+    >
+      {/* Scaled as a picture is. Safari's `zoom` leaves what a part is moved by at full size, which puts a switch's
+          thumb outside its track. */}
+      <span className="block origin-top-left" style={{ width, height, transform: `scale(${scale})` }}>
+        <Widget item={{ ...item, size }} context={context} />
+      </span>
     </span>
   )
 }
@@ -127,42 +187,33 @@ function Note({ title, children }: { title: string; children: ReactNode }) {
 
 const NAME = 'flex-none text-xs leading-tight text-muted-foreground'
 
+/** "an engine", from the title "Engine". */
+const withArticle = (title: string) => `${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()}`
+
 interface NameProps {
   children: string
   /** What to say where the whole name doesn't fit. */
   short?: string
   /** Which to show whatever fits. Left out, it is the longest that fits on one line. */
   show?: 'short' | 'full'
+  /** Whether its last word tells it from others, and stays when it is cut. */
+  keepsEnd?: boolean
 }
 
 /**
  * A widget's name, on one line: the whole name where the tile has room for it, its short name where it doesn't, and
- * cut off only when there is neither. The same widget so reads "Apparent wind speed" two columns wide and "AWS" at
- * one, and no name breaks in the middle.
+ * cut only when there is neither: at the end, or before the last word where that tells it from others and fits. The same
+ * widget so reads "Apparent wind speed" two columns wide and "AWS" at one.
  */
-function Name({ children, short, show }: NameProps) {
-  const box = useRef<HTMLSpanElement>(null)
-  const [fits, setFits] = useState(true)
-  useLayoutEffect(() => {
-    const outer = box.current
-    const pen = document.createElement('canvas').getContext('2d')
-    if (!outer || !pen) return
-    // Measured without drawing it, since the box may be showing the short name.
-    const measure = () => {
-      pen.font = getComputedStyle(outer).font
-      setFits(pen.measureText(children).width <= outer.clientWidth)
-    }
-    measure()
-    const watching = new ResizeObserver(measure)
-    watching.observe(outer)
-    // The first measure can come before the font has loaded, and is then of another font's letters.
-    void document.fonts?.ready.then(measure)
-    return () => watching.disconnect()
-  }, [children])
+function Name({ children, short, show, keepsEnd }: NameProps) {
+  const { box, wording, cut } = useFitting(
+    show === 'short' ? [short ?? children] : [children, short ?? children],
+    keepsEnd
+  )
   if (show === 'full') return <span className={cn(NAME, 'line-clamp-2')}>{children}</span>
   return (
     <span ref={box} className={cn(NAME, 'block truncate')}>
-      {show === 'short' || !fits ? (short ?? children) : children}
+      {cut ?? wording}
     </span>
   )
 }

@@ -1,11 +1,13 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
+import { boatSchema, toForm as boatForm } from './boat'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
-import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
+import { timeouts, timeoutsSchema } from './data'
 import { startingConfiguration } from './defaults'
 import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
@@ -63,11 +65,69 @@ it('can’t cancel what is already being saved', async () => {
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true)
 })
 
+it('has nothing unsaved when a default brings up more settings with defaults', async () => {
+  show(connectionSchema([]), { enabled: true, logging: false })
+  expect(await screen.findByLabelText('Baud rate')).toHaveProperty('value', '115200')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
 it('undoes changes', async () => {
   const { user } = show(schema, { name: 'Bow' })
   await user.type(screen.getByLabelText(/^Name/), ' anchor')
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow')
+})
+
+it('has nothing to save when it opens on a heading, which plugins make from a setting that is always null', async () => {
+  const heading: RJSFSchema = { type: 'null', title: 'Notifications' }
+  const { onSave, user } = show(
+    {
+      properties: {
+        path: { type: 'string', title: 'Path', default: '/charts' },
+        heading,
+        more: { type: 'object', properties: { heading } },
+        kind: {
+          type: 'object',
+          oneOf: [{ title: 'One', properties: { heading, name: { type: 'string', title: 'Name' } } }]
+        }
+      }
+    },
+    { path: '/charts' }
+  )
+  expect(await screen.findAllByLabelText('Path')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await user.type(screen.getByLabelText('Path'), '/more')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ path: '/charts/more' }))
+})
+
+it('saves a heading that the plugin requires', async () => {
+  const { onSave, user } = show(
+    {
+      required: ['heading'],
+      properties: { heading: { type: 'null', title: 'Notifications' }, name: { type: 'string', title: 'Name' } }
+    },
+    {}
+  )
+  await user.type(await screen.findByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ heading: null, name: 'Bow' })
+})
+
+it('has something to save once an empty group is added', async () => {
+  const named: RJSFSchema = { type: 'object', properties: { label: { type: 'string', title: 'Label' } } }
+  const { user } = show(
+    {
+      properties: {
+        engines: { type: 'object', title: 'Engines', additionalProperties: named }
+      }
+    },
+    {}
+  )
+  await user.click(await screen.findByRole('button', { name: /^Add/ }))
+  expect(save()).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
 it('says what is wrong next to the setting, and does not save', async () => {
@@ -76,6 +136,90 @@ it('says what is wrong next to the setting, and does not save', async () => {
   await user.click(save())
   expect(onSave).not.toHaveBeenCalled()
   expect(screen.getByRole('alert').textContent).toBe('Required')
+})
+
+it('still says what is wrong when choices arrive after saving, and leaves the cursor alone', async () => {
+  const short: RJSFSchema = {
+    ...schema,
+    properties: { ...schema.properties, name: { type: 'string', title: 'Name', maxLength: 3 } }
+  }
+  const late: RJSFSchema = {
+    ...short,
+    properties: { ...short.properties, port: { type: 'string', title: 'Port', examples: ['/dev/ttyUSB7'] } }
+  }
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(short)
+    arrive = () => setCurrent(late)
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ name: 'Bow' }}
+        isSaving={false}
+        isFirstTime={false}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/^Name/), 'sprit')
+  await user.click(save())
+  const problem = screen.getByRole('alert').textContent
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Name/))
+  await user.click(screen.getByLabelText('Radius'))
+  act(() => arrive())
+  expect(screen.getByLabelText('Port')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe(problem)
+  expect(document.activeElement).toBe(screen.getByLabelText('Radius'))
+
+  // The next Save goes to what is wrong again.
+  await user.click(save())
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Name/))
+})
+
+it('marks nothing more when choices arrive, and nothing that was put right', async () => {
+  const strict: RJSFSchema = {
+    properties: {
+      name: { type: 'string', title: 'Name', maxLength: 3 },
+      note: { type: 'string', title: 'Note', maxLength: 3 },
+      port: { type: 'string', title: 'Port', enum: ['a'] }
+    }
+  }
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(strict)
+    arrive = () =>
+      setCurrent(({ properties }) => {
+        const choices = [...(properties!.port as RJSFSchema).enum!, 'b']
+        return { properties: { ...properties, port: { type: 'string', title: 'Port', enum: choices } } }
+      })
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ name: 'Bowsprit', note: 'Wet', port: 'b' }}
+        isSaving={false}
+        isFirstTime={true}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
+  // The name is too long, and the port is not a choice yet.
+  expect(screen.getAllByRole('alert')).toHaveLength(2)
+  await user.type(screen.getByLabelText('Note'), 'ter')
+  act(() => arrive())
+  // The port is a choice now, and nobody has saved the note.
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getByLabelText(/^Name/).getAttribute('aria-invalid')).toBe('true')
+
+  // A name that is being changed isn't marked until it is saved again.
+  await user.type(screen.getByLabelText(/^Name/), 's')
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => arrive())
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it('adds, names and removes items of a list', async () => {
@@ -98,6 +242,9 @@ it('doesn’t name a new item after what it starts with', async () => {
 
 it.each([
   [newUserSchema, explainUser, { userId: 'a/b', password: 'x', type: 'admin' }, /without slashes/],
+  [newUserSchema, explainUser, { userId: 'new', password: 'x', type: 'admin' }, /other than “new”/],
+  [newUserSchema, explainUser, { userId: 'New', password: 'x', type: 'admin' }, /other than “new”/],
+  [newUserSchema, explainUser, { userId: 'NEW', password: 'x', type: 'admin' }, /other than “new”/],
   [connectionSchema([]), explainConnection, { id: 'my gps', type: 'SignalK' }, /without spaces or dots/]
 ])('says what a name can’t have in words, not as a rule', async (form, transformErrors, entered, says) => {
   const { onSave, user } = show(form, entered, { transformErrors, saveLabel: 'Save' })
@@ -221,10 +368,10 @@ it('doesn’t name an item after a password', async () => {
 })
 
 it('leaves the default timeout to Signal K when it has none set', async () => {
-  const { onSave, user } = show(timeoutsSchema, timeoutsToForm({ options: {} }))
+  const { onSave, user } = show(timeoutsSchema, timeouts.toForm({ options: {} }))
   await user.click(screen.getByRole('switch', { name: /Clear values/ }))
   await user.click(save())
-  const { staleness } = timeoutsToServer(onSave.mock.lastCall![0])
+  const { staleness } = timeouts.toServer(onSave.mock.lastCall![0], { options: {} })
   expect(staleness).toMatchObject({ enforceDataTimeouts: true })
   expect(staleness?.defaultTimeout).toBeUndefined()
 })
@@ -272,7 +419,7 @@ it('opens the item of a list that needs fixing, however deep, each time it is sa
   }
   const values = { routes: [{ hosts: [{ label: 'Bow', host: 'x' }, { label: 'Stern' }] }] }
   const { onSave, user } = show(routes, values, { isFirstTime: true })
-  const save = () => user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  const save = () => user.click(screen.getByRole('button', { name: 'Save and enable' }))
   expect(screen.queryByRole('button', { name: 'Stern' })).toBeNull()
   await save()
   expect(document.activeElement).toBe(screen.getByLabelText(/^Host/))
@@ -316,15 +463,47 @@ it('opens nothing else when an item is removed after a mistake', async () => {
   const hosts = [nested('Bow'), nested('Stern', 'x'), nested('Mast', 'y')]
   const { user } = show(nestedSchema, { hosts }, { isFirstTime: true })
   await user.click(screen.getByRole('button', { name: 'Stern' }))
-  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
   await user.click(screen.getByRole('button', { name: 'Remove Bow' }))
   expect(screen.getByRole('button', { name: 'Inner', expanded: false })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Mast', expanded: false })).toBeTruthy()
 })
 
+it('leaves a group closed that someone closed, when choices arrive after a mistake', async () => {
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(nestedSchema)
+    arrive = () =>
+      setCurrent({
+        ...nestedSchema,
+        properties: { ...nestedSchema.properties, port: { type: 'string', title: 'Port' } }
+      })
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ hosts: [nested('Bow')] }}
+        isSaving={false}
+        isFirstTime={true}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
+  expect(screen.getByRole('button', { name: 'Bow', expanded: true })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  act(() => arrive())
+  expect(screen.getByLabelText('Port')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Bow', expanded: false })).toBeTruthy()
+  // It is still wrong, so opening it shows where.
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  expect(screen.getByRole('button', { name: 'Inner', expanded: true })).toBeTruthy()
+})
+
 it('keeps showing where a mistake is while something else is edited', async () => {
   const { user } = show(nestedSchema, { hosts: [nested('Bow')] }, { isFirstTime: true })
-  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
   await user.type(screen.getByLabelText('Note'), 'x')
   await user.click(screen.getByRole('button', { name: 'Bow' }))
   await user.click(screen.getByRole('button', { name: 'Bow' }))
@@ -348,7 +527,7 @@ it('says what is wrong with a list whose name has a quote in it', async () => {
   const list = { type: 'array', title: 'Odd', minItems: 1, items: { type: 'string' } }
   const { onSave, user } = show({ properties: { 'a"b': list } } as RJSFSchema, {}, { isFirstTime: true })
   await user.click(screen.getByRole('button', { name: /^Remove/ }))
-  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
   expect(screen.getByRole('alert').textContent).toMatch(/fewer than 1/)
   expect(onSave).not.toHaveBeenCalled()
 })
@@ -413,15 +592,371 @@ it('keeps what was typed when saving only asked something', async () => {
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow anchor')
 })
 
-it('marks a menu as required only until something is chosen', async () => {
-  const { user } = show({ ...schema, required: ['name', 'level'] }, { name: 'Bow' })
-  expect(screen.getAllByText('(required)')).toHaveLength(2)
-  await user.click(screen.getByRole('combobox', { name: /^Level/ }))
-  await user.click(await screen.findByRole('option', { name: 'alarm' }))
-  expect(screen.getAllByText('(required)')).toHaveLength(1)
+it('says so when a required setting is left empty, and stops once it is filled in', async () => {
+  const { user } = show({ ...schema, required: ['name', 'level'] }, {})
+  const name = screen.getByLabelText('Name')
+  const said = () => screen.queryAllByRole('alert').map((alert) => alert.textContent)
+  expect(screen.queryByText(/required/i)).toBeNull()
+  expect(name).toHaveProperty('required', true)
+  await user.click(name)
+  expect(said()).toEqual([])
+  await user.tab()
+  expect(said()).toEqual(['Required'])
+  expect(name.getAttribute('aria-invalid')).toBe('true')
+  expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toBe('Required')
+  await user.type(name, 'Bow')
+  expect(said()).toEqual([])
+  await user.clear(name)
+  expect(said()).toEqual(['Required'])
 })
 
-it('still marks a menu as required when what was saved isn’t one of its choices', () => {
-  show({ ...schema, required: ['level'] }, { level: 'legacy' })
-  expect(screen.getAllByText('(required)')).toHaveLength(1)
+it('says so once when the form is also saved, and forgets it when the change is canceled', async () => {
+  const { onSave, user } = show(schema, { name: 'Bow' })
+  await user.clear(screen.getByLabelText('Name'))
+  await user.tab()
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toBe('Required')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.clear(screen.getByLabelText('Name'))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it.each([
+  ['nothing', {}, 'Required'],
+  ['something that isn’t a choice', { level: 'legacy' }, 'Choose one from the list']
+])('says so when a required menu with %s is left, and not while it is open', async (_, saved, says) => {
+  const { user } = show({ ...schema, required: ['level'] }, saved)
+  const menu = screen.getByRole('combobox', { name: 'Level' })
+  expect(menu.getAttribute('aria-required')).toBe('true')
+  await user.click(menu)
+  await screen.findByRole('option', { name: 'alarm' })
+  await user.keyboard('{ArrowDown}{ArrowDown}')
+  await user.hover(screen.getByRole('option', { name: 'alarm' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.keyboard('{Escape}')
+  expect((await screen.findByRole('alert')).textContent).toBe(says)
+  await user.type(screen.getByLabelText('Name'), 'x')
+  await user.click(await screen.findByRole('button', { name: /^Save/ }))
+  expect(screen.getByRole('alert').textContent).toBe(says)
+  expect(menu.getAttribute('aria-invalid')).toBe('true')
+  await user.click(menu)
+  await user.click(await screen.findByRole('option', { name: 'alarm' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('keeps the error with its own item when a list changes', async () => {
+  const { user } = show(
+    {
+      type: 'object',
+      properties: {
+        ports: {
+          type: 'array',
+          items: { type: 'object', required: ['host'], properties: { host: { type: 'string', title: 'Host' } } }
+        }
+      }
+    },
+    { ports: [{}, {}] }
+  )
+  for (const name of ['Item 1', 'Item 2']) await user.click(screen.getByRole('button', { name }))
+  await user.click(screen.getAllByLabelText('Host')[0]!)
+  await user.tab()
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Move Item 1' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Move down' }))
+  expect(screen.getByRole('alert').id).toBe('root_ports_1_host-error')
+  await user.click(screen.getByRole('button', { name: 'Remove Item 2' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('moves an item of a list with the arrow keys, and keeps the focus on its handle', async () => {
+  const { user, onSave } = show(
+    { type: 'object', properties: { hosts: { type: 'array', items: { type: 'string' } } } },
+    { hosts: ['a', 'b', 'c'] }
+  )
+  const hosts = () => screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)
+  screen.getByRole('button', { name: 'Move Item 3' }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(hosts()).toEqual(['a', 'c', 'b'])
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Item 2' }))
+  await user.keyboard('{ArrowUp}{ArrowUp}')
+  expect(hosts()).toEqual(['c', 'a', 'b'])
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Item 1' }))
+  await user.keyboard('{ArrowDown}')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ hosts: ['a', 'c', 'b'] })
+})
+
+it('doesn’t move an item into the fixed part of a list', async () => {
+  const { user } = show(
+    {
+      type: 'object',
+      properties: { hosts: { type: 'array', items: [{ type: 'string' }], additionalItems: { type: 'string' } } }
+    },
+    { hosts: ['x', 'a', 'b'] }
+  )
+  const hosts = () => screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)
+  screen.getByRole('button', { name: 'Move Item 2' }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(hosts()).toEqual(['x', 'a', 'b'])
+  await user.keyboard('{Enter}')
+  expect((await screen.findByRole('menuitem', { name: 'Move up' })).getAttribute('aria-disabled')).toBe('true')
+})
+
+it('has no handle on a list of one, or on one that can’t be put in order', () => {
+  show(
+    {
+      type: 'object',
+      properties: {
+        one: { type: 'array', items: { type: 'string' } },
+        fixed: { type: 'array', items: { type: 'string' } }
+      }
+    },
+    { one: ['a'], fixed: ['b', 'c'] },
+    { uiSchema: { fixed: { 'ui:options': { orderable: false } } } }
+  )
+  expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull()
+})
+
+it('says so for a setting with a dot in its name', async () => {
+  const { user } = show({ required: ['gps.host'], properties: { 'gps.host': { type: 'string', title: 'Host' } } }, {})
+  await user.click(screen.getByLabelText('Host'))
+  await user.tab()
+  expect(screen.getByRole('alert').textContent).toBe('Required')
+})
+
+it('says so for the keyboard after the mouse came up outside the window', async () => {
+  const { user } = show(schema, {})
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByLabelText('Name') })
+  await user.tab()
+  expect((await screen.findByRole('alert')).textContent).toBe('Required')
+})
+
+it('uses the form’s own words for a setting in a group that a choice brought up', async () => {
+  const { user } = show(
+    connectionSchema([]),
+    { id: 'gps', type: 'SignalK', kind: 'ws' },
+    { transformErrors: explainConnection, saveLabel: 'Add' }
+  )
+  await user.click(screen.getByLabelText('Address'))
+  await user.tab()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Enter an address'])
+})
+
+it('waits for the mouse to come up before the page gets longer', async () => {
+  const { user } = show(schema, {})
+  await user.click(screen.getByLabelText('Name'))
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByLabelText('Radius') })
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.pointer({ keys: '[/MouseLeft]' })
+  expect((await screen.findByRole('alert')).textContent).toBe('Required')
+})
+
+// The schemas below are parts of real plugins' schemas, named in docs/research/plugins-and-settings/plugin-settings-survey.md.
+
+it('names a menu’s choices as the plugin does in enumNames', async () => {
+  // signalk-cloud
+  const dataToSend = {
+    type: 'string',
+    title: 'Data To Send',
+    enum: ['nav', 'nav+environment', 'all'],
+    enumNames: ['Navigation related data only', 'Navigation data and Environmental data', 'All Data'],
+    default: 'nav+environment'
+  }
+  const { onSave, user } = show({ properties: { dataToSend } } as RJSFSchema, { dataToSend: 'nav' })
+  const menu = screen.getByRole('combobox', { name: 'Data To Send' })
+  expect(menu.textContent).toContain('Navigation related data only')
+  await user.click(menu)
+  await user.click(await screen.findByRole('option', { name: 'All Data' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ dataToSend: 'all' })
+})
+
+it('names the choices to tick as the plugin does in enumNames', async () => {
+  // signalk-stowage-mgmt
+  const detailPageSections = {
+    type: 'array',
+    title: 'Item detail page sections',
+    uniqueItems: true,
+    items: { type: 'string', enum: ['placements', 'floorplan'], enumNames: ['Placements', 'Floorplan'] }
+  }
+  const { onSave, user } = show({ properties: { detailPageSections } } as RJSFSchema, { detailPageSections: [] })
+  await user.click(screen.getByRole('checkbox', { name: 'Floorplan' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ detailPageSections: ['floorplan'] })
+})
+
+it('draws a menu whose choices are constants and that has no type, as TypeBox writes one', async () => {
+  // signalk-espos-manager
+  const channel = {
+    title: 'Update channel',
+    default: 'stable',
+    anyOf: [
+      { const: 'stable', type: 'string' },
+      { const: 'beta', type: 'string' }
+    ]
+  }
+  const { onSave, user } = show({ properties: { channel } } as RJSFSchema, { channel: 'stable' }, { isPlugin: true })
+  await user.click(screen.getByRole('combobox', { name: 'Update channel' }))
+  await user.click(await screen.findByRole('option', { name: 'beta' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ channel: 'beta' })
+})
+
+it('takes a default of null as no default, so a heading isn’t saved and an empty number can be', async () => {
+  const { onSave, user } = show(
+    {
+      properties: {
+        name: { type: 'string', title: 'Name' },
+        // caveman-chartplotter
+        pathChecks: {
+          title: 'Path Checks',
+          type: 'object',
+          properties: {
+            'navigation.position': { title: '❌ navigation.position', type: 'null', readOnly: true, default: null }
+          }
+        },
+        // A number that is empty until someone sets it, as in @meri-imperiumi/signalk-reticulum.
+        days: { type: 'number', title: 'Days', default: null }
+      }
+    } as RJSFSchema,
+    {},
+    { isPlugin: true }
+  )
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await user.type(await screen.findByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Bow' })
+})
+
+it('keeps each name with its value when the uiSchema puts the choices in another order', async () => {
+  const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
+  const { onSave, user } = show(
+    { properties: { dataToSend } } as RJSFSchema,
+    { dataToSend: 'all' },
+    { uiSchema: { dataToSend: { 'ui:enumOrder': ['all', 'nav'] } } }
+  )
+  await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
+  await user.click(await screen.findByRole('option', { name: 'Navigation only' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ dataToSend: 'nav' })
+})
+
+it('uses the names in the uiSchema over those in the schema', async () => {
+  const dataToSend = { type: 'string', enum: ['nav', 'all'], enumNames: ['Navigation only', 'All data'] }
+  const { user } = show(
+    { properties: { dataToSend } } as RJSFSchema,
+    { dataToSend: 'all' },
+    { uiSchema: { dataToSend: { 'ui:enumNames': ['nav', 'Everything'] } } }
+  )
+  await user.click(screen.getByRole('combobox', { name: 'dataToSend' }))
+  expect(await screen.findByRole('option', { name: 'nav' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Everything' })).toBeTruthy()
+})
+
+it('keeps a default of null where the setting is required and can be null', () => {
+  const schema: RJSFSchema = {
+    required: ['limit', 'depth', 'status'],
+    // A setting can be required by a condition and not by the list above.
+    allOf: [{ if: { properties: { limit: { const: null } } }, then: { required: ['draft'] } }],
+    properties: {
+      draft: { type: ['number', 'null'], title: 'Draft', default: null },
+      // None of its constants is null, so it can't start as null. It starts as the first of them.
+      channel: { anyOf: [{ const: 'stable' }, { const: 'beta' }], title: 'Channel', default: null },
+      limit: { type: ['number', 'null'], title: 'Limit', default: null },
+      // How TypeBox writes a number that can be null.
+      depth: { anyOf: [{ type: 'number' }, { type: 'null' }], title: 'Depth', default: null },
+      status: { type: 'null', title: 'Status', default: null },
+      // Not required, so it is left out, as the standard admin UI leaves it.
+      offset: { type: ['number', 'null'], title: 'Offset', default: null },
+      // Null isn't one of these, so it can't start as null.
+      speeds: { type: 'array', default: [], items: { type: 'number', default: null } },
+      unit: { anyOf: [{ type: 'number' }, { type: 'string' }], title: 'Unit', default: null }
+    }
+  }
+  expect(startingConfiguration(schema)).toEqual({
+    configuration: { draft: null, channel: 'stable', limit: null, depth: null, status: null, speeds: [] },
+    isComplete: true
+  })
+  show(schema, undefined, { isPlugin: true })
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
+it('leaves what a default holds as the plugin wrote it', () => {
+  const { configuration } = startingConfiguration({
+    properties: {
+      // A setting can have the name of a keyword.
+      default: { type: 'string', default: 'kept' },
+      rules: { type: 'array', default: [{ default: null, anyOf: [{ const: 'x' }] }], items: { type: 'object' } }
+    }
+  })
+  expect(configuration).toEqual({ default: 'kept', rules: [{ default: null, anyOf: [{ const: 'x' }] }] })
+})
+
+it('leaves a menu of titled choices not chosen, and saves none of them', async () => {
+  const { onSave, user } = show(boatSchema, boatForm({ name: 'Wren' }))
+  expect(screen.getByRole('combobox', { name: 'Ship type' }).textContent).toContain('Not set')
+  expect(screen.getByRole('combobox', { name: 'Hull' }).textContent).toContain('Not set')
+  await user.type(screen.getByLabelText('Name'), 'ch')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Wrench' })
+})
+
+const titled = (more: object): RJSFSchema => ({
+  type: 'string',
+  title: 'Trigger',
+  oneOf: [
+    { const: 'subscription', title: 'When a path changes' },
+    { const: 'interval', title: 'On a schedule' }
+  ],
+  ...more
+})
+
+it('asks for a required menu of titled choices before saving', async () => {
+  const { onSave, user } = show(
+    { required: ['trigger'], properties: { trigger: titled({}) } },
+    {},
+    { saveLabel: 'Save' }
+  )
+  expect(screen.getByRole('combobox', { name: 'Trigger' }).textContent).toContain('Not set')
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByText('Required')).toBeTruthy()
+  await user.click(screen.getByRole('combobox', { name: 'Trigger' }))
+  await user.click(await screen.findByRole('option', { name: 'On a schedule' }))
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ trigger: 'interval' })
+})
+
+it('starts a menu of titled choices at the default its schema gives', () => {
+  show({ properties: { trigger: titled({ default: 'interval' }) } }, {})
+  expect(screen.getByRole('combobox', { name: 'Trigger' }).textContent).toContain('On a schedule')
+})
+
+it('starts a new item of a list with its menus not chosen', async () => {
+  const devices = { type: 'array', title: 'Devices', items: { type: 'object', properties: { trigger: titled({}) } } }
+  const { onSave, user } = show({ properties: { devices } } as RJSFSchema, {})
+  await user.click(screen.getByRole('button', { name: /^Add/ }))
+  expect((await screen.findByRole('combobox', { name: 'Trigger' })).textContent).toContain('Not set')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ devices: [{}] })
+})
+
+it('starts a plugin’s menu of titled choices at the first, as the standard admin UI does', async () => {
+  // signalk-einklabel-plugin
+  const devices = { type: 'array', title: 'Devices', items: { type: 'object', properties: { trigger: titled({}) } } }
+  const { onSave, user } = show({ properties: { devices } } as RJSFSchema, {}, { isPlugin: true })
+  await user.click(screen.getByRole('button', { name: /^Add/ }))
+  expect((await screen.findByRole('combobox', { name: 'Trigger' })).textContent).toContain('When a path changes')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ devices: [{ trigger: 'subscription' }] })
+})
+
+it('still starts a setting that can only be one value as that value', async () => {
+  const kind = { type: 'string', title: 'Kind', const: 'serial' }
+  const { onSave, user } = show({ properties: { kind, name: { type: 'string', title: 'Name' } } } as RJSFSchema, {})
+  await user.type(screen.getByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ kind: 'serial', name: 'Bow' })
 })

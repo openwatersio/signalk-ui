@@ -1,0 +1,508 @@
+{
+  "server": {
+    "version": "2.38.2",
+    "integrity": "sha512-6cyZ/LYvmMfazEeG8uDHY2z3R0pAo7q8SlmdNKPLOKBbr+9k0SE+5cxI+vtorEJyxTei+ZoF+OYntW1dihJxJQ=="
+  },
+  "plugins": [
+    {
+      "name": "@signalk/freeboard-sk",
+      "version": "3.6.2",
+      "integrity": "sha512-iVpY5gNXsPpISlzq7BQW5wNf3+L25kmV/hBP/zS1Fvlx9yeiPGvO0JpNns3zmExZGaTZqZbdLb2E8zrmaqizVg=="
+    },
+    {
+      "name": "@signalk/course-provider",
+      "version": "1.5.1",
+      "integrity": "sha512-bADvplngb/p6TULDwlbmuCe7lDiVbgpsdu+8YUP7MNctfOp9vIDWiatslFvVsdOM20c/nS28B3WR0Z91iwP9NQ=="
+    },
+    {
+      "name": "@signalk/resources-provider",
+      "version": "1.6.0",
+      "integrity": "sha512-FVJPXUORjQEuEIykwu/HH2YoMA8nr7pPwDevo7lpYs2WPhB2et0zrdpbKBsZ2ep1eJnb9na4dNbe8K4f0YobJw=="
+    },
+    {
+      "name": "signalk-charts-provider-simple",
+      "version": "2.39.0",
+      "integrity": "sha512-V/TrT2RaALOAnCM6809L0Pf5n6VXeqPs9/BQLMruLotJU4ul7eiD4BKgzDT7S8Cl/Wox827Tut3w+WDjBbpK3A=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-autostate",
+      "version": "0.6.4",
+      "integrity": "sha512-RPZaGJO6Bpc04xZr6KPwwxxCipGPvvKLEZ4WESXIPJxMBIy4lRcjH78y3TcPleG/W1cV0LRAiio3ZxM7/nKHgw=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-logbook",
+      "version": "0.15.1",
+      "integrity": "sha512-uSBsVVDHUaNMABVltM1BlB9OBqTYQwWfGgBK7q344dZq7bYqdYyS1MhoI26WlOlh0r13Tfk69sBF9wFziD/asQ=="
+    },
+    {
+      "name": "@mxtommy/kip",
+      "version": "4.8.5",
+      "integrity": "sha512-MFZvsHGVYuNFWMcAV3WAeS2ipCtG9EXnnM4hkp1o8bagrf1mNTAy2hgkzW/c++YzO5ASYQM3x0jXfz5v6OoLqw=="
+    },
+    {
+      "name": "signalk-tides",
+      "version": "2.5.0",
+      "integrity": "sha512-PtH+2/1ErKUofCMXFg4h0NTkQMIc3AC7Kr1ZHcM2PIUMC/bMpNQq75B2YanWXFFHlRoFxqCs5nZNUixexqH+zg=="
+    },
+    {
+      "name": "signalk-venus-plugin",
+      "version": "2.5.0",
+      "integrity": "sha512-/QcjhAox2HqdsB80bCihVXRF5RGMxHFFftoHETf2pW7wh91ODSO1tKG9Lc/PTbY20oS1ruJeu0Mzijmp+FhvpA=="
+    },
+    {
+      "name": "signalk-polar-performance-plugin",
+      "version": "2.2.0",
+      "integrity": "sha512-Puj6MFYNvwvIpmQ0C3XrXDQhYb5VyPfW9P9ycfMLFArL95ylCG5IlGlX+ZseLTKTLWCJy0rCV0CasZIN2hmvXA=="
+    },
+    {
+      "name": "signalk-anchoralarm-plugin",
+      "version": "2.0.1",
+      "integrity": "sha512-iKv8qVVARNqHdNa9r6vp/Rb6gHmUBgp43lMrjZo5vZa5vCyQgnQ0akeyV+pMOmtvdvCWXlDxYVCF2pGDsPqUNQ=="
+    },
+    {
+      "name": "@signalk/tracks-plugin",
+      "version": "3.10.0",
+      "integrity": "sha512-347PUSqesADLyQEtEMGkAcraEL7Lme2Trp0HHNjSfp7UCQ5hAOlBGu29ELXFwly93RjMJNzq2GH87v3kT4yjUQ=="
+    },
+    {
+      "name": "signalk-polar-management",
+      "version": "1.7.0",
+      "integrity": "sha512-nVN9hgDUguodDkhbf3eWT0g+2KFZxK4EE8S8WET3LKVBsGywtHgnkpjBcX9B8b9hlH/t8f2R2chA3WAyTPm6Mg=="
+    },
+    {
+      "name": "hoekens-anchor-alarm",
+      "version": "2.13.3",
+      "integrity": "sha512-PAHlRZ66rxzsuAhQRUYzMCVb4ghPzD8dkPZFaBK+jVgSF6MUxVnhvFRsr2zTwqBYsNXUZtxkBmSuNHrjwe/D0w=="
+    },
+    {
+      "name": "signalk-racer",
+      "version": "2.1.0",
+      "integrity": "sha512-SxK2P26goG75AilSI7wGQ/VuZgHtVua8jc481X9WyvfGuIAx+NKKt16aepMCKk6vhYo+7xTzIygiDZROJkeJzg=="
+    },
+    {
+      "name": "signalk-to-influxdb",
+      "version": "1.11.0",
+      "integrity": "sha512-QBut2rYqqsj8Hng7fF/56i1+FVcdl/dE3kU3n7/+ObvlA6XwvQGX0d+WR1vdMba5vkxuByneebzTCo8kTKO4Dw=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-internet",
+      "version": "0.8.0",
+      "integrity": "sha512-G3e8QqXSuUiEb5aEHnRIpSsanPyhVfjylYoggYM4ATJxzcIFSQLRuorJRfoQC7dWjb9AR6znv9Q7oAXHkg6mtw=="
+    },
+    {
+      "name": "@signalk/collision-alerts",
+      "version": "0.11.1",
+      "integrity": "sha512-rlvJxSu94LqmlD46xT/UK6wz7l65ve4rUKsOZn7UE6adTNzsJsn1YCxtLEx278AIVb4zYL2X2/u61mDOsx56VA=="
+    },
+    {
+      "name": "@signalk/signalk-autopilot",
+      "version": "2.6.0",
+      "integrity": "sha512-gB/ZhKfXHMzuoYSwcCb9DwOhMUnESq4HOfyYz8k46UtQWfLMRAHMDjd2GzAUOvUelOUwblJHW9V0ffBf2+oQ3w=="
+    },
+    {
+      "name": "signalk-to-nmea2000",
+      "version": "2.24.0",
+      "integrity": "sha512-4uXIKOYFccUHz7KWsGTPrWE/KK/MZCVBlriQl+S81c4fFmiM3mExO1CyTT7syhPgUvR06qAeNWuWAXcwGsBJ1w=="
+    },
+    {
+      "name": "signalk-starlink",
+      "version": "1.1.0",
+      "integrity": "sha512-I+rr2r8ttniR5nQMUcr1k/8TmqkrkyM1MxPO59GZ78GVT+Rcz8b/8796XF9psefTzCj8ken38/8knSR51xr6yA=="
+    },
+    {
+      "name": "signalk-to-influxdb2",
+      "version": "2.3.0",
+      "integrity": "sha512-zrKT5DQLrCKl6X/cdZSm1vw3eA51JeCPNJG+8idd5m+RO7kox5WQEqrbgEfzqgL24E/fciOpWKTM8nFg9EcybQ=="
+    },
+    {
+      "name": "@signalk/open-meteo-provider",
+      "version": "1.4.1",
+      "integrity": "sha512-LxqH4KzHPmO2q6q4G+cjIupJuwOenFdNqZGOSL4tTkJAjfo8UJc5h16fwf2hMXTnXscutNA24Muj2Y1kstCU9Q=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-meshtastic",
+      "version": "1.8.1",
+      "integrity": "sha512-0Et70ZSY38hXc0nttYFmGnoo7/Ow6bLAAmjreTnlbp+Oq352y9eKSrF/KgqIMam8mEnoZe8j3Lu+Cg+8it2Anw=="
+    },
+    {
+      "name": "@rhizomatics/signalk-einklabel-plugin",
+      "version": "1.3.3",
+      "integrity": "sha512-DJWA8K5cTBGpjgjplilgrS9a5SKfc27cc2IX/OM3D2Pgj54tJPpK1FJ0k0hQfM0TTmpi88XFrKI2zawEtmJXFw=="
+    },
+    {
+      "name": "signalk-pypilot-newui",
+      "version": "3.28.0",
+      "integrity": "sha512-ErI9Hg05O1c6JW5juwXPEMOGlQIVTVsa3JEyd1X3ATIt+PvGWl8+bTuxb/ekYp+SD/t/7w5mGEDDjlZsSjquNQ=="
+    },
+    {
+      "name": "signalk-mareas-ihm",
+      "version": "2.20.2",
+      "integrity": "sha512-a1U1lNhYhOxfiNkQdNN36glcSipAHPkISuC+ENwsDMy+EmNUSsu38TLEgWC3y0WF2GoHhlebX+l0PWadJz0nEw=="
+    },
+    {
+      "name": "signalk-n2k-switching",
+      "version": "2.1.0",
+      "integrity": "sha512-++oA8XmlIZ9nBsnkZRnsIAlcPduVAndHYaG5TDlMhL1pvDKPUuA87KL1uZD8yWQVB+A27ajp3smT9GproyX/+Q=="
+    },
+    {
+      "name": "@signalk/signalk-node-red",
+      "version": "4.6.0",
+      "integrity": "sha512-yqUVUPh66s24wD++MoYFaD+sL5DQSEwj/tyoM1ZsMvwgE50CQBKuzSE4psCNaoRcFO+GOKPj6AcW310vQGGeGg=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-energy-predictor",
+      "version": "0.14.2",
+      "integrity": "sha512-dR+eY1uOOABvlYZhJQsqKo10NlQMa64IJEPySuSY9vY0MXplr1ONf5UqWb3k9UKqBsSRYxXQeMZ0oaglnVn4PQ=="
+    },
+    {
+      "name": "signalk-buddylist-plugin",
+      "version": "1.3.1",
+      "integrity": "sha512-cHhaSAaqoJ4Tv2me8DHBXLS/Oc3KQf53W9LFAc35YdUwXh+1eb5kQ7hY7vODKHNu2sL12DCDe9s+vVbpkr52GA=="
+    },
+    {
+      "name": "@signalk/charts-plugin",
+      "version": "3.10.0",
+      "integrity": "sha512-pX2/a6UW6Gn8NF0VQRg24ntTrfO1zfb08z+mXYfhAaxs8fNF1R64MaVLRAsjvrVrtH4tJO7VxUJ/wKoGQP0zcA=="
+    },
+    {
+      "name": "speedandcurrent",
+      "version": "2.6.0",
+      "integrity": "sha512-g/pe24s8dPUINSGyClkRTDxSCutJlvUAzvrfNjlOKT5h7KX+SG0jAfMX0cZ/HMImGMAfQLcbmdam44VV4YtXrQ=="
+    },
+    {
+      "name": "sk-ais-status-plugin",
+      "version": "1.0.0",
+      "integrity": "sha512-K0FirWlbyge+ZtHwFmUdu9ygsrSIpmFnd06D5t+9oxuBxQL1DFbdj0qEF4xCcVgOEtSvFwytOfZIcrJdAVYqtQ=="
+    },
+    {
+      "name": "signalk-espos-hmi-designer",
+      "version": "0.17.2",
+      "integrity": "sha512-+8wyk0jfJj/I9VnQnIGms85aI9Ajcy/bIVDMraLYQZAikSlDZRGEFnaGUFJYkjGCQfP0eYeQo/1UjhIe7L26Cw=="
+    },
+    {
+      "name": "signalk-espos-manager",
+      "version": "0.12.1",
+      "integrity": "sha512-LmtMi76DQEoB04JiQP+Lnhnb2qL3ANFBn7xpM3OPOEZIMFL2WJh+1ZJl+mxRNDXs/vApzqXSweYs5i4CJDCL/Q=="
+    },
+    {
+      "name": "signalk-stowage-mgmt",
+      "version": "1.5.1",
+      "integrity": "sha512-I+mrZefkcLZsGWVBVCvl+E9wQ0nMEarnghR5IXICATkyeFQlISw9FkRXLsvzWIn9qPBxOglT6mhrpuCruwXHFg=="
+    },
+    {
+      "name": "signalk-tidal-currents",
+      "version": "0.8.1",
+      "integrity": "sha512-yA66BWYofTFuxpMru/KfcH0B4cWeJtUijFa8ATcDiAy7NV69T8ncBFZEhNqcZWmvss74EfRF0TdncvedWRezpg=="
+    },
+    {
+      "name": "signalk-underkeel",
+      "version": "0.18.0",
+      "integrity": "sha512-5WIcaAyIEVFbgqDB7K1C6oV4dc2dk9hjlmXdSJZD0lggC1cIbR90JxJq3XDpV/CqCVPH2FMwZc9TzXE06pAkOg=="
+    },
+    {
+      "name": "signalk-n2kais-to-nmea0183",
+      "version": "2.0.3",
+      "integrity": "sha512-8Sv7V9+D23qnQOTtwbmUijMF+0TVh2zIv1V0pXA5N10JBDWttl3HzRwYi78q8gtN4NrPDPYgbfEeV1PKZzIBEA=="
+    },
+    {
+      "name": "signalk-rules",
+      "version": "2.4.0",
+      "integrity": "sha512-cy40hlUJJl76WOIJVKT8FrXAgUCb1eVb9TXeFtJee6+Xo9JeSq0kMVWzKK9mbdAhIzfzN3Ib2BoGwPZCOiSXZg=="
+    },
+    {
+      "name": "@signalk/udp-nmea-plugin",
+      "version": "2.0.0",
+      "integrity": "sha512-UVa7mMo28gFit4yilqAlDNUM2uprocf57DYJLK21qXEoh/pZHr4o6N+ZUFFsRpOrxIszRSovD7lYBIAUY5EAuQ=="
+    },
+    {
+      "name": "signalk-aiscast",
+      "version": "0.8.1",
+      "integrity": "sha512-g7V8HVE2NxJk370LebeR8y44YCDXOtKamwt9iqJs/+lWR8SovqN8YRhZAMPzDmUBTWGPYCCHS02Y1wgOE7Vcnw=="
+    },
+    {
+      "name": "signalk-saillogger",
+      "version": "6.1.0",
+      "integrity": "sha512-q/F3O7VDb4p/z494ysJI1If4hfaorHuqPp+IOgof9NkdmXtqKiIKovuHFn0pq9CNQTNy5YIWqU4Q6KzcdKSEFg=="
+    },
+    {
+      "name": "signalk-parquet",
+      "version": "1.0.1",
+      "integrity": "sha512-4m+fZebow566xL9PC32Cf1PDLiQp5XHpggIleON0Xan/bOGWs+cATku87oL0ZoOe7EI6XaPno/OWeR8doQ5sVA=="
+    },
+    {
+      "name": "signalk-path-mapper",
+      "version": "1.3.2",
+      "integrity": "sha512-qRG0w7BiLNgIvNh55cym+0l3OfXokDSpra5kD4XziSaHaaPA1vczC7omzRRYOudstVzfSa/hvebGF24TWg3wLw=="
+    },
+    {
+      "name": "signalk-target-fusion",
+      "version": "0.3.1",
+      "integrity": "sha512-6MDULI6sGk/q6sA6tX1Gm0DEC6x5braH7HyreF54Fh4HIcknjqofMZcm+S9sNi5SEnYfg/srSgLZcfnZ++cwtg=="
+    },
+    {
+      "name": "pypilot-autopilot-provider",
+      "version": "1.1.5",
+      "integrity": "sha512-wv6wmzSLmIq5qhMoihg9CGPhBJ4wOneKK0ob1Ysr5fVhg/VgWllLI36jmv/UkeLotmH7kg1HNQFoDDpNOANJcg=="
+    },
+    {
+      "name": "signalk-forecast-dataset-provider",
+      "version": "0.4.1",
+      "integrity": "sha512-/bpcQvw+bqrrSRH56v3ep3lNTZCAVEYBZKw/udg1IGHBiAmJX3A+Kb6oLcXLtVh/EvtiWwqmWTpzANKdb+mIGg=="
+    },
+    {
+      "name": "signalk-watch-schedule",
+      "version": "1.2.0",
+      "integrity": "sha512-EkTSxDz/FN09yUEunWBxtVFnW38jEzx0LfTlyV9uMTlUDN7TLG/rNKy2lQflwvwPfsETsCDe3MWGH3A8lF5dyQ=="
+    },
+    {
+      "name": "signalk-onaplotter",
+      "version": "0.20.1",
+      "integrity": "sha512-kZN1Av1TpLerj9z4/BsJGRo9XRb/HLvuzpnPO7fBUA9SWlidOyoSwqSDvvS1d3x2VEVfKYo5XB9LuhP1avIs4Q=="
+    },
+    {
+      "name": "signalk-flags",
+      "version": "1.2.0",
+      "integrity": "sha512-xdyTpL5Ewp9MWydxKS32BVEMbP8cGFzmHiuLzVcSu3VqymAvpz1nyu5ScbZ3KvrCBsP4CtoepGvVxHtZurGSRQ=="
+    },
+    {
+      "name": "signalk-grib-weather-provider",
+      "version": "0.8.0",
+      "integrity": "sha512-jKY+QllbkhuevElubDvpIzxOkGN6Gyyg4EvC7UKZojPkEolymWs6LOP0gRGfw5zn7pfXngVGMa3YPmtqKHeEUA=="
+    },
+    {
+      "name": "signalk-lume-ti",
+      "version": "0.16.3",
+      "integrity": "sha512-r3UsXKI/YLvqBrla3cbwOnOCNdncVIr1kyO+gxGu1dhfMIykrVnSfPhMX87NooZ17/upQXx+Dq99Y7jPA2kPjw=="
+    },
+    {
+      "name": "@signalk/aisreporter",
+      "version": "1.5.0",
+      "integrity": "sha512-Fn5t+EQvVvwbi3jmRx5CH8yp2sWLj6rOe8VFLfY4CjQzAKGVBH56jZfXWsR4OkhaegOQnmUbpegtniYDBqUyGw=="
+    },
+    {
+      "name": "signalk-wiring",
+      "version": "0.9.10",
+      "integrity": "sha512-fkHv7jGdyyRcQCOLwIzltk22pJlNgGOHUHCMLlX8eCI4gHjMMbvzui+TDw9qQ3/4CyBsST69on2jZtuEdObtHg=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-passage-briefing",
+      "version": "0.16.3",
+      "integrity": "sha512-jW6Q6wHXY3luiHTRh+D16GSqX1wgvtCCCai5eZV8HN/SAb/15d5hsPuh+af7DskaHoArVhLPQwL9i3Yzrla8iA=="
+    },
+    {
+      "name": "@signalk/vedirect-serial-usb",
+      "version": "1.9.0",
+      "integrity": "sha512-n7XBPJoX/odEi6wyE3Q7EjyWfMnKQs7W3vHbFtbxbKSog1cfdhsvMlVPvLc9FYbLfGHTLbwseZ6lI6ErZm2Vdw=="
+    },
+    {
+      "name": "signalk-victron-ble",
+      "version": "0.1.9",
+      "integrity": "sha512-Qy/ptVzCZzLiEnSR2MOgYT1AyDlvaTwaVa7CLHURdovhO5lZMY52ZgEqlPneFUj3/A8/b4h5i/6qHusvSZU8YQ=="
+    },
+    {
+      "name": "signalk-starlink-offshore",
+      "version": "0.1.3",
+      "integrity": "sha512-XscVzN9/OQu3nopvm9RUL2NZsoLAAQTi4dcmOO/iyANJMjW8L9k+c3qlN8mCAIIqmw06/iu49i0b9EL2NHKdUA=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-teltonika-rutx11",
+      "version": "0.7.3",
+      "integrity": "sha512-Ag5Zk9YHspMrmGQCC3s6Ea0DRPTMCoTgXUwB9e/r7tc5/6gv6XHIS00ejxYN0uA70be+9eJE21NqGfexyFZueA=="
+    },
+    {
+      "name": "pico2signalk",
+      "version": "0.0.21",
+      "integrity": "sha512-yzV25RXnhSOYKA1zHoPlRNiUTGF+S40aGD7wyit5ocrNCHrgKIld0Q7YoL1ql9rPYplAzolFALrfUmGleqMfyQ=="
+    },
+    {
+      "name": "signalk-postgsail",
+      "version": "0.6.1",
+      "integrity": "sha512-v9zziFmnnTRogyeTrPux2TRRgeUIkIqkZTQkhDE4cSeF1bCjDF5grs7kR6daYwsQXBD7CYrn/dRz8gaBTVpDYQ=="
+    },
+    {
+      "name": "signalk-esphelm",
+      "version": "0.8.0",
+      "integrity": "sha512-pT0I2SZ+pXdfMpYA1cBYYt49yyBaCs/EB/ujIE7MMLTR9kIdlkc98Jj04Qph3ng/nvFfaglgcyr2DyUGgedSrw=="
+    },
+    {
+      "name": "@sailingrotevista/rotevista-dash",
+      "version": "10.0.0",
+      "integrity": "sha512-KEZKUMKaFadef4vFwhdG8KRWhselpxFR/lKj6lg+p+h0J6QTBvcy4gNJwnUovKrfgREzuKYo/8Q1hBR/n/Ll3w=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-status-tiles",
+      "version": "0.7.0",
+      "integrity": "sha512-mh9rMXe8s6fJ9/HyfV+GRQUtceDvW1GMW0IK9YU1RCxtsZqnPwfokPQskJn6Kg9gYbnROKkkp8xDB6tgXXwLBg=="
+    },
+    {
+      "name": "ais-forwarder",
+      "version": "0.5.0",
+      "integrity": "sha512-FLu8Tpf2jL8yVLVo7wfcZzCW52gH2dI68dySdfdPlvuVR/qq85j0sueQjSRnNkohE2zx0H8B4Xgb04SLG8OQaA=="
+    },
+    {
+      "name": "vhfinfo",
+      "version": "0.0.47",
+      "integrity": "sha512-KnUcMF9TiNNqIO0f960CHE+h/R7Du/RahFI27E2JiYD6g80mukuYTPTwaUdVunKmXXTcHYPeGevhq5zQGWBQHA=="
+    },
+    {
+      "name": "signalk-garmin-race-timer-plugin",
+      "version": "1.0.12",
+      "integrity": "sha512-1Pgm+vcGjkw98Ps96kUY+UkfV7X5tLfPvb1KrEtQ0y65ZQ30yT1saF3Hp6V/X1YEhW806T5omq6gO3UfG1hz/Q=="
+    },
+    {
+      "name": "@noforeignland/signalk-to-noforeignland",
+      "version": "2.0.0",
+      "integrity": "sha512-s+lxZKqqlVDzNpwjim/tubJANLIudI+zlUkI96pmj6vAyw6aoJBMMIY62t3BN4PniMrt1Lhok0OsNHZNYMTKrA=="
+    },
+    {
+      "name": "signalk-onvif-camera",
+      "version": "1.4.1",
+      "integrity": "sha512-HspPec+xZJYBBjBpfgldIy6V1v84O9dxxJgJDWNuOFUbYLQrfMFtOjuZ6UJ9f3Gpr6acCwfUEILM8uOLxeudTw=="
+    },
+    {
+      "name": "@rhizomatics/signalk-bluetti-plugin",
+      "version": "2.3.0",
+      "integrity": "sha512-BE4K732rGw5/L0xTw8d4EcIdseDjXHd/9ut6z8lhxkATLIRQ1Ug5ZbvC1OjZjqBrCxiSKp4ZIjRBqw0Jy5hD0w=="
+    },
+    {
+      "name": "signalk-history-widgets",
+      "version": "0.9.1",
+      "integrity": "sha512-j1WhiGh98ZdYxnC5VF0y4h6vdjcWW2oMBWeJQqfsUJscL1gBBlha9xCp6htYg0XsBnA/jmwgp2XAz2ecxjDp6g=="
+    },
+    {
+      "name": "signalk-instrument-widgets",
+      "version": "1.3.0",
+      "integrity": "sha512-i8jHTgxi+gqWP/FqR9NHqq/+9SfEzHseL7dc6aHdtUyCW4aIEVppAAasDogBkjJLw1ilaYJ87lJBrJC9y66qzw=="
+    },
+    {
+      "name": "@rhizomatics/signalk-ble-sensors-plugin",
+      "version": "1.2.0",
+      "integrity": "sha512-YdFbmRNxmR65eJozar5juiFkYglbUT+dNtIfepwgIFJ33IF2CnID42rPNNIU8hp5yH2TLHJToG1TTSyilF4TuQ=="
+    },
+    {
+      "name": "signalk-espos-charts",
+      "version": "0.2.0",
+      "integrity": "sha512-69wzeiQoXYXO8hzak08Nj2acE3oE8HYmUqa6gF3W1IggzRizhhPBpLNWIQxrddN9UwMvln6wrYxClkDGgHEWiA=="
+    },
+    {
+      "name": "@canboat/visual-analyzer",
+      "version": "1.20.3",
+      "integrity": "sha512-D6CVdfGy2rDJdwmRWFyzKUv/fp5ZMWz8MxYbXlxPF9Dp/fpyDP3fquxA9DxpJnqad9+oh6VDURhqAw071SPheg=="
+    },
+    {
+      "name": "signalk-pmtiles-plugin",
+      "version": "1.2.2",
+      "integrity": "sha512-zlxWt/oxkMa00VlEmDjpgM7ed72tUUzAUbDh4t/GwDtSPBBmzq5f1CwVThUC9kWtly8SZjszFPRLq/UsLSbC+A=="
+    },
+    {
+      "name": "signalk-weather-map",
+      "version": "0.5.0",
+      "integrity": "sha512-dn88PBlMoBy4bZnMYgc/tbEapOsVsn0fll/XWWcbBnnJrlxpV0ZysUx+/BvXjam27o3o0zDIAOdDCPC0iuPsPw=="
+    },
+    {
+      "name": "signalk-anchor-mapper",
+      "version": "0.2.2",
+      "integrity": "sha512-9cX0TJ9hClKrUzhRJldZNL5SfIOUgbNzKyBWLNYJGJd6uloIcj1aniGE0xhczbIyL/CzwZWIPvg0q5y72DlEAg=="
+    },
+    {
+      "name": "signalk-engine-hours",
+      "version": "1.8.0",
+      "integrity": "sha512-sj8/EvAsnyFyrctTq/NctVfRtnsa3a219ikqbAXJIAvOshlg0mLY2K3RUNsefeiYzjf2TPptQrXMqRYIaE820Q=="
+    },
+    {
+      "name": "advancedwind",
+      "version": "2.11.0",
+      "integrity": "sha512-lLoVyU5Eo/PTfAMBftQRJ6wOy8Dc5mQ9y0GcKPLpuSUg8knMLNgdI1OFm+jP/AInAD/83w6LOjIOUbUsi5cZjg=="
+    },
+    {
+      "name": "caveman-chartplotter",
+      "version": "1.7.0",
+      "integrity": "sha512-5/RzB12GMpPf9jJp2UMDDwQy+7Nmgjh9kPFbDfBITVYOcDE25O3eyMrCYysuTRBUWlwbtBVgNG9ffAL31wxxJA=="
+    },
+    {
+      "name": "signalk-web-tracker",
+      "version": "0.2.2",
+      "integrity": "sha512-tcYalsAu4Y93k21Da2MgLwGfJANDkxchzUrkbnyDtMuEot2aZBCiVkttVPHMFHOBgEbzhttixcOS6cEaUkRcCg=="
+    },
+    {
+      "name": "signalk-sailboat-simulator",
+      "version": "0.6.0",
+      "integrity": "sha512-d98azELJmN0Mi9ZbmWKdHFjNN+j6SPORrBvHArN3kyUCkvM4XAJAQFoZJgpqGA60lXequkiljgQ6iHCFNIpD1w=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-ships-time",
+      "version": "0.1.0",
+      "integrity": "sha512-2FXR3KTW9QW2/WxDt8ty/ZhLj0KvOriEYZkNC/z+M83VhN4UaiEv1OkSNiv+iASqDjsOxsZl3QVpTsFBdMojGg=="
+    },
+    {
+      "name": "signalk-distance-to-shore",
+      "version": "0.3.1",
+      "integrity": "sha512-8qIbIx6d69rHm5WxZrv9iIARtT4rqE1bhjfIv9f3dV513+ea3imPGmz0WL/n0P7kHNi6QAT9d5prkZXk0a7Jhg=="
+    },
+    {
+      "name": "openweather-signalk",
+      "version": "1.2.3",
+      "integrity": "sha512-xpfLKZTH/uJTPPiksq8lOES2uYdAO2R6T5uddgONIzuZQRn7aNYlasWVPwW0zF4omFNTB7a+GJCICgMAokSzxg=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-audio-notifications",
+      "version": "1.0.3",
+      "integrity": "sha512-xANkrQ2OoFjS2O4hXzhmztFQpN9ND6667IAK+nStu66ach/lI9mRW8gYq1PQ4l0qrnazZR5NCSNda4x9b37i7g=="
+    },
+    {
+      "name": "signalk-cloud",
+      "version": "1.8.0",
+      "integrity": "sha512-bMDxp5iwyQEA0mfjAZU4CVEnR4sKyGAEJtoiI5RJMHg1NelcAPCTea6RaUKyo+K9gc25ayKIsv+YVdZrsq7kQg=="
+    },
+    {
+      "name": "signalk-forward-watch",
+      "version": "0.3.0",
+      "integrity": "sha512-N/e+BabBYytviy+LEGNsU3wizmeco82t8oRH5B/4etVMdtkJsOiKanvZkYsq2N6od7YMAZMbmevmF/3pMZEYtg=="
+    },
+    {
+      "name": "signalk-grib-processor",
+      "version": "0.1.3",
+      "integrity": "sha512-JmgkXfXLzaMZj5GGaRwoh/DA64qZjGS4Fbl1wdPvVfzgbcSX8YfnnQenF5IyUookfNO7B0u6+iasn5yW709KMg=="
+    },
+    {
+      "name": "@sailingnaturali/signalk-dsc",
+      "version": "0.11.0",
+      "integrity": "sha512-uFZXlC6oGwOcCIexlgisc/WHcucD/ZKgcm0OgsV23XoCn62HNV5RLX8uu3asriXLRmYT8hCXISkL8LoeITm3gQ=="
+    },
+    {
+      "name": "signalk-route-planner",
+      "version": "0.9.0",
+      "integrity": "sha512-Bv9Yik6NtpLFH6tLULODw5C+9SSTJnm5d4xiqJTYMyqHc/cmNjO4U3RcmKSNljNd892Gel1rcsPFl67c86ngPA=="
+    },
+    {
+      "name": "@signalk/set-system-time",
+      "version": "1.5.0",
+      "integrity": "sha512-aNmBvp5HDUI1XOoSdJu/OMV7k9YIB5dboi7ZbQw7pnDi2E8QIv9U/lqzsXzKOhLocn6wHBRt+WWSbGGRQirlVg=="
+    },
+    {
+      "name": "crowd-depth",
+      "version": "1.3.0",
+      "integrity": "sha512-EWzEUObgWbnb2vNfpyq+zVTIU2sSKQR4AsBEFWi1ka8CFT4lQZ5D+5RrzSkDMRM6YWNg9S4HNGhL1mL7Eo/b6A=="
+    },
+    {
+      "name": "@captnoliv/signalk-autopolar",
+      "version": "1.5.0",
+      "integrity": "sha512-4DlXVDSIicBYgUpLqpR26tfnJcC6lscV92IqXBsWBbmi8vLaVyU6P1taGQbJ7A6oaIEP9wIqXASv81lnSQLU2Q=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-reticulum",
+      "version": "0.11.1",
+      "integrity": "sha512-UPuK3mE6fRxR4fV5hi8CAORQCyiog0BPZalGmBdzde/9gzJzrcCPMJrXvi0Eqb7LWXng1pQz3CYsMv9DuCUGjA=="
+    },
+    {
+      "name": "@meri-imperiumi/signalk-corridor-tile-downloader",
+      "version": "0.6.1",
+      "integrity": "sha512-9r6EFj+850C5OxoAVKk1nXT0udPvwiLuwlJSwdkjrXb5SOg2msUA/ujgVtgxVt8lDV0dLGR2b9Xt6L0IUZQiSw=="
+    },
+    {
+      "name": "signalk-updater",
+      "version": "1.0.1",
+      "integrity": "sha512-ybGDUWBKolhk23XHYaFnR2w+wnZXNp0hTVTEKpufM/JDl8vkE5Zupe67ajBXyikHtFBIRCy+A5xSMkjv3AgFLA=="
+    }
+  ]
+}

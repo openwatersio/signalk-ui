@@ -1,28 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import Form from '@rjsf/core'
+import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
+import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
   deepEquals,
+  type ErrorSchema,
   type ErrorTransformer,
+  type FieldProps,
   type RJSFSchema,
   type RJSFValidationError,
+  toErrorList,
   type UiSchema
 } from '@rjsf/utils'
 import { customizeValidator } from '@rjsf/validator-ajv8'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
-import { asObject, withDefaults } from './defaults'
+import { asObject, defaultsFor, withDefaults } from './defaults'
+import { EmptyContext, useEmpty } from './empty'
 import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
 import { widgets } from './widgets'
-import { countFields, explainRest } from './schema'
+import { countFields, explainRest, hasErrors } from './schema'
 
 /** Searchable forms longer than this get a search box. */
 const LONG_FORM = 20
 const FORM_ID = 'settings'
 /** Gives every error, which is what it takes to tell the ones on the page from the rest. */
 const validator = customizeValidator({ suppressDuplicateFiltering: 'all' })
+
+const NullField = getDefaultRegistry().fields.NullField as ComponentType<FieldProps>
+/**
+ * Plugins make headings from a setting that is always null. RJSF fills each in when the form opens, which would count as
+ * a change that nobody made. A required one has to be there to save.
+ */
+const fields = { NullField: (props: FieldProps) => (props.required ? <NullField {...props} /> : null) }
 
 interface SettingsFormProps {
   schema: RJSFSchema
@@ -38,11 +49,23 @@ interface SettingsFormProps {
   saveLabel?: string
   /** What hasn't happened yet, beside that button. */
   saveStatus?: string
-  /** Gives a long form its own search box, for settings that Settings doesn't search. */
+  /** What goes above the form and changes a setting it doesn't show, which is saved along with the rest. */
+  above?: (data: Record<string, unknown>, change: (more: Record<string, unknown>) => void) => ReactNode
+  /** Gives a long form its own search box, which narrows the form where it is. */
   canSearch?: boolean
+  /** For a plugin's settings, which fill in as they do in the standard admin UI: a menu of titled choices starts at its first. */
+  isPlugin?: boolean
 }
 
-export default function SettingsForm({
+/**
+ * Starts over on each page. One page can follow another with the same form, and what was typed for one connection or user
+ * would then be saved to the next. Leaving asks first, except for an address typed by hand, which the router can't stop.
+ */
+export default function SettingsForm(props: SettingsFormProps) {
+  return <PageForm key={useLocation().pathname} {...props} />
+}
+
+function PageForm({
   schema: given,
   uiSchema,
   configuration,
@@ -52,10 +75,12 @@ export default function SettingsForm({
   transformErrors,
   saveLabel,
   saveStatus = 'Not added yet',
-  canSearch
+  above,
+  canSearch,
+  isPlugin = false
 }: SettingsFormProps) {
   const schema = useMemo(() => asObject(given), [given])
-  const saved = useMemo(() => withDefaults(schema, configuration), [schema, configuration])
+  const saved = useMemo(() => withDefaults(schema, configuration, isPlugin), [schema, configuration, isPlugin])
   const [basis, setBasis] = useState(saved)
   const [data, setData] = useState(saved)
   const [find, setFind] = useState('')
@@ -72,6 +97,27 @@ export default function SettingsForm({
       // It throws when a setting's name has a quote in it. The error still shows.
     }
   }, [failed])
+  /**
+   * RJSF drops what it found wrong when the schema changes, such as when a list of choices arrives after Save. This
+   * runs after RJSF has asked for that and before it draws, and puts back what was showing and is still wrong. Nobody
+   * pressed Save, so nothing else is marked, and the cursor and the search stay where they are.
+   */
+  const drawn = useRef(schema)
+  useLayoutEffect(() => {
+    if (deepEquals(drawn.current, schema)) return
+    drawn.current = schema
+    const shown = form.current?.state.errorSchema
+    if (!form.current || !shown || !hasErrors(shown)) return
+    const errorSchema = stillWrong(form.current.validate(form.current.state.formData, schema).errorSchema, shown)
+    const errors = toErrorList(errorSchema)
+    form.current.setState({
+      errors,
+      errorSchema,
+      schemaValidationErrors: errors,
+      schemaValidationErrorSchema: errorSchema
+    })
+  }, [schema])
+  const { empty, forget } = useEmpty(transformErrors)
   const isChanged = !isSame(data, basis)
   const setting = useSearchParams()[0].get('setting')
 
@@ -84,6 +130,7 @@ export default function SettingsForm({
 
   return (
     <div className="@container">
+      {above?.(data, (more) => setData((now) => ({ ...now, ...more })))}
       {canSearch && countFields(schema) > LONG_FORM && (
         <div className="mb-4">
           <SearchField label="Search these settings" value={find} onChange={setFind} />
@@ -92,33 +139,37 @@ export default function SettingsForm({
       <SoughtContext value={setting ? `root_${setting}` : undefined}>
         <FindContext value={find}>
           <AttemptContext value={failed.attempt}>
-            <Form
-              ref={form}
-              id={FORM_ID}
-              schema={schema}
-              uiSchema={uiSchema}
-              formData={data}
-              validator={validator}
-              templates={templates}
-              widgets={widgets}
-              noHtml5Validate
-              showErrorList={false}
-              transformErrors={(errors, ui) => {
-                const rest = explainRest(errors, ui)
-                return transformErrors?.(rest, ui) ?? rest
-              }}
-              onChange={(event) => setData(event.formData as Record<string, unknown>)}
-              onError={([first]) => {
-                setFind('')
-                setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
-              }}
-              onSubmit={(event) => {
-                if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
-              }}
-            >
-              {/* An empty child stops the form adding its own button. */}
-              <></>
-            </Form>
+            <EmptyContext value={empty}>
+              <Form
+                ref={form}
+                id={FORM_ID}
+                schema={schema}
+                uiSchema={uiSchema}
+                formData={data}
+                validator={validator}
+                experimental_defaultFormStateBehavior={defaultsFor(isPlugin)}
+                templates={templates}
+                widgets={widgets}
+                fields={fields}
+                noHtml5Validate
+                showErrorList={false}
+                transformErrors={(errors, ui) => {
+                  const rest = explainRest(errors, ui)
+                  return transformErrors?.(rest, ui) ?? rest
+                }}
+                onChange={(event) => setData(event.formData as Record<string, unknown>)}
+                onError={([first]) => {
+                  setFind('')
+                  setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
+                }}
+                onSubmit={(event) => {
+                  if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
+                }}
+              >
+                {/* An empty child stops the form adding its own button. */}
+                <></>
+              </Form>
+            </EmptyContext>
           </AttemptContext>
         </FindContext>
       </SoughtContext>
@@ -127,8 +178,15 @@ export default function SettingsForm({
           form={FORM_ID}
           status={isSaving ? 'Saving…' : saveLabel ? saveStatus : isChanged ? 'Not saved yet' : 'Not set up yet'}
           isSaving={isSaving}
-          label={saveLabel ?? (isFirstTime ? 'Save and turn on' : 'Save')}
-          onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}
+          label={saveLabel ?? (isFirstTime ? 'Save and enable' : 'Save')}
+          onCancel={
+            isChanged && !saveLabel
+              ? () => {
+                  setData(basis)
+                  forget()
+                }
+              : undefined
+          }
         />
       )}
       <LeaveGuard when={isChanged} isSaving={isSaving} />
@@ -139,3 +197,15 @@ export default function SettingsForm({
 /** The form fills in unset fields as undefined, which is the same as leaving them out. */
 const isSame = (a: unknown, b: unknown) =>
   deepEquals(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)))
+
+/** What is wrong now, of what was showing. */
+function stillWrong(now: ErrorSchema, shown: ErrorSchema): ErrorSchema {
+  const kept: Record<string, unknown> = {}
+  for (const [key, found] of Object.entries(now)) {
+    const was = (shown as Record<string, unknown>)[key]
+    if (key === '__errors') {
+      if (Array.isArray(was) && was.length) kept[key] = found
+    } else if (was) kept[key] = stillWrong(found as ErrorSchema, was as ErrorSchema)
+  }
+  return kept as ErrorSchema
+}

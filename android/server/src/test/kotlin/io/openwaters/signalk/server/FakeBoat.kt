@@ -28,6 +28,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     var requestStatus = 200
     var level = "admin"
     var own = "{}"
+    /** Who asks for access. */
+    @Volatile var requests = "[]"
+    /** Each answer it was given, with what came along. */
+    val answers = CopyOnWriteArrayList<String>()
     /** All the boat's data, for a test that needs more than its speed. */
     @Volatile var tree: String? = null
     /** What stands in for the server on some of its paths, such as a page from something on the way. */
@@ -38,6 +42,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     val asked = CopyOnWriteArrayList<String>()
     val sent = CopyOnWriteArrayList<String>()
     @Volatile var socket: WebSocket? = null
+    /** What it says about itself to each connection that asks for that. */
+    val events = CopyOnWriteArrayList<String>()
+    /** The connection that asked for it. */
+    @Volatile var eventSocket: WebSocket? = null
     /** What it sends to each connection that asks for its notifications. */
     val raised = CopyOnWriteArrayList<String>()
     /** It says when it has sent all of them. */
@@ -68,12 +76,20 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         val isIn = !isLocked || bearer == token
         instead[request.url.encodedPath]?.let { return it() }
         return when (val path = request.url.encodedPath) {
-            "/signalk" -> json("""{"endpoints":{"v1":{}}}""")
+            "/signalk" -> json("""{"endpoints":{"v1":{}},"server":{"id":"signalk-server-node","version":"2.33.0"}}""")
             "/signalk/v1/stream" ->
                 if (bearer != null && !isIn) json("", 401) else MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         webSocket.send("""{"name":"signalk-server","self":"$self"${time?.let { ""","timestamp":"$it"""" }.orEmpty()}}""")
                         if (request.url.queryParameter("sendMeta") != null) socket = webSocket
+                        if (request.url.queryParameter("serverevents") == null) return
+                        for (event in events) webSocket.send(event)
+                        eventSocket = webSocket
+                    }
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = closed(webSocket)
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = closed(webSocket)
+                    private fun closed(webSocket: WebSocket) {
+                        if (eventSocket === webSocket) eventSocket = null
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         sent += text
@@ -99,6 +115,12 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
             "/signalk/v1/requests/7" -> json(requestAnswer, requestStatus)
             else -> when {
                 !isIn -> json("Unauthorized", 401)
+                request.method != "GET" -> {
+                    answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
+                    if (request.method == "PUT") requests = "[]"
+                    json("\"Request updated\"")
+                }
+                path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")
                 path.startsWith("/signalk/v1/applicationData/global") -> json("""{"home":{"pages":[{"items":[{"type":"app","id":"kip"}]}]}}""")
                 path.startsWith("/signalk/v1/applicationData") -> json(own)

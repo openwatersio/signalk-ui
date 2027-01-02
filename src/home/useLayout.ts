@@ -125,18 +125,23 @@ export function useLayout(apps: App[] = [], starters = '') {
     [client, savesOnServer, who]
   )
 
+  /** Still finding out what was saved. Showing every app meanwhile would make Home jump. */
+  const isPending = (savesOnServer && ownQuery.isPending) || (hasServerCopy && boatQuery.isPending)
+  /**
+   * This person's layout couldn't be read, so there is nothing right to show or to change. The boat's failing only
+   * falls back to every app, which still opens them all.
+   */
+  const error = savesOnServer && !ownQuery.data ? ownQuery.error : null
+
   return {
     pages,
     lastUsed: own.lastUsed,
-    /** Still finding out what was saved. Showing every app meanwhile would make Home jump. */
-    isPending: (savesOnServer && ownQuery.isPending) || (hasServerCopy && boatQuery.isPending),
+    isPending,
+    /** Nobody has arranged Home, for this person or for the boat, as far as could be read. */
+    isDefault: !isPending && !error && !own.pages && !boat.pages,
     /** Whether this person has their own arrangement. */
     isArranged: !!own.pages,
-    /**
-     * This person's layout couldn't be read, so there is nothing right to show or to change. The boat's failing only
-     * falls back to every app, which still opens them all.
-     */
-    error: savesOnServer && !ownQuery.data ? ownQuery.error : null,
+    error,
     retry: () => void Promise.all([ownQuery.refetch(), !!boatQuery.error && boatQuery.refetch()]),
     /**
      * The last read of a layout failed, so what shows may be old, or every app standing in for a boat layout that
@@ -151,8 +156,11 @@ export function useLayout(apps: App[] = [], starters = '') {
       (id: string) => change('lastUsed', (saved) => ({ ...saved.lastUsed, [id]: Date.now() }), { quietly: true }),
       [change]
     ),
-    /** What this person chose to have behind Home, and what the boat has for everyone who hasn't chosen. */
-    background: useMemo(() => ({ own: own.background, boat: boat.background }), [own.background, boat.background]),
+    /** What this person chose to have behind every page, and what the boat has for everyone who hasn't chosen. */
+    background: useMemo(
+      () => ({ own: own.background, boat: boat.background, isBoatKnown: !hasServerCopy || !!boatQuery.data }),
+      [own.background, boat.background, hasServerCopy, boatQuery.data]
+    ),
     /** With nothing, back to the boat's background. */
     setBackground: useCallback((next?: Background) => change('background', () => next), [change]),
     /** For admins: makes this the background for everyone who hasn't chosen their own. */

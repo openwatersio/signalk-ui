@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
+import { EditableSelect } from '@/components/EditableSelect'
 import { BARE, Line } from '@/components/Line'
 import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
@@ -23,18 +24,19 @@ import {
   choiceOf,
   deviceName,
   devicesOf,
+  directionOf,
   displayOf,
   isSetUp,
   optionsOf,
-  readWidget,
   rootOf,
   sampleOf,
+  sharesUnit,
   sizeOf,
   slotData,
   unitsFor,
   type Context
 } from './slots'
-import type { OptionDef, SlotDef, WidgetType } from './types'
+import { SPANS, type Direction, type OptionDef, type SlotDef, type WidgetType } from './types'
 import { Preview } from './Widget'
 
 export const SIZE_NAMES: Record<Size, string> = { '1x1': 'Small', '2x1': 'Wide', '1x2': 'Tall', '2x2': 'Large' }
@@ -76,13 +78,92 @@ const lacksRange = (item: WidgetItem, context: Context) =>
     )
   })
 
+interface SettingsBarProps {
+  title: string
+  isNew?: boolean
+  canSave: boolean
+  onClose: () => void
+  onBack?: () => void
+}
+
+/** The top of a widget's settings: the way out, what kind it is, and the button that saves them. */
+export function SettingsBar({ title, isNew, canSave, onClose, onBack }: SettingsBarProps) {
+  return (
+    <div className="flex flex-none items-center justify-between gap-2 p-3">
+      {/* A new widget came from the gallery, and the way back to it is how its kind is changed. */}
+      {isNew && onBack ? (
+        <Button type="button" variant="ghost" onClick={onBack}>
+          <ChevronLeft className="size-5" />
+          Widgets
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      )}
+      <h2 className="truncate text-base font-semibold">{title}</h2>
+      <Button type="submit" disabled={!canSave}>
+        {isNew ? 'Add' : 'Save'}
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * The widget at every size it comes in, as it will show, with the chosen one marked. Too many for one row are paired:
+ * two to a row, so sizes of one width are over each other and sizes of one height are side by side.
+ */
+export function Sizes({ isPaired, children }: { isPaired?: boolean; children: ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label="Size"
+      className={cn(
+        'items-end justify-center gap-2 rounded-xl bg-muted/50 p-3',
+        isPaired ? 'grid grid-cols-[auto_auto] justify-items-center' : 'flex flex-wrap'
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+interface SizeButtonProps {
+  name: string
+  isChosen: boolean
+  isDisabled?: boolean
+  onChoose: () => void
+  /** A picture of the widget at this size. */
+  children: ReactNode
+}
+
+export function SizeButton({ name, isChosen, isDisabled, onChoose, children }: SizeButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      aria-pressed={isChosen}
+      disabled={isDisabled}
+      onClick={onChoose}
+      className={cn(
+        'group flex flex-col items-center gap-1 rounded-2xl p-1 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'opacity-60 hover:opacity-100 disabled:opacity-30 aria-pressed:text-foreground aria-pressed:opacity-100'
+      )}
+    >
+      {/* Only the picture is marked, so the names of all of them are in the same place. */}
+      <span className="rounded-2xl p-1.5 group-aria-pressed:bg-muted group-aria-pressed:ring-2 group-aria-pressed:ring-primary">
+        {children}
+      </span>
+      {name}
+    </button>
+  )
+}
+
 function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSettingsProps & { item: WidgetItem }) {
   const [draft, setDraft] = useState(item)
   // The slot a path is being chosen for.
   const [choosing, setChoosing] = useState<string>()
   const [hasProblem, setHasProblem] = useState(false)
-  // Kept apart from the name itself, which is empty between choosing to write one and writing it.
-  const [isCustom, setIsCustom] = useState(() => optionsOf(item).label !== undefined)
   // What the Advanced button last asked for. Until it is touched, Advanced is open when it has had a reason to be.
   const [asked, setAsked] = useState<boolean>()
   // A reason is something already set there, so a choice made earlier isn't hidden, or a widget with no range to
@@ -90,8 +171,13 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   // in the middle of typing it. The range is looked at on every draw, since a value's own can arrive after the form.
   const [hadReason, setHadReason] = useState(
     () =>
-      Object.values(optionsOf(item)).some((value) => value !== undefined) ||
-      Object.keys(typeOf(item.widget)?.slots ?? {}).some((name) => Object.keys(choiceOf(item, name) ?? {}).length > 1)
+      // How far back a graph goes and which way it runs are set above Advanced.
+      Object.entries(optionsOf(item)).some(
+        ([name, value]) => name !== 'span' && name !== 'direction' && value !== undefined
+      ) ||
+      Object.keys(typeOf(item.widget)?.slots ?? {}).some((name) =>
+        Object.keys(choiceOf(item, name) ?? {}).some((key) => key !== 'path')
+      )
   )
   const needsRange = lacksRange(draft, context)
   if (needsRange && !hadReason) setHadReason(true)
@@ -128,17 +214,32 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
       />
     )
   const slot = choosing && type.slots[choosing]
+  const others = Object.keys(type.slots).flatMap((name) =>
+    name === choosing ? [] : (choiceOf(draft, name)?.path ?? [])
+  )
   if (choosing && slot)
     return (
       <PathPicker
         slot={slot}
-        items={items}
+        // A value has one line, so the ones the graph has aren't offered again.
+        items={slot.with ? items.filter(({ path }) => !others.includes(path)) : items}
+        // A further line of a graph is on the first one's axis.
+        like={slot.with ? context.byPath.get(choiceOf(draft, slot.with)?.path ?? '') : undefined}
         chosen={choiceOf(draft, choosing)?.path}
         onBack={() => setChoosing(undefined)}
         onChoose={(path) => {
           // A unit, range or source chosen for one path means nothing for another.
           // What is saved for the other slots stays as it is, whatever it holds.
-          const next = { ...draft, paths: { ...draft.paths, [choosing]: { path } } }
+          // A graph's further lines are on its own value's axis. One in another unit has no place on it, and one of the
+          // value chosen now would be drawn twice.
+          const kept = Object.entries(draft.paths ?? {}).filter(([name]) => {
+            const other = type.slots[name]?.with === choosing ? choiceOf(draft, name)?.path : undefined
+            return !other || (other !== path && sharesUnit(context, other, path))
+          })
+          const next = {
+            ...draft,
+            paths: { ...Object.fromEntries(kept), [choosing]: { path } }
+          }
           setDraft(next)
           // A new value with nothing to draw against opens Advanced again, even after it was closed.
           if (lacksRange(next, context)) setAsked(undefined)
@@ -152,7 +253,16 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   const slots = Object.entries(type.slots).filter(
     ([name, each]) => !device || (each.scaled && context.byPath.has(choiceFor(draft, type, name)?.path ?? ''))
   )
-  const automatic = readWidget({ ...draft, options: { ...draft.options, label: undefined } }, type, context).name
+  // The next line a graph can have: the first one nothing is chosen for, once the graph has its own value.
+  const nextLine = slots.find(([name, each]) => each.with && !choiceOf(draft, name) && choiceOf(draft, each.with))?.[0]
+  const nameAt = (path: string) => itemName(context.byPath.get(path) ?? { path })
+  const [graph, { span } = {}] = slots.find(([, each]) => each.span) ?? []
+  const direction = directionOf(draft, size, !!graph && slotData(choiceOf(shown.item, graph), shown.context).isSided)
+  /** A name chosen from the list or written by hand. Only one of the two is kept, and an automatic name leaves nothing. */
+  const setName = (key: 'name' | 'label', next?: string) => {
+    const { name: _, label: __, ...options } = draft.options ?? {}
+    setDraft({ ...draft, options: next ? { ...options, [key]: next } : options })
+  }
   /** A change to how one slot is shown. A device's slot is then kept by its path, as one chosen by hand is. */
   const changeSlot = (name: string, change: Partial<SlotChoice>) => {
     const path = choiceFor(draft, type, name)?.path
@@ -166,48 +276,27 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         onSave(draft)
       }}
     >
-      <div className="flex flex-none items-center justify-between gap-2 p-3">
-        {/* A new widget came from the gallery, and the way back to it is how its kind is changed. */}
-        {isNew && onBack ? (
-          <Button type="button" variant="ghost" onClick={onBack}>
-            <ChevronLeft className="size-5" />
-            Widgets
-          </Button>
-        ) : (
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        )}
-        <h2 className="truncate text-base font-semibold">{type.name}</h2>
-        <Button type="submit" disabled={!isSetUp(draft, type) || hasProblem}>
-          {isNew ? 'Add' : 'Save'}
-        </Button>
-      </div>
+      <SettingsBar
+        title={type.name}
+        isNew={isNew}
+        canSave={isSetUp(draft, type) && !hasProblem}
+        onClose={onClose}
+        onBack={onBack}
+      />
       {/* Outside what scrolls, so a change further down the form can be seen as it is made. */}
       <div className="flex-none border-t px-4 pt-4 pb-3">
-        {/* The widget at every size it comes in, as it will show, with the chosen one marked. */}
-        <div
-          role="group"
-          aria-label="Size"
-          className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-muted/50 p-3"
-        >
+        <Sizes isPaired={type.sizes.length > 3}>
           {type.sizes.map((each) => (
-            <button
+            <SizeButton
               key={each}
-              type="button"
-              aria-label={SIZE_NAMES[each]}
-              aria-pressed={size === each}
-              onClick={() => setDraft({ ...draft, size: each })}
-              className={cn(
-                'flex flex-col items-center gap-1.5 rounded-2xl p-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                'opacity-60 hover:opacity-100 aria-pressed:bg-muted aria-pressed:text-foreground aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary'
-              )}
+              name={SIZE_NAMES[each]}
+              isChosen={size === each}
+              onChoose={() => setDraft({ ...draft, size: each })}
             >
               <Preview {...shown} size={each} scale={type.sizes.length > 2 ? 0.55 : 0.7} />
-              {SIZE_NAMES[each]}
-            </button>
+            </SizeButton>
           ))}
-        </div>
+        </Sizes>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Card className="divide-y">
@@ -215,23 +304,92 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
             <Chooser
               title={device.title}
               line={
-                root ? `${deviceName(root, device, context.byPath)} · ${root}` : `Which ${device.noun} the widget shows`
+                root
+                  ? `${deviceName(root, device, context.byPath)} · ${root}`
+                  : `Which ${device.title.toLowerCase()} the widget shows`
               }
               onChoose={() => setChoosing(DEVICE)}
             />
           ) : (
-            slots.map(([name, each]) => (
-              <SlotFields
-                key={name}
-                part="value"
-                slot={each}
-                choice={choiceOf(draft, name)}
-                context={context}
-                onChoose={() => setChoosing(name)}
-                onChange={(change) => changeSlot(name, change)}
-                onProblem={setHasProblem}
-              />
-            ))
+            // A graph's further lines are there once they are added.
+            slots
+              .filter(([name, each]) => !each.with || choiceOf(draft, name))
+              .map(([name, each]) => (
+                <div key={name} className="flex items-center">
+                  <div className="min-w-0 flex-1">
+                    <SlotFields
+                      part="value"
+                      slot={each}
+                      choice={choiceOf(draft, name)}
+                      context={context}
+                      onChoose={() => setChoosing(name)}
+                      onChange={(change) => changeSlot(name, change)}
+                      onProblem={setHasProblem}
+                    />
+                  </div>
+                  {each.with && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="mr-2"
+                      aria-label={`Remove ${nameAt(choiceOf(draft, name)!.path)}`}
+                      title="Remove"
+                      onClick={() => {
+                        const { [name]: _, ...paths } = draft.paths ?? {}
+                        setDraft({ ...draft, paths })
+                      }}
+                    >
+                      <X />
+                    </Button>
+                  )}
+                </div>
+              ))
+          )}
+          {nextLine && (
+            <button
+              type="button"
+              onClick={() => setChoosing(nextLine)}
+              className="flex min-h-14 w-full items-center px-4 py-3 text-left font-medium text-primary outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            >
+              Add value
+            </button>
+          )}
+          {span !== undefined && (
+            <Line label={SPAN}>
+              {(id) => (
+                <Choice
+                  id={id}
+                  value={String(optionsOf(draft).span ?? span)}
+                  options={SPANS.map((seconds): [string, string] => [String(seconds), SPAN_NAMES[seconds]])}
+                  onChange={(next) => setOption('span', Number(next) === span ? undefined : Number(next))}
+                />
+              )}
+            </Line>
+          )}
+          {span !== undefined && (
+            <div role="group" aria-label={DIRECTION} className="flex items-center justify-between gap-3 py-2 pr-2 pl-4">
+              <span aria-hidden className="font-medium">
+                {DIRECTION}
+              </span>
+              <span className="flex gap-1">
+                {(['horizontal', 'vertical'] satisfies Direction[]).map((each) => (
+                  <SizeButton
+                    key={each}
+                    name={DIRECTION_NAMES[each]}
+                    isChosen={each === direction}
+                    onChoose={() => setOption('direction', each)}
+                  >
+                    <Preview
+                      context={shown.context}
+                      item={{ ...shown.item, options: { ...shown.item.options, direction: each } }}
+                      size={size}
+                      scale={0.45}
+                    />
+                  </SizeButton>
+                ))}
+              </span>
+            </div>
           )}
         </Card>
         {/* A value's own settings in Data already say how to show it, so most widgets need nothing below here. */}
@@ -248,25 +406,28 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         </button>
         {isAdvanced && (
           <Card className="mt-1 divide-y">
-            {slots.map(([name, each]) => (
-              <SlotFields
-                key={name}
-                part="more"
-                slot={each}
-                // A device shows several values, so each one's settings say which they are for.
-                heading={device ? each.title : undefined}
-                choice={choiceFor(draft, type, name)}
-                context={context}
-                onChoose={() => setChoosing(name)}
-                onChange={(change) => changeSlot(name, change)}
-                onProblem={setHasProblem}
-              />
-            ))}
+            {/* A graph's further lines are on the first one's axis, in its unit. */}
+            {slots
+              .filter(([, each]) => !each.with)
+              .map(([name, each]) => (
+                <SlotFields
+                  key={name}
+                  part="more"
+                  slot={each}
+                  // A device shows several values, so each one's settings say which they are for.
+                  heading={device ? each.title : undefined}
+                  choice={choiceFor(draft, type, name)}
+                  context={context}
+                  onChoose={() => setChoosing(name)}
+                  onChange={(change) => changeSlot(name, change)}
+                  onProblem={setHasProblem}
+                />
+              ))}
             <Line label="Name">
               {(id) => (
-                <Choice
+                <EditableSelect
                   id={id}
-                  value={isCustom ? 'custom' : (optionsOf(draft).name ?? SAME)}
+                  value={optionsOf(draft).name ?? SAME}
                   options={[
                     [SAME, 'Automatic'],
                     // A device's name has one length.
@@ -275,33 +436,15 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
                       : ([
                           ['short', 'Short'],
                           ['full', 'Full']
-                        ] as [string, string][])),
-                    ['custom', 'Custom']
+                        ] as [string, string][]))
                   ]}
-                  onChange={(next) => {
-                    setIsCustom(next === 'custom')
-                    const options: Record<string, unknown> = { ...draft.options, name: next }
-                    // Only what someone chose is saved, and a name of their own is kept as its words alone.
-                    if (next === SAME || next === 'custom') delete options.name
-                    if (next !== 'custom') delete options.label
-                    setDraft({ ...draft, options })
-                  }}
+                  text={optionsOf(draft).label ?? ''}
+                  onChoose={(next) => setName('name', next === SAME ? undefined : next)}
+                  // Spaces alone would leave the widget with no name to see.
+                  onWrite={(words) => setName('label', words.trim() && words)}
                 />
               )}
             </Line>
-            {isCustom && (
-              <Line label="Custom name">
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={optionsOf(draft).label ?? ''}
-                    placeholder={automatic}
-                    className={BARE}
-                    onChange={(event) => setOption('label', event.target.value)}
-                  />
-                )}
-              </Line>
-            )}
             {Object.entries(type.options?.properties ?? {}).map(([name, option]) => (
               <OptionField
                 key={name}
@@ -342,13 +485,18 @@ function Choice({ id, value, options, onChange }: ChoiceProps) {
   )
 }
 
+const SPAN = 'Time range'
+const DIRECTION = 'Orientation'
+const DIRECTION_NAMES: Record<Direction, string> = { horizontal: 'Horizontal', vertical: 'Vertical' }
+const SPAN_NAMES: Record<(typeof SPANS)[number], string> = { 3600: '1 h', 21600: '6 h', 86400: '24 h', 604800: '7 d' }
+
 // A select can't hold an empty value, so this stands for "whatever it would be anyway".
 const SAME = '-'
 // What is being chosen when it is the widget's device and not one of its slots, which are named by their type.
 const DEVICE = '\u0000device'
 
 /** A row that leads to choosing something, and says what is chosen. */
-function Chooser({ title, line, onChoose }: { title: string; line: string; onChoose: () => void }) {
+export function Chooser({ title, line, onChoose }: { title: string; line: string; onChoose: () => void }) {
   return (
     <button
       type="button"
@@ -662,15 +810,17 @@ function DevicePicker({ type, items, context, chosen, onBack, onChoose }: Device
 interface PathPickerProps {
   slot: SlotDef
   items: readonly Item[]
+  /** The value whose unit the ones offered share. */
+  like?: Item
   chosen?: string
   onBack: () => void
   onChoose: (path: string) => void
 }
 
 /** The boat's values that can fill a slot, to search and pick from. */
-function PathPicker({ slot, items, chosen, onBack, onChoose }: PathPickerProps) {
+function PathPicker({ slot, items, like, chosen, onBack, onChoose }: PathPickerProps) {
   const [query, setQuery] = useState('')
-  const fitting = useMemo(() => candidates(items, slot), [items, slot])
+  const fitting = useMemo(() => candidates(items, slot, like), [items, slot, like])
   const found = fitting.filter((item) => matches(item, query))
   return (
     <>

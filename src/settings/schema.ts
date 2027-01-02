@@ -46,8 +46,9 @@ function textOf(name: string, schema: RJSFSchema): string {
 export function summaryOf(value: unknown): string {
   if (Array.isArray(value)) return value.length ? String(value.length) : 'None'
   if (value && typeof value === 'object') {
-    const isOn = Object.entries(value).find(([key, v]) => typeof v === 'boolean' && /^(enabled?|active|on)$/i.test(key))
-    if (isOn) return isOn[1] ? 'On' : 'Off'
+    const flag = Object.entries(value).find(([key, v]) => typeof v === 'boolean' && /^(enabled?|active|on)$/i.test(key))
+    if (flag && /^enable/i.test(flag[0])) return flag[1] ? 'Enabled' : 'Disabled'
+    if (flag) return flag[1] ? 'On' : 'Off'
   }
   return ''
 }
@@ -107,11 +108,14 @@ export const explain =
       return message ? { ...error, message } : error
     })
 
+/** For a menu whose value isn't one of its choices. */
+export const NOT_LISTED = 'Choose one from the list'
+
 /** Where an error is, as ".antennas.0.source". An empty setting outside any group comes without the first dot. */
 const dotted = (property = '') => (property && !property.startsWith('.') ? `.${property}` : property)
 
 /**
- * Leaves only the errors someone can see and fix, and rewords what no form has its own words for. An add-on names its
+ * Leaves only the errors someone can see and fix, and rewords what no form has its own words for. A plugin names its
  * own settings, so an empty one is only "Required": its name might not read well in a sentence.
  *
  * Where one choice brings up others, a form is checked against every choice, and all but the one made fail. Their errors
@@ -145,7 +149,7 @@ export const explainRest: ErrorTransformer = (errors) => {
     .filter(({ schemaPath }) => !isMenu(menuOf(schemaPath)))
     .map((error) => {
       if (error.name === 'required') return { ...error, message: 'Required' }
-      return isMenu(error.schemaPath) ? { ...error, message: 'Choose one from the list' } : error
+      return error.name === 'enum' || isMenu(error.schemaPath) ? { ...error, message: NOT_LISTED } : error
     })
     .filter(({ property, message }) => {
       const said = `${property} ${message}`

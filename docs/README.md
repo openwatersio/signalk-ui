@@ -5,22 +5,30 @@
 - [Design guidelines](design/README.md): the rules a screen is checked against
 - [Contributing](../CONTRIBUTING.md): the process for building and contributing to this project
 - [Roadmap](ROADMAP.md): the stages, what is done and what comes next
+- [Performance](performance.md): what the project holds to, how a page's cost is measured, what the pages cost and what costs more than it should
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, with the evidence for each
 
 ## Features
 
-- [Home](features/home.md): the boat's apps and widgets, on pages people arrange
+- [Home](features/home.md): the boat's apps and widgets, on dashboards people arrange
 - [Plugins](features/plugins.md): one page for each, and how people find one among hundreds
 - [Colors](features/colors.md): how the UI chooses between light, dark and night
 - [Data](features/data.md): browsing what the boat reports, alarm limits, and pausing
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
 - [Settings](features/settings.md): what is where, and finding a single setting
+- [Signing in](features/signing-in.md): requesting an account, and what happens when a sign-in ends
 
 ## Specs
 
-- [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
-- [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
-- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
+- [Home](specs/home.md): apps, the header, the background, dashboards, eleven kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
+- [The main menu](specs/navigation.md): dashboards in the menu, Notifications and its tab on a phone, the bar over an open app, and Settings for everyone. Built on the web
+- [Widgets](specs/widgets.md): how widgets work, in one place: the format, values, units and alarm colors, layout, controls, the web and the apps, plugins, and what is open. Built in part
+- [Settings pages as files](specs/settings-forms.md): the format that seven pages of settings are written in, for the web and both apps to read. Built on the web
+- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as reaching a phone that is asleep
+
+## Proposals
+
+- [UI host](proposals/ui-host.md): what an app that shows plugins does for them, and how a plugin says what it has. Whether widgets are declared in `plotterExtensions` is open and undecided
 
 ## Native apps
 
@@ -32,15 +40,4 @@
 
 ## Research
 
-- [Signal K's admin UI](research/01-admin-ui.md): every page, and what a new UI can add
-- [Signal K UI ecosystem](research/02-signalk-ui-ecosystem.md): KIP, Skip, Freeboard-SK, App Dock and the app store
-- [Platform constraints](research/03-platform-constraints.md): what a plugin can do on a released server
-- [Comparable platforms](research/04-comparable-platforms.md): Home Assistant and others
-- [Marine displays](research/05-marine-displays.md): Navico, Garmin, Raymarine, Victron and OpenBridge
-- [Widgets](research/06-widgets.md): how other apps and platforms define them
-- [Notifications](research/07-notifications.md): what Signal K does with them, and how ships, aircraft and hospitals do
-- [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
-- [Design systems](research/09-design-systems.md): the comparison behind how it looks
-- [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need
-- [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
-- [Charts and map plugins](research/12-charts-and-map-plugins.md): what the chart apps offer, what plugins use from them, and links to charting apps outside Signal K
+[Research](research/README.md) is a library of notes by subject, each with the question it answers and the date of its evidence.

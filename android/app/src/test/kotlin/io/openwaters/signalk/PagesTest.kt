@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -41,16 +42,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Side
 import io.openwaters.signalk.core.ValuePart
-import io.openwaters.signalk.pages.AccountPage
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.signedInAs
 import io.openwaters.signalk.server.Clients
@@ -62,6 +67,7 @@ import kotlin.math.absoluteValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,7 +116,7 @@ class PagesTest {
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
         val servers = boats(1)
         val session = servers.all.value.first()
-        show { CompositionLocalProvider(LocalUriHandler provides browser) { AccountPage(servers, session, alerts, {}, {}, Appearance.NIGHT) {} } }
+        show { CompositionLocalProvider(LocalUriHandler provides browser) { SettingsPage(session, alerts, Appearance.NIGHT) {} } }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Privacy policy"))
         text("Privacy policy").performClick()
         assertEquals(listOf("https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md"), opened)
@@ -126,11 +132,26 @@ class PagesTest {
         assertTrue("“$words” needs $needs and has $has", needs <= has)
     }
 
+    @Test fun noLineOfAHeadingHoldsOneWord() {
+        val title = "Weather Forecast has a problem"
+        show { CenteredPage(title) {} }
+        val layouts = mutableListOf<TextLayoutResult>()
+        text(title).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        val lines = layouts.single().run { (0 until lineCount).map { title.substring(getLineStart(it), getLineEnd(it)).trim() } }
+        assertEquals(listOf("Weather Forecast", "has a problem"), lines)
+    }
+
     @Test fun theColorChosenIsMarkedAtOnce() {
         showApp()
-        text("Account").performClick()
+        text("Settings").performClick()
+        text("Appearance").performClick()
         compose.onNodeWithText("Dark").performClick()
         compose.onNodeWithText("Dark").assertIsSelected()
+    }
+
+    @Test fun notificationsHasItsTabOnAPhone() {
+        showApp()
+        for (label in listOf("Home", "Data", "Notifications", "Settings")) text(label).assertIsDisplayed()
     }
 
     @Test fun everyMenuLabelIsWholeAtTheLargestText() {
@@ -182,14 +203,14 @@ class PagesTest {
     @Test @Config(qualifiers = PHONE_ON_ITS_SIDE)
     fun aPhoneOnItsSideHasItsMenuAtTheSideAndASmallTitle() {
         showApp()
-        text("Account").performClick()
-        assertTrue(text("Home").box.right < text("Servers").box.left)
-        for (row in listOf("Servers", "Alerts on this phone")) compose.onNodeWithText(row).assertIsDisplayed()
+        text("Settings").performClick()
+        assertTrue(text("Home").box.right < text("Boats").box.left)
+        for (row in listOf("Boats", "Alerts")) compose.onNodeWithText(row).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = TABLET)
     fun aFormStaysNarrowOnATablet() {
-        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(emptyList()) }, onAdded = { _, _, _ -> }) }
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(Nearby()) }, onAdded = { _, _, _ -> }) }
         compose.onNodeWithText("Enter an address").performClick()
         assertForm("Connect", title = "Enter an address")
     }
@@ -201,7 +222,7 @@ class PagesTest {
 
     @Test fun boatsGoByTheirNamesUnlessTwoShareOne() {
         fun boat(name: String, host: String) = NearbyBoat(name, null, listOf("http://$host:3000"))
-        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(listOf(boat("Wren", "wren.local"), boat("Aurora", "a.local"), boat("Aurora", "b.local"))) }) { _, _, _ -> } }
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(Nearby(listOf(boat("Wren", "wren.local"), boat("Aurora", "a.local"), boat("Aurora", "b.local")))) }) { _, _, _ -> } }
         text("Wren").assertIsDisplayed()
         text("wren.local:3000").assertDoesNotExist()
         text("a.local:3000").assertIsDisplayed()
@@ -211,7 +232,7 @@ class PagesTest {
     @Test fun onlyTheBoatBeingConnectedToSpinsWhileItsAddressesChange() {
         fun boat(self: String, vararg hosts: String) = NearbyBoat("Aurora", self, hosts.map { "http://$it:3000" })
         // Nothing answers there, and it takes a while to find out.
-        val found = MutableStateFlow(listOf(boat("a", "192.0.2.1"), boat("b", "192.0.2.2")))
+        val found = MutableStateFlow(Nearby(listOf(boat("a", "192.0.2.1"), boat("b", "192.0.2.2"))))
         show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
         val spinners = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
         spinners.assertCountEquals(0)
@@ -219,13 +240,58 @@ class PagesTest {
         text("192.0.2.1:3000").performClick()
         compose.mainClock.advanceTimeByFrame()
         spinners.assertCountEquals(1)
-        found.value = listOf(boat("a", "192.0.2.1", "192.0.2.3"), boat("b", "192.0.2.2"))
+        found.value = Nearby(listOf(boat("a", "192.0.2.1", "192.0.2.3"), boat("b", "192.0.2.2")))
         compose.mainClock.advanceTimeBy(100)
         spinners.assertCountEquals(1)
     }
 
+    @Test fun aBoatBeingLookedUpGetsLongerBeforeNoneAreFound() {
+        val found = MutableStateFlow(Nearby(isLookingUp = true))
+        compose.mainClock.autoAdvance = false
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
+        compose.mainClock.advanceTimeBy(15_000)
+        text("Looking for boats…").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        text("Try again").assertIsDisplayed()
+        found.value = Nearby(listOf(NearbyBoat("Aurora", null, listOf("http://a.local:3000"))))
+        compose.mainClock.advanceTimeBy(100)
+        text("Aurora").assertIsDisplayed()
+    }
+
+    @Test fun noneAreFoundSoonWhenNoBoatIsBeingLookedUp() {
+        val found = MutableStateFlow(Nearby(isLookingUp = true))
+        compose.mainClock.autoAdvance = false
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
+        compose.mainClock.advanceTimeBy(7_000)
+        text("No boats found").assertDoesNotExist()
+        found.value = Nearby()
+        compose.mainClock.advanceTimeBy(100)
+        text("No boats found").assertIsDisplayed()
+    }
+
+    @Test fun comingBackLooksAgainFromTheStart() {
+        var searches = 0
+        val phone = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        phone.lifecycle.currentState = Lifecycle.State.RESUMED
+        val aurora = NearbyBoat("Aurora", null, listOf("http://a.local:3000"))
+        compose.mainClock.autoAdvance = false
+        show {
+            CompositionLocalProvider(LocalLifecycleOwner provides phone) {
+                AddServerPage(remember { boats(0) }, onBack = {}, nearby = { if (++searches == 1) flowOf(Nearby(listOf(aurora))) else emptyFlow() }) { _, _, _ -> }
+            }
+        }
+        compose.mainClock.advanceTimeBy(10_000)
+        text("Aurora").assertIsDisplayed()
+        for (state in listOf(Lifecycle.State.CREATED, Lifecycle.State.RESUMED)) compose.runOnUiThread { phone.lifecycle.currentState = state }
+        compose.mainClock.advanceTimeBy(1_000)
+        text("Aurora").assertDoesNotExist()
+        text("Looking for boats…").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        text("No boats found").assertIsDisplayed()
+    }
+
     @Test fun goingBackGivesUpOnTheAddress(): Unit = ServerSocket(0).use { silent ->
-        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(emptyList()) }) { _, _, _ -> } }
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(Nearby()) }) { _, _, _ -> } }
         text("Enter an address").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("127.0.0.1:${silent.localPort}")
         text("Connect").performClick()
@@ -246,7 +312,7 @@ class PagesTest {
         val servers = boats(1)
         val own = servers.open.value
         var added: List<Any?>? = null
-        show { AddServerPage(servers, onBack = {}, nearby = { flowOf(emptyList()) }) { boat, last, asks -> added = listOf(boat, last, asks) } }
+        show { AddServerPage(servers, onBack = {}, nearby = { flowOf(Nearby()) }) { boat, last, asks -> added = listOf(boat, last, asks) } }
         text("Try the demo").performClick()
         val demo = servers.all.value.single { it.saved.value.isDemo }
         assertEquals(demo, servers.open.value)
@@ -288,7 +354,7 @@ class PagesTest {
 
     @Test fun refusingNotificationsStaysOnThePageAndSaysWhy() {
         show { CompositionLocalProvider(LocalActivityResultRegistryOwner provides Refuses) { AlertsPage(alerts) {} } }
-        compose.onNodeWithText("Alerts").performClick()
+        compose.onNode(hasText("Alerts") and hasClickAction()).performClick()
         compose.onNodeWithText("Open Android’s settings").assertIsDisplayed()
         assertFalse(alerts.isOn)
         assertNull(shadowOf(context).nextStartedActivity)

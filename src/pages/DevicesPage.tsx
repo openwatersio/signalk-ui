@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
+import { useNames } from '@/lib/address'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
@@ -9,11 +10,12 @@ import { Loaded, Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { queries, useDeleteDevice, useUpdateDevice } from '@/server/queries'
+import { queries, useDeleteDevice, useIsTurningOff, useUpdateDevice } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
-import { accessUntil, deviceName, deviceSchema, permissionTitle } from '@/settings/security'
+import { accessUntil, descriptionOf, deviceName, deviceSchema, permissionTitle } from '@/settings/security'
 import { SecurityOn } from './UsersPage'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -21,7 +23,7 @@ const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 export function DevicesPage() {
   const devices = useQuery(queries.devices)
   return (
-    <Page title="Devices" back="/settings">
+    <Page title="Devices" back={BOAT_ADDRESS}>
       <SecurityOn>
         <Loaded query={devices} what="the devices">
           {(list) =>
@@ -51,12 +53,13 @@ export function DevicesPage() {
 }
 
 export function DevicePage() {
-  const id = useParams().id!
+  const id = useNames().id!
   const devices = useQuery(queries.devices)
   const update = useUpdateDevice()
   const remove = useDeleteDevice()
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
+  const isTurningOff = useIsTurningOff()
   const device = devices.data?.find((d) => d.clientId === id)
   const name = device ? deviceName(device) : 'Device'
   return (
@@ -64,7 +67,8 @@ export function DevicePage() {
       title={name}
       back="/settings/devices"
       menu={
-        device && (
+        device &&
+        isTurningOff === false && (
           <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
             <Trash2 /> Remove device
           </DropdownMenuItem>
@@ -82,7 +86,7 @@ export function DevicePage() {
                 <Suspense fallback={<Loading />}>
                   <SettingsForm
                     schema={deviceSchema}
-                    configuration={{ description: device.description, permissions: device.permissions }}
+                    configuration={{ description: descriptionOf(device), permissions: device.permissions }}
                     isSaving={update.isPending}
                     isFirstTime={false}
                     onSave={(form) =>

@@ -59,7 +59,7 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
                     Button(session::reloadData) { Text("Try again") }
                 }
                 state.isLoading -> Loading(Modifier.padding(inside))
-                else -> Message("No data yet", "Data shows up here as connections and add-ons send it.", Modifier.padding(inside))
+                else -> Message("No data yet", "Data shows up here as connections and plugins send it.", Modifier.padding(inside))
             }
         }
     }
@@ -79,10 +79,10 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
 }
 
 @Composable
-private fun ValueRow(item: Item, index: Int, count: Int, onClick: (() -> Unit)?) {
+internal fun ValueRow(item: Item, index: Int, count: Int, name: String = item.leafName, onClick: (() -> Unit)?) {
     val parts = item.partsOf(item.reading)
     Row(
-        item.leafName, index, count, onClick,
+        name, index, count, onClick,
         line = if (item.reading.isTimedOut) ({ Text("Timed out", color = MaterialTheme.colorScheme.error) }) else null,
         value = { ReadingText(parts, MaterialTheme.typography.bodyLarge) },
         stacks = parts.shownLength > LONG,

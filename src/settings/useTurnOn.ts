@@ -1,8 +1,8 @@
 import { toast } from 'sonner'
 import { useSavePlugin } from '@/server/queries'
-import type { Plugin } from '@/server/types'
+import type { ServerPlugin } from '@/server/types'
 
-export function useTurnOn(plugin: Plugin) {
+export function useTurnOn(plugin: ServerPlugin) {
   const save = useSavePlugin(plugin.id)
   const set = async (enabled: boolean) => {
     const options = { ...plugin.data, enabled }

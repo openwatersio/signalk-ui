@@ -1,10 +1,15 @@
 import { expect, test, type WebSocketRoute } from '../fixtures'
 import { pause } from '../pause'
 import { report } from '../report'
+import { report as given } from './boat'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
-  page.on('websocket', (socket) => socket.on('close', () => drops++))
+  const sent: unknown[] = []
+  page.on('websocket', (socket) => {
+    socket.on('close', () => drops++)
+    socket.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))))
+  })
   await page.goto('#/plugins')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
@@ -46,6 +51,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await page.waitForTimeout(1500)
   expect(drops).toBe(0)
+  const all = sent.filter((message) => JSON.stringify(message).includes('"path":"*"'))
+  expect(all.at(-1)).toHaveProperty('unsubscribe')
 })
 
 test('Back steps up the path, however you got there', async ({ page }) => {
@@ -55,8 +62,12 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   // Jump sideways to another level first, as you might by scrolling back and picking something else.
   await page.getByRole('link', { name: /^Depth/ }).click()
   await page.getByRole('link', { name: /^Below transducer/ }).click()
+  // Back goes up from the page that shows, and on a busy computer the address changes before the page does.
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\/environment\/depth$/)
+  await expect(value).toHaveCount(0)
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
@@ -71,6 +82,20 @@ test.afterEach(async ({ page }) => {
   await page.request.delete(`${DEPTH_META}/alarmMethod`)
   await page.request.delete(`${DEPTH_META}/displayName`)
   await page.request.delete(`${HEADING_META}/displayUnits`)
+})
+
+test('names a value from its path when the name stored for it is a number', async ({ page }) => {
+  // Signal K stores it as it came.
+  expect((await page.request.put(`${DEPTH_META}/displayName`, { data: { value: 23 } })).ok()).toBe(true)
+  await expect
+    .poll(async () => (await (await page.request.get(DEPTH_META)).json()).displayName, { timeout: 15_000 })
+    .toBe(23)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('#/data/environment/depth/belowTransducer')
+  // The heading is made from the path until the value and what is stored for it have arrived.
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText('Depth below Transducer.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Depth below transducer')
 })
 
 test('forgets a name that was cleared on another device', async ({ page }) => {
@@ -271,7 +296,7 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/#\/data\/environment\/depth\/belowTransducer$/)
     for (const level of ['Depth', 'Environment']) {
       await page.getByRole('button', { name: 'Back' }).click()
-      await expect(page.getByRole('heading', { level: 1, name: level })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: level, exact: true })).toBeVisible()
     }
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page.getByLabel('Search the boat’s data')).toBeVisible()
@@ -289,6 +314,54 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('link', { name: /^Below keel|^Below transducer/ }).first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: 'Depth' })).toBeVisible()
   })
+
+  test('keeps the search when a level is tapped before the page has caught up', async ({ page }) => {
+    await page.goto('#/data')
+    const search = page.getByLabel('Search the boat’s data')
+    await expect(page.getByRole('link', { name: /^Environment/ })).toBeVisible()
+    // Both in one go, so the page has had no time in between.
+    await search.evaluate((input: HTMLInputElement) => {
+      input.focus()
+      document.execCommand('insertText', false, 'below transducer')
+      document.querySelector<HTMLElement>('main a[href^="#/data/environment"]')!.click()
+    })
+    await expect(page.getByRole('heading', { level: 1, name: 'Environment' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/data\/environment\?q=below\+transducer$/)
+    await expect(search).toHaveValue('below transducer')
+  })
+})
+
+test('opens at the value when an alarm on another page leads to it', async ({ page }) => {
+  const alarm = 'notifications.electrical.openTest.bank.voltage'
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  const level = page.getByRole('region', { name: 'Bank', exact: true })
+  await page.goto('#/data/electrical/openTest/bank')
+  await report(page, {
+    [alarm]: { state: 'warn', method: ['visual'], message: 'Test bank is low' },
+    'electrical.openTest.bank.voltage': 11
+  })
+  try {
+    // The page has to know the value already. One that arrives later scrolls the columns again.
+    await expect(level.getByRole('link', { name: /^Voltage/ })).toBeVisible()
+    for (const width of [1100, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('#/notifications')
+      await page.locator('main').getByRole('link', { name: 'Test bank is low' }).click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/openTest\/bank\/voltage$/)
+      await expect(level).toBeVisible()
+      // A column's edge can fall within a pixel.
+      await expect(value).toBeInViewport({ ratio: 0.99 })
+    }
+    // A phone shows only the value. Turned on its side, a big one has room for the levels before it too.
+    await page.setViewportSize({ width: 393, height: 851 })
+    await expect(level).toHaveCount(0)
+    await expect(value).toBeInViewport()
+    await page.setViewportSize({ width: 1100, height: 800 })
+    await expect(level).toBeVisible()
+    await expect(value).toBeInViewport({ ratio: 0.99 })
+  } finally {
+    await report(page, { [alarm]: null })
+  }
 })
 
 test('says when nothing reports a path', async ({ page }) => {
@@ -332,6 +405,8 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(row).toContainText('11')
 
+  // Its bar would cover the page's own once the value is out of sight.
+  await report(page, { 'notifications.environment.inside.pauseTest': { state: 'normal', method: [], message: '' } })
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
   await expect(page.getByRole('link', { name: /^Pause later/ })).toBeVisible()
@@ -340,10 +415,55 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   // Leaving Data resumes, so nobody comes back to old values.
   await pause(page)
   await page.getByRole('link', { name: 'Settings' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
   await page.goBack()
   await expect(row).toContainText('44')
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
+})
+
+test('the mark on a level opens its notification, even when nothing reports what it’s about', async ({ page }) => {
+  const raise = (message: string) => ({ state: 'warn', method: ['visual'], message })
+  const raised = {
+    'notifications.electrical.markTest.vecan': raise('No CAN traffic'),
+    'notifications.performance.markTest': raise('Too slow')
+  }
+  await page.goto('#/data')
+  await report(page, { ...raised, 'electrical.markTest.voltage': 12 })
+  const mark = page.getByRole('link', { name: 'Warning: No CAN traffic' })
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  try {
+    // From the top, from further down, and from a search that doesn't find it.
+    for (const start of ['#/data', '#/data/electrical', '#/data?q=voltage']) {
+      await page.goto(start)
+      await mark.last().click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/markTest\/vecan$/)
+      await expect(value.getByText('No CAN traffic')).toBeVisible()
+    }
+    // The rest of the row still opens the level.
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Electrical', exact: true }).click()
+    await expect(page).toHaveURL(/#\/data\/electrical$/)
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Warning: Too slow' }).click()
+    await expect(value.getByText('Too slow')).toBeVisible()
+    // Another vessel's page for the same path says nothing about your boat.
+    await report(page, { 'performance.markTest': 3 }, 'vessels.urn:mrn:imo:mmsi:230099321')
+    await page.goto('#/data/vessels/urn:mrn:imo:mmsi:230099321/performance/markTest')
+    await expect(value.getByText('Raw data')).toBeVisible()
+    await expect(value.getByText('Too slow')).toHaveCount(0)
+    // One that ends doesn't take the focus off the level.
+    await page.goto('#/data')
+    await expect(mark).toBeVisible()
+    const level = page.getByRole('link', { name: 'Electrical', exact: true })
+    await level.focus()
+    await report(page, { 'notifications.electrical.markTest.vecan': null })
+    await expect(mark).toHaveCount(0)
+    await expect(level).toBeFocused()
+  } finally {
+    await report(page, Object.fromEntries(Object.keys(raised).map((path) => [path, null])))
+  }
+  await expect(mark).toHaveCount(0)
 })
 
 test('stays paused through a lost connection', async ({ page }) => {
@@ -367,7 +487,7 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   // Nothing new can come, so there is nothing to pause.
   await page.getByRole('button', { name: 'Resume' }).click()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Pause' })).toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Escape')
 
@@ -382,4 +502,30 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
+})
+
+test('opens a device that has its connection’s name apart from a source with no device', async ({ page }) => {
+  const reading = (value: number, $source: string) => ({ value, $source, timestamp: new Date().toISOString() })
+  // For this page only, so the server keeps no source of this name.
+  await given(page, {
+    navigation: { speedThroughWater: reading(2.1, 'II.II') },
+    environment: { depth: { belowKeel: reading(4.2, 'II.SD') } },
+    electrical: { batteries: { house: { voltage: reading(12.8, 'II') } } }
+  })
+  await page.goto('#/data/navigation/speedThroughWater')
+  const main = page.getByRole('main')
+  // The value's own source leads to that device.
+  await main.locator('a[href$="/connections/II/devices/II?device"]').click()
+  await expect(page).toHaveURL(/#\/settings\/connections\/II\/devices\/II\?device$/)
+  await expect(main).toContainText('SourceII.II')
+  // Only what that device sends.
+  const data = main.getByRole('link', { name: /^Data/ })
+  await expect(data).toHaveAttribute('href', /source=II\.II$/)
+  await expect(data).toHaveText(/^Data\s*1$/)
+
+  // The address without the mark is the source with no device, as it was before, with all the connection's data.
+  await page.goto('#/settings/connections/II/devices/II')
+  await expect(main).toContainText('SourceIILast heard')
+  await expect(data).toHaveAttribute('href', /source=II$/)
+  await expect(data).toHaveText(/^Data\s*3$/)
 })

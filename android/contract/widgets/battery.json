@@ -1,0 +1,92 @@
+{
+  "widgets": 1,
+  "id": "battery",
+  "name": "Battery",
+  "description": "One battery: its charge, voltage and current.",
+  "category": "Devices",
+  "sizes": ["2x1", "1x1", "2x2"],
+  "defaultSize": "2x1",
+  "device": {
+    "title": "Battery",
+    "each": "electrical.batteries.*",
+    "noun": "battery",
+    "sample": "House battery"
+  },
+  "fields": [
+    {
+      "id": "charge",
+      "show": "level",
+      "path": "capacity.stateOfCharge",
+      "title": "Charge",
+      "kind": "ratio",
+      "main": true
+    },
+    {
+      "id": "voltage",
+      "show": "number",
+      "path": "voltage"
+    },
+    {
+      "id": "current",
+      "show": "number",
+      "path": "current"
+    },
+    {
+      "id": "power",
+      "show": "number",
+      "path": "power"
+    },
+    {
+      "id": "temperature",
+      "show": "number",
+      "path": "temperature"
+    }
+  ],
+  "preview": {
+    "charge": {
+      "name": "Charge",
+      "value": 0.82,
+      "meta": {
+        "units": "ratio",
+        "displayUnits": {
+          "formula": "value * 100",
+          "symbol": "%",
+          "displayFormat": "0"
+        }
+      }
+    },
+    "voltage": {
+      "name": "Voltage",
+      "value": 12.8,
+      "meta": {
+        "units": "V"
+      }
+    },
+    "current": {
+      "name": "Current",
+      "value": -4.2,
+      "meta": {
+        "units": "A"
+      }
+    },
+    "power": {
+      "name": "Power",
+      "value": -54,
+      "meta": {
+        "units": "W"
+      }
+    },
+    "temperature": {
+      "name": "Temperature",
+      "value": 294.15,
+      "meta": {
+        "units": "K",
+        "displayUnits": {
+          "formula": "value - 273.15",
+          "symbol": "°C",
+          "displayFormat": "0"
+        }
+      }
+    }
+  }
+}

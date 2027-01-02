@@ -12,4 +12,8 @@ tasks.test {
     val contract = rootProject.layout.projectDirectory.dir("contract")
     inputs.dir(contract)
     systemProperty("contract", contract.asFile.path)
+    // What the web UI saves on the server, which the web's tests and both apps read where it is, with no copy.
+    val saved = rootProject.layout.projectDirectory.dir("../test/contract/saved")
+    inputs.dir(saved)
+    systemProperty("saved", saved.asFile.path)
 }

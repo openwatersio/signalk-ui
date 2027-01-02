@@ -117,12 +117,16 @@ function run(node: Node, value: number): number {
 
 const parsed = new Map<string, Node | null>()
 
+function nodeOf(formula: string) {
+  if (!parsed.has(formula)) parsed.set(formula, parseFormula(formula))
+  return parsed.get(formula)
+}
+
 /** Converts an SI value for display, or gives nothing when the formula can't be used. */
 export function convert(value: number, formula: string): number | undefined {
   // Signal K stores whatever it is given.
   if (typeof formula !== 'string') return undefined
-  if (!parsed.has(formula)) parsed.set(formula, parseFormula(formula))
-  const node = parsed.get(formula)
+  const node = nodeOf(formula)
   if (!node) return undefined
   const result = run(node, value)
   return Number.isFinite(result) ? result : undefined
@@ -201,6 +205,13 @@ export function numberParts(
     text: decimals === undefined ? String(Number(value.toPrecision(6))) : value.toFixed(decimals),
     unit: siUnits
   }
+}
+
+/** The unit a number would have beside it, for where there is no number to show. A duration has its units within it. */
+export function unitOf(display?: DisplayUnits, siUnits?: string): string | undefined {
+  if (typeof display?.formula !== 'string') return siUnits
+  if (DURATION.test(display.formula)) return undefined
+  return nodeOf(display.formula) ? display.symbol : siUnits
 }
 
 /** A number in the units the server's preferences ask for, or in SI units when they can't be used. */

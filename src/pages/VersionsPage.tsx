@@ -1,32 +1,33 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
+import { nameUnder } from '@/app/title'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
-import { addressOf } from '@/addons/AddonList'
-import type { Addon } from '@/addons/model'
-import { useAddon } from '@/addons/useAddons'
-import { alongWith, useInstallOf } from '@/addons/useInstallOf'
-import { compareVersions } from '@/addons/versions'
+import { addressOf } from '@/plugins/PluginList'
+import type { Plugin } from '@/plugins/model'
+import { usePlugin } from '@/plugins/usePlugins'
+import { alongWith, useInstallOf } from '@/plugins/useInstallOf'
+import { compareVersions } from '@/plugins/versions'
 import { queries } from '@/server/queries'
 
-/** Any version of an add-on, for when the newest one is the problem. */
+/** Any version of a plugin, for when the newest one is the problem. */
 export function VersionsPage() {
   const id = useParams().id!
-  const { addon, isPending, catalog } = useAddon(id)
+  const { plugin, isPending, catalog } = usePlugin(id)
   return (
-    <Page title="Versions" back={addressOf({ id })}>
+    <Page title="Versions" name={nameUnder('Versions', plugin?.name)} back={addressOf({ id })}>
       {isPending || catalog.isPending ? (
         // The catalog says whether the server holds this one back, and what else it needs.
         <Loading />
-      ) : addon?.installed?.blockedUpdate ? (
-        <Message title="Updates are turned off">This server keeps {addon.name} at the version it has.</Message>
-      ) : addon ? (
-        <Versions addon={addon} />
+      ) : plugin?.installed?.blockedUpdate ? (
+        <Message title="Updates are disabled">This server keeps {plugin.name} at the version it has.</Message>
+      ) : plugin ? (
+        <Versions plugin={plugin} />
       ) : (
         <Message title="Not found" />
       )}
@@ -34,7 +35,7 @@ export function VersionsPage() {
   )
 }
 
-function Versions({ addon: e }: { addon: Addon }) {
+function Versions({ plugin: e }: { plugin: Plugin }) {
   const versions = useQuery(queries.versions(e.id))
   const [showsAll, setShowsAll] = useState(false)
   const [chosen, setChosen] = useState<string>()
@@ -60,7 +61,7 @@ function Versions({ addon: e }: { addon: Addon }) {
   const { recent, all, newest, tags } = versions.data
   const shown = showsAll ? all : recent
   const isOlder = !!chosen && !!installed && compareVersions(chosen, installed) < 0
-  // Nothing else can start while npm is busy with this add-on.
+  // Nothing else can start while npm is busy with this plugin.
   const isBusy = install.isPending || e.change?.step === 'working' || e.change?.step === 'waiting'
   return (
     <>

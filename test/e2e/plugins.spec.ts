@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '../fixtures'
+import { askToRestart } from '../account'
 
 /** Small, has a few settings, and needs nothing else. */
-const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
+const PLUGIN = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
 /** Stays installed on the worker's server, so no other test can expect it to be missing. */
 const UPDATED = { id: '@signalk/calibration', name: 'Calibration', from: '1.3.1' }
 
@@ -23,24 +24,24 @@ test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Install a plugin' })).toHaveText('Install')
   await page.getByRole('link', { name: 'Install a plugin' }).click()
   await page.getByLabel('Search all plugins').fill('ancor alarm')
-  await page.getByRole('link', { name: new RegExp(`^${ADDON.name}`) }).click()
+  await page.getByRole('link', { name: new RegExp(`^${PLUGIN.name}`) }).click()
 
   await page.getByRole('button', { name: 'Install' }).click()
-  await restart(page, ADDON.name)
+  await restart(page, PLUGIN.name)
 
   // Still on the same page, which is now where you set it up.
-  const turnedOn = page.getByRole('switch', { name: 'Turned on' })
-  await expect(turnedOn).not.toBeChecked()
-  await turnedOn.click()
-  await expect(turnedOn).toBeChecked()
+  const enabled = page.getByRole('switch', { name: `${PLUGIN.name} enabled` })
+  await expect(enabled).not.toBeChecked()
+  await enabled.click()
+  await expect(enabled).toBeChecked()
   await page.reload()
-  await expect(turnedOn).toBeChecked()
+  await expect(enabled).toBeChecked()
 
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Uninstall' }).click()
-  await restart(page, ADDON.name)
+  await restart(page, PLUGIN.name)
   await expect(page.getByRole('button', { name: 'Install' })).toBeVisible()
 })
 
@@ -68,17 +69,15 @@ test('still lists and sets up what is installed without the internet', async ({ 
   await page.route('**/skServer/appstore/**', (route) => route.abort())
   await page.goto('#/plugins')
   await page.getByRole('link', { name: /^KIP/ }).click()
-  await expect(page.getByRole('switch', { name: 'Turned on' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Enabled' })).toBeVisible()
   await page.goto('#/plugins/add')
   await expect(page.getByText('Couldn’t load the plugin store')).toBeVisible({ timeout: 30_000 })
 })
 
 test('explains what to do when the server will not restart itself', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.fulfill({ status: 401, json: 'Restart not allowed' }))
-  await page.goto('#/plugins')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
-  await page.getByRole('button', { name: 'Restart' }).click()
+  await askToRestart(page)
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restart Signal K yourself')).toBeVisible()
 })
 
@@ -130,6 +129,30 @@ test('updates everything at once', async ({ page }) => {
   await expect.poll(() => asked.toSorted()).toEqual(['@mxtommy/kip', '@signalk/freeboard-sk'])
 })
 
+test('shows both versions of an update on a narrow phone', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    await route.fulfill({
+      response,
+      json: { ...store, updates: [{ name: '@signalk/freeboard-sk', version: '99.0.0' }] }
+    })
+  })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('#/plugins/updates')
+  const versions = page.getByText(/ to 99\.0\.0$/)
+  await expect(versions).toBeVisible()
+  // Measured on the block that would cut it short, which the text is in or is.
+  for (const text of [versions, page.getByRole('main').getByText('Freeboard-SK', { exact: true })])
+    expect(
+      await text.evaluate((e) => {
+        const block = e.closest('.truncate')!
+        return block.scrollWidth <= block.clientWidth
+      })
+    ).toBe(true)
+  await expect(page.locator('main .lucide-chevron-right')).toHaveCount(1)
+})
+
 test('says in one message that several updates were refused', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
@@ -166,6 +189,129 @@ test('says what is happening where the button was', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open' })).toBeVisible()
 })
 
+test('opens a plugin’s app beside the menu, and asks first only when something was changed', async ({ page }) => {
+  // A real plugin's form, with a heading. The form fills that in by itself, which is nobody's change.
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    const plugins = await response.json()
+    const kip = {
+      id: 'kip',
+      packageName: '@mxtommy/kip',
+      name: 'KIP',
+      version: '1.0.0',
+      schema: {
+        type: 'object',
+        properties: {
+          chartPath: { type: 'string', title: 'Chart path', default: '/charts' },
+          _notificationsHeader: { type: 'null', title: 'Notifications' }
+        }
+      },
+      data: { enabled: true, configuration: { chartPath: '/charts' } }
+    }
+    const others = plugins.filter((each: { packageName: string }) => each.packageName !== kip.packageName)
+    await route.fulfill({ response, json: [...others, kip] })
+  })
+  const asked: string[] = []
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type())
+    void dialog.accept()
+  })
+  const open = page.getByRole('link', { name: 'Open', exact: true })
+  const app = page.locator('iframe')
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  const path = page.getByLabel('Chart path')
+  await expect(path).toHaveValue('/charts')
+  await open.click()
+  await expect(app).toHaveAttribute('src', '/@mxtommy/kip/')
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  // By address, since the app can add its own steps to the history.
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  await path.fill('/elsewhere')
+  await open.click()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(path).toHaveValue('/elsewhere')
+  await open.click()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(app).toBeVisible()
+  expect(asked).toEqual([])
+})
+
+test('drags the items of a list in a plugin’s settings into order', async ({ page }) => {
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    const plugins = await response.json()
+    const kip = {
+      id: 'kip',
+      packageName: '@mxtommy/kip',
+      name: 'KIP',
+      version: '1.0.0',
+      schema: {
+        type: 'object',
+        properties: {
+          hosts: { type: 'array', title: 'Hosts', items: { type: 'string' } },
+          ports: {
+            type: 'array',
+            title: 'Ports',
+            items: { type: 'object', required: ['name'], properties: { name: { type: 'string', title: 'Name' } } }
+          }
+        }
+      },
+      data: {
+        enabled: true,
+        configuration: { hosts: ['a', 'b', 'c'], ports: [{ name: 'Bow' }, {}, { name: 'Mast' }] }
+      }
+    }
+    const others = plugins.filter((each: { packageName: string }) => each.packageName !== kip.packageName)
+    await route.fulfill({ response, json: [...others, kip] })
+  })
+  let sent: unknown
+  await page.route('**/skServer/plugins/kip/config', async (route) => {
+    sent = route.request().postDataJSON()
+    await route.fulfill({ status: 200, body: 'Saved' })
+  })
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  const handle = (name: string) => page.getByRole('button', { name: `Move ${name}`, exact: true })
+  const drag = async (from: string, to: string) => {
+    // Clear of the bar that Save is in.
+    await handle(from).evaluate((button) => button.scrollIntoView({ block: 'center' }))
+    const start = (await handle(from).boundingBox())!
+    const end = (await handle(to).boundingBox())!
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2 - 4, { steps: 8 })
+    await page.mouse.up()
+    // A drag takes any click in the 50 ms after it, and the next drag in that time loses that, sooner than a person
+    // could make either.
+    await page.waitForTimeout(100)
+  }
+  const hosts = page.locator('form').getByRole('textbox')
+  // Two places at once.
+  await drag('Item 3', 'Item 1')
+  for (const [i, host] of ['c', 'a', 'b'].entries()) await expect(hosts.nth(i)).toHaveValue(host)
+  // Letting go of it doesn't open its menu.
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  // What Save found wrong stays with its item when another is dragged two places past it.
+  await page.getByRole('button', { name: 'Save' }).click()
+  const problem = page.locator('form [role=alert]')
+  await expect(problem).toHaveId('root_ports_1_name-error')
+  // An item that opens is dragged closed, by the handle beside it.
+  await drag('Mast', 'Bow')
+  await expect(problem).toHaveId('root_ports_2_name-error')
+  await page.getByLabel('Name').fill('Stern')
+  await expect(page.getByRole('button', { name: /^(Bow|Stern|Mast)$/ })).toHaveText([/Mast/, /Bow/, /Stern/])
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await handle('Stern').click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await expect(page.getByRole('button', { name: /^(Bow|Stern|Mast)$/ })).toHaveText([/Mast/, /Stern/, /Bow/])
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect
+    .poll(() => sent)
+    .toMatchObject({
+      configuration: { hosts: ['c', 'a', 'b'], ports: [{ name: 'Mast' }, { name: 'Stern' }, { name: 'Bow' }] }
+    })
+})
+
 test('the list leads to the updates', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
@@ -199,13 +345,14 @@ test('narrows the list to what is on, off or needs setting up', async ({ page })
   await expect(setup.getByRole('link', { name: /^Fresh/ })).toBeVisible()
 
   await page.getByRole('combobox', { name: 'Filter' }).click()
-  await page.getByRole('option', { name: 'Turned on', exact: true }).click()
+  await page.getByRole('option', { name: 'Enabled', exact: true }).click()
   await expect(page).toHaveURL(/show=on/)
   await expect(page.getByRole('link', { name: /^Fresh/ })).toBeHidden()
-  await expect(page.getByRole('link', { name: /Off$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Disabled$/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
 
   await page.goto('#/plugins?show=off')
+  await expect(page.getByRole('combobox', { name: 'Filter' })).toContainText('Disabled')
   await expect(page.getByRole('link', { name: /^Fresh/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeHidden()
 
@@ -239,7 +386,7 @@ test('says when uninstalling is refused', async ({ page }) => {
   })
   await page.goto('#/plugins/signalk-added')
   await expect(page.getByRole('heading', { name: 'Added' })).toBeVisible()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
   await page.getByRole('button', { name: 'Uninstall' }).click()
   await expect(page.getByText('Couldn’t uninstall Added')).toBeVisible()
@@ -260,7 +407,7 @@ test('goes back to an older version, after asking', async ({ page }) => {
     await route.fulfill({ json: {} })
   })
   await page.goto('#/plugins/%40mxtommy%2Fkip')
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Versions' }).click()
   await expect(page.getByText('99.1.0-beta.1')).toBeVisible()
   await expect(page.getByText('beta', { exact: true })).toBeVisible()
@@ -289,7 +436,7 @@ test('says when the versions can’t be loaded, or the server won’t change the
     await route.fulfill({ response, json: { ...(await response.json()), updates } })
   })
   await page.reload()
-  await expect(page.getByText('Updates are turned off')).toBeVisible()
+  await expect(page.getByText('Updates are disabled')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
 })
 
@@ -366,7 +513,7 @@ test('still shows the last problem after a plugin has recovered', async ({ page 
   await expect(page.getByText('Started', { exact: true })).toBeHidden()
 })
 
-/** An add-on of its own in the catalog, with everything the catalog can say about one. */
+/** A plugin of its own in the catalog, with everything the catalog can say about one. */
 const detailed = async (page: Page, detail: object = {}) => {
   const picture = (color: string) =>
     `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${color}"/></svg>`)}`
@@ -527,7 +674,7 @@ test('waits for the catalog before saying a plugin can’t be found', async ({ p
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  // Added last, so it runs first and then hands over to the route that adds the add-on.
+  // Added last, so it runs first and then hands over to the route that adds the plugin.
   await page.route('**/skServer/appstore/available/', async (route) => {
     await held
     await route.fallback()
@@ -598,7 +745,7 @@ test('says which plugins are no longer maintained, and searches inside a categor
   await page.getByLabel('Search AIS and radar').fill('anchor alarm')
   await expect(page.getByText('Nothing in AIS and radar matches “anchor alarm”')).toBeVisible()
   await page.getByRole('link', { name: 'Search all plugins' }).click()
-  await expect(row(ADDON.name).first()).toBeVisible()
+  await expect(row(PLUGIN.name).first()).toBeVisible()
 
   // The list of every one can be searched too.
   await page.goto('#/plugins/add/all')

@@ -51,18 +51,18 @@ private class Standing(val session: Session, val boat: String, val title: String
  */
 @Composable
 @Suppress("ComposableNaming") // It draws, and says whether it did.
-fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Session) -> Unit): Boolean {
+fun Notices(servers: Servers, open: Session, isAppOpen: Boolean, saysWhenLost: Boolean = isAppOpen, onAlarm: (Session, BoatNotification) -> Unit): Boolean {
     val sessions by servers.all.collectAsStateWithLifecycle()
     val alarms = sessions.flatMap { session ->
         val state by session.state.collectAsStateWithLifecycle()
         val saved by session.saved.collectAsStateWithLifecycle()
-        // The open boat's count is on the main menu, which a web app covers.
-        if (session == open && !isFullScreen || session != open && saved.isDemo) return@flatMap emptyList()
+        // The open boat's count is on the main menu, which is little to go by for someone who looks at a web app.
+        if (session == open && !isAppOpen || session != open && saved.isDemo) return@flatMap emptyList()
         state.notifications.ordered.filter { !it.isAcknowledged && it.level >= UrgentLevel.ALARM && !state.notifications.isClosed(it) }
             .map { Standing(session, saved.name, state.titleOf(it), it) }
     }.sortedByDescending { it.notification.level }
     // A web app keeps its own connection, and says so itself.
-    val isLost = isLost(open) && !isFullScreen
+    val isLost = isLost(open) && !saysWhenLost
     if (alarms.isEmpty() && !isLost) return false
     val scheme = MaterialTheme.colorScheme
     // The clock and battery keep the page's color behind them, since they can't be read on every bar's.
@@ -72,7 +72,7 @@ fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Se
                 val level = alarm.notification.level
                 Notice(
                     "${alarm.boat}: ${alarm.title}", scheme.error, scheme.onError, more = alarms.size - 1,
-                    onClick = { onAlarm(alarm.session) },
+                    onClick = { onAlarm(alarm.session, alarm.notification) },
                     // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
                     onClose = { alarm.session.close(alarm.notification) },
                 ) { Icon(painterResource(level.icon), level.label) }

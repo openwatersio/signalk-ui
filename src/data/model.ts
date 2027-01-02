@@ -32,6 +32,31 @@ export interface Meta {
   [key: string]: unknown
 }
 
+const TEXTS = ['description', 'units', 'displayName', 'shortName', 'longName'] as const
+const isText = (stored: Tree) => TEXTS.every((key) => stored[key] === undefined || typeof stored[key] === 'string')
+const onlyText = (stored: Tree) =>
+  Object.fromEntries(
+    Object.entries(stored).filter(
+      ([key, value]) => !TEXTS.includes(key as (typeof TEXTS)[number]) || typeof value === 'string'
+    )
+  )
+
+/**
+ * Metadata as Signal K has it, without a name, description or unit that isn't text, for the value or for a part of it.
+ * Signal K stores whatever it is given there, so one can be a number or a list, and every screen expects text.
+ */
+export function asMeta(stored: unknown): Meta | undefined {
+  if (!isObject(stored)) return undefined
+  const parts = isObject(stored.properties) ? Object.entries(stored.properties) : []
+  if (isText(stored) && parts.every(([, part]) => isObject(part) && isText(part))) return stored as Meta
+  return {
+    ...onlyText(stored),
+    ...(parts.length > 0 && {
+      properties: Object.fromEntries(parts.flatMap(([key, part]) => (isObject(part) ? [[key, onlyText(part)]] : [])))
+    })
+  }
+}
+
 /** One reading from one source. */
 export interface Reading {
   value: unknown
@@ -41,6 +66,8 @@ export interface Reading {
   timedOut?: boolean
   /** For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it. */
   lastTimestamp?: string
+  /** For one that timed out, what it last was, where the server says. */
+  lastValue?: unknown
 }
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -59,6 +86,8 @@ export interface Item {
   timedOut?: boolean
   /** For one that timed out, the time of its last reading. */
   lastTimestamp?: string
+  /** For one that timed out, what it last was, where the server says. */
+  lastValue?: unknown
 }
 
 type Tree = Record<string, unknown>
@@ -70,12 +99,16 @@ const isIdentity = (path: string) => /^(name$|mmsi$|communication\.callsignVhf$|
 /** The server marks a value it stopped hearing with a state, and sends null for it. */
 const isTimedOut = (node: unknown) => isObject(node) && isObject(node.state) && node.state.timedOut === true
 
-/** The server says with it when the last reading was. */
+/** The server says with it when the last reading was, and sometimes what it was. */
 const timeoutOf = (node: unknown) => {
   if (!isTimedOut(node)) return undefined
   const { lastValue } = (node as { state: Tree }).state
   const last = isObject(lastValue) ? lastValue.timestamp : undefined
-  return { timedOut: true, ...(typeof last === 'string' && { lastTimestamp: last }) }
+  return {
+    timedOut: true,
+    ...(typeof last === 'string' && { lastTimestamp: last }),
+    ...(isObject(lastValue) && lastValue.value !== undefined && { lastValue: lastValue.value })
+  }
 }
 
 /** A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down. */
@@ -102,7 +135,7 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
         value: node.value,
         $source,
         timestamp: node.timestamp as string | undefined,
-        meta: node.meta as Meta | undefined,
+        meta: asMeta(node.meta),
         values,
         ...timeoutOf(node)
       })
@@ -128,11 +161,13 @@ export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source
 
 /**
  * Metadata brought up to date with what an update says. The server's own updates hold all of it, so what they leave out
- * has been removed. An add-on's holds only what it sets.
+ * has been removed. A plugin's holds only what it sets.
  */
-export function updateMeta(current: Meta | undefined, value: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
+export function updateMeta(current: Meta | undefined, given: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
   const source = sourceOf(update)
-  if (source && source !== 'defaults') return { ...current, ...value }
+  // Checked after it is added, so a name that isn't text takes the place of the one before it, as it has on the server.
+  if (source && source !== 'defaults') return asMeta({ ...current, ...(isObject(given) && given) }) ?? {}
+  const value = asMeta(given) ?? {}
   // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
   const units = current?.displayUnits
   const isFromPreset = !!units && !units.override?.targetUnit && !units.override?.displayFormat
@@ -187,7 +222,8 @@ export function applyDelta(
         const isSame =
           !!u.timestamp && last?.timestamp === u.timestamp && JSON.stringify(last.value) === JSON.stringify(value)
         const heard = timedOut || isSame ? {} : { heardAt: now }
-        return { value, timestamp: u.timestamp, timedOut, lastTimestamp: timeoutOf(update)?.lastTimestamp, ...heard }
+        const { lastTimestamp, lastValue } = timeoutOf(update) ?? {}
+        return { value, timestamp: u.timestamp, timedOut, lastTimestamp, lastValue, ...heard }
       }
       const reading: Reading = { ...item.values[source], ...next(item.values[source]) }
       items.set(path, {

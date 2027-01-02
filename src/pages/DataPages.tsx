@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { arrayMove } from '@dnd-kit/sortable'
+import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
@@ -9,24 +10,23 @@ import { Loaded, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
 import { SaveBar } from '@/components/SaveBar'
-import { Button } from '@/components/ui/button'
+import { MoveHandle, SortableList, useSortableRow } from '@/components/Sortable'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { queries, useSaveCourseSource, useSavePriorities } from '@/server/queries'
 import type { Priorities, SourceGroup } from '@/server/types'
-import { groupTitle, move, prioritiesToServer, timeoutsSchema, timeoutsToForm, timeoutsToServer } from '@/settings/data'
+import { groupTitle, move, prioritiesToServer, timeouts } from '@/settings/data'
 import { COURSE_API_ONLY } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 import { SwitchSetting } from '@/settings/SwitchSetting'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const DEFAULT_FALLBACK_MS = 15_000
 
-const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServer: timeoutsToServer }
-
 export const TimeoutsPage = () => (
-  <Page title="Data timeouts" back="/settings">
-    <Lead>Changes take effect when Signal K restarts.</Lead>
-    <ServerSettingsForm form={timeouts} name="Data timeouts" />
+  <Page title={timeouts.file.title} back={BOAT_ADDRESS}>
+    <Lead>{timeouts.file.lead}</Lead>
+    <ServerSettingsForm form={timeouts} />
   </Page>
 )
 
@@ -34,7 +34,7 @@ export function PriorityPage() {
   const priorities = useQuery(queries.priorities)
   const groups = useQuery(queries.sourceGroups)
   return (
-    <Page title="Source priority" back="/settings">
+    <Page title="Source priority" back={BOAT_ADDRESS}>
       <Lead>Which source to prefer when several report the same data.</Lead>
       <Loaded query={priorities} what="the priorities">
         {(saved) => (
@@ -168,51 +168,61 @@ function Group({
   onChange: (group: SourceGroup) => void
 }) {
   const title = groupTitle(g.paths)
+  const id = useId()
+  const order = (sources: string[]) => onChange({ ...g, sources })
   return (
     <section aria-label={title} className="min-w-0">
-      <div className="mb-2 flex items-center gap-3 px-1">
-        <h2 className="min-w-0 flex-1 text-[17px] leading-6 font-semibold" title={g.paths.join(', ')}>
-          {title}
-        </h2>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          Use this order
-          <Switch checked={!g.inactive} onCheckedChange={(on) => onChange({ ...g, inactive: !on })} />
-        </label>
-      </div>
-      <Card className={g.inactive ? 'opacity-60' : undefined}>
-        {g.sources.map((source, i) => (
-          <Row
-            key={source}
-            media={<span className="w-6 text-center font-semibold text-muted-foreground tabular-nums">{i + 1}</span>}
-            title={aliases[source] ?? source}
-            line={aliases[source] ? source : undefined}
-            end={
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Move ${source} up`}
-                  title="Move up"
-                  disabled={i === 0}
-                  onClick={() => onChange({ ...g, sources: move(g.sources, i, -1) })}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Move ${source} down`}
-                  title="Move down"
-                  disabled={i === g.sources.length - 1}
-                  onClick={() => onChange({ ...g, sources: move(g.sources, i, 1) })}
-                >
-                  <ArrowDown />
-                </Button>
-              </>
-            }
-          />
-        ))}
+      <h2 className="mb-2 px-1 text-[17px] leading-6 font-semibold" title={g.paths.join(', ')}>
+        {title}
+      </h2>
+      <Card>
+        <Row
+          title="Enabled"
+          htmlFor={id}
+          end={<Switch id={id} checked={!g.inactive} onCheckedChange={(on) => onChange({ ...g, inactive: !on })} />}
+        />
+        <SortableList ids={g.sources} onMove={(from, to) => order(arrayMove(g.sources, from, to))}>
+          {g.sources.map((source, i) => (
+            <Source
+              key={source}
+              source={source}
+              name={aliases[source]}
+              place={i + 1}
+              isLast={i === g.sources.length - 1}
+              isDimmed={!!g.inactive}
+              onMove={(by) => order(move(g.sources, i, by))}
+            />
+          ))}
+        </SortableList>
       </Card>
     </section>
+  )
+}
+
+interface SourceProps {
+  source: string
+  /** What someone called it. */
+  name?: string
+  place: number
+  isLast: boolean
+  isDimmed: boolean
+  onMove: (by: -1 | 1) => void
+}
+
+/** One source in its group's order. */
+function Source({ source, name, place, isLast, isDimmed, onMove }: SourceProps) {
+  const { ref, style, isDragging, grip } = useSortableRow(source)
+  return (
+    <Row
+      ref={ref}
+      style={style}
+      className={cn('bg-card', isDimmed && '*:opacity-60', isDragging && 'z-10 shadow-md after:hidden')}
+      media={<span className="w-6 text-center font-semibold text-muted-foreground tabular-nums">{place}</span>}
+      title={name ?? source}
+      line={name ? source : undefined}
+      end={
+        <MoveHandle name={source} index={place - 1} canUp={place > 1} canDown={!isLast} grip={grip} onMove={onMove} />
+      }
+    />
   )
 }

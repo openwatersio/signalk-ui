@@ -1,14 +1,16 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
+import { createHashRouter, Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
 import { AboutPage } from '@/pages/AboutPage'
 import { AppPage } from '@/pages/AppPage'
 import { HomePage } from '@/pages/HomePage'
-import { AddonPage } from '@/pages/AddonPage'
-import { AddonsPage } from '@/pages/AddonsPage'
+import { PluginPage } from '@/pages/PluginPage'
+import { PluginsPage } from '@/pages/PluginsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
 import { VersionsPage } from '@/pages/VersionsPage'
@@ -16,6 +18,9 @@ import { ChangesPage } from '@/pages/ChangesPage'
 import { ChecksPage } from '@/pages/ChecksPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
+import { ServerPage } from '@/pages/ServerPage'
+import { BackgroundPage } from '@/pages/BackgroundPage'
+import { PhotosPage } from '@/pages/PhotosPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
 import { SecurityPage } from '@/pages/SecurityPage'
@@ -26,7 +31,6 @@ import { DataLogsPage } from '@/pages/DataLogsPage'
 import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
 import { NotificationsPage } from '@/pages/NotificationsPage'
-import { PreferencesPage } from '@/pages/PreferencesPage'
 import { PresetPage } from '@/pages/PresetPage'
 import { UnitsSettingsPage } from '@/pages/UnitsSettingsPage'
 import { SourcePage } from '@/pages/SourcePage'
@@ -34,9 +38,10 @@ import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
 import { DataPage } from '@/pages/DataPage'
 import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
-import { FailingAddons } from '@/addons/FailingAddons'
+import { FailingPlugins } from '@/plugins/FailingPlugins'
 import { Toasts } from '@/notifications/Toasts'
 import { sounder } from '@/notifications/sounder'
+import { CoveredContext } from '@/notifications/covered'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
@@ -47,6 +52,7 @@ import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
 import { SignIn, SignInAgain } from './SignIn'
+import { SectionMenu, SettingsMenu } from './MoreMenu'
 
 const client = createQueryClient()
 // A session can end at any time. Asking who is signed in again brings up the sign-in page.
@@ -57,8 +63,16 @@ const checkSignIn = (error: Error) => {
 client.getQueryCache().config.onError = checkSignIn
 client.getMutationCache().config.onError = checkSignIn
 
+/** An error on a page, in the frame of one, so it starts where a page does and toasts stay below its title. */
+const IN_PAGE = (
+  <Page>
+    <ErrorPage />
+  </Page>
+)
+
 // Addresses use # so they work from the server's static files, with no help from a plugin.
-const router = createHashRouter([
+// A new address also goes in test/titles.ts, which says what the tab is called there.
+export const router = createHashRouter([
   {
     element: <Everywhere />,
     errorElement: <ErrorPage />,
@@ -68,21 +82,23 @@ const router = createHashRouter([
         errorElement: <ErrorPage />,
         children: [
           // An error on a page leaves the menu working.
-          { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
-          { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
-          { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
-          { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
+          // The same page side by side, so React keeps it from one dashboard to another, and with it what runs there and
+          // what is being edited.
+          { index: true, element: <HomePage />, errorElement: IN_PAGE },
+          { path: 'dashboard/:name', element: <HomePage />, errorElement: IN_PAGE },
+          { path: 'apps/:id', element: <AppPage />, errorElement: IN_PAGE },
+          { path: 'notifications', element: <NotificationsPage />, errorElement: IN_PAGE },
           {
             path: 'plugins',
             element: <AdminsOnly />,
-            errorElement: <ErrorPage />,
+            errorElement: IN_PAGE,
             children: [
-              { index: true, element: <AddonsPage /> },
+              { index: true, element: <PluginsPage /> },
               { path: 'add', element: <AddPage /> },
               { path: 'add/all', element: <AllPage /> },
               { path: 'add/category/:index', element: <CategoryPage /> },
               { path: 'updates', element: <UpdatesPage /> },
-              { path: ':id', element: <AddonPage /> },
+              { path: ':id', element: <PluginPage /> },
               { path: ':id/about', element: <AboutPage /> },
               { path: ':id/versions', element: <VersionsPage /> },
               { path: ':id/changes', element: <ChangesPage /> },
@@ -91,36 +107,54 @@ const router = createHashRouter([
             ]
           },
           // One route, so everything in Data is the same page and stays paused while someone moves around it.
-          { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
+          { path: 'data/*', element: <DataPage />, errorElement: IN_PAGE },
           {
             path: 'settings',
-            element: <AdminsOnly />,
-            errorElement: <ErrorPage />,
+            element: (
+              <SectionMenu value={<SettingsMenu />}>
+                <Outlet />
+              </SectionMenu>
+            ),
             children: [
-              { index: true, element: <SettingsPage /> },
-              { path: 'boat', element: <BoatPage /> },
-              { path: 'antennas', element: <AntennasPage /> },
-              { path: 'users', element: <UsersPage /> },
-              { path: 'users/new', element: <NewUserPage /> },
-              { path: 'users/:id', element: <UserPage /> },
-              { path: 'devices', element: <DevicesPage /> },
-              { path: 'devices/:id', element: <DevicePage /> },
-              { path: 'security', element: <SecurityPage /> },
-              { path: 'network', element: <NetworkPage /> },
-              { path: 'features', element: <FeaturesPage /> },
-              { path: 'server-log', element: <ServerLogPage /> },
-              { path: 'server-log/detail', element: <DebugPage /> },
-              { path: 'data-logs', element: <DataLogsPage /> },
-              { path: 'backups', element: <BackupsPage /> },
-              { path: 'priority', element: <PriorityPage /> },
-              { path: 'timeouts', element: <TimeoutsPage /> },
-              { path: 'connections', element: <ConnectionsPage /> },
-              { path: 'connections/new', element: <ConnectionPage /> },
-              { path: 'connections/:id', element: <ConnectionPage /> },
-              { path: 'connections/:id/devices/:device', element: <SourcePage /> },
-              { path: 'history', element: <HistoryPage /> },
-              { path: 'units', element: <UnitsSettingsPage /> },
-              { path: 'units/:id', element: <PresetPage /> }
+              {
+                element: <Settings />,
+                errorElement: IN_PAGE,
+                children: [
+                  { index: true, element: <SettingsPage /> },
+                  { path: 'server', element: <ServerPage /> },
+                  { path: 'photos', element: <PhotosPage /> }
+                ]
+              },
+              {
+                element: <AdminsOnly />,
+                errorElement: IN_PAGE,
+                children: [
+                  { path: 'boat', element: <BoatPage /> },
+                  { path: 'antennas', element: <AntennasPage /> },
+                  { path: 'background', element: <BackgroundPage /> },
+                  { path: 'users', element: <UsersPage /> },
+                  { path: 'users/new', element: <NewUserPage /> },
+                  { path: 'users/:id', element: <UserPage /> },
+                  { path: 'devices', element: <DevicesPage /> },
+                  { path: 'devices/:id', element: <DevicePage /> },
+                  { path: 'security', element: <SecurityPage /> },
+                  { path: 'network', element: <NetworkPage /> },
+                  { path: 'features', element: <FeaturesPage /> },
+                  { path: 'server-log', element: <ServerLogPage /> },
+                  { path: 'server-log/detail', element: <DebugPage /> },
+                  { path: 'data-logs', element: <DataLogsPage /> },
+                  { path: 'backups', element: <BackupsPage /> },
+                  { path: 'priority', element: <PriorityPage /> },
+                  { path: 'timeouts', element: <TimeoutsPage /> },
+                  { path: 'connections', element: <ConnectionsPage /> },
+                  { path: 'connections/new', element: <ConnectionPage /> },
+                  { path: 'connections/:id', element: <ConnectionPage /> },
+                  { path: 'connections/:id/devices/:device', element: <SourcePage /> },
+                  { path: 'history', element: <HistoryPage /> },
+                  { path: 'units', element: <UnitsSettingsPage /> },
+                  { path: 'units/:id', element: <PresetPage /> }
+                ]
+              }
             ]
           },
           { path: '*', element: <Navigate to="/" replace /> }
@@ -140,14 +174,23 @@ export function App() {
   )
 }
 
-function LiveConnection() {
+/** Opens a connection for whoever is here, and says when what the last person could see has gone from it. */
+function useLiveConnection() {
   const queryClient = useQueryClient()
   const hasEnded = !!useLogin().data?.hasEnded
-  useEffect(() => connection.start(queryClient), [queryClient])
-  useEffect(() => {
+  const [isTheirs, setIsTheirs] = useState(false)
+  // Before the browser draws, so nothing flashes.
+  useLayoutEffect(() => {
+    const stop = connection.start(queryClient)
+    // oxlint-disable-next-line react/set-state-in-effect -- What is drawn has to wait for the connection to start over.
+    setIsTheirs(true)
+    return stop
+  }, [queryClient])
+  // The same, so that when someone leaves instead, there is no connection left to open again.
+  useLayoutEffect(() => {
     if (hasEnded) return () => connection.reopen()
   }, [hasEnded])
-  return null
+  return isTheirs
 }
 
 /** Gives up what someone's session ended on. It goes to Home, since the page they were on may be for admins. */
@@ -173,20 +216,20 @@ function Reachable() {
   return (
     <>
       {/* The server decides what a connection may see when it opens, so a new one follows every change of user. */}
-      <Session key={`${login.status} ${login.username}`} />
+      <CoveredContext value={!!login.hasEnded}>
+        <Session key={`${login.status} ${login.username}`} />
+      </CoveredContext>
       {login.hasEnded && <SignInAgain username={login.username} onLeave={leave} />}
     </>
   )
 }
 
 function Session() {
+  if (!useLiveConnection()) return null
   return (
-    <>
-      <LiveConnection />
-      <RestartProvider>
-        <RouterProvider router={router} />
-      </RestartProvider>
-    </>
+    <RestartProvider>
+      <RouterProvider router={router} />
+    </RestartProvider>
   )
 }
 
@@ -195,11 +238,11 @@ function Everywhere() {
   const location = useLocation()
   const moved = movedTo(location)
   return (
-    <FailingAddons>
+    <FailingPlugins>
       {moved ? <Navigate to={moved} state={location.state} replace /> : <Outlet />}
       <Toasts />
       <Sound />
-    </FailingAddons>
+    </FailingPlugins>
   )
 }
 
@@ -221,7 +264,16 @@ function SignInPage() {
   )
 }
 
-/** Plugins and Settings are for admins. */
+/** Its first page and the boat's page are for everyone. A search, or one of the boat's settings, in the address is for admins. */
+function Settings() {
+  const isAdmin = useIsAdmin()
+  const params = useSearchParams()[0]
+  const { pathname } = useLocation()
+  const isBoats = params.has('setting') && !/^\/settings\/?$/i.test(pathname)
+  return isAdmin || !(params.has('q') || isBoats) ? <Outlet /> : <AdminsOnly />
+}
+
+/** Plugins and the boat's settings are for admins. */
 function AdminsOnly() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()
@@ -230,11 +282,14 @@ function AdminsOnly() {
   if (isAdmin) return <Outlet />
   if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname + search + hash }} replace />
   return (
-    <Message
-      title="This part is for admins"
-      action={<Button onClick={() => signOut.mutate()}>Sign in as someone else</Button>}
-    >
-      You’re signed in as {login.username}, who can’t change how the boat is set up.
-    </Message>
+    <Page>
+      <Message
+        isPage
+        title="This part is for admins"
+        action={<Button onClick={() => signOut.mutate()}>Sign in as someone else</Button>}
+      >
+        You’re signed in as {login.username}, who can’t change how the boat is set up.
+      </Message>
+    </Page>
   )
 }

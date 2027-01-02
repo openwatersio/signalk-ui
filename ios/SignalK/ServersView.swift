@@ -69,13 +69,17 @@ struct ServersView: View {
                 .contextMenu { actions(session) }
             }
         }
-        .navigationTitle("Servers")
+        .navigationTitle("Boats")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isSheet { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
             ToolbarItem(placement: .primaryAction) { Button("Add a boat", systemImage: "plus") { isAdding = true } }
         }
         .sheet(isPresented: $isAdding) { AddServerView().themed() }
+        .onChange(of: servers.timesTouched) {
+            isAdding = false
+            renaming = nil
+        }
         .sheet(item: $renaming) { session in
             NavigationStack {
                 Form {

@@ -1,139 +1,209 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
-import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleMinus,
-  CornerUpRight,
-  Minus,
+  ArrowDown,
+  ArrowUp,
+  Maximize2,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  Settings2,
   SkipForward,
   Trash2,
   User,
   Users
 } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
-import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
+import { Confirm } from '@/components/Confirm'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { nextPhoto, useShownBackground } from '@/home/backgrounds'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { nextPhoto, useIsPhotoComing, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
-import { Launcher, type Kind } from '@/home/Launcher'
+import { AppSettings, type AppSetting } from '@/home/AppSettings'
+import { arrangementOf, keepOrder, keepPlaces, setPlaces } from '@/home/arrange'
+import { Board, type Arranging } from '@/home/Board'
+import { Launcher } from '@/home/Launcher'
 import {
   addItem,
+  canShow,
   changePage,
+  framesOn,
   isOn,
-  move,
   movePage,
   moveTo,
   newPage,
   pageIds,
   pageName,
+  putApp,
   remove,
   removePage,
   replace,
-  setPage,
-  shownOn,
-  type Shown
+  shownOn
 } from '@/home/layout'
-import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
-import { isFocusTaken } from '@/home/menuFocus'
-import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
-import { Found } from '@/home/Found'
-import { GRID, SPANS } from '@/home/grid'
-import { ownPage, presetOf, type Preset } from '@/home/presets'
+import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
+import {
+  askedBy,
+  dashboardAt,
+  dashboardLink,
+  dashboardPlaces,
+  isDashboard,
+  ownLink,
+  useSharedDashboards,
+  type DashboardLink
+} from '@/home/dashboards'
+import { Naming } from '@/home/Naming'
+import { PageIcon } from '@/home/PageIcon'
+import { chartFor } from '@/home/chart'
+import { AppFrame, InPlace } from '@/home/AppFrame'
+import { FrameControls } from '@/home/FrameControls'
+import { besideFor, FramePage, useArrangement, useIsUpright, type FrameShown } from '@/home/FramePage'
+import { GRID } from '@/home/grid'
+import { UPRIGHT, WIDE } from '@/home/places'
+import { SpacingChoice } from '@/home/SpacingChoice'
+import { spacingOf } from '@/home/spacing'
+import { asOrdinary, pagesToSave, startPages } from '@/home/templates'
+import { Grid, PlacedTiles, toIcon } from '@/home/Tiles'
+import { AddDashboard } from '@/home/AddDashboard'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
-import { AddonIcon } from '@/addons/AddonIcon'
-import { useBoatData } from '@/data/useBoatData'
+import { PluginIcon } from '@/plugins/PluginIcon'
+import { nameOf } from '@/plugins/model'
+import { useBoatData, useFollowing } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
+import { AddWidget } from '@/widgets/AddWidget'
 import { typeOf } from '@/widgets/catalog'
-import { newWidget, sizeOf, type Context } from '@/widgets/slots'
-import { describe, SizeIcon, Widget } from '@/widgets/Widget'
-import { dataPath } from './DataPage'
-import { SIZE_NAMES, WidgetSettings } from '@/widgets/WidgetSettings'
+import { newWidget, pathsOf, type Context } from '@/widgets/slots'
+import { WidgetSettings } from '@/widgets/WidgetSettings'
 
-const TILE =
-  'flex h-full w-full flex-col items-center gap-2 rounded-xl px-1 pt-3 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+/** How far a dashboard without panes goes into the page's margins. */
+const TO_EDGE = {
+  none: '-mx-(--page-x) -mb-4',
+  tight: 'mx-[calc(0.25rem-var(--page-x))] -mb-3',
+  loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
+}
+
+const NOTHING: string[] = []
 
 export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
+  const isPhotoComing = useIsPhotoComing()
   const boat = useBoatName()
-  const { items, isRead } = useBoatData()
+  // What is kept current is named below, once the dashboards are known.
+  const { items, isRead, isFresh, error: unread, refetch } = useBoatData(undefined, NOTHING)
+  // What the last visit left can be old, and it is only read again by itself while live updates are coming.
+  useEffect(() => void refetch({ cancelRefetch: false }), [refetch])
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
-  const starters = starterPaths(items.map((item) => item.path)).join(' ')
+  const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
   const layout = useLayout(apps.data, starters)
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()
   const [isFinding, setIsFinding] = useState(false)
-  // Which of the two the sheet that finds them is listing.
-  const [kind, setKind] = useState<Kind>('apps')
-  const find = (what: Kind = 'apps') => {
-    setKind(what)
-    setIsFinding(true)
-  }
+  const [isAdding, setIsAdding] = useState(false)
+  const [isAddingPage, setIsAddingPage] = useState(false)
+  const [isRemoving, setIsRemoving] = useState(false)
+  // Kept while the question closes, when another dashboard is already showing.
+  const [removed, setRemoved] = useState('')
   // The widget whose settings are open. A new one joins Home when its settings are saved.
   const [setting, setSetting] = useState<{ item: WidgetItem; isNew?: boolean }>()
+  // The same for a widget that shows an app.
+  const [appSetting, setAppSetting] = useState<AppSetting>()
   const definitions = useQuery(queries.unitDefinitions).data
-  const context = useMemo<Context>(
-    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions }),
-    [items, definitions]
-  )
   const { saveForBoat } = layout
-  const pages = draft ?? layout.pages
+  const chart = useMemo(() => chartFor(apps.data ?? [], layout.lastUsed), [apps.data, layout.lastUsed])
+  const saved = useMemo(
+    () =>
+      layout.isDefault
+        ? [...layout.pages, ...startPages(items, chart)]
+        : layout.pages.map((page, index) => asOrdinary(page, items, pageIds(layout.pages)[index])),
+    [layout.pages, layout.isDefault, items, chart]
+  )
+  const pages = draft ?? saved
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
-  const [params, setParams] = useSearchParams()
-  const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
-  // Which way the last turn went, so the page comes in from that side.
-  const [turned, setTurned] = useState<1 | -1>()
-  /** Shows a page of `among`, which is the pages as they are about to be when a change moves them around. */
-  const show = (index: number, among = pages) => {
-    const to = Math.max(0, Math.min(index, among.length - 1))
-    if (among === pages && to === current) return
-    setTurned(to < current ? -1 : 1)
-    // Turning pages isn't going somewhere new, so Back still leaves Home. Whatever else the address holds stays.
-    setParams(
-      (now) => {
-        const next = new URLSearchParams(now)
-        if (to === 0) next.delete('page')
-        else next.set('page', pageIds(among)[to]!)
-        return next
-      },
-      { replace: true }
-    )
-    // A page starts at its top, wherever the last one was scrolled to.
-    box.current?.closest('main')?.scrollTo({ top: 0 })
+  const location = useLocation()
+  const places = useMemo(() => dashboardPlaces(pages), [pages])
+  const asked = askedBy(location)
+  const at = dashboardAt(places, asked)
+  const current = Math.max(0, at)
+  const pageId = places[current]?.id
+  // What the dashboard in view shows is kept current. Which widgets a dashboard has follows the boat's whole tree,
+  // which is read again every half minute.
+  const widgets = pages[current]?.items
+  const shown = useMemo(
+    () => (widgets ?? []).flatMap((item) => (item.type === 'widget' ? pathsOf(item, typeOf(item.widget)) : [])),
+    [widgets]
+  )
+  // Choosing a value or a dashboard to add draws every one the boat has, with what it reads now.
+  const isCurrent = useFollowing(isAdding || isAddingPage || setting ? undefined : shown)
+  const context = useMemo<Context>(
+    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions, isCurrent }),
+    [items, definitions, isCurrent]
+  )
+  const navigate = useNavigate()
+  const go = useCallback(
+    ({ to, state }: DashboardLink, replace = false) => void navigate(to, { state, replace }),
+    [navigate]
+  )
+  // Back can lead to another dashboard before a save is answered.
+  const address = useRef(location)
+  useLayoutEffect(() => void (address.current = location), [location])
+  const paramsNow = () => new URLSearchParams(address.current.search)
+  /** Goes to a dashboard of `among`, which is the dashboards as they are about to be. */
+  const show = (index: number, among: Pages[]) => go(dashboardLink(dashboardPlaces(among), index, paramsNow()))
+  // The menu has the dashboards on every page. While this one is open it shows them as they are being changed.
+  const { setShown, setFound, setArrange } = useSharedDashboards()
+  const isListed = !layout.isPending && !layout.error && !!apps.data && (!layout.isDefault || isRead)
+  useLayoutEffect(() => setShown(isListed ? pages : undefined), [setShown, isListed, pages])
+  useLayoutEffect(() => () => setShown(undefined), [setShown])
+  // An address by an id becomes the one by name, and one by the name it had here before becomes the one by its new
+  // name. While editing, a name can still change.
+  const isNamed = asked.name !== undefined || asked.id !== undefined
+  // Other dashboards can stand in for ones that couldn't be read, and be known by the same ids.
+  const isSure = isListed && !layout.isUnsure && (!layout.isDefault || (isFresh && !unread))
+  const named = isSure && !draft && isNamed ? places[at] : undefined
+  const isOwn = !named || (asked.name === named.address && asked.known === named.id)
+  useEffect(() => {
+    if (named && !isOwn) go(ownLink(named, new URLSearchParams(address.current.search)), true)
+  }, [named, isOwn, go])
+  useEffect(() => {
+    if (isListed && layout.isDefault && !unread) setFound(saved)
+  }, [setFound, isListed, layout.isDefault, unread, saved])
+  // What is open is about the dashboard it was opened on, and Back can lead to another one underneath it.
+  const [openOn, setOpenOn] = useState(pageId)
+  if (openOn !== pageId) {
+    setOpenOn(pageId)
+    setSetting(undefined)
+    setAppSetting(undefined)
+    setIsAdding(false)
+    setIsAddingPage(false)
+    setIsRemoving(false)
   }
-  const [isAddingPage, setIsAddingPage] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
-  // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
-  const isWide = useIsWide(box)
-  // The keys are listened for once, and turn from whichever page is showing when one is pressed.
-  // That is set before a page is painted, so a key pressed right then doesn't count from the page before.
-  const turn = useRef<(by: 1 | -1) => void>(() => {})
+  // Saving for everyone takes as long as the server does, and more can be changed meanwhile.
+  const latest = useRef(draft)
   useLayoutEffect(() => {
-    turn.current = (by) => show(current + by)
-  })
+    latest.current = draft
+    return () => void (latest.current = undefined)
+  }, [draft])
+  const box = useRef<HTMLDivElement>(null)
+  const arrangement = useArrangement(box)
+  const isPlaced = arrangement === 'placed'
+  const isUpright = useIsUpright(box)
+  const grid = isUpright ? UPRIGHT : WIDE
   // Compared with what editing started from. What's saved can change underneath, from another device.
-  const [from, setFrom] = useState<Pages[]>()
-  const isChanged = !!draft && draft !== from
+  const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string; isNamed: boolean }>()
+  const isChanged = !!draft && draft !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
@@ -142,175 +212,287 @@ export function HomePage() {
       }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
-      const hasSheet = !!setting || isAddingPage || removing
+      const hasSheet = !!setting || !!appSetting || isAdding || isAddingPage || isRemoving
       // So it is with a popup open over the page, which Escape closes.
       const inPopup = event.target instanceof Element && !!event.target.closest('[role="dialog"]')
       if (event.key === 'Escape' && !isChanged && !hasSheet && !inPopup) setDraft(undefined)
-      // The arrow keys turn pages, unless something that uses them itself has the keyboard.
-      const isTurn = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const isBusy = isFinding || !!setting || removing
-      const isTaken =
-        event.target instanceof Element &&
-        !!event.target.closest(
-          'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"], [role="alertdialog"], [role="slider"], [role="tablist"], [role="listbox"], [role="radiogroup"]'
-        )
-      const isPlain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
-      // A held key turns one page, and a key something else has already used turns none.
-      if (isTurn && !isBusy && !isTaken && isPlain && !event.repeat && !event.defaultPrevented)
-        turn.current(event.key === 'ArrowLeft' ? -1 : 1)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, isAddingPage, isFinding, removing])
+  }, [isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
-  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isRead
+  // So are the pages a new Home has, and one saved by the name of its template. Without that data they would be saved
+  // with nothing on them, for good. With data from the last visit, they would lack what was switched on since.
+  const isFound = layout.isDefault || layout.pages.some((page) => page.preset)
+  const isKnown = isRead && !(isFound && (!isFresh || unread))
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isKnown
   const edit = () => {
     if (!isReady) return
-    // Every page gets an id to be known by, so one keeps its address when the pages are moved around. Giving them
+    // Every page gets an id to be known by, so one is still known when the pages are moved around. Giving them
     // isn't a change by itself.
-    const ids = pageIds(layout.pages)
-    const identified = layout.pages.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
-    setFrom(identified)
+    const ids = pageIds(saved)
+    const identified = saved.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
+    setFrom({ pages: identified, saved: layout.pages, on: pageId, isNamed })
     setDraft(identified)
+    return identified
   }
-  const addPage = (preset?: Preset) => {
-    setIsAddingPage(false)
-    if (!draft) return
-    // A ready-made page starts with its own name and icon, which can be changed as any page's can.
-    const more = preset && { preset: preset.preset, name: preset.name, icon: preset.icon }
-    const next = [...draft, newPage(draft, more)]
+  /** Shows a dashboard of `among` in place of the one that is showing, from its top. */
+  const open = (index: number, among: Pages[]) => {
+    go(dashboardLink(dashboardPlaces(among), index, paramsNow()), true)
+    box.current?.closest('main')?.scrollTo({ top: 0 })
+  }
+  /**
+   * The address of the dashboard that is showing, once `among` are the dashboards. When that one is gone, the one the
+   * editing started on shows again.
+   */
+  const settle = (among: Pages[]) => {
+    const now = dashboardPlaces(among)
+    const at = dashboardAt(now, askedBy(address.current))
+    if (at < 0) return open(Math.max(0, pageIds(among).indexOf(from?.on ?? '')), among)
+    // Moving the dashboards names the first one in the address, which had no name if the editing started at `/`.
+    const keepsName = from?.isNamed && now[at]!.id === from.on
+    go(keepsName ? ownLink(now[at]!, paramsNow()) : dashboardLink(now, at, paramsNow()), true)
+  }
+  /** Orders the dashboards, or removes one. */
+  const changeDashboards = (next: Pages[]) => {
     setDraft(next)
-    show(next.length - 1, next)
+    const at = pageIds(next).indexOf(pageId ?? '')
+    if (at < 0) return open(Math.max(0, pageIds(next).indexOf(from?.on ?? '')), next)
+    // Named in the address even when it is the first, so it stays the one that shows wherever it is moved.
+    go(ownLink(dashboardPlaces(next)[at]!, paramsNow()), true)
   }
-  const carryPage = (from: number, to: number) => {
-    if (!draft) return
-    const next = movePage(draft, from, to)
+  // The menu calls it later, when the dashboards can have changed.
+  const move = useRef<(id: string, to: string) => void>(undefined)
+  useLayoutEffect(() => {
+    const ids = pageIds(pages)
+    move.current = (id, to) => changeDashboards(movePage(pages, ids.indexOf(id), ids.indexOf(to)))
+  })
+  const isEditing = !!draft
+  useLayoutEffect(() => {
+    if (!isEditing) return
+    setArrange((id, to) => move.current?.(id, to))
+    return () => setArrange(undefined)
+  }, [isEditing, setArrange])
+  const naming = useRef<HTMLInputElement>(null)
+  const addDashboards = (made: Partial<Pages>[]) => {
+    // From an empty dashboard it can be added without editing first.
+    const now = draft ?? edit()
+    if (!now) {
+      setIsAddingPage(false)
+      return cannotSave('Home can’t be changed right now.')
+    }
+    // The sheet closes when the new one shows, so the focus goes to its name and not to the one it is added from.
+    const next = made.reduce((all, page) => [...all, newPage(all, page)], now)
     setDraft(next)
-    // The page that is showing stays, wherever the move left it.
-    show(pageIds(next).indexOf(pageIds(draft)[current]!), next)
+    open(now.length, next)
   }
-  const dropPage = () => {
-    if (!draft) return
-    const next = removePage(draft, current)
-    setDraft(next)
-    show(Math.min(current, next.length - 1), next)
-  }
-  const saveForMe = () => {
-    if (isChanged) layout.setPages(draft)
+  const stop = () => {
     setDraft(undefined)
+    const started = pageIds(saved).indexOf(from?.on ?? '')
+    // The one the editing started on was removed, and is there again.
+    if (started >= 0 && !pageIds(pages).includes(from?.on ?? '')) open(started, saved)
+    else settle(saved)
+  }
+  /** Ends the editing with these saved. */
+  const finish = (made: Pages[]) => {
+    setDraft(undefined)
+    if (!from) return
+    const [ids, before] = [pageIds(made), pageIds(from.pages)]
+    const shown = dashboardAt(dashboardPlaces(made), askedBy(address.current))
+    const started = ids.indexOf(from.on ?? '')
+    // Back leads from one that was added to where the editing started.
+    if (shown >= 0 && !before.includes(ids[shown]!) && started >= 0) {
+      open(started, made)
+      show(shown, made)
+    } else settle(made)
+  }
+  const toSave = (next: Pages[]) => (from ? pagesToSave(next, from.pages, from.saved) : next)
+  const saveForMe = () => {
+    if (!draft) return
+    if (isChanged) layout.setPages(toSave(draft))
+    finish(draft)
   }
   const saveForEveryone = () => {
     if (!draft || !saveForBoat) return
-    saveForBoat(draft).then(
+    saveForBoat(toSave(draft)).then(
       () => {
         // An arrangement of my own would hide the one I just gave everyone.
         if (layout.isArranged) layout.reset()
-        setDraft(undefined)
+        if (latest.current === draft) finish(draft)
       },
       (error: Error) => toast.error('Couldn’t save it for everyone', { description: error.message })
     )
   }
+  const doneButton =
+    isChanged && saveForBoat ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label="Save this layout">
+          <DropdownMenuItem onClick={saveForMe}>
+            <User /> Save for me
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={saveForEveryone}>
+            <Users /> Save for everyone
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : (
+      <Button onClick={saveForMe}>Done</Button>
+    )
   const page = pages[current]
   const name = pageName(page, current)
-  // A ready-made page, which shows what it finds on the boat in place of what someone put there.
-  const preset = presetOf(page?.preset)
-  const changePreset = (next: Pages) => draft && setDraft(setPage(draft, current, next))
+  const spacing = spacingOf(page)
+  const here = useMemo(() => arrangementOf(page, apps.data ?? [], grid), [page, apps.data, grid])
+  // A page with app frames gives its content all the height there is.
+  const frames = framesOn(pages, current)
+  const [frame] = frames
+  const isFramed = !!frame
+  const frameName = frame && (apps.data?.find((each) => each.id === frame.app)?.name ?? nameOf(frame.app))
+  // Each app once, though it can be in several frames, and those a phone has as icons too.
+  const frameApps = [...new Set(frames.flatMap(({ app }) => apps.data?.find((each) => each.id === app) ?? []))]
+  const [frameApp] = frameApps
+  // Pages with app frames that have been shown, in that order. Each keeps its app running while Home is open.
+  const [framed, setFramed] = useState<string[]>([])
+  if (isFramed && pageId && !framed.includes(pageId)) setFramed([...framed, pageId])
+  const heading = draft && page && (
+    <Naming
+      key={pageId}
+      page={page}
+      index={current}
+      field={naming}
+      isInBar={isFramed && arrangement !== 'panel'}
+      onChange={(change) => setDraft((now) => now && changePage(now, current, change))}
+    />
+  )
   return (
-    <div ref={box} className="relative flex min-h-full flex-col">
+    <div ref={box} className={cn('relative flex flex-col overflow-x-clip', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
-        // The first page is the boat's own. The others are known by their names, which their tabs already show.
-        title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
-        center={
-          isWide && (
-            <PageTabs
-              pages={pages}
-              current={current}
-              onGo={show}
-              onAdd={draft ? () => setIsAddingPage(true) : undefined}
-              onMove={draft ? carryPage : undefined}
-              onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
-            />
-          )
-        }
+        narrow
+        // A phone's bar has no room for the name beside what ends the editing.
+        compact={isFramed && !(draft && arrangement === 'panel')}
+        fill={isFramed}
+        tall={isPlaced}
+        // The first is headed by the boat, and the others by their own names.
+        title={current === 0 ? (boat ?? 'Home') : name}
+        name={current === 0 && !isFramed ? (boat ?? 'Home') : name}
         heading={
-          current === 0 ? (
+          draft && page ? (
+            current === 0 && !isFramed ? (
+              <Header heading={heading} />
+            ) : (
+              heading
+            )
+          ) : isFramed ? (
+            <h1 className="flex min-w-0 items-center gap-2 px-1 text-lg font-semibold">
+              <PageIcon page={page} index={current} className="size-5 flex-none text-muted-foreground" />
+              <span className="truncate">{name}</span>
+            </h1>
+          ) : current === 0 ? (
             <Header />
-          ) : isWide ? (
-            <h1 className="sr-only">{name}</h1>
           ) : (
-            <PageHeading
-              page={page}
-              name={name}
-              index={current}
-              onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
-            />
+            <h1 className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+              <PageIcon page={page} index={current} className="size-7 flex-none text-muted-foreground" />
+              <span className="min-w-0">{name}</span>
+            </h1>
           )
         }
-        isBusy={!!draft}
         actions={
           draft ? (
             <>
-              <Button
-                variant="raised"
-                size="icon"
-                aria-label="Add"
-                title="Add an app or a widget"
-                onClick={() => find()}
-              >
+              <Button variant="raised" size="icon" aria-label="Add" title="Add" onClick={() => setIsAdding(true)}>
                 <Plus />
               </Button>
-              {pages.length > 1 && (
-                <Button
-                  variant="raised"
-                  size="icon"
-                  aria-label="Remove page"
-                  title={`Remove ${name}`}
-                  // An empty page has nothing to lose, and what a ready-made one found is found again.
-                  onClick={() => (page?.items.length ? setRemoving(true) : dropPage())}
-                >
-                  <Trash2 />
-                </Button>
-              )}
               {isChanged && (
-                <Button variant="raised" onClick={() => setDraft(undefined)}>
+                <Button variant="raised" onClick={stop}>
                   Cancel
                 </Button>
               )}
-              {isChanged && saveForBoat ? (
+              {doneButton}
+            </>
+          ) : (
+            <>
+              {/* Here and not on the app, whose own buttons reach every corner of it on a small screen. */}
+              {frameApps.length > 1 ? (
                 <DropdownMenu>
-                  <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" aria-label="Save this layout">
-                    <DropdownMenuItem onClick={saveForMe}>
-                      <User /> Save for me
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={saveForEveryone}>
-                      <Users /> Save for everyone
-                    </DropdownMenuItem>
+                  <DropdownMenuTrigger
+                    render={<Button variant="raised" size="icon" aria-label="Open an app" title="Open an app" />}
+                  >
+                    <Maximize2 />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" aria-label="Open an app">
+                    {frameApps.map((app) => (
+                      <DropdownMenuItem key={app.id} render={<Link to={appPath(app.id)} />}>
+                        <PluginIcon plugin={app} size={20} /> {app.name}
+                      </DropdownMenuItem>
+                    ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
-                <Button onClick={saveForMe}>Done</Button>
+                frameApp && (
+                  <ButtonLink
+                    to={appPath(frameApp.id)}
+                    variant="raised"
+                    size="icon"
+                    aria-label={`Open ${frameApp.name}`}
+                    title={`Open ${frameApp.name}`}
+                  >
+                    <Maximize2 />
+                  </ButtonLink>
+                )
               )}
+              <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
+                <Search />
+              </Button>
             </>
-          ) : (
-            <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
-              <Search />
-            </Button>
           )
         }
         menu={
-          <>
-            <DropdownMenuItem disabled={!isReady} onClick={edit}>
-              <Pencil /> Edit Home
-            </DropdownMenuItem>
-            {layout.isArranged && (
-              <DropdownMenuItem onClick={layout.reset}>
-                <RotateCcw /> Undo my changes
+          draft ? (
+            <>
+              <DropdownMenuItem
+                disabled={current === 0}
+                onClick={() => changeDashboards(movePage(pages, current, current - 1))}
+              >
+                <ArrowUp /> Move earlier
               </DropdownMenuItem>
-            )}
-          </>
+              <DropdownMenuItem
+                disabled={current === pages.length - 1}
+                onClick={() => changeDashboards(movePage(pages, current, current + 1))}
+              >
+                <ArrowDown /> Move later
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <SpacingChoice
+                value={spacing}
+                onChange={(chosen) => setDraft((now) => now && changePage(now, current, { spacing: chosen }))}
+              />
+              <DropdownMenuSeparator />
+              {/* The last one left stays. */}
+              <DropdownMenuItem
+                disabled={pages.length < 2}
+                onClick={() => {
+                  if (!page?.items.length) return changeDashboards(removePage(pages, current))
+                  setRemoved(name)
+                  setIsRemoving(true)
+                }}
+              >
+                <Trash2 /> Remove dashboard
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <>
+              <DropdownMenuItem disabled={!isReady} onClick={() => void edit()}>
+                <Pencil /> Edit
+              </DropdownMenuItem>
+              {layout.isArranged && (
+                <DropdownMenuItem onClick={layout.reset}>
+                  <RotateCcw /> Undo my changes
+                </DropdownMenuItem>
+              )}
+            </>
+          )
         }
       >
         <Loaded query={apps} what="the apps">
@@ -322,62 +504,129 @@ export function HomePage() {
                   {layout.error.message}
                 </Message>
               )
-            const shown = shownOn(pages, found, current)
-            if (!found.length && !shown.length && !draft && pages.length < 2) return <NoApps />
+            const shown = shownOn(pages, found, current, !isPlaced)
+            if (!found.length && !shown.length && !draft && !isFramed && pages.length < 2) return <NoApps />
             // Outside editing a change is saved as it is made.
-            const change = draft ? setDraft : isReady ? layout.setPages : undefined
-            const nothing = pages.length > 1 ? 'Nothing on this page' : 'Nothing on Home'
+            const set = draft
+              ? setDraft
+              : isReady
+                ? (next: Pages[]) => layout.setPages(pagesToSave(next, saved, layout.pages))
+                : undefined
+            // On a screen that shows places, what is added gets one and the rest stays where it is.
+            const change =
+              set &&
+              ((next: Pages[]) => {
+                if (!isPlaced) return set(keepOrder(pages, next, found))
+                const { pages: placed, overflow, cramped } = keepPlaces(pages, next, found, grid)
+                set(placed)
+                if (cramped !== undefined)
+                  toast(`${pageName(placed[cramped], cramped)} is full`, { description: 'The widget keeps its size.' })
+                if (overflow === undefined) return
+                const made = pageName(placed[overflow], overflow)
+                toast(`${pageName(placed[overflow - 1], overflow - 1)} is full`, { description: `It is on ${made}.` })
+                // Something added is shown. Something carried away from here isn't followed.
+                if (overflow - 1 === current) show(overflow, placed)
+              })
+            const arranging: Arranging | undefined = isPlaced
+              ? {
+                  ...here,
+                  grid,
+                  isEditing: !!draft,
+                  onEdit: isReady ? () => void edit() : undefined,
+                  onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found, grid))
+                }
+              : undefined
+            const nothing = pages.length > 1 || name !== 'Home' ? 'Nothing on this dashboard' : 'Nothing on Home'
+            const tiles = {
+              shown,
+              pages,
+              on: current,
+              context,
+              isEditing: !!draft,
+              onChange: (next: Pages[]) => change?.(next),
+              onSettings: change && ((item: WidgetItem) => setSetting({ item })),
+              onAppSettings: (was: AppSetting['was']) => setAppSetting({ was })
+            }
+            const content =
+              arrangement === 'placed' && (shown.length || frame) ? (
+                <PlacedTiles {...tiles} places={here.places} />
+              ) : arrangement !== 'placed' && shown.length ? (
+                <Grid
+                  {...tiles}
+                  className={frame ? besideFor(arrangement, spacing) : GRID[spacing]}
+                  onEdit={isReady ? () => void edit() : undefined}
+                />
+              ) : (
+                <Message
+                  title={frame ? `Nothing beside ${frameName}` : nothing}
+                  action={change && <Button onClick={() => setIsAdding(true)}>Add</Button>}
+                >
+                  {draft ? 'Apps and widgets go here.' : 'Apps and widgets go here. Every app is still a search away.'}
+                </Message>
+              )
+            const ids = pageIds(pages)
             return (
               <>
-                <div
-                  // Made anew for each page, so each comes in from the side it was turned to from.
-                  key={pageIds(pages)[current]}
-                  className={cn(
-                    'motion-reduce:animate-none',
-                    turned === 1 && 'animate-page-next',
-                    turned === -1 && 'animate-page-previous'
-                  )}
-                >
-                  {preset && page && (
-                    <Found
-                      preset={preset}
-                      page={page}
-                      items={items}
+                {framed.map((id) => {
+                  const at = ids.indexOf(id)
+                  const all = framesOn(pages, at)
+                  // Those whose page or frame was removed stop.
+                  if (!all.length) return null
+                  const isShown = at === current
+                  const hasMore = shown.length > 0 || !!draft
+                  return (
+                    <FramePage
+                      key={id}
+                      isShown={isShown}
+                      arranging={isShown ? arranging : undefined}
+                      frames={all.map((its): FrameShown => {
+                        const app = found.find((each) => each.id === its.app)
+                        return {
+                          id: its.id,
+                          app: its.app,
+                          frame: app ? <AppFrame app={app} /> : <Gone id={its.app} />,
+                          controls: isShown && draft && (
+                            <FrameControls
+                              name={app?.name ?? nameOf(its.app)}
+                              isToEdge={arrangement === 'panel'}
+                              onRemove={() => change?.(remove(draft, its.id, at))}
+                              onSettings={() => setAppSetting({ was: its })}
+                              onIcon={toIcon(draft, at, its, (next) => change?.(next))}
+                              others={draft.flatMap((page, index) =>
+                                index === current || !canShow(draft, index, { isPane: true })
+                                  ? []
+                                  : [{ index, name: pageName(page, index) }]
+                              )}
+                              onCarry={(to) => change?.(moveTo(draft, its.id, to, at))}
+                            />
+                          )
+                        }
+                      })}
+                      arrangement={arrangement}
+                      spacing={spacingOf(pages[at])}
+                      summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
-                      // What was added by hand follows, so the page is never called empty for want of what it finds.
-                      isAlone={!shown.length}
-                      onChange={changePreset}
-                      onOwn={() => changePreset(ownPage(preset, items, page))}
-                    />
-                  )}
-                  {shown.length ? (
-                    // Set apart from what a ready-made page found, which comes first.
-                    <div className={cn(preset && 'pt-6')}>
-                      <Grid
-                        shown={shown}
-                        pages={pages}
-                        on={current}
-                        context={context}
-                        onSettings={change && ((item) => setSetting({ item }))}
-                        isEditing={!!draft}
-                        onEdit={isReady ? edit : undefined}
-                        onChange={setDraft}
-                      />
-                    </div>
-                  ) : preset ? null : draft ? (
-                    <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
-                      Apps and widgets go here.
-                    </Message>
-                  ) : (
-                    <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
-                      Apps and widgets go here. Every app is still a search away.
-                    </Message>
-                  )}
-                </div>
-                {/* Turning a page of Home takes the changes along. */}
-                <LeaveGuard when={isChanged} stays={(next) => next.pathname === '/'}>
-                  Your changes to Home will be lost.
+                    >
+                      {isShown && hasMore && content}
+                    </FramePage>
+                  )
+                })}
+                {!isFramed && (
+                  // Made anew for each dashboard.
+                  <div key={pageId} data-spacing={spacing} className={cn(isPlaced && 'flex flex-1 flex-col')}>
+                    {isPlaced && shown.length ? (
+                      <Board arranging={arranging} className={cn('flex-1', TO_EDGE[spacing])}>
+                        {content}
+                      </Board>
+                    ) : (
+                      content
+                    )}
+                  </div>
+                )}
+                {/* Going to another dashboard takes the changes along. */}
+                <LeaveGuard when={isChanged} stays={(next) => isDashboard(next.pathname)}>
+                  Your changes to the dashboards will be lost.
                 </LeaveGuard>
                 <Launcher
                   open={isFinding}
@@ -387,15 +636,40 @@ export function HomePage() {
                   on={current}
                   lastUsed={layout.lastUsed}
                   onChange={change}
-                  kind={kind}
-                  onKind={setKind}
-                  onWidget={
-                    change &&
-                    ((type) => {
-                      setIsFinding(false)
-                      setSetting({ item: newWidget(type), isNew: true })
-                    })
-                  }
+                />
+                <AddWidget
+                  open={isAdding}
+                  onOpenChange={setIsAdding}
+                  apps={found}
+                  onType={(type) => {
+                    setIsAdding(false)
+                    setSetting({ item: newWidget(type), isNew: true })
+                  }}
+                  onDashboard={() => {
+                    setIsAdding(false)
+                    setIsAddingPage(true)
+                  }}
+                  onApp={(app) => {
+                    setIsAdding(false)
+                    setAppSetting({ app })
+                  }}
+                />
+                <AppSettings
+                  setting={appSetting}
+                  apps={found}
+                  pages={pages}
+                  on={current}
+                  onClose={() => setAppSetting(undefined)}
+                  onBack={() => {
+                    setAppSetting(undefined)
+                    setIsAdding(true)
+                  }}
+                  onSave={(choice, was) => {
+                    if (!change) return cannotSave('Home can’t be changed right now.')
+                    if (was && !isOn(pages, was.id, current)) return cannotSave('This widget is no longer on Home.')
+                    change(putApp(pages, current, choice, was))
+                    setAppSetting(undefined)
+                  }}
                 />
                 <WidgetSettings
                   item={setting?.item}
@@ -405,95 +679,65 @@ export function HomePage() {
                   onClose={() => setSetting(undefined)}
                   onBack={() => {
                     setSetting(undefined)
-                    find('widgets')
+                    setIsAdding(true)
                   }}
                   onSave={(item) => {
-                    // Closing as if it had saved would lose what was just set up.
-                    if (!change)
-                      return void toast.error('Couldn’t save', { description: 'Home can’t be changed right now.' })
+                    if (!change) return cannotSave('Home can’t be changed right now.')
                     // Removed on another device while its settings were open, so there is nothing to change.
-                    if (!setting?.isNew && !isOn(pages, item.id))
-                      return void toast.error('Couldn’t save', { description: 'This widget is no longer on Home.' })
+                    if (!setting?.isNew && !isOn(pages, item.id)) return cannotSave('This widget is no longer on Home.')
                     change(setting?.isNew ? addItem(pages, item, current) : replace(pages, item))
                     setSetting(undefined)
                   }}
                 />
-                <AddPage
+                <AddDashboard
                   open={isAddingPage}
                   onOpenChange={setIsAddingPage}
-                  pages={pages}
                   items={items}
-                  onAdd={addPage}
+                  context={context}
+                  arrangement={arrangement}
+                  chart={chart}
+                  onAdd={addDashboards}
+                  onBack={() => {
+                    setIsAddingPage(false)
+                    setIsAdding(true)
+                  }}
+                  // Its name is what comes next, and typing replaces it, unless someone is typing there already.
+                  naming={() => {
+                    if (document.activeElement !== naming.current) naming.current?.select()
+                    return naming.current
+                  }}
                 />
                 <Confirm
-                  open={removing}
-                  title={`Remove ${name}?`}
-                  action="Remove page"
+                  open={isRemoving}
+                  title={`Remove ${removed}?`}
+                  action="Remove dashboard"
                   destructive
-                  onConfirm={dropPage}
-                  onClose={() => setRemoving(false)}
+                  onConfirm={() => changeDashboards(removePage(pages, current))}
+                  onClose={() => setIsRemoving(false)}
                 >
-                  Everything on it leaves Home with it. Apps stay installed, and can be found by searching.
+                  Everything on it goes with it. Apps stay installed, and can be found by searching.
                 </Confirm>
               </>
             )
           }}
         </Loaded>
       </Page>
-      {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
-      {/* Keeps the photo's credit at the bottom of a page too short to scroll, as the dots do. */}
-      {isWide && <div className="mt-auto" />}
-      {!isWide && (
-        <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">
-          <PageDots
-            pages={pages}
-            current={current}
-            onGo={show}
-            onAdd={draft ? () => setIsAddingPage(true) : undefined}
-            onEarlier={draft && current > 0 ? () => carryPage(current, current - 1) : undefined}
-            onLater={draft && current < pages.length - 1 ? () => carryPage(current, current + 1) : undefined}
-            isArranging={!!draft && pages.length > 1}
-          />
-        </div>
+      {/* At the bottom of a dashboard too short to scroll. A pane usually covers most of the photo, so one with a pane has none. */}
+      {!isFramed && (background || isPhotoComing) && (
+        // As tall before there is a photo to credit, so the widgets above keep their size when it comes.
+        <div className="mt-auto min-h-8 flex-none">{background && <Credit photo={background} />}</div>
       )}
-      {background && <Credit photo={background} />}
     </div>
   )
 }
 
-interface PageHeadingProps {
-  page?: Pages
-  name: string
-  index: number
-  /** Given while Home is edited, when the heading is the field that changes the page's name and icon. */
-  onChange?: (change: { name?: string; icon?: string }) => void
-}
+/** Says why a widget's settings weren't saved. They stay open, since closing them would lose what was just set up. */
+const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
 
-/** What a page after the first is headed by: its icon and its name. */
-function PageHeading({ page, name, index, onChange }: PageHeadingProps) {
-  return (
-    // One element whether or not it is being edited, which the bar above watches to know when it has scrolled away.
-    <h1
-      aria-label={name}
-      className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl"
-    >
-      {onChange && page ? (
-        // Made anew for each page, so it starts from that page's name.
-        <PageField key={index} page={page} index={index} onChange={onChange} />
-      ) : (
-        <>
-          <PageIcon page={page} className="size-7 flex-none text-muted-foreground" />
-          {name}
-        </>
-      )}
-    </h1>
-  )
-}
-
-/** Who took the photo behind Home, which Pexels asks to be shown with it. */
+/** Who took the photo behind the page, which Pexels asks to be shown with it. */
 function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
   return (
-    <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
+    <p data-credit className="flex min-h-8 items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
@@ -516,305 +760,12 @@ function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackgr
   )
 }
 
-function Tile({ app }: { app: App }) {
+/** What stands in the place of an app that isn't installed any more. */
+function Gone({ id }: { id: string }) {
   return (
-    <>
-      <span className="rounded-[14px] shadow-sm transition group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none">
-        <AddonIcon addon={app} size={64} />
-      </span>
-      <span className="line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words">
-        {app.name}
-      </span>
-    </>
-  )
-}
-
-interface GridProps {
-  shown: Shown[]
-  pages: Pages[]
-  /** The page being shown. */
-  on: number
-  context: Context
-  /** Opens a widget's settings. Missing while Home can't be changed. */
-  onSettings?: (item: WidgetItem) => void
-  isEditing: boolean
-  /** Starts editing, when a held app is picked up. Missing while Home can't be changed. */
-  onEdit?: () => void
-  onChange: (pages: Pages[]) => void
-}
-
-// As long as a phone's home screen asks for, and just short of the browser's own menu for a held link.
-const HOLD_MS = 400
-const SLIP_PX = 8
-
-/**
- * The apps and widgets on Home. Touching one opens it, and holding one picks it up and starts editing, in the same
- * press. While editing, one drags at once, and touching it offers the same moves without dragging.
- */
-function Grid({ shown, pages, on, context, isEditing, onEdit, onChange, onSettings }: GridProps) {
-  // The press that started editing keeps the constraint it began with until it lets go.
-  const [isFirstHold, setIsFirstHold] = useState(false)
-  const isQuick = isEditing && !isFirstHold
-  const hold = { delay: HOLD_MS, tolerance: SLIP_PX }
-  // Outside editing a press has to stay a moment before it drags, so a touch still opens the app and a swipe still
-  // scrolls. While editing an app follows the finger as soon as it moves, the way a home screen does, and the page
-  // scrolls from the space around the apps or when an app is dragged to its edge.
-  const move6 = { distance: 6 }
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: isQuick ? move6 : hold }),
-    useSensor(TouchSensor, { activationConstraint: isQuick ? move6 : hold })
-  )
-  const droppedRef = useSuppressedClick()
-  // A drop's click comes right behind it. A drag that ends without one must not take a later click, such as Enter on
-  // a button, which no press comes before.
-  const release = () => setTimeout(() => (droppedRef.current = false), 100)
-  const items = pages[on]?.items ?? []
-  const at = (id: unknown) => items.findIndex((item) => item.id === id)
-  const swap = (one: Shown, neighbor?: Shown) =>
-    neighbor && onChange(move(pages, at(one.item.id), at(neighbor.item.id), on))
-  // The other pages something here could be carried to.
-  const others = pages.flatMap((page, index) => (index === on ? [] : [{ index, name: pageName(page, index) }]))
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={() => {
-        droppedRef.current = true
-        if (isEditing) return
-        setIsFirstHold(true)
-        onEdit?.()
-      }}
-      onDragCancel={() => {
-        setIsFirstHold(false)
-        release()
-      }}
-      onDragEnd={({ active, over }) => {
-        setIsFirstHold(false)
-        release()
-        if (over && active.id !== over.id) onChange(move(pages, at(active.id), at(over.id), on))
-      }}
-    >
-      <SortableContext items={shown.map(({ item }) => item.id)} strategy={rectSortingStrategy}>
-        <ul className={GRID}>
-          {shown.map((one, index) => (
-            <GridTile
-              key={one.item.id}
-              shown={one}
-              context={context}
-              isEditing={isEditing}
-              isFixed={!isEditing && !onEdit}
-              onEarlier={index > 0 ? () => swap(one, shown[index - 1]) : undefined}
-              onLater={index < shown.length - 1 ? () => swap(one, shown[index + 1]) : undefined}
-              onRemove={() => onChange(remove(pages, one.item.id))}
-              onSettings={onSettings}
-              onResize={(item, size) => onChange(replace(pages, { ...item, size }))}
-              others={others}
-              onCarry={(to) => onChange(moveTo(pages, one.item.id, to))}
-            />
-          ))}
-        </ul>
-      </SortableContext>
-    </DndContext>
-  )
-}
-
-/**
- * Letting go of a dragged app is also a click on it, which would open it. The drag library stops that click from
- * reaching the page but not from following the link, so it is stopped here, before anything else hears it.
- */
-function useSuppressedClick() {
-  const dropped = useRef(false)
-  useEffect(() => {
-    const onClick = (event: Event) => {
-      if (!dropped.current) return
-      dropped.current = false
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    // A drag can end without a click, and the next press is then a new one.
-    const onDown = () => (dropped.current = false)
-    addEventListener('click', onClick, true)
-    addEventListener('pointerdown', onDown, true)
-    return () => {
-      removeEventListener('click', onClick, true)
-      removeEventListener('pointerdown', onDown, true)
-    }
-  }, [])
-  return dropped
-}
-
-/**
- * Each tile's own speed and starting point, so the grid doesn't sway as one. The same every time for the same tile.
- * `amount` turns it down for a large tile, whose corners would otherwise travel much further than an icon's.
- */
-function wiggle(id: string, amount = 1): CSSProperties {
-  let seed = 0
-  for (const letter of id) seed = (seed * 31 + letter.charCodeAt(0)) >>> 0
-  const turn = 110 + (seed % 40)
-  const shift = 150 + ((seed >>> 8) % 50)
-  return {
-    ['--wiggle' as string]: amount,
-    animationDuration: `${turn}ms, ${shift}ms`,
-    animationDelay: `-${(seed >>> 4) % turn}ms, -${(seed >>> 12) % shift}ms`,
-    animationDirection: seed % 2 ? 'alternate' : 'alternate-reverse'
-  }
-}
-
-interface GridTileProps {
-  shown: Shown
-  context: Context
-  isEditing: boolean
-  /** Can't be picked up. */
-  isFixed: boolean
-  onEarlier?: () => void
-  onLater?: () => void
-  onRemove: () => void
-  onSettings?: (item: WidgetItem) => void
-  onResize: (item: WidgetItem, size: Size) => void
-  /** The other pages, for carrying this to one of them. */
-  others: { index: number; name: string }[]
-  onCarry: (to: number) => void
-}
-
-function GridTile({
-  shown,
-  context,
-  isEditing,
-  isFixed,
-  onEarlier,
-  onLater,
-  onRemove,
-  onSettings,
-  onResize,
-  others,
-  onCarry
-}: GridTileProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  // A menu left open when editing ends would open by itself the next time.
-  if (!isEditing && isOpen) setIsOpen(false)
-  const link = useRef<HTMLAnchorElement>(null)
-  const menu = useRef<HTMLDivElement>(null)
-  const isTouch = useRef(false)
-  const { item, app } = shown
-  const widget = item.type === 'widget' ? item : undefined
-  const type = widget && typeOf(widget.widget)
-  const size = widget ? sizeOf(widget, type) : '1x1'
-  const said = widget && describe(widget, context)
-  const name = app?.name ?? said?.name ?? ''
-  // A widget opens the value it shows. One with nothing chosen opens its settings.
-  const choice = said?.opens
-  const path = choice?.path
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: isFixed })
-  return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn('flex min-w-0', SPANS[size], isDragging && 'relative z-10')}
-    >
-      <div
-        style={isEditing ? wiggle(item.id, widget ? 0.4 : 1) : undefined}
-        className={cn(
-          'relative flex w-full motion-reduce:animate-none',
-          isEditing && !isDragging && !isOpen && 'animate-wiggle'
-        )}
-      >
-        {/*
-          The same link in both modes, because a finger's drag ends when the element under it is replaced. While
-          editing it acts as a button for the menu, which isn't its own trigger: that opens on the press that starts a
-          drag.
-        */}
-        <Link
-          ref={link}
-          to={app ? appPath(app.id) : path ? dataPath(path, '', choice.source) : '/'}
-          // The browser's own drag of a link or its picture would take the press.
-          draggable={false}
-          {...(isEditing
-            ? { role: 'button', 'aria-label': `Arrange ${name}`, 'aria-haspopup': 'menu', 'aria-expanded': isOpen }
-            : said && { 'aria-label': `${said.name}: ${said.text}` })}
-          {...listeners}
-          onPointerDown={(event) => (isTouch.current = event.pointerType === 'touch')}
-          onClick={(event) => {
-            if (isEditing) {
-              event.preventDefault()
-              setIsOpen(true)
-            } else if (widget && !path) {
-              event.preventDefault()
-              onSettings?.(widget)
-            }
-          }}
-          onKeyDown={(event) => {
-            if (!isEditing || event.key !== ' ') return
-            event.preventDefault()
-            setIsOpen(true)
-          }}
-          // A held finger also asks the browser for its own menu for the link.
-          onContextMenu={(event) => isTouch.current && event.preventDefault()}
-          className={cn(
-            'transition-transform select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] motion-reduce:transition-none',
-            widget
-              ? 'block h-full w-full rounded-xl p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
-              : TILE,
-            // While editing, a finger moving on a tile is a drag, not a scroll.
-            // The icon answers a pointer only where a touch opens the app.
-            isEditing ? 'cursor-grab touch-none' : 'group touch-manipulation',
-            isDragging && (widget ? 'scale-105 cursor-grabbing' : 'scale-110 cursor-grabbing')
-          )}
-        >
-          {app ? <Tile app={app} /> : widget && <Widget item={widget} context={context} />}
-        </Link>
-        {isEditing && !isDragging && (
-          <button
-            type="button"
-            aria-label={`Remove ${name}`}
-            onClick={onRemove}
-            className={cn(
-              'absolute flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
-              widget ? '-top-1.5 -left-1.5' : 'top-0.5 left-1/2 -ml-[42px]'
-            )}
-          >
-            <Minus className="size-4" strokeWidth={3} />
-          </button>
-        )}
-      </div>
-      <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent
-          align="center"
-          anchor={link}
-          ref={menu}
-          finalFocus={() => !isFocusTaken(menu.current) && link.current}
-          aria-label={`Arrange ${name}`}
-        >
-          {widget && (
-            <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
-              <Settings2 /> Settings
-            </DropdownMenuItem>
-          )}
-          {widget &&
-            type &&
-            type.sizes.length > 1 &&
-            type.sizes.map((each) => (
-              <DropdownMenuItem key={each} onClick={() => onResize(widget, each)}>
-                <SizeIcon size={each} /> {SIZE_NAMES[each]}
-                {each === size && <Check className="ml-auto" />}
-              </DropdownMenuItem>
-            ))}
-          <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
-            <ArrowLeft /> Move earlier
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!onLater} onClick={onLater}>
-            <ArrowRight /> Move later
-          </DropdownMenuItem>
-          {others.map((other) => (
-            <DropdownMenuItem key={other.index} onClick={() => onCarry(other.index)}>
-              <CornerUpRight /> Move to {other.name}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuItem onClick={onRemove}>
-            <CircleMinus /> Remove from Home
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
+    <InPlace>
+      <Message title={`${nameOf(id)} isn’t here`}>It may have been disabled or uninstalled.</Message>
+    </InPlace>
   )
 }
 

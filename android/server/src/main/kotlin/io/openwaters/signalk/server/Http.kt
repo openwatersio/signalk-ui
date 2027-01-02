@@ -34,8 +34,9 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         .apply { token?.let { header("Authorization", "Bearer $it") } }
 
     /** The answer. Some endpoints answer in plain text, which comes back as a string. */
-    suspend fun ask(path: String, body: JsonElement? = null): JsonElement {
-        val request = request(path).apply { body?.let { post(it.text.toRequestBody("application/json".toMediaType())) } }
+    suspend fun ask(path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST"): JsonElement {
+        val content = if (method == "GET") null else body?.text?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody()
+        val request = request(path).method(method, content)
         val (status, text) = client.newCall(request.build()).answer()
         val json = parse(text) ?: JsonPrimitive(text)
         if (status !in 200..299) throw ServerError(status, messageFrom(json).ifEmpty { "Signal K answered with an error ($status)." })

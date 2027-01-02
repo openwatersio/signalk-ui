@@ -65,6 +65,97 @@ test('lists what the boat needs, and an answer on one screen reaches the others'
   await expect(card).toHaveCount(0)
 })
 
+test('one that Signal K says can be cleared goes from every screen, once it was acknowledged', async ({
+  page,
+  context
+}) => {
+  const api = '/signalk/v2/api/notifications'
+  const raised = await admin.post(api, {
+    data: { state: 'alarm', message: 'Collision danger', path: 'navigation.collision' }
+  })
+  const { id } = (await raised.json()) as { id: string }
+  try {
+    await page.goto('#/notifications')
+    const items = page.getByRole('main').getByRole('listitem')
+    const collision = items.filter({ hasText: 'Collision danger' })
+    const clear = collision.getByRole('button', { name: 'Clear' })
+    const other = await context.newPage()
+    await other.goto('#/data/navigation/collision')
+    const card = other.getByRole('group', { name: 'Notification' })
+    await expect(card.getByRole('button', { name: 'Acknowledge' })).toBeVisible()
+    await expect(clear).toHaveCount(0)
+
+    await collision.getByRole('button', { name: 'Acknowledge' }).click()
+    await expect(clear).toBeVisible()
+    await expect(card.getByRole('button')).toHaveAccessibleName('Clear')
+
+    // A press in the second after it appears does nothing, so it may take another.
+    await expect(async () => {
+      await clear.click({ timeout: 500 })
+      await expect(collision).toHaveCount(0, { timeout: 500 })
+    }).toPass()
+    await expect(card).toHaveCount(0)
+
+    await expect(items.filter({ hasText: 'Going too fast' })).toBeVisible()
+  } finally {
+    await admin.delete(`${api}/${id}`)
+  }
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 760 } })
+
+  test('a swipe clears one, and the menu clears the rest that were acknowledged', async ({ page }) => {
+    const api = '/signalk/v2/api/notifications'
+    const ids: string[] = []
+    const raise = async (message: string, path: string) => {
+      const raised = await admin.post(api, { data: { state: 'warn', message, path } })
+      const { id } = (await raised.json()) as { id: string }
+      ids.push(id)
+      expect((await admin.post(`${api}/${id}/acknowledge`)).ok()).toBe(true)
+    }
+    try {
+      await raise('Collision danger', 'navigation.collision')
+      await raise('Freezer door is open', 'environment.inside.freezer')
+      await raise('Hatch is open', 'environment.inside.hatch')
+      await page.goto('#/notifications')
+      const items = page.getByRole('main').getByRole('listitem')
+      const collision = items.filter({ hasText: 'Collision danger' })
+      // Out of sight, and there for a keyboard.
+      const clear = collision.getByRole('button', { name: 'Clear' })
+      await expect(clear.locator('..')).toHaveCSS('clip-path', 'inset(50%)')
+      await clear.focus()
+      await expect(clear).toBeInViewport({ ratio: 1 })
+      await clear.blur()
+
+      const finger = await page.context().newCDPSession(page)
+      const touch = (type: string, at: [number, number][]) =>
+        finger.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) } as never)
+      const swipe = async (to: number) => {
+        const { x, y, width, height } = (await collision.boundingBox())!
+        const [from, down] = [x + width - 40, y + height / 2]
+        await touch('touchStart', [[from, down]])
+        for (let step = 1; step <= 10; step++) await touch('touchMove', [[from - (to * step) / 10, down]])
+        await touch('touchEnd', [])
+      }
+      await swipe(80)
+      await expect(collision.locator('[data-behind]')).toHaveText('Clear')
+      await swipe(220)
+      await expect(collision).toHaveCount(0)
+      // It opened nothing.
+      await expect(page).toHaveURL(/#\/notifications$/)
+
+      await page.getByRole('main').getByRole('button', { name: 'More' }).click()
+      await page.getByRole('menuitem', { name: 'Clear all' }).click()
+      await expect(items.filter({ hasText: 'is open' })).toHaveCount(0)
+      await expect(page.getByRole('main').getByRole('button', { name: 'More' })).toHaveCount(0)
+      await expect(items.filter({ hasText: 'Going too fast' })).toBeVisible()
+    } finally {
+      for (const id of ids) await admin.delete(`${api}/${id}`)
+    }
+  })
+})
+
 test('a limit without a message is told in the units its value is shown in', async ({ page }) => {
   const set = await admin.put(`${META}/zones`, { data: { value: [{ lower: 0, upper: 1000, state: 'alarm' }] } })
   expect(set.ok()).toBe(true)
@@ -77,7 +168,7 @@ test('a limit without a message is told in the units its value is shown in', asy
   )
 })
 
-test('someone who can only look sees it, and can only snooze it', async ({ browser }) => {
+test('someone who can only look sees it, and can’t answer it', async ({ browser }) => {
   const made = await admin.post('/skServer/security/users/watch', {
     data: { type: 'readonly', password: 'watch-password' }
   })
@@ -91,7 +182,6 @@ test('someone who can only look sees it, and can only snooze it', async ({ brows
   await page.getByRole('link', { name: /^Notifications, 1 waiting/ }).click()
   const list = page.getByRole('main')
   await expect(list.getByText('Going too fast')).toBeVisible()
-  // It can still be snoozed, which is for this device alone.
-  await expect(list.getByRole('list').getByRole('button')).toHaveAccessibleName('Snooze')
+  await expect(list.getByRole('list').getByRole('button')).toHaveCount(0)
   await context.close()
 })

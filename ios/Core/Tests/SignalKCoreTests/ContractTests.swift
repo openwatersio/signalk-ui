@@ -11,13 +11,16 @@ import Testing
         "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails", "sides"],
         "ladder": ["levels", "clock"],
         "notifications": ["read", "apply", "order", "names", "limits"],
-        "home": ["apps", "shown"],
+        "home": ["apps", "shown", "starters", "grid", "widgets"],
+        "housekeeping": ["failing", "over", "notices", "restart"],
+        "connections": ["titles", "health", "devices", "details", "data"],
+        "settings": ["groups"],
         "servers": ["addresses", "access"]
     ]
 
     @Test func everyListIsChecked() throws {
         let files = try FileManager.default.contentsOfDirectory(atPath: Case.folder.path)
-            .filter { $0.hasSuffix(".json") && $0 != "tokens.json" }.map { String($0.dropLast(5)) }
+            .filter { $0.hasSuffix(".json") && !["tokens.json", "abbreviations.json"].contains($0) }.map { String($0.dropLast(5)) }
         #expect(Set(files) == Set(checked.keys))
         for file in files {
             let lists = Case.contract(file).object!.keys.filter { $0 != "about" }
@@ -166,7 +169,7 @@ import Testing
             "message": .string(n.message), "timestamp": JSON(n.timestamp), "createdAt": JSON(n.createdAt),
             "hasSound": .bool(n.hasSound), "isSilenced": .bool(n.isSilenced), "isAcknowledged": .bool(n.isAcknowledged),
             "acknowledgedAt": JSON(n.acknowledgedAt), "canSilence": .bool(n.canSilence),
-            "canAcknowledge": .bool(n.canAcknowledge)
+            "canAcknowledge": .bool(n.canAcknowledge), "canClear": .bool(n.canClear)
         ])
     }
 
@@ -266,8 +269,72 @@ import Testing
 
     @Test(arguments: Case.all("home", "shown")) func shown(_ c: Case) {
         let apps = WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) }))
-        #expect(WebApp.shown(apps, own: c["own"], boat: c["boat"]).map(\.id) == c.paths("expected"))
+        let shown = Home(installed: apps, own: c["own"], boat: c["boat"]).items(nil)
+        #expect(shown.compactMap { if case .app(let app) = $0 { app.id } else { nil } } == c.paths("expected"))
     }
+
+    @Test(arguments: Case.all("home", "starters")) func starters(_ c: Case) {
+        #expect(Home.starters(Set(c.paths("paths"))) == c.paths("expected"))
+    }
+
+    @Test(arguments: Case.all("home", "grid")) func grid(_ c: Case) {
+        let places = HomeGrid.places(c.paths("sizes").map { CellSize($0)! }, columns: Int(c.number("columns")))
+        #expect(places.map { [Double($0.column), Double($0.row)] } == c.expected.array!.map { $0.array!.map { $0.number! } })
+    }
+
+    @Test(arguments: Case.all("home", "widgets")) func widgets(_ c: Case) {
+        let widget = Widget(id: "w", c["item"]!)
+        let drawing = BoatData(tree: c["tree"]!).draw(widget, definitions: c["definitions"])
+        // The cases have the number that matters most: the one in the worst zone, or else the first that is reported.
+        let file = WidgetFile.all[widget.kind]
+        let reported = file?.slots.filter { drawing.slots[$0.id] != nil } ?? []
+        let id = (reported.first { drawing.level != nil && drawing.slots[$0.id]?.level == drawing.level } ?? reported.first)?.id
+        let main = id.flatMap { drawing.slots[$0] }
+        let word = id.flatMap { id in file!.fields.first { $0.id == id }?.label ?? (file!.fields.contains { $0.of == id } ? pathName(id) : nil) }
+        let actual = object([
+            "size": .string("\(widget.size.columns)x\(widget.size.rows)"), "title": .string(drawing.title), "short": JSON(drawing.short),
+            "called": JSON(drawing.called?.rawValue), "note": JSON(drawing.note), "word": JSON(word),
+            "text": JSON(main?.number.text), "unit": JSON(main?.unit),
+            "side": main?.number.isSided == true ? JSON(main?.number.side?.rawValue) ?? .null : nil, "state": JSON(main?.level?.rawValue),
+            "message": JSON(main?.message), "isStale": main?.isStale == true ? true : nil, "opens": JSON(main?.path)
+        ])
+        #expect(Dictionary(uniqueKeysWithValues: actual.object!.entries.map { ($0.key, $0.value.text) })
+            == Dictionary(uniqueKeysWithValues: c.expected.object!.entries.map { ($0.key, $0.value.text) }))
+    }
+}
+
+@Test func anAppShownOnAPageIsAnIcon() {
+    let items = [
+        object(["type": .string("frame"), "id": .string("x1"), "app": .string("b")]),
+        object(["type": .string("app"), "id": .string("a")]),
+        object(["type": .string("app"), "id": .string("b")]),
+        object(["type": .string("frame"), "id": .string("x2")]),
+    ]
+    let home = object(["pages": .array([object(["items": .array(items)])])])
+    let apps = WebApp.all(.array(["a", "b"].map { object(["name": .string($0)]) }))
+    #expect(Home(installed: apps, own: home, boat: nil).items(nil).map(\.id) == ["b", "a"])
+}
+
+@Test func eachDashboardHasItsOwnNumbers() {
+    func speed(_ id: String) -> JSON {
+        let path: JSON.Object = ["value": .object(["path": "navigation.speedOverGround"])]
+        return .object(["type": "widget", "id": .string(id), "widget": "number", "paths": .object(path)])
+    }
+    let pages: [JSON] = [
+        object(["items": .array([speed("one")])]),
+        object(["name": "Sailing", "icon": "sailboat", "items": .array([speed("two")])]),
+    ]
+    let dashboards = Home(installed: [], own: object(["pages": .array(pages)]), boat: nil).dashboards(nil)
+    #expect(dashboards.map(\.name) == ["Home", "Sailing"])
+    #expect(dashboards.map { $0.items.map(\.id) } == [["one"], ["two"]])
+    #expect(dashboards.map(\.icon) == ["home", "sailboat"])
+    #expect(dashboards.map(\.id) == ["home", "page-2"])
+}
+
+@Test func aStarterHasAValueWhereOneOfItsPathsDoes() {
+    let speeds: Set = ["navigation.speedOverGround", "navigation.speedThroughWater"]
+    #expect(Home.starters(speeds, live: ["navigation.speedThroughWater"]) == ["navigation.speedThroughWater"])
+    #expect(Home.starters(speeds, live: []) == ["navigation.speedOverGround"])
 }
 
 @Suite struct ServersContract {
@@ -297,5 +364,110 @@ import Testing
             let answer = try JSON.parse(Data(text.utf8))
             #expect(!Access.isAnswer(answer))
         }
+    }
+}
+
+@Suite struct HousekeepingContract {
+    private func housekeeping(_ c: Case) -> Housekeeping {
+        var housekeeping = Housekeeping()
+        housekeeping.hear(plugins: c["plugins"]!)
+        housekeeping.hear(webapps: c["webapps"] ?? .array([]))
+        housekeeping.hear(store: c["store"])
+        if let statuses = c["statuses"] { housekeeping.hear(event: object(["type": "PROVIDERSTATUS", "data": statuses])) }
+        if let history = c["history"] { housekeeping.hear(event: object(["type": "HISTORYPROVIDERS", "data": history])) }
+        housekeeping.hear(dismissed: strings(c["dismissed"]))
+        return housekeeping
+    }
+
+    private func strings(_ list: JSON?) -> Set<String> { Set((list?.array ?? []).compactMap(\.string)) }
+
+    @Test(arguments: Case.all("housekeeping", "failing")) func failing(_ c: Case) {
+        var now = 0.0
+        func statuses(_ json: JSON?) -> [Housekeeping.Status] { (json?.array ?? []).compactMap(Housekeeping.Status.init) }
+        var watch = FailureWatch(after: nil, statuses: statuses(c["start"]), isOn: { _ in true }, now: now)
+        for span in c["spans"]!.array! {
+            let end = now + span["seconds"]!.number!
+            if span["isLost"]?.bool == true {
+                now = end
+                watch.resume(at: now)
+            }
+            let off = strings(span["off"])
+            while now < end {
+                now += 5
+                watch = FailureWatch(after: watch, statuses: statuses(span["says"]), isOn: { !off.contains($0) }, now: now)
+            }
+        }
+        #expect(watch.failing == strings(c["failing"]))
+        #expect(watch.undecided == strings(c["undecided"]))
+        #expect(watch.recovered(at: now) == strings(c["recovered"]))
+    }
+
+    @Test(arguments: Case.all("housekeeping", "over")) func over(_ c: Case) {
+        let isOver = housekeeping(c).isOver(c.string("dismissed"), recovered: strings(c["recovered"]), hasStore: c["hasStore"]!.bool!)
+        #expect(isOver == c.expected.bool)
+    }
+
+    @Test(arguments: Case.all("housekeeping", "notices")) func notices(_ c: Case) {
+        let notices = housekeeping(c).notices(reported: strings(c["failing"])).map { notice in
+            object([
+                "id": .string(notice.id), "kind": .string(notice.kind.rawValue), "title": .string(notice.title),
+                "line": notice.line.map(JSON.string) ?? .null, "to": .string(notice.page)
+            ])
+        }
+        #expect(JSON.array(notices) == c.expected)
+    }
+
+    @Test(arguments: Case.all("housekeeping", "restart")) func restart(_ c: Case) {
+        #expect(housekeeping(c).waitingForRestart == c.expected.string)
+    }
+}
+
+@Suite struct ConnectionsContract {
+    @Test(arguments: Case.all("connections", "titles")) func titles(_ c: Case) throws {
+        let connection = try #require(BoatConnection(object(["id": "a", "type": c["type"], "options": object(["type": c["kind"]])])))
+        #expect(connection.kind == c.expected.string)
+    }
+
+    @Test(arguments: Case.all("connections", "health")) func health(_ c: Case) throws {
+        var housekeeping = Housekeeping()
+        if let statuses = c["statuses"] { housekeeping.hear(event: object(["type": "PROVIDERSTATUS", "data": statuses])) }
+        let health = housekeeping.health(of: try #require(BoatConnection(c["connection"]!)), rate: c["rate"]?.number)
+        #expect(object(["text": .string(health.text), "isProblem": .bool(health.isProblem)]) == c.expected)
+    }
+
+    @Test(arguments: Case.all("connections", "devices")) func devices(_ c: Case) {
+        let names = Dictionary(uniqueKeysWithValues: c["aliases"]!.object!.entries.map { ($0.key, $0.value.string!) })
+        let sources = Sources(tree: c["tree"], names: names)
+        var readings = JSON.Object()
+        for source in c.paths("sources") { readings[source] = object(["value": .number(1)]) }
+        let values = object(["value": .number(1), "values": .object(readings)])
+        let rows = BoatData(tree: object(["a": object(["b": values])])).sources(on: c.string("connection")).map {
+            object(["source": .string($0), "title": .string(sources.title(of: $0)), "line": sources.line(of: $0).map(JSON.string) ?? .null])
+        }
+        #expect(JSON.array(rows) == c.expected)
+    }
+
+    @Test(arguments: Case.all("connections", "details")) func details(_ c: Case) {
+        let rows = Sources(tree: c["tree"]).details(of: c.string("source")).map { JSON.array([.string($0.title), .string($0.value)]) }
+        #expect(JSON.array(rows) == c.expected)
+    }
+
+    @Test(arguments: Case.all("connections", "data")) func data(_ c: Case) {
+        let rows = BoatData(tree: c["boat"]!).reported(by: c.string("source")).map {
+            object(["path": .string($0.path), "value": $0.value, "source": JSON($0.source)])
+        }
+        #expect(JSON.array(rows) == c.expected)
+    }
+}
+
+@Suite struct SettingsContract {
+    @Test(arguments: Case.all("settings", "groups")) func groups(_ c: Case) {
+        let groups = BoatSettings.groups(isSecure: c["isSecure"]!.bool!, version: c["version"]?.string).map { group in
+            object([
+                "title": group.title.map(JSON.string), "hasVersion": group.hasVersion ? .bool(true) : nil,
+                "pages": .array(group.pages.map { object(["title": .string($0.title), "to": .string($0.address)]) })
+            ])
+        }
+        #expect(JSON.array(groups) == c.expected)
     }
 }

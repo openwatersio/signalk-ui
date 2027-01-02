@@ -20,7 +20,7 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -51,7 +51,7 @@ import { usePausableData } from '@/data/pause'
 import { useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
-import { about, subjectOf, type BoatNotification } from '@/notifications/model'
+import { about, subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
 import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications/parts'
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
@@ -142,6 +142,8 @@ export function DataPage() {
   const isOther = context !== SELF
   const [search, setSearch] = useSearchParams()
   const find = search.get('q') ?? ''
+  // The rows can take a moment to catch up. Links go by `find`, so one tapped meanwhile keeps the search. A value's
+  // settings go by `query`, since the new search may hide the value and then they couldn't open.
   const query = useDeferredValue(find)
   const source = search.get('source') ?? undefined
   const data = usePausableData(context)
@@ -186,8 +188,8 @@ export function DataPage() {
   const value = trail.at(-1)?.kind === 'value' ? at : undefined
   const item = value ? reported.find((i) => i.path === value) : undefined
   const all = source && value ? everything.find((i) => i.path === value) : undefined
-  // Several can be about one thing, such as two people overboard.
-  const notified = value ? aboutOnly(notifications, value) : NONE
+  // Several can be about one thing, such as two people overboard. All are about your own boat.
+  const notified = value && !isOther ? aboutOnly(notifications, value) : NONE
   const limitParam = search.get('limit')
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
@@ -197,7 +199,8 @@ export function DataPage() {
   const navigate = useNavigate()
   const strip = useFollow(
     trail.map((c) => (c.kind === 'vessels' ? c.kind : `${c.kind}:${c.context}:${c.path}`)).join(' '),
-    isPending
+    isPending,
+    sideBySide
   )
 
   // Side by side, every column is there to scroll back to. A phone shows the last one.
@@ -223,14 +226,17 @@ export function DataPage() {
           ? levelName(column.path)
           : vessel!
   const title = sideBySide ? (vessel ?? (isList ? 'Other vessels' : 'Data')) : nameOf(only)
+  // The tab and history go by what was opened, which is the last column and a phone's heading. A wide screen opens the
+  // first group unasked.
+  const opened = sideBySide && !at && !isOther && !isList ? title : nameOf(trail.at(-1)!)
   const pathOf = (column: Column) =>
     column.kind === 'vessels'
       ? LIST_ADDRESS
       : // The search and source belong to the vessel being shown.
         column.context === context && !isList
-        ? dataPath(column.path, query, source, context)
+        ? dataPath(column.path, find, source, context)
         : dataPath(column.path, '', undefined, column.context)
-  const back = isEditing ? dataPath(at, query, source) : parent && pathOf(parent)
+  const back = isEditing ? dataPath(at, find, source) : parent && pathOf(parent)
   // On a phone the search is at the top, and also further down while it's narrowing what you see.
   const showSearch = sideBySide || !at || !!find || !!source
   const position = useMemo(() => asPosition(own.find((i) => i.path === 'navigation.position')?.value), [own])
@@ -238,7 +244,8 @@ export function DataPage() {
   const hasOthers = isOther || isList || (matching > 0 && !source)
 
   const close = (saved: boolean) =>
-    void navigate(dataPath(at, query, source), { replace: true, state: saved ? SAVED : undefined })
+    void navigate(dataPath(at, find, source), { replace: true, state: saved ? SAVED : undefined })
+  // Drawn at once, so that the links have it too.
   const filter = (changes: { q?: string; source?: string }) =>
     setSearch(
       (current) => {
@@ -251,7 +258,7 @@ export function DataPage() {
         next.delete('limit')
         return next
       },
-      { replace: true }
+      { replace: true, flushSync: true }
     )
 
   // Naming the source on every row says nothing when there's only one, but a whole connection has several.
@@ -308,7 +315,7 @@ export function DataPage() {
           all={all}
           notifications={notified}
           source={source}
-          query={query}
+          query={find}
           isPending={isPending}
           isNew={data.isNew(value!)}
           named={sideBySide}
@@ -333,6 +340,7 @@ export function DataPage() {
           <Card>
             {level.levels.map((path) => {
               const Icon = ICONS[path] ?? Folder
+              const notification = isOwn ? about(notifications, path, true) : undefined
               return (
                 <Row
                   key={path}
@@ -340,7 +348,8 @@ export function DataPage() {
                   current={path === open}
                   media={column.path === '' && <LevelIcon icon={Icon} />}
                   title={levelName(path)}
-                  end={isOwn && <Notified notification={about(notifications, path, true)} />}
+                  action={notification && !notification.isAcknowledged && <NotifiedLink notification={notification} />}
+                  chevron
                 />
               )
             })}
@@ -359,7 +368,7 @@ export function DataPage() {
         {isTop && hasOthers && (
           <Card>
             <Row
-              to={`${LIST_ADDRESS}${query && isCurrent ? `?${new URLSearchParams({ q: query })}` : ''}`}
+              to={`${LIST_ADDRESS}${find && isCurrent ? `?${new URLSearchParams({ q: find })}` : ''}`}
               current={sideBySide && next?.kind === 'vessels'}
               media={<LevelIcon icon={Ship} />}
               title="Other vessels"
@@ -375,6 +384,7 @@ export function DataPage() {
     <Page
       wide
       title={title}
+      name={opened}
       back={back}
       backGoesUp
       fill={sideBySide}
@@ -460,20 +470,21 @@ export function DataPage() {
   )
 }
 
-/** Scrolls the strip of columns to its end whenever the trail changes, so the newest column slides into view. */
-function useFollow(trail: string, isPending: boolean) {
+/** Scrolls the columns to the last one when they are first side by side, and whenever the trail changes. */
+function useFollow(trail: string, isPending: boolean, sideBySide: boolean) {
   const strip = useRef<HTMLDivElement>(null)
   const hasScrolled = useRef(false)
   useEffect(() => {
     const element = strip.current
-    if (!element) return
+    // The first render is always one column, until the page has been measured. There is nothing to scroll in that.
+    if (!element || !sideBySide) return
     // Already showing the end, as after picking something else in the last column. Scrolling anyway makes Safari re-snap.
     if (hasScrolled.current && element.scrollLeft + element.clientWidth >= element.scrollWidth - 1) return
     // The first time it jumps. After that it slides, unless motion is turned down.
     const slides = hasScrolled.current && !matchMedia('(prefers-reduced-motion: reduce)').matches
     element.scrollTo({ left: element.scrollWidth, behavior: slides ? 'smooth' : 'instant' })
     hasScrolled.current = true
-  }, [trail, isPending])
+  }, [trail, isPending, sideBySide])
   return strip
 }
 
@@ -498,11 +509,30 @@ interface ValuesProps {
   notifications: readonly BoatNotification[]
 }
 
-/** Marks a row that has a notification, or leads to one. */
+/** Marks a value that has a notification. */
 function Notified({ notification }: { notification?: BoatNotification }) {
   return notification && !notification.isAcknowledged ? (
     <NotificationIcon level={notification.level} className="size-5" />
   ) : null
+}
+
+/**
+ * Marks a level with a notification somewhere below it, and opens that one. Nothing may report what it's about, so the
+ * rows below can't be counted on to lead there. A search would hide it, so it isn't kept.
+ */
+function NotifiedLink({ notification }: { notification: BoatNotification }) {
+  const name = `${LEVEL_NAMES[notification.level]}: ${titleOf(notification)}`
+  return (
+    <Link
+      to={dataPath(subjectOf(notification))}
+      aria-label={name}
+      title={name}
+      // Large enough to touch, without moving the icon from where a value's is.
+      className="-mx-3 -my-1.5 flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <NotificationIcon level={notification.level} className="size-5" />
+    </Link>
+  )
 }
 
 function Values({ items, name, open, to, line, notifications }: ValuesProps) {

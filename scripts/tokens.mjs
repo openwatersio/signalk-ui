@@ -1,7 +1,7 @@
-// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/addons/starter-set.md it writes
-// the names we gave apps, and from src/data/metadata.json the defaults for metadata, both as Swift and Kotlin. With
-// --check it only says what is stale.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/plugins/starter-set.md it writes
+// the names we gave apps, from src/data/metadata.json the defaults for metadata, and from src/data/abbreviations.json the
+// short names of values, all as Swift and Kotlin. With --check it only says what is stale.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -85,7 +85,7 @@ ${Object.entries(radius)
 `
 }
 
-/** Every row that starts with a link to an add-on, as its package name and the name we gave it. */
+/** Every row that starts with a link to a plugin, as its package name and the name we gave it. */
 function namesIn(file) {
   const names = [...text(file).matchAll(/^\| \[([^\]]+)\]\([^)]*\) \| (.+?) \| .+ \|$/gm)].map((row) => [
     row[1],
@@ -98,7 +98,7 @@ function namesIn(file) {
   return names
 }
 
-const generatedNames = 'Generated from src/addons/starter-set.md by scripts/tokens.mjs. Change it there.'
+const generatedNames = 'Generated from src/plugins/starter-set.md by scripts/tokens.mjs. Change it there.'
 const quoted = (name) => JSON.stringify(name).replaceAll('$', '\\$')
 
 const swiftNames = (names) => `// ${generatedNames}
@@ -125,6 +125,7 @@ function defaultsIn(file) {
     Object.entries({
       lower: displayScale.lower,
       upper: displayScale.upper,
+      zero: displayScale.zero,
       targetUnit: displayUnits.targetUnit,
       displayFormat: displayUnits.displayFormat
     }).filter(([, value]) => value !== undefined)
@@ -153,8 +154,76 @@ ${all.map(([path, known]) => `    ${quoted(path)} to Defaults(${known.map(([name
 )
 `
 
+const shortNamesIn = (file) => Object.entries(JSON.parse(text(file)))
+const generatedShort = 'Generated from src/data/abbreviations.json by scripts/tokens.mjs. Change it there.'
+const aboutShort = 'What instruments call the common values, by path. A `*` stands for one part of a path.'
+
+const swiftShort = (names) => `// ${generatedShort}
+
+/// ${aboutShort}
+let shortNames: [String: String] = [
+${names.map(([path, short]) => `    ${JSON.stringify(path)}: ${JSON.stringify(short)}`).join(',\n')}
+]
+`
+
+const kotlinShort = (names) => `// ${generatedShort}
+package io.openwaters.signalk.core
+
+/** ${aboutShort} */
+internal val shortNames = mapOf(
+${names.map(([path, short]) => `    ${quoted(path)} to ${quoted(short)},`).join('\n')}
+)
+`
+
+/** The built-in widgets, in the order the web lists them. */
+const widgetsIn = (file) =>
+  JSON.parse(text(file)).map((id) => JSON.stringify(JSON.parse(text(file.replace('index.json', `${id}.json`)))))
+const generatedWidgets = 'Generated from src/widgets/builtin by scripts/tokens.mjs. Change it there.'
+
+const swiftWidgets = (widgets) => `// ${generatedWidgets}
+
+/// The built-in widgets, each as its file has it.
+let builtInWidgets: [String] = [
+${widgets.map((widget) => `    #"${widget}"#`).join(',\n')}
+]
+`
+
+const kotlinWidgets = (widgets) => `// ${generatedWidgets}
+package io.openwaters.signalk.core
+
+/** The built-in widgets, each as its file has it. */
+internal val builtInWidgets = listOf(
+${widgets.map((widget) => `    """${widget.replaceAll('$', () => "${'$'}")}""",`).join('\n')}
+)
+`
+
+/** The pages of settings that are files, by name, beside their cases. */
+const formsIn = (file) =>
+  readdirSync(path.dirname(path.join(root, file)))
+    .filter((name) => name.endsWith('.json') && name !== path.basename(file))
+    .sort()
+    .map((name) => [name.replace('.json', ''), JSON.stringify(JSON.parse(text(`${path.dirname(file)}/${name}`)))])
+const generatedForms = 'Generated from src/settings/forms by scripts/tokens.mjs. Change it there.'
+
+const swiftForms = (forms) => `// ${generatedForms}
+
+/// The pages of settings, each as its file has it.
+let settingsFiles: [String: String] = [
+${forms.map(([name, form]) => `    "${name}": #"${form}"#`).join(',\n')}
+]
+`
+
+const kotlinForms = (forms) => `// ${generatedForms}
+package io.openwaters.signalk.core
+
+/** The pages of settings, each as its file has it. */
+internal val settingsFiles = mapOf(
+${forms.map(([name, form]) => `    "${name}" to """${form.replaceAll('$', () => "${'$'}")}""",`).join('\n')}
+)
+`
+
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
-// The defaults for metadata come straight from the web's file, so that a value reads the same everywhere.
+// The defaults for metadata come straight from the web's files, so that a value reads the same everywhere.
 const outputs = [
   { from: 'design/tokens.json', to: 'src/styles/tokens.css', read: tokensIn, write: css },
   { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', read: tokensIn, write: swift },
@@ -187,6 +256,42 @@ const outputs = [
     to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/MetaDefaults.kt',
     read: defaultsIn,
     write: kotlinDefaults
+  },
+  {
+    from: 'ios/contract/abbreviations.json',
+    to: 'ios/Core/Sources/SignalKCore/ShortNames.swift',
+    read: shortNamesIn,
+    write: swiftShort
+  },
+  {
+    from: 'ios/contract/widgets/index.json',
+    to: 'ios/Core/Sources/SignalKCore/BuiltInWidgets.swift',
+    read: widgetsIn,
+    write: swiftWidgets
+  },
+  {
+    from: 'android/contract/widgets/index.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/BuiltInWidgets.kt',
+    read: widgetsIn,
+    write: kotlinWidgets
+  },
+  {
+    from: 'ios/contract/settings/cases.json',
+    to: 'ios/Core/Sources/SignalKCore/SettingsFiles.swift',
+    read: formsIn,
+    write: swiftForms
+  },
+  {
+    from: 'android/contract/settings/cases.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/SettingsFiles.kt',
+    read: formsIn,
+    write: kotlinForms
+  },
+  {
+    from: 'android/contract/abbreviations.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/ShortNames.kt',
+    read: shortNamesIn,
+    write: kotlinShort
   }
 ]
 

@@ -3,10 +3,10 @@ import { CircleAlert, CircleCheck, CircleHelp, CircleX } from 'lucide-react'
 import { Card } from '@/components/Card'
 import { Message } from '@/components/Message'
 import { Section } from '@/components/Page'
-import { Fact } from '@/addons/About'
-import { byPlatform, describeCheck, hasChecks, isTested, type Result } from '@/addons/checks'
-import { DetailPage } from '@/addons/DetailPage'
-import { webAddress } from '@/addons/model'
+import { Fact } from '@/plugins/About'
+import { byPlatform, describeCheck, hasChecks, isTested, type Result } from '@/plugins/checks'
+import { DetailPage } from '@/plugins/DetailPage'
+import { webAddress } from '@/plugins/model'
 import type { StoreDetail, TestRun } from '@/server/types'
 
 const REGISTRY = 'https://signalk.org/signalk-plugin-registry/'
@@ -14,14 +14,14 @@ const FOR_AUTHORS =
   'https://demo.signalk.org/documentation/develop/plugins/publishing.html#ci-test-results-in-the-app-store'
 const LINK = 'font-medium text-primary'
 
-/** What automatic tests found out about an add-on. */
+/** What automatic tests found out about a plugin. */
 export function ChecksPage() {
   return (
     <DetailPage title="Checks">
-      {(detail, addon) => {
+      {(detail, plugin) => {
         const checks = detail.indicators?.checks ?? []
         if (!hasChecks(detail))
-          return <Message title="No checks">Nothing has tested {addon.name} automatically.</Message>
+          return <Message title="No checks">Nothing has tested {plugin.name} automatically.</Message>
         const registry = (
           <a href={REGISTRY} target="_blank" rel="noreferrer" className={LINK}>
             Signal K plugin registry
@@ -32,12 +32,12 @@ export function ChecksPage() {
             <Lead>
               {isTested(checks) || detail.pluginCi ? (
                 <>
-                  What the {registry} found when it tried {addon.name}: whether it works, not whether it suits your
+                  What the {registry} found when it tried {plugin.name}: whether it works, not whether it suits your
                   boat.
                 </>
               ) : (
                 <>
-                  The {registry} hasn’t tried {addon.name} yet. This is what Signal K can tell from its package alone,
+                  The {registry} hasn’t tried {plugin.name} yet. This is what Signal K can tell from its package alone,
                   which says little about whether it works.
                 </>
               )}

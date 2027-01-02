@@ -9,6 +9,10 @@ export interface LoginStatus {
   username?: string
   userLevel?: 'readonly' | 'readwrite' | 'admin' | string
   noUsers?: boolean
+  /** Security was turned on since Signal K started, and starts when it next does. */
+  securityWasEnabled?: boolean
+  /** Whether someone without an account can ask an admin for one. */
+  allowNewUserRegistration?: boolean
   oidcEnabled?: boolean
   oidcLoginUrl?: string
   oidcProviderName?: string
@@ -25,7 +29,7 @@ export interface PluginOptions {
   [key: string]: unknown
 }
 
-export interface Plugin {
+export interface ServerPlugin {
   id: string
   packageName: string
   name: string
@@ -121,7 +125,7 @@ export interface StoreDetail {
   fetchedAt?: number
 }
 
-/** One automatic check of an add-on, by the plugin registry or by the server itself. */
+/** One automatic check of a plugin, by the plugin registry or by the server itself. */
 export interface Check {
   id: string
   status: 'ok' | 'warn' | 'fail'
@@ -219,7 +223,8 @@ export interface User {
 export interface Device {
   clientId: string
   permissions: Permission | string
-  description?: string
+  /** Read it with `descriptionOf`: a device can send anything, and the server keeps it. */
+  description?: unknown
   /** When its access ends, in seconds since 1970. */
   tokenExpiry?: number
 }

@@ -52,6 +52,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +63,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,7 +80,7 @@ import kotlin.time.Duration.Companion.seconds
 val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
 
 /** Where the system or the camera covers the screen. */
-private val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+internal val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
 /** A page with a large title that shrinks as it scrolls, or a small one where there is little height. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -138,7 +141,7 @@ fun CenteredPage(
 
 /** The one or two buttons a page is about. */
 @Composable
-fun MainButton(words: String, onClick: () -> Unit, isBusy: Boolean = false) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !isBusy) {
+fun MainButton(words: String, onClick: () -> Unit, isBusy: Boolean = false, enabled: Boolean = !isBusy) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) {
     if (isBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(words)
 }
 
@@ -151,8 +154,9 @@ fun ListPage(
     title: String,
     onBack: (() -> Unit)? = null,
     floatingButton: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
-) = Page({ Text(title) }, onBack, floatingButton = floatingButton) { inside ->
+) = Page({ Text(title) }, onBack, floatingButton = floatingButton, actions = actions) { inside ->
     val direction = LocalLayoutDirection.current
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
@@ -214,7 +218,9 @@ fun Footer(text: String) = Text(
  *
  * @param value what it is set to or reads, at its end, or under the title when the text is large.
  * @param end what someone touches or looks for at its end, which stays there.
+ * @param isAction whether touching it does something at once, on a page where the rows beside it are choices.
  * @param isSelected for one of several to choose from, whether it is the one chosen.
+ * @param isOn for a switch, whether it is on.
  */
 @Composable
 fun Row(
@@ -229,17 +235,24 @@ fun Row(
     end: (@Composable () -> Unit)? = null,
     stacks: Boolean = false,
     isSelected: Boolean? = null,
+    isAction: Boolean = false,
+    isOn: Boolean? = null,
 ) {
     val isStacked = value != null && (stacks || end != null || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
     val trailing = end ?: value.takeIf { !isStacked }
     val shapes = ListItemDefaults.segmentedShapes(index, count)
-    val headline: @Composable () -> Unit = { Text(title) }
+    val headline: @Composable () -> Unit = { Text(title, color = if (isAction) MaterialTheme.colorScheme.primary else Color.Unspecified) }
     val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    val states = when {
+        isSelected != null -> Modifier.semantics { role = Role.RadioButton; selected = isSelected }
+        isOn != null -> Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(isOn) }
+        else -> Modifier
+    }
     if (onClick == null) SegmentedListItem(
         shapes, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     ) else SegmentedListItem(
-        onClick, shapes, if (isSelected == null) Modifier else Modifier.semantics { role = Role.RadioButton; selected = isSelected }, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
+        onClick, shapes, states, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     )
 }
 
@@ -267,13 +280,13 @@ val TextStyle.steady get() = copy(fontFeatureSettings = "tnum")
 
 /** What a page says when it has nothing else to show. */
 @Composable
-fun Message(title: String, text: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) = Column(
+fun Message(title: String, text: String?, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) = Column(
     modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp).wrapContentSize(Alignment.Center).widthIn(max = 420.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-    Text(text, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    if (text != null) Text(text, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     actions()
 }
 

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { keepTime, UNSTARTED, type Clock } from './ladder'
+import { expect, it } from 'vitest'
+import { keepTime, UNSTARTED } from './ladder'
 import type { UrgentLevel } from './model'
-import { hear, snoozeOf, stillSnoozed, type Heard, type Snooze, type Snoozes } from './sound'
+import { hear, type Heard } from './sound'
 
 const START = Date.parse('2026-01-01T00:00:00Z')
 
@@ -25,11 +25,11 @@ const one = ({ key = 'a', level, hasSound = true, isSilenced = false, isAcknowle
 function page(wasOpen = true) {
   let heard: Heard | undefined = wasOpen ? new Map() : undefined
   let clock = UNSTARTED
-  return (at: number, given: Given[], snoozes: Snoozes = new Map()) => {
+  return (at: number, given: Given[]) => {
     const now = START + at * 1000
     const listed = given.map(one)
     clock = keepTime(clock, listed, { now, opens: 1, boatAhead: 0 })
-    const hearing = hear(heard, listed, clock, snoozes, now)
+    const hearing = hear(heard, listed, clock, now)
     heard = hearing.heard
     return hearing
   }
@@ -99,76 +99,21 @@ it('doesn’t chime again for a value that hovers at its limit', () => {
   expect(listen(80, [{ level: 'warn' }]).chime?.chime).toBe('warning')
 })
 
-const MINUTE = 60_000
-
-it('sounds a snoozed one again when its time is up, and any other meanwhile', () => {
+it('sounds another while one is silenced, and the silenced one again when it gets more urgent', () => {
   const listen = page()
-  const snoozes: Snoozes = new Map([['a', { at: START, until: START + 5 * MINUTE, level: 'alarm' }]])
-  const alarm: Given = { key: 'a', level: 'alarm' }
-  expect(listen(0, [alarm], snoozes)).toMatchObject({ loudest: undefined, alarming: ['a'] })
-  expect(listen(100, [alarm, { key: 'b', level: 'alarm' }], snoozes).loudest?.level).toBe('alarm')
-  expect(listen(299, [alarm], snoozes).loudest).toBeUndefined()
-  expect(listen(300, [alarm], snoozes).loudest?.level).toBe('alarm')
+  const silenced: Given = { level: 'alarm', isSilenced: true, hasSound: false }
+  listen(0, [{ level: 'alarm' }])
+  expect(listen(1, [silenced])).toMatchObject({ loudest: undefined, alarming: [] })
+  expect(listen(2, [silenced, { key: 'b', level: 'alarm' }]).alarming).toEqual(['b'])
+  expect(listen(3, [{ level: 'emergency' }]).loudest?.level).toBe('emergency')
 })
 
-it('doesn’t chime for a snoozed warning', () => {
+it('doesn’t chime again for a silenced warning', () => {
   const listen = page()
-  const snoozes: Snoozes = new Map([['a', { at: START, level: 'warn' }]])
-  listen(0, [{ level: 'warn' }], snoozes)
-  expect(listen(60, [{ level: 'warn' }], snoozes).chime).toBeUndefined()
-})
-
-it('stops snoozing one that gets more urgent', () => {
-  const snoozes: Snoozes = new Map([['a', { at: START, level: 'alarm' }]])
-  expect(page()(1, [{ level: 'emergency' }], snoozes).loudest?.level).toBe('emergency')
-  expect(page()(1, [{ level: 'alarm' }], snoozes).loudest).toBeUndefined()
-})
-
-describe('a snooze that is kept', () => {
-  const now = START + 60 * MINUTE
-  const clock = (since?: number, says?: string, level: UrgentLevel = 'alarm'): Clock => ({
-    opens: 1,
-    climbs: new Map(since === undefined ? [] : [['a', { level, isAnswered: false, since, says }]])
-  })
-  const lasts = (snooze: Partial<Snooze>, before: Clock, after: Clock, at = now) =>
-    stillSnoozed(new Map([['a', { at: START, level: 'alarm', ...snooze }]]), before, after, at).size === 1
-
-  it('lasts its time, whatever becomes of the notification', () => {
-    const until = now + MINUTE
-    expect(lasts({ until }, clock(START), clock())).toBe(true)
-    expect(lasts({ until }, clock(START), clock(now))).toBe(true)
-    expect(lasts({ until }, clock(START), clock(START), until)).toBe(false)
-  })
-
-  it('until it ends goes with the climb, and not with a dip below the limit', () => {
-    expect(lasts({}, clock(START), clock(START))).toBe(true)
-    expect(lasts({}, clock(START), clock())).toBe(false)
-  })
-
-  it('until it ends isn’t for one raised since, while the page was closed or the boat away', () => {
-    expect(lasts({}, UNSTARTED, clock(START - 1, 'then'))).toBe(true)
-    expect(lasts({}, UNSTARTED, clock(START + 1, 'later'))).toBe(false)
-    expect(lasts({}, clock(START - 1), clock(START + 1))).toBe(false)
-  })
-
-  it('until it ends is trusted for an hour when nothing says if it was raised since', () => {
-    expect(lasts({}, UNSTARTED, clock(now))).toBe(true)
-    expect(lasts({}, UNSTARTED, clock(now + 1), now + 1)).toBe(false)
-  })
-
-  it('goes for good when the notification gets more urgent, and not when it gets less', () => {
-    expect(lasts({}, clock(START), clock(now, undefined, 'emergency'))).toBe(false)
-    expect(lasts({ until: now + MINUTE }, clock(START), clock(now, undefined, 'emergency'))).toBe(false)
-    expect(lasts({}, clock(START), clock(now, undefined, 'warn'))).toBe(true)
-  })
-})
-
-it('snoozes at once on a page that drew itself a few seconds ago', () => {
-  const snoozes: Snoozes = new Map([['a', { at: START + 4000, level: 'alarm' }]])
-  expect(snoozeOf(snoozes, { key: 'a', level: 'alarm' }, START)).toBeDefined()
-})
-
-it('ignores a snooze from after the device’s clock was set back', () => {
-  const snoozes: Snoozes = new Map([['a', { at: START, until: START + 5 * MINUTE, level: 'alarm' }]])
-  expect(snoozeOf(snoozes, { key: 'a', level: 'alarm' }, START - MINUTE)).toBeUndefined()
+  listen(0, [{ level: 'warn' }])
+  for (const at of [1, 60, 300])
+    expect(listen(at, [{ level: 'warn', isSilenced: true, hasSound: false }])).toMatchObject({
+      chime: undefined,
+      loudest: undefined
+    })
 })

@@ -2,12 +2,22 @@ import { LEVELS, type Level } from '@/data/meta'
 import { itemName, type Item, type Meta, type Zone } from '@/data/model'
 import { pathName } from '@/lib/names'
 import { shortName } from '@/data/abbreviations'
-import { angleParts, hasSides, isAngle, placeIn, turnOf, withinTurn, type Side, type Zero } from '@/data/angles'
+import {
+  angleParts,
+  DEGREES,
+  hasSides,
+  isAngle,
+  placeIn,
+  turnOf,
+  withinTurn,
+  type Side,
+  type Zero
+} from '@/data/angles'
 import { withDefaultFormat, withDefaults } from '@/data/metadata'
-import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
-import type { Size, SlotChoice, WidgetItem } from '@/home/model'
+import { convert, numberParts, unitOf, withUnit, type DisplayUnits } from '@/data/units'
+import { newId, type Size, type SlotChoice, type WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
-import { MAX_DECIMALS, type DeviceDef, type Kind, type SlotDef, type WidgetType } from './types'
+import { MAX_DECIMALS, SPANS, type DeviceDef, type Direction, type Kind, type SlotDef, type WidgetType } from './types'
 
 /** Where a value stands against its zones. Outside every zone it is normal. */
 export type State = 'normal' | Level
@@ -20,13 +30,26 @@ export interface SlotData {
   isKnown: boolean
   /** In the unit it is stored in. Missing when there is no number to show. */
   value?: number
+  /** What the boat reports, as it is stored, for a control that sets it. Once the server stopped hearing it, what it last was. */
+  raw?: unknown
+  /** Where a control writes, and which source's reading it shows. */
+  path?: string
+  source?: string
+  /** Signal K says that something takes a write to it. */
+  isWritable: boolean
+  /** Made-up readings, oldest first, for a picture of a graph. */
+  past?: readonly number[]
   /** The value as people read it, without its unit. */
   text: string
   unit?: string
+  /** It is an angle to one side of the boat or the other. */
+  isSided?: boolean
   /** The side an angle from the bow is on, or null dead ahead and astern. */
   side?: Side | null
   /** The longest an angle from the bow reads, so it turns without changing size. */
   widest?: string
+  /** Which reading it is and what sets how its number is written, so a change of those is told from a change of the value. */
+  format?: string
   name: string
   /** What to call it where the name doesn't fit. */
   short?: string
@@ -34,17 +57,19 @@ export interface SlotData {
   scale?: { lower: number; upper: number }
   /** Where zero is on its dial. Only an angle has it. */
   zero?: Zero
-  /** Empty when the widget ignores them. */
-  zones: Zone[]
   state: State
   /** What the zone the value is in says about it. */
   message?: string
   /** The server stopped hearing it. */
   isStale: boolean
+  /** It is what the boat reports now: heard by the server, over a connection that is up. */
+  isNow: boolean
+  /** Another number in the stored unit, written as the value is, without its unit. */
+  textFor: (value: number) => string
   /** A number in the stored unit, as it reads in the shown one. */
   shown: (value: number) => string
   /** The value as people read it with another number of decimal places, for a part of a widget that asks for its own. */
-  read: (decimals?: number) => Pick<SlotData, 'text' | 'unit' | 'side' | 'widest'>
+  read: (decimals?: number) => Pick<SlotData, 'text' | 'unit' | 'side' | 'widest' | 'format'>
 }
 
 const SIGNS = new Set(['°', 'deg', '%'])
@@ -53,8 +78,11 @@ const STORED: Partial<Record<Kind, string>> = { ratio: 'ratio' }
 
 /** Whether a path can fill a slot. */
 export const fits = (item: Item, kind: Kind) =>
-  (typeof item.value === 'number' || (item.value == null && !!item.meta?.units)) &&
-  (!STORED[kind] || item.meta?.units === STORED[kind])
+  kind === 'boolean'
+    ? // Something to set: Signal K marks a path that takes a write.
+      typeof item.value === 'boolean' && item.meta?.supportsPut === true
+    : (typeof item.value === 'number' || (item.value == null && !!item.meta?.units)) &&
+      (!STORED[kind] || item.meta?.units === STORED[kind])
 
 const pattern = (suggestion: string) =>
   new RegExp(
@@ -64,12 +92,15 @@ const pattern = (suggestion: string) =>
       .join('\\.')}$`
   )
 
-/** The paths that can fill a slot, with the ones its type suggests first. */
-export function candidates(items: readonly Item[], slot: SlotDef): Item[] {
+/**
+ * The paths that can fill a slot, with the ones its type suggests first. A further line of a graph shares the first
+ * one's axis, so `like` is the first one's path and only values stored in its unit are offered.
+ */
+export function candidates(items: readonly Item[], slot: SlotDef, like?: Item): Item[] {
   const suggested = [slot.suggest ?? []].flat().map(pattern)
   const isSuggested = (item: Item) => suggested.some((each) => each.test(item.path))
   return items
-    .filter((item) => fits(item, slot.kind))
+    .filter((item) => fits(item, slot.kind) && (!like || item.meta?.units === like.meta?.units))
     .map((item, index) => ({ item, index }))
     .sort((a, b) => Number(isSuggested(b.item)) - Number(isSuggested(a.item)) || a.index - b.index)
     .map(({ item }) => item)
@@ -88,6 +119,9 @@ function zonesAt(value: number, zones: readonly Zone[]) {
 /** What a zone says about a value in it. Signal K also has `normal`, and a state this UI doesn't know still means something is off. */
 export const levelOf = (zone: Zone): State =>
   zone.state === 'normal' || LEVELS.includes(zone.state as Level) ? (zone.state as State) : 'alert'
+
+/** How serious a state is, and 0 when nothing is wrong. */
+export const severityOf = (state: State = 'normal') => Math.max(0, LEVELS.indexOf(state as Level))
 
 /** The most serious zone the value is in. */
 export function zoneOf(value: number | undefined, zones: readonly Zone[]): { state: State; message?: string } {
@@ -130,7 +164,7 @@ export function displayOf(
 export const fraction = (value: number, { lower, upper }: { lower: number; upper: number }) =>
   Math.max(0, Math.min(1, (value - lower) / (upper - lower)))
 
-type Drawn = Pick<SlotData, 'value' | 'scale' | 'zero' | 'side' | 'zones'>
+type Drawn = Pick<SlotData, 'value' | 'scale' | 'zero' | 'side'>
 
 /** Where a slot's value is in its range, from 0 to 1. */
 export function shareOf({ value, scale, zero, side }: Drawn) {
@@ -140,35 +174,25 @@ export function shareOf({ value, scale, zero, side }: Drawn) {
   return fraction(placeIn(value, range, side !== undefined), range)
 }
 
-const TURNS = [-2, -1, 0, 1, 2].map((count) => count * 2 * Math.PI)
-
-/** The parts of a slot's zones that fall in its range, each as shares of it. An angle's can be a turn away. */
-export function zoneShares({ scale, zero, zones }: Drawn) {
-  if (!scale) return []
-  const range = zero ? withinTurn(scale) : scale
-  return zones.flatMap((zone) =>
-    (zero && zone.lower != null && zone.upper != null ? TURNS : [0]).flatMap((turn) => {
-      const from = fraction((zone.lower ?? range.lower) + turn, range)
-      const to = fraction((zone.upper ?? range.upper) + turn, range)
-      return to > from ? [{ from, to, state: levelOf(zone) }] : []
-    })
-  )
-}
-
 export interface Context {
   byPath: ReadonlyMap<string, Item>
+  /** False while what the boat reports isn't arriving, or hasn't all arrived yet. Left out, it is. */
+  isCurrent?: boolean
+  /** Made-up readings of a value, oldest first, by path. A picture of a graph is drawn with them. */
+  past?: ReadonlyMap<string, readonly number[]>
   definitions?: Record<string, UnitDefinition>
 }
 
 export function slotData(
   choice: SlotChoice | undefined,
-  { byPath, definitions }: Context,
-  { label, decimals, isDial }: { label?: string; decimals?: number; isDial?: boolean } = {}
+  { byPath, definitions, past, isCurrent }: Context,
+  { label, decimals, isDial, isFlag }: { label?: string; decimals?: number; isDial?: boolean; isFlag?: boolean } = {}
 ): SlotData {
   const item = choice ? byPath.get(choice.path) : undefined
   // One source's reading has its own value and its own silence.
   const reading = choice?.source ? item?.values[choice.source] : item
   const value = typeof reading?.value === 'number' ? reading.value : undefined
+  const raw = reading?.timedOut ? reading.lastValue : reading?.value
   const display = displayOf(item, choice, definitions)
   const stored = item?.meta?.units
   const meta = item && withDefaults(item.path, item.meta)
@@ -181,21 +205,45 @@ export function slotData(
   }
   const parts = (n: number, places = decimals) => {
     if (isSided) return { ...angle(n, places), unit: undefined, widest: angle(Math.PI, places).text }
-    const { text, unit } = numberParts(n, display, stored, places)
+    const { text: given, unit } = numberParts(n, display, stored, places)
+    // A value that hovers at zero would otherwise gain and lose a sign.
+    const text = given.replace(/^-(?=[^1-9]*0[^1-9]*$)/, '')
     // A degree or percent sign belongs against the number, where a longer unit gets a line of its own.
     return SIGNS.has(unit ?? '') ? { text: withUnit(text, unit), unit: undefined } : { text, unit }
   }
   // A path can be chosen before the boat reports it, and it still has a name.
   const named = item ?? (choice?.path ? { path: choice.path } : undefined)
-  const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
-  const read = (places = decimals) => {
+  const written = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
-    return { text: '—', unit: SIGNS.has(display?.symbol ?? '') ? undefined : display?.symbol }
+    // Something that is on or off reads as the word for it, where a widget is about that.
+    // What it last was isn't how it stands.
+    if (isFlag && typeof raw === 'boolean' && !reading?.timedOut) return { text: raw ? 'On' : 'Off', unit: undefined }
+    // An angle with sides is in degrees when nothing else is asked for.
+    const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
+    if (SIGNS.has(unit ?? '')) return { text: '—', unit: undefined }
+    // Where a number would have it: an angle with sides has its unit within its text.
+    return isSided ? { text: withUnit('—', unit), unit: undefined } : { text: '—', unit }
   }
+  const read = (places = decimals) => ({
+    ...written(places),
+    format: [
+      choice?.path,
+      choice?.source,
+      isSided,
+      places ?? display?.displayFormat,
+      display?.targetUnit ?? display?.symbol
+    ].join(' ')
+  })
   return {
     isSet: !!choice?.path,
     isKnown: !!item,
     value,
+    raw,
+    path: choice?.path,
+    source: choice?.source,
+    isWritable: item?.meta?.supportsPut === true,
+    isSided,
+    past: choice && past?.get(choice.path),
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),
@@ -203,9 +251,10 @@ export function slotData(
     short: label || !named ? undefined : shortName(named),
     scale,
     zero: isTurn ? (choice?.zero ?? meta?.displayScale?.zero ?? 'top') : undefined,
-    zones,
-    ...zoneOf(value, zones),
+    ...zoneOf(value, choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])),
     isStale: !!reading?.timedOut,
+    isNow: isCurrent !== false && !reading?.timedOut,
+    textFor: (n) => parts(n).text,
     shown: (n) => {
       const converted = display?.formula ? convert(n, display.formula) : undefined
       return String(Number((converted ?? n).toPrecision(3)))
@@ -265,6 +314,19 @@ export function choiceFor(item: WidgetItem, type: WidgetType | undefined, slot: 
   const root = rootOf(item)
   const under = type?.slots[slot]?.under
   return chosen ?? (root && under ? { path: `${root}.${under}` } : undefined)
+}
+
+/**
+ * Every path a widget shows something of: each slot of its type, and the name its device reports. A widget whose type
+ * this version doesn't know shows none.
+ */
+export function pathsOf(item: WidgetItem, type: WidgetType | undefined): string[] {
+  if (!type) return []
+  const root = rootOf(item)
+  return [
+    ...Object.keys(type.slots).flatMap((slot) => choiceFor(item, type, slot)?.path ?? []),
+    ...(type.device && root ? [`${root}.name`] : [])
+  ]
 }
 
 const partsOf = (each: string) => each.split('.')
@@ -335,9 +397,18 @@ export function deviceNames(
 }
 
 /** The options every type has, where they hold what they should. */
-export function optionsOf(item: WidgetItem): { label?: string; name?: 'short' | 'full'; decimals?: number } {
-  const { label, name, decimals } = isRecord(item.options) ? item.options : {}
+export function optionsOf(item: WidgetItem): {
+  label?: string
+  name?: 'short' | 'full'
+  decimals?: number
+  span?: number
+  direction?: Direction
+} {
+  const { label, name, decimals, span, direction } = isRecord(item.options) ? item.options : {}
   return {
+    // How far back a graph goes, when it is one of the choices.
+    span: SPANS.includes(span as (typeof SPANS)[number]) ? (span as number) : undefined,
+    direction: direction === 'horizontal' || direction === 'vertical' ? direction : undefined,
     name: name === 'short' || name === 'full' ? name : undefined,
     label: typeof label === 'string' && label ? label : undefined,
     // No more than the settings offer. More than a number can be given would stop the tile from drawing at all.
@@ -347,6 +418,13 @@ export function optionsOf(item: WidgetItem): { label?: string; name?: 'short' | 
         : undefined
   }
 }
+
+/**
+ * Which way a graph's time runs: the way someone chose, or up where that shows more. Port is then on the left for an
+ * angle with sides, and a tall tile is too narrow for time to run across it.
+ */
+export const directionOf = (item: WidgetItem, size: Size, isSided = false): Direction =>
+  optionsOf(item).direction ?? (isSided || size === '1x2' ? 'vertical' : 'horizontal')
 
 /** The units a path's value can be shown in, by the server's name for each. */
 export const unitsFor = (item: Item | undefined, definitions?: Record<string, UnitDefinition>) =>
@@ -358,8 +436,7 @@ export const unitsFor = (item: Item | undefined, definitions?: Record<string, Un
 /** A new widget of a type, with nothing chosen yet. */
 export const newWidget = (type: WidgetType): WidgetItem => ({
   type: 'widget',
-  // A boat is mostly reached over plain HTTP, where the browser has no randomUUID.
-  id: Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+  id: newId(),
   widget: type.id
 })
 
@@ -379,7 +456,8 @@ export function sampleOf(type: WidgetType, size?: Size): { item: WidgetItem; con
     context: {
       byPath: new Map(
         samples.map(([slot, { value, meta }]) => [pathOf(slot), { path: pathOf(slot), value, meta, values: {} }])
-      )
+      ),
+      past: new Map(samples.flatMap(([slot, { history }]) => (history ? [[pathOf(slot), history]] : [])))
     }
   }
 }
@@ -410,21 +488,38 @@ export interface Reading {
   isStale: boolean
 }
 
+/** The unit a path's value is stored in, when the boat reports the path. */
+const unitAt = ({ byPath }: Context, path: string) =>
+  byPath.has(path) ? (byPath.get(path)!.meta?.units ?? '') : undefined
+
+/** Whether two values can be drawn on one axis. One the boat doesn't report can: its unit isn't known to differ. */
+export function sharesUnit(context: Context, path: string, other: string) {
+  const [one, two] = [unitAt(context, path), unitAt(context, other)]
+  return one === undefined || two === undefined || one === two
+}
+
 export function readWidget(item: WidgetItem, type: WidgetType | undefined, context: Context): Reading {
   const options = optionsOf(item)
   const slots: Reading['slots'] = {}
   const absent = new Set<string>()
   let main: Reading['main']
   for (const [name, slot] of Object.entries(type?.slots ?? {})) {
-    const choice = choiceFor(item, type, name)
+    const own = choiceFor(item, type, name)
+    // A graph's further lines are on the first one's axis, so they are shown in its unit, with or without zones as it is.
+    const first = slot.with ? choiceFor(item, type, slot.with) : undefined
+    const choice = own && first ? { ...own, unit: first.unit, ignoreZones: first.ignoreZones } : own
     // A name someone wrote is the widget's, and each slot of a device keeps its own.
     const data = slotData(choice, context, {
       decimals: options.decimals,
       isDial: slot.dial,
-      label: type?.device ? undefined : options.label
+      isFlag: slot.kind === 'boolean',
+      // A graph's further lines are other values, each with its own name.
+      label: type?.device || slot.with ? undefined : options.label
     })
     slots[name] = data
-    if (!slot.required && !data.isKnown) absent.add(name)
+    // A line in another unit than the axis has no place on it.
+    const isOffAxis = !!first && !!own && !sharesUnit(context, own.path, first.path)
+    if ((!slot.required && !data.isKnown) || isOffAxis) absent.add(name)
     else if (choice && !main) main = { ...data, choice }
   }
   const shown = Object.entries(slots).flatMap(([name, slot]) => (absent.has(name) ? [] : [slot]))

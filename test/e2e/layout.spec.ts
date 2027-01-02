@@ -1,14 +1,12 @@
-import { expect, test } from '../fixtures'
+import { expect, SIGNED_IN, test, tryEach } from '../fixtures'
+import { forgetDashboards, haveOneDashboard } from '../home'
+import { TITLES } from '../titles'
 
 /** Whether or not anything is waiting. */
 const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/
 
+/** Pages in more of their states than ../titles.ts opens. */
 const PAGES = {
-  home: '#/',
-  notifications: '#/notifications',
-  list: '#/plugins',
-  add: '#/plugins/add',
-  updates: '#/plugins/updates',
   category: '#/plugins/add/category/1',
   'not installed': '#/plugins/signalk-tides',
   'long settings': '#/plugins/signalk-to-nmea2000',
@@ -25,64 +23,125 @@ const PAGES = {
   'other vessels': '#/data/vessels',
   'a vessel not heard': '#/data/vessels/urn:mrn:imo:mmsi:200000000/navigation',
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
-  settings: '#/settings',
   'settings search': '#/settings?q=port',
-  boat: '#/settings/boat',
-  antennas: '#/settings/antennas',
-  users: '#/settings/users',
-  user: '#/settings/users/admin',
-  'new user': '#/settings/users/new',
-  devices: '#/settings/devices',
-  security: '#/settings/security',
-  connections: '#/settings/connections',
-  connection: '#/settings/connections/nmea0183-sample-data',
-  'new connection': '#/settings/connections/new',
-  priority: '#/settings/priority',
-  timeouts: '#/settings/timeouts',
-  network: '#/settings/network',
-  'server features': '#/settings/features',
-  'server log': '#/settings/server-log',
-  'log detail': '#/settings/server-log/detail',
-  'data logs': '#/settings/data-logs',
-  backups: '#/settings/backups',
-  units: '#/settings/units',
-  'unit preset': '#/settings/units/nautical-metric'
+  connection: '#/settings/connections/nmea0183-sample-data'
 }
 
-for (const [name, address] of Object.entries(PAGES)) {
-  test(`${name}: nothing breaks or runs off the side`, async ({ page }) => {
-    const problems: string[] = []
-    page.on('pageerror', (error) => problems.push(error.message))
-    await page.goto(address)
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
-    ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Account' })).toBeVisible()
-    const title = page.getByRole('heading', { level: 1 })
-    for (const width of [320, page.viewportSize()!.width]) {
-      await page.setViewportSize({ width, height: 820 })
-      expect(
-        await page.evaluate(
-          () => document.querySelector('main')!.scrollWidth - document.querySelector('main')!.clientWidth
-        )
-      ).toBe(0)
-      expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
-    }
-    expect(problems).toEqual([])
+for (const [when, change] of [
+  [test.beforeEach, haveOneDashboard],
+  [test.afterEach, forgetDashboards]
+] as const)
+  when(async ({ playwright, baseURL }) => {
+    const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+    await change(admin)
+    await admin.dispose()
   })
-}
+
+type Title = Omit<(typeof TITLES)[string], 'address'>
+
+/** What a page's address gives its tab as a name. */
+const titled = ({ name, title }: Title) => title ?? (name ? `${name} · Signal K` : /.+ · Signal K$/)
+
+// One walk, because starting a test and loading the UI takes longer than looking at a page.
+test('names the tab after each page, and nothing breaks or runs off the side', async ({ page }) => {
+  test.slow()
+  const problems: string[] = []
+  let at = ''
+  page.on('pageerror', (error) => problems.push(`${at}: ${error.message}`))
+  const wide = page.viewportSize()!.width
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  const heading = page.getByRole('heading', { level: 1 })
+  const soon = expect.configure({ soft: true, timeout: 10_000 })
+  const pages: { name: string; address: string; expected: Title; isBookmark?: boolean }[] = [
+    ...Object.entries(TITLES)
+      .filter(([, { signedOut }]) => !signedOut)
+      .map(([route, { address, ...expected }]) => ({
+        name: address,
+        address,
+        expected,
+        // What these show comes from the server, so they are opened as a bookmark is, with nothing loaded yet.
+        isBookmark: /[:*]/.test(route)
+      })),
+    ...Object.entries(PAGES).map(([name, address]) => ({ name, address, expected: {}, isBookmark: true }))
+  ]
+  await tryEach(
+    pages,
+    ({ name }) => name,
+    async ({ name, address, expected, isBookmark }) => {
+      // Otherwise the page before it stays until this one is ready, so it is one whose title tells the two apart.
+      const between = address === '#/notifications' ? TITLES['plugins']! : TITLES['notifications']!
+      at = `before ${name}`
+      if (isBookmark) await page.goto('about:blank')
+      else {
+        await page.goto(between.address)
+        await expect(page).toHaveTitle(titled(between))
+      }
+      at = name
+      await page.goto(address)
+      await expect(page).not.toHaveTitle(titled(between))
+      await soon(page, name).toHaveTitle(titled(expected))
+      // An open app has a bar in place of a heading.
+      if (address.startsWith('#/apps/')) return
+      await soon(heading, name).toBeVisible()
+      for (const link of [NOTIFICATIONS, /^Settings$/])
+        await soon(menu.getByRole('link', { name: link }), name).toBeVisible()
+      for (const width of [320, wide]) {
+        await page.setViewportSize({ width, height: 820 })
+        const over = await page.evaluate(() =>
+          ['main', 'h1'].map((part) => {
+            const element = document.querySelector(part)
+            return element && element.scrollWidth - element.clientWidth
+          })
+        )
+        soon(over, `${name}, at ${width}`).toEqual([0, 0])
+      }
+    }
+  )
+  expect(problems).toEqual([])
+})
+
+test('names the tab of the sign-in page', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const visitor = await context.newPage()
+  for (const { address, ...expected } of Object.values(TITLES).filter(({ signedOut }) => signedOut)) {
+    await visitor.goto(address)
+    await expect(visitor).toHaveTitle(titled(expected))
+  }
+  await context.close()
+})
+
+test('every place in the menu shows, with its whole name, on a narrow phone and on one held sideways', async ({
+  page
+}) => {
+  for (const [address, width, height] of [
+    ['#/data', 320, 640],
+    ['#/data', 844, 300],
+    ['#/data', 1100, 300]
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(address)
+    const places = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
+    await expect(places).toHaveCount(5)
+    for (const place of await places.all()) {
+      await expect(place).toBeInViewport({ ratio: 1 })
+      const cut = await place.evaluate((link) =>
+        [...link.querySelectorAll('.truncate')].some((e) => e.scrollWidth > e.clientWidth)
+      )
+      expect(cut, `${await place.textContent()} at ${width}`).toBe(false)
+    }
+  }
+})
 
 test('the bar is as tall without a menu as with one, so titles stay in place', async ({ page }) => {
   const heightOn = async (address: string, title: string, menus: number) => {
     await page.goto(address)
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(menus)
+    await expect(page.locator('main').getByRole('button', { name: 'More' })).toHaveCount(menus)
     return page.locator('.page-bar').evaluate((bar) => bar.getBoundingClientRect().height)
   }
   // Neither has Back, which would hold the bar open by itself.
   const withMenu = await heightOn('#/plugins', 'Plugins', 1)
-  expect(await heightOn('#/settings', 'Settings', 0)).toBe(withMenu)
+  expect(await heightOn('#/notifications', 'Notifications', 0)).toBe(withMenu)
 })
 
 test('the bar stays, and takes over the title once it scrolls away', async ({ page }) => {
@@ -95,9 +154,6 @@ test('the bar stays, and takes over the title once it scrolls away', async ({ pa
   await expect(small).toHaveCSS('opacity', '1')
   await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
   await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 })
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
-  ).toBeInViewport({ ratio: 1 })
   await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
   await expect(small).toHaveCSS('opacity', '0')
 })
@@ -107,7 +163,7 @@ test('a preset’s units fit their rows, whatever the width', async ({ page }) =
   const flow = page.getByRole('combobox', { name: 'Flow unit' })
   const name = page.getByText('Temperature', { exact: true })
   const right = async (menu: string) => {
-    const box = (await page.getByRole('combobox', { name: menu }).boundingBox())!
+    const box = (await page.getByRole('combobox', { name: menu, exact: true }).boundingBox())!
     return box.x + box.width
   }
   // The last two are either side of where the menus move beside the name.

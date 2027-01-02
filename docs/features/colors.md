@@ -15,10 +15,10 @@ Day or night comes from `environment.displayMode`, which a chartplotter's own di
 
 ## Choosing for yourself
 
-Preferences, in the account menu, has Automatic, Light, Dark and Night. The choice is kept in the browser, so a phone and a helm display can differ.
+Settings has Automatic, Light, Dark and Night. The choice is kept in the browser, so a phone and a helm display can differ.
 
 ## What it covers
 
-Pages, widgets, forms and notifications all follow the colors. Night shows no photo behind Home. The device's status bar and the window's title bar take the color of the page, or of the top of Home's photo. On an iPhone or iPad's home screen the photo itself runs under the status bar.
+Pages, widgets, forms and notifications all follow the colors. With a background photo, Light and Dark both have white text on dark glass. Night shows no photo. The device's status bar and the window's title bar take the color of the page, or of the top of the photo. On an iPhone or iPad's home screen the photo itself runs under the status bar.
 
 An app opened from Home keeps its own colors, because the UI has no way to tell it which to use.

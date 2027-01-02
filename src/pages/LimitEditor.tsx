@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { compareVersions } from '@/addons/versions'
+import { compareVersions } from '@/plugins/versions'
 import { Card } from '@/components/Card'
 import { Choice, Field } from '@/components/Field'
 import { LeaveGuard } from '@/components/LeaveGuard'
@@ -157,7 +157,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
                 sharesLevel && `For every ${LEVEL_NAMES[zone.level].toLowerCase()} limit on this value.`,
                 zone.level === 'emergency' &&
                   !methods.sound &&
-                  'An emergency sounds in this app even with this turned off.'
+                  'An emergency sounds in this app even with this disabled.'
               ]
                 .filter(Boolean)
                 .join(' ') || undefined

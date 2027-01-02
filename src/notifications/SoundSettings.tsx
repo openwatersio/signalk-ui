@@ -7,19 +7,17 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { LOWEST_VOLUME, sounder, useIsTestingSound, useSoundSettings } from './sounder'
 
-/** Whether this device makes sound for notifications and how loud, on the Preferences page. */
+/** Whether this device makes sound for notifications and how loud, on the first page of Settings. */
 export function SoundSettings() {
   const { isOn, volume } = useSoundSettings()
   const isTesting = useIsTestingSound()
   useEffect(() => () => sounder.test(false), [])
   return (
-    <Section
-      title="Sound"
-      description="Chimes and alarms on this device, while this page is open and the screen is on."
-    >
+    <Section title="Sound">
       <Card>
         <Row
           title="Sound"
+          line={<span className="whitespace-normal">While this page is open and the screen is on.</span>}
           htmlFor="sound"
           end={<Switch id="sound" checked={isOn} onCheckedChange={(isOn) => sounder.change({ isOn })} />}
         />
@@ -42,7 +40,6 @@ export function SoundSettings() {
         {isOn && (
           <Row
             title="Test alarm"
-            line="Builds until someone answers."
             end={
               <Button variant="secondary" size="sm" onClick={() => sounder.test(!isTesting)}>
                 {isTesting ? 'Stop' : 'Test'}

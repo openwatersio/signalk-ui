@@ -6,9 +6,9 @@ The [Nightly workflow](../../.github/workflows/nightly.yml) uploads the iOS app 
 
 It runs at 10:47 UTC on the latest commit on `main`.
 
-1. **Chooses.** An app goes up if its folder changed since its last upload, and if it is switched on in the `NIGHTLY_APPS` variable. One whose last upload failed goes up too, because the store may have taken that build. An app that hasn't changed goes up again after about a month, because TestFlight builds stop working after 90 days.
+1. **Chooses.** An app goes up if its folder changed since its last upload, other than the notes beside its code, and if it is switched on in the `NIGHTLY_APPS` variable. One whose last upload failed goes up too, because the store may have taken that build. An app that hasn't changed goes up again after about a month, because TestFlight builds stop working after 90 days.
 2. **Tests** each app it is about to upload, the same way a pull request does. An app that fails isn't uploaded.
-3. **Uploads** each app on its own, so a problem with one doesn't hold back the other. Only one run goes at a time. The next one waits, and a newer one takes its place. Testers see [the text for that app](#what-testers-read), and under it the titles of the pull requests merged since the last build. The iOS app is built and signed on [our own Mac](ci-mac.md), or on GitHub's when ours doesn't answer. If ours goes away in the middle, GitHub's build may be refused because Apple has that number already. Start a new run then.
+3. **Uploads** each app on its own, so a problem with one doesn't hold back the other. Only one run goes at a time. The next one waits, and a newer one takes its place. Testers see [the text for that app](#what-testers-read), and under it the titles of the pull requests that changed the app since the last build. The iOS app is built and signed on [our own Mac](ci-mac.md), or on GitHub's when ours doesn't answer. If ours goes away in the middle, GitHub's build may be refused because Apple has that number already. Start a new run then.
 
 Both apps get the same build number: the date and the quarter hour, in UTC. 26122343 is December 23, 2026, at 10:45. It only goes up. The version people see is `MARKETING_VERSION` in the Xcode project and `versionName` in [build.gradle.kts](../../android/app/build.gradle.kts), and both change by hand.
 
@@ -33,7 +33,7 @@ The newest build isn't always the one in the public test. To change the text the
 
 ## Privacy
 
-Both stores and the last row of Account in the apps link to [the privacy policy](../../PRIVACY.md). The stores also ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
+Both stores and the last row of Settings in the apps link to [the privacy policy](../../PRIVACY.md). The stores also ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
 
 ## Switching it on
 
@@ -94,7 +94,7 @@ The distribution certificate and the App Store Connect key belong to the Open Wa
    ```
 
 4. Upload the first bundle by hand, which is the only way Google Play takes it. Run the workflow for `android`: its last step fails, but the signed bundle is on the run's page as `android-signed`. In Play Console, create a release under **Testing > Internal testing** with it, and add testers there, up to 100.
-5. Fill in what Play Console asks for under **App content**. The alerts service needs a declaration for its `connectedDevice` foreground service with a short video of it working, and another for full-screen notifications.
+5. Fill in what Play Console asks for under **App content**. The alerts service needs a declaration for its `connectedDevice` foreground service with a [short video of it working](#the-alerts-video), and another for full-screen notifications.
 6. Let GitHub act for Google Play without keeping a Google key. In a Google Cloud project that belongs to Open Waters, with `PROJECT_ID` and `PROJECT_NUMBER` replaced:
 
    ```bash
@@ -130,6 +130,27 @@ The distribution certificate and the App Store Connect key belong to the Open Wa
    | `PLAY_SERVICE_ACCOUNT` | `signalk-play-upload@PROJECT_ID.iam.gserviceaccount.com` |
    | `PLAY_RELEASE_STATUS` | `draft` if Google Play answers that it takes only drafts, which it can until the app's setup is finished. Someone then has to release each build in Play Console. Otherwise leave it out |
 
+### The alerts video
+
+[alerts-video.mjs](../../scripts/alerts-video.mjs) records it on an emulator. Record it again when a release changes how a phone finds a boat, pairs with it, shows an alarm, or turns alerts off, then put the new link in the declaration.
+
+On a Mac, start the server and the emulator from Terminal. macOS can keep programs that other apps start off the local network, and then the phone finds no boats.
+
+1. Start a test boat, with a port that nothing else uses:
+
+   ```bash
+   SIGNALK_DEV_DIR=.signalk/video SIGNALK_DEV_NAME=Aurora PORT=3019 npm run server
+   ```
+
+2. Start an emulator in English that runs Android API 37 or later with a 1080 × 1920 screen, and install the build to show on it. Keep one for this, since recording clears the app's data and changes some of the emulator's settings.
+3. Record, with the emulator's name from `adb devices`. The script needs `adb` on your path, or `ANDROID_HOME`:
+
+   ```bash
+   ANDROID_SERIAL=emulator-5554 PORT=3019 npm run video:alerts
+   ```
+
+4. Watch `.signalk/alerts-video.webm` with the sound on. The list of boats shows every one on your network, so check that you're happy for their names to be seen.
+
 ### Turning on the nights
 
 Run the workflow by hand until the app arrives on a phone. Then list the apps that should go up on their own:
@@ -157,15 +178,16 @@ A build stops working after 90 days, so the group needs a newer one before then.
 
 ### Android
 
-There is no public test yet. The README links to a [Google Group](https://groups.google.com/g/signalk-android) that anyone can join to hear when there is one. Only its owners can post, or see who has joined.
+Anyone can join Google Play's open testing from [the store page](https://play.google.com/store/apps/details?id=io.openwaters.signalk), which the README links to.
 
-It will be Google Play's open testing, which anyone can join from a link. Before a build can go there:
+The nightly doesn't add builds to it. To give it a newer one, in [Play Console](https://play.google.com/console):
 
-- every declaration under **App content** has to be filled in, including both in step 5 of [Google Play](#google-play). The one left is for the `connectedDevice` foreground service, which needs its video
-- the store listing needs its text and pictures
-- Google has to review the release
+1. Under **Testing > Internal testing**, choose **Promote release > Open testing** on the newest build.
+2. Cut the list of changes from the release notes. It is made of commit titles, and everyone in the test can read it.
+3. Save it, then go to **Publishing overview** and submit it for review. It goes out by itself when Google approves it.
+4. Check that **Testing > Open testing** says **Active**. If it says that the track is paused, choose **Resume track** and submit that too. Nobody can join while it is paused.
 
-When it opens, write to the group, and put the test's link in the README in place of the group's.
+A [Google Group](https://groups.google.com/g/signalk-android) tells people about the test. Anyone can join it, and only its owners can post or see who has joined.
 
 ### The name
 

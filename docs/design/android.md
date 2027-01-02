@@ -24,21 +24,22 @@ A rule marked **ours** is our own choice where Google gives none.
 
 ## Moving around
 
-- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines)
-- The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines)
+- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are the dashboards, then Data, Notifications and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fourth is Notifications and the fifth on a phone is More, which opens a sheet with the rest.
+- The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines) **Ours:** in the rail the dashboards and Data scroll by themselves, with Notifications and Settings always in sight at the foot.
 - The open place has a filled icon, and the others are outlined. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - Touching the open place again scrolls to the top. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** it also goes back to that place's first page.
 - Home is the start. Back from another place returns there, and Back on Home leaves the app. [Android](https://developer.android.com/guide/navigation/principles#fixed_start_destination)
 - Inside the app, the arrow in the bar and the Back gesture lead to the same page. Only Back can leave the app, so Home has no arrow. [Android](https://developer.android.com/guide/navigation/principles) **Ours:** in an open web app, Back goes through its own pages first, and the arrow closes it.
-- Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks)
-- Swiping never moves between places in the menu. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks) **Ours:** the dashboards share one, so going to another dashboard closes what was open on the last, and Back from any of them leads to the first.
+- Swiping never moves between places in the menu, and a dashboard is one. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- **Ours:** An open web app has the whole screen under its bar. The bar's "⋮" menu has the other places. The boat's settings are pages of the web UI, and keep the menu.
 - An arrow goes back to the page before. An X closes something that opened over the page. [Material](https://m3.material.io/components/dialogs/guidelines)
 
 ## Bars
 
 - A large title is for a page that deserves the emphasis, since it takes a lot of height. [Android](https://developer.android.com/design/ui/mobile/guides/foundations/translate-designs#navbars-to-top-app-bars) **Ours:** the main pages have one, and pages inside them have the small bar.
 - A title is never cut short. In a large bar it can take two lines. [Material](https://m3.material.io/components/app-bars/guidelines)
-- One action in the bar, or two. [Material](https://m3.material.io/components/app-bars/guidelines)
+- One action in the bar, or two. [Material](https://m3.material.io/components/app-bars/guidelines) **Ours:** an open web app has a slim bar with the arrow, its name and a "…" menu.
 - The bar has the page's color at rest, and another once something is under it. [Material](https://m3.material.io/components/app-bars/guidelines)
 - The app draws behind the status bar and the system's navigation, and keeps text and controls clear of both and of the camera. [Android](https://developer.android.com/design/ui/mobile/guides/layout-and-content/edge-to-edge)
 
@@ -48,9 +49,10 @@ A rule marked **ours** is our own choice where Google gives none.
 - In settings, a row's second line is its current value, and its title has no "Set" or "Change". [Android](https://source.android.com/docs/core/settings/settings-guidelines#use_a_clear_title_and_status) **Ours:** a live reading sits at the end of the row, so numbers line up.
 - A group in cards is held together by gaps, not lines. [Material](https://m3.material.io/components/lists/guidelines)
 - A row does one thing when touched, and has one switch, box or circle at most. Anything more is a button at its end. [Material](https://m3.material.io/components/lists/guidelines)
-- A settings page has 15 rows at most. More become pages of their own, named after the row that opens them. [Android](https://developer.android.com/design/ui/mobile/guides/patterns/settings#containment)
+- A settings page has 15 rows at most. More become pages of their own, named after the row that opens them. [Android](https://developer.android.com/design/ui/mobile/guides/patterns/settings#containment) **Ours:** a boat's page is longer for an admin. It lists every one of the boat's settings, in the web's groups.
 - A page that turns one feature on has the large switch at the top. Turning it off disables everything under it. [Android](https://source.android.com/docs/core/settings/settings-guidelines#main_setting)
 - An explanation is plain text at the bottom. It doesn't look like a row to touch. [Android](https://source.android.com/docs/core/settings/settings-guidelines#footer)
+- **Ours:** a swiped row gets narrower beside its buttons and its words wrap, so all of it can be read while someone decides. Where that leaves too little room for them, the buttons go under the row.
 - What a swipe does also has a button. [Android](https://developer.android.com/design/ui/mobile/guides/foundations/accessibility#design-motor)
 
 ## Forms
@@ -119,6 +121,8 @@ A rule marked **ours** is our own choice where Google gives none.
 - Each kind of notification has a channel, because people silence them one by one. [Android](https://developer.android.com/develop/ui/views/notifications/channels) **Ours:** its name says what it carries, such as "Alarms". It doesn't say how loud it is.
 - The title is about 30 characters and the text about 40, and neither repeats the other. [Android](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications#style)
 - The notification that shows while the app listens can stop it. [Android](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications#required-notifications)
+- **Ours:** Touching a notification opens the page of what it's about, and Back goes to Notifications.
+- **Ours:** The full-screen alarm has the answers first, then Open, each in words. Stop the sound here shows only when Silence isn't offered or an answer didn't reach the boat, so something always stops the sound.
 - Only alarms and calls may take over the screen. Where someone hasn't allowed it, the app says so and links to the setting. [Android](https://developer.android.com/about/versions/14/behavior-changes-14)
 
 ## Permissions

@@ -4,15 +4,26 @@ import android.Manifest
 import android.app.Application
 import android.content.Intent
 import android.content.pm.ProviderInfo
+import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
+import android.provider.MediaStore
+import android.webkit.WebChromeClient.FileChooserParams
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import io.openwaters.signalk.pages.WebAppFiles
+import io.openwaters.signalk.pages.camerasFor
 import io.openwaters.signalk.pages.chooserFor
 import io.openwaters.signalk.pages.discardEmpty
 import io.openwaters.signalk.pages.fill
 import io.openwaters.signalk.pages.nameFor
+import io.openwaters.signalk.pages.mayLeave
+import io.openwaters.signalk.pages.rememberWebAppFiles
 import io.openwaters.signalk.pages.saverFor
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -20,10 +31,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
@@ -32,6 +45,45 @@ import java.io.InputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [36])
 class WebAppFilesTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun onlySomeoneCanStartAMessageOrACall() {
+        for (scheme in listOf("mailto", "tel")) {
+            assertTrue(mayLeave(scheme, isTouched = true))
+            assertFalse(mayLeave(scheme, isTouched = false))
+        }
+        assertTrue(mayLeave("https", isTouched = false))
+        for (scheme in listOf("intent", "file", "content", null)) assertFalse(mayLeave(scheme, isTouched = true))
+    }
+
+    /** The page would load again if the boat only seemed to be gone. */
+    @Test fun anAppALinkLedToIsInFrontUntilSomeoneComesBack() {
+        lateinit var files: WebAppFiles
+        compose.setContent { files = rememberWebAppFiles("http://boat") {} }
+        val mail = Intent(Intent.ACTION_VIEW, Uri.parse("mailto:skipper@example.com"))
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        files.showElsewhere(mail)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertFalse(files.isOut)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(false)
+        files.showElsewhere(mail)
+        files.showElsewhere(mail)
+        // In a window beside this one, nobody has left, and leaving later has nothing to do with it.
+        assertFalse(files.isOut)
+        SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + 60_000)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertFalse(files.isOut)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        files.showElsewhere(mail)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue(files.isOut)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertFalse(files.isOut)
+    }
+
     @Test fun offersOnlyWhatThePageTakes() {
         assertEquals("*/*", chooserFor(emptyList(), isForSeveral = false).type)
         assertEquals("*/*", chooserFor(listOf(""), isForSeveral = false).type)
@@ -41,6 +93,80 @@ class WebAppFilesTest {
         assertEquals("*/*", several.type)
         assertArrayEquals(arrayOf("application/json", "text/csv"), several.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
         assertTrue(several.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
+    }
+
+    @Test fun offersTheCameraOnlyForPicturesAndVideos() {
+        assertEquals(emptyList<String>(), camerasFor(emptyList()))
+        assertEquals(emptyList<String>(), camerasFor(listOf(".gpx", "text/csv")))
+        assertEquals(listOf(MediaStore.ACTION_IMAGE_CAPTURE), camerasFor(listOf(".jpg")))
+        assertEquals(listOf(MediaStore.ACTION_IMAGE_CAPTURE, MediaStore.ACTION_VIDEO_CAPTURE), camerasFor(listOf("image/*, video/*")))
+    }
+
+    private class Asks(private val accept: String, private val wantsCamera: Boolean) : FileChooserParams() {
+        override fun getMode() = MODE_OPEN
+        override fun getAcceptTypes() = arrayOf(accept)
+        override fun isCaptureEnabled() = wantsCamera
+        override fun getTitle() = null
+        override fun getFilenameHint() = null
+        override fun createIntent() = Intent()
+    }
+
+    private val Intent.place get() = getParcelableExtra(MediaStore.EXTRA_OUTPUT, Uri::class.java)!!
+
+    /** All in one test, since the provider remembers the folder of the first. */
+    @Test fun givesThePageWhatTheCameraTook() {
+        val files = WebAppFiles("http://boat.local", context)
+        val shown = mutableListOf<Intent>()
+        files.showChooser = { shown.add(it) }
+        var got: List<Uri>? = null
+        fun ask(accept: String, wantsCamera: Boolean): Intent {
+            got = null
+            files.choose(Asks(accept, wantsCamera)) { got = it?.toList() }
+            return shown.last()
+        }
+        fun take(camera: Intent) = context.contentResolver.openOutputStream(camera.place)!!.use { it.write(1) }
+        fun isThere(camera: Intent) = runCatching { context.contentResolver.openInputStream(camera.place)!!.close() }.isSuccess
+
+        val first = ask("image/*", wantsCamera = true)
+        assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, first.action)
+        take(first)
+        files.answered(true, null)
+        assertEquals(listOf(first.place), got)
+
+        // One that someone decided against goes at once, and isn't an answer to anything.
+        val second = ask("image/*", wantsCamera = true)
+        take(second)
+        files.answered(false, null)
+        assertNull(got)
+        assertFalse(isThere(second))
+        val route = Uri.parse("content://files/route.gpx")
+        ask(".gpx", wantsCamera = false)
+        files.answered(true, arrayOf(route))
+        assertEquals(listOf(route), got)
+
+        // Neither is an earlier one, which the page can still read.
+        val sheet = ask("image/*,video/*", wantsCamera = false)
+        assertEquals(Intent.ACTION_CHOOSER, sheet.action)
+        assertEquals(2, sheet.getParcelableArrayExtra(Intent.EXTRA_INITIAL_INTENTS, Intent::class.java)!!.size)
+        files.answered(true, arrayOf(route))
+        assertEquals(listOf(route), got)
+        assertTrue(isThere(first))
+        assertEquals(1, File(context.cacheDir, "web-app-camera").list()!!.size)
+        files.forgetTaken()
+        assertFalse(isThere(first))
+
+        // One that wants the camera for either still leaves the choice.
+        assertEquals(Intent.ACTION_CHOOSER, ask("image/*,video/*", wantsCamera = true).action)
+        files.answered(false, null)
+
+        // A device without a camera still has files, and so does one with no room for a picture.
+        files.showChooser = { shown.add(it); it.action != MediaStore.ACTION_IMAGE_CAPTURE }
+        assertEquals(Intent.ACTION_CHOOSER, ask("image/*", wantsCamera = true).action)
+        files.answered(false, null)
+        val folder = File(context.cacheDir, "web-app-camera")
+        folder.deleteRecursively()
+        folder.writeText("in the way")
+        assertEquals(Intent.ACTION_GET_CONTENT, ask("image/*", wantsCamera = true).action)
     }
 
     @Test fun offersEverythingForAnEndingItDoesNotKnow() {

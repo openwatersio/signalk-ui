@@ -7,13 +7,14 @@ import { Page, Section } from '@/components/Page'
 import { queries } from '@/server/queries'
 import { dataLogs } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
-/** Files that connections and add-ons record, and how they're kept. */
+/** Files that connections and plugins record, and how they're kept. */
 export function DataLogsPage() {
   const files = useQuery(queries.dataLogs)
   return (
-    <Page title="Data logs" back="/settings">
-      <ServerSettingsForm form={dataLogs} name="Data log settings" />
+    <Page title={dataLogs.file.title} back={BOAT_ADDRESS}>
+      <ServerSettingsForm form={dataLogs} />
       <Section
         title="Files"
         action={
@@ -51,7 +52,7 @@ export function DataLogsPage() {
               </Card>
             ) : (
               <Message title="No data logs">
-                Turn on “Keep a data log” for a connection or a plugin to record one.
+                Enable “Keep a data log” for a connection or a plugin to record one.
               </Message>
             )
           }

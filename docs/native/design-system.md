@@ -97,6 +97,7 @@ Night protects night vision, so the test is whether anything on the screen is wh
 
 - **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too. Menus are as well, and can't have it, so at night a sheet takes the place of one.
 - **The filter leaves second lines dimmer than the token,** at about 2.3:1 where the web has 3.3:1. Judge both in the dark, on a device.
+- **What is in an alarm zone keeps its own color through the filter.** Amber has more green than the filter lets through, so it is set brighter than white, which the screen draws. Pictures of the simulator match the web's; check it on a device.
 - **Neither app can color the clock and battery.** They stay white, and an app can only hide them.
 - **Confirmations at night use our own sheet on iOS,** because a system alert has white text.
 - **For the rest, point to the device's own setting.** iOS can tint the whole screen red with Color Filters, and [nightwatch-ios](https://github.com/openwatersio/nightwatch-ios) shows how to set it up. Appearance links to it.
@@ -118,7 +119,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Roboto Flex in all three, so a widget looks the same everywhere. Each phone app names the typeface in `WidgetFont`, with the widths of its characters and the font files beside it. On the web it is `--font-widget` in [theme.css](../../src/styles/theme.css), with the widths in [metrics.ts](../../src/widgets/metrics.ts).
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -130,10 +131,14 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
+| A widget's name and the labels of its readings | 12 px Roboto Flex medium, muted. A label is a quarter of the main number's size where that is larger | 12 pt Roboto Flex medium, which follows `caption` | 12 sp Roboto Flex medium |
+| A widget's unit | The same, and a little under half the size of a main number it is after | 12 pt, as the name | 12 sp, as the name |
+| A widget's number | Roboto Flex semibold, at the size [the tile decides](../specs/widgets.md#layout-belongs-to-the-host) | Roboto Flex semibold, as large as the tile allows | The same as iOS |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
+- **A heading's lines are about the same length:** `text-wrap-style: balance` on the web, `BalancedText` on iOS, where SwiftUI has no setting for it, and the theme's `LineBreak.Heading` on Android. Titles in the system's own bars break as the system does.
 - **An angle to one side has a chevron on that side,** in the number's color and smaller than it, inside the line of text so that it wraps with it. A number that stands alone keeps the room on both sides, so it stays put when the side changes. VoiceOver and TalkBack say "10° port", and so does a value copied on iOS.
 - **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the main menu's labels grow only as far as they fit whole.
 
@@ -154,7 +159,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 
 On iOS, glass belongs to what floats over content: bars, the menu, buttons in bars, and sheets. The system adds it. Rows, cards and values are content and never get glass, because translucent text is hard to read in sun and at night.
 
-Home is the one place with a photo behind it:
+In the apps Home is the one place with a photo behind it. On the web a photo is behind every page, and blurred where it isn't a dashboard. For Home:
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -169,21 +174,41 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
+The menu follows [the main menu's spec](../specs/navigation.md): the dashboards someone made on the web, then Data, Notifications and Settings.
+
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
 | **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
-| **Android** | `NavigationBar` | `NavigationRail`, wide when there is room, through `NavigationSuiteScaffold` |
+| **Android** | `NavigationBar` through `NavigationSuiteScaffold`, with a More of ours that opens a sheet | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items are the dashboards, Data, Notifications and Settings, for everyone. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+**Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
-An open web app hides the menu, on a tablet too. There is always a visible way back, and an alarm shows in a line, at the bottom on iOS and at the top on Android.
+### The boat's page
 
-When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. That makes six items on a phone, so one has to move first.
+Its title is the boat's name. It holds what belongs to the boat, in the order of [the spec](../specs/navigation.md#the-boats-page).
+
+**Who is signed in comes first,** with Sign out. Someone who isn't signed in has Request access and Sign in with a password there, or See the request while one is waiting.
+
+**Preferred units sits with the boat,** because the boat keeps the choice and every device follows it. The row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
+
+**An admin has the boat's settings under that,** in the groups and with the names the web has. Each row opens that page of the web UI inside the app, already signed in, since someone who was approved as a device has no password to give a browser. A page of the apps' own takes over its row when it exists. The list is in [the contract](../../test/contract/settings.json), so an app that follows a newer web UI fails its tests until its list is the same.
+
+**Signal K's version and Restart Signal K are the first rows under Server.** The version says whether there is an update, and opens the page that installs it. Restart asks first, with the same question as in Notifications. It can't be touched while Signal K says something is being installed, or while the boat is out of reach. With security disabled it isn't there, because Signal K can't restart itself then.
+
+**Without the web UI,** or with it disabled, one row opens the standard admin UI in place of the groups.
+
+**A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
+
+An open web app has the screen under a bar with Back, its name and a "…" menu, on a phone and a tablet. The main menu makes room, and its other places are in that menu. A page of the web UI keeps the main menu. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. Such a page ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line, at the bottom on iOS and at the top on Android. An app that fills the screen covers the bar until it leaves.
+
+**Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
+
+When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
 
 ### Servers
 
@@ -192,7 +217,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | | iOS | Android |
 | --- | --- | --- |
 | Which boat is open | Its name, as the title of Home | The same |
-| Switching | A button beside the title, or the first row of Account. A `Menu` with the servers and "Edit servers" | Touch the title, or the first row of Account. A bottom sheet with the same |
+| Switching | A button beside the title of Home, with a `Menu` of the boats and "Boats", or Boats in Settings | Touch the title of Home, for a bottom sheet with the same, or Boats in Settings |
 | The list | A `List` with the name and one line of status, and the address when two have the same name. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the names of the boats nearby, and a link to enter an address | A full screen, the same |
 | Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Back forgets the boat just added | The same |
@@ -204,21 +229,39 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A boat that can't be shown says why, in place of its pages.** Signing in, a certificate to decide about, or another boat at the address take the place of Home, Data and Notifications. The menu stays, so another boat is never out of reach.
 
-**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, so the sign-in never goes to another boat at the same address.
+**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, on both, so the sign-in never goes to another boat at the same address. After a form was sent, Reload leads back to the form, so nothing is sent twice. While a page of the web UI has unsaved settings, Reload asks first. When the boat is away just then, iOS takes no more changes until the page is there again, and Android asks again once the boat is back.
 
 **A web app's files go through the system's own screens.** The apps have no list of downloads and no file browser of their own, and ask for no permission to read files.
 
 | | iOS | Android |
 | --- | --- | --- |
-| Saving one | The share sheet, once the file has arrived. It saves to Files or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
-| While it's on its way | A spinner beside Reload | The line under the title, as for a page |
+| Saving one | The share sheet, once the file has arrived. It saves to Files or Photos, or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
+| While it's on its way | A spinner beside the "…" menu | The line under the title, as for a page |
 | Once it's there | The sheet shows it | "Saved" and the name someone gave it |
 | When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half of a new file is deleted where the place allows it, and one it was to replace is left alone until all of the new one is here |
-| Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser, or its photo picker when the web app wants only pictures |
+| Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser. For pictures or videos, the system's sheet offers the camera beside its photo picker, and a web app that asks for the camera itself opens it, unless it takes either |
 
-**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks or was turned meanwhile, or when the boat isn't found again. Its sign-in is gone by then too.
+**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks meanwhile, or when the boat isn't found again. Its sign-in is gone by then too.
 
-**A web app can't watch or listen.** On iOS it can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
+**A web app can fill the screen,** with a video or anything else, as in the platform's own browser. The system says how to leave: a swipe down or its close button on iOS, and Back on Android. Turning the device keeps the page.
+
+**Full screen never hides an alarm.** On Android the alarm's bar stays above it. On iOS the system covers the whole window, so a new alarm or touching a notification ends it, and it ends as soon as it begins until the alarm is answered or its line is closed. The system's own video player ends with it, but can still be opened while an alarm shows. Our Night colors don't reach that window either, so at Night iOS doesn't offer it. A page that was opened at Night gets it by day once it is loaded again.
+
+**A new tab opens over the page on iOS,** and Back returns to the page as it was, so a chart's help doesn't cost someone the chart. The two pages can talk to each other as in a browser. A tab that turns out to hold only a file closes at once, and the file comes to the page under it. Android opens it in the same place, and Back loads the page again.
+
+**What leads elsewhere opens there,** in the browser, or in the app for an email address or a phone number. On Android a page can't start a message or a call without a touch, and iOS doesn't tell a touch from a link the page follows itself. Coming back finds the page as it was, on Android in the same way as after choosing a file.
+
+**A file waits for an alarm on iOS.** The share sheet opens once the alarm is answered or its line is closed. An alarm closes a sheet that is open, with whatever someone chose on it, and the sheet comes back afterwards. A file also outlasts its page: one that arrives after someone left is offered in the next web app they open on that boat, until the app is closed. It belongs to the sign-in that fetched it, and goes when that changes. On an iPad it opens in the window that asked, or in another one with a web app of that boat when that window isn't in front.
+
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, the app's own about unsaved settings included, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, while a tab covers it, or while another page of the app is open. Each counts as Cancel.
+
+**A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
+
+**A web app can have the device's location only on https,** which few boats use. On iOS someone then has to allow it, and on Android the app has no permission for it.
+
+**A web app can't print,** on either.
+
+**A web app can't watch or listen.** It can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
 
 ### Pages
 
@@ -237,9 +280,10 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
-| A single switch or choice | Saves at once | The same | The same |
+| A single switch or choice | Saves at once. If it fails, a toast says why | Saves at once. If it fails, the old choice is marked again and the one touched says why, under its name | The same as iOS |
+| A switch on Home | Moves at once, fainter until the boat reports the change. If it fails, it goes back and a toast says why | The same with the system's switch. If it fails, a message says so, with the server's reason where it gives one | The same, with Material's switch |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
-| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A `Section` for each: a `Picker` in the `.menu` style for each choice, then two `.bordered` buttons in the last row. `.listRowSeparator(.hidden)` inside | A `Card` for each: an exposed dropdown menu for each choice, then an `OutlinedButton` and a `FilledTonalButton` |
+| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
 | Leaving with changes | Asks | Swiping the sheet away asks | Going back asks |
 | Reading, then doing something small | A popover | A sheet on a phone, a popover on a tablet | A bottom sheet, or a menu |
@@ -259,7 +303,13 @@ The five levels are the web's. Each platform already has its own idea of urgency
 | **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |
 
 - **Title, then what's wrong, then the boat.** "Anchor dragging", "42 m from the anchor, limit 30 m", "Aurora". The boat's name shows only with more than one server.
-- **Actions are Acknowledge and Silence,** as in the app, and an emergency has only Acknowledge. If the answer can't reach the boat, the notification says so and stays.
+- **Touching an alert opens that alarm's page.** The page has what's wrong, the value as it is now, how long it has lasted, and its answers in words: a full-width Acknowledge, with Silence under it. Once it is acknowledged, Clear is where Acknowledge was, where Signal K allows it. A heading for several, or an alert about a lost connection, opens Notifications.
+- **An alarm has two answers, both for everyone.** Acknowledge says that someone has seen it. Silence stops its sound on every device, and it stays in view as "Alarm · silenced" until someone acknowledges it or it ends. Both go to Signal K, and the phone keeps no timer or state of its own. Silence has a bell with a slash.
+- **Silence is there only while it does something.** Signal K refuses to silence an emergency, and an alert only chimes once, so each has only Acknowledge. So does one that is already silenced.
+- **The answers are in three places:** the alarm's page, a swipe on its row in Notifications, and Android's full-screen alarm. A swipe only shows the buttons and never sends an answer by itself. Clear is the exception: a long swipe clears a notification that was acknowledged, since it can't be a touch meant for something else. On Android that is a swipe that ends past half the row when the one finger lifts, and where large text puts the buttons under the words a swipe only shows them. On an iPhone it is the full swipe of any list. If an answer doesn't reach the boat, the reason shows beside the buttons, which stay. The full-screen alarm shows over a locked phone, so whoever holds it can answer without unlocking it.
+- **A problem with a plugin that can be dismissed has a page too,** laid out as an alarm's: what is wrong, a link to the web UI's page for it, and Dismiss at the bottom. A swipe on its row does the same.
+- **Volume down quiets one phone.** Android does it for any alert that is sounding, locked or not, and leaves the volume as it was. The app doesn't hear of it, so the alert can sound again when it gets louder, when its words change, or when its turn comes after another. On the full-screen alarm the app does get the key, and there it's the same as Stop the sound here: the phone stays quiet until the boat raises the level. On an iPhone an alert's sound plays once and is over in a moment, so there's nothing to stop, and iOS doesn't tell an app about the key.
+- **Someone who isn't signed in is only told.** They have nothing to answer, so an alarm is one notification at the level Shown. It doesn't repeat, get louder or fill the screen, and it sounds again only when the boat raises the level. That goes for an emergency too. Touching it opens the value it's about. A phone that lost its sign-in without anyone signing out keeps its alarms, since someone counts on them.
 - **Notifications group by boat,** and one that is answered or over disappears from every device. On Android the group has a silent heading with the boat's name. Without one Android adds its own, with a sound.
 - **On Android, the most urgent keeps the sound.** Android plays one of an app's sounds at a time, so the next would end it. A less urgent alert that comes in the first 30 seconds of an alarm goes up silently, and can sound if it is still up when the alarm ends. An emergency sounds until someone answers it or stops it on the phone. Others break into it for about a second, at most every 10 seconds, since opening the shade ends its sound without telling the app. Android also takes only so many alerts from one app, so the least urgent make way. On an iPhone the system decides what plays when several come together.
 - **The sounds are the web's patterns,** rendered to files, since both platforms play an alert's sound from a file.
@@ -286,7 +336,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Switch` | `Toggle` | `Switch` |
 | `Checkbox` | `Toggle` in a list | `Checkbox` |
 | `Select` | `Picker` in the `.menu` style, or a pushed list when long | In settings, a row with the choice under its title, which opens a dialog of radio buttons. `ExposedDropdownMenuBox` in a form |
-| `Input`, `Textarea` | `TextField`, with `axis: .vertical` | `OutlinedTextField` |
+| `Input`, `Textarea` | One row: the name at the leading end in `LabeledContent` and a plain `TextField` at the trailing end, as in the system's Settings. Help goes under the name, and what is wrong goes under both, in the same row. `axis: .vertical` for long text | `OutlinedTextField` |
 | `SearchField` | `.searchable` | `SearchBar` |
 | The source filter, shown as a chip | A search token | `InputChip` |
 | `DropdownMenu` | `Menu`, `.contextMenu` | `DropdownMenu` |
@@ -296,16 +346,20 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Loading`, `Spinner` | `ProgressView` | `CircularProgressIndicator` |
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
 | Something that worked | No message. The page changes, with a haptic | No message. The page changes |
-| A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | `Snackbar` with an action |
+| A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
-| `RestartBar` | In the same place as `ConnectionNotice`, with its button | The same |
-| `AddonIcon` | An image clipped to a rounded square | The same |
+| `RestartBar` | The first row of the Signal K section in Notifications, which counts on the badge | The same |
+| `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
-| Home's grid | `LazyVGrid`. Hold to edit, and it wiggles | `LazyVerticalGrid`. Hold to edit, and the tile lifts |
+| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
+| A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
+| A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | The same, with Material's `Switch` |
 | The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.
+
+A control is the system's own, as it comes. Nothing is drawn around or behind it to make it look like a field or a button. A row stacks only where the system stacks it, at large text sizes.
 
 Material's `LoadingIndicator` is still experimental in 1.5, so Android uses the standard spinner.
 
@@ -323,14 +377,16 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Data | `Database` | `cylinder.split.1x2` | `database` |
 | Plugins | `Puzzle` | `puzzlepiece.extension` | `extension` |
 | Notifications | `Bell` | `bell` | `notifications` |
-| Account | `User` | `person.crop.circle` | `account_circle` |
+| Who is signed in | `User` | None | `account_circle` |
 | Settings | `Settings` | `gearshape` | `settings` |
 | More | `Ellipsis` | `ellipsis` | `more_vert` |
 | Add | `Plus` | `plus` | `add` |
 | Search | `Search` | `magnifyingglass` | `search` |
 | Filter | `ListFilter` | `line.3.horizontal.decrease` | `filter_list` |
 | Remove | `Trash2` | `trash` | `delete` |
+| Units | None | None | `straighten` |
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
+| Put in order | `GripVertical` | The list's own handle | `drag_handle` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
 | To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |
@@ -339,6 +395,11 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Electrical | `Zap` | `bolt` | `bolt` |
 | Tanks | `Fuel` | `fuelpump` | `local_gas_station` |
 | Boat | `Sailboat` | `sailboat` | `sailing` |
+| A dashboard without an icon | `LayoutDashboard` | `square.grid.2x2` | `dashboard` |
+| A dashboard's wind, map, gauge, battery, droplet | `Wind`, `Map`, `Gauge`, `BatteryMedium`, `Droplet` | `wind`, `map`, `gauge.with.needle`, `battery.50percent`, `drop` | `air`, `map`, `speed`, `battery_4_bar`, `water_drop` |
+| A dashboard's engine, thermometer, cloud | `Cog`, `Thermometer`, `Cloud` | `engine.combustion`, `thermometer.medium`, `cloud` | Lucide's drawing, `device_thermostat`, `cloud` |
+| A dashboard's lightbulb, fish, wrench, star | `Lightbulb`, `Fish`, `Wrench`, `Star` | `lightbulb`, `fish`, `wrench`, `star` | `lightbulb`, Lucide's drawing, `build`, `star` |
+| A dashboard's anchor | `Anchor` | Lucide's drawing | `anchor` |
 
 Something with no good match, such as a ship's wheel, uses Lucide's drawing as a custom symbol. The names are checked against each library when the icon goes in.
 

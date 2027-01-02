@@ -1,0 +1,57 @@
+{
+  "widgets": 1,
+  "id": "tank",
+  "name": "Tank",
+  "description": "How full one tank is, and how much is left in it.",
+  "category": "Devices",
+  "sizes": ["1x2", "1x1", "2x1"],
+  "defaultSize": "1x2",
+  "device": {
+    "title": "Tank",
+    "each": "tanks.*.*",
+    "noun": "tank",
+    "sample": "Fuel tank"
+  },
+  "fields": [
+    {
+      "id": "level",
+      "show": "level",
+      "path": "currentLevel",
+      "title": "Level",
+      "kind": "ratio",
+      "main": true
+    },
+    {
+      "id": "volume",
+      "show": "number",
+      "path": "currentVolume",
+      "title": "Volume"
+    }
+  ],
+  "preview": {
+    "level": {
+      "name": "Level",
+      "value": 0.62,
+      "meta": {
+        "units": "ratio",
+        "displayUnits": {
+          "formula": "value * 100",
+          "symbol": "%",
+          "displayFormat": "0"
+        }
+      }
+    },
+    "volume": {
+      "name": "Volume",
+      "value": 0.124,
+      "meta": {
+        "units": "m3",
+        "displayUnits": {
+          "formula": "value * 1000",
+          "symbol": "L",
+          "displayFormat": "0"
+        }
+      }
+    }
+  }
+}

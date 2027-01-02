@@ -1,4 +1,6 @@
 import { expect, test } from '../fixtures'
+import { report } from '../report'
+import { openSettings } from '../account'
 
 // Every test signs in as the same admin, so whatever this changes goes back for the rest.
 test.afterEach(async ({ page }) => {
@@ -9,12 +11,11 @@ test.afterEach(async ({ page }) => {
     await page.request.delete(`/signalk/v1/unitpreferences/presets/custom/${name}`)
 })
 
-test('chooses your own units, and makes them the default', async ({ page }) => {
+test('chooses your own units, or the boat’s default', async ({ page }) => {
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d m$/)
 
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Preferences' }).click()
+  await openSettings(page)
   const preset = page.getByRole('combobox', { name: 'Preferred units' })
   const choose = async (name: RegExp) => {
     await preset.click()
@@ -31,16 +32,18 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 
-  // An admin can make theirs the default, and going back to the default keeps it.
-  await page.goto('#/preferences')
-  await page.getByRole('button', { name: 'Make default' }).click()
-  await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
+  // An admin chooses the default on the boat's page, and going back to it keeps it.
+  await page.goto('#/settings/units')
+  const byDefault = page.getByRole('combobox', { name: 'Default' })
+  await byDefault.click()
+  await page.getByRole('option', { name: /^Nautical Imperial \(US\)/ }).click()
+  await expect(byDefault).toContainText('Nautical Imperial (US)')
+  await page.goto('#/settings')
   await choose(/^Default/)
   await expect(preset).toContainText('Default')
   await expect
     .poll(async () => (await page.request.get('/signalk/v1/applicationData/user/unitpreferences/1.0.0')).json())
     .not.toHaveProperty('activePreset')
-  await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
   await preset.click()
   await expect(page.getByRole('option', { name: /^Default/ })).toContainText('Nautical Imperial (US)')
   await page.keyboard.press('Escape')
@@ -48,8 +51,55 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 })
 
-test('leaves managing units to Settings, from the end of the choice', async ({ page }) => {
-  await page.goto('#/preferences')
+test('names the units an account chose before it was made read-only', async ({ page, browser }) => {
+  const users = '/skServer/security/users/lookout'
+  await page.request.post(users, { data: { type: 'readwrite', password: 'lookout-password' } })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const lookout = await context.newPage()
+  try {
+    await lookout.goto('./')
+    await lookout.getByLabel('Username').fill('lookout')
+    await lookout.getByLabel('Password').fill('lookout-password')
+    await lookout.getByRole('button', { name: 'Sign in' }).click()
+    await expect(lookout.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    await lookout.goto('#/settings')
+    const preset = lookout.getByRole('combobox', { name: 'Preferred units' })
+    await preset.click()
+    await lookout.getByRole('option', { name: /^Imperial \(US\)/ }).click()
+    await expect(preset).toContainText('Imperial (US)')
+
+    await page.request.put(users, { data: { type: 'readonly' } })
+    await lookout.reload()
+    await expect(preset).toBeDisabled()
+    await expect(preset).toContainText('Imperial (US)')
+    await expect(lookout.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await lookout.goto('#/data/environment/depth')
+    await expect(lookout.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
+
+    // The server converts a whole value, and this UI the parts of one.
+    await page.goto('#/data')
+    await report(page, { 'environment.current': { drift: 1.5433, setTrue: 1.0472 } })
+    await lookout.goto('#/data/environment/current')
+    await expect(lookout.getByRole('region', { name: 'Value', exact: true })).toContainText(/Drift 3\.\d+ mph/)
+
+    // When the choice can't be read, nothing says that it's the default.
+    const own = '**/applicationData/user/unitpreferences/**'
+    await lookout.route(own, (route) => route.fulfill({ status: 500 }))
+    await lookout.goto('#/settings')
+    const failed = lookout.waitForResponse(own)
+    await lookout.reload()
+    await failed
+    await lookout.waitForTimeout(500)
+    await expect(lookout.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await expect(preset).not.toContainText(/\w/)
+  } finally {
+    await context.close()
+    await page.request.delete(users)
+  }
+})
+
+test('leads to managing units from the end of the choice', async ({ page }) => {
+  await page.goto('#/settings')
   await page.getByRole('combobox', { name: 'Preferred units' }).click()
   await page.getByRole('option', { name: 'Manage units…' }).click()
   await expect(page).toHaveURL(/#\/settings\/units$/)
@@ -97,7 +147,7 @@ test('edits a built-in preset as a new one, and changes the copy in place', asyn
   await expect(depth).toContainText(/\d fathom$/)
 
   // Deleting the default puts the boat back on Nautical (Metric).
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('It’s the default')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
@@ -159,7 +209,9 @@ test('keeps saying on the page that others may still see the old units', async (
     route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
   )
   await page.getByRole('link', { name: /^First/ }).click()
-  await page.getByRole('button', { name: 'More' }).click()
+  // The page before has a More button too, and stays a moment.
+  await expect(page.getByRole('heading', { name: 'First', level: 1 })).toBeVisible()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()

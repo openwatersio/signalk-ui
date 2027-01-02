@@ -15,15 +15,23 @@ type Look = keyof typeof UNDERWAY
 
 const DIR = 'docs/screenshots'
 const HOME = '/signalk/v1/applicationData/user/signalk-ui/1.0.0/home'
-/** A photo listed in plugin/backgrounds.json. */
-const PHOTO = 15305189
+/** Photos listed in plugin/backgrounds.json. The gallery's come with the hour and the colors that suit each. */
+const RIPPLES = 4638772
+const GALLERY = {
+  turquoise: { id: 20097581, hour: 10, look: 'light' },
+  rock: { id: 6150342, hour: 14, look: 'light' },
+  sunset: { id: 13889170, hour: 17, look: 'light' },
+  dawn: { id: 4785138, hour: 6, look: 'light' },
+  aurora: { id: 28909960, hour: 22, look: 'dark' },
+  stars: { id: 10013654, hour: 23, look: 'dark' }
+} as const
 
 const TABLET = { width: 1100, height: 760 }
 const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 
-/** A time zone where it is mid-morning now, so the clock on Home suits a picture taken by day. */
-const zone = () => {
-  const ahead = ((10 - new Date().getUTCHours() + 36) % 24) - 12
+/** A time zone where it is that hour now, so the clock on Home suits the picture. Mid-morning unless it says. */
+const zone = (hour = 10) => {
+  const ahead = ((hour - new Date().getUTCHours() + 36) % 24) - 12
   // These names have the sign the other way around from how zones are usually written.
   return `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`
 }
@@ -38,12 +46,12 @@ const number = (path: string) => ({
 })
 const device = (widget: string, root: string, size: string) => ({ type: 'widget', id: root, widget, root, size })
 
-/** Home as someone might arrange it, with the ready-made pages after it. */
+/** Home as someone might arrange it, with a page for each kind of equipment after it. */
 const PAGES = [
   {
     items: [
-      device('engine', 'propulsion.port', '2x2'),
-      device('battery', 'electrical.batteries.house', '2x1'),
+      device('battery', 'electrical.batteries.house', '2x2'),
+      device('engine', 'propulsion.port', '2x1'),
       device('tank', 'tanks.fuel.0', '1x2'),
       device('tank', 'tanks.freshWater.0', '1x2'),
       device('solar-charger', 'electrical.solar.1', '2x1'),
@@ -55,9 +63,35 @@ const PAGES = [
       app('@mxtommy/kip')
     ]
   },
-  { id: 'sailing', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] },
-  { id: 'electrical', name: 'Electrical', icon: 'battery', preset: 'electrical', items: [] },
-  { id: 'tanks', name: 'Tanks', icon: 'droplet', preset: 'tanks', items: [] }
+  {
+    id: 'sailing',
+    name: 'Sailing',
+    icon: 'wind',
+    items: ['environment.wind.speedApparent', 'navigation.speedOverGround'].map((path) => ({
+      ...number(path),
+      id: `sailing:${path}`
+    }))
+  },
+  {
+    id: 'electrical',
+    name: 'Electrical',
+    icon: 'battery',
+    items: [
+      { ...device('battery', 'electrical.batteries.house', '2x1'), places: { '8x6': [0, 0, 4, 3] } },
+      { ...device('battery', 'electrical.batteries.starter', '2x1'), places: { '8x6': [4, 0, 4, 3] } },
+      { ...device('solar-charger', 'electrical.solar.1', '2x1'), places: { '8x6': [0, 3, 4, 3] } },
+      { ...device('charger', 'electrical.chargers.shore', '2x1'), places: { '8x6': [4, 3, 4, 3] } }
+    ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
+  },
+  {
+    id: 'tanks',
+    name: 'Tanks',
+    icon: 'droplet',
+    items: ['tanks.fuel.0', 'tanks.freshWater.0'].map((root) => ({
+      ...device('tank', root, '1x2'),
+      id: `tanks:${root}`
+    }))
+  }
 ]
 
 /** A page with few enough widgets to show the photo behind them. */
@@ -78,7 +112,11 @@ const OVER_A_PHOTO = [
 ]
 
 let admin: APIRequestContext
-const save = async (home: object) => expect((await admin.post(HOME, { data: home })).ok()).toBe(true)
+/** With the space a new dashboard has. */
+const save = async ({ pages, ...home }: { pages?: (object | undefined)[]; background?: object }) => {
+  const data = { ...home, ...(pages && { pages: pages.map((page) => ({ spacing: 'tight', ...page })) }) }
+  expect((await admin.post(HOME, { data })).ok()).toBe(true)
+}
 
 test.use({ viewport: TABLET, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: zone() })
 
@@ -153,12 +191,26 @@ test.describe('on a phone', () => {
 })
 
 test('README: Home over a photo', async ({ page }) => {
-  await save({ pages: OVER_A_PHOTO, background: { kind: 'photo', id: PHOTO } })
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await save({ pages: PAGES, background: { kind: 'photo', id: RIPPLES } })
   await open(page, 'light', './')
   await expect(page.locator('html')).toHaveAttribute('data-photo', '')
-  await expect(page.getByText('82%')).toBeVisible()
+  await expect(fuel(page)).toBeVisible()
   await shoot(page, 'home-photo', 'jpeg')
 })
+
+for (const [name, { id, hour, look }] of Object.entries(GALLERY))
+  test.describe(`at ${hour}:00`, () => {
+    // Shown small and side by side, so these need fewer pixels.
+    test.use({ viewport: { width: 820, height: 580 }, deviceScaleFactor: 1, timezoneId: zone(hour) })
+    test(`README: backgrounds, ${name}`, async ({ page }) => {
+      await save({ pages: OVER_A_PHOTO, background: { kind: 'photo', id } })
+      await open(page, look, './')
+      await expect(page.locator('html')).toHaveAttribute('data-photo', '')
+      await expect(page.getByText('82%')).toBeVisible()
+      await shoot(page, `background-${name}`, 'jpeg')
+    })
+  })
 
 test('Home: apps and widgets', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 640 })
@@ -167,22 +219,108 @@ test('Home: apps and widgets', async ({ page }) => {
   await shoot(page, 'home')
 })
 
-test('Home: a ready-made page', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 700 })
-  await open(page, 'dark', './#/?page=electrical')
+test('Home: a page for the electrics', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 740 })
+  await open(page, 'dark', './#/dashboard/electrical')
   await expect(page.getByText('House bank')).toBeVisible()
   await shoot(page, 'home-electrical')
+})
+
+const UNDERWAY_PAGE = {
+  id: 'underway',
+  name: 'Underway',
+  icon: 'sailboat',
+  items: [
+    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '8x6': [0, 0, 6, 6] } },
+    ...[
+      'navigation.speedOverGround',
+      'environment.depth.belowTransducer',
+      'environment.wind.speedApparent',
+      'navigation.courseOverGroundTrue'
+    ].map((path, index) => ({
+      ...number(path),
+      id: `underway:${path}`,
+      size: '2x1',
+      // As its template places them.
+      places: { '8x6': [6, [0, 2, 4, 5][index], 2, index < 2 ? 2 : 1] }
+    }))
+  ]
+}
+/** The chart draws its map from the internet, some time after it has loaded. */
+const underway = async (page: Page, look: Look, items: object[] = UNDERWAY_PAGE.items) => {
+  await save({ pages: [PAGES[0], { ...UNDERWAY_PAGE, items }], background: { kind: 'none' } })
+  await open(page, look, './#/dashboard/underway')
+  await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('fb-map-toolbar').first()).toBeAttached()
+  await page.waitForTimeout(5000)
+}
+
+test('Home: a chart beside widgets', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await underway(page, 'dark')
+  await shoot(page, 'home-underway')
+})
+
+test('Home: several apps beside widgets', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  const [chart, ...readings] = UNDERWAY_PAGE.items
+  const more = ['@mxtommy/kip', '@signalk/instrumentpanel'].map((app) => ({ type: 'frame', id: `pane:${app}`, app }))
+  // Arranged by hand: a large chart, two smaller apps down the side, and the readings along the bottom.
+  const places = [
+    [0, 0, 5, 5],
+    [5, 0, 3, 3],
+    [5, 3, 3, 3],
+    [0, 5, 2, 1],
+    [2, 5, 1, 1],
+    [3, 5, 1, 1],
+    [4, 5, 1, 1]
+  ]
+  await underway(
+    page,
+    'dark',
+    [chart!, ...more, ...readings].map((item, index) => ({ ...item, places: { '8x6': places[index] } }))
+  )
+  // It opens with what is new in it.
+  await page.frameLocator('iframe[title="Instrument Panel"]').getByRole('button', { name: 'Close' }).first().click()
+  await page.waitForTimeout(1000)
+  await shoot(page, 'home-panes')
+})
+
+test.describe('on a phone', () => {
+  test.use({ ...phone, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  test('Home: a chart over a panel of widgets', async ({ page }) => {
+    await underway(page, 'light')
+    await shoot(page, 'home-underway-phone')
+  })
+})
+
+test('Home: an open app', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await underway(page, 'light')
+  await page.goto('./#/apps/%40signalk%2Ffreeboard-sk')
+  await expect(page.getByRole('heading', { level: 1, name: 'Freeboard-SK' })).toBeVisible()
+  // The chart draws after the app has loaded.
+  await page.waitForTimeout(4000)
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Reload' })).toBeVisible()
+  await shoot(page, 'app')
 })
 
 test('Home: choosing a widget', async ({ page }) => {
   await open(page, 'light', './')
   await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  const gallery = page.getByRole('dialog', { name: 'Apps and widgets' })
-  await gallery.getByRole('button', { name: 'Widgets', exact: true }).click()
+  const gallery = page.getByRole('dialog', { name: 'Add', exact: true })
   await expect(gallery.getByRole('list', { name: 'Widgets' })).toBeVisible()
   await shoot(page, 'home-widgets')
+})
+
+test('Home: arranging the dashboards', async ({ page }) => {
+  await open(page, 'light', './')
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toBeVisible()
+  await shoot(page, 'home-dashboards')
 })
 
 test('Data: a value', async ({ page }) => {
@@ -200,7 +338,7 @@ test('Data: an alarm limit', async ({ page }) => {
 
 test('Plugins: one plugin', async ({ page }) => {
   await open(page, 'dark', './#/plugins/signalk-to-nmea2000')
-  await expect(page.getByRole('button', { name: 'Save and turn on' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save and enable' })).toBeVisible()
   await shoot(page, 'plugin')
 })
 
@@ -211,14 +349,124 @@ test('Plugins: finding one', async ({ page }) => {
 })
 
 test('Settings: the first page', async ({ page }) => {
-  await open(page, 'dark', './#/settings')
+  await page.setViewportSize({ width: 1100, height: 760 })
+  await open(page, 'light', './#/settings')
   await shoot(page, 'settings')
+})
+
+test('Settings: the boat’s page', async ({ page }) => {
+  await open(page, 'dark', './#/settings/server')
+  await shoot(page, 'settings-boat')
+})
+
+test('Settings: the plugins on the boat’s page', async ({ page }) => {
+  await open(page, 'light', './#/settings/server')
+  const heading = page.getByRole('heading', { name: 'Plugins', exact: true })
+  await heading.evaluate((h) => h.scrollIntoView({ block: 'center' }))
+  await shoot(page, 'settings-plugins')
 })
 
 test('Settings: finding one', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 560 })
   await open(page, 'light', './#/settings?q=https')
   await shoot(page, 'settings-search')
+})
+
+test('Settings: connections on the network', async ({ page }) => {
+  let send: (message: object) => void = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    send = (message) => socket.send(JSON.stringify(message))
+  })
+  // Only what the picture is about, not what is on the network it is taken on.
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await open(page, 'light', './#/settings/connections/new')
+  const found = { editable: true }
+  // The page may not be connected yet.
+  await expect(() => {
+    send({
+      type: 'DISCOVERY_CHANGED',
+      data: [
+        {
+          ...found,
+          enabled: true,
+          id: 'Zeus (12345)',
+          type: 'NMEA0183',
+          options: { type: 'tcp', host: '10.0.0.5', port: 10110 }
+        },
+        {
+          ...found,
+          enabled: false,
+          id: 'ws-openplotter.local:3000 (10.0.0.9)',
+          type: 'SignalK',
+          options: { type: 'ws', host: 'openplotter.local', port: 3000 }
+        }
+      ]
+    })
+    return expect(page.getByRole('link', { name: 'openplotter.local' })).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await shoot(page, 'discovered-connections')
+})
+
+test('Settings: another Signal K server', async ({ page }) => {
+  const options = {
+    type: 'ws',
+    host: 'openplotter.local',
+    port: 3000,
+    selfHandling: 'useRemoteSelf',
+    token: 'secret-token'
+  }
+  const connection = { id: 'openplotter', type: 'SignalK', enabled: true, logging: false, editable: true, options }
+  await page.route('**/skServer/providers', (route) => route.fulfill({ json: [connection] }))
+  await page.route('**/skServer/testSignalKConnection', (route) =>
+    route.fulfill({ json: { success: true, authenticated: true, userLevel: 'readwrite' } })
+  )
+  await open(page, 'light', './#/settings/connections/openplotter')
+  await expect(page.getByText('Read and write')).toBeVisible()
+  await shoot(page, 'remote-access')
+})
+
+test.describe('Signing in', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('Signing in: requesting an account', async ({ page, playwright, baseURL }) => {
+    const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+    const config = '/skServer/security/config'
+    const before = await (await admin.get(config)).json()
+    expect(await admin.put(config, { data: { ...before, allowNewUserRegistration: true } })).toBeOK()
+    try {
+      await page.setViewportSize({ width: 1100, height: 640 })
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.goto('./')
+      await page.getByRole('button', { name: 'Request an account' }).click()
+      await page.getByLabel('Username').fill('sam')
+      await page.getByLabel('Password').fill('a-password')
+      await shoot(page, 'request-account')
+    } finally {
+      await admin.put(config, { data: before })
+      await admin.dispose()
+    }
+  })
+})
+
+test('Notifications: an alarm nobody answered', async ({ page }) => {
+  const anchor = (state: string) =>
+    report(page, {
+      'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }
+    })
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await page.clock.install()
+  await open(page, 'dark', './')
+  await expect(fuel(page)).toBeVisible()
+  try {
+    await anchor('alarm')
+    await expect(page.getByRole('region', { name: 'New notifications' })).toContainText('The anchor is dragging')
+    await page.clock.fastForward('01:05')
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await shoot(page, 'notifications-takeover')
+  } finally {
+    await anchor('normal')
+  }
 })
 
 test('Notifications: the list', async ({ page }) => {
@@ -249,7 +497,29 @@ test('Notifications: the list', async ({ page }) => {
   }
 })
 
-test('Notifications: a toast', async ({ page }) => {
+test('Notifications: clearing one', async ({ page }) => {
+  const api = '/signalk/v2/api/notifications'
+  await page.setViewportSize({ width: 1100, height: 400 })
+  await page.goto('./')
+  const raised = await page.request.post(api, {
+    data: {
+      state: 'alarm',
+      message: 'Collision danger: Nordic Star, closest in 9 minutes',
+      path: 'navigation.collision'
+    }
+  })
+  const { id } = (await raised.json()) as { id: string }
+  try {
+    expect((await page.request.post(`${api}/${id}/acknowledge`)).ok()).toBe(true)
+    await open(page, 'dark', './#/notifications')
+    await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible()
+    await shoot(page, 'notifications-clear')
+  } finally {
+    await page.request.delete(`${api}/${id}`)
+  }
+})
+
+test('Notifications: an alarm over the page', async ({ page }) => {
   const anchor = (state: string) =>
     report(page, {
       'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }

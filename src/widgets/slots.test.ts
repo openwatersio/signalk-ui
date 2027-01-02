@@ -16,6 +16,7 @@ import {
   isSetUp,
   newWidget,
   optionsOf,
+  pathsOf,
   readWidget,
   sampleOf,
   shareOf,
@@ -23,8 +24,7 @@ import {
   slotData,
   type Context,
   unitsFor,
-  zoneOf,
-  zoneShares
+  zoneOf
 } from './slots'
 
 const item = (path: string, value: unknown, meta: Item['meta'] = {}, rest: Partial<Item> = {}): Item => ({
@@ -77,6 +77,19 @@ describe('slotData', () => {
       displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0' }
     })
     expect(slotData({ path: course.path }, contextOf(course))).toMatchObject({ text: '180°', unit: undefined })
+  })
+
+  it('has no sign on what reads as zero', () => {
+    const read = (value: number, displayUnits: object) => {
+      const it = item('a.b', value, { units: 's', displayUnits })
+      return slotData({ path: it.path }, contextOf(it)).text
+    }
+    const plain = { formula: 'value', symbol: 's', displayFormat: '0.0' }
+    expect(read(-0.04, plain)).toBe('0.0')
+    expect(read(-0.06, plain)).toBe('-0.1')
+    const clock = { formula: 'formatDurationHMS(value)', symbol: 's' }
+    expect(read(-0.3, clock)).toBe('00:00:00')
+    expect(read(-61, clock)).toBe('-00:01:01')
   })
 
   it('gives a heading whole degrees unless something was chosen for it', () => {
@@ -157,15 +170,6 @@ describe('slotData', () => {
       expect(shareOf(wind)).toBeCloseTo(0.25)
     })
 
-    it('marks a zone a turn away from the range, and one across its seam', () => {
-      const zones = (lower: number, upper: number) =>
-        zoneShares(dial(WIND, 0, {}, { zones: [{ lower: lower * RAD, upper: upper * RAD, state: 'alarm' }] }))
-      const [near] = zones(340, 355)
-      expect(near!.from).toBeCloseTo(160 / 360)
-      expect(near!.to).toBeCloseTo(175 / 360)
-      expect(zones(170, 190).map(({ from, to }) => (to - from) * 360)).toEqual([expect.closeTo(10), expect.closeTo(10)])
-    })
-
     it('has sides or not as someone chose', () => {
       expect(dial(WIND, -5, { sides: false })).toMatchObject({ text: '-0.0872665', unit: 'rad' })
       expect(dial('sensors.boom.angle', -5, { sides: true })).toMatchObject({ text: '5°', side: 'port' })
@@ -201,6 +205,34 @@ describe('slotData', () => {
       value: undefined,
       text: '—'
     })
+  })
+
+  it.each([
+    ['one with no formula', { units: 'V' }, false, 'V'],
+    [
+      'one that can’t show zero',
+      { units: 'W', displayUnits: { formula: '10 * log10(value)', symbol: 'dBW' } },
+      false,
+      'dBW'
+    ],
+    ['one whose formula can’t be read', { units: 'W', displayUnits: { formula: 'nope(', symbol: 'x' } }, false, 'W'],
+    [
+      'a duration',
+      { units: 's', displayUnits: { formula: 'formatDurationHMS(value)', symbol: 's' } },
+      false,
+      undefined
+    ],
+    ['an angle with sides', { units: 'rad' }, true, undefined],
+    [
+      'an angle with sides in radians',
+      { units: 'rad', displayUnits: { formula: 'value', symbol: 'rad' } },
+      true,
+      undefined,
+      '— rad'
+    ]
+  ])('keeps the unit when there is no number, for %s', (_, meta, sides, unit, text = '—') => {
+    const it = item('a.b', null, meta)
+    expect(slotData({ path: it.path, sides }, contextOf(it))).toMatchObject({ text, unit })
   })
 
   it('says nothing is chosen', () => {
@@ -279,11 +311,30 @@ describe('slotData', () => {
     })
 
     it('ignores them when asked to', () => {
-      expect(slotData({ path: battery.path, ignoreZones: true }, contextOf(battery))).toMatchObject({
-        state: 'normal',
-        zones: []
-      })
+      const ignoring = slotData({ path: battery.path, ignoreZones: true }, contextOf(battery))
+      expect(ignoring.state).toBe('normal')
+      expect(ignoring.message).toBeUndefined()
     })
+  })
+})
+
+describe('something on or off', () => {
+  const read = (item: object) => {
+    const path = 'electrical.switches.anchorLight.state'
+    type Context = Parameters<typeof slotData>[1]
+    const byPath = new Map([[path, { path, values: {}, ...item }]]) as unknown as Context['byPath']
+    return slotData({ path }, { byPath }, { isFlag: true })
+  }
+
+  it('reads as the word for it', () => {
+    expect(read({ value: true }).text).toBe('On')
+    expect(read({ value: false }).text).toBe('Off')
+  })
+
+  it('has no word once the server stopped hearing it, and keeps what it last was', () => {
+    const data = read({ value: null, timedOut: true, lastValue: true })
+    expect(data.text).not.toBe('On')
+    expect(data.raw).toBe(true)
   })
 })
 
@@ -349,6 +400,19 @@ describe('fraction', () => {
 })
 
 describe('candidates', () => {
+  it('offers a switch only what is on or off and takes a write', () => {
+    const item = (path: string, value: unknown, meta?: Item['meta']): Item => ({ path, value, meta, values: {} })
+    const items = [
+      item('a.on', true, { supportsPut: true }),
+      item('a.readOnly', true),
+      item('a.level', 0.4, { supportsPut: true }),
+      item('electrical.switches.bilge.state', false, { supportsPut: true }),
+      item('a.withdrawn', false, { supportsPut: false })
+    ]
+    const slot = { title: 'Value', kind: 'boolean', suggest: 'electrical.switches.*.state' } as const
+    expect(candidates(items, slot).map(({ path }) => path)).toEqual(['electrical.switches.bilge.state', 'a.on'])
+  })
+
   const items = [
     item('name', 'Cerulean'),
     item('navigation.position', { latitude: 1, longitude: 2 }),
@@ -460,7 +524,8 @@ describe('types', () => {
         expect(type.slots).toHaveProperty(slot)
         const data = slotData(choiceOf(item, slot), context)
         expect(data).toMatchObject({ isKnown: true, state: 'normal' })
-        expect(data.value).toBeTypeOf('number')
+        if (type.slots[slot]!.kind === 'boolean') expect(data.raw).toBeTypeOf('boolean')
+        else expect(data.value).toBeTypeOf('number')
       }
       expect(sizeOf(sampleOf(type, type.sizes[0]).item, type)).toBe(type.sizes[0])
     }
@@ -558,7 +623,78 @@ describe('devices', () => {
 
   it('give a value another number of decimal places where a part asks', () => {
     const volts = slotData({ path: 'electrical.batteries.house.voltage' }, context)
-    expect(volts.read(0)).toEqual({ text: '13', unit: 'V' })
+    expect(volts.read(0)).toMatchObject({ text: '13', unit: 'V' })
     expect(volts.read(2).text).toBe('12.80')
+  })
+
+  it('mark which reading a number is of and how it is written, and nothing of its value', () => {
+    const path = 'electrical.batteries.house.voltage'
+    const volts = slotData({ path }, context)
+    const again = slotData({ path }, contextOf(item(path, 9.1, { units: 'V' })))
+    expect(again.format).toBe(volts.format)
+    for (const other of [
+      volts.read(0),
+      slotData({ path, source: 'shunt' }, context),
+      slotData({ path: 'electrical.batteries.starter.voltage' }, context)
+    ])
+      expect(other.format).not.toBe(volts.format)
+  })
+})
+
+describe('pathsOf', () => {
+  /** A boat's data that notes which paths were looked up. */
+  const watched = () => {
+    const looked = new Set<string>()
+    const byPath = new Map<string, Item>()
+    const get = byPath.get.bind(byPath)
+    const has = byPath.has.bind(byPath)
+    byPath.get = (path) => (looked.add(path), get(path))
+    byPath.has = (path) => (looked.add(path), has(path))
+    return { looked, context: { byPath } satisfies Context }
+  }
+
+  it.each(TYPES)('names every path a $id widget reads, so each one is asked for', (type) => {
+    const slots = Object.keys(type.slots)
+    const widgets: WidgetItem[] = [
+      {
+        type: 'widget',
+        id: 'chosen',
+        widget: type.id,
+        paths: Object.fromEntries(slots.map((slot) => [slot, { path: `chosen.${slot}` }]))
+      },
+      ...(type.device ? [{ type: 'widget' as const, id: 'device', widget: type.id, root: 'some.device.0' }] : [])
+    ]
+    for (const widget of widgets) {
+      const named = pathsOf(widget, type)
+      // With nothing reported, and with every path reporting, since some are only read beside another's value.
+      for (const reported of [[], named]) {
+        const { looked, context } = watched()
+        for (const path of reported) context.byPath.set(path, item(path, 1, { units: 'V' }))
+        readWidget(widget, type, context)
+        expect(looked.size).toBeGreaterThan(0)
+        expect([...looked].filter((path) => !named.includes(path))).toEqual([])
+      }
+    }
+  })
+
+  it('leaves out what the widget doesn’t draw: a slot its type no longer has, and a name where no device is shown', () => {
+    const number = typeOf('number')!
+    const widget: WidgetItem = {
+      type: 'widget',
+      id: 'w',
+      widget: 'number',
+      root: 'some.device.0',
+      paths: { value: { path: 'a.b' }, gone: { path: 'c.d' } }
+    }
+    expect(pathsOf(widget, number)).toEqual(['a.b'])
+  })
+
+  it('has nothing for a widget of a type this version doesn’t know, which draws no value', () => {
+    const widget: WidgetItem = { type: 'widget', id: 'w', widget: 'from-later', paths: { value: { path: 'a.b' } } }
+    expect(pathsOf(widget, undefined)).toEqual([])
+  })
+
+  it('has nothing for a widget nobody has set up', () => {
+    expect(pathsOf(newWidget(typeOf('number')!), typeOf('number'))).toEqual([])
   })
 })

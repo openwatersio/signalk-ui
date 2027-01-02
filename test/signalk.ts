@@ -13,6 +13,12 @@ const SEARCHES = path.resolve(HOME, 'npm-searches')
 /** Lists the searches npm would not answer. */
 const REFUSED = path.resolve(HOME, 'npm-refused.log')
 const TEMPLATE = `${HOME}/template`
+/** Where the packages are that every server starts with: this plugin, those Signal K comes with, and Signal K itself. */
+const STARTS_WITH = [
+  `${TEMPLATE}/config/node_modules`,
+  '.signalk/server/node_modules/signalk-server/node_modules',
+  '.signalk/server/node_modules'
+]
 
 /** Outside `test-results`, which CI uploads when a test fails. */
 export const BUILD = `${HOME}/build`
@@ -56,8 +62,10 @@ async function start(home: string, log: string, timeout: number) {
       NMEA0183PORT: String(NMEA0183_PORT),
       TCPSTREAMPORT: String(TCP_STREAM_PORT),
       SIGNALK_DEV_DIR: home,
+      SIGNALK_DEV_PLUGINS: path.resolve('test/switch-plugin'),
       NPM_SEARCHES: SEARCHES,
       NPM_REFUSED: REFUSED,
+      NPM_STARTS_WITH: JSON.stringify(STARTS_WITH.map((folder) => path.resolve(folder))),
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${pathToFileURL(path.resolve('test/npm-search.mjs'))}`
     }
   })
@@ -102,6 +110,8 @@ export async function prepare() {
   const first = await start(TEMPLATE, log, 300_000)
   await first.api.dispose()
   await first.stop()
+  for (const folder of STARTS_WITH)
+    if (!fs.existsSync(folder)) throw new Error(`Signal K keeps no packages in ${folder}, so npm's updates would show`)
   fs.rmSync(REFUSED, { force: true })
   const { stop, api } = await start(TEMPLATE, log, 45_000)
   try {

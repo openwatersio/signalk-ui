@@ -27,8 +27,12 @@ data class SavedServer(
     /** By the address that gave it. Any server can claim to be this boat, so what one address gave never goes to another. */
     val signIns: Map<String, SignIn> = emptyMap(),
     val request: PendingRequest? = null,
+    /** Someone has signed in here and not signed out since, whatever became of the sign-in. */
+    val hasSignedIn: Boolean = signIns.isNotEmpty(),
     /** The app came with it, so it isn't anyone's own boat. */
     val isDemo: Boolean = false,
+    /** The problems someone dismissed here, for a server with security off, which keeps nothing for apps. */
+    val dismissed: Set<String> = emptySet(),
 ) {
     val json: JsonElement
         get() = JsonObject(
@@ -38,7 +42,9 @@ data class SavedServer(
                 put("self", JsonPrimitive(self))
                 put("addresses", JsonArray(addresses.map(::JsonPrimitive)))
                 put("isRenamed", JsonPrimitive(isRenamed))
+                if (hasSignedIn) put("hasSignedIn", JsonPrimitive(true))
                 if (isDemo) put("isDemo", JsonPrimitive(true))
+                if (dismissed.isNotEmpty()) put("dismissed", JsonArray(dismissed.map(::JsonPrimitive)))
                 put("certificates", JsonObject(certificates.mapValues { JsonPrimitive(it.value) }))
                 // Without the tokens, since this isn't encrypted.
                 put("users", JsonObject(signIns.mapValues { JsonPrimitive(it.value.user) }))
@@ -100,7 +106,9 @@ data class SavedServer(
                 self = json["self"].string ?: return null,
                 addresses = json["addresses"].array.mapNotNull { it.string }.ifEmpty { return null },
                 isRenamed = json["isRenamed"].bool == true,
+                hasSignedIn = json["hasSignedIn"].bool == true || tokens.isNotEmpty(),
                 isDemo = json["isDemo"].bool == true,
+                dismissed = json["dismissed"].array.mapNotNullTo(mutableSetOf()) { it.string },
                 certificates = json["certificates"].fields.mapNotNull { (url, hash) -> hash.string?.let { url to it } }.toMap(),
                 signIns = tokens.mapValues { (url, token) -> SignIn(token, json["users"][url].string.orEmpty()) },
                 request = request["href"].string?.let { href ->

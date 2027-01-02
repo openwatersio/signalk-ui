@@ -11,11 +11,13 @@ data class Access(
     /** Whether a device can ask an admin to approve it, without a password. */
     val canAsk: Boolean,
     val name: String? = null,
+    /** With security off, everyone is an admin and nobody has to ask. */
+    val isOpen: Boolean = false,
 ) {
     companion object {
         fun of(login: JsonElement): Access {
             if (login["authenticationRequired"].bool == false)
-                return Access(canRead = true, canWrite = true, isAdmin = true, canSignIn = false, canAsk = false)
+                return Access(canRead = true, canWrite = true, isAdmin = true, canSignIn = false, canAsk = false, isOpen = true)
             if (login["status"].string != "loggedIn") return Access(
                 canRead = login["readOnlyAccess"].bool == true, canWrite = false, isAdmin = false, canSignIn = true,
                 canAsk = login["allowDeviceAccessRequests"].bool == true,

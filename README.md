@@ -8,11 +8,15 @@ Signal K connects a boat's instruments to each other. Signal K UI connects them 
 
 **[Docs](docs/README.md) | [Philosophy](docs/philosophy.md) | [Roadmap](docs/ROADMAP.md) | [Design](docs/design/README.md) | [Contributing](CONTRIBUTING.md)**
 
+## Try it
+
+[Open the demo](https://signalk-ui-demo.brandon-782.workers.dev) to use the web UI with live data from [Signal K's demo server](https://demo.signalk.org). No account is needed. Requests go to that server through Cloudflare, and Home's photos come from Pexels.
+
 ## Install
 
 - **Web**: Search "Signal K UI" in the app store.
 - **iOS**: [Join the test on TestFlight](https://testflight.apple.com/join/9FPty6gn) (iOS 26.1 or later)
-- **Android**: [Join the group](https://groups.google.com/g/signalk-android) to hear when the test opens on Google Play (Android 8 or later)
+- **Android**: [Join the test on Google Play](https://play.google.com/store/apps/details?id=io.openwaters.signalk) (Android 8 or later)
 
 ## Features
 
@@ -37,8 +41,9 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 ### Admin
 
 - **[Data](docs/features/data.md):** the stock Data Browser is a table of Signal K paths. Here you browse data the way you browse settings on a phone, with names in plain words and values in the units you chose.
-- **[Plugins](docs/features/plugins.md):** you install a plugin, set it up, turn it on and read its log on one page. In the stock admin UI those jobs are spread over several.
+- **[Plugins](docs/features/plugins.md):** you install a plugin, set it up, enable it and read its log on one page. In the stock admin UI those jobs are spread over several.
 - **[Settings](docs/features/settings.md):** settings are grouped by what you want to change, not by how the server is built. Search takes you to the exact one.
+- **[Signing in](docs/features/signing-in.md):** someone without an account can request one from the sign-in page, and an admin approves it in Notifications.
 
 | Data                                                                                                                                           | A plugin                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -46,11 +51,26 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 
 ### Dashboards and widgets
 
-[Home](docs/features/home.md) is a set of pages you arrange yourself, with widgets and apps side by side. Ready-made pages find the batteries, tanks and engines the boat reports and lay them out for you. The background can be plain, a photo you choose, or one that suits the weather and the time of day.
+[Home](docs/features/home.md) is the first of the dashboards you arrange yourself, with widgets and apps side by side. Templates find the batteries, tanks and engines the boat reports and lay them out for you.
 
-<img src="docs/screenshots/home-photo.jpg" alt="Home over a photo of a catamaran under sail, with widgets for speed, wind, depth, course and a battery" width="800">
+<img src="docs/screenshots/home-photo.jpg" alt="Home over a photo of rippling blue water, with widgets for a battery, an engine, solar, tanks, speed, wind, depth and course" width="800">
 
 The widgets are the ones that come with the UI. Plugins can't add their own yet.
+
+The [background](docs/features/home.md#background) can be plain, a photo you choose, or one that suits the weather, the light and what the boat is doing.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/background-turquoise.jpg" alt="Home over a photo of a boat turning over turquoise water, from above" width="270"></td>
+    <td><img src="docs/screenshots/background-rock.jpg" alt="Home over a photo of a rocky point in deep blue water" width="270"></td>
+    <td><img src="docs/screenshots/background-sunset.jpg" alt="Home over a photo of a sailboat at sunset" width="270"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/background-dawn.jpg" alt="Home over a photo of pink clouds at dawn" width="270"></td>
+    <td><img src="docs/screenshots/background-aurora.jpg" alt="Home over a photo of the northern lights" width="270"></td>
+    <td><img src="docs/screenshots/background-stars.jpg" alt="Home over a photo of the Milky Way" width="270"></td>
+  </tr>
+</table>
 
 ### Notifications
 
@@ -60,7 +80,7 @@ The widgets are the ones that come with the UI. Plugins can't add their own yet.
 
 Signal K has strong opinions about how instruments connect to each other, and almost none about how they connect to people. Its interface is called "admin", and the first page shows deltas per second, not the depth or the state of the batteries.
 
-Without a home for people, every big app tries to become one, and each builds its own widgets, alerts, settings and night mode. The web apps on Signal K's demo server have [15 page backgrounds, 17 font stacks and seven ways](docs/research/02-signalk-ui-ecosystem.md) of treating someone who isn't signed in.
+Without a home for people, every big app tries to become one, and each builds its own widgets, alerts, settings and night mode. The web apps on Signal K's demo server have [15 page backgrounds, 17 font stacks and seven ways](docs/research/signal-k/signalk-ui-ecosystem.md) of treating someone who isn't signed in.
 
 We think it should work like this:
 

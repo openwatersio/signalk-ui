@@ -1,21 +1,40 @@
 # Running iOS jobs on our own Mac
 
-GitHub often has no Mac free, so iOS jobs go to a Mac of ours first. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs do everything else: pull requests from forks and bots, and any job ours can't take or doesn't finish.
+GitHub often has no Mac free, and the ones it has are several times slower, so iOS jobs go to a Mac of ours. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs test what ours may not: pull requests from forks and bots, those that change [ios-app.yml](../../.github/workflows/ios-app.yml), and runs started by hand on another branch. They also take an upload that ours doesn't.
 
 [ci-mac.mjs](../../scripts/ci-mac/ci-mac.mjs) is the program that does it, and needs nothing but Node.js, [Tart](https://tart.run) and [Softnet](https://github.com/cirruslabs/softnet).
 
 ## What happens to a job
 
 1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer. **Find a Mac to upload**, in the [Nightly workflow](../../.github/workflows/nightly.yml), does the same for an upload.
-2. On our Mac, the program looks for such runs every 15 seconds, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says every three minutes that the run is in line. Tests then wait up to 45 minutes for it, and uploads up to three hours. Ten minutes without a word sends them to GitHub's. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
+2. On our Mac, the program looks for such runs every 15 seconds, or every minute while it is busy, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says every three minutes that the run is in line. The run then waits up to three hours for it, which is about nine test jobs. Ten minutes without a word ends the wait, not counting time when GitHub refuses to answer. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
 3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job. These statuses also show up among a pull request's checks, always as passed.
 4. When the job ends, the copy is deleted.
 
-If no Mac answers, or ours goes away before the job finishes, the job runs on GitHub's. A test that fails on ours fails the run, and isn't tried again on GitHub's. To try it again, run all jobs again, not only the failed ones.
+If no Mac answers, a test run fails and says that the app wasn't tested. An upload goes to GitHub's.
 
-There is one gap. If our Mac goes away in the seconds between answering and getting the job, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac" or "Upload on our Mac", cancel it and start it again.
+If our Mac runs low on memory during a test job, the program stops the job, and it can take GitHub ten minutes to notice. **Find a Mac again** then waits up to three hours for the same Mac, and the job starts over there. The Mac doesn't answer if a step had already failed, if the job ran out of time, or if the program has restarted since. Without an answer, or if the second try is stopped too, the run fails and says why. Unless one of its steps failed or ran out of time, that says nothing about the app, so run all jobs again, or start a new run of the nightly. An upload isn't tried again on ours, and goes to GitHub's.
 
-One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop.
+If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
+
+The simulator on GitHub's Macs can take 20 minutes to be ready for notifications while other work keeps the Mac busy. [start-simulator.sh](../../scripts/start-simulator.sh) starts it before the app's build and waits for that, or the alarm tests fail with "Alerts are not on".
+
+A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.
+
+There is one gap. If our Mac goes away between answering and getting the job, which takes about a minute, or longer while GitHub refuses to answer, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac", "iOS app again on our Mac" or "Upload on our Mac", cancel it and start it again.
+
+One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop. Its log then says which programs used the most, how much each used when the virtual Mac started, and the folder each runs in.
+
+## What runs
+
+A push to `main` or to a pull request tests the iOS app if the change touches something those tests read, which [affects-native.sh](../../scripts/affects-native.sh) decides. There are two exceptions, and [ios-runs.mjs](../../scripts/ios-runs.mjs) finds both:
+
+- **The same files have passed.** A run whose iOS tests pass leaves a record named after those files and our plugin's, which the test servers load. It is an artifact that lasts a week. A push with exactly the same files doesn't test them again. That is most often a pull request that was up to date when it was merged, or one that got a push that changes nothing for the app after its tests had passed. The run says so, and links to the one that passed. Records from forks don't count. A run started again leaves none. A pull request into a branch other than `main` leaves none either, and is always tested.
+- **A newer push tests the app.** A push to a pull request stops the run of the one before, even on a Mac. On `main`, the [Older iOS runs workflow](../../.github/workflows/older-ios-runs.yml) stops the runs of older commits that are still in line for a Mac, once the newer run is in line too and their other jobs have passed. They show as cancelled. One that has been given to a Mac, ours or GitHub's, goes on, and so does one in which something failed.
+
+A run on `main` lists the merges that changed those files since the last pass on record. If the iOS tests don't pass, the error names them, because any of them can be the cause.
+
+A run started by hand, one started again with all its jobs, and the nightly always test the app. The tests also use the Mac's own Xcode and the web UI as it is at that commit, which the record says nothing about. The app opens a few pages of the web UI, and the browser tests cover those. A problem there shows up the next time the app is tested.
 
 ## Keeping strangers' code out
 
@@ -41,7 +60,7 @@ An upload needs five secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`, `SIGNING
 
 ## Setting it up
 
-You need to own the GitHub organization and be able to use `sudo` on the Mac. The Mac needs about 9 GB of memory to spare while a job runs, and 150 GB of disk. It has to log in by itself after a restart.
+You need to own the GitHub organization and be able to use `sudo` on the Mac. The Mac needs about 13 GB of memory to spare when a job starts, 4 of them for its other programs to grow into, and 150 GB of disk. It has to log in by itself after a restart.
 
 1. Install Tart, and prepare the virtual Mac, as in [Updating](#updating).
 2. Write `~/.config/ci-mac/config.json`. `DEFAULTS` in the program lists the settings. The ones that differ between Macs are:
@@ -89,13 +108,13 @@ Do the same there with its own `name` and token, without steps 5 and 8. If two a
 
 ## Stopping it
 
-To stop using our Macs, and skip the wait for them:
+To stop using our Macs, and send everything to GitHub's:
 
 ```bash
 gh variable set CI_MAC --repo openwatersio/signalk-ui --body off
 ```
 
-To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on. Runs already in line go to GitHub's Macs after ten minutes.
+To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on. Test runs already in line fail after ten minutes, and new ones after three. Uploads go to GitHub's Macs.
 
 `~/Library/Logs/ci-mac/service.log` has what the program did, and the same folder has GitHub's runner log for each of the last 20 jobs.
 

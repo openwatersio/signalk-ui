@@ -5,11 +5,13 @@ import { partFor, resolve, roleFor, slotsIn, textOf, type Scope } from './tree'
 const slot = (more: Partial<SlotData>): SlotData => ({
   isSet: true,
   isKnown: true,
+  isWritable: false,
   text: '—',
   name: '',
-  zones: [],
   state: 'normal',
   isStale: false,
+  isNow: true,
+  textFor: String,
   shown: String,
   read: () => ({ text: '—' }),
   ...more

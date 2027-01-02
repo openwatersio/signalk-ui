@@ -1,49 +1,52 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { cn } from 'cn'
-import { BellOff, Check, Info, OctagonAlert, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { BellOff, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Card } from '@/components/Card'
 import { LEVEL_NAMES } from '@/data/meta'
 import { ago } from '@/data/model'
-import { useNow } from '@/data/useBoatData'
 import { ServerError } from '@/server/http'
-import { useAcknowledge, useCanWrite } from '@/server/queries'
+import { useCanWrite } from '@/server/queries'
+import { useAnswer, useClearAll, type Answered } from './answers'
 import { useSaysOnPage } from './inView'
-import { snoozeOf, type Snooze } from './sound'
-import { sounder, useAlarming, useSnoozes, useSound } from './sounder'
+import { LEVEL_ICONS } from './levels'
+import { useAlarming, useSound } from './sounder'
 import { titleOf, type BoatNotification, type UrgentLevel } from './model'
 
-/** Each level has its own shape as well as a color, so they can be told apart at night and without color. */
-const LOOK: Record<UrgentLevel, { icon: LucideIcon; color: string }> = {
-  alert: { icon: Info, color: 'text-primary' },
-  warn: { icon: TriangleAlert, color: 'text-warning' },
-  alarm: { icon: OctagonAlert, color: 'text-destructive' },
-  emergency: { icon: Siren, color: 'text-destructive' }
+const COLORS: Record<UrgentLevel, string> = {
+  alert: 'text-primary',
+  warn: 'text-warning',
+  alarm: 'text-destructive',
+  emergency: 'text-destructive'
 }
 
-export const levelColor = (level: UrgentLevel) => LOOK[level].color
+/** What fills the bar of one, and the words on it. */
+export const FILLS: Record<UrgentLevel, string> = {
+  alert: 'bg-fill-alert text-fill-alert-foreground',
+  warn: 'bg-fill-warning text-fill-warning-foreground',
+  alarm: 'bg-fill-alarm text-fill-alarm-foreground',
+  emergency: 'bg-fill-alarm text-fill-alarm-foreground'
+}
+
+export const levelColor = (level: UrgentLevel) => COLORS[level]
 
 export function LevelIcon({ level, className }: { level: UrgentLevel; className?: string }) {
-  const { icon: Icon, color } = LOOK[level]
-  return <Icon role="img" aria-label={LEVEL_NAMES[level]} className={cn('size-6 flex-none', color, className)} />
+  const Icon = LEVEL_ICONS[level]
+  return (
+    <Icon role="img" aria-label={LEVEL_NAMES[level]} className={cn('size-6 flex-none', COLORS[level], className)} />
+  )
 }
 
-const minutesLeft = (until: number, now: number) => `${Math.max(1, Math.ceil((until - now) / 60_000))} min`
-
-/** Its level and where it stands: "Warning · 2 min ago", "Snoozed for 4 min", "Warning · acknowledged 5 min ago". */
-export function standing(notification: BoatNotification, now: number, snooze?: Snooze) {
+/** Its level and where it stands: "Warning · 2 min ago", "Alarm · silenced", "Warning · acknowledged 5 min ago". */
+export function standing(notification: BoatNotification, now: number) {
   const level = LEVEL_NAMES[notification.level]
   if (notification.isAcknowledged) {
     const when = ago(notification.acknowledgedAt, now)
     return `${level} · acknowledged${when ? ` ${when}` : ''}`
   }
-  // Its icon says which level, and a phone hasn't room for both.
-  // The page can have last drawn itself a little before the snooze.
-  if (snooze?.until) return `Snoozed for ${minutesLeft(snooze.until, Math.max(now, snooze.at))}`
-  if (snooze) return 'Snoozed until it ends'
-  if (notification.isSilenced) return `${level} · silenced`
+  // An emergency sounds whatever an instrument says of it.
+  if (notification.isSilenced && notification.level !== 'emergency') return `${level} · silenced`
   const when = ago(notification.createdAt ?? notification.timestamp, now)
   return when ? `${level} · ${when}` : level
 }
@@ -56,9 +59,8 @@ export const useIsUnheard = (key?: string) => {
 
 /** Where it stands, or how to hear it. */
 export function Standing({ notification, now }: { notification: BoatNotification; now: number }) {
-  const snooze = useSnooze(notification, now)
-  const isUnheard = useIsUnheard(notification.key) && !snooze
-  return isUnheard ? `${LEVEL_NAMES[notification.level]} · touch for sound` : standing(notification, now, snooze)
+  const isUnheard = useIsUnheard(notification.key)
+  return isUnheard ? `${LEVEL_NAMES[notification.level]} · touch for sound` : standing(notification, now)
 }
 
 function whyNot(error: Error) {
@@ -68,94 +70,143 @@ function whyNot(error: Error) {
   return error.message
 }
 
-const LENGTHS = [
-  { words: 'For 5 minutes', ms: 5 * 60_000 },
-  { words: 'For 1 hour', ms: 60 * 60_000 },
-  { words: 'Until it ends', ms: 'untilItEnds' }
-] as const
+/** Whether whoever is here can answer it. */
+export const useCanAnswer = (notification?: BoatNotification) =>
+  useCanWrite() && !!notification?.id && (notification.canSilence || notification.canAcknowledge)
 
-/** One that is snoozed on this device, if it still is. */
-const useSnooze = (notification: BoatNotification, now: number) => snoozeOf(useSnoozes(), notification, now)
+/** Sends either answer. What holds this knows how its answer went even when the buttons have been replaced since. */
+export const useSends = () => ({ silence: useSend('silence'), acknowledge: useSend('acknowledge') })
 
 interface AnswersProps {
   notification: BoatNotification
-  /** Whether someone is picking how long to snooze it, which is a bad time to take it away. */
-  onPicking?: (isPicking: boolean) => void
-  /** Not where the session has ended, since the server would refuse it. */
-  canAnswer?: boolean
   className?: string
+  onFailed?: (error: Error) => void
+  /** Where a finger can swipe it away. Clear is then out of sight on a touch screen, until a keyboard reaches it. */
+  hasSwipe?: boolean
+  /** With their names, where one fills the screen. */
+  isLarge?: boolean
+  sends?: ReturnType<typeof useSends>
 }
 
-/** Snooze is for this device, and Acknowledge for everyone, from whoever may write to the server. */
-export function Answers({ notification, onPicking, canAnswer = true, className }: AnswersProps) {
-  if (notification.isAcknowledged) return null
+/** All are for everyone, from whoever may write to the server, so nobody else is offered them. */
+export function Answers({ notification, className, hasSwipe, isLarge, onFailed, sends }: AnswersProps) {
+  const canWrite = useCanWrite()
+  const own = useSends()
+  const { silence, acknowledge } = sends ?? own
+  const { id, level, canSilence, canAcknowledge, canClear, acknowledgedAt } = notification
+  if (!canWrite || !id) return null
   return (
     <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
-      {/* An alert makes no sound to put off, and its toast leaves by itself. */}
-      {notification.level !== 'alert' && <SnoozeButton notification={notification} onPicking={onPicking} />}
-      {canAnswer && <Acknowledge notification={notification} />}
+      {/* An alert chimes once, so there is nothing left to silence. */}
+      {canSilence && level !== 'alert' && (
+        <Answer id={id} answer="silence" by={silence} isLarge={isLarge} onFailed={onFailed} />
+      )}
+      {canAcknowledge && <Answer id={id} answer="acknowledge" by={acknowledge} isLarge={isLarge} onFailed={onFailed} />}
+      {canClear && (
+        <span className={cn(hasSwipe && '[@media_not_(any-pointer:fine)]:not-focus-within:sr-only')}>
+          {/* Another can take its place on the same row, and starts its wait over. */}
+          <Clear key={id} id={id} acknowledgedAt={acknowledgedAt} />
+        </span>
+      )}
     </span>
   )
 }
 
-/** Snoozes at once, so the sound stops at the first touch, and then offers how long. An emergency has one length. */
-function SnoozeButton({ notification, onPicking }: Pick<AnswersProps, 'notification' | 'onPicking'>) {
-  const [isOpen, setIsOpen] = useState(false)
-  const isSnoozed = !!useSnooze(notification, useNow())
-  const isEmergency = notification.level === 'emergency'
-  const pick = (open: boolean) => {
-    onPicking?.(open && !isEmergency)
-    if (open && !isSnoozed) sounder.snooze(notification)
-    setIsOpen(open && (!isEmergency || isSnoozed))
-  }
-  // It can end while someone is picking.
-  const stopPicking = useRef(onPicking)
-  useEffect(() => {
-    stopPicking.current = onPicking
-  })
-  useEffect(() => () => stopPicking.current?.(false), [])
-  return (
-    <DropdownMenu open={isOpen} onOpenChange={pick} modal={false}>
-      <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Snooze" title="Snooze" />}>
-        <BellOff className="size-5" />
-      </DropdownMenuTrigger>
-      {/* Over the toasts, which are over everything else. */}
-      <DropdownMenuContent align="end" className="w-48" positionerClassName="z-[70]">
-        {!isEmergency &&
-          LENGTHS.map(({ words, ms }) => (
-            <DropdownMenuItem key={words} className="min-h-11 px-3" onClick={() => sounder.snooze(notification, ms)}>
-              {words}
-            </DropdownMenuItem>
-          ))}
-        {isSnoozed && !onPicking && (
-          <DropdownMenuItem className="min-h-11 px-3" onClick={() => sounder.wake(notification)}>
-            Stop snoozing
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+const ANSWERS = {
+  silence: { name: 'Silence', icon: BellOff, variant: 'outline' },
+  acknowledge: { name: 'Acknowledge', icon: Check, variant: 'secondary' }
+} as const
+
+/** When someone last answered any notification here, or heard back about it. */
+let answeredAt = -Infinity
+const noteAnswer = () => {
+  answeredAt = performance.now()
 }
 
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
-function Acknowledge({ notification: { id, canAcknowledge } }: { notification: BoatNotification }) {
-  const canWrite = useCanWrite()
-  const answer = useAcknowledge()
-  if (!canWrite || !id || !canAcknowledge) return null
+export function useSend(answer: Parameters<typeof useAnswer>[0]) {
+  const { mutate, isPending } = useAnswer(answer, {
+    onError: (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }),
+    onSettled: noteAnswer
+  })
+  const send = (it: Answered, onError?: (error: Error) => void) => {
+    noteAnswer()
+    mutate(it, { onError })
+  }
+  return { send, isPending }
+}
+
+/** Ends every one given that is still acknowledged, and leaves those that can't be. */
+export function useSendClearAll() {
+  const { mutate, isPending } = useClearAll({
+    onFailed: (errors) => {
+      const [why, ...others] = new Set(errors.map(whyNot))
+      toast.error(errors.length === 1 ? 'Couldn’t clear it' : `Couldn’t clear ${errors.length} notifications`, {
+        description: others.length > 0 ? undefined : why
+      })
+    },
+    onSettled: noteAnswer
+  })
+  const send = (all: Answered[]) => {
+    noteAnswer()
+    mutate(all)
+  }
+  return { send, isPending }
+}
+
+function Answer({
+  id,
+  answer,
+  by: { send, isPending },
+  onFailed,
+  isLarge
+}: {
+  id: string
+  answer: keyof typeof ANSWERS
+  by: ReturnType<typeof useSend>
+  onFailed?: (error: Error) => void
+  isLarge?: boolean
+}) {
+  const { name, icon: Icon, variant } = ANSWERS[answer]
   return (
     <Button
-      variant="secondary"
-      size="icon"
-      aria-label="Acknowledge"
-      title="Acknowledge"
-      disabled={answer.isPending}
-      onClick={() =>
-        answer.mutate(id, {
-          onError: (error) => toast.error('Couldn’t acknowledge it', { description: whyNot(error) })
-        })
-      }
+      variant={variant}
+      size={isLarge ? 'default' : 'icon'}
+      data-main={(isLarge && answer === 'acknowledge') || undefined}
+      aria-label={name}
+      title={isLarge ? undefined : name}
+      className={cn(isLarge && 'h-16 flex-1 rounded-2xl text-lg')}
+      disabled={isPending}
+      onClick={() => send({ id }, onFailed)}
     >
-      <Check className="size-5" />
+      <Icon className={isLarge ? 'size-6' : 'size-5'} />
+      {isLarge && name}
+    </Button>
+  )
+}
+
+/**
+ * How long the x takes no press, in milliseconds, after it appears and after any answer here. It appears where
+ * Acknowledge was, even when another device acknowledged, and an answer can move another row under the pointer. A press
+ * meant for something else would then clear for everyone.
+ */
+const CLEAR_WAITS = 1000
+
+/** Ends a notification that was acknowledged. A swipe on its row does the same. */
+function Clear(it: Answered) {
+  const { send, isPending } = useSend('clear')
+  const [shownAt] = useState(() => performance.now())
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label="Clear"
+      title="Clear"
+      className="text-foreground"
+      disabled={isPending}
+      onClick={() => performance.now() - Math.max(shownAt, answeredAt) >= CLEAR_WAITS && send(it)}
+    >
+      <X className="size-5" />
     </Button>
   )
 }

@@ -1,10 +1,12 @@
 import { expect, test } from '../fixtures'
 import { report } from '../report'
+import { openSettings } from '../account'
 
 test.use({ colorScheme: 'light' })
 
 test('the boat chooses the colors, until someone picks others', async ({ page }) => {
-  // A page with no photo behind it. Home's photo colors the status bar itself, which window.spec.ts covers.
+  // With no photo, which would color the status bar itself. window.spec.ts covers that.
+  await page.route('**/signalk-ui/backgrounds', (route) => route.fulfill({ json: { photos: [] } }))
   await page.goto('#/data')
   const html = page.locator('html')
   // The device's status bar takes the page's color.
@@ -40,8 +42,7 @@ test('the boat chooses the colors, until someone picks others', async ({ page })
     await report(page, { 'environment.displayMode': 'day' })
     await expect(html).toHaveAttribute('data-theme', 'light')
 
-    await page.getByRole('button', { name: 'Account' }).click()
-    await page.getByRole('menuitem', { name: 'Preferences' }).click()
+    await openSettings(page)
     const colors = page.getByRole('combobox', { name: 'Colors' })
     const choose = async (name: RegExp) => {
       await colors.click()

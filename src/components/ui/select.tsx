@@ -69,8 +69,9 @@ function SelectContent({
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   >) {
+  // The part that catches a click outside comes along, so it is over a sheet too and not under it.
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal className="relative z-50">
       <SelectPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}

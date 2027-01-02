@@ -1,8 +1,9 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+/** A click outside only closes it, as with a select or menu. */
+function Popover({ modal = true, ...props }: PopoverPrimitive.Root.Props) {
+  return <PopoverPrimitive.Root data-slot="popover" modal={modal} {...props} />
 }
 
 function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
@@ -17,8 +18,9 @@ function PopoverContent({
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<PopoverPrimitive.Positioner.Props, "align" | "side" | "sideOffset">) {
+  // The part that catches a click outside comes along, so it is over a sheet too and not under it.
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal className="relative z-50">
       <PopoverPrimitive.Positioner
         className="isolate z-50 outline-none"
         align={align}

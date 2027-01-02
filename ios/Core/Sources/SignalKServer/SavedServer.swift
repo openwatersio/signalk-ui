@@ -22,9 +22,13 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     public var certificates: [String: String] = [:]
     /// Access this device has asked for and not heard about.
     public var asked: AskedAccess?
+    /// Someone has signed in here and not signed out since, whatever became of the sign-in.
+    public var hasSignedIn = false
 
     /// The app came with it, so it isn't anyone's own boat.
     public private(set) var isDemo = false
+    /// The problems someone dismissed here, for a server with security off, which keeps nothing for apps.
+    public var dismissed: Set<String> = []
 
     public init(name: String, arrival: Arrival, certificate: String? = nil) {
         id = UUID()
@@ -57,7 +61,9 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         name = try saved.decodeIfPresent(String.self, forKey: .name) ?? "Boat"
         isRenamed = try saved.decodeIfPresent(Bool.self, forKey: .isRenamed) ?? false
         isDemo = try saved.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
+        hasSignedIn = try saved.decodeIfPresent(Bool.self, forKey: .hasSignedIn) ?? false
         certificates = try saved.decodeIfPresent([String: String].self, forKey: .certificates) ?? [:]
+        dismissed = try saved.decodeIfPresent(Set<String>.self, forKey: .dismissed) ?? []
         asked = try? saved.decodeIfPresent(AskedAccess.self, forKey: .asked)
     }
 

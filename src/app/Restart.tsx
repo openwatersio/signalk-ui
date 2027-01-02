@@ -1,5 +1,6 @@
-import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { Fragment, createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useIsMutating, useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -13,12 +14,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
-import { listNames } from '@/addons/AddonList'
-import { SERVER_PACKAGE, type Addon } from '@/addons/model'
-import { useAddons } from '@/addons/useAddons'
+import { listNames } from '@/plugins/PluginList'
+import { isBusy, shortList, waitingForRestart } from '@/plugins/restart'
+import { usePlugins } from '@/plugins/usePlugins'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
-import { queries, restartServer, useLogin } from '@/server/queries'
+import { USES_NPM, queries, restartServer, useLogin } from '@/server/queries'
 import { sawUptime, useWaiting } from './waiting'
 
 type State = 'idle' | 'asking' | 'sending' | 'restarting' | 'slow' | 'refused'
@@ -105,7 +106,7 @@ export function RestartProvider({ children }: { children: ReactNode }) {
             )}
             {state === 'refused' && (
               <AlertDialogDescription>
-                Signal K only restarts itself when security is turned on. Restart it the way you normally do.
+                Signal K only restarts itself when security is enabled. Restart it the way you normally do.
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>
@@ -122,36 +123,56 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const isBusy = ({ change }: Addon) => change?.step === 'working' || change?.step === 'waiting'
-
 /** Only admins can restart Signal K, and it refuses everyone when security is off. */
 export function useCanRestart() {
   const { data: login } = useLogin()
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
-const isDone = ({ change }: Addon) => change?.step === 'done'
-const nameOf = ({ id, name }: Addon) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
-/** On a narrow screen a long list ends in how many more there are, which keeps the bar slim. */
-const MOST_NAMES = 4
-const listSome = (things: { name: string }[]) =>
-  things.length > MOST_NAMES
-    ? listNames([...things.slice(0, MOST_NAMES - 1), { name: `${things.length - MOST_NAMES + 1} more` }])
-    : listNames(things)
+/** Whether a restart would cut off something on its way: a plugin or Signal K being installed, updated or uninstalled. */
+export function useIsInstalling() {
+  const { changed } = usePlugins()
+  // The server looks each one up before it says that it's on its way.
+  const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
+  return isAsking || changed.some(isBusy)
+}
+
+/**
+ * At most two lines. A long list ends in how many more there are, and its names are cut short before that is.
+ */
+function Names({ of: things }: { of: { name: string }[] }) {
+  const { shown, more } = shortList(things)
+  return (
+    <p className={cn('min-w-0 break-words text-muted-foreground lg:flex-1', !more && 'line-clamp-2')}>
+      {more ? (
+        <>
+          {shown.map(({ name }, i) => (
+            <Fragment key={i}>
+              <span className="inline-block max-w-[45%] truncate align-bottom">{name}</span>,{' '}
+            </Fragment>
+          ))}
+          and {more} more
+        </>
+      ) : (
+        listNames(things)
+      )}
+    </p>
+  )
+}
 
 /**
  * Says on every page that changes wait for a restart, with the button for it, until Signal K has restarted. One restart
- * finishes any number of changes. For admins, since only they can restart it.
+ * finishes any number of changes. For admins, since only they can restart it, and only once they can press the button.
  */
 export function RestartBar() {
-  const { changed } = useAddons()
+  const { changed, catalog } = usePlugins()
+  const isInstalling = useIsInstalling()
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
-  // A restart would cut these off.
-  const busy = changed.filter(isBusy)
-  const waiting = [...changed.filter(isDone).map(nameOf), ...settings]
-  const names = busy.length ? busy.map(nameOf) : waiting
+  // Until the store has answered, nothing says whether anything is.
+  const plugins = catalog.isPending || isInstalling ? undefined : waitingForRestart(changed)
+  const waiting = plugins ? [...plugins, ...settings] : []
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
     <div role="status" className="flex-none">
@@ -162,14 +183,10 @@ export function RestartBar() {
             <p className="flex-none font-medium">
               {canRestart ? 'Restart Signal K to finish' : 'Restart Signal K yourself to finish'}
             </p>
-            <p className="min-w-0 break-words text-muted-foreground">
-              {busy.length > 0 && 'Still working on '}
-              <span className="lg:hidden">{listSome(names)}</span>
-              <span className="max-lg:hidden">{listNames(names)}</span>
-            </p>
+            <Names of={waiting} />
           </div>
           {canRestart && (
-            <Button size="sm" className="flex-none" disabled={busy.length > 0} onClick={ask}>
+            <Button size="sm" className="flex-none" onClick={ask}>
               Restart
             </Button>
           )}
