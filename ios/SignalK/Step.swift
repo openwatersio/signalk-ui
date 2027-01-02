@@ -32,6 +32,14 @@ enum Step: Hashable {
         }
     }
 
+    /// Whether it is a page of the web UI, whose changes are only on that page until they are saved.
+    fileprivate var canHoldChanges: Bool {
+        switch self {
+        case .app(let app), .settings(.web(let app)): app.isWebUI
+        default: false
+        }
+    }
+
     fileprivate static func close(_ path: inout [Step], for state: Session.State) {
         switch state {
         // An open page would go on talking to whoever is at the address now.
@@ -45,9 +53,14 @@ extension [Step] {
     /// Closes what can't stay open while the boat doesn't let anyone in, or may be another one.
     mutating func close(for state: Session.State) { Step.close(&self, for: state) }
 
-    /// Goes to a place of the main menu, which is open at most once: what was over it closes.
+    /// Goes to a place of the main menu. What is over it closes, unless that can hold changes nobody has saved. Then the place
+    /// opens over it once more.
     mutating func go(to place: Place) {
-        if let index = firstIndex(of: .place(place)) { removeSubrange((index + 1)...) } else { append(.place(place)) }
+        if let index = lastIndex(of: .place(place)), !self[(index + 1)...].contains(where: \.canHoldChanges) {
+            removeSubrange((index + 1)...)
+        } else {
+            append(.place(place))
+        }
     }
 }
 

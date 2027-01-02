@@ -119,8 +119,8 @@ struct PhonePage: ViewModifier {
             content
                 .toolbar {
                     if hasBell {
-                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                        ToolbarItem(placement: .primaryAction) {
                             Button("Notifications", systemImage: "bell") { place = .notifications }.badge(session.waitingCount).tint(.primary)
                         }
                     }
@@ -162,8 +162,11 @@ private struct BoatName: View {
             }
         }
         .tint(.primary)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .sheet(isPresented: $isEditing) { NavigationStack { ServersView(isSheet: true) }.themed() }
         .onChange(of: servers.timesTouched) { isEditing = false }
+        // The boat someone chose or added there shows.
+        .onChange(of: session.id) { isEditing = false }
     }
 
     private var name: some View {
@@ -184,12 +187,14 @@ private struct BoatName: View {
 private struct OtherPlaces: View {
     let places: [MenuPlace]
     let go: (Place) -> Void
+    @Environment(Servers.self) private var servers
     @Environment(\.isNight) private var isNight
     @State private var isOpen = false
 
     var body: some View {
         if isNight {
             Button("Menu", systemImage: icon) { isOpen = true }
+                .onChange(of: servers.timesTouched) { isOpen = false }
                 .popover(isPresented: $isOpen) {
                     PlaceList(places: places) { place in
                         isOpen = false
@@ -212,6 +217,7 @@ private struct Switcher: View {
     let dashboards: [MenuPlace]
     let index: Int
     let show: (MenuPlace) -> Void
+    @Environment(Servers.self) private var servers
     @State private var isListed = false
     /// How far it has been pulled. It falls back by itself when the system takes the touch away.
     @GestureState private var pull = CGFloat.zero
@@ -248,6 +254,10 @@ private struct Switcher: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isAlone ? [] : .isButton)
         .accessibilityAction { if !isAlone { isListed = true } }
+        // The system keeps the row as tall as it is, so larger text would be cut off.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityShowsLargeContentViewer { shown.label }
+        .onChange(of: servers.timesTouched) { isListed = false }
         .accessibilityLabel(shown.title)
         .accessibilityIdentifier("Dashboard")
         .accessibilityAdjustableAction { way in if let next = next(way == .increment ? -1 : 1) { show(next) } }

@@ -87,6 +87,8 @@ struct WebAppView: View {
                         if session.access?.isAdmin == true { Button("Standard admin UI", systemImage: "wrench.adjustable") { other = .standardAdmin } }
                     }
                 }
+                // The same as the bell beside it.
+                .tint(isPhone ? .primary : nil)
             }
         }
         .modifier(PhonePage(hasLine: false))

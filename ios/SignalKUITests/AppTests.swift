@@ -365,11 +365,11 @@ final class AppTests: XCTestCase {
             folder.tap()
             folder.typeText("3")
             picture("9e Unsaved", after: 1)
-            app.navigationBars.buttons["Back"].tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
             see(app.alerts.buttons["Keep editing"]).tap()
             XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
-            app.navigationBars.buttons["Back"].tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
             see(app.alerts.buttons["Keep editing"])
             try await raise("mob", "emergency", "")
             XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10 * patience), "The question covers the alarm")
@@ -391,7 +391,7 @@ final class AppTests: XCTestCase {
             comeBack(to: "Settings")
             XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
-            app.navigationBars.buttons["Back"].tap()
+            app.navigationBars.buttons["Back"].firstMatch.tap()
             see(app.alerts.buttons["Leave"]).tap()
             see(app.navigationBars["Aurora"])
             app.swipeDown()
@@ -510,6 +510,8 @@ final class AppTests: XCTestCase {
         see(app.buttons["Close"]).tap()
         see(app.staticTexts["Nothing needs your attention"])
         go(to: "Settings")
+        // A tab is where it was left, and a phone opens Settings from its start.
+        if isPhone { openBoat() }
         see(app.buttons["Request access"]).tap()
         see(app.staticTexts["Waiting for approval"])
         goBack()

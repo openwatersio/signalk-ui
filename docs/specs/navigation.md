@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web, except for [the layout on a phone](#on-a-phone). The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Until the layout is built, a phone has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web, except for [the layout on a phone](#on-a-phone). The apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. The iPhone has the layout on a phone. Until it is built on the web and Android, a phone there has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -28,7 +28,7 @@ A side menu or a rail with more places than the screen has height for scrolls, a
 | --- | --- |
 | **Phone** | [A row along the bottom](#on-a-phone) |
 | **Tablet and laptop, web** | Down the left, as [icons with small names](#the-side-menu) |
-| **iPad** | The system's bar, as a sidebar or across the top. Its own button changes between them |
+| **iPad** | The system's bar, as a sidebar or across the top. Its own button changes between them. A narrow window has a bar at the bottom with five places, the last of which is More when there are more than five |
 | **Android tablet** | A rail at the side |
 
 ### On a phone

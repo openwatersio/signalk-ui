@@ -22,6 +22,7 @@ struct NotificationsView: View {
 
 /// What on the boat needs someone, most urgent first.
 struct NotificationsPage: View {
+    @Environment(\.isPhone) private var isPhone
     @Environment(Session.self) private var session
     @Environment(\.joining) @Binding private var joining
     @State private var isClearing = false
@@ -75,6 +76,8 @@ struct NotificationsPage: View {
                     Menu("More", systemImage: "ellipsis") {
                         Button("Clear all", systemImage: "xmark", action: clearAll).disabled(isClearing)
                     }
+                    // The same as the bell beside it.
+                    .tint(isPhone ? .primary : nil)
                 }
             }
         }

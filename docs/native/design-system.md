@@ -179,12 +179,14 @@ The menu follows [the main menu's spec](../specs/navigation.md): the dashboards 
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
-| **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
+| **iOS** | One `NavigationStack` with a toolbar at the bottom: a menu, the dashboard's name, and the system's search | `TabView` with `.sidebarAdaptable` |
 | **Android** | `NavigationBar` through `NavigationSuiteScaffold`, with a More of ours that opens a sheet | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items are the dashboards, Data, Notifications and Settings, for everyone. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+**On an iPhone every place opens over the dashboard,** so there is one way back to it from anywhere, and a page that is left for another is still there under it. The bell leads back to Notifications when it is already under the page, unless a page of the web UI in between may hold changes nobody has saved. That stays open under it. The bell is last in the top bar of every page but Notifications itself.
+
+The items are the dashboards, Data, Notifications and Settings, for everyone. The bar of an Android phone, or of a narrow window on an iPad, holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -208,7 +210,7 @@ An open web app has the screen under a bar with Back, its name and a "…" menu,
 
 **Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
 
-When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
+Search on an iPhone finds the dashboards and the apps, and becomes the search for the whole app that [structure.md](../structure.md#search) describes.
 
 ### Servers
 
@@ -221,7 +223,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | The list | A `List` with the name and one line of status, and the address when two have the same name. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the names of the boats nearby, and a link to enter an address | A full screen, the same |
 | Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Back forgets the boat just added | The same |
-| An alarm on another boat | Its name and the most urgent alarm in the slot above the tab bar, which opens it, with how many more there are and a button that closes it | The same, in a bar above the content |
+| An alarm on another boat | Its name and the most urgent alarm in a red line above the row at the bottom of an iPhone, which has the open boat's alarms too, or in the slot of an iPad's tab bar. It opens the alarm, with how many more there are and a button that closes it | The same, in a bar above the content |
 
 With one server saved, nothing mentions switching. First run is the same as adding a boat, with a page before it that says to join the boat's Wi-Fi. A link to the demo is on every page that looks for a boat, on the first run and later, and puts the demo in the list when it isn't there. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.
 
@@ -347,7 +349,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
 | Something that worked | No message. The page changes, with a haptic | No message. The page changes |
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
-| `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
+| `ConnectionNotice` | A line at the foot of the page on an iPhone, and `tabViewBottomAccessory`, the tab bar's own slot, on an iPad | A bar above the content |
 | `RestartBar` | The first row of the Signal K section in Notifications, which counts on the badge | The same |
 | `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
