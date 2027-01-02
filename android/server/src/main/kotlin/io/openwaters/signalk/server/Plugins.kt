@@ -45,7 +45,7 @@ data class CatalogState(val catalog: Catalog? = null, val isOffline: Boolean = f
  */
 suspend fun Session.loadCatalog(maxAgeMs: Long = 0) {
     scope.async(line) {
-        if (catalogNow.value.catalog != null && now() - catalogReadAt < maxAgeMs) return@async null
+        if (catalogNow.value.catalog != null && catalogReadAt?.let { now() - it < maxAgeMs } == true) return@async null
         catalogRead?.takeIf { it.isActive } ?: scope.async(line) {
             // Someone who tries again sees that it is being tried.
             catalogNow.update { it.copy(isOffline = false) }
@@ -66,7 +66,7 @@ suspend fun Session.loadCatalog(maxAgeMs: Long = 0) {
                 val catalog = if (isThere) runCatching { pluginsNow.value.plugins.catalog(store!!) }.getOrNull() else null
                 if (catalog != null) {
                     // One asked for before Check for updates is as old as that makes it.
-                    catalogReadAt = if (checks == catalogChecks) now() else 0
+                    catalogReadAt = if (checks == catalogChecks) now() else null
                     catalogNow.value = CatalogState(catalog)
                 } else {
                     catalogNow.update { if (it.catalog != null) it else CatalogState(isOffline = true) }
@@ -243,7 +243,7 @@ suspend fun Session.checkForUpdates() {
         val before = era
         http.ask("/skServer/appstore/refresh", method = "POST")
         // What the store offers is as old as what it said of the updates.
-        catalogReadAt = 0
+        catalogReadAt = null
         catalogChecks++
         if (isStill(before, http)) readStore(http)?.let { throw it }
     }.await()
