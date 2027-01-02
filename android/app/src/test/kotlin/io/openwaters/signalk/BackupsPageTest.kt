@@ -68,6 +68,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 /** The app that holds the file, which says what it is called. */
 class Names : ContentProvider() {
@@ -93,6 +94,8 @@ class BackupsPageTest {
         200, headersOf("Content-Type", "text/plain", "Set-Cookie", "restoreSession=1_a; Path=/"), """["settings.json","plugin-config-data/","charts/"]""",
     )
     @Volatile private var restoring = MockResponse(202)
+    /** Holds back the answer to a restore until it is counted down. */
+    @Volatile private var answering = CountDownLatch(0)
     /** What the server says to each new connection, as it does with the last restore's status. */
     @Volatile private var last: String? = null
     @Volatile private var level = "admin"
@@ -118,6 +121,7 @@ class BackupsPageTest {
                 webSocket.send("""{"name":"signalk-server","self":"vessels.urn:wren"}""")
                 if (request.url.queryParameter("serverevents") == null) return
                 last?.let(webSocket::send)
+                webSocket.send("""{"type":"DEBUG_SETTINGS","data":{}}""")
                 events = webSocket
             }
         }).build()
@@ -127,7 +131,11 @@ class BackupsPageTest {
             MockResponse(200, headersOf("Content-Disposition", "attachment; filename=\"signalk-Jan-02-2027-10T30.backup\""), "a zip")
         }
         "/skServer/validateBackup" -> checking.also { asked += path + if ("a backup" in request.body!!.utf8()) " a backup" else "" }
-        "/skServer/restore" -> restoring.also { asked += "$path ${request.headers["Cookie"]} ${request.body!!.utf8()}" }
+        "/skServer/restore" -> {
+            asked += "$path ${request.headers["Cookie"]} ${request.body!!.utf8()}"
+            answering.await()
+            restoring
+        }
         else -> json("{}", 404)
     }
 
@@ -222,7 +230,7 @@ class BackupsPageTest {
     @Test fun anEarlierRestoreIsNotThisOne() {
         last = status("Complete", "100")
         open()
-        compose.waitUntil(10_000) { session.restoreStatus.value?.isComplete == true }
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Restored backup" }
         assertEquals(false, isThere("Restored. Restart Signal K to use it."))
         row("Choose a backup").performClick()
         see("Choose what to restore:")
@@ -248,10 +256,13 @@ class BackupsPageTest {
         see("Starting")
         compose.waitUntil(10_000) { asked.size == 2 }
         events!!.send(status("error", message = "No space left"))
-        see("No space left")
+        see("Couldn’t restore it. No space left")
+        // The server goes on to say that it is complete.
+        events!!.send(status("Complete", "100"))
+        compose.waitForIdle()
         row("Restore").assertIsEnabled().performClick()
         see("Starting")
-        assertEquals(false, isThere("No space left"))
+        assertEquals(false, isThere("Couldn’t restore it. No space left"))
         compose.waitUntil(10_000) { asked.size == 3 }
     }
 
@@ -307,6 +318,54 @@ class BackupsPageTest {
         see("Copying Files · 50%")
         row("charts/").assertIsOff()
         row("Restore").assertIsNotEnabled()
+    }
+
+    @Test fun aFailureWithoutAReasonStillSaysSo() {
+        choose()
+        row("Restore").performClick()
+        compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send("""{"type":"RESTORESTATUS","data":{"state":"error","percentComplete":"-"}}""")
+        see("Couldn’t restore it")
+        row("Restore").assertIsEnabled()
+    }
+
+    @Test fun isNotSentTwiceWhenThePageIsMadeAgainBeforeTheAnswer() {
+        answering = CountDownLatch(1)
+        choose()
+        row("Restore").performClick()
+        compose.waitUntil(10_000) { asked.size == 2 }
+        compose.activityRule.scenario.recreate()
+        show()
+        see("Starting")
+        row("Restore").assertIsNotEnabled()
+        answering.countDown()
+        events!!.send(status("Copying Files", "50"))
+        see("Copying Files · 50%")
+        assertEquals(2, asked.size)
+    }
+
+    @Test fun aLostConnectionGivesTheControlsBack() {
+        choose()
+        row("Restore").performClick()
+        compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send(status("Copying Files", "50"))
+        see("Copying Files · 50%")
+        boat.close()
+        see("Can’t reach Signal K.")
+        row("Restore").assertIsEnabled()
+        row("Cancel").assertIsEnabled()
+    }
+
+    @Test fun choosingAnotherBackupForgetsHowTheLastWent() {
+        choose()
+        row("Restore").performClick()
+        compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send(status("error", message = "No space left"))
+        see("Couldn’t restore it. No space left")
+        row("Cancel").performClick()
+        row("Choose a backup").performClick()
+        see("Choose what to restore:")
+        assertEquals(false, isThere("Couldn’t restore it. No space left"))
     }
 
     @Test fun leavesWhoeverIsNoAdmin() {

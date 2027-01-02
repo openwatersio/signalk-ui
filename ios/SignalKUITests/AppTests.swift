@@ -304,6 +304,8 @@ final class AppTests: XCTestCase {
             picture("9b More of it", after: 1)
             app.swipeDown()
         }
+        // The app draws this one itself, so it needs nothing installed on the boat.
+        if !hasWebUI { see(app.buttons["Backups"]) }
         see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
         see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)

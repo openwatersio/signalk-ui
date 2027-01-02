@@ -41,7 +41,7 @@ import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.RowIcon
 import io.openwaters.signalk.core.Backups
-import io.openwaters.signalk.core.RestoreStatus
+import io.openwaters.signalk.core.Restoring
 import io.openwaters.signalk.core.progress
 import io.openwaters.signalk.group
 import io.openwaters.signalk.server.CheckedBackup
@@ -65,9 +65,9 @@ import androidx.compose.foundation.layout.Row as Line
 @Composable
 fun BackupsPage(session: Session, onBack: () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
-    // How a restore goes is only heard while someone follows this.
+    // The server's events come along with this, so they are there by the time someone restores.
     session.housekeeping.collectAsStateWithLifecycle()
-    val status by session.restoreStatus.collectAsStateWithLifecycle()
+    val last by session.restoring.collectAsStateWithLifecycle()
     var wasAdmin by remember { mutableStateOf(false) }
     LaunchedEffect(state.access, state.isClosed) {
         // Someone signed out, or may no longer change the boat's settings.
@@ -83,10 +83,10 @@ fun BackupsPage(session: Session, onBack: () -> Unit) {
     // These are kept when Android makes the page again, such as at sunset, since the boat goes on with a restore.
     var checked by rememberSaveable(stateSaver = CHECKED) { mutableStateOf<CheckedBackup?>(null) }
     var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    /** Whether the boat took on the restore, so that what it says is about this one. */
-    var isSent by rememberSaveable { mutableStateOf(false) }
+    /** The restore this page asked for, by its ID. The session goes on with it, and says how it goes. */
+    var asked by rememberSaveable { mutableStateOf<Int?>(null) }
+    val restoring = last?.takeIf { it.id == asked }
     var isChecking by remember { mutableStateOf(false) }
-    var isSending by remember { mutableStateOf(false) }
     /** What didn't work, and why. */
     var problem by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -104,7 +104,7 @@ fun BackupsPage(session: Session, onBack: () -> Unit) {
                     withTimeoutOrNull(RECONNECT_MS) { session.state.first { it.url != null } }
                     val found = session.checkBackup(name) { context.contentResolver.openInputStream(file) ?: throw FileNotFoundException() }
                     chosen = found.names
-                    isSent = false
+                    asked = null
                     checked = found
                 }
             } catch (_: UnreadableFile) {
@@ -113,21 +113,6 @@ fun BackupsPage(session: Session, onBack: () -> Unit) {
                 problem = UNREAD to error.words
             } finally {
                 isChecking = false
-            }
-        }
-    }
-
-    fun restore(from: CheckedBackup) {
-        isSent = false
-        isSending = true
-        scope.launch {
-            try {
-                session.restore(from, chosen)
-                isSent = true
-            } catch (error: IOException) {
-                problem = "Couldn’t restore it" to error.words
-            } finally {
-                isSending = false
             }
         }
     }
@@ -147,11 +132,10 @@ fun BackupsPage(session: Session, onBack: () -> Unit) {
             )
         }
         val backup = checked
-        if (isSent && status?.isComplete == true) single("Restore", REPLACES) { Row("Restored. Restart Signal K to use it.") }
+        if (restoring?.isDone == true) single("Restore", REPLACES) { Row("Restored. Restart Signal K to use it.") }
         else if (backup != null) contents(
-            backup.names, chosen, status.takeIf { isSent }, isWorking = isSending || isSent && status?.isError != true,
-            onChoose = { chosen = it }, onCancel = { checked = null },
-        ) { restore(backup) }
+            backup.names, chosen, restoring, onChoose = { chosen = it }, onCancel = { checked = null },
+        ) { asked = session.restore(backup, chosen) }
         else single("Restore", REPLACES) {
             Row(
                 "Choose a backup", line = { Text(NAMED) }, end = { End(isChecking) { RowIcon(R.drawable.ic_folder) } },
@@ -167,9 +151,11 @@ fun BackupsPage(session: Session, onBack: () -> Unit) {
     }
     saver.Problem()
     problem?.let { (title, why) -> FileProblem(title, why) { problem = null } }
+    restoring?.refusal?.let { why -> FileProblem(UNRESTORED, why) { asked = null } }
 }
 
 private const val UNREAD = "Couldn’t read that backup"
+private const val UNRESTORED = "Couldn’t restore it"
 private const val NAMED = "A backup’s name starts with “signalk-” and ends with “.backup”."
 private const val REPLACES = "Replaces what’s there now with what’s in a backup."
 
@@ -181,12 +167,19 @@ private val CHECKED = listSaver<CheckedBackup?, String>(
 /**
  * What is in a backup, to choose from.
  *
- * @param status how putting it back goes, once the boat has taken that on and said something.
+ * @param restoring how putting it back goes, once someone asked for that.
  */
 private fun LazyListScope.contents(
-    names: List<String>, chosen: List<String>, status: RestoreStatus?, isWorking: Boolean,
+    names: List<String>, chosen: List<String>, restoring: Restoring?,
     onChoose: (List<String>) -> Unit, onCancel: () -> Unit, onRestore: () -> Unit,
 ) {
+    val isWorking = restoring?.isWorking == true
+    // The server doesn't always say why it failed.
+    val failure = when {
+        restoring?.hasFailed == true -> listOfNotNull(UNRESTORED, restoring.message).joinToString(". ")
+        restoring?.isLost == true -> "Can’t reach Signal K."
+        else -> null
+    }
     item { Heading("Restore") }
     item { Footer("Choose what to restore:") }
     items(names.size) { index ->
@@ -204,9 +197,9 @@ private fun LazyListScope.contents(
             val says = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             if (isWorking) Line(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                Text(status.progress, says, style = MaterialTheme.typography.bodyLarge.steady)
+                Text(restoring.status.progress, says, style = MaterialTheme.typography.bodyLarge.steady)
             }
-            else status?.message?.takeIf { status.isError }?.let { Text(it, says, color = MaterialTheme.colorScheme.error) }
+            else failure?.let { Text(it, says, color = MaterialTheme.colorScheme.error) }
             Line(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
                 TextButton(onCancel, enabled = !isWorking) { Text("Cancel") }
                 Button(onRestore, enabled = !isWorking && chosen.isNotEmpty()) { Text("Restore") }

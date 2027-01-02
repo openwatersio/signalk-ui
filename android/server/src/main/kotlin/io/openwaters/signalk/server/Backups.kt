@@ -1,9 +1,11 @@
 package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.Backups
+import io.openwaters.signalk.core.Restoring
 import io.openwaters.signalk.core.string
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import okhttp3.MediaType.Companion.toMediaType
@@ -42,16 +44,30 @@ suspend fun Session.checkBackup(name: String, open: () -> InputStream): CheckedB
     )
 }
 
-/** Puts back what was chosen. How that goes is in [Session.restoreStatus] while [Session.housekeeping] is followed. */
-suspend fun Session.restore(backup: CheckedBackup, names: List<String>) {
-    // It goes on when whoever asked has left the page.
-    scope.async(line) {
-        restoreNow.value = null
-        // The server sends the last restore's status to each new connection, where it would pass for this one's.
-        withTimeoutOrNull(ATTEMPT_LIMIT_MS) { hearsEvents.first { it } } ?: throw IOException("Nothing says how it would go.")
-        restoreNow.value = null
-        reachable().ask("/skServer/restore", Backups.request(names), cookie = backup.cookie)
-    }.await()
+/**
+ * Puts back what was chosen, also when whoever asked has left the page. How that goes is in [Session.restoring].
+ *
+ * @return the restore's ID there.
+ */
+fun Session.restore(backup: CheckedBackup, names: List<String>): Int {
+    val id = lastRestore.incrementAndGet()
+    fun change(how: (Restoring) -> Restoring) = restoreNow.update { if (it?.id == id) how(it) else it }
+    restoreNow.value = Restoring(id)
+    scope.launch(line) {
+        try {
+            val before = era
+            // The server repeats the last restore's status to each new connection, and nothing after that is an earlier one's.
+            // What it says of this one can overtake its answer, which comes over another connection.
+            withTimeoutOrNull(ATTEMPT_LIMIT_MS) { hearsEvents.first { it } } ?: throw IOException("Nothing says how it would go.")
+            val http = reachable()
+            checkStill(before, http)
+            change { it.sent(isLost = !hearsEvents.value) }
+            http.ask("/skServer/restore", Backups.request(names), cookie = backup.cookie)
+        } catch (error: IOException) {
+            change { it.refused(Session.wordsFor(error)) }
+        }
+    }
+    return id
 }
 
 /** The server says nothing while it unpacks a backup, which takes a small computer minutes when plugins are in it. */

@@ -12,7 +12,8 @@ struct BackupsView: View {
     @State private var isChecking = false
     @State private var checked: CheckedBackup?
     @State private var chosen: Set<String> = []
-    @State private var step = Restore.Step.notAsked
+    /// Whether the restore the session follows was asked for here, with the backup that shows.
+    @State private var hasAsked = false
     /// Why a file couldn't be read, or a restore couldn't start.
     @State private var problem: String?
 
@@ -21,7 +22,7 @@ struct BackupsView: View {
     private static let kinds = [UTType(filenameExtension: "backup"), .zip].compactMap(\.self)
 
     var body: some View {
-        let restore = Restore(step, session.restoreStatus)
+        let restore = hasAsked ? session.restoring : Restore()
         List {
             Section {
                 Toggle(isOn: $includesPlugins) {
@@ -62,6 +63,7 @@ struct BackupsView: View {
                     Button("Cancel", role: .cancel) {
                         problem = nil
                         self.checked = nil
+                        hasAsked = false
                     }
                     .disabled(restore.isWorking)
                 } footer: { replaces }
@@ -101,7 +103,7 @@ struct BackupsView: View {
 
     private func check(_ file: URL) {
         problem = nil
-        step = .notAsked
+        hasAsked = false
         isChecking = true
         Task { [session] in
             // A file from another app's folder is only lent.
@@ -118,15 +120,11 @@ struct BackupsView: View {
 
     private func start(_ backup: CheckedBackup) {
         problem = nil
-        step = .asking
+        hasAsked = true
         Task { [session] in
             do {
                 try await session.restore(backup.names.filter(chosen.contains), from: backup)
-                step = .accepted
-            } catch {
-                step = .notAsked
-                failed("Couldn’t restore it", error)
-            }
+            } catch { failed(Restore.failure, error) }
         }
     }
 

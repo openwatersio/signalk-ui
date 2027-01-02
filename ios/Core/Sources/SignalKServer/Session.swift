@@ -108,8 +108,8 @@ public final class Session: Identifiable {
     @ObservationIgnored var sourceNameReads = 0
     /// How the restart someone asked for is going, until Signal K is back.
     public private(set) var serverRestart: Restart?
-    /// What the server last said of a restore since one was asked for here. It can be another admin's.
-    public private(set) var restoreStatus: Restore.Status?
+    /// How the restore that was last asked for here is going.
+    public internal(set) var restoring = Restore()
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
@@ -1006,6 +1006,7 @@ public final class Session: Identifiable {
             socket.cancel(with: .goingAway, reason: nil)
             // Nobody says how many there are now.
             connections.rates = [:]
+            restoring.lose()
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
@@ -1057,13 +1058,11 @@ public final class Session: Identifiable {
         if next != housekeeping { housekeeping = next }
     }
 
-    func forgetRestoreStatus() { restoreStatus = nil }
-
-    /// A restore that is complete waits for a restart, whoever asked for it.
+    /// A restore that worked waits for a restart, whoever asked for it. One that is over before anyone listens says only
+    /// that it is complete.
     func hear(restore data: JSON?) {
         guard let link, let status = Restore.Status(data) else { return }
-        restoreStatus = status
-        if status.isComplete { keepHouse(link) { $0.needsRestart(for: Backups.restart) } }
+        if restoring.hear(status) { keepHouse(link) { $0.needsRestart(for: Backups.restart) } }
     }
 
     private func forgetHousekeeping() {
@@ -1075,7 +1074,7 @@ public final class Session: Identifiable {
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
-        restoreStatus = nil
+        restoring = Restore()
         (connectionReads, sourceNameReads) = (connectionReads + 1, sourceNameReads + 1)
         connections = Connections()
     }

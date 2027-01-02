@@ -142,7 +142,7 @@ private struct BoatView: View {
                     Section {
                         // The pages the app draws itself need nothing installed on the boat.
                         let groups = BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion)
-                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil }, id: \.address) { page in
+                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil || $0.address == Backups.address }, id: \.address) { page in
                             row(page.address) { Text(page.title) }
                         }
                         NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin))

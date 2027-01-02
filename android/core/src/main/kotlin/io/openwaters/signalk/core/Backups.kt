@@ -51,3 +51,37 @@ data class RestoreStatus(val state: String, val message: String? = null, val per
 
 /** What someone who waits for it reads. The server has said nothing yet when there is no status. */
 val RestoreStatus?.progress: String get() = (this?.state ?: "Starting") + this?.percent?.let { " · ${Math.round(it)}%" }.orEmpty()
+
+/**
+ * One restore that was asked for here, from the moment someone did.
+ *
+ * @property id tells it from every other one asked for here.
+ * @property refusal why the server didn't take it on.
+ * @property isLost whether the connection that says how it goes was lost. What a new one repeats could hide a failure that nobody heard.
+ */
+data class Restoring(
+    val id: Int, val status: RestoreStatus? = null, val refusal: String? = null, val isLost: Boolean = false,
+    private val error: RestoreStatus? = null, private val isSent: Boolean = false, private val isPast: Boolean = false,
+) {
+    val hasFailed get() = error != null
+    val message get() = error?.message?.ifBlank { null }
+    val isDone get() = !hasFailed && status?.isComplete == true
+    val isWorking get() = refusal == null && !hasFailed && !isLost && !isDone
+
+    /** Whether the server's "Complete" is the end of this one and no success. It says so after a failure too. */
+    val endsInFailure get() = hasFailed && !isPast
+
+    fun sent(isLost: Boolean) = copy(isSent = true, isLost = isLost)
+    fun refused(why: String) = copy(refusal = why)
+    fun lost() = if (isSent && isWorking) copy(isLost = true) else this
+
+    /** After a status. One from before this was sent is an earlier restore's. */
+    fun hear(next: RestoreStatus) = when {
+        !isSent || refusal != null -> this
+        // Every file's copy starts before any of them can fail, so this is another restore.
+        hasFailed -> if (next.state == "Copying Files") copy(isPast = true) else this
+        isLost -> this
+        next.isError -> copy(error = next)
+        else -> copy(status = next)
+    }
+}

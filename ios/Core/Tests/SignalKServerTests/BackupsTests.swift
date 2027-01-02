@@ -45,6 +45,14 @@ import Testing
         #expect(String(decoding: asked.body, as: UTF8.self) == #"{"resources/":true}"#)
     }
 
+    /// Without a boat to ask, so nothing was sent.
+    @MainActor @Test func refusesAFileOfAnotherNameBeforeSendingIt() async throws {
+        let session = Session(SavedServer(name: "Boat", arrival: Arrival(address: "http://127.0.0.1:9", vessel: "vessels.a")), secrets: NoSecrets())
+        await #expect(throws: ServerError(status: nil, message: "A backup’s name starts with “signalk-” and ends with “.backup”.")) {
+            _ = try await session.check(backup: URL(filePath: "/tmp/photos.zip"))
+        }
+    }
+
     @Test func givesTheServersWordsForAFileItRefuses() async throws {
         let words = "the backup file does not start with signalk-"
         let server = try await Fake("HTTP/1.1 400 Bad Request\r\nContent-Type: text/html\r\n", words)
@@ -53,6 +61,12 @@ import Testing
         let link = Connection(address: server.address)
         await #expect(throws: ServerError(status: 400, message: words)) { try await link.send(file: file, as: "file", to: Backups.checkPath, within: 30) }
     }
+}
+
+private struct NoSecrets: Secrets {
+    func token(for server: UUID, at address: String) -> String? { nil }
+    func setToken(_ token: String?, for server: UUID, at address: String) {}
+    func forget(_ server: UUID) {}
 }
 
 /// A server that gives every request the same answer, and remembers what it was asked.

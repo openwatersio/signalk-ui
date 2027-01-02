@@ -1,5 +1,6 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.Restoring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -105,47 +106,94 @@ class BackupsTest {
         assertTrue(session.refusal { halfway } is UnreadableFile)
     }
 
+    private val checked = CheckedBackup(listOf("settings.json", "resources/"), "restoreSession=1_a")
+    private suspend fun Session.untilRestoring(condition: (Restoring) -> Boolean) = withTimeout(20.seconds) { restoring.first { it != null && condition(it) } }!!
+    private suspend fun untilAsked(times: Int = 1) = withTimeout(20.seconds) { while (boat.asked.count { it == RESTORE } < times) delay(20.milliseconds) }
+    private suspend fun untilHeard() = withTimeout(20.seconds) { while (boat.eventSocket == null) delay(20.milliseconds) }
+    private fun hear(vararg statuses: String) = statuses.forEach { boat.eventSocket!!.send(it) }
+
     @Test fun putsBackWhatWasChosenAndHearsHowThatGoes() = runBlocking<Unit> {
-        // The server sends the last restore's to each new connection.
+        // The server repeats the last restore's to each new connection.
         boat.events += status("Complete", "100")
         val session = admin()
-        val following = launch { session.housekeeping.collect {} }
-        withTimeout(20.seconds) { session.restoreStatus.first { it?.isComplete == true } }
-        session.restore(CheckedBackup(listOf("settings.json", "resources/"), "restoreSession=1_a"), listOf("resources/"))
-        assertNull("The last one's is not this one's", session.restoreStatus.value)
-        val request = boat.received.single { it.url.encodedPath == "/skServer/restore" }
+        val id = session.restore(checked, listOf("resources/"))
+        untilAsked()
+        val request = boat.received.single { it.url.encodedPath == RESTORE }
         assertEquals("""{"resources/":true}""", request.body!!.utf8())
         assertEquals("restoreSession=1_a", request.headers["Cookie"])
-        boat.eventSocket!!.send(status("Copying Files", "50"))
-        assertEquals(50.0, withTimeout(20.seconds) { session.restoreStatus.first { it != null } }!!.percent)
-        boat.eventSocket!!.send(status("Complete", "100"))
-        withTimeout(20.seconds) { session.restoreStatus.first { it?.isComplete == true } }
+        hear(status("Copying Files", "50"))
+        assertEquals(id, session.untilRestoring { it.status?.percent == 50.0 }.id)
+        hear(status("Complete", "100"))
+        session.untilRestoring { it.isDone }
+        withTimeout(20.seconds) { session.housekeeping.first { it.waitingForRestart == "Restored backup" } }
+    }
+
+    @Test fun waitsToHearTheServerBeforeItAsks() = runBlocking<Unit> {
+        boat.endsReplay = false
+        val session = admin()
+        val following = launch { session.housekeeping.collect {} }
+        untilHeard()
+        session.restore(checked, checked.names)
+        delay(300.milliseconds)
+        assertFalse(RESTORE in boat.asked)
+        // The last restore's, as late as the server can send it.
+        hear(status("Complete", "100"), FakeBoat.REPLAY_END)
+        untilAsked()
+        delay(300.milliseconds)
+        assertTrue(session.restoring.value!!.run { isWorking && status == null })
+        following.cancel()
+    }
+
+    @Test fun aFailedCopyIsNoSuccessAndAsksForNoRestart() = runBlocking<Unit> {
+        val session = admin()
+        val following = launch { session.housekeeping.collect {} }
+        session.restore(checked, checked.names)
+        untilAsked()
+        hear(status("Copying Files"), status("Installing Plugins", "100"), """{"type":"RESTORESTATUS","data":{"state":"error","percentComplete":"-"}}""")
+        session.untilRestoring { it.hasFailed }
+        hear(status("Complete", "100"), """{"type":"SERVERSTATISTICS","data":{"deltaRate":1}}""")
+        delay(300.milliseconds)
+        assertTrue(session.restoring.value!!.hasFailed)
+        assertNull(session.housekeeping.value.waitingForRestart)
+        // Another device's.
+        hear(status("Copying Files"), status("Complete", "100"))
         withTimeout(20.seconds) { session.housekeeping.first { it.waitingForRestart == "Restored backup" } }
         following.cancel()
     }
 
-    @Test fun waitsToHearTheServerBeforeItAsks() = runBlocking<Unit> {
-        boat.events += status("Complete", "100")
+    @Test fun aLostConnectionIsNotWaitedForForever() = runBlocking<Unit> {
         val session = admin()
-        val restoring = launch { session.restore(CheckedBackup(listOf("settings.json"), null), listOf("settings.json")) }
-        delay(300.milliseconds)
-        assertFalse("/skServer/restore" in boat.asked)
         val following = launch { session.housekeeping.collect {} }
-        restoring.join()
-        assertTrue("/skServer/restore" in boat.asked)
+        session.restore(checked, checked.names)
+        untilAsked()
+        hear(status("Copying Files", "50"))
+        session.untilRestoring { it.status != null }
+        // The next connection repeats the end, and not a failure before it.
+        boat.events += status("Complete", "100")
+        boat.eventSocket!!.close(1001, null)
+        session.untilRestoring { it.isLost && !it.isWorking }
+        withTimeout(20.seconds) { session.housekeeping.first { it.waitingForRestart == "Restored backup" } }
+        assertTrue(session.restoring.value!!.run { isLost && !isDone })
         following.cancel()
     }
 
     @Test fun saysWhyItWasNotPutBack() = runBlocking<Unit> {
-        boat.instead["/skServer/restore"] = { MockResponse(400, headersOf("Content-Type", "text/html"), "restore file does not exist") }
+        boat.instead[RESTORE] = { MockResponse(400, headersOf("Content-Type", "text/html"), "restore file does not exist") }
         val session = admin()
-        val following = launch { session.housekeeping.collect {} }
-        val error = runCatching { session.restore(CheckedBackup(listOf("settings.json"), "restoreSession=1_a"), listOf("settings.json")) }.exceptionOrNull()
-        assertEquals("restore file does not exist", error?.message)
-        following.cancel()
+        session.restore(checked, checked.names)
+        assertFalse(session.untilRestoring { it.refusal == "restore file does not exist" }.isWorking)
+    }
+
+    @Test fun signingOutForgetsTheRestore() = runBlocking<Unit> {
+        val session = admin()
+        session.restore(checked, checked.names)
+        untilAsked()
+        session.signOut()
+        withTimeout(20.seconds) { session.restoring.first { it == null } }
     }
 
     private companion object {
         const val CHECK = "/skServer/validateBackup"
+        const val RESTORE = "/skServer/restore"
     }
 }

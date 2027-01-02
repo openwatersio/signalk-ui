@@ -229,7 +229,7 @@ These would help other clients the most:
 - **Where:** `src/serverroutes.ts`, `POST /skServer/restore`. `hasError` is checked before the copies, which run later, can set it.
 - **What happens:** when a file can't be copied, the server sends `RESTORESTATUS` with state `error` and no `message`, and then `Installing Plugins` and `Complete` all the same. A client that shows the last state says the restore worked.
 - **Evidence:** reproduced on 2.39.0. With `unitpreferences` made read-only, restoring it sent `Installing Plugins`, then `error` without a message, then `Complete`.
-- **In this UI:** Backups, on the web and in both apps, says "Restored. Restart Signal K to use it." and asks for a restart.
+- **In this UI:** the apps keep the `error` they heard for their own restore, say "Couldn’t restore it" and ask for no restart. An app that connects after the restore is over hears only `Complete`. The web shows the last state, so it says "Restored. Restart Signal K to use it."
 - **What would need to change:** wait for the copies before going on, and end with `error` and its reason.
 - **Status:** not reported upstream.
 
@@ -246,7 +246,7 @@ These would help other clients the most:
 - **Where:** `src/serverroutes.ts`, `POST /skServer/validateBackup`.
 - **What happens:** a file whose name doesn't start with "signalk-" and end with ".backup" is answered with 400 while the upload is still arriving, and the rest of the upload is never read. A client that sends the whole file before it reads the answer stalls, or reports a lost connection in place of the reason.
 - **Evidence:** reproduced on 2.39.0. With a 50 MB file, curl had sent 884 KB when the 400 came, and the upload stopped there.
-- **In this UI:** the Android app checks the name before it sends the file. The web and the iPhone app send it and show the server's words.
+- **In this UI:** both apps check the name before they send the file. The web sends it and shows the server's words.
 - **Status:** not reported upstream.
 
 ## A refused restore leaves an error for every page
@@ -254,7 +254,7 @@ These would help other clients the most:
 - **Where:** `src/serverroutes.ts`, `POST /skServer/restore`.
 - **What happens:** a restore sent without the `restoreSession` cookie from `validateBackup` is answered with 400, and the server then also sends `RESTORESTATUS` with state `error` about an undefined path. It keeps that status and sends it to each page that connects.
 - **Evidence:** reproduced on 2.39.0.
-- **In this UI:** Backups looks at the status only after its own restore was accepted, so the stale error isn't shown.
+- **In this UI:** the web looks at the status only after its own restore was accepted. The apps also tell a status the server repeats from one of their own restore, since a repeated one can arrive while the request is on its way. No status says which restore it is about, so two restores close together can still be mixed up.
 - **Status:** not reported upstream.
 
 ## Source priority isn't restored

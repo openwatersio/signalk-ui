@@ -729,18 +729,49 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(backup.names == ["settings.json", "resources/"])
 
         // The last restore's, which the server sends to whoever connects. It still waits for its restart.
-        session.hear(restore: .object(["state": "Complete", "message": "Please restart", "percentComplete": .number(100)]))
-        #expect(session.restoreStatus?.isComplete == true)
+        func say(_ state: String) { session.hear(restore: .object(["state": .string(state)])) }
+        say("Complete")
+        #expect(!session.restoring.isDone)
         #expect(session.housekeeping.saved == ["Restored backup"])
         await #expect(throws: ServerError(status: 400, message: "not exting restore file")) { try await session.restore(["settings.json"], from: backup) }
-        #expect(session.restoreStatus == nil)
+        #expect(!session.restoring.isWorking)
         way.answer(Backups.restorePath, with: "", status: 202)
         try await session.restore(["settings.json"], from: backup)
-        #expect(session.restoreStatus == nil)
-        session.hear(restore: .object(["state": "Copying Files", "percentComplete": .number(50)]))
-        #expect(Restore(.accepted, session.restoreStatus).progress == "Copying Files · 50%")
+        say("Copying Files")
+        #expect(session.restoring.progress == "Copying Files")
         session.signOut()
-        #expect(session.restoreStatus == nil)
+        #expect(session.restoring == Restore())
+    }
+
+    /// The way answers in the server's place, so nothing is restored.
+    @Test func aRestoreThatFailsOrIsLostIsNoSuccess() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer(Backups.checkPath, with: #"["settings.json"]"#)
+        way.answer(Backups.restorePath, with: "", status: 202)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        defer { session.stop() }
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let file = FileManager.default.temporaryDirectory.appending(path: "signalk-\(UUID().uuidString).backup")
+        try Data("zip".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let backup = try await session.check(backup: file)
+        try await session.restore(backup.names, from: backup)
+        for state in ["Copying Files", "error", "Complete"] { session.hear(restore: .object(["state": .string(state)])) }
+        #expect(session.restoring.problem == "Couldn’t restore it")
+        #expect(session.housekeeping.saved.isEmpty)
+
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        try await session.restore(backup.names, from: backup)
+        #expect(session.restoring.isWorking)
+        keeping.cancel()
+        await keeping.value
+        #expect(session.restoring.problem == "Can’t reach the server.")
+        _ = try await session.check(backup: file)
+        #expect(session.restoring.problem == nil)
     }
 
     /// Saving a page nobody changed sends back what the server had, so a second save changes nothing.

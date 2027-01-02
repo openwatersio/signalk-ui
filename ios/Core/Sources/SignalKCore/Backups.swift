@@ -11,6 +11,11 @@ public enum Backups {
 
     public static func path(includingPlugins: Bool) -> String { "/skServer/backup?includePlugins=\(includingPlugins)" }
 
+    /// Whether the server takes a file of this name as a backup. It refuses any other before it has read the file.
+    public static func isName(_ name: String) -> Bool { name.hasPrefix("signalk-") && (name.hasSuffix(".backup") || name.hasSuffix(".backup.zip")) }
+
+    public static let naming = "A backup’s name starts with “signalk-” and ends with “.backup”."
+
     /// What a checked backup holds, or nothing when the answer is something else. It comes as plain text, but it's JSON.
     public static func contents(_ answer: JSON) -> [String]? { answer.array.map { $0.compactMap(\.string) } }
 
@@ -44,8 +49,6 @@ public enum Backups {
 
 /// How a restore is going, from what the server was asked and what it has said since.
 public struct Restore: Sendable, Equatable {
-    public enum Step: Sendable { case notAsked, asking, accepted }
-
     /// What the server says of the restore under way, or of the last one.
     public struct Status: Sendable, Equatable {
         let state: String
@@ -60,21 +63,57 @@ public struct Restore: Sendable, Equatable {
             percent = data?["percentComplete"]?.number
         }
 
-        public var isComplete: Bool { state == "Complete" }
+        fileprivate var isComplete: Bool { state == "Complete" }
         fileprivate var hasFailed: Bool { state == "error" }
+        fileprivate var isOver: Bool { isComplete || hasFailed }
     }
 
-    private let step: Step
-    private let status: Status?
+    private enum Step { case notAsked, asking, accepted, lost }
 
-    public init(_ step: Step, _ status: Status?) { (self.step, self.status) = (step, status) }
+    private var step = Step.notAsked
+    private var status: Status?
+    /// Whether the last restore failed, whoever asked for it.
+    private var lastHasFailed = false
+
+    public init() {}
+
+    public mutating func ask() { (step, status) = (.asking, nil) }
+    public mutating func accept() { if step == .asking { step = .accepted } }
+    /// The server refused it, or nobody follows it any more.
+    public mutating func forget() { (step, status) = (.notAsked, nil) }
+
+    /// Nothing says how it ends once the connection that would is gone.
+    public mutating func lose() { if step == .accepted, isWorking { step = .lost } }
+
+    /// Takes what the server says, and answers whether it means that a restart is needed.
+    public mutating func hear(_ said: Status) -> Bool {
+        // The server starts every copy before one can fail, so a copy after a failure is another restore's.
+        if said.state == "Copying Files" { lastHasFailed = false }
+        if said.hasFailed { lastHasFailed = true }
+        follow(said)
+        return said.isComplete && !lastHasFailed
+    }
+
+    private mutating func follow(_ said: Status) {
+        guard step == .asking || step == .accepted else { return }
+        // The server sends the last restore's end to whoever connects. It says that it is working on this one before it says
+        // how it ended, so an end that comes first, while it is being asked, is the last one's.
+        if step == .asking, status == nil, said.isOver { return }
+        // After a failure the server goes on, and says that it is complete.
+        if status?.hasFailed != true { status = said }
+    }
 
     public var isDone: Bool { step == .accepted && status?.isComplete == true }
-    public var hasFailed: Bool { step == .accepted && status?.hasFailed == true }
-    public var isWorking: Bool { step == .asking || step == .accepted && !isDone && !hasFailed }
+    public var isWorking: Bool { step == .asking || step == .accepted && status?.isOver != true }
 
-    /// The server's own words for what went wrong.
-    public var problem: String? { hasFailed ? status?.message : nil }
+    /// What went wrong, with the server's own words when it has any.
+    public var problem: String? {
+        if step == .lost { return "Can’t reach the server." }
+        guard step == .accepted, let status, status.hasFailed else { return nil }
+        return [Self.failure, status.message].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+
+    public static let failure = "Couldn’t restore it"
 
     public var progress: String {
         guard let status else { return "Starting" }
