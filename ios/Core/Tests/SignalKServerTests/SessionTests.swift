@@ -110,6 +110,12 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.start()
         await until("sees that nobody has an account") { session.state == .needsSignIn && session.access?.needsFirstAdmin == true }
 
+        // Something on the way answered in its place, which says nothing about the boat.
+        way.answer(status, with: "{}")
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        }
+
         // Security was disabled since, and the same request would enable it for everyone.
         way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":false}"#)
         try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)

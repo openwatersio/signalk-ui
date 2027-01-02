@@ -1265,7 +1265,8 @@ public final class Session: Identifiable {
         let since = era
         do {
             let login = try await link.json("/skServer/loginStatus", within: Connection.patience)
-            if Access.isAnswer(login), Access(login).isOpen {
+            guard Access.isAnswer(login) else { throw ServerError(status: nil, message: "Can’t reach the server.") }
+            if Access(login).isOpen {
                 if since == era { restart() }
                 return
             }
