@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowSize
@@ -797,9 +800,18 @@ class AnsweringTest {
         arrive()
         compose.runOnIdle { back.onBackPressed(); navigator.open(Screen.Data("navigation")) }
         compose.waitForIdle()
+        val values = (10..40).joinToString(",") { """{"path":"navigation.more$it","value":$it}""" }
+        sockets.forEach { it.send("""{"context":"vessels.urn:wren","updates":[{"${'$'}source":"gps","timestamp":"2026-06-01T10:00:00Z","values":[$values]}]}""") }
+        fun scroll() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        fun scrolled() = scroll().value()
+        compose.waitUntil(10_000) { scroll().maxValue() > 0 }
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertTrue(scrolled() > 0)
         go("Notifications")
         compose.runOnIdle { navigator.open(Screen.Data("navigation")) }
         compose.waitForIdle()
+        assertEquals("The second is where the first was", 0f, scrolled())
         for (page in listOf(Screen.Notifications, Screen.Data("navigation"), Screen.Home)) {
             compose.runOnIdle { back.onBackPressed() }
             compose.waitForIdle()

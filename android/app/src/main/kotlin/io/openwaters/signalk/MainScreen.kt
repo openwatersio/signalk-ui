@@ -165,8 +165,9 @@ fun MainScreen(
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.
                     key(open.id) {
                         CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null) {
-                            NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
-                                NavEntry(screen, contentKey = screen.address) {
+                            NavDisplay(navigator.behind.told, onBack = navigator::back) { page ->
+                                val screen = page.first
+                                NavEntry(page, contentKey = page.second) {
                                     PhonePage(screen, servers, open, pictures, navigator, full, { waitingNow }, { isLostNow }, onAlarm) {
                                         Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, { inAppsMenu }, servers::open, chosen, onAppearance)
                                     }
@@ -179,6 +180,13 @@ fun MainScreen(
         }
     }
 }
+
+/** Each page with what tells it from the others. The same one can be open twice, and has its own place in the list each time. */
+private val List<Screen>.told: List<Pair<Screen, String>>
+    get() = mapIndexed { at, screen ->
+        val before = take(at).count { it == screen }
+        screen to if (before == 0) screen.address else "${screen.address} $before"
+    }
 
 /** The places a phone's pages lead to, or none beside a main menu. An open page only reads this, since it is made just once. */
 private val LocalPhonePlaces = compositionLocalOf<MenuPlaces?> { null }

@@ -68,7 +68,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * One of the dashboards someone arranged for the boat, its numbers among its web apps. The first is headed by the boat's
- * name, and every other one by its own. On a phone all of them are.
+ * name, and every other one by its own. On a phone every one is headed by the boat's name.
  *
  * @param dashboard which one, by its id, or none for the first.
  */
