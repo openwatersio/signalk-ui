@@ -82,8 +82,10 @@ extension Session {
     public func install(_ package: String, version: String) async throws {
         let link = try reachable()
         guard serverRestart?.isUnderWay != true, !installsAsked.contains(package) else { return }
+        // Until the connection has said which start of Signal K it is to, a restart couldn't be told later.
+        guard let start = serverStart else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         installsAsked.insert(package)
-        let forgotten = installsForgotten
+        let (forgotten, askedAt) = (installsForgotten, ContinuousClock.now)
         // What npm said of an earlier try, which Signal K keeps until npm begins again. Without knowing it, what the log
         // says later couldn't be told from that try's, so nothing is asked. Nor is it through a connection since lost.
         let earlier: JSON?
@@ -105,8 +107,9 @@ extension Session {
             let answer = try await link.json(
                 "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]),
                 within: Self.installAnswer)
-            // Something else can answer in the server's place, such as a proxy with a page about an error.
-            guard answer.object != nil else { throw Self.noAnswer }
+            // Something else can answer in the server's place, such as a proxy with a page about an error. Signal K
+            // says what it queued.
+            guard answer["queued"]?.array?.contains(.string(package)) == true else { throw Self.noAnswer }
         } catch {
             guard forgotten == installsForgotten else { throw error }
             // Signal K answers 500 with its reason when it can't look the package up, as without the internet, and has
@@ -120,13 +123,13 @@ extension Session {
             } else {
                 // Without the server's own answer, as when something in between gave up waiting, the install can be on
                 // its way all the same, which only npm's log says.
-                installsAnswered[package] = Install(version: version, link: link, isLost: true, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
+                installsAnswered[package] = Install(version: version, link: link, start: start, askedAt: askedAt, isLost: true, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
                 await reloadStore(link)
             }
             throw error
         }
         guard forgotten == installsForgotten else { return }
-        installsAnswered[package] = Install(version: version, link: link, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
+        installsAnswered[package] = Install(version: version, link: link, start: start, askedAt: askedAt, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
         await reloadStore(link)
     }
 
