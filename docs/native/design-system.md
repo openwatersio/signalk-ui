@@ -184,7 +184,7 @@ The menu follows [the main menu's spec](../specs/navigation.md): the dashboards 
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items are the dashboards, Data, Notifications and Settings, for everyone. On Android an admin has Plugins too, after Data. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins joins on iOS when it's [built there](PLAN.md#stages).
+The items are the dashboards, Data, Notifications and Settings, for everyone. An admin has Plugins too, after Data. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge.
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -208,7 +208,7 @@ An open web app has the screen under a bar with Back, its name and a "…" menu,
 
 **Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
 
-When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
+When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on an admin's phone, so one has to move first.
 
 ### Servers
 
@@ -274,7 +274,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 | Data's columns side by side | One level at a time in a `NavigationStack`. The tablet layout is [not settled](PLAN.md#stages) | One level at a time. The same |
 | Cards in two or more columns on a wide screen | One list, with the detail beside it | The same |
 
-The last row is a real difference. The web lays plugins out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth. On Android, Plugins is one list on a tablet too, and each plugin opens a page of its own.
+The last row is a real difference. The web lays plugins out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth. Plugins is one list on a tablet too, and each plugin opens a page of its own.
 
 ### Editing
 
@@ -349,7 +349,9 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartBar` | The first row of the Signal K section in Notifications, which counts on the badge | The same |
-| `PluginIcon` | An image clipped to a rounded square | The same |
+| `PluginIcon` | An image clipped to a rounded square, on a white tile. One without a picture has its category's icon | The same |
+| The filter beside a search field | A `Menu` in the bar, with the filter icon. At night a sheet takes its place | An icon button beside the field, with a `DropdownMenu`. The choice is an `InputChip` under the field |
+| A chip beside the title, such as how many updates there are | The first row of the list | A `BadgedBox` on an icon in the bar |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
 | Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
@@ -395,6 +397,9 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Electrical | `Zap` | `bolt` | `bolt` |
 | Tanks | `Fuel` | `fuelpump` | `local_gas_station` |
 | Boat | `Sailboat` | `sailboat` | `sailing` |
+| A plugin's category: charts, anchoring, AIS, weather, instruments | `Map`, `Anchor`, `Radar`, `CloudSun`, `Gauge` | `map`, Lucide's drawing, `dot.radiowaves.left.and.right`, `cloud.sun`, `gauge.with.needle` | |
+| A plugin's category: sailing, power, logbook, alerts, connections | `Sailboat`, `BatteryCharging`, `NotebookText`, `BellRing`, `Cable` | `sailboat`, `battery.100percent.bolt`, `book.pages`, `bell.and.waves.left.and.right`, `cable.connector` | |
+| A plugin with a problem | `TriangleAlert` | `exclamationmark.triangle` | |
 | A dashboard without an icon | `LayoutDashboard` | `square.grid.2x2` | `dashboard` |
 | A dashboard's wind, map, gauge, battery, droplet | `Wind`, `Map`, `Gauge`, `BatteryMedium`, `Droplet` | `wind`, `map`, `gauge.with.needle`, `battery.50percent`, `drop` | `air`, `map`, `speed`, `battery_4_bar`, `water_drop` |
 | A dashboard's engine, thermometer, cloud | `Cog`, `Thermometer`, `Cloud` | `engine.combustion`, `thermometer.medium`, `cloud` | Lucide's drawing, `device_thermostat`, `cloud` |
