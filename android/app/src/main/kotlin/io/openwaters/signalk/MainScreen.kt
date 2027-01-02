@@ -103,6 +103,7 @@ import io.openwaters.signalk.pages.PluginPage
 import io.openwaters.signalk.pages.PluginLogPage
 import io.openwaters.signalk.pages.PluginSettingsPage
 import io.openwaters.signalk.pages.PluginStorePage
+import io.openwaters.signalk.pages.PluginAboutPage
 import io.openwaters.signalk.pages.PluginChecksPage
 import io.openwaters.signalk.pages.PluginUpdatesPage
 import io.openwaters.signalk.pages.PluginVersionsPage
@@ -429,6 +430,7 @@ private fun Destination(
         Screen.PluginUpdates -> WhileClosed(session, title = { Text("Plugins") }) { PluginUpdatesPage(session, pictures, back, navigator::open) }
         is Screen.PluginVersions -> WhileClosed(session, title = { Text("Plugins") }) { PluginVersionsPage(session, screen.id, leave) }
         is Screen.PluginChecks -> WhileClosed(session, title = { Text("Plugins") }) { PluginChecksPage(session, screen.id, back) }
+        is Screen.PluginAbout -> WhileClosed(session, title = { Text("Plugins") }) { PluginAboutPage(session, screen.id, pictures, back, navigator::open) }
         is Screen.PluginLog -> WhileClosed(session, title = { Text("Plugins") }) { PluginLogPage(session, screen.id, back) }
         is Screen.Plugin -> WhileClosed(session, title = { Text("Plugins") }) { PluginPage(session, screen.id, pictures, back, navigator::open) }
         Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)
