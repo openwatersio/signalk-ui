@@ -81,6 +81,9 @@ class SettingsFormPageTest {
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
     @Volatile private var antennas = """{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"n2k.1","fromBow":4,"fromCenter":-0.5}],"status":{"mode":"off"}}"""
+    /** The receivers the boat hears. */
+    @Volatile private var sources = """["n2k.2"]"""
+    @Volatile private var listing = 200
     /** What the boat answers to a save of the antennas. */
     @Volatile private var saved = """{"result":"ok","restartRequired":true}"""
     private var timesClosed = 0
@@ -115,7 +118,7 @@ class SettingsFormPageTest {
         "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
         "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json(saved) else it }
-        "/signalk/v1/api/vessels/self/navigation/position" -> json("""{"${'$'}source":"n2k.2"}""")
+        "/skServer/positionSources" -> json(sources, listing)
         "/skServer/settings" -> page(settings, request) { settings = it }
         else -> json("{}", 404)
     }
@@ -353,6 +356,21 @@ class SettingsFormPageTest {
         see("Couldn’t load the antennas")
         see("Disk unreadable")
         loading = 200
+        compose.onNodeWithText("Try again").performClick()
+        see("n2k.1")
+    }
+
+    @Test fun aListOfReceiversThatDidNotComeOpensNoForm() {
+        listing = 500
+        sources = """{"message":"Broken"}"""
+        open("antennas")
+        see("Couldn’t load the antennas")
+        see("Broken")
+        listing = 200
+        compose.onNodeWithText("Try again").performClick()
+        see("Signal K answered with something else.")
+        see("Couldn’t load the antennas")
+        sources = "[]"
         compose.onNodeWithText("Try again").performClick()
         see("n2k.1")
     }

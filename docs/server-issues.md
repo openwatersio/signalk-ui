@@ -873,7 +873,7 @@ These would help other clients the most:
 - **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`. The first checks `PUT /signalk/v2/api/vessels/self/sensors/gnss`, and the second decides which positions are corrected.
 - **What happens:** with `correction` set to `both`, the server publishes each corrected position under a source of its own, such as `gnss1.ccrp`. A save that gives an antenna such a source is accepted, because `$source` can be any text. The corrector then skips every antenna whose source ends in `.ccrp`, since it would be correcting its own output. Nothing says that the antenna does nothing.
 - **Evidence:** read in 2.39.0. Its validator, run alone, accepted such an antenna, and the corrector had nothing to correct with only that one set up.
-- **In this UI:** a corrected position is among the sources to choose from, because it reports a position like any other.
+- **In this UI:** a corrected position isn't among the sources to choose from. One that is already saved on an antenna stays there.
 - **What would need to change:** the save would be refused, with a message that names the source.
 - **Status:** not reported upstream.
 

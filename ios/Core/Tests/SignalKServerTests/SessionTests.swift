@@ -968,22 +968,37 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(try await session.load(file)["sensors"] == .array([]))
     }
 
+    /// A menu without some of the receivers would look as if the boat had no others.
+    @Test func offersTheReceiversThatTheServerHears() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        let sources = "/skServer/positionSources"
+        let session = try await busySession(way)
+        defer { session.stop() }
+        let loaded = try JSON.parse(#"{"correction":"off","sensors":[{"sensorId":"gnss1","$source":"serial.GP","fromBow":2,"fromCenter":null}]}"#)
+        // Nothing reports a position, and the antenna that is set up is quiet.
+        way.answer(sources, with: "[]")
+        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["serial.GP"]])
+        way.answer(sources, with: #"["n2k.2","gnss1.ccrp","n2k.1"]"#)
+        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["n2k.1", "n2k.2", "serial.GP"]])
+        #expect(try await session.choices(for: try #require(SettingsFile.all["boat"]), in: loaded).isEmpty)
+
+        way.answer(sources, with: #"{"error":"Broken"}"#, status: 500)
+        await #expect(throws: ServerError.self) { try await session.choices(for: file, in: loaded) }
+        for other in [#"{"error":"upstream unavailable"}"#, "<!doctype html><title>Marina</title>", "[1]"] {
+            way.answer(sources, with: other)
+            await #expect(throws: ServerError.self, "\(other)") { try await session.choices(for: file, in: loaded) }
+        }
+    }
+
     /// Whether a save of the antennas waits for a restart is in the server's answer.
     @Test func asksForTheRestartThatTheAnswerNames() async throws {
         let way = try await Way(to: Live.addresses[0])
         let file = try #require(SettingsFile.all["antennas"])
-        let position = "/signalk/v1/api/vessels/self/navigation/position"
         way.answer(file.load, with: #"{"correction":"off","sensors":[{"sensorId":"gnss1","$source":"quiet.1","fromBow":null,"fromCenter":null}]}"#)
-        way.answer(position, with: #"{"value":{},"$source":"b.2","values":{"a.1":{},"b.2":{}}}"#)
         let session = try await busySession(way)
         defer { session.stop() }
         let loaded = try await session.load(file)
-        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["a.1", "b.2", "quiet.1"]])
-        #expect(try await session.choices(for: try #require(SettingsFile.all["boat"]), in: loaded).isEmpty)
-        // A boat without a position answers 404.
-        way.answer(position, with: "{}", status: 404)
-        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["quiet.1"]])
-
         let body = file.body(for: file.values(from: loaded), from: loaded)
         let before = session.housekeeping.waitingForRestart
         way.answer(file.saveTo, with: #"{"result":"ok","restartRequired":false}"#)

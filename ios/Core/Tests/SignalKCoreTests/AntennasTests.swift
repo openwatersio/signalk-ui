@@ -54,9 +54,25 @@ struct AntennasTests {
 
     @Test func offersSourcesThatReportAPositionAndQuietOnesAlreadySetUp() throws {
         #expect(Antennas.sources(reporting: ["n2k.115", "n2k.3"], in: settings) == ["n2k.115", "n2k.3", "serial.GP"])
-        #expect(Antennas.reporting(try JSON.parse(#"{"$source":"a.1","values":{"a.1":{},"b.2":{}}}"#)) == ["a.1", "b.2", "a.1"])
-        #expect(Antennas.reporting(try JSON.parse(#"{"$source":"a.1","value":{}}"#)) == ["a.1"])
-        #expect(Antennas.reporting(.null).isEmpty)
+    }
+
+    @Test func offersOnlyWhatIsSetUpWhenNothingReports() {
+        #expect(Antennas.sources(reporting: [], in: settings) == ["n2k.115", "serial.GP"])
+    }
+
+    @Test func leavesOutThePositionsThatSignalKCorrected() throws {
+        #expect(Antennas.sources(reporting: ["gnss1.ccrp", "n2k.115"], in: settings) == ["n2k.115", "serial.GP"])
+        // One that an antenna already has stays, or the form would say that it isn't listed.
+        let saved = try JSON.parse(#"{"correction":"both","sensors":[{"sensorId":"gnss2","$source":"gnss1.ccrp"}]}"#)
+        #expect(Antennas.sources(reporting: ["gnss1.ccrp", "gnss2.ccrp", "n2k.115"], in: saved) == ["gnss1.ccrp", "n2k.115"])
+    }
+
+    @Test func readsOnlyAListOfSources() throws {
+        #expect(Antennas.reporting(try JSON.parse(#"["n2k.115","serial.GP"]"#)) == ["n2k.115", "serial.GP"])
+        #expect(Antennas.reporting(.array([])) == [])
+        for other in ["{}", #"{"error":"upstream unavailable"}"#, "null", #""<!doctype html>""#, "[1]", #"["n2k.115",null]"#] {
+            #expect(Antennas.reporting(try JSON.parse(other)) == nil, "\(other)")
+        }
     }
 
     @Test func drawsTheListUnderItsOwnHeading() throws {
