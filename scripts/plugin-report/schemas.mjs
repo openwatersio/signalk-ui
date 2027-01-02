@@ -13,8 +13,11 @@ const run = promisify(execFile)
 
 /** Ends the whole run, where going on would start a server with a package nobody pinned. */
 class Stop extends Error {}
-const [folder] = process.argv.slice(2).filter((each) => each !== '--here')
-if (!folder) throw new Error('usage: node scripts/plugin-report/schemas.mjs <work dir>')
+// A mistyped option would otherwise be the folder the plugins go into.
+const folders = process.argv.slice(2).filter((each) => each !== '--here')
+const [folder] = folders
+if (folders.length !== 1 || folder.startsWith('-'))
+  throw new Error('usage: node scripts/plugin-report/schemas.mjs <work dir> [--here]')
 const work = path.resolve(folder)
 // The plugins are other people's code. A runner of our own is in CI too, so that alone doesn't say where this is. The
 // workflow passes on what its runner says, and stops on a runner of our own before it gets here.

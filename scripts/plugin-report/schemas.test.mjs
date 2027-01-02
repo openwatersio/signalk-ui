@@ -23,15 +23,27 @@ it.each([
   ['a runner of our own', { CI: '1', GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'self-hosted' }],
   ['a runner that doesn’t say whose it is', { CI: '1', GITHUB_ACTIONS: 'true' }]
 ])('refuses to install plugins on %s, and makes nothing', async (_where, env) => {
-  const work = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'schemas-')), 'work')
-  const { code, said } = await refusal([work], env)
-  expect(code).toBe(1)
-  expect(said).toContain('only in CI on a GitHub-hosted runner')
-  expect(fs.existsSync(work)).toBe(false)
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'schemas-'))
+  try {
+    const work = path.join(parent, 'work')
+    const { code, said } = await refusal([work], env)
+    expect(code).toBe(1)
+    expect(said).toContain('only in CI on a GitHub-hosted runner')
+    expect(fs.existsSync(work)).toBe(false)
+  } finally {
+    fs.rmSync(parent, { recursive: true })
+  }
 })
 
-it('takes --here for no folder', async () => {
-  const { code, said } = await refusal(['--here'], {})
-  expect(code).toBe(1)
-  expect(said).toContain('usage')
-})
+// Asked with what GitHub's runner says, because this has to stop before the runner is looked at.
+it.each([[['--here']], [['--her']], [['--here=1', 'work']], [['one', 'two']]])(
+  'takes %j for no folder, wherever it is',
+  async (args) => {
+    const hosted = { GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted' }
+    for (const env of [{}, hosted]) {
+      const { code, said } = await refusal(args, env)
+      expect(code).toBe(1)
+      expect(said).toContain('usage')
+    }
+  }
+)
