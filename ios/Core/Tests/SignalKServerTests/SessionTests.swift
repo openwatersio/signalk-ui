@@ -670,6 +670,43 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// Both come with Signal K, and neither has been set up on the test server.
+    @Test func turnsAPluginOnAndOff() async throws {
+        let (plugin, package, list) = ("signalk-n2kais-to-nmea0183", "signalk-n2kais-to-nmea0183", "/skServer/plugins")
+        let admin = try await admin()
+        func saved(_ id: String) async throws -> JSON? { try await admin.json(list).array?.first { $0["id"]?.string == id }?["data"] }
+        let before = try #require(try await saved(plugin))
+        #expect(before["enabled"]?.bool != true)
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears which plugins there are") { !session.plugins.isPending }
+        func listed() -> Plugin? { session.plugins.installed.first { $0.id == package } }
+        #expect(listed()?.installed?.plugin?.isEnabled == false)
+        #expect(session.pluginsProblem == nil)
+
+        // A first start gets the defaults its settings have.
+        try await session.setEnabled(true, plugin: plugin)
+        #expect(listed()?.installed?.state == .on)
+        #expect(try await saved(plugin)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"events": "nmea0183out", "sendSelf": false}}"#)) == true)
+        try await session.setEnabled(false, plugin: plugin)
+        #expect(listed()?.mark == "Disabled")
+        #expect(try await saved(plugin)?["enabled"] == false)
+        #expect(try await saved(plugin)?["configuration"]?["events"] == "nmea0183out", "What was saved for it stays")
+        _ = try await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
+
+        // One whose settings are a list can't be filled in here, so nothing is sent.
+        let sender = "udp-nmea-sender"
+        let unset = try await saved(sender)
+        await #expect(throws: NeedsSettings.self) { try await session.setEnabled(true, plugin: sender) }
+        #expect(try await saved(sender) == unset)
+        keeping.cancel()
+        session.stop()
+    }
+
     /// Signal K has no such plugin, so what was dismissed about it is over, and goes for everyone.
     @Test func dismissesAProblemForEveryoneUntilItIsOver() async throws {
         let session = try await session()

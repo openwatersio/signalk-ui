@@ -54,6 +54,20 @@ enum AppIcons {
         if let image { drawn.setObject(image, forKey: key) }
         return image
     }
+
+    /// One that isn't on the boat, such as a picture the plugin store names. Nothing of the boat's sign-in goes with the request.
+    static func image(at address: URL) async -> UIImage? {
+        let key = address.absoluteString as NSString
+        if let image = drawn.object(forKey: key) { return image }
+        guard let (data, _) = try? await elsewhere.data(from: address) else { return nil }
+        var image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 180, height: 180))
+        if image == nil, address.path.lowercased().hasSuffix(".svg") { image = await VectorDrawing.draw(data) }
+        if let image { drawn.setObject(image, forKey: key) }
+        return image
+    }
+
+    /// Keeps no cookies, so a site that serves pictures learns nothing from one request to the next.
+    private static let elsewhere = URLSession(configuration: .ephemeral)
 }
 
 /// Draws an SVG, which only a web view can do. As a picture inside a page it can't run scripts or fetch anything.

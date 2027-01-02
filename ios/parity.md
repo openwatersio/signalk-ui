@@ -50,16 +50,16 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 ## Plugins
 
-Built last, after the web's own redesign.
+Plugins is a place in the main menu for an admin, after Data. What the app has no page for yet opens in the web UI, already signed in.
 
 | Address | Page | State |
 | --- | --- | --- |
-| `plugins` | Plugins | Behind |
+| `plugins` | Plugins | Behind. The installed ones under the web's headings, with search, the filter, and what each row says about a plugin that is off, changing or has a problem. The filter is a button in the bar, and how many have an update is the first row. Install and the updates open in the web UI, and Update all and Check for updates are missing |
 | `plugins/add` | Finding one | Behind |
 | `plugins/add/all` | All of them | Behind |
 | `plugins/add/category/:index` | A category | Behind |
 | `plugins/updates` | Updates | Behind |
-| `plugins/:id` | One plugin | Behind |
+| `plugins/:id` | One plugin | Behind. An installed plugin's page enables and disables it and says how it is doing. Its settings, data, log and About open in the web UI, and so does the page of one that isn't installed. A first start gets the defaults of its settings where the app's form can show them all, and otherwise asks for the settings first. Update, Versions, Website, Uninstall, History and the details of an install are missing |
 | `plugins/:id/about` | About it | Behind |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |

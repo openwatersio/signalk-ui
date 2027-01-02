@@ -225,12 +225,14 @@ func packageName(_ id: String, given: String?, fallback: String? = nil) -> Strin
 }
 
 /// "Signal K Tides" becomes "Tides". "SignalK to SeaTalk" stays, since "to SeaTalk" isn't a name.
-private func withoutPrefix(_ name: String) -> String {
-    let tidy = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    return tidy.replacing(/^(?i:signal ?k[- ]+)(?=[A-Z0-9])/, with: "")
+func withoutPrefix(_ name: String) -> String {
+    tidy(name).replacing(/^(?i:signal ?k[- ]+)(?=[A-Z0-9])/, with: "")
 }
 
-private func nameFromPackage(_ id: String) -> String {
+/// With one space between words, and none around them.
+func tidy(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+func nameFromPackage(_ id: String) -> String {
     let words = id.replacing(/^@[^\/]+\//, with: "").replacing(/^signalk-/, with: "")
         .replacing(/-(plugin|signalk)$/, with: "").replacing(/[-_]+/, with: " ")
     return words.prefix(1).uppercased() + words.dropFirst()

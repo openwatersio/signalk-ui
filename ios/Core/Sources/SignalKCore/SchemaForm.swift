@@ -178,6 +178,44 @@ public struct SchemaForm: Sendable, Equatable {
 }
 
 extension SchemaForm {
+    /// Whether the form shows every setting a schema describes. One with a list, or with settings that depend on each
+    /// other in a way the form doesn't follow, has more than it can show.
+    public static func showsAll(_ schema: JSON) -> Bool {
+        let unknown = ["$ref", "allOf", "anyOf", "oneOf", "if", "then", "else", "not", "patternProperties", "dependentSchemas", "dependentRequired"]
+        if unknown.contains(where: { schema[$0] != nil }) { return false }
+        if let more = schema["additionalProperties"], more != .bool(false), more != .bool(true) { return false }
+        var parts = [schema]
+        for (_, rule) in schema["dependencies"]?.object?.entries ?? [] {
+            // A choice that brings up more settings, which is the one way the form follows.
+            guard rule.object?.keys == ["oneOf"], let branches = rule["oneOf"]?.array else { return false }
+            parts += branches
+        }
+        return parts.allSatisfy { part in
+            (part["properties"]?.object?.entries ?? []).allSatisfy { name, child in
+                if child["properties"] != nil || child["type"] == "object" { return showsAll(child) }
+                return child["$ref"] == nil && child["anyOf"] == nil && child["allOf"] == nil && kind(of: child, named: name) != nil
+            }
+        }
+    }
+
+    /// What a plugin starts with the first time it is enabled: its defaults, with a place for each group of settings, as
+    /// the web and the standard admin UI give it. Nothing when it needs a setting that has no default, or when its
+    /// schema is more than this form can fill in.
+    public static func startingConfiguration(_ schema: JSON?) -> JSON? {
+        let schema = (schema?.object ?? JSON.Object()).merging(["type": "object"])
+        guard showsAll(.object(schema)) else { return nil }
+        let form = SchemaForm(schema: .object(schema))
+        var filled = form.filled(.object(JSON.Object()))
+        func addGroups(_ schema: JSON, _ path: [String]) {
+            for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
+                if filled.read(path + [name]) == nil { filled = filled.writing(.object(JSON.Object()), at: path + [name]) }
+                addGroups(child, path + [name])
+            }
+        }
+        addGroups(.object(schema), [])
+        return form.errors(in: filled).isEmpty ? filled : nil
+    }
+
     /// The form of a page of settings, for what the server answered.
     public init(_ file: SettingsFile, for loaded: JSON, choices: [String: [String]] = [:]) {
         func words(_ kind: String) -> [String: String] {
