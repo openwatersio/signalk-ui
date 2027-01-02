@@ -30,12 +30,14 @@ describe('the points of a line', () => {
 
   it('crosses a short time with nothing known, and not a long one', () => {
     const none = (count: number): Series => Array.from({ length: count })
-    expect(values(pointsOf({ average: [1, ...none(10), 2] }, 0, STEP, 1))).toEqual([[1, 2]])
-    expect(values(pointsOf({ average: [1, ...none(11), 2] }, 0, STEP, 1))).toEqual([[1], [2]])
+    // One reading, a gap, and another at the newest end of a graph's 120 stretches.
+    const across = (gap: number, step: number) =>
+      values(pointsOf({ average: [...none(118 - gap), 1, ...none(gap), 2] }, 0, step, 1)).length
+    expect([across(10, STEP), across(11, STEP)]).toEqual([1, 2])
     // A stretch of a day's graph is longer than that, and only one that is no wider than a point is crossed.
-    const day = 720_000
-    expect(values(pointsOf({ average: [1, undefined, 2] }, 0, day, 1))).toEqual([[1, 2]])
-    expect(values(pointsOf({ average: [1, ...none(2), 2] }, 0, day, 1))).toEqual([[1], [2]])
+    expect([across(1, 720_000), across(2, 720_000)]).toEqual([1, 2])
+    // Of five minutes it is a quarter, so a sensor that reports every minute still has a line.
+    expect([across(30, 2_500), across(31, 2_500)]).toEqual([1, 2])
   })
 })
 

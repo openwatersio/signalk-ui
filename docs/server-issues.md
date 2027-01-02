@@ -66,6 +66,15 @@ These would help other clients the most:
 - **What would need to change:** a save that is refused when the priorities have changed since they were read.
 - **Status:** not reported upstream.
 
+## A plugin's settings can only be saved whole
+
+- **Where:** `src/interfaces/plugins.ts`, `POST /skServer/plugins/:id/config`. It replaces everything saved for the plugin, which is whether it is enabled, its logging switches and its configuration, with what it is sent, and doesn't check what the sender last read.
+- **What happens:** enabling or disabling a plugin means sending its whole configuration back. A client that sends an older copy undoes whatever another admin, or the plugin itself through `savePluginOptions`, saved since.
+- **Evidence:** read in the 2.39.0 server's `dist/interfaces/plugins.js`.
+- **In this UI:** the iOS app reads the plugin again right before it enables or disables it, and sends nothing when the server's answer isn't a list with that plugin in it. A change that lands between that read and the save is still lost.
+- **What would need to change:** a way to enable or disable a plugin without sending its configuration, or a save that is refused when the settings have changed since they were read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
@@ -308,7 +317,15 @@ These would help other clients the most:
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
 - **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with plugins missing, or none at all, and the server keeps that answer for a minute.
 - **Evidence:** on signalk-server 2.38.2, with the `signalk:modules:npm` debug log on, several servers searching at once were refused with status 429. The catalog of one of them came back empty.
-- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. After "Check for updates" such an answer reads as a check that worked. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **Status:** not reported upstream.
+
+## A refresh of the store can answer from a search made before it
+
+- **Where:** `src/interfaces/appstore.js`, `POST /skServer/appstore/refresh`, and `src/modules.ts`, `modulesByKeyword`, `searchInFlight` and `distTagsCache`.
+- **What happens:** the refresh clears the saved catalog and details, but not the searches of npm that the server keeps in memory for a minute, nor one that is still under way. The next `GET /skServer/appstore/available/` can answer from a search made before the refresh, so `storeAvailable` can say that the store was reached after the internet went, or that it wasn't after the internet came back. The newest version of each package, from npm's dist-tags, is kept for a minute in the same way (`distTagsCache`), so a check right after a release can still return the old version.
+- **Evidence:** read in 2.39.0. `resetModuleCaches` clears both, and only the server's tests call it.
+- **In this UI:** "Check for updates" goes by `storeAvailable` in the answer after the refresh, so within a minute of an earlier search it can say "Checked for updates" without the internet, or "This needs the internet." with it, or say "Checked for updates" and not list an update released in that minute.
 - **Status:** not reported upstream.
 
 ## Some saves are answered in text that is labeled as a web page
@@ -338,13 +355,103 @@ These would help other clients the most:
 - **What would need to change:** `supportsPut: false` when the last handler for a path goes, as the WASM handlers send.
 - **Status:** not reported upstream.
 
+## A WebAssembly plugin can't keep a data log
+
+- **Where:** [`src/wasm/loader/plugin-routes.ts`, lines 559 to 699](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/loader/plugin-routes.ts#L559-L699), `POST /skServer/plugins/:id/config` for a WebAssembly plugin. It takes `enabled`, `enableDebug` and `configuration` from the request, and [`plugin-config.ts`, lines 47 to 56](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/loader/plugin-config.ts#L47-L56), writes only those three to the plugin's file.
+- **What happens:** a save with `enableLogging` in it is answered "Saved configuration for plugin", and `enableLogging` isn't saved. One that was already in the file is removed by the next save of anything. Storing it wouldn't be enough: the data log is written by [a wrapper around `handleMessage`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/plugins.ts#L605-L623) that only Node.js plugins are given, and a WebAssembly plugin's data [goes straight to the server](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/bindings/env-imports.ts#L223-L227).
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** the web leaves "Keep a data log" out of a WebAssembly plugin's log page.
+- **What would need to change:** the route would save `enableLogging`, and a WebAssembly plugin's data would pass through the same logging. Until then, an answer that says the option isn't supported.
+- **Status:** not reported upstream.
+
+## A WebAssembly plugin can't be saved while WebAssembly is disabled
+
+- **Where:** [`src/interfaces/plugins.ts`, lines 696 to 735](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/plugins.ts#L696-L735). With WebAssembly disabled, a WebAssembly plugin gets an entry in the list and the function returns. The routes of a plugin, `/skServer/plugins/:id` and its `config`, are added later, by [`registerWasmPlugin`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/wasm/loader/plugin-registry.ts#L303-L313) or by [`doRegisterPlugin`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/plugins.ts#L1460-L1494), and neither is reached.
+- **What happens:** `GET /skServer/plugins` lists the plugin with its saved options, like any other, and no route takes a change to them. It can't be enabled or disabled, and its settings can't be saved, until WebAssembly is enabled and the server restarts. Its settings form is empty too, since the schema comes from the plugin's own code. Only `type: "wasm"` with `state: "disabled"` tells it from a plugin that can be saved.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** the plugin's page says that it can't run because WebAssembly is disabled, with a link to Server features. The web and the Android app leave out its switch, and the web its settings.
+- **What would need to change:** the same `config` route for these plugins, which saves the options and starts nothing, or an entry in the list that says it can't be saved.
+- **Status:** not reported upstream.
+
 ## An install that npm's search doesn't return isn't reported
 
 - **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.
-- **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused.
-- **Evidence:** read in 2.38.2. Not reproduced on a running server.
-- **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. A client can't put this right by remembering what it saw: it would have to guess when an install it can no longer see is over, and a wrong guess withholds the restart.
-- **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart.
+- **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused, and the answer still says `storeAvailable: true`.
+- **When npm's search can't be reached,** the same is true of every first install. The server [goes through only what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and answers 200 with `storeAvailable: false`. It also [sends no `APP_STORE_CHANGED` event](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1786-L1817), so a client isn't told when an install begins or ends. A new install asked for meanwhile is [refused with a 500](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L559-L563) that carries only the error of the failed request. Within a minute of the last search that worked it is accepted instead, and then fails in npm.
+- **An install that waits its turn can't be found at all.** `GET /skServer/appstore/installLog/<name>` [answers 404](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L305-L309) until npm begins with the package, which is also what it answers for an install that never arrived. If npm already worked on the package since Signal K started, it [answers with that earlier log and `code`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1850-L1856) until npm begins again. Nothing in the log identifies the try it is from: it has the version and no number or time. So a second try at the same version that waits its turn looks like the first one, which is over.
+- **Evidence:** read in 2.39.0. Not reproduced on a running server.
+- **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. The web doesn't remember an install that is left out. A client can remember the ones it asked for itself, and npm's log tells it how each ended. What it can't tell is whether one that waits its turn is still coming, so it either holds back a restart that nothing stands in the way of, or lets one through that cuts the install off. It knows nothing of an install that another device asked for.
+- **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart. It would also say that an install is waiting, and identify each try, in the log and in the answer to the request that began it.
+- **Status:** not reported upstream.
+
+## The store leaves out what a plugin needs, and installs it anyway
+
+- **Where:** `src/interfaces/appstore.js`. npm's search doesn't return the `signalk` part of a package, which holds `requires`. `GET /skServer/appstore/available/` [answers first](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L367-L389) and then [asks npm for it in the background](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1138-L1167). `POST /skServer/appstore/install-with-deps` [reads it from the plugin's detail](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L524-L541) and installs every requirement that isn't there.
+- **What happens:** the list names a plugin, not yet installed, without its `requires`, and the install then brings other plugins that nothing mentioned. This isn't only on a new server. What the background work finds is added to the search results in memory, and those are [kept for 60 seconds](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/modules.ts#L573-L579). The next list after that starts from a new search without them, and the background work runs [at most once every five minutes](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1175-L1206). So the list has `requires` only when it is asked for again within a minute of a search that the background work has caught up with. An installed plugin is listed with the `requires` of its installed version in the meantime, so an update that adds one doesn't show it.
+- **How a client can tell:** it can't from the list, since a plugin that needs nothing has no `requires` either. `GET /skServer/appstore/plugin/:name` always has `requires` when it answers with a plugin, as a list that can be empty, and it is what the install goes by. An empty list can also mean that npm couldn't be asked. That answer can be [saved](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L860-L866) for up to six hours, and the plugin is then installed without what it needs.
+- **Evidence:** read in 2.39.0, not reproduced on a running server. A search of npm on January 2, 2027 returned 250 plugins, none with a `signalk` part.
+- **In this UI:** "It needs …, which is installed with it" comes from the list, so it is usually left out, and so is "Required plugins" under About. The list is kept for ten minutes, which makes one without `requires` last longer.
+- **What would need to change:** the list would take `requires` from what the server has already saved from npm, and say when it doesn't know. The install would say what comes along before it starts, or refuse until the client has agreed to it.
+- **Status:** not reported upstream.
+
+## A plugin whose update failed is no longer listed as having one
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1655 to 1699](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1655-L1699), `getModulesInfo`. A package that npm has worked on since Signal K started goes in `installing`, and only one that hasn't is looked at for `updates` and `installed`. The same lists are in `GET /skServer/appstore/available/` and the `APP_STORE_CHANGED` event.
+- **What happens:** after an update fails, the plugin is in `installing` with `installFailed`, and in `available`. It isn't in `updates`, though the newer version is still there to install, or in `installed`, though the old one still runs. A removal that failed does the same. It stays so until another try succeeds or Signal K restarts, because [the record of what npm did](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1856) is only in memory.
+- **How a client can tell:** the plugin's entry in `installing` and `available` has both `version`, the newest, and `installedVersion`, so a client can compare the two. Whether its updates are disabled by `PLUGINS_WITH_UPDATE_DISABLED` is said [only in `updates`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1438-L1445).
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** Updates still lists the plugin, with "Update failed" and without "Try again". When no other plugin has an update, the heading over it is "Updated". The plugin's page says "Update failed." and has no Update button. A version can still be installed from Versions in its menu.
+- **What would need to change:** a plugin that is installed and has a newer version would be in `updates` and `installed` after a failed update or removal, as well as in `installing`.
+- **Status:** not reported upstream.
+
+## Disabling a plugin's updates doesn't stop them
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1438 to 1445](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1438-L1445), the only place that reads `PLUGINS_WITH_UPDATE_DISABLED`. It marks the plugin's entry in `updates` with `updateDisabled`. Neither [`POST /skServer/appstore/install/:name/:version`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L171-L218) nor [`POST /skServer/appstore/install-with-deps`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L497-L565) checks it.
+- **What happens:** the server's [documentation](https://github.com/SignalK/signalk-server/blob/v2.39.0/docs/installation/command_line.md) says that the plugins named there will not be updated, but the server installs any version of them that a client asks for. Holding one back is left to each client. After an update or a removal failed, a client can't know to, because the plugin is no longer in `updates`.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** a plugin marked `updateDisabled` has no Update button and no versions to choose from. Without the mark, its versions can be installed.
+- **What would need to change:** both routes would refuse another version of a plugin named there that is installed, and the mark would be on the plugin's entry in every list.
+- **Status:** not reported upstream.
+
+## The store takes another package with the same name for the installed one
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1648 to 1653](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1648-L1653), `getModulesInfo`, and [lines 584 to 593](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L584-L593), `loadPluginDetail`. Both match what is installed to what npm has by name alone. Where the installed copy came from isn't looked at or reported.
+- **What happens:** a plugin installed from git or a local link, such as a fork, gets the entry of the published package with its name. When npm's version is higher it is listed in `updates`, and that update replaces the local copy with npm's. `GET /skServer/appstore/plugin/:name` takes its details, such as what it requires, from the published package.
+- **A WebAssembly plugin** gets this even when npm's search doesn't return the package. The server [keeps an installed one in the list](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1249-L1281), offers [npm's latest version of that name](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/appstore/published-version.ts#L25-L43) when it is higher, and fills in its details from npm. The same goes for any plugin whose name npm marks as deprecated. Another Node.js plugin that the search doesn't return is left out of the list.
+- **A name that is no longer listed** [gets its saved details](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L588-L591), with nothing to say that they are old. They are kept [for as long as the plugin is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/appstore/cache.ts#L74-L84), and for a limited time otherwise. A name that isn't listed and has no saved details is answered 404.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** the web can't tell either, so it offers the update and shows details of the published package as the plugin's own.
+- **What would need to change:** the list and the details would say when the installed copy didn't come from npm, and such a plugin wouldn't be in `updates`. Saved details would be marked `fromCache`, as they are when npm can't be reached.
+- **Status:** not reported upstream.
+
+## Checking for updates without the internet loses what was saved of the store
+
+- **Where:** [`src/interfaces/appstore.js`, lines 477 to 495](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L477-L495), `POST /skServer/appstore/refresh`. It deletes the saved list, the details of every plugin and the store's icons, and answers `ok` without asking npm for anything.
+- **What happens:** the saved details are what `GET /skServer/appstore/plugin/:name` [answers with when npm can't be reached](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L424-L449). After a refresh on a boat without the internet it answers 503 until the boat is online again, for installed plugins too, whose details are otherwise kept for as long as they are installed. `GET /skServer/appstore/icon/:name` has no icons to give either.
+- **The saved list** makes little difference. When npm's search can't be reached, `GET /skServer/appstore/available/` [answers with what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and doesn't read it.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** "Check for updates" asks for this refresh. Without the internet, a plugin's description, pictures and checks can't be loaded afterwards.
+- **What would need to change:** keep what is saved until npm has answered, and replace it then.
+- **Status:** not reported upstream.
+
+## The saved store list can bring back old installs
+
+- **Where:** [`src/appstore/offline.ts`, lines 71 to 99](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/appstore/offline.ts#L71-L99), `buildOfflineResponse`. It answers with the last saved list, however old, and replaces only `installed` with what is installed now. `installing` and `updates` stay as they were saved.
+- **What happens:** an install, update or removal that was over when the list was saved is in `installing` again after Signal K restarts, as though it still needed a restart or had just failed. 2.39.0 [saves the list only while npm has nothing to do](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L374-L381). Earlier versions, such as [2.38.2](https://github.com/SignalK/signalk-server/blob/v2.38.2/src/interfaces/appstore.js#L332-L337), save it at any time, so after an upgrade an entry can also say that npm is at work or that an install is waiting.
+- **When:** only if [making the list fails](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L390-L395) for a reason other than npm being out of reach, which [has an answer of its own](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366). So it should be rare.
+- **How a client can tell:** such an answer has `fromCache: true` and a `cacheAge` in milliseconds.
+- **Evidence:** read in 2.39.0 and 2.38.2, not reproduced.
+- **In this UI:** the web goes by `installing` in such an answer too, so it can show an old change as under way or as waiting for a restart.
+- **What would need to change:** `installing` would come from what the server knows now, as `installed` does.
+- **Status:** not reported upstream.
+
+## Some refusals are a 403 and others a 401
+
+- **Where:** [`src/api/index.ts`, `Responses.unauthorised`](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/api/index.ts#L43-L47), which the v2 APIs answer a refused change with, and [`src/api/ble/index.ts`, lines 817 to 835](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/api/ble/index.ts#L817-L835) for Bluetooth.
+- **What happens:** someone who may not make a change gets 403 from these, with the message "Unauthorised", or "Unauthorized" from Bluetooth. [Elsewhere](#a-refused-request-answers-with-part-of-a-web-page) the same refusal is a 401 with other words. Both words read as though the person weren't signed in, and the answer is the same whether they are signed in without the permission, or not signed in on a boat that lets anyone look.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** a refused answer to a notification is put in plain words. A refused change of the GPS antennas shows "Unauthorised" on the web, as the server wrote it.
+- **What would need to change:** one status for a refusal everywhere, 403 for someone who is signed in and 401 for someone who isn't, and a message that says which.
 - **Status:** not reported upstream.
 
 ## A device can choose its own permission, whatever the approver picks
@@ -610,6 +717,42 @@ These would help other clients the most:
 - **What would need to change:** leave both files out of a backup made with security disabled, and make a new key when security is enabled again. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
+## The first admin's choice to let anyone view data is dropped
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity`, on a server that started with `--securityenabled` and no users, as the Docker image does.
+- **What happens:** `allow_readonly: true` is read only when security is disabled. Otherwise the admin is made, the answer is 200 "Security enabled", and `allow_readonly` stays false.
+- **Evidence:** reproduced on 2.39.0. The same request saved `allow_readonly: true` on a server with security disabled, and false on one started with `--securityenabled`. The standard admin UI has the checkbox in both cases.
+- **In this UI:** the form leaves the choice out there.
+- **What would need to change:** set `allow_readonly` from the request in both cases.
+- **Status:** not reported upstream.
+
+## A first admin that couldn't be saved can sign in until a restart
+
+- **Where:** `src/tokensecurity.ts`, `addUser`, which adds the user to the configuration in use before `POST /skServer/enableSecurity` saves it.
+- **What happens:** when the save fails, as on a full disk, the answer is 500 "Unable to save security configuration change". The admin can sign in all the same, and is gone after a restart.
+- **Evidence:** reproduced on 2.39.0, on a server started with `--securityenabled`, no users and a configuration folder it couldn't write to. The next sign-in answered 200, and there was no `security.json`.
+- **In this UI:** the sign-in page shows what Signal K said about the save.
+- **What would need to change:** use the new configuration only once it is saved.
+- **Status:** not reported upstream.
+
+## Making the first admin depends on how the server started
+
+- **Where:** `POST /skServer/enableSecurity` in `src/serverroutes.ts`, and `noUsers` in `getLoginStatus` in `src/tokensecurity.ts`.
+- **What happens:** the same request makes the first admin on a server with security enabled, and enables security on one with it disabled, from the next restart. A client can't say which it means, so a page that was open while that changed can enable security for everyone. The request exists only when there were no users as the server started, and is refused with "Security already enabled" once an admin was made in that run. `loginStatus` doesn't know that. When the last user is removed, it says `noUsers` again, and no admin can be made until a restart.
+- **Evidence:** read in the code of 2.25, 2.30, 2.38 and 2.39, not reproduced.
+- **In this UI:** the form for the first admin reads `loginStatus` right before it sends, and sends nothing when security is disabled. A restart between the two isn't noticed. The UI doesn't let anyone remove the last admin.
+- **What would need to change:** let the request say whether it is to enable security, and look at the users there are now instead of the ones at the start.
+- **Status:** not reported upstream.
+
+## Single sign-on can leave a new server without an admin
+
+- **Where:** `src/oidc/oidc-auth.ts`, `findOrCreateOIDCUser`, and `POST /skServer/enableSecurity` in `src/serverroutes.ts`.
+- **What happens:** on a server with security enabled, single sign-on set up and no users, the first person to sign in that way gets an account. With the defaults it is read-only, unless a group or `defaultPermission` says otherwise. `enableSecurity` then answers 403 "Security already enabled", so nobody can become an admin without changing the server's settings or files.
+- **Evidence:** read in the code of 2.39.0, not reproduced.
+- **In this UI:** the form for the first admin has no single sign-on button, and neither has the standard admin UI's. The address `/signalk/v1/auth/oidc/login` still works for anyone who opens it.
+- **What would need to change:** refuse to make a user who isn't an admin while there is no admin, or let `enableSecurity` make one for as long as there is none.
+- **Status:** not reported upstream.
+
 ## The server won't restart itself with security disabled
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.
@@ -811,7 +954,7 @@ These would help other clients the most:
 - **Where:** `src/api/notifications/notificationManager.ts`, `update()` and `clear()`.
 - **What happens:** `DELETE /signalk/v2/api/notifications/{id}` ends a notification at any level, whether or not anyone acknowledged it. When `PUT` raises its state, `update()` sets `status.acknowledged` back to false and leaves `status.acknowledgedAt` as it was. A client that clears what someone acknowledged can't tell from the time alone that the acknowledgement is for an earlier state.
 - **Evidence:** a test on a clean 2.38.2 server: acknowledge one, raise it to an emergency with `PUT`, and `GET` shows `acknowledged: false` with the earlier `acknowledgedAt`. `DELETE` then answers 200.
-- **In this UI:** the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
+- **In this UI:** the web UI and the phone apps ask for the notification before they clear it, and clear it only when the server and the live connection both still have it acknowledged, at the time the person saw.
 - **What would need to change:** refuse to clear one that isn't acknowledged, or take the acknowledgement that the clear is for, and remove `acknowledgedAt` when the acknowledgement is reset.
 - **Status:** not reported upstream.
 

@@ -176,7 +176,7 @@ describe('clearing', () => {
   /** What the server says of each when asked. One that isn't here is still acknowledged. */
   let isAcknowledged: Record<string, boolean>
   const AT = '2026-12-30T10:00:00.000Z'
-  const raised = (id: string, acknowledged = true, path = id) =>
+  const raised = (id: string, acknowledged = true, path = id, acknowledgedAt = acknowledged ? AT : undefined) =>
     readNotification(`notifications.${path}`, {
       state: 'alarm',
       message: id,
@@ -184,7 +184,7 @@ describe('clearing', () => {
       id,
       status: {
         acknowledged,
-        acknowledgedAt: acknowledged ? AT : undefined,
+        acknowledgedAt,
         canSilence: true,
         canAcknowledge: true,
         canClear: true
@@ -318,6 +318,49 @@ describe('clearing', () => {
     await pass(50)
     expect(behind('a')).toBeNull()
     expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('ends a swipe, and puts the button back, when it was acknowledged again while this device was away', async () => {
+    await openWithAll(raised('a'))
+    const at = (clientX: number) => ({ touches: [{ clientX, clientY: 100 }] })
+    // What a connection that was down starts over with: nothing in between.
+    const again = () =>
+      act(() => {
+        connection.notifications = [raised('a', true, 'a', '2026-12-30T10:05:00.000Z')]
+        connection['notify']()
+      })
+    fireEvent.touchStart(row('a'), at(300))
+    fireEvent.touchMove(row('a'), at(200))
+    again()
+    fireEvent.touchMove(row('a'), at(80))
+    fireEvent.touchEnd(row('a'), { touches: [] })
+    await pass(50)
+    expect(behind('a')).toBeNull()
+    expect(asked).not.toHaveBeenCalled()
+
+    act(() => {
+      connection.notifications = [raised('a')]
+      connection['notify']()
+    })
+    swipe('a', [300, 100], [220, 100])
+    expect(behind('a')?.textContent).toBe('Clear')
+    again()
+    expect(behind('a')).toBeNull()
+  })
+
+  it('puts back one swiped while an earlier swipe is still being checked', async () => {
+    await openWithAll(raised('a'))
+    vi.stubGlobal('fetch', (url: string) => (asked(url), new Promise(() => {})))
+    swipe('a', [300, 100], [80, 100])
+    await pass(50)
+    act(() => {
+      connection.notifications = [raised('a', true, 'a', '2026-12-30T10:05:00.000Z')]
+      connection['notify']()
+    })
+    swipe('a', [300, 100], [80, 100])
+    await pass(50)
+    expect(behind('a')).toBeNull()
+    expect(asked).toHaveBeenCalledTimes(1)
   })
 
   it('swipes none that waits for someone', async () => {

@@ -8,25 +8,32 @@ enum Step: Hashable {
     case place(Place)
     case app(WebApp)
     case data(DataStep)
+    case plugins(PluginStep)
     case notification(NotificationStep)
     case settings(SettingsStep)
 
     /// Whether it shows the boat that is open, and nothing of the next one. A place shows whichever is open.
     var isOfBoat: Bool {
         switch self {
-        case .app, .data, .notification: true
+        case .app, .data, .plugins, .notification: true
         case .settings(let step): step.isOfBoat
         case .place: false
         }
     }
 
     /// Whether it closes for someone who is no admin.
-    var isForAdmins: Bool { if case .settings(let step) = self { step.isForAdmins } else { false } }
+    var isForAdmins: Bool {
+        switch self {
+        case .plugins, .place(.plugins): true
+        case .settings(let step): step.isForAdmins
+        default: false
+        }
+    }
 
     /// Whether it talks to the boat's address, or shows what only someone let in can see.
     private var needsBoat: Bool {
         switch self {
-        case .app, .data, .notification: true
+        case .app, .data, .plugins, .notification: true
         case .settings(let step): step.isForAdmins
         case .place: false
         }
@@ -35,8 +42,8 @@ enum Step: Hashable {
     /// Whether its changes are only on that page until they are saved.
     fileprivate var canHoldChanges: Bool {
         switch self {
-        case .app(let app), .settings(.web(let app)): app.isWebUI
-        case .settings(.form): true
+        case .app(let app), .settings(.web(let app)), .plugins(.web(let app)): app.isWebUI
+        case .settings(.form), .plugins(.form): true
         default: false
         }
     }
@@ -79,6 +86,9 @@ private struct StepPage: View {
         case .place(let place): PlacePage(place: place).id(session.id)
         case .app(let app): WebAppView(app: app)
         case .data(let step): DataPage(step: step).modifier(PhonePage())
+        case .plugins(.plugin(let id)): PluginPage(id: id).modifier(PhonePage())
+        case .plugins(.form(let name)): if let file = SettingsFile.all[name] { SettingsFormPage(file: file).modifier(PhonePage()) }
+        case .plugins(.web(let app)): WebAppView(app: app)
         case .notification(let step):
             switch step {
             case .alarm(let id): AlarmPage(id: id).modifier(PhonePage(alarm: id))
@@ -98,6 +108,7 @@ private struct PlacePage: View {
     var body: some View {
         switch place {
         case .data: DataPage(step: .level("")).modifier(PhonePage())
+        case .plugins: PluginsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage())
         case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, hasOwn: true))
         case .settings: SettingsPage().modifier(PhonePage())
         case .home, .dashboard: EmptyView()

@@ -8,11 +8,12 @@ enum Place: Hashable, RawRepresentable, Identifiable {
     case home
     /// Another dashboard, by its id.
     case dashboard(String)
-    case data, notifications, settings
+    case data, plugins, notifications, settings
 
     init?(rawValue: String) {
         switch rawValue {
         case "data": self = .data
+        case "plugins": self = .plugins
         case "notifications": self = .notifications
         case "settings": self = .settings
         case let other where other.hasPrefix("dashboard "): self = .dashboard(String(other.dropFirst(10)))
@@ -25,6 +26,7 @@ enum Place: Hashable, RawRepresentable, Identifiable {
         case .home: "home"
         case .dashboard(let id): "dashboard \(id)"
         case .data: "data"
+        case .plugins: "plugins"
         case .notifications: "notifications"
         case .settings: "settings"
         }
@@ -57,6 +59,7 @@ struct MenuPlace: Identifiable {
     }
 
     static let data = MenuPlace(place: .data, title: "Data", icon: .system("cylinder.split.1x2"))
+    static let plugins = MenuPlace(place: .plugins, title: "Plugins", icon: .system("puzzlepiece.extension"))
     static let notifications = MenuPlace(place: .notifications, title: "Notifications", icon: .system("bell"))
     static let settings = MenuPlace(place: .settings, title: "Settings", icon: .system("gearshape"))
 
@@ -94,9 +97,10 @@ struct MenuPlace: Identifiable {
         }
     }
 
-    /// The menu in order: the dashboards, then Data, Notifications and Settings. Until Home is known there is one dashboard.
-    static func all(_ home: Home?) -> [MenuPlace] {
-        dashboards(home) + [data, notifications, settings]
+    /// The menu in order: the dashboards, then Data, Plugins for an admin, Notifications and Settings. Until Home is known
+    /// there is one dashboard.
+    static func all(_ home: Home?, isAdmin: Bool) -> [MenuPlace] {
+        dashboards(home) + [data] + (isAdmin ? [plugins] : []) + [notifications, settings]
     }
 
     static func dashboards(_ home: Home?) -> [MenuPlace] {
@@ -190,7 +194,7 @@ struct MainView: View {
     }
 
     private func menu(_ session: Session) -> some View {
-        let places = MenuPlace.all(session.home.value)
+        let places = MenuPlace.all(session.home.value, isAdmin: session.access?.isAdmin == true)
         // A dashboard that is gone, another boat's, or the first one now, opens the first one.
         let shown = Binding {
             places.contains { $0.place == place } ? place : .home
@@ -206,6 +210,7 @@ struct MainView: View {
                         // The first keeps its page while the boat's dashboards are read again, as after a sign-in, with what is open on it.
                         HomeView(dashboard: each.dashboard, isFirst: each.place == .home).id("\(session.id) \(each.place.id)")
                     case .data: DataView().id(session.id)
+                    case .plugins: PluginsView().id(session.id)
                     case .notifications: NotificationsView().id(session.id)
                     case .settings: SettingsView()
                     }

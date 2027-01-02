@@ -106,6 +106,8 @@ export function ConnectionPage() {
   const ports = useQuery(queries.serialPorts).data ?? []
   const hasCanboat = useQuery(queries.hasCanboat).data
   const save = useSaveConnection()
+  /** What was last sent is called this. */
+  const [saved, setSaved] = useState<string>()
   const remove = useDeleteConnection()
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
@@ -117,6 +119,7 @@ export function ConnectionPage() {
 
   const onSave = (form: Record<string, unknown>) => {
     const next = toServer(form, connection)
+    setSaved(next.id)
     save.mutate(next, {
       onSuccess: () => {
         if (connection && next.id !== id) moveAsked(connection.id, next.id, remoteOf(toForm(connection)))
@@ -151,7 +154,7 @@ export function ConnectionPage() {
               )}
               {isNew && !found && <Discovered existing={list} />}
               {/* A new page takes this one's place once it's saved under another name, and wouldn't have what is typed meanwhile. */}
-              <div inert={save.isPending && save.variables.id !== id}>
+              <div inert={save.isPending && saved !== id}>
                 <SettingsForm
                   key={found?.id}
                   schema={connectionSchema(ports, connection, hasCanboat)}

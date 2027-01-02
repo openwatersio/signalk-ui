@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react'
-import type { RJSFSchema } from '@rjsf/utils'
+import type { RJSFSchema, UiSchema } from '@rjsf/utils'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { needsRestartFor } from '@/app/waiting'
@@ -24,7 +24,15 @@ import {
   useLogin,
   useSaveSecurity
 } from '@/server/queries'
-import { explainErrors, securityRestart, securitySchema, securityToForm, securityToServer } from '@/settings/security'
+import {
+  explainErrors,
+  securityRestart,
+  securitySchema,
+  securityToForm,
+  securityToServer,
+  SETUP_CODE,
+  username
+} from '@/settings/security'
 import { TurningOff } from './UsersPage'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -68,14 +76,15 @@ function SecurityOff() {
     setIsStartingOver(startOver)
   }
   return (
-    <Page title={backup.data ? 'Security is disabled' : 'Security'} back={BOAT_ADDRESS}>
+    // The form for a first admin says that it's disabled.
+    <Page title={backup.data && !isStartingOver ? 'Security is disabled' : 'Security'} back={BOAT_ADDRESS}>
       <Loaded query={backup} what="the security settings">
         {(hasBackup) =>
           hasBackup && !isStartingOver ? (
             <TurnBackOn enable={enable} send={send} onStartOver={() => choose(true)} />
           ) : (
             <>
-              <TurnOn isSaving={enable.isPending} send={send} />
+              <TurnOn enable={enable} send={send} />
               {hasBackup && (
                 <div className="mt-6 text-center">
                   <Button variant="link" disabled={enable.isPending} onClick={() => choose(false)}>
@@ -141,12 +150,13 @@ function TurnBackOn({ enable, send, onStartOver }: TurnBackOnProps) {
   )
 }
 
-const firstAdminSchema: RJSFSchema = {
+const firstAdminSchema = (needsCode: boolean): RJSFSchema => ({
   type: 'object',
-  required: ['userId', 'password'],
+  required: ['userId', 'password', ...(needsCode ? ['setupCode'] : [])],
   properties: {
-    userId: { type: 'string', title: 'Username', pattern: '^(?!new$)[^/\\\\]+$' },
+    userId: username,
     password: { type: 'string', title: 'Password' },
+    ...(needsCode && { setupCode: { type: 'string', ...SETUP_CODE } }),
     allow_readonly: {
       type: 'boolean',
       title: 'Allow anyone to view data',
@@ -154,10 +164,17 @@ const firstAdminSchema: RJSFSchema = {
       default: true
     }
   }
+})
+const FIRST_ADMIN = firstAdminSchema(false)
+const FIRST_ADMIN_WITH_CODE = firstAdminSchema(true)
+const FIRST_ADMIN_UI: UiSchema = {
+  password: { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-password' } },
+  setupCode: { 'ui:options': { autocomplete: 'off' } }
 }
 
 /** Security starts with one admin, and takes effect when Signal K next starts. */
-function TurnOn({ isSaving, send }: { isSaving: boolean; send: Send }) {
+function TurnOn({ enable, send }: Omit<TurnBackOnProps, 'onStartOver'>) {
+  const { data: login } = useLogin()
   return (
     <>
       <Card className="mb-6 p-4">
@@ -169,21 +186,25 @@ function TurnOn({ isSaving, send }: { isSaving: boolean; send: Send }) {
       </Card>
       <Suspense fallback={<Loading />}>
         <SettingsForm
-          schema={firstAdminSchema}
-          uiSchema={{ password: { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-password' } } }}
+          schema={login?.securitySetupCodeRequired ? FIRST_ADMIN_WITH_CODE : FIRST_ADMIN}
+          uiSchema={FIRST_ADMIN_UI}
           configuration={{}}
-          isSaving={isSaving}
+          isSaving={enable.isPending}
           isFirstTime={false}
           saveLabel="Enable security"
           saveStatus="Not enabled yet"
           transformErrors={explainErrors}
           onSave={(form) => {
-            const body = form as { userId: string; password: string; allow_readonly: boolean }
-            send(body.userId, body).catch((problem: Error) =>
-              toast.error('Couldn’t enable security', { description: problem.message })
-            )
+            const body = form as { userId: string; password: string; allow_readonly: boolean; setupCode?: string }
+            // The form shows what went wrong.
+            send(body.userId, body).catch(() => {})
           }}
         />
+        {enable.isError && (
+          <p role="alert" className="mt-4 px-4 text-destructive">
+            {enable.error.message || 'Couldn’t enable security'}
+          </p>
+        )}
       </Suspense>
     </>
   )
