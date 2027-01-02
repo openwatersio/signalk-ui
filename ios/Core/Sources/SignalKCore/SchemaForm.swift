@@ -33,6 +33,9 @@ public struct SchemaForm: Sendable, Equatable {
         public let isRequired: Bool
         let schema: JSON
 
+        /// Whether a choice can be left empty. One with a default would only get that again.
+        public var canBeTakenBack: Bool { !isRequired && schema["default"] == nil }
+
         /// What could be entered, for a text that can also be anything else.
         public var suggestions: [String] { schema["examples"]?.array?.compactMap(\.string) ?? [] }
 

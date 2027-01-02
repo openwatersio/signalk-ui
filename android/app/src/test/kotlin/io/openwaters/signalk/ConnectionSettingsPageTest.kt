@@ -113,7 +113,7 @@ class ConnectionSettingsPageTest {
     }
 
     /** Opens a connection's settings, with its own page behind them. */
-    private fun open(id: String = "plotter") {
+    private fun open(id: String = "plotter", shows: String = "Connection method") {
         boat.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
         }
@@ -135,7 +135,7 @@ class ConnectionSettingsPageTest {
         compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections); navigator.open(Screen.Connection(id)) }
         see("Enabled")
         compose.runOnIdle { navigator.open(Screen.ConnectionSettings(id)) }
-        see("Connection method")
+        see(shows)
     }
 
     private fun isThere(words: String) = compose.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()
@@ -226,6 +226,17 @@ class ConnectionSettingsPageTest {
         val place = navigator.place
         navigator.go(Place.SETTINGS.takeIf { it != place } ?: return@runOnIdle navigator.behind)
         navigator.behind.also { navigator.go(place) }
+    }
+
+    @Test fun aTypeTheFormDoesNotHaveShowsItsNameAndKeepsItsOptions() {
+        list = """[{"id":"shell","type":"Execute","enabled":true,"logging":false,"options":{"command":"ls"}}]"""
+        open("shell", shows = "Execute")
+        assertFalse("It has no way of connecting", isThere("Connection method"))
+        row("Keep a data log").performClick()
+        save()
+        isAt(Screen.Connection("shell"))
+        val expected = """{"id":"shell","enabled":true,"logging":true,"type":"Execute","options":{"command":"ls"},"originalId":"shell"}"""
+        assertEquals(Json.parseToJsonElement(expected), sent().second)
     }
 
     @Test fun aSaveThatFailsSaysWhyAndKeepsWhatWasTyped() {

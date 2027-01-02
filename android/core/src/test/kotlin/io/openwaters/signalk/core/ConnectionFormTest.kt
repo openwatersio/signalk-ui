@@ -123,12 +123,22 @@ class ConnectionFormTest {
         for (menu in listOf("type", "kind")) assertEquals(start, ConnectionForm(server).entering(start[menu], menu, start))
     }
 
-    @Test fun aTypeTheFormDoesNotHaveIsNotListed() {
-        val odd = connection("""{"id":"odd","type":"Execute","enabled":true,"logging":false,"options":{"command":"ls"}}""")
-        val form = ConnectionForm(odd)
-        assertEquals(mapOf(".type" to SchemaForm.NOT_LISTED), form.form(form.start()).errors(form.start()))
-        val chosen = form.entering(JsonPrimitive("NMEA0183"), "type", form.start())
-        assertEquals("serial", chosen["kind"].string)
+    @Test fun aTypeTheFormDoesNotHaveCanBeLeftAndTakenAgain() {
+        val shell = connection("""{"id":"shell","type":"Execute","enabled":true,"logging":false,"options":{"command":"ls"}}""")
+        val form = ConnectionForm(shell)
+        val other = form.entering(JsonPrimitive("SignalK"), "type", form.start())
+        val again = form.entering(JsonPrimitive("Execute"), "type", other)
+        assertEquals(form.start().withoutEmpty(), again.withoutEmpty())
+        assertEquals(shell.fields["options"], ConnectionForm.body(again, shell)["options"])
+    }
+
+    @Test fun aNameMadeElsewhereIsReadAsItIsWritten() {
+        for (name in listOf("a.b+(c)", """C:\a b""", "[x] $1|y", "{2} ^/é.")) {
+            val form = ConnectionForm(BoatConnection(name, JsonObject(server.fields + ("id" to JsonPrimitive(name)))))
+            fun errors(id: String) = form.start().let { form.form(it).errors(JsonObject(it + ("id" to JsonPrimitive(id)))) }
+            assertEquals(name, emptyMap<String, String>(), errors(name))
+            assertEquals(name, setOf(".id"), errors("$name.").keys)
+        }
     }
 
     @Test fun onlyAnotherServerThatCanBeAskedLacksAccess() {

@@ -88,10 +88,14 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         val kind = values["kind"].string
         val properties = LinkedHashMap(TABLE["common"].fields - "kind")
         val required = mutableListOf("id", "type")
-        // A name made elsewhere that breaks the pattern is kept.
+        // A name made elsewhere that breaks the pattern can stay, and any other has to fit.
         val pattern = properties["id"]["pattern"].string
-        if (connection != null && pattern != null && !javaScriptRegex(pattern).containsMatchIn(connection.id)) properties["id"] = JsonObject(properties["id"].fields - "pattern")
-        properties["type"] = menu("type", TYPES + (PLAYBACK_TYPE to PLAYBACK!!))
+        if (connection != null && pattern != null && !javaScriptRegex(pattern).containsMatchIn(connection.id))
+            properties["id"] = JsonObject(properties["id"].fields + ("pattern" to JsonPrimitive("^${escaped(connection.id)}$|$pattern")))
+        // One the table doesn't have is Execute, which runs a command. It has no title but its name.
+        val types = TYPES + (PLAYBACK_TYPE to PLAYBACK!!)
+        val other = savedType?.takeIf { it.isNotEmpty() && it !in types }
+        properties["type"] = menu("type", if (other == null) types else types + (other to schemaOf("title" to other)))
         if (type in TYPES) {
             properties["kind"] = menu("kind", waysOf(type))
             required += "kind"
@@ -133,31 +137,32 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         else -> JsonObject(values + (name to (value ?: JsonNull)))
     }
 
-    /** The values once someone has chosen another type or another way of connecting. */
+    /**
+     * The values once someone has chosen another type or another way of connecting. What shows both before and after stays,
+     * except that a default goes with what it was for.
+     */
     private fun choose(menu: String, choice: String, values: JsonObject): JsonObject {
         val oldType = values["type"].string
         val oldKind = values["kind"].string
         if (values[menu].string == choice) return values
         val type = if (menu == "type") choice else oldType
-        val ways = waysOf(type)
-        val kind = if (menu == "kind") choice else oldKind?.takeIf { it in ways } ?: ways.keys.firstOrNull()
+        val ways = TYPES[type]["kinds"].fields.keys
+        val kind = if (menu == "kind") choice else oldKind?.takeIf { it in ways } ?: ways.firstOrNull()
         val before = startsOf(oldType, oldKind)
         val after = startsOf(type, kind)
-        val isAllNew = menu == "type" && kind != oldKind
         val next = LinkedHashMap(values)
         next["type"] = JsonPrimitive(type)
         if (kind != null || "kind" in next) next["kind"] = JsonPrimitive(kind)
-        for (name in before.keys) if (name in next && (isAllNew || name !in after)) next[name] = JsonNull
+        for (name in before.keys) if (name in next && name !in after) next[name] = JsonNull
         for ((name, start) in after) {
-            if (start == null) continue
+            val wasShown = name in before
             val value = next[name]
-            val starts = when (value) {
-                null -> true
-                // What someone emptied stays empty while it is in sight.
-                is JsonNull -> name !in before
-                else -> before[name]?.let { isSame(it, value) } == true
-            }
-            if (starts) next[name] = start
+            // What someone emptied stays empty while it is in sight, and what they entered stays.
+            if (value is JsonNull && wasShown) continue
+            if (value != null && value !is JsonNull && before[name]?.let { isSame(it, value) } != true) continue
+            if (start != null) next[name] = start
+            // Left out, and not empty, so that it gets a default again where there is one.
+            else if (wasShown) next -= name
         }
         return JsonObject(next)
     }
@@ -197,7 +202,8 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
             val type = form["type"].string.orEmpty()
             val kind = form["kind"].string
             val before = original?.fields?.get("options").fields
-            val isSameWay = original != null && original.fields["type"].string == type && before["type"].string == kind
+            // Without ways of connecting, all that it has stays.
+            val isSameWay = original != null && original.fields["type"].string == type && (type !in TYPES || before["type"].string == kind)
             val defaults = defaultsOf(type, kind)
             val sent = LinkedHashMap<String, JsonElement?>()
             for (name in shownBy(type, kind)) sent[name] = form[name] ?: defaults[name]
@@ -277,6 +283,9 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         }
     }
 }
+
+/** Text for a pattern that matches only that. */
+private fun escaped(text: String) = text.replace(Regex("""[\\^$.*+?()\[\]{}|/]""")) { "\\${it.value}" }
 
 private fun wayOf(type: String?, kind: String?): JsonElement? = TYPES[type]["kinds"][kind.orEmpty()]
 

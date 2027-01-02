@@ -26,10 +26,15 @@ public struct ConnectionForm: Sendable, Equatable {
         let table = Self.table
         let type = values["type"]?.string, way = values["kind"]?.string
         var id = table.common("id")
-        // One made elsewhere keeps its name, whatever that is.
-        if let connection, let pattern = id["pattern"]?.string, !JavaScriptPattern.matches(pattern, connection.id) { id["pattern"] = nil }
+        // One made elsewhere can keep its name, whatever that is.
+        if let connection, let pattern = id["pattern"]?.string, !JavaScriptPattern.matches(pattern, connection.id) {
+            id["pattern"] = .string("^\(JavaScriptPattern.escaped(connection.id))$|\(pattern)")
+        }
         var typeMenu = table.common("type")
-        typeMenu["oneOf"] = .array(table.typeTitles.map(Self.choice))
+        var types = table.typeTitles
+        // Execute, which runs a command. Signal K only takes one from here when it was started to, and has no title for it.
+        if let other = connection?.type, !other.isEmpty, table.about(other) == nil { types.append((other, other)) }
+        typeMenu["oneOf"] = .array(types.map(Self.choice))
         typeMenu["default"] = table.typeTitles.first.map { .string($0.value) }
 
         var settings: JSON.Object = ["id": .object(id), "enabled": .object(table.common("enabled")), "logging": .object(table.common("logging")), "type": .object(typeMenu)]
@@ -148,29 +153,30 @@ public struct ConnectionForm: Sendable, Equatable {
         return .object(next)
     }
 
-    /// The values once someone chooses another type, or another way of connecting, which `menu` names.
+    /// The values once someone chooses another type, or another way of connecting, which `menu` names. What shows both before
+    /// and after stays, except that a default goes with what it was for.
     public func choose(_ menu: String, _ choice: String, in values: JSON) -> JSON {
-        guard var next = values.object, next[menu] != .string(choice) else { return values }
-        let before = (type: next["type"]?.string, way: next["kind"]?.string)
+        guard let before = values.object, before[menu] != .string(choice) else { return values }
+        let table = Self.table
+        let oldType = before["type"]?.string, oldWay = before["kind"]?.string
+        let type = menu == "type" ? choice : oldType
+        var way = menu == "kind" ? choice : oldWay
+        let ways = type.flatMap { table.types[$0]?["kinds"]?.object?.keys } ?? []
+        if type != oldType, oldWay.map(ways.contains) != true { way = ways.first }
+
+        var next = before
         next[menu] = .string(choice)
-        /// Whether the way of connecting went with the type, and everything it showed with it.
-        var startsOver = false
-        if menu == "type" {
-            let ways = Self.table.types[choice] == nil ? [] : ways(of: choice)
-            if !ways.contains(where: { $0.value == before.way }) {
-                startsOver = true
-                next["kind"] = ways.first.map { .string($0.value) } ?? (next["kind"] == nil ? nil : .null)
-            }
-        }
-        let after = (type: next["type"]?.string, way: next["kind"]?.string)
-        let old = Self.table.fields(before.type, before.way), new = Self.table.fields(after.type, after.way)
-        for name in old where next[name] != nil && (startsOver || !new.contains(name)) { next[name] = .null }
-        for name in new {
-            guard let value = Self.table.defaultValue(of: name, after.type, after.way) else { continue }
-            let now = next[name]
-            // What someone emptied stays empty where it showed before.
-            let isDefault = old.contains(name) ? now == Self.table.defaultValue(of: name, before.type, before.way) : now == .null
-            if now == nil || isDefault { next[name] = value }
+        if way != nil || before["kind"] != nil { next["kind"] = way.map(JSON.string) ?? .null }
+        let shown = table.fields(oldType, oldWay), shows = table.fields(type, way)
+        for name in shown where before[name] != nil && !shows.contains(name) { next[name] = .null }
+        for name in shows {
+            let wasShown = shown.contains(name)
+            // Someone emptied it.
+            if wasShown, before[name] == .null { continue }
+            let old = wasShown ? table.defaultValue(of: name, oldType, oldWay) : nil
+            if let now = before[name], now != .null, now != old { continue }
+            // Without a default it is left out, and not empty, so that it gets one again where there is one.
+            if let value = table.defaultValue(of: name, type, way) { next[name] = value } else if wasShown { next[name] = nil }
         }
         return .object(next)
     }
@@ -180,8 +186,8 @@ public struct ConnectionForm: Sendable, Equatable {
         let was = ConnectionForm(old).start
         var moved = ConnectionForm(new).start.object ?? [:]
         for name in Set((was.object?.keys ?? []) + (values.object?.keys ?? [])) {
-            let (before, now) = (was[name] ?? .null, values[name] ?? .null)
-            if now != before { moved[name] = now }
+            // One that is left out gets a default again in another way of connecting, and one that is empty doesn't.
+            if values[name] ?? .null != was[name] ?? .null { moved[name] = values[name] }
         }
         return .object(moved)
     }
@@ -192,7 +198,8 @@ public struct ConnectionForm: Sendable, Equatable {
     public func body(for values: JSON) -> JSON {
         func value(_ name: String) -> JSON? { values[name].flatMap { $0 == .null ? nil : $0 } }
         let type = value("type")?.string ?? "", way = value("kind")?.string
-        let isSameWay = connection.map { $0.type == type && $0.options["type"]?.string == way } ?? false
+        // Without ways of connecting, all that it has stays.
+        let isSameWay = connection.map { $0.type == type && (Self.table.types[type] == nil || $0.options["type"]?.string == way) } ?? false
         let defaults = Self.table.ownDefaults(type, way)
         let fields = Self.table.fields(type, way)
         var shown = JSON.Object()

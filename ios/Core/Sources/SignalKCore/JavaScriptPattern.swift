@@ -8,6 +8,16 @@ enum JavaScriptPattern {
         return expression.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count)) != nil
     }
 
+    /// Text for a pattern that matches only that.
+    static func escaped(_ text: String) -> String {
+        var result = ""
+        for character in text.unicodeScalars {
+            if #"\^$.*+?()[]{}|/"#.unicodeScalars.contains(character) { result += "\\" }
+            result.unicodeScalars.append(character)
+        }
+        return result
+    }
+
     private static let classes: [Unicode.Scalar: String] = [
         "s": #"\t\n\u000B\f\r\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"#, "d": "0-9", "w": "A-Za-z0-9_"
     ]

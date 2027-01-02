@@ -118,17 +118,35 @@ struct ConnectionFormTests {
         #expect(gpsd["port"] == .null && gpsd["host"] == "localhost")
     }
 
-    @Test func aTypeTheTableDoesntHaveHasToBeChosenAnew() throws {
-        let form = ConnectionForm(try connection(#"{"id":"x","type":"Execute","enabled":true,"logging":false,"options":{"command":"ls"}}"#))
-        #expect(form.schemaForm(for: form.start).errors(in: form.start) == [".type": SchemaForm.notListed])
-        let next = form.updated(form.start, to: form.start.writing("NMEA0183", at: ["type"]))
-        #expect(next["kind"] == "serial" && next["baudrate"] == .number(4800))
+    @Test func aTypeTheTableDoesntHaveComesBackAsItWas() throws {
+        let form = ConnectionForm(try connection(#"{"id":"x","type":"Execute","enabled":true,"logging":false,"options":{"command":"ls","dataType":"NMEA0183"}}"#))
+        let playback = form.updated(form.start, to: ConnectionForm.withoutEmpty(form.start).writing("FileStream", at: ["type"]))
+        let back = form.updated(playback, to: ConnectionForm.withoutEmpty(playback).writing("Execute", at: ["type"]))
+        #expect(form.schemaForm(for: back).errors(in: back).isEmpty)
+        #expect(same(form.body(for: back)["options"], form.connection.map { .object($0.options) }))
+    }
+
+    /// An address that was left out isn't one that someone emptied, also once the connection has changed elsewhere.
+    @Test func aSettingLeftOutGetsADefaultAgain() throws {
+        let old = try connection(#"{"id":"x","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"gpsd","host":"localhost","port":2947}}"#)
+        let form = ConnectionForm(old)
+        let tcp = form.updated(form.start, to: form.start.writing("tcp", at: ["kind"]))
+        #expect(tcp["host"] == nil)
+        let moved = ConnectionForm.moved(tcp, from: old, to: old.enabled(false))
+        #expect(moved["host"] == nil)
+        #expect(form.updated(moved, to: moved.writing("gpsd", at: ["kind"]))["host"] == "localhost")
+    }
+
+    @Test func aMenuWithADefaultCantBeTakenBack() {
+        let values = object(["type": "SignalK", "kind": "ws"])
+        let field = ConnectionForm().schemaForm(for: values).groups(for: values).flatMap(\.fields).first { $0.id == ".selfHandling" }
+        #expect(field?.isRequired == false && field?.canBeTakenBack == false)
     }
 
     @Test func keepsWhatSomeoneEnteredWhenTheConnectionChanges() throws {
         let old = try connection(Self.server)
         let new = try connection(#"{"id":"other","type":"SignalK","enabled":false,"logging":true,"options":{"type":"ws","host":"b","port":3000,"token":"abc"}}"#)
-        let typed = ConnectionForm(old).start.writing("c", at: ["host"]).writing(nil, at: ["port"])
+        let typed = ConnectionForm(old).start.writing("c", at: ["host"]).writing(.null, at: ["port"])
         let moved = ConnectionForm.moved(typed, from: old, to: new)
         #expect(moved["host"] == "c" && moved["port"] == .null)
         #expect(moved["token"] == "abc" && moved["logging"] == true && moved["enabled"] == false)
