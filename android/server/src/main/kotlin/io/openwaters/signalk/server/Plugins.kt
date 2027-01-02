@@ -100,9 +100,9 @@ const val CATALOG_AGE_MS = 10 * 60_000L
 /**
  * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered.
  * From here on the package is among [Session.installs] and listed as being installed: a restart waits for it, and
- * asking for it again does nothing. It is let go once the store lists how it ended. One the store leaves out is let
- * go once npm's log has a result for this version, or once the app has connected again to a Signal K whose log doesn't
- * show npm at work on it.
+ * asking for it again does nothing. It is let go once the store lists how it ended. One the store doesn't list as
+ * changing, or whose answer was lost, is let go once npm's log has a result for this version, or once the app has
+ * connected again to a Signal K whose log doesn't show npm at work on it.
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
  * @param newsMs how long the store has to list the change after an answer that was lost, before that is said.
@@ -121,6 +121,12 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         fun seen() = pluginsNow.value.plugins.letGo(id).all.find { it.id == id }.let { it?.change to it?.installed?.version }
         val was = seen()
         val install = hold(id, version)
+        // An earlier try at this version has left its log, which would read as the end of this one.
+        install.earlier = try {
+            http.ask(installLog(id)).takeIf { (it as? JsonObject)?.containsKey("code") == true }
+        } catch (_: IOException) {
+            null
+        }
         // Without the server's own answer it can have taken it all the same.
         val unanswered = try {
             http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
@@ -134,6 +140,7 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             }
             error
         }
+        install.isLost = unanswered != null
         install.isAnswered = true
         // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
         if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }

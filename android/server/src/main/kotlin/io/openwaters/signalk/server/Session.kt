@@ -293,6 +293,10 @@ class Session(
     internal class Install(val version: String, val stream: Stream?) {
         /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
         var isAnswered = false
+        /** Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to. */
+        var isLost = false
+        /** The finished log Signal K had for the package before this was asked. It keeps that one until npm begins again, so it says nothing of this try. */
+        var earlier: JsonElement? = null
     }
 
     /** Counts a package as being installed from here on, listed as it was last known. */
@@ -312,44 +316,48 @@ class Session(
         pluginsNow.update { it.copy(plugins = it.plugins.letGo(id)) }
     }
 
-    /** The names in one of the store's lists. */
-    private fun names(store: JsonElement?, list: String) = store[list].array.mapNotNull { it["name"].string }
+    /** Where Signal K has what npm said about a package. */
+    internal fun installLog(id: String) = "/skServer/appstore/installLog/" + id.split("/").joinToString("/") { part(it) }
+
+    /** The packages the store lists as waiting or under way. */
+    private fun atWork(store: JsonElement?) = store["installing"].array.filter { it["isWaiting"].bool == true || it["isInstalling"].bool == true }.mapNotNullTo(mutableSetOf()) { it["name"].string }
 
     /**
-     * Lets go of the installs that the store lists and no longer lists as waiting or under way: it then says how each
-     * ended. One it still works on stays held, since a later answer can leave it out. The copy of the store that a
-     * server without the internet keeps is from before the install, and says nothing of it.
+     * Lets go of the installs that Signal K took and that the store lists as over: it then says how each ended. One it
+     * still works on stays held, since a later answer can leave it out. The copy of the store that a server without the
+     * internet keeps is from before the install, and says nothing of it. Neither does the store of one whose answer was
+     * lost, which can be the end of an earlier try.
      *
      * @param store the store's whole answer, or its news of a change.
      */
     private fun settleListed(store: JsonElement?) {
         if (store["fromCache"].bool == true) return
-        val listed = listOf("available", "installed", "installing").flatMapTo(mutableSetOf()) { names(store, it) }
-        val atWork = store["installing"].array.filter { it["isWaiting"].bool == true || it["isInstalling"].bool == true }.mapNotNullTo(mutableSetOf()) { it["name"].string }
+        val atWork = atWork(store)
+        val changing = store["installing"].array.mapNotNullTo(mutableSetOf()) { it["name"].string }
         for ((id, holder) in installHolders.toMap()) {
-            val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
-            if (id in listed && id !in atWork) letGo(id, install)
+            val install = (holder as? Install)?.takeIf { it.isAnswered && !it.isLost } ?: continue
+            if (id in changing && id !in atWork) letGo(id, install)
         }
     }
 
     /**
-     * Looks up what became of the installs the store leaves out. A server that can't reach the store, or was refused
-     * part of it, leaves out one that is being installed for the first time, and sends no news of it. npm's own log
-     * then says when it has finished with the version that was asked for. Signal K has no log for one until npm begins,
-     * and keeps the log of an earlier try, so one without a log, or with a log for another version, can be waiting its
-     * turn. That holds until the app has connected again: a Signal K that restarted has forgotten its queue, and only
-     * one whose log still shows npm at work on this version is known not to have.
+     * Looks up what became of the installs the store doesn't list as changing. A server that can't reach the store, or
+     * was refused part of it, leaves out one that is being installed for the first time, and sends no news of it. npm's
+     * own log then says when it has finished with the version that was asked for. Signal K has no log for one until npm
+     * begins, and keeps the log of an earlier try, so one without a log, with a log for another version, or with the
+     * log it had before this was asked, can be waiting its turn. That holds until the app has connected again: a Signal K that restarted has forgotten its queue,
+     * and only one whose log still shows npm at work on this version is known not to have.
      *
      * @param store the store's answer, or nothing from a server with its store turned off.
      */
     private suspend fun settleUnlisted(http: Http, store: JsonElement?) {
-        val listed = if (store["fromCache"].bool == true) emptySet() else listOf("available", "installed", "installing").flatMapTo(mutableSetOf()) { names(store, it) }
+        val atWork = if (store["fromCache"].bool == true) emptySet() else atWork(store)
         val before = era
         for ((id, holder) in installHolders.toMap()) {
             val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
-            if (id in listed) continue
+            if (id in atWork) continue
             val said = try {
-                http.ask("/skServer/appstore/installLog/" + id.split("/").joinToString("/") { part(it) })
+                http.ask(installLog(id))
             } catch (error: ServerError) {
                 // Anything but "no log" says nothing about the install.
                 if (error.status != 404) continue
@@ -358,7 +366,7 @@ class Session(
                 continue
             }
             if (!isStill(before, http)) return
-            val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version }
+            val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version && it != install.earlier }
             // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
             val isOver = log?.containsKey("code") == true
             val isAtWork = log?.containsKey("code") == false
