@@ -1,0 +1,4547 @@
+{
+  "about": "The form for a connection, which src/settings/connection-kinds.json describes. A case leaves out what there is none of: `connection` is the saved one the form is for, and a new one has none, `ports` are the serial ports Signal K has, and `hasCanboat` is whether it has canboat’s programs. In a form, null is a setting that is there and empty. One that isn’t there gets its default, and an empty one only where `choose` says so. `choices` has what the menu of one `setting` offers, in order, once the `type` and the `kind`, the way of connecting, are chosen. `fields` has the settings that then show, in order, with the ones that are required, the defaults, and what a text field suggests. `errors` has what is said about a form that someone tries to save, by setting, and nothing when it can be saved. `toForm` reads a connection into a form, and `toServer` has what saving a form sends. `choose` has the whole form before and after someone changes the type or the way of connecting. `found` has the form for a connection Signal K found, given the names others have. `notAdded` has the ones it found that aren’t a connection yet, by id. `describeFound` has the name and the line under it for each one it found.",
+  "choices": [
+    {
+      "name": "offers every type, in order",
+      "setting": "type",
+      "expected": [
+        {
+          "const": "NMEA2000",
+          "title": "NMEA 2000"
+        },
+        {
+          "const": "NMEA0183",
+          "title": "NMEA 0183"
+        },
+        {
+          "const": "SignalK",
+          "title": "Signal K"
+        },
+        {
+          "const": "Seatalk",
+          "title": "SeaTalk 1, through GPIO"
+        },
+        {
+          "const": "FileStream",
+          "title": "Playback from a file"
+        }
+      ]
+    },
+    {
+      "name": "keeps a type that the form doesn’t know",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        }
+      },
+      "setting": "type",
+      "expected": [
+        {
+          "const": "NMEA2000",
+          "title": "NMEA 2000"
+        },
+        {
+          "const": "NMEA0183",
+          "title": "NMEA 0183"
+        },
+        {
+          "const": "SignalK",
+          "title": "Signal K"
+        },
+        {
+          "const": "Seatalk",
+          "title": "SeaTalk 1, through GPIO"
+        },
+        {
+          "const": "FileStream",
+          "title": "Playback from a file"
+        },
+        {
+          "const": "Execute",
+          "title": "Execute"
+        }
+      ]
+    },
+    {
+      "name": "offers the ways to connect NMEA 2000, without the ones that need canboat",
+      "type": "NMEA2000",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ngt-1-canboatjs",
+          "title": "Actisense NGT-1, over USB"
+        },
+        {
+          "const": "ikonvert-canboatjs",
+          "title": "Digital Yacht iKonvert, over USB"
+        },
+        {
+          "const": "ydwg02-usb-canboatjs",
+          "title": "Yacht Devices YDNU-02 or YDWG-02, over USB"
+        },
+        {
+          "const": "ydwg02-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over TCP"
+        },
+        {
+          "const": "ydwg02-udp-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over UDP"
+        },
+        {
+          "const": "navlink2-tcp-canboatjs",
+          "title": "Digital Yacht NavLink 2, over TCP"
+        },
+        {
+          "const": "w2k-1-n2k-ascii-canboatjs",
+          "title": "Actisense W2K-1, N2K ASCII"
+        },
+        {
+          "const": "w2k-1-n2k-actisense-canboatjs",
+          "title": "Actisense W2K-1, Actisense format"
+        },
+        {
+          "const": "canbus-canboatjs",
+          "title": "CAN bus on Signal K’s computer (SocketCAN)"
+        },
+        {
+          "const": "maretron-ipg-canboatjs",
+          "title": "Maretron IPG100, over TCP"
+        },
+        {
+          "const": "n2k-ip-gateway-canboatjs",
+          "title": "Another gateway, over TCP"
+        },
+        {
+          "const": "canboat-csv-canboatjs",
+          "title": "canboat-pipeline, over TCP"
+        }
+      ]
+    },
+    {
+      "name": "offers what needs canboat when Signal K has it",
+      "hasCanboat": true,
+      "type": "NMEA2000",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ngt-1-canboatjs",
+          "title": "Actisense NGT-1, over USB"
+        },
+        {
+          "const": "ikonvert-canboatjs",
+          "title": "Digital Yacht iKonvert, over USB"
+        },
+        {
+          "const": "ydwg02-usb-canboatjs",
+          "title": "Yacht Devices YDNU-02 or YDWG-02, over USB"
+        },
+        {
+          "const": "ydwg02-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over TCP"
+        },
+        {
+          "const": "ydwg02-udp-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over UDP"
+        },
+        {
+          "const": "navlink2-tcp-canboatjs",
+          "title": "Digital Yacht NavLink 2, over TCP"
+        },
+        {
+          "const": "w2k-1-n2k-ascii-canboatjs",
+          "title": "Actisense W2K-1, N2K ASCII"
+        },
+        {
+          "const": "w2k-1-n2k-actisense-canboatjs",
+          "title": "Actisense W2K-1, Actisense format"
+        },
+        {
+          "const": "canbus-canboatjs",
+          "title": "CAN bus on Signal K’s computer (SocketCAN)"
+        },
+        {
+          "const": "maretron-ipg-canboatjs",
+          "title": "Maretron IPG100, over TCP"
+        },
+        {
+          "const": "n2k-ip-gateway-canboatjs",
+          "title": "Another gateway, over TCP"
+        },
+        {
+          "const": "canboat-csv-canboatjs",
+          "title": "canboat-pipeline, over TCP"
+        },
+        {
+          "const": "ngt-1",
+          "title": "Actisense NGT-1, over USB, read by canboat"
+        },
+        {
+          "const": "canbus",
+          "title": "CAN bus on Signal K’s computer, read by canboat"
+        }
+      ]
+    },
+    {
+      "name": "offers what needs canboat to the connection that uses it",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "canbus",
+          "interface": "can0"
+        }
+      },
+      "type": "NMEA2000",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ngt-1-canboatjs",
+          "title": "Actisense NGT-1, over USB"
+        },
+        {
+          "const": "ikonvert-canboatjs",
+          "title": "Digital Yacht iKonvert, over USB"
+        },
+        {
+          "const": "ydwg02-usb-canboatjs",
+          "title": "Yacht Devices YDNU-02 or YDWG-02, over USB"
+        },
+        {
+          "const": "ydwg02-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over TCP"
+        },
+        {
+          "const": "ydwg02-udp-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over UDP"
+        },
+        {
+          "const": "navlink2-tcp-canboatjs",
+          "title": "Digital Yacht NavLink 2, over TCP"
+        },
+        {
+          "const": "w2k-1-n2k-ascii-canboatjs",
+          "title": "Actisense W2K-1, N2K ASCII"
+        },
+        {
+          "const": "w2k-1-n2k-actisense-canboatjs",
+          "title": "Actisense W2K-1, Actisense format"
+        },
+        {
+          "const": "canbus-canboatjs",
+          "title": "CAN bus on Signal K’s computer (SocketCAN)"
+        },
+        {
+          "const": "maretron-ipg-canboatjs",
+          "title": "Maretron IPG100, over TCP"
+        },
+        {
+          "const": "n2k-ip-gateway-canboatjs",
+          "title": "Another gateway, over TCP"
+        },
+        {
+          "const": "canboat-csv-canboatjs",
+          "title": "canboat-pipeline, over TCP"
+        },
+        {
+          "const": "canbus",
+          "title": "CAN bus on Signal K’s computer, read by canboat"
+        }
+      ]
+    },
+    {
+      "name": "offers the ways to connect NMEA 0183",
+      "type": "NMEA0183",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "serial",
+          "title": "Serial port or USB"
+        },
+        {
+          "const": "tcp",
+          "title": "TCP, from another device"
+        },
+        {
+          "const": "tcpserver",
+          "title": "TCP, sent to Signal K, usually on port 10110"
+        },
+        {
+          "const": "udp",
+          "title": "UDP"
+        },
+        {
+          "const": "gpsd",
+          "title": "gpsd"
+        }
+      ]
+    },
+    {
+      "name": "offers the ways to connect Signal K",
+      "type": "SignalK",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ws",
+          "title": "WebSocket"
+        },
+        {
+          "const": "wss",
+          "title": "Secure WebSocket"
+        },
+        {
+          "const": "tcp",
+          "title": "TCP"
+        },
+        {
+          "const": "udp",
+          "title": "UDP"
+        },
+        {
+          "const": "serial",
+          "title": "Serial port or USB"
+        }
+      ]
+    },
+    {
+      "name": "offers the ways to connect SeaTalk 1",
+      "type": "Seatalk",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "gpiod",
+          "title": "gpiod"
+        },
+        {
+          "const": "pigpio",
+          "title": "pigpio"
+        }
+      ]
+    },
+    {
+      "name": "keeps a way of connecting it doesn’t know as a choice",
+      "connection": {
+        "id": "odd",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery",
+          "host": "a"
+        }
+      },
+      "type": "NMEA0183",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "serial",
+          "title": "Serial port or USB"
+        },
+        {
+          "const": "tcp",
+          "title": "TCP, from another device"
+        },
+        {
+          "const": "tcpserver",
+          "title": "TCP, sent to Signal K, usually on port 10110"
+        },
+        {
+          "const": "udp",
+          "title": "UDP"
+        },
+        {
+          "const": "gpsd",
+          "title": "gpsd"
+        },
+        {
+          "const": "mystery",
+          "title": "mystery"
+        }
+      ]
+    },
+    {
+      "name": "keeps that only for the type it is of",
+      "connection": {
+        "id": "odd",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery",
+          "host": "a"
+        }
+      },
+      "type": "SignalK",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ws",
+          "title": "WebSocket"
+        },
+        {
+          "const": "wss",
+          "title": "Secure WebSocket"
+        },
+        {
+          "const": "tcp",
+          "title": "TCP"
+        },
+        {
+          "const": "udp",
+          "title": "UDP"
+        },
+        {
+          "const": "serial",
+          "title": "Serial port or USB"
+        }
+      ]
+    },
+    {
+      "name": "keeps a way to connect NMEA 2000 it doesn’t know, without the ones that need canboat",
+      "connection": {
+        "id": "odd",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery"
+        }
+      },
+      "type": "NMEA2000",
+      "setting": "kind",
+      "expected": [
+        {
+          "const": "ngt-1-canboatjs",
+          "title": "Actisense NGT-1, over USB"
+        },
+        {
+          "const": "ikonvert-canboatjs",
+          "title": "Digital Yacht iKonvert, over USB"
+        },
+        {
+          "const": "ydwg02-usb-canboatjs",
+          "title": "Yacht Devices YDNU-02 or YDWG-02, over USB"
+        },
+        {
+          "const": "ydwg02-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over TCP"
+        },
+        {
+          "const": "ydwg02-udp-canboatjs",
+          "title": "Yacht Devices YDWG-02 or YDEN-02, over UDP"
+        },
+        {
+          "const": "navlink2-tcp-canboatjs",
+          "title": "Digital Yacht NavLink 2, over TCP"
+        },
+        {
+          "const": "w2k-1-n2k-ascii-canboatjs",
+          "title": "Actisense W2K-1, N2K ASCII"
+        },
+        {
+          "const": "w2k-1-n2k-actisense-canboatjs",
+          "title": "Actisense W2K-1, Actisense format"
+        },
+        {
+          "const": "canbus-canboatjs",
+          "title": "CAN bus on Signal K’s computer (SocketCAN)"
+        },
+        {
+          "const": "maretron-ipg-canboatjs",
+          "title": "Maretron IPG100, over TCP"
+        },
+        {
+          "const": "n2k-ip-gateway-canboatjs",
+          "title": "Another gateway, over TCP"
+        },
+        {
+          "const": "canboat-csv-canboatjs",
+          "title": "canboat-pipeline, over TCP"
+        },
+        {
+          "const": "mystery",
+          "title": "mystery"
+        }
+      ]
+    },
+    {
+      "name": "offers what another gateway can send",
+      "type": "NMEA2000",
+      "kind": "n2k-ip-gateway-canboatjs",
+      "setting": "format",
+      "expected": [
+        {
+          "const": "candump3",
+          "title": "candump3"
+        },
+        {
+          "const": "candump2",
+          "title": "candump2"
+        },
+        {
+          "const": "candump1",
+          "title": "candump1"
+        },
+        {
+          "const": "ydraw",
+          "title": "Yacht Devices RAW"
+        },
+        {
+          "const": "actisense",
+          "title": "Actisense, separated by commas"
+        },
+        {
+          "const": "actisense-n2k-ascii",
+          "title": "Actisense N2K ASCII"
+        },
+        {
+          "const": "pcdin",
+          "title": "PCDIN"
+        }
+      ]
+    },
+    {
+      "name": "keeps a format it doesn’t know as a choice",
+      "connection": {
+        "id": "mine",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "n2k-ip-gateway-canboatjs",
+          "format": "mystery"
+        }
+      },
+      "type": "NMEA2000",
+      "kind": "n2k-ip-gateway-canboatjs",
+      "setting": "format",
+      "expected": [
+        {
+          "const": "candump3",
+          "title": "candump3"
+        },
+        {
+          "const": "candump2",
+          "title": "candump2"
+        },
+        {
+          "const": "candump1",
+          "title": "candump1"
+        },
+        {
+          "const": "ydraw",
+          "title": "Yacht Devices RAW"
+        },
+        {
+          "const": "actisense",
+          "title": "Actisense, separated by commas"
+        },
+        {
+          "const": "actisense-n2k-ascii",
+          "title": "Actisense N2K ASCII"
+        },
+        {
+          "const": "pcdin",
+          "title": "PCDIN"
+        },
+        {
+          "const": "mystery",
+          "title": "mystery"
+        }
+      ]
+    },
+    {
+      "name": "offers whose boat another server is on",
+      "type": "SignalK",
+      "kind": "ws",
+      "setting": "selfHandling",
+      "expected": [
+        {
+          "const": "useRemoteSelf",
+          "title": "Same as this boat"
+        },
+        {
+          "const": "noSelf",
+          "title": "Another boat"
+        }
+      ]
+    },
+    {
+      "name": "keeps a boat set by hand as a choice",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "manualSelf",
+          "remoteSelf": "vessels.urn:x"
+        }
+      },
+      "type": "SignalK",
+      "kind": "ws",
+      "setting": "selfHandling",
+      "expected": [
+        {
+          "const": "useRemoteSelf",
+          "title": "Same as this boat"
+        },
+        {
+          "const": "noSelf",
+          "title": "Another boat"
+        },
+        {
+          "const": "manualSelf",
+          "title": "Set by hand"
+        }
+      ]
+    },
+    {
+      "name": "offers the formats of a file",
+      "type": "FileStream",
+      "setting": "dataType",
+      "expected": [
+        {
+          "const": "NMEA0183",
+          "title": "NMEA 0183"
+        },
+        {
+          "const": "NMEA2000JS",
+          "title": "NMEA 2000, canboat JSON"
+        },
+        {
+          "const": "NMEA2000YD",
+          "title": "NMEA 2000, Yacht Devices"
+        },
+        {
+          "const": "NMEA2000IK",
+          "title": "NMEA 2000, iKonvert"
+        },
+        {
+          "const": "SignalK",
+          "title": "Signal K"
+        },
+        {
+          "const": "Multiplexed",
+          "title": "Multiplexed"
+        }
+      ]
+    },
+    {
+      "name": "offers the format that needs canboat when Signal K has it",
+      "hasCanboat": true,
+      "type": "FileStream",
+      "setting": "dataType",
+      "expected": [
+        {
+          "const": "NMEA0183",
+          "title": "NMEA 0183"
+        },
+        {
+          "const": "NMEA2000JS",
+          "title": "NMEA 2000, canboat JSON"
+        },
+        {
+          "const": "NMEA2000YD",
+          "title": "NMEA 2000, Yacht Devices"
+        },
+        {
+          "const": "NMEA2000IK",
+          "title": "NMEA 2000, iKonvert"
+        },
+        {
+          "const": "SignalK",
+          "title": "Signal K"
+        },
+        {
+          "const": "Multiplexed",
+          "title": "Multiplexed"
+        },
+        {
+          "const": "NMEA2000",
+          "title": "NMEA 2000, read by canboat"
+        }
+      ]
+    },
+    {
+      "name": "offers the format that needs canboat to the file that has it",
+      "connection": {
+        "id": "file",
+        "type": "FileStream",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "dataType": "NMEA2000",
+          "filename": "/x.log"
+        }
+      },
+      "type": "FileStream",
+      "setting": "dataType",
+      "expected": [
+        {
+          "const": "NMEA0183",
+          "title": "NMEA 0183"
+        },
+        {
+          "const": "NMEA2000JS",
+          "title": "NMEA 2000, canboat JSON"
+        },
+        {
+          "const": "NMEA2000YD",
+          "title": "NMEA 2000, Yacht Devices"
+        },
+        {
+          "const": "NMEA2000IK",
+          "title": "NMEA 2000, iKonvert"
+        },
+        {
+          "const": "SignalK",
+          "title": "Signal K"
+        },
+        {
+          "const": "Multiplexed",
+          "title": "Multiplexed"
+        },
+        {
+          "const": "NMEA2000",
+          "title": "NMEA 2000, read by canboat"
+        }
+      ]
+    },
+    {
+      "name": "keeps a file’s format it doesn’t know as a choice",
+      "connection": {
+        "id": "file",
+        "type": "FileStream",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "dataType": "mystery",
+          "filename": "/x.log"
+        }
+      },
+      "type": "FileStream",
+      "setting": "dataType",
+      "expected": [
+        {
+          "const": "NMEA0183",
+          "title": "NMEA 0183"
+        },
+        {
+          "const": "NMEA2000JS",
+          "title": "NMEA 2000, canboat JSON"
+        },
+        {
+          "const": "NMEA2000YD",
+          "title": "NMEA 2000, Yacht Devices"
+        },
+        {
+          "const": "NMEA2000IK",
+          "title": "NMEA 2000, iKonvert"
+        },
+        {
+          "const": "SignalK",
+          "title": "Signal K"
+        },
+        {
+          "const": "Multiplexed",
+          "title": "Multiplexed"
+        },
+        {
+          "const": "mystery",
+          "title": "mystery"
+        }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "name": "shows what NMEA 2000 · Actisense NGT-1, over USB needs",
+      "type": "NMEA2000",
+      "kind": "ngt-1-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device", "baudrate"],
+        "required": ["id", "type", "kind", "device"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "baudrate": 115200
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Digital Yacht iKonvert, over USB needs",
+      "type": "NMEA2000",
+      "kind": "ikonvert-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device"],
+        "required": ["id", "type", "kind", "device"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Yacht Devices YDNU-02 or YDWG-02, over USB needs",
+      "type": "NMEA2000",
+      "kind": "ydwg02-usb-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device"],
+        "required": ["id", "type", "kind", "device"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Yacht Devices YDWG-02 or YDEN-02, over TCP needs",
+      "type": "NMEA2000",
+      "kind": "ydwg02-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Yacht Devices YDWG-02 or YDEN-02, over UDP needs",
+      "type": "NMEA2000",
+      "kind": "ydwg02-udp-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Digital Yacht NavLink 2, over TCP needs",
+      "type": "NMEA2000",
+      "kind": "navlink2-tcp-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Actisense W2K-1, N2K ASCII needs",
+      "type": "NMEA2000",
+      "kind": "w2k-1-n2k-ascii-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Actisense W2K-1, Actisense format needs",
+      "type": "NMEA2000",
+      "kind": "w2k-1-n2k-actisense-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · CAN bus on Signal K’s computer (SocketCAN) needs",
+      "type": "NMEA2000",
+      "kind": "canbus-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "interface"],
+        "required": ["id", "type", "kind", "interface"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "interface": "can0"
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Maretron IPG100, over TCP needs",
+      "type": "NMEA2000",
+      "kind": "maretron-ipg-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port", "password"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "host": "ipg100",
+          "port": 6543
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Another gateway, over TCP needs",
+      "type": "NMEA2000",
+      "kind": "n2k-ip-gateway-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port", "format"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 2599,
+          "format": "candump3"
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · canboat-pipeline, over TCP needs",
+      "type": "NMEA2000",
+      "kind": "canboat-csv-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port", "inputPort"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 2603,
+          "inputPort": 2600
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · Actisense NGT-1, over USB, read by canboat needs",
+      "hasCanboat": true,
+      "type": "NMEA2000",
+      "kind": "ngt-1",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device", "baudrate"],
+        "required": ["id", "type", "kind", "device"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "baudrate": 115200
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 2000 · CAN bus on Signal K’s computer, read by canboat needs",
+      "hasCanboat": true,
+      "type": "NMEA2000",
+      "kind": "canbus",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "interface"],
+        "required": ["id", "type", "kind", "interface"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "interface": "can0"
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 0183 · Serial port or USB needs",
+      "type": "NMEA0183",
+      "kind": "serial",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device", "baudrate"],
+        "required": ["id", "type", "kind", "device"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "baudrate": 4800
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 0183 · TCP, from another device needs",
+      "type": "NMEA0183",
+      "kind": "tcp",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 10110
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 0183 · TCP, sent to Signal K, usually on port 10110 needs",
+      "type": "NMEA0183",
+      "kind": "tcpserver",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind"],
+        "required": ["id", "type", "kind"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 0183 · UDP needs",
+      "type": "NMEA0183",
+      "kind": "udp",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "port"],
+        "required": ["id", "type", "kind"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 10110
+        }
+      }
+    },
+    {
+      "name": "shows what NMEA 0183 · gpsd needs",
+      "type": "NMEA0183",
+      "kind": "gpsd",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "host": "localhost",
+          "port": 2947
+        }
+      }
+    },
+    {
+      "name": "shows what Signal K · WebSocket needs",
+      "type": "SignalK",
+      "kind": "ws",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port", "selfHandling"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 3000,
+          "selfHandling": "useRemoteSelf"
+        }
+      }
+    },
+    {
+      "name": "shows what Signal K · Secure WebSocket needs",
+      "type": "SignalK",
+      "kind": "wss",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port", "selfHandling", "selfsignedcert"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 3443,
+          "selfHandling": "useRemoteSelf"
+        }
+      }
+    },
+    {
+      "name": "shows what Signal K · TCP needs",
+      "type": "SignalK",
+      "kind": "tcp",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port", "selfHandling"],
+        "required": ["id", "type", "kind", "host"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "port": 8375,
+          "selfHandling": "useRemoteSelf"
+        }
+      }
+    },
+    {
+      "name": "shows what Signal K · UDP needs",
+      "type": "SignalK",
+      "kind": "udp",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "port", "selfHandling"],
+        "required": ["id", "type", "kind", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "selfHandling": "useRemoteSelf"
+        }
+      }
+    },
+    {
+      "name": "shows what Signal K · Serial port or USB needs",
+      "type": "SignalK",
+      "kind": "serial",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device", "baudrate"],
+        "required": ["id", "type", "kind", "device", "baudrate"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what SeaTalk 1, through GPIO · gpiod needs",
+      "type": "Seatalk",
+      "kind": "gpiod",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "gpio", "gpioInvert"],
+        "required": ["id", "type", "kind", "gpio"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what SeaTalk 1, through GPIO · pigpio needs",
+      "type": "Seatalk",
+      "kind": "pigpio",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "gpio", "gpioInvert"],
+        "required": ["id", "type", "kind", "gpio"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what playback needs",
+      "type": "FileStream",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "dataType", "filename"],
+        "required": ["id", "type", "dataType", "filename"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "dataType": "NMEA0183"
+        }
+      }
+    },
+    {
+      "name": "suggests the ports Signal K has",
+      "ports": ["/dev/ttyUSB0", "/dev/serial/by-id/gps"],
+      "type": "NMEA0183",
+      "kind": "serial",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "device", "baudrate"],
+        "required": ["id", "type", "kind", "device"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "baudrate": 4800
+        },
+        "suggestions": {
+          "device": ["/dev/ttyUSB0", "/dev/serial/by-id/gps"]
+        }
+      }
+    },
+    {
+      "name": "shows only what every connection has for a way of connecting it doesn’t know",
+      "connection": {
+        "id": "odd",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery",
+          "host": "a"
+        }
+      },
+      "type": "NMEA0183",
+      "kind": "mystery",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind"],
+        "required": ["id", "type", "kind"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows what a connection that uses canboat needs, without canboat",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "canbus",
+          "interface": "can0"
+        }
+      },
+      "type": "NMEA2000",
+      "kind": "canbus",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "interface"],
+        "required": ["id", "type", "kind", "interface"],
+        "defaults": {
+          "enabled": true,
+          "logging": false,
+          "interface": "can0"
+        }
+      }
+    },
+    {
+      "name": "asks a gateway over UDP that had an address for one",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true,
+          "host": "10.0.0.7"
+        }
+      },
+      "type": "NMEA2000",
+      "kind": "ydwg02-udp-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "host", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "doesn’t ask a gateway over UDP that never had an address for one",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true
+        }
+      },
+      "type": "NMEA2000",
+      "kind": "ydwg02-udp-canboatjs",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type", "kind", "host", "port"],
+        "required": ["id", "type", "kind", "port"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    },
+    {
+      "name": "shows only what every connection has for a type that the form doesn’t know",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        }
+      },
+      "type": "Execute",
+      "expected": {
+        "shows": ["id", "enabled", "logging", "type"],
+        "required": ["id", "type"],
+        "defaults": {
+          "enabled": true,
+          "logging": false
+        }
+      }
+    }
+  ],
+  "errors": [
+    {
+      "name": "finds nothing wrong with a complete form",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "refuses a name with a dot",
+      "form": {
+        "id": "my.gps",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses a name with a space",
+      "form": {
+        "id": "my gps",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses a name with a non-breaking space",
+      "form": {
+        "id": "a\u00a0b",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses a name with a zero-width no-break space",
+      "form": {
+        "id": "a\ufeffb",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "takes a name with a next-line character",
+      "form": {
+        "id": "a\u0085b",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "refuses a name with a line break at its end",
+      "form": {
+        "id": "gps\n",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses “new” as a name",
+      "form": {
+        "id": "new",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses “New” as a name",
+      "form": {
+        "id": "New",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "takes a name that starts with new",
+      "form": {
+        "id": "newer",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "refuses a dot in a new name for a connection whose own has none",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "lets a connection named “nav.plotter” elsewhere keep its name",
+      "connection": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "lets a connection named “nav plotter” elsewhere keep its name",
+      "connection": {
+        "id": "nav plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "nav plotter",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "lets a connection named “new” elsewhere keep its name",
+      "connection": {
+        "id": "new",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "new",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "lets a connection named “Zeus (12345)” elsewhere keep its name",
+      "connection": {
+        "id": "Zeus (12345)",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "Zeus (12345)",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "lets a connection named “nav.plotter” elsewhere take a name that fits",
+      "connection": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {}
+    },
+    {
+      "name": "refuses “new” as another name for a connection named “nav.plotter”",
+      "connection": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "new",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses another name with a dot for a connection named “nav.plotter”",
+      "connection": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "nav-plotter.2",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses another name with a space for a connection named “nav.plotter”",
+      "connection": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "nav plotter",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "refuses a line break after the name of a connection named “nav.plotter”",
+      "connection": {
+        "id": "nav.plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "id": "nav.plotter\n",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Use a name other than “new”, without spaces or dots"
+      }
+    },
+    {
+      "name": "takes an ordinary password",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "Sea & sun 2!’\\"
+      },
+      "expected": {}
+    },
+    {
+      "name": "takes no password",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543
+      },
+      "expected": {}
+    },
+    {
+      "name": "refuses a password with a quotation mark",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "a\"b"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a tab",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "a\tb"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a line break",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "a\nb"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a line feed at its end",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret\n"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a carriage return at its end",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret\r"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a carriage return and a line feed at its end",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret\r\n"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "refuses a password with a NUL",
+      "form": {
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "id": "ipg",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "a\u0000b"
+      },
+      "expected": {
+        "password": "Signal K can’t use a password with quotation marks or tabs"
+      }
+    },
+    {
+      "name": "asks for a name and an address",
+      "form": {
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "port": 10110
+      },
+      "expected": {
+        "id": "Enter a name",
+        "host": "Enter an address"
+      }
+    },
+    {
+      "name": "asks for an address that someone emptied",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": null,
+        "port": 10110
+      },
+      "expected": {
+        "host": "Enter an address"
+      }
+    },
+    {
+      "name": "asks for a port",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "serial",
+        "baudrate": 4800
+      },
+      "expected": {
+        "device": "Enter a port"
+      }
+    },
+    {
+      "name": "asks for a baud rate where there is no default",
+      "form": {
+        "id": "gps",
+        "type": "SignalK",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {
+        "baudrate": "Enter a baud rate"
+      }
+    },
+    {
+      "name": "asks for a network port where there is no default",
+      "form": {
+        "id": "gps",
+        "type": "NMEA2000",
+        "kind": "ydwg02-canboatjs",
+        "host": "10.0.0.7"
+      },
+      "expected": {
+        "port": "Enter a network port"
+      }
+    },
+    {
+      "name": "asks for a network port that someone emptied where there is no default",
+      "form": {
+        "id": "boat",
+        "type": "SignalK",
+        "kind": "udp",
+        "port": null
+      },
+      "expected": {
+        "port": "Enter a network port"
+      }
+    },
+    {
+      "name": "asks for a network port when a connection was saved without one",
+      "connection": {
+        "id": "W2K",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "w2k-1-n2k-ascii-canboatjs",
+          "host": "10.0.0.7",
+          "useCanName": true
+        }
+      },
+      "form": {
+        "id": "W2K",
+        "type": "NMEA2000",
+        "kind": "w2k-1-n2k-ascii-canboatjs",
+        "host": "10.0.0.7",
+        "useCanName": true
+      },
+      "expected": {
+        "port": "Enter a network port"
+      }
+    },
+    {
+      "name": "doesn’t ask for a network port that someone emptied where there is a default",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": null
+      },
+      "expected": {}
+    },
+    {
+      "name": "doesn’t ask for a baud rate that has a default",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {}
+    },
+    {
+      "name": "doesn’t ask for a baud rate that someone emptied where there is a default",
+      "form": {
+        "id": "gps",
+        "type": "NMEA0183",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0",
+        "baudrate": null
+      },
+      "expected": {}
+    },
+    {
+      "name": "asks for an interface",
+      "form": {
+        "id": "gps",
+        "type": "NMEA2000",
+        "kind": "canbus-canboatjs"
+      },
+      "expected": {
+        "interface": "Enter an interface"
+      }
+    },
+    {
+      "name": "asks for a pin",
+      "form": {
+        "id": "gps",
+        "type": "Seatalk",
+        "kind": "gpiod"
+      },
+      "expected": {
+        "gpio": "Enter a pin"
+      }
+    },
+    {
+      "name": "asks for a file",
+      "form": {
+        "id": "gps",
+        "type": "FileStream",
+        "dataType": "NMEA0183"
+      },
+      "expected": {
+        "filename": "Enter the path of a file"
+      }
+    },
+    {
+      "name": "doesn’t ask a gateway over UDP for an address",
+      "form": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs",
+        "port": 2002
+      },
+      "expected": {}
+    },
+    {
+      "name": "keeps asking a gateway over UDP for an address that was set",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true,
+          "host": "10.0.0.7"
+        }
+      },
+      "form": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs",
+        "port": 2002
+      },
+      "expected": {
+        "host": "Enter an address"
+      }
+    },
+    {
+      "name": "refuses a way of connecting that the type doesn’t have",
+      "form": {
+        "id": "gps",
+        "type": "NMEA2000",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {
+        "kind": "Choose one from the list"
+      }
+    },
+    {
+      "name": "finds nothing wrong with a type that the form doesn’t know",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        }
+      },
+      "form": {
+        "command": "cat /tmp/nmea",
+        "dataType": "NMEA0183",
+        "id": "shell",
+        "enabled": true,
+        "logging": false,
+        "type": "Execute",
+        "kind": null
+      },
+      "expected": {}
+    }
+  ],
+  "toForm": [
+    {
+      "name": "reads the settings a connection has, with the ones the form doesn’t show",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "talkerGroups": {
+          "gps": ["GP"]
+        },
+        "validateChecksum": true,
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      }
+    },
+    {
+      "name": "reads ports and speeds that were saved as text, and empty text as empty",
+      "connection": {
+        "id": "mine",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "canboat-csv-canboatjs",
+          "host": "a",
+          "port": " 2603 ",
+          "inputPort": "2600",
+          "baudrate": ""
+        }
+      },
+      "expected": {
+        "host": "a",
+        "port": 2603,
+        "inputPort": 2600,
+        "baudrate": null,
+        "id": "mine",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "canboat-csv-canboatjs"
+      }
+    },
+    {
+      "name": "leaves a port that isn’t a number as it is",
+      "connection": {
+        "id": "mine",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "udp",
+          "port": "ten"
+        }
+      },
+      "expected": {
+        "port": "ten",
+        "id": "mine",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "udp"
+      }
+    },
+    {
+      "name": "reads other empty text as never set",
+      "connection": {
+        "id": "mine",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "maretron-ipg-canboatjs",
+          "host": "",
+          "port": 6543,
+          "password": ""
+        }
+      },
+      "expected": {
+        "port": 6543,
+        "id": "mine",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs"
+      }
+    },
+    {
+      "name": "reads another server with its token and the boat set by hand",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "manualSelf",
+          "remoteSelf": "vessels.urn:x",
+          "token": "abc"
+        }
+      },
+      "expected": {
+        "host": "a",
+        "port": 3000,
+        "selfHandling": "manualSelf",
+        "remoteSelf": "vessels.urn:x",
+        "token": "abc",
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws"
+      }
+    },
+    {
+      "name": "reads a playback file",
+      "connection": {
+        "id": "file",
+        "type": "FileStream",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "dataType": "NMEA0183",
+          "filename": "/x.log"
+        }
+      },
+      "expected": {
+        "dataType": "NMEA0183",
+        "filename": "/x.log",
+        "id": "file",
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream",
+        "kind": null
+      }
+    },
+    {
+      "name": "reads a connection of a type that the form doesn’t know",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        }
+      },
+      "expected": {
+        "command": "cat /tmp/nmea",
+        "dataType": "NMEA0183",
+        "id": "shell",
+        "enabled": true,
+        "logging": false,
+        "type": "Execute",
+        "kind": null
+      }
+    }
+  ],
+  "toServer": [
+    {
+      "name": "sends back settings the form doesn’t show, which the server would drop",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "host": "10.0.0.6",
+        "port": 10110,
+        "talkerGroups": {
+          "gps": ["GP"]
+        },
+        "validateChecksum": true,
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.6",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        },
+        "originalId": "plotter"
+      }
+    },
+    {
+      "name": "says what the connection was called when it gets another name",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "talkerGroups": {
+          "gps": ["GP"]
+        },
+        "validateChecksum": true,
+        "id": "chartplotter",
+        "enabled": false,
+        "logging": true,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "chartplotter",
+        "enabled": false,
+        "logging": true,
+        "type": "NMEA0183",
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        },
+        "originalId": "plotter"
+      }
+    },
+    {
+      "name": "starts over when it connects a different way",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "talkerGroups": {
+          "gps": ["GP"]
+        },
+        "validateChecksum": true,
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "options": {
+          "type": "serial",
+          "device": "/dev/ttyUSB0",
+          "baudrate": 4800
+        },
+        "originalId": "plotter"
+      }
+    },
+    {
+      "name": "fills in the default of a setting that is empty",
+      "form": {
+        "id": "new",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": null
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "options": {
+          "mxpgnBusOrder": false,
+          "type": "tcp",
+          "host": "a",
+          "port": 10110
+        }
+      }
+    },
+    {
+      "name": "leaves out an empty setting that has no default",
+      "form": {
+        "id": "new",
+        "type": "SignalK",
+        "kind": "udp",
+        "port": null,
+        "selfHandling": "noSelf"
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "options": {
+          "type": "udp",
+          "selfHandling": "noSelf"
+        }
+      }
+    },
+    {
+      "name": "sends only what the way of connecting needs",
+      "form": {
+        "id": "new",
+        "type": "NMEA0183",
+        "kind": "udp",
+        "host": "a",
+        "port": 2000,
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "options": {
+          "mxpgnBusOrder": false,
+          "type": "udp",
+          "port": 2000
+        }
+      }
+    },
+    {
+      "name": "sets what isn’t on the form on a new NMEA 2000 connection",
+      "form": {
+        "id": "new",
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "device": "/dev/ttyUSB0",
+        "baudrate": 115200
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "type": "ngt-1-canboatjs",
+          "device": "/dev/ttyUSB0",
+          "baudrate": 115200
+        }
+      }
+    },
+    {
+      "name": "makes Signal K a device on the bus through a new Yacht Devices gateway",
+      "form": {
+        "id": "new",
+        "type": "NMEA2000",
+        "kind": "ydwg02-canboatjs",
+        "host": "a",
+        "port": 1457
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "createDevice": true,
+          "type": "ydwg02-canboatjs",
+          "host": "a",
+          "port": 1457
+        }
+      }
+    },
+    {
+      "name": "sets what isn’t on the form on a new NMEA 0183 connection",
+      "form": {
+        "id": "new",
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "options": {
+          "mxpgnBusOrder": false,
+          "type": "tcp",
+          "host": "a",
+          "port": 10110
+        }
+      }
+    },
+    {
+      "name": "sets what isn’t on the form on a new playback",
+      "form": {
+        "id": "new",
+        "type": "FileStream",
+        "dataType": "NMEA0183",
+        "filename": "/x.log"
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream",
+        "options": {
+          "useCanName": true,
+          "dataType": "NMEA0183",
+          "filename": "/x.log"
+        }
+      }
+    },
+    {
+      "name": "leaves a saved connection without them as it is",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-canboatjs",
+          "host": "10.0.0.5",
+          "port": 1457
+        }
+      },
+      "form": {
+        "host": "10.0.0.6",
+        "port": 1457,
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-canboatjs"
+      },
+      "expected": {
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "ydwg02-canboatjs",
+          "host": "10.0.0.6",
+          "port": 1457
+        },
+        "originalId": "n2k"
+      }
+    },
+    {
+      "name": "leaves them unset when it connects a different way",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-canboatjs",
+          "host": "10.0.0.5",
+          "port": 1457
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 1457,
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-usb-canboatjs",
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "ydwg02-usb-canboatjs",
+          "device": "/dev/ttyUSB0"
+        },
+        "originalId": "n2k"
+      }
+    },
+    {
+      "name": "leaves them as they are when it connects a different way",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-canboatjs",
+          "host": "10.0.0.5",
+          "port": 1457,
+          "useCanName": true,
+          "createDevice": false
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 1457,
+        "useCanName": true,
+        "createDevice": false,
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-usb-canboatjs",
+        "device": "/dev/ttyUSB0"
+      },
+      "expected": {
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "createDevice": false,
+          "type": "ydwg02-usb-canboatjs",
+          "device": "/dev/ttyUSB0"
+        },
+        "originalId": "n2k"
+      }
+    },
+    {
+      "name": "sets one that its old way of connecting never had",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ngt-1-canboatjs",
+          "device": "/dev/ttyUSB0"
+        }
+      },
+      "form": {
+        "device": "/dev/ttyUSB0",
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-canboatjs",
+        "host": "a",
+        "port": 1457
+      },
+      "expected": {
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "createDevice": true,
+          "type": "ydwg02-canboatjs",
+          "host": "a",
+          "port": 1457
+        },
+        "originalId": "n2k"
+      }
+    },
+    {
+      "name": "drops one that only its old way of connecting had",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-canboatjs",
+          "host": "10.0.0.5",
+          "port": 1457,
+          "useCanName": true,
+          "createDevice": true
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 1457,
+        "useCanName": true,
+        "createDevice": true,
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "navlink2-tcp-canboatjs"
+      },
+      "expected": {
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "type": "navlink2-tcp-canboatjs",
+          "host": "10.0.0.5",
+          "port": 1457
+        },
+        "originalId": "n2k"
+      }
+    },
+    {
+      "name": "starts them over when the connection becomes another type",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "talkerGroups": {
+          "gps": ["GP"]
+        },
+        "validateChecksum": true,
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "canbus-canboatjs",
+        "interface": "can0"
+      },
+      "expected": {
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "type": "canbus-canboatjs",
+          "interface": "can0"
+        },
+        "originalId": "plotter"
+      }
+    },
+    {
+      "name": "keeps a byte order saved under its older name",
+      "connection": {
+        "id": "plotter",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110,
+          "talkerGroups": {
+            "gps": ["GP"]
+          },
+          "validateChecksum": true,
+          "littleEndianMXPGN": true
+        }
+      },
+      "form": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "talkerGroups": {
+          "gps": ["GP"]
+        },
+        "validateChecksum": true,
+        "littleEndianMXPGN": true,
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "udp"
+      },
+      "expected": {
+        "id": "plotter",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "options": {
+          "littleEndianMXPGN": true,
+          "type": "udp",
+          "port": 10110
+        },
+        "originalId": "plotter"
+      }
+    },
+    {
+      "name": "saves the fields of a connection that uses canboat",
+      "connection": {
+        "id": "n2k",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "canbus",
+          "interface": "can0"
+        }
+      },
+      "form": {
+        "interface": "can1",
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "canbus"
+      },
+      "expected": {
+        "id": "n2k",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "canbus",
+          "interface": "can1"
+        },
+        "originalId": "n2k"
+      }
+    },
+    {
+      "name": "clears a password, which the server keeps when it is left out",
+      "connection": {
+        "id": "ipg",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "maretron-ipg-canboatjs",
+          "host": "ipg100",
+          "port": 6543,
+          "password": "secret"
+        }
+      },
+      "form": {
+        "host": "ipg100",
+        "port": 6543,
+        "password": null,
+        "id": "ipg",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs"
+      },
+      "expected": {
+        "id": "ipg",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "maretron-ipg-canboatjs",
+          "host": "ipg100",
+          "port": 6543,
+          "password": ""
+        },
+        "originalId": "ipg"
+      }
+    },
+    {
+      "name": "saves another password",
+      "connection": {
+        "id": "ipg",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "maretron-ipg-canboatjs",
+          "host": "ipg100",
+          "port": 6543,
+          "password": "secret"
+        }
+      },
+      "form": {
+        "host": "ipg100",
+        "port": 6543,
+        "password": "other",
+        "id": "ipg",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs"
+      },
+      "expected": {
+        "id": "ipg",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "maretron-ipg-canboatjs",
+          "host": "ipg100",
+          "port": 6543,
+          "password": "other"
+        },
+        "originalId": "ipg"
+      }
+    },
+    {
+      "name": "keeps a password the form doesn’t show",
+      "connection": {
+        "id": "ipg",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery",
+          "password": "secret"
+        }
+      },
+      "form": {
+        "password": "secret",
+        "id": "ipg",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "mystery"
+      },
+      "expected": {
+        "id": "ipg",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "mystery",
+          "password": "secret"
+        },
+        "originalId": "ipg"
+      }
+    },
+    {
+      "name": "sends no password for a new gateway without one",
+      "form": {
+        "id": "new",
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs"
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "type": "maretron-ipg-canboatjs",
+          "host": "ipg100",
+          "port": 6543
+        }
+      }
+    },
+    {
+      "name": "keeps the boat set by hand when it connects a different way",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "manualSelf",
+          "remoteSelf": "vessels.urn:x"
+        }
+      },
+      "form": {
+        "host": "a",
+        "port": 3000,
+        "selfHandling": "manualSelf",
+        "remoteSelf": "vessels.urn:x",
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "options": {
+          "type": "tcp",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "manualSelf",
+          "remoteSelf": "vessels.urn:x"
+        },
+        "originalId": "other"
+      }
+    },
+    {
+      "name": "drops the boat set by hand for a choice of the form, when it connects a different way",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "manualSelf",
+          "remoteSelf": "vessels.urn:x"
+        }
+      },
+      "form": {
+        "host": "a",
+        "port": 3000,
+        "selfHandling": "noSelf",
+        "remoteSelf": "vessels.urn:x",
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "options": {
+          "type": "tcp",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "noSelf"
+        },
+        "originalId": "other"
+      }
+    },
+    {
+      "name": "keeps the access another server gave",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "wss",
+          "host": "a",
+          "port": 3443,
+          "selfHandling": "useRemoteSelf",
+          "token": "abc"
+        }
+      },
+      "form": {
+        "host": "a",
+        "port": 3000,
+        "selfHandling": "useRemoteSelf",
+        "token": "abc",
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws"
+      },
+      "expected": {
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "options": {
+          "type": "ws",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "useRemoteSelf",
+          "token": "abc"
+        },
+        "originalId": "other"
+      }
+    },
+    {
+      "name": "clears the access that was taken away, which the server keeps when it is left out",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "wss",
+          "host": "a",
+          "port": 3443,
+          "selfHandling": "useRemoteSelf",
+          "token": "abc"
+        }
+      },
+      "form": {
+        "host": "a",
+        "port": 3443,
+        "selfHandling": "useRemoteSelf",
+        "token": null,
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "wss"
+      },
+      "expected": {
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "options": {
+          "type": "wss",
+          "host": "a",
+          "port": 3443,
+          "selfHandling": "useRemoteSelf",
+          "token": ""
+        },
+        "originalId": "other"
+      }
+    },
+    {
+      "name": "sends no access over a way of connecting that has none",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "wss",
+          "host": "a",
+          "port": 3443,
+          "selfHandling": "useRemoteSelf",
+          "token": "abc"
+        }
+      },
+      "form": {
+        "host": "a",
+        "port": 3443,
+        "selfHandling": "useRemoteSelf",
+        "token": "abc",
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "options": {
+          "type": "tcp",
+          "host": "a",
+          "port": 3443,
+          "selfHandling": "useRemoteSelf"
+        },
+        "originalId": "other"
+      }
+    },
+    {
+      "name": "reads a playback file and saves it as it is",
+      "connection": {
+        "id": "file",
+        "type": "FileStream",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "dataType": "NMEA0183",
+          "filename": "/x.log"
+        }
+      },
+      "form": {
+        "dataType": "NMEA0183",
+        "filename": "/x.log",
+        "id": "file",
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream"
+      },
+      "expected": {
+        "id": "file",
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream",
+        "options": {
+          "dataType": "NMEA0183",
+          "filename": "/x.log"
+        },
+        "originalId": "file"
+      }
+    },
+    {
+      "name": "only listens to a new gateway over UDP without an address",
+      "form": {
+        "id": "new",
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs",
+        "port": 2002
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002
+        }
+      }
+    },
+    {
+      "name": "sends through a new gateway over UDP with an address",
+      "form": {
+        "id": "new",
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs",
+        "host": "10.0.0.7",
+        "port": 2002
+      },
+      "expected": {
+        "id": "new",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "useCanName": true,
+          "createDevice": true,
+          "type": "ydwg02-udp-canboatjs",
+          "host": "10.0.0.7",
+          "port": 2002
+        }
+      }
+    },
+    {
+      "name": "sends through a gateway over UDP once it has an address",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true
+        }
+      },
+      "form": {
+        "port": 2002,
+        "useCanName": true,
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs",
+        "host": "10.0.0.7"
+      },
+      "expected": {
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true,
+          "createDevice": true,
+          "host": "10.0.0.7"
+        },
+        "originalId": "YDGW"
+      }
+    },
+    {
+      "name": "goes on only listening to a gateway over UDP without an address",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true
+        }
+      },
+      "form": {
+        "port": 2002,
+        "useCanName": true,
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs"
+      },
+      "expected": {
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true
+        },
+        "originalId": "YDGW"
+      }
+    },
+    {
+      "name": "goes on only listening to a gateway that was told to, once it has an address",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true,
+          "createDevice": false
+        }
+      },
+      "form": {
+        "port": 2002,
+        "useCanName": true,
+        "createDevice": false,
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs",
+        "host": "10.0.0.7"
+      },
+      "expected": {
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": 2002,
+          "useCanName": true,
+          "createDevice": false,
+          "host": "10.0.0.7"
+        },
+        "originalId": "YDGW"
+      }
+    },
+    {
+      "name": "sends back everything a type that the form doesn’t know has",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        }
+      },
+      "form": {
+        "command": "cat /tmp/nmea",
+        "dataType": "NMEA0183",
+        "id": "shell",
+        "enabled": true,
+        "logging": true,
+        "type": "Execute",
+        "kind": null
+      },
+      "expected": {
+        "id": "shell",
+        "enabled": true,
+        "logging": true,
+        "type": "Execute",
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        },
+        "originalId": "shell"
+      }
+    },
+    {
+      "name": "sends back everything a type that the form doesn’t know has, once it was changed and changed back",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183",
+          "type": "serial"
+        }
+      },
+      "form": {
+        "command": "cat /tmp/nmea",
+        "dataType": "NMEA0183",
+        "id": "shell",
+        "enabled": true,
+        "logging": true,
+        "type": "Execute",
+        "kind": null
+      },
+      "expected": {
+        "id": "shell",
+        "enabled": true,
+        "logging": true,
+        "type": "Execute",
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183",
+          "type": "serial"
+        },
+        "originalId": "shell"
+      }
+    }
+  ],
+  "choose": [
+    {
+      "name": "another type that doesn’t have the way of connecting starts at its first, and swaps a default that is still there",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "baudrate": 115200
+      },
+      "change": {
+        "type": "NMEA0183"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "baudrate": 4800
+      }
+    },
+    {
+      "name": "another type that doesn’t have the way of connecting keeps what was typed for a setting both have",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "id": "gps",
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "device": "/dev/ttyUSB0",
+        "baudrate": 9600
+      },
+      "change": {
+        "type": "NMEA0183"
+      },
+      "expected": {
+        "id": "gps",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "baudrate": 9600,
+        "device": "/dev/ttyUSB0"
+      }
+    },
+    {
+      "name": "another type keeps an address and a port someone typed, in another way of connecting",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-canboatjs",
+        "host": "10.0.0.7",
+        "port": 1457
+      },
+      "change": {
+        "type": "SignalK"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "host": "10.0.0.7",
+        "port": 1457,
+        "selfHandling": "useRemoteSelf"
+      }
+    },
+    {
+      "name": "another type empties what its first way of connecting doesn’t show",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "host": "10.0.0.7",
+        "port": 1457,
+        "selfHandling": "noSelf"
+      },
+      "change": {
+        "type": "NMEA2000"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "baudrate": 115200,
+        "host": null,
+        "port": null,
+        "selfHandling": null
+      }
+    },
+    {
+      "name": "another type fills in the defaults of settings that weren’t there yet",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "baudrate": 115200
+      },
+      "change": {
+        "type": "SignalK"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "port": 3000,
+        "selfHandling": "useRemoteSelf",
+        "baudrate": null
+      }
+    },
+    {
+      "name": "another type fills in the default of an empty setting that didn’t show before",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "canbus-canboatjs",
+        "interface": "can0",
+        "port": null
+      },
+      "change": {
+        "type": "SignalK"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "port": 3000,
+        "selfHandling": "useRemoteSelf",
+        "interface": null
+      }
+    },
+    {
+      "name": "another type that doesn’t have the way of connecting leaves an empty setting both have empty",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "device": null,
+        "baudrate": null
+      },
+      "change": {
+        "type": "NMEA2000"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "baudrate": null,
+        "device": null
+      }
+    },
+    {
+      "name": "a type with the same way of connecting keeps it, and what was typed",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": 2000
+      },
+      "change": {
+        "type": "SignalK"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": 2000,
+        "selfHandling": "useRemoteSelf"
+      }
+    },
+    {
+      "name": "a default that is still there becomes the other type’s",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": 10110
+      },
+      "change": {
+        "type": "SignalK"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": 8375,
+        "selfHandling": "useRemoteSelf"
+      }
+    },
+    {
+      "name": "playback starts as NMEA 0183",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ngt-1-canboatjs",
+        "baudrate": 115200
+      },
+      "change": {
+        "type": "FileStream"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream",
+        "dataType": "NMEA0183",
+        "kind": null,
+        "baudrate": null
+      }
+    },
+    {
+      "name": "a type after playback starts at its first way of connecting, and fills in its defaults",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream",
+        "dataType": "SignalK",
+        "filename": "/x.log"
+      },
+      "change": {
+        "type": "NMEA0183"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "baudrate": 4800,
+        "dataType": null,
+        "filename": null
+      }
+    },
+    {
+      "name": "a type after playback fills in what playback emptied",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "FileStream",
+        "dataType": "NMEA0183",
+        "kind": null,
+        "baudrate": null
+      },
+      "change": {
+        "type": "NMEA0183"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "baudrate": 4800,
+        "dataType": null
+      }
+    },
+    {
+      "name": "a type without defaults starts empty",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "canbus-canboatjs",
+        "interface": "can0"
+      },
+      "change": {
+        "type": "Seatalk"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "Seatalk",
+        "kind": "gpiod",
+        "interface": null
+      }
+    },
+    {
+      "name": "another way of connecting empties what it doesn’t show",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "device": "/dev/ttyUSB0",
+        "baudrate": 4800
+      },
+      "change": {
+        "kind": "tcp"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "port": 10110,
+        "device": null,
+        "baudrate": null
+      }
+    },
+    {
+      "name": "another way of connecting swaps a default that is still there",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "port": 10110
+      },
+      "change": {
+        "kind": "gpsd"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "gpsd",
+        "host": "localhost",
+        "port": 2947
+      }
+    },
+    {
+      "name": "another way of connecting keeps an address and a port someone typed",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": 2000
+      },
+      "change": {
+        "kind": "gpsd"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "gpsd",
+        "host": "10.0.0.5",
+        "port": 2000
+      }
+    },
+    {
+      "name": "another way of connecting leaves a port someone emptied empty",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "10.0.0.5",
+        "port": null
+      },
+      "change": {
+        "kind": "gpsd"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "gpsd",
+        "host": "10.0.0.5",
+        "port": null
+      }
+    },
+    {
+      "name": "another way of connecting fills in a default for an empty setting that didn’t show before",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "host": null,
+        "port": null,
+        "baudrate": 4800
+      },
+      "change": {
+        "kind": "tcp"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "port": 10110,
+        "baudrate": null,
+        "host": null
+      }
+    },
+    {
+      "name": "an address that is still the default goes, and a port gets the other way’s default",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "gpsd",
+        "host": "localhost",
+        "port": 2947
+      },
+      "change": {
+        "kind": "tcp"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "port": 10110
+      }
+    },
+    {
+      "name": "a default goes where the other way of connecting has the setting without one",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "port": 3000,
+        "selfHandling": "useRemoteSelf"
+      },
+      "change": {
+        "kind": "udp"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "udp",
+        "selfHandling": "useRemoteSelf"
+      }
+    },
+    {
+      "name": "a default and a password make way for another gateway’s settings",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "host": "ipg100",
+        "port": 6543,
+        "password": "secret"
+      },
+      "change": {
+        "kind": "n2k-ip-gateway-canboatjs"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "n2k-ip-gateway-canboatjs",
+        "port": 2599,
+        "format": "candump3",
+        "password": null
+      }
+    },
+    {
+      "name": "a default goes from another gateway that has none, so that its own is asked for",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "maretron-ipg-canboatjs",
+        "host": "ipg100",
+        "port": 6543
+      },
+      "change": {
+        "kind": "ydwg02-canboatjs"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-canboatjs"
+      }
+    },
+    {
+      "name": "a setting that was left without a default gets one again",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "udp",
+        "selfHandling": "useRemoteSelf"
+      },
+      "change": {
+        "kind": "ws"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "port": 3000,
+        "selfHandling": "useRemoteSelf"
+      }
+    },
+    {
+      "name": "a format someone chose goes with the gateway it was for",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "n2k-ip-gateway-canboatjs",
+        "host": "10.0.0.5",
+        "port": 2599,
+        "format": "ydraw"
+      },
+      "change": {
+        "kind": "canboat-csv-canboatjs"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "canboat-csv-canboatjs",
+        "host": "10.0.0.5",
+        "port": 2603,
+        "inputPort": 2600,
+        "format": null
+      }
+    },
+    {
+      "name": "whose boat it is stays, and a certificate’s setting goes",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "wss",
+        "host": "a",
+        "port": 3443,
+        "selfHandling": "noSelf",
+        "selfsignedcert": true
+      },
+      "change": {
+        "kind": "ws"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws",
+        "host": "a",
+        "port": 3000,
+        "selfHandling": "noSelf",
+        "selfsignedcert": null
+      }
+    },
+    {
+      "name": "a pin stays for the other program that reads it",
+      "values": {
+        "enabled": true,
+        "logging": false,
+        "type": "Seatalk",
+        "kind": "gpiod",
+        "gpio": "GPIO4",
+        "gpioInvert": true
+      },
+      "change": {
+        "kind": "pigpio"
+      },
+      "expected": {
+        "enabled": true,
+        "logging": false,
+        "type": "Seatalk",
+        "kind": "pigpio",
+        "gpio": "GPIO4",
+        "gpioInvert": true
+      }
+    },
+    {
+      "name": "a saved connection keeps what the form doesn’t show",
+      "connection": {
+        "id": "other",
+        "type": "SignalK",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "a",
+          "port": 3000,
+          "selfHandling": "manualSelf",
+          "remoteSelf": "vessels.urn:x"
+        }
+      },
+      "values": {
+        "host": "a",
+        "port": 3000,
+        "selfHandling": "manualSelf",
+        "remoteSelf": "vessels.urn:x",
+        "token": "abc",
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws"
+      },
+      "change": {
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "other",
+        "enabled": true,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "tcp",
+        "host": "a",
+        "port": 8375,
+        "selfHandling": "manualSelf",
+        "remoteSelf": "vessels.urn:x",
+        "token": "abc"
+      }
+    },
+    {
+      "name": "a saved connection with a way the form doesn’t know can change to one it does",
+      "connection": {
+        "id": "odd",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "mystery",
+          "host": "a"
+        }
+      },
+      "values": {
+        "host": "a",
+        "id": "odd",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "mystery"
+      },
+      "change": {
+        "kind": "tcp"
+      },
+      "expected": {
+        "id": "odd",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp",
+        "host": "a",
+        "port": 10110
+      }
+    },
+    {
+      "name": "a saved connection of a type the form doesn’t know can change to one it does",
+      "connection": {
+        "id": "shell",
+        "type": "Execute",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "command": "cat /tmp/nmea",
+          "dataType": "NMEA0183"
+        }
+      },
+      "values": {
+        "command": "cat /tmp/nmea",
+        "dataType": "NMEA0183",
+        "id": "shell",
+        "enabled": true,
+        "logging": false,
+        "type": "Execute",
+        "kind": null
+      },
+      "change": {
+        "type": "NMEA0183"
+      },
+      "expected": {
+        "command": "cat /tmp/nmea",
+        "dataType": "NMEA0183",
+        "id": "shell",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "serial",
+        "baudrate": 4800
+      }
+    }
+  ],
+  "found": [
+    {
+      "name": "starts on, with a name that can be used",
+      "connection": {
+        "id": "Zeus (12345)",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110
+        }
+      },
+      "existing": [],
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "id": "Zeus-12345",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      }
+    },
+    {
+      "name": "leaves out the dots of an address",
+      "connection": {
+        "id": "Maretron-IPG-10.0.0.5",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110
+        }
+      },
+      "existing": [],
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "id": "Maretron-IPG-10-0-0-5",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      }
+    },
+    {
+      "name": "never takes “new” as a name",
+      "connection": {
+        "id": "New.local",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110
+        }
+      },
+      "existing": [],
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "id": "New-2",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      }
+    },
+    {
+      "name": "numbers a name that others have",
+      "connection": {
+        "id": "WLN10",
+        "type": "NMEA0183",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110
+        }
+      },
+      "existing": ["WLN10", "WLN10-2"],
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "id": "WLN10-3",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      }
+    },
+    {
+      "name": "starts on when Signal K doesn’t say",
+      "connection": {
+        "id": "Zeus (12345)",
+        "type": "NMEA0183",
+        "logging": false,
+        "options": {
+          "type": "tcp",
+          "host": "10.0.0.5",
+          "port": 10110
+        }
+      },
+      "existing": [],
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 10110,
+        "id": "Zeus-12345",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA0183",
+        "kind": "tcp"
+      }
+    },
+    {
+      "name": "starts another server off when Signal K says so, called by its host",
+      "connection": {
+        "id": "ws-openplotter.local:3000 (10.0.0.9)",
+        "type": "SignalK",
+        "enabled": false,
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "openplotter.local",
+          "port": 3000,
+          "address": "10.0.0.9"
+        }
+      },
+      "existing": [],
+      "expected": {
+        "host": "openplotter.local",
+        "port": 3000,
+        "address": "10.0.0.9",
+        "id": "openplotter",
+        "enabled": false,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws"
+      }
+    },
+    {
+      "name": "starts another server off when Signal K doesn’t say",
+      "connection": {
+        "id": "ws-openplotter.local:3000 (10.0.0.9)",
+        "type": "SignalK",
+        "logging": false,
+        "options": {
+          "type": "ws",
+          "host": "openplotter.local",
+          "port": 3000,
+          "address": "10.0.0.9"
+        }
+      },
+      "existing": [],
+      "expected": {
+        "host": "openplotter.local",
+        "port": 3000,
+        "address": "10.0.0.9",
+        "id": "openplotter",
+        "enabled": false,
+        "logging": false,
+        "type": "SignalK",
+        "kind": "ws"
+      }
+    },
+    {
+      "name": "reads a port that came as text",
+      "connection": {
+        "id": "YDGW",
+        "type": "NMEA2000",
+        "enabled": true,
+        "logging": false,
+        "options": {
+          "type": "ydwg02-udp-canboatjs",
+          "port": "2002"
+        }
+      },
+      "existing": [],
+      "expected": {
+        "port": 2002,
+        "id": "YDGW",
+        "enabled": true,
+        "logging": false,
+        "type": "NMEA2000",
+        "kind": "ydwg02-udp-canboatjs"
+      }
+    }
+  ],
+  "notAdded": [
+    {
+      "name": "lists everything when there are no connections",
+      "found": [
+        {
+          "id": "WLN10",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "udp",
+            "port": "2000"
+          }
+        },
+        {
+          "id": "Zeus (12345)",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "tcp",
+            "host": "10.0.0.5",
+            "port": 10110
+          }
+        },
+        {
+          "id": "ws-openplotter.local:3000 (10.0.0.9)",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "openplotter.local",
+            "port": 3000,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "existing": [],
+      "expected": ["WLN10", "Zeus (12345)", "ws-openplotter.local:3000 (10.0.0.9)"]
+    },
+    {
+      "name": "leaves out what is there already, with its port as a number or its address in place of its name",
+      "found": [
+        {
+          "id": "WLN10",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "udp",
+            "port": "2000"
+          }
+        },
+        {
+          "id": "Zeus (12345)",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "tcp",
+            "host": "10.0.0.5",
+            "port": 10110
+          }
+        },
+        {
+          "id": "ws-openplotter.local:3000 (10.0.0.9)",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "openplotter.local",
+            "port": 3000,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "existing": [
+        {
+          "id": "mine",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "udp",
+            "port": 2000
+          }
+        },
+        {
+          "id": "mine",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "10.0.0.9",
+            "port": 3000,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "expected": ["Zeus (12345)"]
+    },
+    {
+      "name": "lists one at another address",
+      "found": [
+        {
+          "id": "Zeus (12345)",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "tcp",
+            "host": "10.0.0.5",
+            "port": 10110
+          }
+        }
+      ],
+      "existing": [
+        {
+          "id": "mine",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "tcp",
+            "host": "10.0.0.6",
+            "port": 10110
+          }
+        }
+      ],
+      "expected": ["Zeus (12345)"]
+    },
+    {
+      "name": "lists one that connects another way",
+      "found": [
+        {
+          "id": "wss-openplotter.local:3443 (10.0.0.9)",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "wss",
+            "host": "openplotter.local",
+            "port": 3443,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "existing": [
+        {
+          "id": "mine",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "openplotter.local",
+            "port": 3000,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "expected": ["wss-openplotter.local:3443 (10.0.0.9)"]
+    }
+  ],
+  "describeFound": [
+    {
+      "name": "names what was found, with its type",
+      "found": [
+        {
+          "id": "Zeus (12345)",
+          "type": "NMEA0183",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "tcp",
+            "host": "10.0.0.5",
+            "port": 10110
+          }
+        },
+        {
+          "id": "ws-openplotter.local:3000 (10.0.0.9)",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "openplotter.local",
+            "port": 3000,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "name": "Zeus (12345)",
+          "line": "NMEA 0183"
+        },
+        {
+          "name": "openplotter.local",
+          "line": "Signal K"
+        }
+      ]
+    },
+    {
+      "name": "says how two that are alike connect",
+      "found": [
+        {
+          "id": "ws-openplotter.local:3000 (10.0.0.9)",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "openplotter.local",
+            "port": 3000,
+            "address": "10.0.0.9"
+          }
+        },
+        {
+          "id": "wss-openplotter.local:3443 (10.0.0.9)",
+          "type": "SignalK",
+          "enabled": false,
+          "logging": false,
+          "options": {
+            "type": "wss",
+            "host": "openplotter.local",
+            "port": 3443,
+            "address": "10.0.0.9"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "name": "openplotter.local",
+          "line": "Signal K · WebSocket"
+        },
+        {
+          "name": "openplotter.local",
+          "line": "Signal K · Secure WebSocket"
+        }
+      ]
+    },
+    {
+      "name": "leaves out the dot at the end of a host",
+      "found": [
+        {
+          "id": "ws-boat",
+          "type": "SignalK",
+          "enabled": true,
+          "logging": false,
+          "options": {
+            "type": "ws",
+            "host": "boat.local.",
+            "port": 3000
+          }
+        }
+      ],
+      "expected": [
+        {
+          "name": "boat.local",
+          "line": "Signal K"
+        }
+      ]
+    }
+  ]
+}

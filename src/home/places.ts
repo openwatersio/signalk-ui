@@ -12,9 +12,9 @@ export interface Grid {
 }
 
 /** One cell is the smallest widget, so nothing can be out of line with its neighbors by less than one. */
-export const WIDE: Grid = { id: '9x6', columns: 9, rows: 6 }
+export const WIDE: Grid = { id: '8x6', columns: 8, rows: 6 }
 /** The same cells on a screen taller than it is wide, so they keep close to the shape they have on a wide one. */
-export const UPRIGHT: Grid = { id: '6x9', columns: 6, rows: 9 }
+export const UPRIGHT: Grid = { id: '6x8', columns: 6, rows: 8 }
 
 /** How many columns the apps that run share with something beside them. */
 const BESIDE = 6
@@ -83,7 +83,7 @@ function flow(
 
 /**
  * Where everything on a dashboard is. What was saved with a place has it, and the rest goes in the first space that fits.
- * On a dashboard with no places at all, the apps that run share two thirds of the screen, or all of it with nothing else,
+ * On a dashboard with no places at all, the apps that run share three quarters of the screen, or all of it with nothing else,
  * and widgets are twice their size while everything fits the screen.
  */
 export function placesOf(things: readonly Thing[], grid: Grid): Places {

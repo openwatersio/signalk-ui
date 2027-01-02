@@ -26,8 +26,8 @@ export interface SlotDef {
   with?: string
 }
 
-/** How far back a graph can go, in seconds: an hour, six, a day and a week. */
-export const SPANS = [3600, 21_600, 86_400, 604_800] as const
+/** How far back a graph can go, in seconds: 5 and 15 minutes, an hour, eight, a day and a week. */
+export const SPANS = [300, 900, 3600, 28_800, 86_400, 604_800] as const
 
 /** Which way a graph's time runs: to the right, or up. */
 export type Direction = 'horizontal' | 'vertical'

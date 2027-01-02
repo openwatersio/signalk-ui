@@ -109,10 +109,15 @@ function first(wide: number, height: number, taken: readonly Place[], { columns 
     }
 }
 
-/** A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits. */
+/**
+ * A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits. An app that runs
+ * and is wider than half of it takes its whole width, since little fits beside one.
+ */
 export function turned(things: readonly Moved[]): Places {
   const made = new Map<string, Place>()
-  for (const { id, place } of inReadingOrder(things))
-    made.set(id, first(place[2], place[3], [...made.values()], UPRIGHT))
+  for (const { id, place, isFrame } of inReadingOrder(things)) {
+    const width = isFrame && place[2] > UPRIGHT.columns / 2 ? UPRIGHT.columns : place[2]
+    made.set(id, first(width, place[3], [...made.values()], UPRIGHT))
+  }
   return made
 }

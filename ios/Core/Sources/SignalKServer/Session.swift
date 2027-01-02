@@ -103,6 +103,10 @@ public final class Session: Identifiable {
     public private(set) var undismissed: [String: String] = [:]
     /// How instruments reach Signal K, for an admin. Read once something shows it.
     public internal(set) var connections = Connections()
+    /// The packages on the boat and in its store, while what Signal K needs is kept current.
+    public internal(set) var plugins = Plugins()
+    /// Why the list of plugins couldn't be read, when it couldn't.
+    public private(set) var pluginsProblem: String?
     /// Counts the times each was asked for, since only the last answer is current.
     @ObservationIgnored var connectionReads = 0
     @ObservationIgnored var sourceNameReads = 0
@@ -673,6 +677,8 @@ public final class Session: Identifiable {
         }
         // It has ended, which is what was asked for.
         if now["value"]?["state"]?.string == "normal" { return }
+        // While the boat is away, what was heard last says nothing of now. It is kept for the screen.
+        guard link === boat, state == .open else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         let status = now["value"]?["status"]
         // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
         // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
@@ -1015,6 +1021,8 @@ public final class Session: Identifiable {
                 } else {
                     if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
                     keepHouse(link) { $0.hear(event: message) }
+                    var next = plugins
+                    if self.link === link, next.hear(event: message) { plugins = next }
                 }
             }
         } onCancel: { socket.cancel(with: .goingAway, reason: nil) }
@@ -1057,6 +1065,8 @@ public final class Session: Identifiable {
         dismissalReads += 1
         waitingForReturn?.cancel()
         housekeeping = Housekeeping()
+        plugins = Plugins()
+        pluginsProblem = nil
         (listReads, storeReads) = (listReads + 1, storeReads + 1)
         (areListsCurrent, isStoreCurrent, listsProblem, storeProblem) = (false, false, nil, nil)
         housekeepingError = nil
@@ -1076,7 +1086,7 @@ public final class Session: Identifiable {
     }
 
     /// Reads which plugins and web apps are installed.
-    private func readLists(_ link: Connection) async {
+    func readLists(_ link: Connection) async {
         listReads += 1
         let read = listReads
         areListsCurrent = false
@@ -1090,10 +1100,14 @@ public final class Session: Identifiable {
                 $0.hear(plugins: answers.0)
                 $0.hear(webapps: answers.1)
             }
+            var next = self.plugins
+            next.hear(plugins: answers.0, webapps: answers.1)
+            self.plugins = next
             areListsCurrent = true
         } catch { problem = error as? ServerError ?? Self.noAnswer }
         guard read == listReads, self.link === link, !Task.isCancelled else { return }
         listsProblem = problem
+        pluginsProblem = problem?.message
         housekeepingError = (listsProblem ?? storeProblem)?.message
     }
 
@@ -1104,7 +1118,7 @@ public final class Session: Identifiable {
         return answer
     }
 
-    private static let noAnswer = ServerError(status: nil, message: "It didn’t answer.")
+    static let noAnswer = ServerError(status: nil, message: "It didn’t answer.")
 
     private func readStore(_ link: Connection) async {
         storeReads += 1
@@ -1126,6 +1140,11 @@ public final class Session: Identifiable {
             store = .object(["installing": .array([]), "storeAvailable": .bool(false)])
         }
         if isStoreCurrent || problem != nil { keepHouse(link) { $0.hear(store: store) } }
+        if isStoreCurrent, let store {
+            var next = plugins
+            next.hear(store: store)
+            plugins = next
+        }
         storeProblem = problem
         housekeepingError = (listsProblem ?? storeProblem)?.message
     }

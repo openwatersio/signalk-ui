@@ -121,7 +121,7 @@ function Frame({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; height: number }>()
-  const { setNodeRef, style, className, listeners, isDragging } = useSpot(id)
+  const { setNodeRef, style, className, listeners, isDragging, open } = useSpot(id)
   useLayoutEffect(() => {
     if (!isShown) return
     const element = box.current!
@@ -136,6 +136,7 @@ function Frame({
         setNodeRef(element)
       }}
       style={isShown ? style : size}
+      data-sides={open}
       className={cn(
         isPlaced && AROUND_EACH,
         isSetIn && LINES,
@@ -207,6 +208,7 @@ export function FramePage({
         <Board
           box={box}
           arranging={isShown ? arranging : undefined}
+          // Less than beside no app, so a chart doesn't scroll on the shortest screen that has places, 480 px.
           least={4.7}
           className={cn(
             'min-w-0',

@@ -53,6 +53,7 @@ dependencies {
     testImplementation(libs.compose.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.mockwebserver)
+    testImplementation(libs.okhttp.tls)
     debugImplementation(libs.compose.test.manifest)
 }
 

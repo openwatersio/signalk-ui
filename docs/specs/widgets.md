@@ -12,7 +12,11 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 - **A template makes a ready-made dashboard,** and "template" is the only word for it. Templates are described in [home.md](home.md#templates), and work on more of them is parked.
 - **Widgets are set in Roboto Flex,** in the web UI and in both apps.
 - **How a plugin declares its widgets is open.** Signal K's `plotterExtensions` resource type is one of the options and isn't the chosen one. See [From a plugin](#from-a-plugin).
-- **Layout is open.** [Layout belongs to the host](#layout-belongs-to-the-host) describes it as it stands.
+- **Widgets nest, in named layouts.** What a widget arranges can be values, other widgets, or groups with a layout of their own. The layouts are a short closed list, and the host keeps every size, color, position and direction. See [Layouts](#layouts) and [Widgets in a widget](#widgets-in-a-widget).
+- **A compass is a ring that other fields go around,** with each arrow a field of its own. See [Compass and pointers](#compass-and-pointers).
+- **Fields alone look good enough for the built-in widgets** so far.
+- **A plugin can answer with a series or a drawing.** See [Ways to draw a curve](#ways-to-draw-a-curve).
+- **A clock or a countdown is a custom widget.** No field shows time that runs by itself.
 
 ## Goals
 
@@ -28,7 +32,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 | Level | Is made of | Made by |
 | --- | --- | --- |
 | **Field** | One thing to show, and how: a number, a level, a graph | |
-| **Widget** | A list of fields | This UI, a plugin, or a person |
+| **Widget** | A list of fields, which can be [widgets and groups](#widgets-in-a-widget) too, in a [layout](#layouts) | This UI, a plugin, or a person |
 | **Dashboard** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#dashboards) | A person, or a template |
 | **Template** | Code that makes a dashboard from what the boat has. See [home.md](home.md#templates) | This UI |
 
@@ -74,7 +78,7 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `name`, `description`, `icon`, `category` | For the list people add from. `icon` is one of the host's icon names |
 | `device` | For a widget about one device: where such devices are found, with `*` for the parts of the path that tell one from another, and what one is called. The person picks the device, and each field's path is under it |
 | `fields` | What it shows, most important first. See [Fields](#fields) |
-| `equal` | True when no field matters more than another, as in a panel of switches. See [Panels](#panels) |
+| `layout` | How its fields are arranged: `default`, `stacked`, `overlay` or `equal`. Left out, it is `default`. See [Layouts](#layouts) |
 | `tap` | What touching it does. See [Tapping](#tapping) |
 | `content` | An address that answers with what to show, for a widget whose data isn't in paths. See [Content from a plugin](#content-from-a-plugin) |
 | `requires` | Plugins or server APIs that must be present for it to be offered |
@@ -101,6 +105,7 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
 | `required` | Without it the widget shows as not set up |
+| `in` | The [slot](#layouts) it goes in, where the usual one for its kind isn't right |
 
 ### What a field can show
 
@@ -110,6 +115,8 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `level` | A bar that fills, in the color of the alarm zone its value is in | A range. Without one it is only the number, since an empty bar would read as an empty tank |
 | `gauge` | A dial, in the color of the alarm zone its value is in, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | Lines over time, past or to come. See [Graphs](#graphs) | A path, or a series |
+| `compass` | A scale of a full turn that turns so the heading is at the top. See [Compass and pointers](#compass-and-pointers) | A heading |
+| `pointer` | A mark at an angle, on a track of its own. See [Compass and pointers](#compass-and-pointers) | An angle, and `reference` |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
 | `light` | Whether something is on, as a lamp with its name | A boolean, or a number where 0 is off |
@@ -118,7 +125,7 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `drawing` | An SVG. See [Drawings](#drawings) | A drawing |
 
 - **The list is closed,** and each host draws a field its own way. A host that doesn't know one leaves it out and marks the widget as needing a newer app.
-- **An instrument that several fields can't make,** such as a wind instrument that combines angle, speed and the boat's own shape, is a new entry in this list and not a special widget. Anyone's widget can then use it.
+- **An instrument is made of several fields where they can make it,** as a wind instrument is from a number, a compass and a pointer. One that they can't make is a new entry in this list and not a special widget. Anyone's widget can then use it.
 
 For each field with a path the host works out:
 
@@ -135,6 +142,33 @@ A course, heading or bearing is shown in whole degrees by default. The default i
 
 An angle to one side of the boat shows no sign, and points to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when its `displayScale` runs either side of zero, unless the person says otherwise.
 
+### Compass and pointers
+
+A compass, a wind instrument and a steering compass are the same few fields in the [`stacked`](#layouts) layout:
+
+```json
+{
+  "widgets": 1,
+  "id": "compass",
+  "name": "Compass",
+  "layout": "stacked",
+  "fields": [
+    { "id": "speed", "show": "number", "path": "environment.wind.speedApparent", "main": true },
+    { "id": "heading", "show": "compass", "path": "navigation.headingTrue" },
+    { "id": "wind", "show": "pointer", "path": "environment.wind.angleApparent", "reference": "bow", "points": "in" }
+  ]
+}
+```
+
+- **A `pointer` says what its angle is measured from.** `"reference": "bow"` is for a wind angle or a rudder, and is drawn at its own angle. `"reference": "north"` is for a course, a bearing or the set of a current, and is drawn at its value less the compass's heading. It is required, because a path doesn't say which it is, and a bearing drawn from the bow would be wrong and look right.
+- **`points`** is `in` for where something comes from, such as wind, and `out` for where it goes, such as a course. Left out, it is `out`.
+- **A compass is heading up.** In a stack with no compass, north is at the top.
+- **True and magnetic have to match.** The settings offer the paths that match the compass first, and the check for authors warns when they don't.
+- **An angle turns the short way,** from 359° to 1° through north. Someone who asked for less motion sees it jump.
+- **Without a heading, the compass has no letters,** and every pointer measured from north goes. Those from the bow stay. One that kept its letters would show a direction the boat doesn't have.
+- **A pointer whose value is no longer heard goes too,** since an old angle would read as a live one.
+- **Pointers are told apart by shape,** and not by color alone.
+
 ### Graphs
 
 ```json
@@ -147,16 +181,16 @@ An angle to one side of the boat shows no sign, and points to the side with a ch
 }
 ```
 
-A graph of a path shows its past. `span` is how far back, in seconds, and an hour when left out. The person can choose an hour, six hours, a day or a week.
+A graph of a path shows its past. `span` is how far back, in seconds, and an hour when left out. The person can choose 5 or 15 minutes, 1 or 8 hours, a day or a week.
 
 - **Its own line is the one that matters.** It is solid and heaviest, with the least and the most of each stretch of time shaded around it, so the wind and its gusts are one line and not three.
 - **It can have two more lines** on the same axis, which are other values and are quiet beside it: `lines` lists them, each with an `id` and, like a field, a `path` or one the person picks. The first is dashed and the second dotted, so none is told by its color. A third could not be told from them in a small tile. A line the boat doesn't report is left out. The lines share the first one's unit, so the settings offer a further line only values stored in that unit.
 - **How a line looks is the host's.** A definition can't ask for a look, and a [color](#a-widgets-color) is the person's to choose. While its value is in an alarm zone, the first line has the zone's color, as a bar has. Where the zones begin isn't drawn.
-- **A line is smooth, and never goes past the readings it joins.** It has a point about every 5 pixels, each the average of the stretches it covers, and which stretches go together depends on the time alone, so the line keeps its shape as it moves along. It crosses up to five minutes in which nothing is known, since some sensors report that seldom, and any gap no wider than one of its points. It stops at a longer one. It ends at the number the widget shows.
+- **A line is smooth, and never goes past the readings it joins.** It has a point about every 5 pixels, each the average of the stretches it covers, and which stretches go together depends on the time alone, so the line keeps its shape as it moves along. It crosses up to five minutes in which nothing is known, since some sensors report that seldom, but no more than a quarter of its span, and any gap no wider than one of its points. It stops at a longer one. It ends at the number the widget shows.
 - **Time runs to the right, or up with now at the top.** The person can choose, and the choice holds at every size. Until they do, it runs up for an angle with sides, so that port is on the left, and in a `1x2`, which is too narrow for time to run across it. Anything else runs to the right.
 - **An angle has no edge.** A line through north, or through astern, goes on without a jump. When an angle with sides has been on both sides of the bow or of astern, that is in the middle of the axis with a line through it, and port is on the left where time runs up. One that has been around by more than a turn has the whole circle as its axis, and there the line breaks where the numbers start again.
 - **The past comes from the server's History API** where a provider is installed: one question for all the lines, as `GET /signalk/v2/api/history/values?paths=<path>:<method>,…&duration=<span>&resolution=<span / 120>`, asked when the widget comes on screen and again no more than once a minute. It asks for the `average`, `min` and `max` of the first line and the `average` of the others. A line of one `source` asks for `<path>:<method>|<source>`.
-- **Without a provider it is what this page has seen** while the graph was on screen, and so it is for a stretch of time the provider has nothing for, and when the provider fails. It is kept for a week at most, and forgotten when the page is closed or someone else signs in. Nothing is noted while the connection is down or for a value the server stopped hearing. Nothing says so on the tile: the line starts where it starts.
+- **Without a provider it is what this page has seen** while the graph was on screen, and so it is for a stretch of time the provider has nothing for, and when the provider fails. It is kept for a week at most, in stretches of 30 seconds, and the last hour also in stretches of 2.5 seconds for the shorter spans, and forgotten when the page is closed or someone else signs in. Nothing is noted while the connection is down or for a value the server stopped hearing. Nothing says so on the tile: the line starts where it starts.
 - **The server tells only an admin which providers it has.** Anyone else's page asks the History API, and doesn't ask every minute of a server that answers that it has none.
 - **What this page has seen of an angle is averaged as a direction,** so 359° and 1° come to 0°. The History API defines the average of a path in radians the same way. The least and the most of an angle say nothing where its numbers start again, so a stretch that crosses there has no range.
 
@@ -188,9 +222,9 @@ The same rules are in the [design guidelines](../design/README.md), and the apps
 
 ## Layout belongs to the host
 
-This is layout as it stands. Whether a definition gets more say, and how widgets are built from parts, is an [open decision](#open-decisions).
+A widget has no rows, columns, alignment, colors or text sizes. It lists its fields in order of importance, can name a [layout](#layouts) for them, and each host decides how they look at each size. That is what lets a phone's home screen and another app draw the same definition. The host fits as many fields as stay readable in the room the tile has, in the order the widget lists them. The main field gets at least as much room as any other. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
-A widget has no rows, columns, alignment, colors or text sizes. It lists its fields in order of importance, and each host decides how they look at each size. That is what lets a phone's home screen and another app draw the same definition. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets at least as much room as any other. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
+The rest of this section is the `default` layout, except where it says otherwise. The frame, the typeface and the colors are the same in every layout.
 
 A tile can be any rectangle of cells. These are the sizes offered first, and the ones a layout is designed at. Any other gets the nearest of these that fits in it, stretched to fill.
 
@@ -221,15 +255,86 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/appearance/typefaces.md) compares it with others. Digits are tabular, so one that changes doesn't move the others. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
-This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
+This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. A named layout is as far as it is loosened.
+
+### Layouts
+
+| `layout` | Arranges | Holds |
+| --- | --- | --- |
+| `default` | The main field large, and the rest beside or under it | Values |
+| `stacked` | From the center outward: a number, then rings and pointers around it | Values |
+| `overlay` | A number over a graph | Values |
+| `equal` | Every part in the same room. See [Panels](#panels) | Values, widgets and groups |
+| `grid` | Each part where a person put it. Only a [dashboard](home.md#the-grid) has it, and nobody writes it in a definition | Widgets, groups and apps |
+
+- **A layout is a name and nothing else.** There are no sizes, angles, directions or colors in it.
+- **A field finds its own place,** or slot, from what it is. `in` is for the few that could go in more than one.
+
+| Layout | Slot | Takes |
+| --- | --- | --- |
+| `stacked` | `center` | One `number`, `text` or `state` |
+| | `ring` | `gauge`, `level`, `compass` and `pointer` |
+| | `beside` | `number`, `text` and `state` |
+| `overlay` | `behind` | One `graph` |
+| | `front` | `number`, `text` and `state` |
+| `equal` | The parts | Any value but `graph` and `drawing`, a widget, or a group |
+
+- **What a layout has no slot for is refused** by the [check for authors](#checking-before-shipping), such as a switch in `stacked`. A host that meets one leaves the field out and says so.
+- **In `stacked`, one order says two things:** the first field is nearest the center and the most important. Where those differ, `main` marks the important one, and it is kept at small sizes wherever it is in the list. Victron's rings, with the battery outermost, need it on the battery.
+- **Rings are dropped from the outside** where a tile has no room for them, and a field in an alarm zone takes the place of one that isn't, as in `default`.
+- **One gauge in a stack is the usual dial. Two or more start at the top** and run three quarters of the way around, so they can be compared. Their names and values are in the quarter left open.
+- **Changing a widget's layout loses no value.** Where a slot can't draw a value as it is, the value is a number.
+
+[Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md) has pictures of each, how much fits at each size to start from, and the alternatives.
+
+### Widgets in a widget
+
+A field can be one of three things:
+
+| A field is | Written as |
+| --- | --- |
+| **A value** | `show`, with a `path` |
+| **A widget** | `widget`, the id of a definition, with the `root`, `paths` and `options` that [a dashboard saves](#a-widget-on-a-dashboard) for one |
+| **A group** | `layout` and `fields` of its own |
+
+A row of tanks that ends in a column of switches:
+
+```json
+{
+  "widgets": 1,
+  "id": "tanks-and-switches",
+  "name": "Tanks and switches",
+  "layout": "equal",
+  "fields": [
+    { "id": "fuel", "widget": "tank", "root": "tanks.fuel.0" },
+    { "id": "water", "widget": "tank", "root": "tanks.freshWater.0" },
+    {
+      "id": "switches",
+      "layout": "equal",
+      "fields": [
+        { "id": "pump", "show": "switch", "path": "electrical.switches.pump.state" },
+        { "id": "lights", "show": "switch", "path": "electrical.switches.lights.state" }
+      ]
+    }
+  ]
+}
+```
+
+- **In a tile, only `equal` holds widgets and groups.** A tank inside a compass can't be read.
+- **A group is one tile with one frame.** Its parts have no background, border or corners, and the space between them tells them apart. Each has its own name, alarm color, tap and age. The group's own name is its `title`, and is left out unless it has one.
+- **The space between the parts does nothing when touched,** so a near miss on a switch opens nothing.
+- **Its smallest size comes from its parts.** Each knows the least room it can be read or touched in, and a size that doesn't fit them all isn't offered. On a phone, a group of widgets mostly takes the full width.
+- **Three layouts deep is the limit:** a group, a group in it, and a widget in that.
+- **A widget can't contain itself,** by way of others either. The check for authors refuses it, and a host draws the inner one as a placeholder.
+- **A dashboard is the outermost widget,** with `grid` as its layout and its `items` as the fields. [What is saved](home.md#what-is-saved) for one already has that shape and doesn't change.
 
 ### Panels
 
-A panel of switches has no main field, and leaving out the sixth would be wrong. With `"equal": true`:
+A panel of switches has no main field, and leaving out the sixth would be wrong. With `"layout": "equal"`:
 
-- **Every field gets the same room,** in rows, or in columns where the tile is wide.
-- **None is left out.** The smallest size is the one that fits them all, and adding a field to a tile that is full makes it larger, or asks for a larger place.
-- **A field the boat doesn't report keeps its place,** with a dash, so a switch is always where the hand expects it.
+- **Every part gets the same room.** The host picks a row, a column or an even grid from the shape of the tile. Nobody else can, because the same widget is a row in a wide tile and two by two in a square one.
+- **None is left out.** The smallest size is the one that fits them all, and adding a part to a tile that is full makes it larger, or asks for a larger place.
+- **A part the boat doesn't report keeps its place,** with a dash, so a switch is always where the hand expects it.
 
 It suits a list of alarm states and a row of small readings as well as switches.
 
@@ -296,7 +401,7 @@ The answer has something for each field, by its id:
 | **The plugin answers with an SVG** | The plugin, on the server | Colors yes. Units and text only as far as the author takes care | Yes, as shapes. Each host needs the same SVG subset | Drawing code, tried at each size and in each look |
 | **Code from the plugin draws in the app,** as a script or a web component | The plugin, in the app | Only if handed them | No. A phone's home screen runs no code, and Apple bars downloading code that changes an app | Drawing code, and a sandbox to run it in |
 
-**Proposal: the first two, through one address.** A series is the answer for anything over time. An SVG is there for a shape of the plugin's own.
+**Decided: the first two, through one address.** A series is the answer for anything over time. An SVG is there for a shape of the plugin's own.
 
 **Decided: a plugin's widget never runs its own code in the app,** as a script or a web component, on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. A plugin that needs to draw for itself has its own app, which a dashboard can hold in a frame. A widget that is itself a web page in a frame is a [last resort](#later).
 
@@ -405,7 +510,7 @@ A path that is only read needs no control: `light` shows whether something is on
 
 ### When the writes stop
 
-This is a proposal for Signal K. A path's metadata says how many seconds the equipment runs without another write. The plugin that carries out the writes sets it, and turns the equipment off when that time is up.
+This is a proposal for Signal K, which has to agree to it and to the field's name before held buttons are built. A path's metadata says how many seconds the equipment runs without another write. The plugin that carries out the writes sets it, and turns the equipment off when that time is up.
 
 Signal K is discussing a related idea in [RFC 3456](https://github.com/SignalK/signalk-server/issues/3456): whoever sends a reading can say how long it stays valid, as a `ttl`. That is about readings, and nothing in it is decided. Three of the rules suggested there fit a held write too:
 
@@ -455,7 +560,7 @@ What is made is a definition in the format above. A battery built by hand is the
 {
   "type": "widget",
   "id": "9ff7ae6b",
-  "places": { "9x6": [6, 0, 3, 3] },
+  "places": { "8x6": [6, 0, 2, 3] },
   "size": "2x2",
   "widget": "battery",
   "root": "electrical.batteries.house",
@@ -576,7 +681,9 @@ A field of a node can hold one of these in place of a value. There is no express
 ## Versions
 
 - The format has a version of its own, apart from any app's or any other format's. `widgets` in a definition is the one it needs. A host that is older says so on the tile and draws what it can.
-- A new `show` or a new property that can be bound raises the version.
+- **Version 1 is open until a host first accepts a definition from a plugin or a person,** and closes on that day. Until then, what is added joins version 1.
+- After that, a new `show`, a new property that can be bound or a new kind of field raises the version. A new `layout` doesn't.
+- A host that meets a `layout` it doesn't know draws the values in it as `default`. It leaves out a `show`, a widget or a group that it can't draw. Either way the tile says that it needs a newer version.
 - The format has a JSON Schema, [widget.schema.json](../../src/widgets/widget.schema.json). It describes version 1 as it is built, which is less than this page sets out: the examples here use `text`, `icon` and `tap`, which no host draws. It lets a definition say more than a version knows, and holds one written for a later version only to what every version has, so an older host doesn't refuse the whole widget.
 - A built-in widget also lists its `sizes` and `defaultSize`, which a widget from a plugin or a person doesn't.
 - The built-in definitions and the cases every host passes are in [On the web, iOS and Android](#on-the-web-ios-and-android).
@@ -595,13 +702,13 @@ A field of a node can hold one of these in place of a value. There is no express
 
 The web's code is in [src/widgets](../../src/widgets).
 
-Not built: `state`, `text`, `light`, `slider`, `choice`, `button` and `drawing` fields, `tap`, `equal`, `content`, `requires`, a widget's color, widgets made by hand, widgets from a plugin, and widgets on a phone's home screen.
+Not built: `compass`, `pointer`, `state`, `text`, `light`, `slider`, `choice`, `button` and `drawing` fields, every `layout` but the default one, widgets in a widget, `tap`, `content`, `requires`, a widget's color, widgets made by hand, widgets from a plugin, and widgets on a phone's home screen.
 
 ## Build order
 
 Next is [making a widget by hand](#making-one-by-hand), from the same fields.
 
-What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
+What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), the [compass](#compass-and-pointers), [panels](#panels), [widgets in a widget](#widgets-in-a-widget), which come after panels, a widget's color, [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
 KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
@@ -611,21 +718,17 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 - **Widgets that are web pages in a frame,** such as today's [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets. They are a last resort, for what is still missing once fields, content and drawings are built. Each one is a web page to run on the device showing it, needs a web view in the iOS and Android apps, and can't be on a phone's home screen.
 - **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
 - **A choice of typeface for widgets,** in Settings.
-- **More say over layout** for authors. See [Layout belongs to the host](#layout-belongs-to-the-host).
+- **A layout where one part leads,** for a large widget or group with smaller ones beside it, such as a compass beside a column of switches.
+- **North up on a compass,** as a person's setting.
+- **Themes for widgets,** such as a steel dial for a gauge. The host offers them, and a definition can't ask for one.
+- **Sharing a widget made by hand with everyone aboard,** in everyone's list. Until then it goes from one person to another [as a file](#making-one-by-hand).
 
 ## Open decisions
 
 | Decision | Where it stands | Framed by |
 | --- | --- | --- |
-| How a widget is laid out: whether a definition gets more say than a list of fields, and how widgets are built from parts and nest in one another | Open, and being worked out. [Layout belongs to the host](#layout-belongs-to-the-host) is how it stands | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md) |
-| Whether fields alone look good enough for the built-in widgets | Part of the layout decision | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md) |
-| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host | [Layouts for composing a widget](../research/widgets-and-dashboards/widget-layouts.md), [dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md) |
-| Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md) |
-| Where a plugin declares its widgets | Not settled. [From a plugin](#from-a-plugin) has the ways there are, and the [UI host proposal](../proposals/ui-host.md#widgets) shows how one would look | [Widgets](../research/widgets-and-dashboards/widget-formats.md), [widget platforms](../research/widgets-and-dashboards/widget-platforms.md) |
-| Whether a plugin may answer with a drawing, or only with a series | Proposed: both, as in [Ways to draw a curve](#ways-to-draw-a-curve) | [Widgets](../research/widgets-and-dashboards/widget-formats.md) |
+| Where a plugin declares its widgets | Not settled. It waits until the widgets here have proved themselves. [From a plugin](#from-a-plugin) has the ways there are, and the [UI host proposal](../proposals/ui-host.md#widgets) shows how one would look | [Widgets](../research/widgets-and-dashboards/widget-formats.md), [widget platforms](../research/widgets-and-dashboards/widget-platforms.md) |
 | Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled | [Widget platforms](../research/widgets-and-dashboards/widget-platforms.md), [issue 91](https://github.com/openwatersio/signalk-ui/issues/91) |
-| How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does | |
-| Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host | |
+| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show) beyond `compass` and `pointer`, such as a horizon | Not settled. Each one is drawing code in every host | [Dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md#what-to-build) |
+| Which templates there are beyond those Home has | Parked | [Dashboard templates](../research/widgets-and-dashboards/dashboard-templates.md#open-questions) |
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way | |
-| Sharing a widget made by hand with everyone aboard | Proposed: by file at first. An admin saving it to the boat, for everyone's list, can come later | |
-| How equipment says that it stops when a held button's writes stop | Proposed to Signal K: a field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write. [When the writes stop](#when-the-writes-stop) has the rules. Its name isn't settled, and held buttons aren't built before it exists | [Disconnected clients](../research/alarms-and-connection/disconnected-clients.md) |

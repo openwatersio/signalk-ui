@@ -16,7 +16,7 @@ Signal K connects a boat's instruments to each other. Signal K UI connects them 
 
 - **Web**: Search "Signal K UI" in the app store.
 - **iOS**: [Join the test on TestFlight](https://testflight.apple.com/join/9FPty6gn) (iOS 26.1 or later)
-- **Android**: [Join the group](https://groups.google.com/g/signalk-android) to hear when the test opens on Google Play (Android 8 or later)
+- **Android**: [Join the test on Google Play](https://play.google.com/store/apps/details?id=io.openwaters.signalk) (Android 8 or later)
 
 ## Features
 

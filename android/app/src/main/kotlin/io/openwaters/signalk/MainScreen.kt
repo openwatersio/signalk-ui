@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -87,6 +88,7 @@ import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.ConnectionPage
 import io.openwaters.signalk.pages.ConnectionsPage
+import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.DeviceDataPage
 import io.openwaters.signalk.pages.DevicePage
@@ -98,6 +100,15 @@ import io.openwaters.signalk.pages.Leaving
 import io.openwaters.signalk.pages.NewUserPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.PluginPage
+import io.openwaters.signalk.pages.PluginLogPage
+import io.openwaters.signalk.pages.PluginSettingsPage
+import io.openwaters.signalk.pages.PluginStorePage
+import io.openwaters.signalk.pages.PluginAboutPage
+import io.openwaters.signalk.pages.PluginChecksPage
+import io.openwaters.signalk.pages.PluginUpdatesPage
+import io.openwaters.signalk.pages.PluginVersionsPage
+import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
@@ -149,13 +160,13 @@ fun MainScreen(
     LaunchedEffect(navigator.current) { leaving.forget() }
     val isRail = menu in RAILS
     val home by open.home.collectAsStateWithLifecycle()
-    val places = placesOf(home.home, isWhole = !home.isPartial, navigator) { go -> leaving.leave(go) }
+    val places = placesOf(home.home, isWhole = !home.isPartial, isAdmin = state.access?.isAdmin == true, navigator) { go -> leaving.leave(go) }
     val placesNow by rememberUpdatedState(places)
     // On a phone the bar has room for five, and More has the rest.
     val inBar = MainMenu.countInBar(places.before.size).takeIf { !isRail } ?: places.before.size
     val hidden = if (inBar < places.before.size) places.before.drop(inBar) + places.settings else emptyList()
     var isMoreOpen by remember { mutableStateOf(false) }
-    val more = MenuPlace("More", R.drawable.ic_more, isOpen = hidden.any { it.isOpen }) { isMoreOpen = true }
+    val more = MenuPlace("more", "More", R.drawable.ic_more, isOpen = hidden.any { it.isOpen }) { isMoreOpen = true }
     val bar = places.before.take(inBar) + places.notifications + if (hidden.isEmpty()) places.settings else more
     val rail = when {
         !isRail -> null
@@ -176,8 +187,12 @@ fun MainScreen(
         // Material's own rail scrolls all of its places, and Notifications has to stay in sight.
         if (isRail) Rail(menu == NavigationSuiteType.NavigationRail, places.before, listOf(places.notifications, places.settings), places.dashboards.size, item, label)
         NavigationSuiteScaffold(
-            layoutType = if (isRail) NavigationSuiteType.None else menu,
-            navigationSuiteItems = { for (place in bar) item(selected = place.isOpen, onClick = place.go, icon = { item(place) }, label = { label(place) }) },
+            navigationItems = {
+                for (place in bar) key(place.key) {
+                    NavigationSuiteItem(place.isOpen, place.go, { item(place) }, { label(place) }, navigationSuiteType = menu)
+                }
+            },
+            navigationSuiteType = if (isRail) NavigationSuiteType.None else menu,
         ) {
             // The menu at the side has already made room for a camera there.
             val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
@@ -208,21 +223,26 @@ fun MainScreen(
     }
 }
 
-/** A place in the main menu. */
-private class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
+/**
+ * A place in the main menu.
+ *
+ * @param key keeps a touch with the place it began on when the boat's dashboards arrive and move the others along. Every list
+ * of places needs it, right in its loop: inside what the loop calls, it does nothing.
+ */
+private class MenuPlace(val key: String, val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
-/** The main menu in order: the dashboards and Data, then Notifications and Settings. */
-private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, val notifications: MenuPlace, val settings: MenuPlace) {
+/** The main menu in order: the dashboards, Data and an admin's Plugins, then Notifications and Settings. */
+private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, plugins: MenuPlace?, val notifications: MenuPlace, val settings: MenuPlace) {
     /** Before Notifications, which a phone's bar always has. */
-    val before = dashboards + data
+    val before = dashboards + data + listOfNotNull(plugins)
     val all = before + notifications + settings
     /** The names that are ours, which the menu shows whole. A dashboard's is as long as someone made it. */
-    val fixed = listOf(data, notifications, settings).map { it.label }
+    val fixed = listOfNotNull(data, plugins, notifications, settings).map { it.label }
 }
 
 /** Until Home is known there is one dashboard. */
 @Composable
-private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
+private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
     val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
     val shown = dashboards.find { it.id == navigator.dashboard } ?: dashboards.first()
@@ -230,14 +250,15 @@ private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave:
     LaunchedEffect(home, isWhole, navigator.dashboard) {
         if (home != null && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
     }
-    fun place(to: Place) = MenuPlace(to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
+    fun place(to: Place) = MenuPlace(to.name, to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
     return MenuPlaces(
         dashboards.mapIndexed { index, each ->
-            MenuPlace(each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
+            // The first can get another id when the boat's arrive, and stays the first.
+            MenuPlace(if (index == 0) Place.HOME.name else "dashboard ${each.id}", each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
                 leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
             }
         },
-        place(Place.DATA), place(Place.NOTIFICATIONS), place(Place.SETTINGS),
+        place(Place.DATA), place(Place.PLUGINS).takeIf { isAdmin }, place(Place.NOTIFICATIONS), place(Place.SETTINGS),
     )
 }
 
@@ -291,10 +312,10 @@ private fun Rail(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
             before.forEachIndexed { index, each ->
                 if (index == dashboards && dashboards > 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                place(each)
+                key(each.key) { place(each) }
             }
         }
-        foot.forEach { place(it) }
+        foot.forEach { key(it.key) { place(it) } }
     }
 }
 
@@ -309,13 +330,15 @@ private fun More(hidden: List<MenuPlace>, dashboards: Int, onClose: () -> Unit) 
     Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
         hidden.forEachIndexed { index, each ->
             if (index == dashboards && dashboards > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ListItem(
-                Modifier.selectable(each.isOpen, role = Role.Tab) { onClose(); each.go() },
-                leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
-                colors = ListItemDefaults.colors(
-                    containerColor = if (each.isOpen) MaterialTheme.colorScheme.secondaryContainer else BottomSheetDefaults.ContainerColor,
-                ),
-            ) { Text(each.label) }
+            key(each.key) {
+                ListItem(
+                    Modifier.selectable(each.isOpen, role = Role.Tab) { onClose(); each.go() },
+                    leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (each.isOpen) MaterialTheme.colorScheme.secondaryContainer else BottomSheetDefaults.ContainerColor,
+                    ),
+                ) { Text(each.label) }
+            }
         }
     }
 }
@@ -372,10 +395,12 @@ private fun Destination(
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     // Back leads to the place an app was opened from.
     val places: @Composable (() -> Unit) -> Unit = { close ->
-        for (place in menu().filterNot { it.isOpen }) DropdownMenuItem(
-            { Text(place.label) }, { close(); place.go() },
-            trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
-        )
+        for (place in menu().filterNot { it.isOpen }) key(place.key) {
+            DropdownMenuItem(
+                { Text(place.label) }, { close(); place.go() },
+                trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
+            )
+        }
     }
     when (screen) {
         Screen.Home, is Screen.Dashboard -> HomePage(
@@ -390,7 +415,9 @@ private fun Destination(
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         // What closes it can come again while it goes, and would close the page behind it.
-        is Screen.Form -> SettingsFile.all[screen.name]?.let { file -> SettingsFormPage(session, file) { if (navigator.current == screen) back() } }
+        is Screen.Form -> SettingsFile.all[screen.name]?.let { file ->
+            if (screen.name == "data-logs") DataLogsPage(session, file, leave) else SettingsFormPage(session, file, onClose = leave)
+        }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
@@ -400,6 +427,15 @@ private fun Destination(
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
         is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
+        Screen.Plugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginsPage(session, pictures, back, navigator::open) }
+        is Screen.PluginSettings -> PluginSettingsPage(session, screen.id) { if (navigator.current == screen) back() }
+        is Screen.AddPlugin, is Screen.PluginCategory, Screen.AllPlugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginStorePage(session, screen, pictures, back, navigator::open) }
+        Screen.PluginUpdates -> WhileClosed(session, title = { Text("Plugins") }) { PluginUpdatesPage(session, pictures, back, navigator::open) }
+        is Screen.PluginVersions -> WhileClosed(session, title = { Text("Plugins") }) { PluginVersionsPage(session, screen.id, leave) }
+        is Screen.PluginChecks -> WhileClosed(session, title = { Text("Plugins") }) { PluginChecksPage(session, screen.id, back) }
+        is Screen.PluginAbout -> WhileClosed(session, title = { Text("Plugins") }) { PluginAboutPage(session, screen.id, pictures, back, navigator::open) }
+        is Screen.PluginLog -> WhileClosed(session, title = { Text("Plugins") }) { PluginLogPage(session, screen.id, back) }
+        is Screen.Plugin -> WhileClosed(session, title = { Text("Plugins") }) { PluginPage(session, screen.id, pictures, back, navigator::open) }
         Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)
         Screen.Boat -> BoatPage(session, back, navigator::open)
         Screen.Appearance -> AppearancePage(appearance, onAppearance, back)

@@ -103,8 +103,8 @@ describe('templates', () => {
   it('put each thing in its place, in the order a phone shows them', () => {
     const [made, ...more] = dashboardsFor(underway, BOAT, CHART)
     expect(more).toEqual([])
-    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', places: { '9x6': [0, 0, 6, 6] } })
-    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', places: { '9x6': [6, 0, 3, 3] } })
+    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', places: { '8x6': [0, 0, 6, 6] } })
+    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', places: { '8x6': [6, 0, 2, 3] } })
     for (const template of TEMPLATES)
       for (const items of dashboardsFor(template, [...BOAT, item('propulsion.port.revolutions')], CHART)) {
         // Every place is one a dashboard takes as it is.
@@ -131,17 +131,45 @@ describe('templates', () => {
       [0, 3, 4, 3],
       [4, 3, 4, 3]
     ])
-    expect(placesOf([], CHART)).toEqual([[[0, 0, 9, 6]]])
+    expect(placesOf([], CHART)).toEqual([[[0, 0, 8, 6]]])
     expect(dashboardsFor(electrical, [], CHART)).toEqual([])
   })
 
-  it('go on to another dashboard with what one doesn’t hold', () => {
-    const many = Array.from({ length: 59 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
-    const made = dashboardsFor(electrical, many, CHART)
-    expect(made.map(({ length }) => length)).toEqual([54, 5])
-    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(59)
+  it('puts a boat’s devices in the same order on a dashboard saved by its name as on a new one', () => {
+    const heard = ['tanks.freshWater.10', 'tanks.wasteWater.0', 'tanks.freshWater.2', 'tanks.fuel.1', 'tanks.fuel.0']
+    const items = heard.map((root) => item(`${root}.currentLevel`))
+    const made = founds(dashboardsFor(tanks, items).flat() as WidgetItem[])
+    const saved = { items: [], preset: 'tanks' }
+    expect(made.toSorted()).toEqual(heard.toSorted())
+    expect(founds(widgetsFor(tanks, items, saved))).toEqual(made)
     // The same ones, whichever was heard first.
-    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.55')
+    expect(founds(widgetsFor(tanks, items.toReversed(), saved))).toEqual(made)
+    // By the number in a name, and not letter by letter.
+    expect(made.indexOf('tanks.freshWater.2')).toBeLessThan(made.indexOf('tanks.freshWater.10'))
+    // Names that differ only in how a number is written have one order too.
+    const alike = ['electrical.batteries.bank1', 'electrical.batteries.bank01'].map((root) => item(`${root}.voltage`))
+    const batteries = founds(widgetsFor(electrical, alike, { items: [], preset: 'electrical' }))
+    expect(batteries).toEqual(['electrical.batteries.bank01', 'electrical.batteries.bank1'])
+    expect(founds(widgetsFor(electrical, alike.toReversed(), { items: [], preset: 'electrical' }))).toEqual(batteries)
+    expect(founds(dashboardsFor(electrical, alike.toReversed()).flat() as WidgetItem[])).toEqual(batteries)
+    // An order someone gave still leads among its kind, and the rest follow by name.
+    const order = ['tanks.fuel.1', 'tanks.freshWater.10']
+    const ordered = founds(widgetsFor(tanks, items, { ...saved, order }))
+    expect(ordered.filter((found) => found.startsWith('tanks.fuel'))).toEqual(['tanks.fuel.1', 'tanks.fuel.0'])
+    expect(ordered.filter((found) => found.startsWith('tanks.freshWater'))).toEqual([
+      'tanks.freshWater.10',
+      'tanks.freshWater.2'
+    ])
+    expect(founds(widgetsFor(tanks, items.toReversed(), { ...saved, order }))).toEqual(ordered)
+  })
+
+  it('go on to another dashboard with what one doesn’t hold', () => {
+    const many = Array.from({ length: 53 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
+    const made = dashboardsFor(electrical, many, CHART)
+    expect(made.map(({ length }) => length)).toEqual([48, 5])
+    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(53)
+    // The same ones, whichever was heard first.
+    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.49')
     expect(dashboardsFor(electrical, many.toReversed(), CHART)).toEqual(made)
     // What a template names first comes first.
     const waste = ['tanks.blackWater.0', 'tanks.wasteWater.10', 'tanks.wasteWater.2'].map((root) =>

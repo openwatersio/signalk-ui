@@ -38,6 +38,7 @@ class NavigatorTest {
     @Test fun theAppDrawsSomePagesOfTheBoatsSettings() {
         assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
         assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
+        assertEquals(Screen.Form("data-logs"), settingsScreen("/settings/data-logs"))
         assertEquals(Screen.Form("network"), settingsScreen("/settings/network"))
         assertEquals(Screen.Form("features"), settingsScreen("/settings/features"))
         assertEquals(Screen.Web("/settings/security"), settingsScreen("/settings/security"))
@@ -188,10 +189,13 @@ class NavigatorTest {
 
     /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
     @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
-        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"))) {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"), Screen.PluginSettings("signalk-tides"))) {
             assertTrue(form.isFullScreen)
             assertFalse(form.saysWhenLost)
         }
+        assertEquals(Screen.PluginSettings("@signalk/tides"), Screen.at(Screen.PluginSettings("@signalk/tides").address))
+        assertEquals(Screen.PluginLog("@signalk/tides"), Screen.at(Screen.PluginLog("@signalk/tides").address))
+        for (store in listOf(Screen.AddPlugin(), Screen.AddPlugin("anchor alarm"), Screen.PluginCategory(3), Screen.AllPlugins, Screen.PluginUpdates, Screen.PluginVersions("@scope/signalk-tides"), Screen.PluginChecks("signalk-tides"), Screen.PluginAbout("@scope/signalk-tides"))) assertEquals(store, Screen.at(store.address))
         assertFalse(Screen.Users.saysWhenLost)
         assertTrue(Screen.StandardAdmin.saysWhenLost)
         assertTrue(Screen.AddServer.saysWhenLost)

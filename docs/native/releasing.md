@@ -178,15 +178,16 @@ A build stops working after 90 days, so the group needs a newer one before then.
 
 ### Android
 
-There is no public test yet. The README links to a [Google Group](https://groups.google.com/g/signalk-android) that anyone can join to hear when there is one. Only its owners can post, or see who has joined.
+Anyone can join Google Play's open testing from [the store page](https://play.google.com/store/apps/details?id=io.openwaters.signalk), which the README links to.
 
-It will be Google Play's open testing, which anyone can join from a link. Before a build can go there:
+The nightly doesn't add builds to it. To give it a newer one, in [Play Console](https://play.google.com/console):
 
-- every declaration under **App content** has to be filled in, including both in step 5 of [Google Play](#google-play). The one left is for the `connectedDevice` foreground service, which needs its video
-- the store listing needs its text and pictures
-- Google has to review the release
+1. Under **Testing > Internal testing**, choose **Promote release > Open testing** on the newest build.
+2. Cut the list of changes from the release notes. It is made of commit titles, and everyone in the test can read it.
+3. Save it, then go to **Publishing overview** and submit it for review. It goes out by itself when Google approves it.
+4. Check that **Testing > Open testing** says **Active**. If it says that the track is paused, choose **Resume track** and submit that too. Nobody can join while it is paused.
 
-When it opens, write to the group, and put the test's link in the README in place of the group's.
+A [Google Group](https://groups.google.com/g/signalk-android) tells people about the test. Anyone can join it, and only its owners can post or see who has joined.
 
 ### The name
 

@@ -24,6 +24,7 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { AROUND_EACH } from './spacing'
 import { useHold } from './drag'
+import { ALL_SIDES, openSides, sheetOn } from './lines'
 import {
   moveNear,
   resize,
@@ -31,7 +32,6 @@ import {
   step,
   stretch,
   stretched,
-  UPRIGHT,
   type Grid,
   type Edges,
   type Place,
@@ -45,6 +45,8 @@ export interface Arranging {
   places: Places
   grid: Grid
   mins: ReadonlyMap<string, readonly [number, number]>
+  /** What has no edge of its own, so no line. */
+  icons: ReadonlySet<string>
   isEditing: boolean
   /** Starts editing, when something held is picked up. Missing while Home can't be changed. */
   onEdit?: () => void
@@ -89,8 +91,8 @@ interface BoardProps {
   children: ReactNode
 }
 
-/** What a row needs to be read, in rem, with a screenful of them still fitting a small tablet. */
-const leastOn = (grid: Grid) => (grid.id === UPRIGHT.id ? 5.25 : 6)
+/** What a row needs to be read, in rem, with a screenful of them still fitting a small tablet held either way. */
+const LEAST_ROW = 6
 
 /**
  * The grid of a dashboard, where each thing has a place. It is the same element with and without `arranging`, since an
@@ -154,7 +156,7 @@ export function Board({ arranging, box: given, least, className, children }: Boa
         <div
           ref={box}
           data-board={arranging && ''}
-          style={grid && { minHeight: `${rows * (least ?? leastOn(grid))}rem` }}
+          style={grid && { minHeight: `${rows * (least ?? LEAST_ROW)}rem` }}
           className={cn('relative', className)}
         >
           {doing && (
@@ -188,6 +190,17 @@ export function Board({ arranging, box: given, least, className, children }: Boa
   )
 }
 
+const edged = ({ places, icons }: Pick<Arranging, 'places' | 'icons'>) =>
+  [...places].flatMap(([id, place]) => (icons.has(id) ? [] : [place]))
+
+/** One sheet of glass behind widgets on a board, for the list they are in. It goes along when they make way. */
+export function useSheet(ids: readonly string[]) {
+  const board = useContext(BoardContext)
+  if (!board) return {}
+  const places = ids.flatMap((id) => (board.places.has(id) ? [board.places.get(id)!] : []))
+  return { style: sheetOn(places, board.rows, board.grid.columns), 'data-sheet': board.doing ? 'moving' : '' }
+}
+
 const isSame = (a: Places, b: Places) =>
   [...a].every(([id, place]) => b.get(id)?.every((each, index) => each === place[index]))
 
@@ -207,6 +220,8 @@ export function useSpot(id: string) {
     isDragging,
     place,
     grid: board?.grid,
+    // Picked up, it is beside nothing.
+    open: isDragging ? ALL_SIDES : board && place ? openSides(place, edged(board)) : undefined,
     style:
       board && at
         ? {

@@ -1,4 +1,5 @@
 import { pageIds } from '@/home/layout'
+import { inCodeOrder } from '@/lib/names'
 import type { Item } from '@/data/model'
 import {
   ESSENTIALS,
@@ -75,7 +76,7 @@ export const TEMPLATES: Template[] = [
       is: 'stack',
       direction: 'row',
       children: [
-        { is: 'chart', grow: 2 },
+        { is: 'chart', grow: 3 },
         {
           is: 'widgets',
           rules: [
@@ -208,6 +209,8 @@ export function changesOf(page: LayoutPage) {
   return { hidden: new Set(strings(page.hidden)), order: strings(page.order), sizes }
 }
 
+const ORDER = new Intl.Collator('en', { numeric: true })
+
 /**
  * What a rule finds on this boat: the devices or values it names, in a steady order. Each comes with every path it could
  * have been found at.
@@ -215,7 +218,18 @@ export function changesOf(page: LayoutPage) {
 function findFor(rule: Rule, items: readonly Item[]): { found: string; paths: string[] }[] {
   const type = typeOf(rule.widget)
   if (!type) return []
-  if (!rule.slot) return devicesOf(type, items, [rule.each].flat(2)).map((found) => ({ found, paths: [found] }))
+  if (!rule.slot) {
+    // Devices come in the order they were first heard, which another start of the server changes. Here they come by
+    // the kind the rule names first, then by name.
+    const kinds = [rule.each].flat(2).map((each) => each.slice(0, each.indexOf('*')))
+    const kindOf = (found: string) => kinds.findIndex((kind) => found.startsWith(kind))
+    return (
+      devicesOf(type, items, [rule.each].flat(2))
+        // Two names that differ only in how a number is written count as equal by name.
+        .toSorted((a, b) => kindOf(a) - kindOf(b) || ORDER.compare(a, b) || inCodeOrder(a, b))
+        .map((found) => ({ found, paths: [found] }))
+    )
+  }
   // A value stands for itself, and is shown in the order the rule names it.
   const byPath = new Map(items.map((item) => [item.path, item]))
   return [rule.each].flat().flatMap((each) => {
@@ -264,22 +278,12 @@ function foundBy(
 export const widgetsFor = (template: Template, items: readonly Item[], page?: LayoutPage): WidgetItem[] =>
   [...foundBy(template, items, page).values()].flat()
 
-const ORDER = new Intl.Collator('en', { numeric: true })
-
 /**
  * Everything a template makes on this boat, each in its place, a dashboard at a time: what one doesn't hold goes on the
  * next. Each is known by where it was found, so it is the same each time this is worked out.
  */
 export function dashboardsFor(template: Template, items: readonly Item[], chart?: App): LayoutItem[][] {
   const left = foundBy(template, items)
-  // Devices come in the order they were first heard, which another start of the server changes. A rule's own order stays.
-  for (const [rule, widgets] of left) {
-    if (rule.slot) continue
-    const kinds = [rule.each].flat(2).map((each) => each.slice(0, each.indexOf('*')))
-    const kindOf = ({ root = '' }: WidgetItem) => kinds.findIndex((kind) => root.startsWith(kind))
-    const inOrder = (a: WidgetItem, b: WidgetItem) => kindOf(a) - kindOf(b) || ORDER.compare(a.root ?? '', b.root ?? '')
-    left.set(rule, widgets.toSorted(inOrder))
-  }
   let hasChart = !!chart && canHaveChart(template)
   const has = (part: Part): boolean =>
     part.is === 'stack'

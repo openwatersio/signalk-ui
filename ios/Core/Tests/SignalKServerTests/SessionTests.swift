@@ -326,6 +326,42 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The boat's answer was on its way when the boat went away. What was heard last stays on screen.
+    @Test func clearsNothingOnceTheBoatIsAway() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let api = "/signalk/v2/api/notifications"
+        // From the start, so that no request shares a connection that was opened before the answer below is there.
+        way.answer("\(api)/none", with: "{}")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let boat = try await admin()
+        let message = "Hatch is open \(UUID().uuidString.prefix(6))"
+        let raised = try await boat.json(api, method: "POST", body: .object(["state": "warn", "message": .string(message)]))
+        let id = try #require(raised["id"]?.string)
+        func heard() -> BoatNotification? { session.notifications.first { $0.serverID == id } }
+        _ = try await boat.data("\(api)/\(id)/acknowledge", method: "POST")
+        await until("hears that someone has seen it") { heard()?.canClear == true }
+        let acknowledged = try #require(heard())
+        let time = try #require(acknowledged.acknowledgedAt)
+
+        // The app asks with the dashes of the ID escaped. Longer than a connection that went quiet takes to be noticed.
+        let asked = "\(api)/\(id.replacing("-", with: "%2D"))"
+        way.answer(asked, with: #"{"value":{"state":"warn","status":{"acknowledged":true,"acknowledgedAt":"\#(time)"}}}"#, after: 20)
+        let clearing = Task { try await session.answer(acknowledged, with: .clear) }
+        try await Task.sleep(for: .milliseconds(200))
+        way.isOpen = false
+        await until("notices", within: 20) { session.state == .lost }
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) { try await clearing.value }
+        #expect(way.asked.contains("GET \(asked)"))
+        #expect(!way.asked.contains("DELETE \(asked)"))
+        #expect(heard() != nil)
+        session.stop()
+        _ = try await boat.data("\(api)/\(id)", method: "DELETE")
+    }
+
     @Test func answersARequestForAccess() async throws {
         let (admin, device) = (try await session(), try await session())
         admin.start()
@@ -667,6 +703,71 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(waiting().count == 1)
         try await session.answer(try #require(waiting().first), approves: false, permission: .readonly, expiration: .never)
         #expect(waiting().isEmpty)
+        session.stop()
+    }
+
+    /// Both come with Signal K, and neither has been set up on the test server.
+    /// Something else can answer in the server's place. A save made from that would leave a plugin without its settings.
+    @Test func savesNothingForAPluginFromAnAnswerThatIsNotTheList() async throws {
+        let (plugin, list) = ("signalk-n2kais-to-nmea0183", "/skServer/plugins")
+        let way = try await Way(to: Live.addresses[1])
+        way.answer("/nothing", with: "{}")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        defer { session.stop() }
+        for answer in [#""<html>Sign in</html>""#, "{}", #"[{"id": "another", "data": {}}]"#] {
+            way.answer(list, with: answer)
+            await #expect(throws: ServerError.self) { try await session.setEnabled(true, plugin: plugin) }
+        }
+        #expect(!way.asked.contains { $0.hasPrefix("POST \(list)/") })
+    }
+
+    @Test func turnsAPluginOnAndOff() async throws {
+        let (plugin, package, list) = ("signalk-n2kais-to-nmea0183", "signalk-n2kais-to-nmea0183", "/skServer/plugins")
+        let admin = try await admin()
+        func saved(_ id: String) async throws -> JSON? { try await admin.json(list).array?.first { $0["id"]?.string == id }?["data"] }
+        let before = try #require(try await saved(plugin))
+        #expect(before["enabled"]?.bool != true)
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears which plugins there are") { !session.plugins.isPending }
+        func listed() -> Plugin? { session.plugins.installed.first { $0.id == package } }
+        #expect(listed()?.installed?.plugin?.isEnabled == false)
+        #expect(session.pluginsProblem == nil)
+
+        let sender = "udp-nmea-sender"
+        let unset = try #require(try await saved(sender))
+        func restore() async { for (id, data) in [(plugin, before), (sender, unset)] { _ = try? await admin.data("\(list)/\(id)/config", method: "POST", body: data) } }
+        do {
+            // A first start gets the defaults its settings have.
+            try await session.setEnabled(true, plugin: plugin)
+            #expect(listed()?.installed?.state == .on)
+            #expect(try await saved(plugin)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"events": "nmea0183out", "sendSelf": false}}"#)) == true)
+            try await session.setEnabled(false, plugin: plugin)
+            #expect(listed()?.mark == "Disabled")
+            #expect(try await saved(plugin)?["enabled"] == false)
+            #expect(try await saved(plugin)?["configuration"]?["events"] == "nmea0183out", "What was saved for it stays")
+
+            // One whose settings are a list starts with an empty one.
+            try await session.setEnabled(true, plugin: sender)
+            #expect(try await saved(sender)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"destinations": []}}"#)) == true)
+
+            // Nothing is sent for one the server doesn't list.
+            await #expect(throws: ServerError.self) { try await session.setEnabled(true, plugin: "nothing-like-this") }
+            await #expect(throws: ServerError.self) { try await session.setEnabled(false, plugin: "nothing-like-this") }
+        } catch {
+            await restore()
+            throw error
+        }
+        await restore()
+        keeping.cancel()
         session.stop()
     }
 

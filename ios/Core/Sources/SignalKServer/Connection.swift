@@ -81,6 +81,34 @@ public final class Connection: Sendable {
         return data
     }
 
+    /// Saves a file the server has where the system keeps what is temporary, under the name the server gives it. The caller
+    /// moves or removes it. Nothing of it is held in memory, since a data log can be large.
+    public func file(_ path: String) async throws -> URL {
+        let saved: URL, answer: URLResponse
+        do {
+            (saved, answer) = try await session.download(for: try request(path))
+        } catch let error as ServerError {
+            throw error
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw ServerError(status: nil, message: "Can’t reach the server.")
+        }
+        guard let response = answer as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+            let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+            let words = (try? Data(contentsOf: saved)) ?? Data()
+            try? FileManager.default.removeItem(at: saved)
+            throw ServerError(status: status, message: Self.message(in: words, status: status))
+        }
+        // In a folder of its own, so two files of one name don't meet.
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let named = folder.appending(path: response.suggestedFilename ?? saved.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: saved, to: named)
+        } catch { throw ServerError(status: nil, message: "Couldn’t save the file") }
+        return named
+    }
+
     private static func message(in data: Data, status: Int) -> String {
         let json = try? JSON.parse(data)
         if let message = json?["message"]?.string ?? json?["error"]?.string { return message }

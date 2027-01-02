@@ -14,7 +14,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useAddUser, useDeleteUser, useIsTurningOff, useLogin, useUpdateUser } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
-import { explainErrors, newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
+import { explainErrors, newUserSchema, NO_SECURITY, permissionTitle, userSchema, whyKeep } from '@/settings/security'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
@@ -42,7 +42,7 @@ export function SecurityOn({ children }: { children: ReactNode }) {
         </ButtonLink>
       }
     >
-      Anyone on the boat’s network can change anything. Enable security to have people sign in.
+      {NO_SECURITY}
     </Message>
   )
 }
