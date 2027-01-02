@@ -1,5 +1,6 @@
 package io.openwaters.signalk.core
 
+import java.net.URI
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -98,7 +99,11 @@ class PluginChecks(detail: JsonElement?) {
         private val OUTCOMES = mapOf("success" to "passed", "failure" to "failed", "skipped" to "skipped", "cancelled" to "cancelled", "in_progress" to "still running")
 
         /** An address that opens as a web page, or nothing. */
-        fun webAddress(address: String?) = address?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        /** An address that is a web page on some computer, as the web's `webAddress` has it. Anything else is no link. */
+        fun webAddress(address: String?) = address?.takeIf { WEB.containsMatchIn(it) && runCatching { URI(it).host }.getOrNull() != null }
+            // Android finds a browser by the scheme as written, in small letters.
+            ?.let { it.substringBefore("://").lowercase() + "://" + it.substringAfter("://") }
+        private val WEB = Regex("^https?://", RegexOption.IGNORE_CASE)
 
         /** The jobs of one test run, by the kind of computer they ran on, in the order of the list above. */
         fun byPlatform(jobs: List<JsonElement>): List<Platform> {
