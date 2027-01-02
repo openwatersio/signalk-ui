@@ -56,13 +56,13 @@ fun Session.restore(backup: CheckedBackup, names: List<String>): Int {
     scope.launch(line) {
         try {
             val before = era
-            // The server repeats the last restore's status to each new connection, and nothing after that is an earlier one's.
-            // What it says of this one can overtake its answer, which comes over another connection.
+            // The server repeats the last restore's status to each new connection, mostly before this. [Restoring.hear] knows one that comes later.
             withTimeoutOrNull(ATTEMPT_LIMIT_MS) { hearsEvents.first { it } } ?: throw IOException("Nothing says how it would go.")
             val http = reachable()
             checkStill(before, http)
             change { it.sent(isLost = !hearsEvents.value) }
             http.ask("/skServer/restore", Backups.request(names), cookie = backup.cookie)
+            change(Restoring::accepted)
         } catch (error: IOException) {
             change { it.refused(Session.wordsFor(error)) }
         }

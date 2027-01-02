@@ -61,7 +61,7 @@ val RestoreStatus?.progress: String get() = (this?.state ?: "Starting") + this?.
  */
 data class Restoring(
     val id: Int, val status: RestoreStatus? = null, val refusal: String? = null, val isLost: Boolean = false,
-    private val error: RestoreStatus? = null, private val isSent: Boolean = false, private val isPast: Boolean = false,
+    private val error: RestoreStatus? = null, private val isSent: Boolean = false, private val isAccepted: Boolean = false, private val isPast: Boolean = false,
 ) {
     val hasFailed get() = error != null
     val message get() = error?.message?.ifBlank { null }
@@ -72,6 +72,7 @@ data class Restoring(
     val endsInFailure get() = hasFailed && !isPast
 
     fun sent(isLost: Boolean) = copy(isSent = true, isLost = isLost)
+    fun accepted() = copy(isAccepted = true)
     fun refused(why: String) = copy(refusal = why)
     fun lost() = if (isSent && isWorking) copy(isLost = true) else this
 
@@ -80,7 +81,11 @@ data class Restoring(
         !isSent || refusal != null -> this
         // Every file's copy starts before any of them can fail, so this is another restore.
         hasFailed -> if (next.state == "Copying Files") copy(isPast = true) else this
-        isLost -> this
+        // What is said after its end is about another device's.
+        isLost || isDone -> this
+        // The server says that it works on this one before it says how it ended, and repeats only the end of an earlier one. That
+        // can overtake the answer to this one, and so can a failure of this one.
+        !isAccepted && status == null && (next.isComplete || next.isError) -> this
         next.isError -> copy(error = next)
         else -> copy(status = next)
     }

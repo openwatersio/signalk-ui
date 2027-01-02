@@ -84,6 +84,15 @@ import Testing
         #expect(restore.isWorking && restore.progress == "Starting")
     }
 
+    /// The server says that it is working before it says that it is complete.
+    @Test func aLoneCompleteIsNoSuccess() throws {
+        var restore = accepted()
+        _ = restore.hear(try status("Complete"))
+        #expect(!restore.isDone && restore.isWorking)
+        for state in ["Installing Plugins", "Complete"] { _ = restore.hear(try status(state)) }
+        #expect(restore.isDone)
+    }
+
     /// What the server says can overtake its answer, since it comes on another connection.
     @Test func anEndThatOvertakesTheAnswerCounts() throws {
         var restore = Restore()
@@ -100,10 +109,15 @@ import Testing
         restore.lose()
         #expect(restore.isWorking, "The answer is still to come")
         restore.accept()
+        #expect(!restore.isWorking && restore.problem == "Can’t reach the server.")
+        restore = accepted()
+        _ = restore.hear(try status("Copying Files"))
         restore.lose()
+        // The next connection repeats the last word.
+        _ = restore.hear(try status("Complete"))
         #expect(!restore.isWorking && !restore.isDone && restore.problem == "Can’t reach the server.")
         restore = accepted()
-        _ = restore.hear(try status("Complete"))
+        for state in ["Installing Plugins", "Complete"] { _ = restore.hear(try status(state)) }
         restore.lose()
         #expect(restore.isDone)
     }

@@ -110,6 +110,9 @@ public final class Session: Identifiable {
     public private(set) var serverRestart: Restart?
     /// How the restore that was last asked for here is going.
     public internal(set) var restoring = Restore()
+    /// The connection that the server's events come on, once it has said something.
+    @ObservationIgnored private var events: URLSessionWebSocketTask?
+    var hearsEvents: Bool { events != nil }
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
@@ -1006,11 +1009,19 @@ public final class Session: Identifiable {
             socket.cancel(with: .goingAway, reason: nil)
             // Nobody says how many there are now.
             connections.rates = [:]
-            restoring.lose()
+            // The next one can be open already.
+            if events === socket {
+                events = nil
+                restoring.lose()
+            }
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
+                if events !== socket {
+                    events = socket
+                    restoring.lose()
+                }
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
@@ -1234,7 +1245,10 @@ public final class Session: Identifiable {
         guard let restart = serverRestart else { return }
         waitingForReturn?.cancel()
         serverRestart = nil
-        if restart.isUnderWay { housekeeping.restarted() }
+        if restart.isUnderWay {
+            housekeeping.restarted()
+            restoring.forget()
+        }
     }
 
     // MARK: - Signing in

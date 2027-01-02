@@ -229,7 +229,7 @@ These would help other clients the most:
 - **Where:** `src/serverroutes.ts`, `POST /skServer/restore`. `hasError` is checked before the copies, which run later, can set it.
 - **What happens:** when a file can't be copied, the server sends `RESTORESTATUS` with state `error` and no `message`, and then `Installing Plugins` and `Complete` all the same. A client that shows the last state says the restore worked.
 - **Evidence:** reproduced on 2.39.0. With `unitpreferences` made read-only, restoring it sent `Installing Plugins`, then `error` without a message, then `Complete`.
-- **In this UI:** the apps keep the `error` they heard for their own restore, say "Couldn’t restore it" and ask for no restart. An app that connects after the restore is over hears only `Complete`. The web shows the last state, so it says "Restored. Restart Signal K to use it."
+- **In this UI:** the apps keep the `error` they heard for their own restore and say "Couldn’t restore it". The Android app then asks for no restart; the iPhone app asks for none after any failed restore it heard, whoever sent it. An app that connects after the restore is over hears only `Complete`. The web shows the last state, so it says "Restored. Restart Signal K to use it."
 - **What would need to change:** wait for the copies before going on, and end with `error` and its reason.
 - **Status:** not reported upstream.
 
@@ -254,7 +254,7 @@ These would help other clients the most:
 - **Where:** `src/serverroutes.ts`, `POST /skServer/restore`.
 - **What happens:** a restore sent without the `restoreSession` cookie from `validateBackup` is answered with 400, and the server then also sends `RESTORESTATUS` with state `error` about an undefined path. It keeps that status and sends it to each page that connects.
 - **Evidence:** reproduced on 2.39.0.
-- **In this UI:** the web looks at the status only after its own restore was accepted. The apps also tell a status the server repeats from one of their own restore, since a repeated one can arrive while the request is on its way. No status says which restore it is about, so two restores close together can still be mixed up.
+- **In this UI:** the web looks at the status only after its own restore was accepted. The apps also drop a `Complete` that comes without a working state before it, and such an `error` until the server has answered their request, since the server repeats the last restore's end on each new connection and that can arrive while the request is on its way. No status says which restore it is about, so two restores close together can still be mixed up.
 - **Status:** not reported upstream.
 
 ## Source priority isn't restored

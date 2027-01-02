@@ -60,7 +60,7 @@ class BackupsTest {
         assertNull(failed.message)
         val end = failed.hear(RestoreStatus("Installing Plugins")).hear(complete)
         assertTrue(end.hasFailed && !end.isDone && end.endsInFailure)
-        assertEquals("Disk full", sent.hear(RestoreStatus("error", "Disk full")).message)
+        assertEquals("Disk full", sent.accepted().hear(RestoreStatus("error", "Disk full")).message)
         // Another device's restore after it is no failure.
         assertFalse(end.hear(copying).endsInFailure)
     }
@@ -71,11 +71,22 @@ class BackupsTest {
         assertTrue(sent.hear(copying).hear(complete).isDone)
     }
 
+    @Test fun anEndThatComesAloneBeforeTheAnswerIsAnEarlierOnes() {
+        for (end in listOf(complete, RestoreStatus("error"))) assertEquals(sent, sent.hear(end))
+        assertTrue(sent.hear(complete).hear(copying).hear(RestoreStatus("error")).hasFailed)
+    }
+
+    @Test fun oneThatIsDoneStaysDone() {
+        val done = sent.hear(copying).hear(complete)
+        for (next in listOf(copying, RestoreStatus("error"))) assertEquals(done, done.hear(next))
+    }
+
     @Test fun aLostConnectionEndsTheWait() {
         val lost = sent.hear(copying).lost()
         assertTrue(lost.isLost && !lost.isWorking)
         // A new connection repeats only the last status, and a failure may have come before it.
         assertEquals(lost, lost.hear(complete))
-        assertEquals("One that is over loses nothing", sent.hear(complete), sent.hear(complete).lost())
+        val done = sent.hear(copying).hear(complete)
+        assertEquals("One that is over loses nothing", done, done.lost())
     }
 }

@@ -25,11 +25,22 @@ extension Session {
         return CheckedBackup(names: names, cookie: cookies.first { $0.name == "restoreSession" }.map { "\($0.name)=\($0.value)" })
     }
 
+    /// The page has shown how the last restore ended.
+    public func forgetRestore() { restoring.forget() }
+
     /// Starts to put back what was chosen. `restoring` says how that goes.
-    public func restore(_ names: [String], from backup: CheckedBackup) async throws {
-        let link = try reachable()
+    ///
+    /// - Parameter limit: How long to wait for the connection that says how it goes, in seconds. It is tried again every
+    ///   few seconds while it is down.
+    public func restore(_ names: [String], from backup: CheckedBackup, within limit: Double = 10) async throws {
         restoring.ask()
         do {
+            let end = ContinuousClock.now + .seconds(limit)
+            while !hearsEvents, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(100)) }
+            guard hearsEvents else { throw ServerError(status: nil, message: "Can’t reach the server.") }
+            let link = try reachable()
+            // What came before the connection was there is not about this one.
+            restoring.ask()
             _ = try await link.json(Backups.restorePath, method: "POST", body: Backups.request(restoring: names), cookie: backup.cookie)
             restoring.accept()
         } catch {

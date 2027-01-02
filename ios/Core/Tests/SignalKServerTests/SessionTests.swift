@@ -728,6 +728,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let backup = try await session.check(backup: file)
         #expect(backup.names == ["settings.json", "resources/"])
 
+        let keeping = Task { await session.keepHousekeeping() }
+        defer { keeping.cancel() }
         // The last restore's, which the server sends to whoever connects. It still waits for its restart.
         func say(_ state: String) { session.hear(restore: .object(["state": .string(state)])) }
         say("Complete")
@@ -758,18 +760,26 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try Data("zip".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
         let backup = try await session.check(backup: file)
+        // Nothing would say how it goes, so it isn't asked for.
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) { try await session.restore(backup.names, from: backup, within: 0.3) }
+        #expect(!session.restoring.isWorking)
+        #expect(!way.asked.contains("POST \(Backups.restorePath)"))
+
+        // One that is on its way is waited for.
+        let keeping = Task { await session.keepHousekeeping() }
         try await session.restore(backup.names, from: backup)
+        #expect(session.restoring.isWorking)
         for state in ["Copying Files", "error", "Complete"] { session.hear(restore: .object(["state": .string(state)])) }
         #expect(session.restoring.problem == "Couldn’t restore it")
         #expect(session.housekeeping.saved.isEmpty)
 
-        let keeping = Task { await session.keepHousekeeping() }
-        await until("hears what Signal K needs") { !session.housekeeping.isPending }
         try await session.restore(backup.names, from: backup)
         #expect(session.restoring.isWorking)
         keeping.cancel()
         await keeping.value
         #expect(session.restoring.problem == "Can’t reach the server.")
+        session.hear(restore: .object(["state": "Complete"]))
+        #expect(!session.restoring.isDone)
         _ = try await session.check(backup: file)
         #expect(session.restoring.problem == nil)
     }

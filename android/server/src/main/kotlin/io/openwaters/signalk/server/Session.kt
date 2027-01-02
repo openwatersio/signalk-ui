@@ -272,7 +272,7 @@ class Session(
     /** The last restore asked for here, and how it goes. */
     val restoring: StateFlow<Restoring?> = restoreNow.asStateFlow()
     internal val lastRestore = AtomicInteger()
-    /** Whether the server's events arrive, past those it repeats to each new connection. */
+    /** Whether the server's events arrive, mostly past those it repeats to each new connection. */
     internal val hearsEvents = MutableStateFlow(false)
     /** Count the times each was asked for, since only the last answer is current. */
     internal var connectionReads = 0
@@ -1113,7 +1113,7 @@ class Session(
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
-                    // It comes right after the last of what the server repeats.
+                    // The server says it after the last of what it repeats. Once someone changed debugging, it is also among those.
                     if (message["type"].string == "DEBUG_SETTINGS") hearsEvents.value = true
                     val isRestore = message["type"].string == "RESTORESTATUS"
                     if (isRestore) restoreNow.update { it?.hear(RestoreStatus.of(message["data"])) }

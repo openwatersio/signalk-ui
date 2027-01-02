@@ -72,18 +72,25 @@ public struct Restore: Sendable, Equatable {
 
     private var step = Step.notAsked
     private var status: Status?
+    /// Whether the connection that says how it goes was lost before the server had answered.
+    private var hasMissed = false
     /// Whether the last restore failed, whoever asked for it.
     private var lastHasFailed = false
 
     public init() {}
 
-    public mutating func ask() { (step, status) = (.asking, nil) }
-    public mutating func accept() { if step == .asking { step = .accepted } }
+    public mutating func ask() { (step, status, hasMissed) = (.asking, nil, false) }
+    public mutating func accept() { if step == .asking { step = hasMissed ? .lost : .accepted } }
     /// The server refused it, or nobody follows it any more.
     public mutating func forget() { (step, status) = (.notAsked, nil) }
 
-    /// Nothing says how it ends once the connection that would is gone.
-    public mutating func lose() { if step == .accepted, isWorking { step = .lost } }
+    /// The connection that says how it goes is gone. The server repeats only its last word on the next one, which can be
+    /// that it is complete after a failure nobody heard.
+    public mutating func lose() {
+        guard status?.isOver != true else { return }
+        if step == .asking { hasMissed = true }
+        if step == .accepted { step = .lost }
+    }
 
     /// Takes what the server says, and answers whether it means that a restart is needed.
     public mutating func hear(_ said: Status) -> Bool {
@@ -97,8 +104,9 @@ public struct Restore: Sendable, Equatable {
     private mutating func follow(_ said: Status) {
         guard step == .asking || step == .accepted else { return }
         // The server sends the last restore's end to whoever connects. It says that it is working on this one before it says
-        // how it ended, so an end that comes first, while it is being asked, is the last one's.
-        if step == .asking, status == nil, said.isOver { return }
+        // how it ended, so an end that comes first is the last one's. Only a failure to read the backup it unpacked comes
+        // alone, after the answer.
+        if status == nil, said.isComplete || step == .asking && said.hasFailed { return }
         // After a failure the server goes on, and says that it is complete.
         if status?.hasFailed != true { status = said }
     }

@@ -12,8 +12,6 @@ struct BackupsView: View {
     @State private var isChecking = false
     @State private var checked: CheckedBackup?
     @State private var chosen: Set<String> = []
-    /// Whether the restore the session follows was asked for here, with the backup that shows.
-    @State private var hasAsked = false
     /// Why a file couldn't be read, or a restore couldn't start.
     @State private var problem: String?
 
@@ -22,7 +20,7 @@ struct BackupsView: View {
     private static let kinds = [UTType(filenameExtension: "backup"), .zip].compactMap(\.self)
 
     var body: some View {
-        let restore = hasAsked ? session.restoring : Restore()
+        let restore = session.restoring
         List {
             Section {
                 Toggle(isOn: $includesPlugins) {
@@ -38,9 +36,7 @@ struct BackupsView: View {
                 }
             } header: { Text("Back up") } footer: { Text("Keep it somewhere other than the computer Signal K runs on.") }
             .disabled(download.fetching != nil)
-            if restore.isDone {
-                Section("Restore") { Text("Restored. Restart Signal K to use it.") }
-            } else if let checked {
+            if let checked, !restore.isDone {
                 Section("Choose what to restore:") {
                     ForEach(checked.names, id: \.self) { name in
                         Toggle(isOn: Binding { chosen.contains(name) } set: { if $0 { chosen.insert(name) } else { chosen.remove(name) } }) {
@@ -51,24 +47,20 @@ struct BackupsView: View {
                 }
                 .disabled(restore.isWorking)
                 Section {
-                    if restore.isWorking {
-                        HStack {
-                            Text(restore.progress).foregroundStyle(.secondary).monospacedDigit()
-                            Spacer()
-                            ProgressView()
-                        }
-                    }
-                    if let problem = problem ?? restore.problem { Problem(problem) }
+                    progress(of: restore)
                     Button("Restore") { start(checked) }.disabled(chosen.isEmpty || restore.isWorking)
                     Button("Cancel", role: .cancel) {
                         problem = nil
                         self.checked = nil
-                        hasAsked = false
+                        session.forgetRestore()
                     }
                     .disabled(restore.isWorking)
                 } footer: { replaces }
             } else {
+                // Also for someone who left while it worked, and comes back without the backup they chose.
                 Section {
+                    if restore.isDone { Text("Restored. Restart Signal K to use it.") }
+                    progress(of: restore)
                     Button { isChoosingFile = true } label: {
                         HStack {
                             Text("Choose a backup")
@@ -76,8 +68,7 @@ struct BackupsView: View {
                             if isChecking { ProgressView() }
                         }
                     }
-                    .disabled(isChecking)
-                    if let problem { Problem(problem) }
+                    .disabled(isChecking || restore.isWorking)
                 } header: { Text("Restore") } footer: { replaces }
             }
         }
@@ -99,11 +90,22 @@ struct BackupsView: View {
         .onChange(of: restore.problem) { _, problem in if let problem { AccessibilityNotification.Announcement(problem).post() } }
     }
 
+    @ViewBuilder private func progress(of restore: Restore) -> some View {
+        if restore.isWorking {
+            HStack {
+                Text(restore.progress).foregroundStyle(.secondary).monospacedDigit()
+                Spacer()
+                ProgressView()
+            }
+        }
+        if let problem = problem ?? restore.problem { Problem(problem) }
+    }
+
     private var replaces: some View { Text("Replaces what’s there now with what’s in a backup.") }
 
     private func check(_ file: URL) {
         problem = nil
-        hasAsked = false
+        checked = nil
         isChecking = true
         Task { [session] in
             // A file from another app's folder is only lent.
@@ -120,7 +122,6 @@ struct BackupsView: View {
 
     private func start(_ backup: CheckedBackup) {
         problem = nil
-        hasAsked = true
         Task { [session] in
             do {
                 try await session.restore(backup.names.filter(chosen.contains), from: backup)

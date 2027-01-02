@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.CountDownLatch
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -142,6 +143,23 @@ class BackupsTest {
         delay(300.milliseconds)
         assertTrue(session.restoring.value!!.run { isWorking && status == null })
         following.cancel()
+    }
+
+    /** Once someone changed debugging, the server also repeats what otherwise comes after all it repeats. */
+    @Test fun anEarlierEndThatComesLateIsNotThisOnes() = runBlocking<Unit> {
+        boat.endsReplay = false
+        boat.events += FakeBoat.REPLAY_END
+        val answer = CountDownLatch(1)
+        boat.instead[RESTORE] = { answer.await(); MockResponse(202) }
+        val session = admin()
+        session.restore(checked, checked.names)
+        untilAsked()
+        hear(status("Complete", "100"))
+        withTimeout(20.seconds) { session.housekeeping.first { it.waitingForRestart == "Restored backup" } }
+        assertTrue(session.restoring.value!!.run { isWorking && status == null })
+        answer.countDown()
+        hear(status("Copying Files"), status("Complete", "100"))
+        session.untilRestoring { it.isDone }
     }
 
     @Test fun aFailedCopyIsNoSuccessAndAsksForNoRestart() = runBlocking<Unit> {

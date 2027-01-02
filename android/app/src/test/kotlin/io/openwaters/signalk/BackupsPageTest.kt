@@ -225,6 +225,11 @@ class BackupsPageTest {
         see("Restored. Restart Signal K to use it.")
         assertEquals(false, isThere("Choose what to restore:"))
         compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Restored backup" }
+        // Another device's restore.
+        events!!.send(status("Copying Files", "42"))
+        Thread.sleep(300)
+        compose.waitForIdle()
+        assertTrue(isThere("Restored. Restart Signal K to use it."))
     }
 
     @Test fun anEarlierRestoreIsNotThisOne() {
@@ -255,6 +260,7 @@ class BackupsPageTest {
         row("Restore").performClick()
         see("Starting")
         compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send(status("Copying Files"))
         events!!.send(status("error", message = "No space left"))
         see("Couldn’t restore it. No space left")
         // The server goes on to say that it is complete.
@@ -324,6 +330,7 @@ class BackupsPageTest {
         choose()
         row("Restore").performClick()
         compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send(status("Copying Files"))
         events!!.send("""{"type":"RESTORESTATUS","data":{"state":"error","percentComplete":"-"}}""")
         see("Couldn’t restore it")
         row("Restore").assertIsEnabled()
@@ -360,6 +367,7 @@ class BackupsPageTest {
         choose()
         row("Restore").performClick()
         compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send(status("Copying Files"))
         events!!.send(status("error", message = "No space left"))
         see("Couldn’t restore it. No space left")
         row("Cancel").performClick()
