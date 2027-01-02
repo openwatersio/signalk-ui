@@ -736,6 +736,70 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
     }
 
+    /// An admin finds a plugin that comes with Signal K among the installed ones, and disables and enables it.
+    @MainActor func testPlugins() async throws {
+        let list = "/skServer/plugins", id = "sk-ais-status", name = "AIS Status Manager"
+        func saved() async throws -> [String: Any]? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["data"] as? [String: Any]
+        }
+        let answer = try await saved()
+        nonisolated(unsafe) let before = try XCTUnwrap(answer)
+        XCTAssertEqual(before["enabled"] as? Bool, true)
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", "\(list)/\(id)/config", before) }
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Plugins")
+        let row = see(labeled(name))
+        see(app.staticTexts["Installed"])
+        picture("1 Plugins", after: 2)
+
+        see(app.buttons["Filter"]).tap()
+        see(app.buttons["Disabled"]).tap()
+        // One that comes with Signal K and that nobody enabled.
+        XCTAssertTrue(wait(within: 15) { self.labeled("N2K AIS to NMEA0183").exists && !row.exists }, "It still shows the enabled ones")
+        picture("2 Disabled ones", after: 1)
+        app.buttons["Filter"].tap()
+        see(app.buttons["With problems"]).tap()
+        XCTAssertTrue(wait(within: 15) { !self.labeled("N2K AIS to NMEA0183").exists }, "It still shows one without a problem")
+        // Signal K can blame a plugin for an error of its own, as when another test removes a UDP connection (see
+        // docs/server-issues.md), so the test server may have one with a problem.
+        if app.staticTexts["No problems"].waitForExistence(timeout: 5) {
+            picture("3 No problems", after: 1)
+            app.buttons["Show all"].tap()
+        } else {
+            app.buttons["Filter"].tap()
+            see(app.buttons["All plugins"]).tap()
+        }
+
+        let search = see(app.searchFields["Search installed plugins"])
+        search.tap()
+        search.typeText("status ais")
+        XCTAssertTrue(wait(within: 15) { row.exists && !self.labeled("App Dock").exists }, "It doesn’t find it")
+        picture("4 Searching", after: 1)
+        row.tap()
+        let toggle = see(app.switches["\(name) enabled"].firstMatch)
+        XCTAssertEqual(toggle.value as? String, "1")
+        picture("5 One plugin", after: 2)
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { toggle.value as? String == "0" && toggle.isEnabled })
+        var isOn = try await saved()?["enabled"] as? Bool
+        XCTAssertEqual(isOn, false)
+        goBack()
+        XCTAssertTrue(wait(within: 15) { row.label.contains("Disabled") }, row.label)
+        picture("6 Disabled", after: 1)
+        row.tap()
+        see(toggle).switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { toggle.value as? String == "1" && toggle.isEnabled })
+        isOn = try await saved()?["enabled"] as? Bool
+        XCTAssertEqual(isOn, true)
+        let kept = try await saved()?["configuration"] as? [String: Any]
+        XCTAssertEqual(kept?.count, (before["configuration"] as? [String: Any])?.count, "What was saved for it stays")
+    }
+
     /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.
     @MainActor func testUnitPresets() async throws {
         let presets = "/signalk/v1/unitpreferences/presets"
@@ -1280,7 +1344,7 @@ final class AppTests: XCTestCase {
                     XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar")
                 }
                 app.tabBars.buttons["More"].tap()
-                for place in ["Tanks", "Engines", "Anchor", "Passage", "Data", "Settings"] { see(app.staticTexts[place]) }
+                for place in ["Tanks", "Engines", "Anchor", "Passage", "Data", "Plugins", "Settings"] { see(app.staticTexts[place]) }
                 picture("7 dashboards, More \(look)", after: 1)
                 app.staticTexts["Engines"].tap()
             } else {
@@ -1306,7 +1370,7 @@ final class AppTests: XCTestCase {
         for look in looks {
             try await open(1, look: look)
             if isPhone {
-                for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar") }
+                for tab in ["Home", "Data", "Plugins", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar") }
                 XCTAssertFalse(app.tabBars.buttons["More"].exists)
             }
             picture("1 dashboard \(look)", after: 1)

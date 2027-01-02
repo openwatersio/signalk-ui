@@ -66,6 +66,15 @@ These would help other clients the most:
 - **What would need to change:** a save that is refused when the priorities have changed since they were read.
 - **Status:** not reported upstream.
 
+## A plugin's settings can only be saved whole
+
+- **Where:** `src/interfaces/plugins.ts`, `POST /skServer/plugins/:id/config`. It replaces everything saved for the plugin, which is whether it is enabled, its logging switches and its configuration, with what it is sent, and doesn't check what the sender last read.
+- **What happens:** enabling or disabling a plugin means sending its whole configuration back. A client that sends an older copy undoes whatever another admin, or the plugin itself through `savePluginOptions`, saved since.
+- **Evidence:** read in the 2.39.0 server's `dist/interfaces/plugins.js`.
+- **In this UI:** the iOS app reads the plugin again right before it enables or disables it, and sends nothing when the server's answer isn't a list with that plugin in it. A change that lands between that read and the save is still lost.
+- **What would need to change:** a way to enable or disable a plugin without sending its configuration, or a save that is refused when the settings have changed since they were read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
