@@ -292,10 +292,12 @@ class Session(
     /**
      * One request to install a version of a package, from when it is asked until the server has said what became of it.
      *
-     * @param stream the connection it was asked on, or answered on. Signal K forgets its queue and its logs when it restarts, which a later one can follow.
+     * @param startId what Signal K called the run it was in when this was asked, if it says. It forgets its queue and its logs when it restarts.
      * @param askedAt when it was asked, by [now].
      */
-    internal class Install(val version: String, var stream: Stream?, val askedAt: Long) {
+    internal class Install(val version: String, val startId: String?, val askedAt: Long) {
+        /** When the request went to Signal K, by [now]. */
+        var sentAt = askedAt
         /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
         var isAnswered = false
         /** Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to. */
@@ -306,7 +308,7 @@ class Session(
 
     /** Counts a package as being installed from here on, listed as it was last known. */
     internal fun hold(id: String, version: String): Install {
-        val install = Install(version, stream, now())
+        val install = Install(version, startId, now())
         installHolders[id] = install
         installsNow.update { it + id }
         _housekeeping.update { it.copy(isHolding = true) }
@@ -315,10 +317,29 @@ class Session(
         return install
     }
 
-    /** Signal K answered for the install on the connection there is now. Without one, it is the next one. */
-    internal fun answeredHere(install: Install) {
-        install.stream = stream
+    /**
+     * What Signal K calls the run it is in, which it says when a connection opens (`serverStartId` in its hello, from
+     * src/index.ts, in 2.28.0 and later). Another one is a Signal K that restarted.
+     */
+    private var startId: String? = null
+    /**
+     * When Signal K started, by [now], from how long it says it has run (`uptime` in SERVERSTATISTICS, from its
+     * src/deltastats.ts). Each reading is late by as long as it took to get here, so the earliest on a connection counts.
+     */
+    private var startedAt: Long? = null
+
+    /** Signal K's first words on a connection. */
+    private fun hearHello(message: JsonElement) {
+        if (message["self"] != null) startId = message["serverStartId"].string
     }
+
+    /**
+     * Whether Signal K has restarted since an install was sent, and so has forgotten it. A connection that was lost and
+     * found again says nothing of that: the phone can have changed networks. One that gives its runs no name says how
+     * long it has run.
+     */
+    private fun hasRestartedSince(install: Install) =
+        if (install.startId != null) startId != install.startId else startedAt?.let { it > install.sentAt + RESTART_MARGIN_MS } == true
 
     /** Ends a request's hold on its package. Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now. */
     internal fun letGo(id: String, holder: Any) {
@@ -360,8 +381,7 @@ class Session(
      * was refused part of it, leaves out one that is being installed for the first time, and sends no news of it. npm's
      * own log then says when it has finished with the version that was asked for. Signal K has no log for one until npm
      * begins, and keeps the log of an earlier try, so one without a log, with a log for another version, or with the
-     * log it had before this was asked, can be waiting its turn. That holds until the app has connected again: a Signal K that restarted has forgotten its queue,
-     * and only one whose log still shows npm at work on this version is known not to have.
+     * log it had before this was asked, can be waiting its turn. That holds until Signal K restarts, which empties its queue.
      *
      * One whose answer was lost may never have reached Signal K, and then nothing above ends it. It is let go once
      * Signal K has had longer than it can take to look a package up ([lookupLimitMs]), npm has not begun on the package
@@ -374,8 +394,6 @@ class Session(
         val before = era
         for ((id, holder) in installHolders.toMap()) {
             val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
-            // One asked or answered while the connection was away is on the first one there is.
-            if (install.stream == null) install.stream = stream
             if (id in atWork) continue
             val said = try {
                 http.ask(installLog(id))
@@ -393,8 +411,7 @@ class Session(
             val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version && it != install.earlier }
             // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
             val isOver = log?.containsKey("code") == true
-            val isAtWork = log?.containsKey("code") == false
-            if (isOver || isGivenUp || install.stream !== stream && !isAtWork) letGo(id, install)
+            if (isOver || isGivenUp || hasRestartedSince(install)) letGo(id, install)
         }
     }
 
@@ -608,6 +625,7 @@ class Session(
         if (message["updates"] !is JsonArray) {
             // Only the server's first message says who it is, and its time is the one to go by.
             if (message["self"] != null) timeOf(message["timestamp"].string)?.let { boatAhead = it - System.currentTimeMillis() }
+            hearHello(message)
             return
         }
         val delta = Delta.from(message)
@@ -1215,6 +1233,7 @@ class Session(
             isStoreCurrent = false
             listsProblem = null
             storeProblem = null
+            startedAt = null
             keepHouse { it.resume(now()) }
             var listing = launch { readLists(http) }
             var storing = launch { readStore(http) }
@@ -1243,8 +1262,11 @@ class Session(
             }
             for (message in stream.messages) {
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
-                else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
-                else {
+                else if (message["type"].string == "SERVERSTATISTICS") {
+                    message["data"]["uptime"].number?.let { seconds -> startedAt = minOf(startedAt ?: Long.MAX_VALUE, now() - (seconds * 1000).toLong()) }
+                    connectionsNow.update { it.hear(message["data"]) }
+                } else {
+                    hearHello(message)
                     if (message["type"].string == "APP_STORE_CHANGED") {
                         storeEvents++
                         settleListed(message["data"])

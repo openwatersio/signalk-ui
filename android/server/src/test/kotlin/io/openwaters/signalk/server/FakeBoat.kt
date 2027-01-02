@@ -52,6 +52,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     @Volatile var logSocket: WebSocket? = null
     /** The connection that asked for it. */
     @Volatile var eventSocket: WebSocket? = null
+    /** What Signal K calls the run it is in, which 2.28.0 and later say when a connection opens. */
+    @Volatile var startId: String? = null
     /** What it sends to each connection that asks for its notifications. */
     val raised = CopyOnWriteArrayList<String>()
     /** It says when it has sent all of them. */
@@ -94,7 +96,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
             "/signalk/v1/stream" ->
                 if (bearer != null && !isIn) json("", 401) else MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                        webSocket.send("""{"name":"signalk-server","self":"$self"${time?.let { ""","timestamp":"$it"""" }.orEmpty()}}""")
+                        webSocket.send("""{"name":"signalk-server","self":"$self"${time?.let { ""","timestamp":"$it"""" }.orEmpty()}${startId?.let { ""","serverStartId":"$it"""" }.orEmpty()}}""")
                         if (request.url.queryParameter("sendMeta") != null) socket = webSocket
                         if (request.url.queryParameter("serverevents") == null) return
                         for (event in events) webSocket.send(event)
@@ -136,7 +138,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 request.method != "GET" -> {
                     answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
                     if (request.method == "PUT") requests = "[]"
-                    json("\"Request updated\"")
+                    if (path.endsWith("/install-with-deps")) json("""{"queued":[]}""") else json("\"Request updated\"")
                 }
                 path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")

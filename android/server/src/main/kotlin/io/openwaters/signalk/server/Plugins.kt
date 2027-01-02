@@ -112,9 +112,8 @@ const val CATALOG_AGE_MS = 10 * 60_000L
  * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered.
  * From here on the package is among [Session.installs] and listed as being installed: a restart waits for it, and
  * asking for it again does nothing. It is let go once the store lists how it ended. One the store doesn't list as
- * changing, or whose answer was lost, is let go once npm's log has a result for this version, or once the app has
- * connected again to a Signal K whose log doesn't show npm at work on it. One whose answer was lost and that npm never
- * began on is let go after [LOOKUP_LIMIT_MS].
+ * changing, or whose answer was lost, is let go once npm's log has a result for this version, or once Signal K has
+ * restarted. One whose answer was lost and that npm never began on is let go after [LOOKUP_LIMIT_MS].
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
  * @param newsMs how long the store has to list the change after an answer that was lost, before that is said.
@@ -144,13 +143,20 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             }
             null
         }
+        // Someone who signed out or in meanwhile took the hold away, and the request would go as whoever was signed in before.
+        if (!isStill(before, http) || installHolders[id] !== install) {
+            letGo(id, install)
+            throw IOException(Session.UNREACHABLE)
+        }
+        install.sentAt = now()
         // Without the server's own answer it can have taken it all the same.
         val unanswered = try {
-            http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
-            null
+            val answer = http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
+            // Signal K says what it queued. Something else answering in its place says nothing of what Signal K did.
+            if (answer["queued"] is JsonArray) null else ServerError(200, ELSE)
         } catch (error: IOException) {
-            // Signal K answers 500 with its reason when it can't look the package up, as without the internet, and has then
-            // queued nothing. Something in between that gave up waiting has a page or nothing to say.
+            // Signal K answers 500 with its reason, in JSON, when it can't look the package up, as without the internet, and
+            // has then queued nothing. Something in between that gave up waiting has a page, a line of text or nothing to say.
             if (error is ServerError && (error.status < 500 || error.status == 500 && error.hasReason)) {
                 letGo(id, install)
                 throw error
@@ -158,8 +164,6 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             error
         }
         install.isLost = unanswered != null
-        // A connection that came back while Signal K was answering is not a Signal K that restarted.
-        if (unanswered == null) answeredHere(install)
         install.isAnswered = true
         // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
         if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }
@@ -215,6 +219,9 @@ const val NEWS_LIMIT_MS = 10_000L
  * github-releases.ts).
  */
 const val LOOKUP_LIMIT_MS = 50 * 60_000L
+
+/** How much later than an install was sent Signal K must say it started to count as restarted since. It says how long it has run every five seconds. */
+internal const val RESTART_MARGIN_MS = 10_000L
 
 /** A plugin that was never set up has settings that only a person can fill in, so it wasn't started. */
 class NeedsSettings : IOException()
