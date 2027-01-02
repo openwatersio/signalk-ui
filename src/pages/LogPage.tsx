@@ -34,7 +34,8 @@ function Log({ plugin: e }: { plugin: Plugin }) {
           htmlFor="everything"
           end={<Switch id="everything" checked={everything} onCheckedChange={setEverything} />}
         />
-        {e.installed?.plugin && <Recording plugin={e.installed.plugin} />}
+        {/* The server takes no options for one that can't run, so these could only fail. */}
+        {e.installed?.plugin && !e.installed.cantRun && <Recording plugin={e.installed.plugin} />}
       </Card>
       <LogLines lines={lines} className="mt-4" />
     </Page>

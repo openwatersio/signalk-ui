@@ -6,7 +6,8 @@ export function useTurnOn(plugin: ServerPlugin) {
   const save = useSavePlugin(plugin.id)
   const set = async (enabled: boolean) => {
     const options = { ...plugin.data, enabled }
-    if (enabled && options.configuration === undefined) {
+    // A plugin can save null for its settings, which is none, as it is to the list's "Needs setup".
+    if (enabled && options.configuration == null) {
       // Many plugins crash when started without any settings, so a first start gets the defaults.
       const { startingConfiguration } = await import('./defaults')
       const { configuration, isComplete } = startingConfiguration(plugin.schema)
