@@ -110,6 +110,15 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.start()
         await until("sees that nobody has an account") { session.state == .needsSignIn && session.access?.needsFirstAdmin == true }
 
+        // Security was disabled since, and the same request would enable it for everyone.
+        way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":false}"#)
+        try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        #expect(!way.asked.contains("POST /skServer/enableSecurity"))
+        await until("is open to everyone") { session.access?.isOpen == true }
+        hasNobody()
+        session.restart()
+        await until("is locked again") { session.state == .needsSignIn }
+
         // It asks for the code only from an internet address, which a device can have come to since.
         hasNobody(#","securitySetupCodeRequired":true"#)
         way.answer("/skServer/enableSecurity", with: #"{"message":"Enter the setup code"}"#, status: 403)

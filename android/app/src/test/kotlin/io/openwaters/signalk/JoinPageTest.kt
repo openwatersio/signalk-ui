@@ -13,6 +13,7 @@ import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.server.Clients
+import io.openwaters.signalk.server.PendingRequest
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
@@ -57,7 +58,7 @@ class JoinPageTest {
 
     private fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
 
-    private fun arrive(loginStatus: String) {
+    private fun arrive(loginStatus: String, joining: Joining = Joining.ADDED, request: String? = null) {
         login = loginStatus
         boat.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = when (request.url.encodedPath) {
@@ -82,11 +83,11 @@ class JoinPageTest {
         boat.start()
         val url = boat.url("/").toString().removeSuffix("/")
         val session = Servers(object : ServerStore {
-            override fun load() = listOf(SavedServer(id = "0", self = "urn:wren", name = "Wren", addresses = listOf(url)))
+            override fun load() = listOf(SavedServer(id = "0", self = "urn:wren", name = "Wren", addresses = listOf(url), request = request?.let { PendingRequest(url, "/signalk/v1/requests/7", "1", it) }))
             override fun save(servers: List<SavedServer>) = Unit
             override var openId: String? = "0"
         }, Clients(), scope).apply { isRunning = true }.all.value.single()
-        compose.setContent { SignalKTheme(Look.LIGHT) { JoinPage(session, Joining.ADDED, onDone = { timesDone++ }, onBack = { timesBack++ }) } }
+        compose.setContent { SignalKTheme(Look.LIGHT) { JoinPage(session, joining, onDone = { timesDone++ }, onBack = { timesBack++ }) } }
     }
 
     private fun isThere(words: String) = compose.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()
@@ -121,7 +122,7 @@ class JoinPageTest {
         compose.onNodeWithText("User name").performTextInput("new")
         compose.onNodeWithText("Password").performTextInput("secret")
         compose.onNodeWithText("Enable security").assertIsNotEnabled()
-        compose.onNodeWithText("Setup code").performTextInput("a1b2")
+        compose.onNodeWithText("Setup code").performTextInput("a1b2 ")
         compose.onNodeWithText("Enable security").performClick()
         see("Use a name other than “new”, without slashes")
         assertEquals("", admin)
@@ -134,6 +135,13 @@ class JoinPageTest {
         compose.onNodeWithContentDescription("Back").performClick()
         see("Sign in with a password")
         assertEquals(0, timesBack)
+    }
+
+    @Test fun anEarlierRequestCanStillBeTakenBackWhereNobodyHasAnAccount() {
+        arrive(""""authenticationRequired":true,"readOnlyAccess":true,"noUsers":true""", Joining.CLOSED, request = "Pixel 10 31FA")
+        see("Pixel 10 31FA")
+        compose.onNodeWithText("Cancel request").performClick()
+        see("Create an admin account")
     }
 
     @Test fun aBoatWithoutAnyoneThatAnyoneMayLookAtCanBeLookedAt() {

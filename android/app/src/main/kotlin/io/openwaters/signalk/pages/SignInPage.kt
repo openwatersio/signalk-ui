@@ -64,7 +64,7 @@ import java.io.IOException
 fun SignInPage(session: Session, onBack: (() -> Unit)?, onIn: () -> Unit = { onBack?.invoke() }, onLook: (() -> Unit)? = null) {
     val saved by session.saved.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
-    val isIn = saved.tokenFor(state.url) != null
+    val isIn = saved.tokenFor(state.url) != null || state.access?.isOpen == true
     LaunchedEffect(isIn) { if (isIn) onIn() }
     // Keeps the page what it was while they are signed in to the account it made.
     var isCreating by remember { mutableStateOf(false) }
@@ -79,7 +79,8 @@ private fun SignInForm(session: Session, isFirst: Boolean, onCreating: (Boolean)
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var user by rememberSaveable { mutableStateOf("") }
-    var setupCode by remember { mutableStateOf("") }
+    var setupCode by rememberSaveable { mutableStateOf("") }
+    var nameProblem by remember { mutableStateOf<String?>(null) }
     val asksForCode = isFirst && state.access?.needsSetupCode == true
     val password = rememberTextFieldState()
     var isShown by remember { mutableStateOf(false) }
@@ -99,15 +100,14 @@ private fun SignInForm(session: Session, isFirst: Boolean, onCreating: (Boolean)
             }
         }
     }
-    val canSend = !isBusy && user.isNotBlank() && password.text.isNotEmpty() && !(asksForCode && setupCode.isEmpty()) && state.url != null
+    val canSend = !isBusy && user.isNotBlank() && password.text.isNotEmpty() && !(asksForCode && setupCode.isBlank()) && state.url != null
     val url = state.url
     fun create(url: String) {
-        val problem = BoatUser.problemWithName(user.trim())
-        if (problem != null) error = problem
-        else run {
+        nameProblem = BoatUser.problemWithName(user.trim())
+        if (nameProblem == null) run {
             onCreating(true)
             try {
-                session.createFirstAdmin(url, user.trim(), password.text.toString(), setupCode.takeIf { asksForCode })
+                session.createFirstAdmin(url, user.trim(), password.text.toString(), setupCode.trim().takeIf { asksForCode })
             } catch (refusal: IOException) {
                 onCreating(false)
                 throw refusal
@@ -125,8 +125,9 @@ private fun SignInForm(session: Session, isFirst: Boolean, onCreating: (Boolean)
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedTextField(
-            user, { user = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
-            label = { Text("User name") }, singleLine = true,
+            user, { user = it; nameProblem = null }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
+            label = { Text("User name") }, singleLine = true, isError = nameProblem != null,
+            supportingText = nameProblem?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
         )
         OutlinedSecureTextField(

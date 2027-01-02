@@ -826,10 +826,10 @@ These would help other clients the most:
 ## A server without users takes requests that nobody can approve
 
 - **Where:** `POST /signalk/v1/access/requests` in 2.39.0, with security enabled and no users, which is how the Docker image starts.
-- **What happens:** `loginStatus` says `noUsers` and `allowDeviceAccessRequests` together, and a request is answered 202 and `PENDING`. No admin exists to approve it, so a device that asks waits until someone makes the first one.
+- **What happens:** `loginStatus` says `noUsers` and `allowDeviceAccessRequests` together, and a request is answered 202 and `PENDING`. Unless a device was approved as an admin before the last user was removed, nobody can approve it, and a device that asks waits until someone makes the first admin.
 - **Evidence:** a request to a clean server started with `--securityenabled`.
 - **In this UI:** the iOS and Android apps don't offer to request access while nobody has an account. They show the form for the first admin.
-- **What would need to change:** the server would refuse a request while it has no users, or leave `allowDeviceAccessRequests` off.
+- **What would need to change:** the server would refuse a request while neither a user nor a device can approve it, and `allowDeviceAccessRequests` would say so.
 - **Status:** not reported upstream.
 
 ## A unit preset can be listed and then refused

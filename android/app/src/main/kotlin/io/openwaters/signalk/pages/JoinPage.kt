@@ -92,7 +92,9 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?, onBack: 
     val isFirst = state.access?.needsFirstAdmin == true
     // Making the first admin can fail and leave one all the same. The page then goes on as the one to sign in, with what went wrong.
     LaunchedEffect(isFirst) { if (isFirst) isSigningIn = true }
-    if (hasAnswered && !needsNothing && (isSigningIn || isFirst)) {
+    // An earlier request can still be taken back where someone opens it.
+    val isRequest = joining == Joining.CLOSED && onDone != null && saved.request != null
+    if (hasAnswered && !needsNothing && !isRequest && (isSigningIn || isFirst)) {
         val out = if (isFirst) onBack ?: leave else { { isSigningIn = false } }
         BackHandler(out != null) { out?.invoke() }
         val look = onDone?.takeIf { isFirst && joining == Joining.ADDED && state.access?.canRead == true }

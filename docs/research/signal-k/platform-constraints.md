@@ -70,7 +70,7 @@ A new UI can cover almost everything the stock admin UI does. It cannot replace 
 | --- | --- | --- | --- | --- |
 | Login, logout | `POST /signalk/v1/auth/login`, `PUT /signalk/v1/auth/logout` | Documented | Public | Login limited to 100 attempts per 10 minutes. |
 | Login status | `GET /skServer/loginStatus` | Documented | Public | Status, user level, `readOnlyAccess`, OIDC settings. [PR 2973](https://github.com/SignalK/signalk-server/pull/2973) would replace the `oidc*` fields with `authProviders`. |
-| Enable, disable security | `POST /skServer/enableSecurity`, `disableSecurity` | Internal | Open until enabled / Admin | `src/serverroutes.ts:1003-1181`. Both need a restart. |
+| Enable, disable security | `POST /skServer/enableSecurity`, `disableSecurity` | Internal | Open until enabled / Admin | `src/serverroutes.ts:1003-1181`. Both need a restart, except that the first admin on a server that already has security enabled can sign in at once. |
 | Security config and ACLs | `GET/PUT /skServer/security/config` | Internal | Admin | The stock UI has no ACL editor. [S] |
 | Users, devices | `/skServer/security/users`, `/skServer/security/devices` | Internal | Admin | `src/serverroutes.ts:702-837` |
 | Access requests | `POST /signalk/v1/access/requests`, `GET /signalk/v1/requests/:id` | Documented | Public | Approval: `PUT /skServer/security/access/requests/:id/:status`, admin. [V] |

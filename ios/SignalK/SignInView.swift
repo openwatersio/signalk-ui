@@ -14,6 +14,7 @@ struct SignInView: View {
     @State private var name = ""
     @State private var password = ""
     @State private var setupCode = ""
+    @State private var nameProblem: String?
     @State private var isWorking = false
     /// Keeps the page what it was while they are signed in to the account it made.
     @State private var isCreating = false
@@ -24,7 +25,11 @@ struct SignInView: View {
 
     private var isFirst: Bool { isCreating || session.access?.needsFirstAdmin == true }
     private var asksForCode: Bool { isFirst && session.access?.needsSetupCode == true }
-    private var canSend: Bool { !name.isEmpty && !password.isEmpty && !(asksForCode && setupCode.isEmpty) && !isWorking }
+    private var typedName: String { name.trimmingCharacters(in: .whitespaces) }
+    private var typedCode: String { setupCode.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSend: Bool {
+        !typedName.isEmpty && !password.isEmpty && !(asksForCode && typedCode.isEmpty) && !isWorking && !isCreating
+    }
 
     var body: some View {
         Form {
@@ -39,12 +44,13 @@ struct SignInView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
         }
-        .onChange(of: session.state) { if session.state == .open, session.access?.isSignedIn == true { if let onDone { onDone() } else { dismiss() } } }
+        .onChange(of: name) { nameProblem = nil }
+        .onChange(of: session.state) { if session.state == .open, session.access.map({ $0.isSignedIn || $0.isOpen }) == true { if let onDone { onDone() } else { dismiss() } } }
     }
 
     @ViewBuilder private var fields: some View {
         Section {
-            FieldRow("User name") { focus = .name } field: {
+            FieldRow("User name", problem: nameProblem) { focus = .name } field: {
                 TextField("User name", text: $name)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
@@ -97,11 +103,10 @@ struct SignInView: View {
     private func send() {
         guard canSend else { return }
         guard isFirst else { return work(or: "Couldn’t sign in.") { try await session.signIn(name: name, password: password) } }
-        // The keyboard adds a space after a word it suggests.
-        let name = name.trimmingCharacters(in: .whitespaces)
-        problem = BoatUser.problem(withName: name)
-        guard problem == nil else { return }
-        let code = asksForCode ? setupCode : nil
+        nameProblem = BoatUser.problem(withName: typedName)
+        guard nameProblem == nil else { return focus = .name }
+        // The keyboard adds a space after a word it suggests, and a code can be copied with more than itself.
+        let (name, code) = (typedName, asksForCode ? typedCode : nil)
         isCreating = true
         work(or: "Couldn’t enable security") {
             do {

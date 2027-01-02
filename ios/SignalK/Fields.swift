@@ -23,7 +23,8 @@ extension UITextContentType {
     /// For a password that someone types, a new one too.
     ///
     /// With `newPassword` iOS opens a sheet that offers a strong password. What someone types on a hardware keyboard while it is
-    /// open still goes to the field, which keeps only the last letter, and the account gets that as its password.
+    /// open still goes to the field, which keeps only the last letter, and the account gets that as its password. Seen in the
+    /// simulator of iOS 27.3.
     static let typedPassword = password
 }
 

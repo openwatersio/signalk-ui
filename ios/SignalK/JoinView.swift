@@ -54,10 +54,10 @@ struct JoinView: View {
             if isNew, !hasAnswered {
                 ProgressView("Connecting…").frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-            } else if isFirst {
-                firstAdmin
             } else if isStatus, session.server.asked != nil {
                 waiting
+            } else if isFirst {
+                firstAdmin
             } else {
                 choices
             }

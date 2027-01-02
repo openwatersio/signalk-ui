@@ -352,7 +352,8 @@ import Testing
         let access = Access(c["login"]!)
         let actual = object([
             "canRead": .bool(access.canRead), "canWrite": .bool(access.canWrite), "isAdmin": .bool(access.isAdmin),
-            "canSignIn": .bool(access.canSignIn), "canAsk": .bool(access.canAsk), "name": JSON(access.name)
+            "canSignIn": .bool(access.canSignIn), "canAsk": .bool(access.canAsk), "name": JSON(access.name),
+            "needsFirstAdmin": access.needsFirstAdmin ? true : nil, "needsSetupCode": access.needsSetupCode ? true : nil
         ])
         #expect(actual == c.expected)
     }

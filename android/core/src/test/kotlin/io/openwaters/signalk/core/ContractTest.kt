@@ -251,6 +251,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["expected"], obj(
                         "canRead" to access.canRead, "canWrite" to access.canWrite, "isAdmin" to access.isAdmin,
                         "canSignIn" to access.canSignIn, "canAsk" to access.canAsk, "name" to access.name,
+                        "needsFirstAdmin" to access.needsFirstAdmin.takeIf { it }, "needsSetupCode" to access.needsSetupCode.takeIf { it },
                     ))
                 },
             ),

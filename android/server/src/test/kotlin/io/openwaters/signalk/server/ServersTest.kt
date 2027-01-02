@@ -819,6 +819,20 @@ class ServersTest {
         assertEquals("skipper", session.saved.value.signIns[boat.url]?.user)
     }
 
+    /** The same request would enable security for everyone there. */
+    @Test fun makesNoAdminOnABoatThatIsOpenByNow() = runBlocking<Unit> {
+        val boat = boat()
+        boat.hasNobody()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/skServer/enableSecurity"] = { error("Security was enabled") }
+        boat.isLocked = false
+        boat.instead.remove("/skServer/loginStatus")
+        session.createFirstAdmin(boat.url, "skipper", "right", null)
+        assertTrue(session.until { it.connection == Connection.OPEN }.access!!.isOpen)
+        assertFalse("/skServer/enableSecurity" in boat.asked)
+    }
+
     @Test fun learnsWhatChangedWhenTheFirstAdminIsRefused() = runBlocking<Unit> {
         val boat = boat()
         boat.hasNobody()
