@@ -1,6 +1,7 @@
 package io.openwaters.signalk.pages
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -50,23 +52,29 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.svg.SvgDecoder
+import io.openwaters.signalk.DashboardTools
 import io.openwaters.signalk.Loading
+import io.openwaters.signalk.Backdrop
+import io.openwaters.signalk.LocalEditor
 import io.openwaters.signalk.LocalPhoneFrame
+import io.openwaters.signalk.LocalPhoto
 import io.openwaters.signalk.MenuPlace
 import io.openwaters.signalk.Message
+import io.openwaters.signalk.Naming
+import io.openwaters.signalk.OnPhoto
+import io.openwaters.signalk.OverPhoto
 import io.openwaters.signalk.Page
+import io.openwaters.signalk.PhotoCredit
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.BoatApp
-import io.openwaters.signalk.core.BoatData
-import androidx.activity.compose.BackHandler
-import io.openwaters.signalk.DashboardTools
-import io.openwaters.signalk.LocalEditor
-import io.openwaters.signalk.Naming
 import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.draw
+import io.openwaters.signalk.onPhoto
 import io.openwaters.signalk.pictureFilter
+import io.openwaters.signalk.server.DataState
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -83,8 +91,11 @@ fun HomePage(
     onValue: (String) -> Unit, onApp: (BoatApp) -> Unit,
 ) {
     val home by session.home.collectAsStateWithLifecycle()
-    // The boat sends its data only while something reads it, and a Home of apps alone doesn't.
-    val data = if (home.home?.readsData == true) session.data.collectAsStateWithLifecycle().value else null
+    val doing by session.doing.collectAsStateWithLifecycle()
+    val editor = LocalEditor.current
+    val now = if (editor == null) home.home else editor.shown(home.home)
+    // The boat sends all its data only while something reads it, and a Home of apps alone doesn't.
+    val data by (if (now?.readsData == true) session.data else NO_DATA).collectAsStateWithLifecycle()
     val definitions by session.unitDefinitions.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val saved by session.saved.collectAsStateWithLifecycle()
@@ -93,15 +104,13 @@ fun HomePage(
     val refresh: () -> Unit = {
         scope.launch {
             isRefreshing = true
-            if (data?.error != null) session.reloadData()
+            if (data.error != null) session.reloadData()
             session.reloadHome()
             isRefreshing = false
         }
     }
-    val editor = LocalEditor.current
     val editing = editor?.now
-    val now = if (editor == null) home.home else editor.shown(home.home)
-    val all = remember(now, data?.data) { now?.dashboards(data?.data).orEmpty() }
+    val all = remember(now, data.data) { now?.dashboards(data.data).orEmpty() }
     // One that is gone, or another boat's, shows the first.
     val shown = all.find { it.id == (editing?.shown ?: dashboard) }?.takeIf { it != all.first() }
     val items = (shown ?: all.firstOrNull())?.items.orEmpty()
@@ -116,24 +125,26 @@ fun HomePage(
     }
     BackHandler(editing != null) { editor?.leave {} }
     WhileClosed(session, title) {
-        Page(title, actions = {
+        // Under the boat's name. Another dashboard of a tablet is headed by its own.
+        val subtitle = if (editing == null && (row != null || shown == null)) doing else null
+        OverPhoto({ Backdrop(session, it, pictures) }) { Page({ OnPhoto(title) }, subtitle = subtitle, actions = {
             if (row == null && editing == null && home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
             if (editor != null) DashboardTools(editor, home, dashboard, canAddHere = row == null, canSaveForEveryone = state.access?.keepsEveryones == true)
         }, hasField = editing != null) { inside ->
             when {
-                home.error != null && home.installed.isEmpty() -> Message("Couldn’t load Home", home.error!!, Modifier.padding(inside)) {
-                    Button(refresh) { Text("Try again") }
+                home.error != null && home.installed.isEmpty() -> Credited(Modifier.padding(inside)) {
+                    Message("Couldn’t load Home", home.error!!) { Button(refresh) { Text("Try again") } }
                 }
                 // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
-                home.isLoading || home.home?.isArranged == false && data?.isLoading == true -> Loading(Modifier.padding(inside))
+                home.isLoading || home.home?.isArranged == false && data.isLoading -> Loading(Modifier.padding(inside))
                 items.isEmpty() && home.installed.isEmpty() && all.size < 2 && editing == null ->
-                    Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
+                    Credited(Modifier.padding(inside)) { Message("No apps yet", "Apps installed on the boat show here.") }
                 // Pulling down reads it again, as on one that has something.
-                items.isEmpty() -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(inside)) {
+                items.isEmpty() -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(inside)) { Credited {
                     val nothing = if (all.size > 1 || all.firstOrNull()?.name != "Home") "Nothing on this dashboard" else "Nothing on Home"
                     if (editing != null) Message(nothing, text = null)
                     else Message(nothing, "Every app is still a search away.") { Button(find) { Text(FIND_AN_APP) } }
-                }
+                } }
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {
                     val direction = LocalLayoutDirection.current
                     val padding = PaddingValues(
@@ -145,14 +156,14 @@ fun HomePage(
                             // Nothing opens while the dashboards are changed.
                             is Home.Item.App -> AppTile(item.app, if (editing == null) onApp else ({})) { AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp) }
                             is Home.Item.Tile -> WidgetTile(
-                                (data?.data ?: BoatData()).draw(item.widget, definitions), item.size, if (editing == null) onValue else ({}),
+                                data.data.draw(item.widget, definitions), item.size, if (editing == null) onValue else ({}),
                                 onSwitch = if (state.access?.canWrite != true || editing != null) null else { path, isOn -> session.put(path, JsonPrimitive(isOn)) },
                             )
                         }
                     }
                 }
             }
-        }
+        } }
         if (row == null) FindOnBoat(finding, session, pictures, dashboards = emptyList(), onApp)
     }
 }
@@ -169,20 +180,36 @@ fun FindOnBoat(finding: SearchBarState, session: Session, pictures: ImageLoader,
     }
 }
 
+/** What a Home of apps alone has of the boat's data. */
+private val NO_DATA = MutableStateFlow(DataState())
+
+/** Words in the middle of a dashboard with nothing on it, and whose photo is behind them. */
+@Composable
+private fun Credited(modifier: Modifier = Modifier, message: @Composable () -> Unit) = Box(modifier.fillMaxSize()) {
+    OnPhoto(message)
+    PhotoCredit(Modifier.align(Alignment.BottomEnd))
+}
+
 private val SPACING = 12.dp
 
 @Composable
 private fun Arranged(items: List<Home.Item>, padding: PaddingValues, tile: @Composable (Home.Item) -> Unit) =
-    BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val scale = LocalDensity.current.fontScale
+        val direction = LocalLayoutDirection.current
+        val width = maxWidth - padding.calculateStartPadding(direction) - padding.calculateEndPadding(direction)
         // Four on every phone, where the web has three on a narrow one. The largest text needs wider ones, and a tablet has room for more.
         val columns = when {
             scale > 1.5f -> 2
-            maxWidth < 640.dp -> 4
-            else -> ((maxWidth + SPACING) / (112.dp + SPACING)).toInt()
+            width < 640.dp -> 4
+            else -> ((width + SPACING) / (112.dp + SPACING)).toInt()
         }
-        HomeGrid(items.map { it.size }, columns, rowHeight = 124.dp * scale.coerceAtLeast(1f), SPACING) {
-            items.forEach { key(it.id) { tile(it) } }
+        // The credit is at the bottom of a dashboard too short to scroll.
+        Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(padding), Arrangement.SpaceBetween) {
+            HomeGrid(items.map { it.size }, columns, rowHeight = 124.dp * scale.coerceAtLeast(1f), SPACING) {
+                items.forEach { key(it.id) { tile(it) } }
+            }
+            PhotoCredit(Modifier.align(Alignment.End))
         }
     }
 
@@ -193,7 +220,7 @@ private fun AppTile(app: BoatApp, onApp: (BoatApp) -> Unit, icon: @Composable ()
     verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
     icon()
-    Text(app.name, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(app.name, style = MaterialTheme.typography.labelMedium.copy(shadow = onPhoto.takeIf { LocalPhoto.current != null }), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

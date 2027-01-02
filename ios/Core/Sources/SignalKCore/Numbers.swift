@@ -10,7 +10,7 @@ private func rounded(_ size: Double, _ digits: Int, _ kind: Character) -> String
 }
 
 /// A fixed number of decimals, as JavaScript's `toFixed` gives it.
-func fixed(_ value: Double, _ decimals: Int) -> String {
+public func fixed(_ value: Double, _ decimals: Int) -> String {
     (value < 0 ? "-" : "") + rounded(abs(value), decimals, "f")
 }
 

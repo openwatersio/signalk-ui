@@ -53,6 +53,8 @@ struct PhoneView: View {
                 }
             }
             .modifier(Searching(isOn: editing == nil, text: $search, isPresented: $isSearching))
+            // It stays put while one dashboard makes way for another.
+            .modifier(PhotoBehind(isOn: !isSearching))
             .steps()
         }
         .environment(\.isPhone, true)
@@ -172,7 +174,7 @@ struct PhonePage: ViewModifier {
     }
 }
 
-/// The boat's name. With several boats, touching it switches.
+/// The boat's name, over what it is doing. With several boats, touching it switches.
 private struct BoatName: View {
     @Environment(Session.self) private var session
     @Environment(Servers.self) private var servers
@@ -182,12 +184,12 @@ private struct BoatName: View {
     var body: some View {
         Group {
             if servers.sessions.count < 2 {
-                Text(session.server.name).font(.headline).lineLimit(1)
+                name(canSwitch: false)
             } else if isNight {
                 // A menu is drawn outside the Night colors, in white, so at night a sheet of ours does its job.
-                Button { isEditing = true } label: { name }
+                Button { isEditing = true } label: { name(canSwitch: true) }
             } else {
-                Menu { ServerChoices { isEditing = true } } label: { name }
+                Menu { ServerChoices { isEditing = true } } label: { name(canSwitch: true) }
             }
         }
         .tint(.primary)
@@ -198,17 +200,23 @@ private struct BoatName: View {
         .onChange(of: session.id) { isEditing = false }
     }
 
-    private var name: some View {
-        HStack(spacing: 4) {
-            Text(session.server.name).font(.headline).lineLimit(1)
-            Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+    private func name(canSwitch: Bool) -> some View {
+        let doing = session.doing
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text(session.server.name).font(.headline).lineLimit(1)
+                if canSwitch { Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.quiet) }
+            }
+            if let doing { Text(doing).font(.caption.monospacedDigit()).foregroundStyle(.quiet).lineLimit(1) }
         }
+        .onPhoto()
         .frame(minHeight: 44)
         .contentShape(.rect)
         .accessibilityElement()
         .accessibilityLabel(session.server.name)
-        .accessibilityHint("Switch boats")
-        .accessibilityIdentifier("Switch boats")
+        .accessibilityValue(doing ?? "")
+        .accessibilityHint(canSwitch ? "Switch boats" : "")
+        .accessibilityIdentifier(canSwitch ? "Switch boats" : "Boat")
     }
 }
 

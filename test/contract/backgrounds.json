@@ -1,0 +1,1932 @@
+{
+  "about": "Home's background photo. A `conditions` case has what the boat's server answers about `environment`, `navigation.state`, the forecast and the warnings, and the scene outside as far as that tells it. Anything the boat doesn't know is left out. A `shown` case has the photos, what someone chose and the scene, and the photo that shows with whether it was chosen, or none. `now` is the time for a device that keeps the same day as Greenwich, `skipped` how many photos someone moved on past, and `canFetch` is false when the boat can't reach the internet. `dims` has how much black lies over a photo after dark, from 0 to 1.",
+  "conditions": [
+    {
+      "name": "knows nothing on a boat that says nothing",
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {}
+    },
+    {
+      "name": "reads the light from the sun before day or night",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "sun": {
+          "value": "sunset"
+        },
+        "mode": {
+          "value": "day"
+        }
+      },
+      "expected": {
+        "light": "golden"
+      }
+    },
+    {
+      "name": "reads the light from the mode without the sun",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "mode": {
+          "value": "night"
+        }
+      },
+      "expected": {
+        "light": "night"
+      }
+    },
+    {
+      "name": "leaves out a light it doesn't know",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "sun": {
+          "value": "noon"
+        },
+        "mode": {
+          "value": "day"
+        }
+      },
+      "expected": {}
+    },
+    {
+      "name": "takes the forecast a plugin published as the sky now",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "weather": {
+            "value": "Clouds"
+          },
+          "description": {
+            "value": "overcast clouds"
+          }
+        }
+      },
+      "expected": {
+        "sky": "overcast"
+      }
+    },
+    {
+      "name": "reads few clouds",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clouds scattered clouds"
+        }
+      ],
+      "expected": {
+        "sky": "cloud"
+      }
+    },
+    {
+      "name": "reads fog",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Mist"
+        }
+      ],
+      "expected": {
+        "sky": "fog"
+      }
+    },
+    {
+      "name": "reads a clear sky from how much of it is covered",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "outside": {
+            "cloudCover": 0.1
+          }
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "reads an overcast sky from how much of it is covered",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "outside": {
+            "cloudCover": 0.9
+          }
+        }
+      ],
+      "expected": {
+        "sky": "overcast"
+      }
+    },
+    {
+      "name": "takes only whole words",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Training clouds"
+        }
+      ],
+      "expected": {
+        "sky": "cloud"
+      }
+    },
+    {
+      "name": "takes rain in the coming hours over a fair sky now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T18:00:00Z",
+          "outside": {
+            "precipitationType": "rain"
+          }
+        }
+      ],
+      "expected": {
+        "sky": "rain"
+      }
+    },
+    {
+      "name": "takes a gale in the coming hours as a storm",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T18:00:00Z",
+          "wind": {
+            "gust": 18
+          }
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "takes the worst of what is coming",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T18:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-21T19:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "leaves out foul weather that has passed or is more than half a day off",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-22T18:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "takes a step for the hour that follows it",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00.000Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "takes the step that applies now for the sky",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T09:00:00Z",
+          "description": "Clouds overcast clouds"
+        },
+        {
+          "date": "2026-06-21T11:00:00Z",
+          "description": "Clouds scattered clouds"
+        },
+        {
+          "date": "2026-06-21T13:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "cloud"
+      }
+    },
+    {
+      "name": "takes the next step when it starts within a step from now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T14:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T17:00:00Z",
+          "description": "Clouds"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "leaves out the next step when it starts later than a step from now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T16:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T19:00:00Z",
+          "description": "Clouds"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "takes a step alone when it starts within an hour",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "leaves out a step alone that starts later than an hour from now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T14:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "knows no sky from a forecast that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T03:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T04:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T05:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "knows no fair sky from a step alone that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "knows no foul weather from a step alone that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "keeps the last step for as long as the steps are apart",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T07:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {
+        "sky": "rain"
+      }
+    },
+    {
+      "name": "ends the last step after that",
+      "now": "2026-06-21T14:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T07:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "ends a step when the next one starts",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T11:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "takes the sky the boat publishes before the step that applies now",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Clouds overcast clouds"
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "overcast"
+      }
+    },
+    {
+      "name": "takes rain the boat publishes",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Rain"
+          }
+        }
+      },
+      "expected": {
+        "sky": "rain"
+      }
+    },
+    {
+      "name": "leaves it to the forecast when what the boat publishes says nothing",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": " "
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "keeps a storm in force under a fair sky the boat publishes",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Clear"
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "knows no sky from an old forecast when the boat publishes only wind",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "wind": {
+            "speed": {
+              "value": 3
+            }
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T03:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T04:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T05:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "takes the sky the boat publishes over an old forecast",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Clear"
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T03:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T04:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T05:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "takes no foul weather beyond half a day from steps that are far apart",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "wind": {
+            "speedTrue": 3
+          }
+        },
+        {
+          "date": "2026-06-22T12:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-23T12:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "goes by the narrowest gap for a forecast that has yet to start",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T14:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T15:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T16:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-22T16:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "goes by the narrowest gap for a forecast that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-20T09:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-20T10:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-21T09:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "leaves out steps whose time can't be read",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "description": "Rain"
+        },
+        {
+          "date": "22/12/2026 10:00",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "leaves out a forecast that isn't a list",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": {
+        "message": "No provider"
+      },
+      "warnings": "none",
+      "expected": {}
+    },
+    {
+      "name": "takes a warning in force as a storm",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T11:00:00Z",
+          "endTime": "2026-06-21T14:00:00Z"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "takes a warning that starts within half a day as a storm",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T20:00:00+00:00",
+          "endTime": "2026-06-22T08:00:00Z"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "leaves out a warning that is over",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T03:00:00Z",
+          "endTime": "2026-06-21T11:00:00Z"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "takes a warning without an end for the moment it starts",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T09:00:00Z"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "takes a warning without an end that is about to start as a storm",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T15:00:00Z"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "takes an end that is null for no end",
+      "now": "2026-06-21T12:00:00Z",
+      "warnings": [
+        {
+          "startTime": "2026-06-21T15:00:00Z",
+          "endTime": null
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "reads a low barometer as a storm",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "outside": {
+          "pressure": {
+            "value": 99800
+          }
+        }
+      },
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "says nothing of a steady barometer",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "outside": {
+          "pressure": {
+            "value": 101800
+          }
+        }
+      },
+      "expected": {}
+    },
+    {
+      "name": "reads the sea from the waves before the wind",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "water": {
+          "waveSignificantHeight": {
+            "value": 0.05
+          }
+        },
+        "wind": {
+          "speedTrue": {
+            "value": 12
+          }
+        }
+      },
+      "expected": {
+        "sea": "glassy"
+      }
+    },
+    {
+      "name": "reads a heavy sea from the waves",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "water": {
+          "waveSignificantHeight": {
+            "value": 3
+          }
+        }
+      },
+      "expected": {
+        "sea": "heavy"
+      }
+    },
+    {
+      "name": "reads the sea from true wind before apparent",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "wind": {
+          "speedTrue": {
+            "value": 4
+          },
+          "speedApparent": {
+            "value": 16
+          }
+        }
+      },
+      "expected": {
+        "sea": "calm"
+      }
+    },
+    {
+      "name": "reads the sea from apparent wind alone",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "wind": {
+          "speedApparent": {
+            "value": 7.4
+          }
+        }
+      },
+      "expected": {
+        "sea": "breezy"
+      }
+    },
+    {
+      "name": "reads the sea from the wind over the ground before apparent wind",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "wind": {
+          "speedOverGround": {
+            "value": 16
+          },
+          "speedApparent": {
+            "value": 4
+          }
+        }
+      },
+      "expected": {
+        "sea": "heavy"
+      }
+    },
+    {
+      "name": "reads what a moored boat is doing",
+      "now": "2026-06-21T12:00:00Z",
+      "state": "Moored",
+      "expected": {
+        "activity": "docked"
+      }
+    },
+    {
+      "name": "reads what an anchored boat is doing",
+      "now": "2026-06-21T12:00:00Z",
+      "state": "anchored",
+      "expected": {
+        "activity": "anchored"
+      }
+    },
+    {
+      "name": "leaves out a state it doesn't know",
+      "now": "2026-06-21T12:00:00Z",
+      "state": "not defined",
+      "expected": {}
+    },
+    {
+      "name": "takes warm water for the tropics",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "water": {
+          "temperature": {
+            "value": 297.9
+          }
+        }
+      },
+      "expected": {
+        "setting": "tropical"
+      }
+    },
+    {
+      "name": "takes cold water for the high latitudes",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "water": {
+          "temperature": {
+            "value": 281
+          }
+        }
+      },
+      "expected": {
+        "setting": "highlatitude"
+      }
+    },
+    {
+      "name": "says nothing of water in between",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "water": {
+          "temperature": {
+            "value": 290
+          }
+        }
+      },
+      "expected": {}
+    },
+    {
+      "name": "looks for a full moon at night",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "sun": {
+          "value": "night"
+        },
+        "moon": {
+          "fraction": {
+            "value": 0.94
+          }
+        }
+      },
+      "expected": {
+        "light": "night",
+        "moon": "full"
+      }
+    },
+    {
+      "name": "looks for stars on a dark night",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "sun": {
+          "value": "night"
+        },
+        "moon": {
+          "fraction": {
+            "value": 0.05
+          }
+        }
+      },
+      "expected": {
+        "light": "night",
+        "moon": "stars"
+      }
+    },
+    {
+      "name": "looks for neither with half a moon",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "sun": {
+          "value": "night"
+        },
+        "moon": {
+          "fraction": {
+            "value": 0.5
+          }
+        }
+      },
+      "expected": {
+        "light": "night",
+        "moon": "none"
+      }
+    },
+    {
+      "name": "leaves the moon out by day",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "sun": {
+          "value": "day"
+        },
+        "moon": {
+          "fraction": {
+            "value": 0.94
+          }
+        }
+      },
+      "expected": {
+        "light": "day"
+      }
+    }
+  ],
+  "shown": [
+    {
+      "name": "suits the conditions until someone chooses",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 2,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "takes turns among those that fit",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "clear"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 4,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows the next one tomorrow",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "clear"
+      },
+      "now": "2026-06-22T12:00:00Z",
+      "expected": {
+        "id": 1,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "moves on with a skip",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "clear"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "skipped": 1,
+      "expected": {
+        "id": 1,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "comes back around after every one",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "clear"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "skipped": 3,
+      "expected": {
+        "id": 4,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows any photo when the boat knows nothing",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {},
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 4,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "gives half for a near miss",
+      "photos": [
+        {
+          "id": 7,
+          "sky": "overcast",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 7",
+          "url": "https://example.com/7"
+        },
+        {
+          "id": 8,
+          "sky": "rain",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 8",
+          "url": "https://example.com/8"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 8,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "puts the sky and the light before the sea and what the boat is doing",
+      "photos": [
+        {
+          "id": 9,
+          "sky": "fog",
+          "light": "dawn",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 9",
+          "url": "https://example.com/9"
+        },
+        {
+          "id": 10,
+          "sky": "clear",
+          "light": "day",
+          "sea": "glassy",
+          "activity": "anchored",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 10",
+          "url": "https://example.com/10"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "fog",
+        "light": "dawn",
+        "sea": "glassy",
+        "activity": "anchored"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 9,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows only dark photos at night",
+      "photos": [
+        {
+          "id": 5,
+          "sky": "clear",
+          "light": "dusk",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.1,
+          "color": "#102030",
+          "by": "Someone 5",
+          "url": "https://example.com/5"
+        },
+        {
+          "id": 6,
+          "sky": "clear",
+          "light": "night",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.4,
+          "color": "#102030",
+          "by": "Someone 6",
+          "url": "https://example.com/6"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "light": "night"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 5,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows a bright one at night when there is no other",
+      "photos": [
+        {
+          "id": 6,
+          "sky": "clear",
+          "light": "night",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.4,
+          "color": "#102030",
+          "by": "Someone 6",
+          "url": "https://example.com/6"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "light": "night"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 6,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows the photo someone chose, whatever it is like outside",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "photo",
+        "id": 1
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 1,
+        "isChosen": true
+      }
+    },
+    {
+      "name": "suits the conditions when the chosen photo is gone",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "photo",
+        "id": 99
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": {
+        "id": 2,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows none when that is the choice",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "none"
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": null
+    },
+    {
+      "name": "shows none when there are none",
+      "photos": [],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "expected": null
+    },
+    {
+      "name": "chooses among those the boat has kept when it can't fetch more",
+      "photos": [
+        {
+          "id": 11,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 11",
+          "url": "https://example.com/11",
+          "kept": true
+        },
+        {
+          "id": 12,
+          "sky": "storm",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 12",
+          "url": "https://example.com/12",
+          "kept": false
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "canFetch": false,
+      "expected": {
+        "id": 11,
+        "isChosen": false
+      }
+    },
+    {
+      "name": "shows none when the boat has kept none and can't fetch more",
+      "photos": [
+        {
+          "id": 1,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 1",
+          "url": "https://example.com/1"
+        },
+        {
+          "id": 2,
+          "sky": "storm",
+          "light": "day",
+          "sea": "heavy",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 2",
+          "url": "https://example.com/2"
+        },
+        {
+          "id": 3,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 3",
+          "url": "https://example.com/3"
+        },
+        {
+          "id": 4,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 4",
+          "url": "https://example.com/4"
+        }
+      ],
+      "choice": {
+        "kind": "auto"
+      },
+      "conditions": {
+        "sky": "storm"
+      },
+      "now": "2026-06-21T12:00:00Z",
+      "canFetch": false,
+      "expected": null
+    },
+    {
+      "name": "still tries a chosen photo when the boat can't fetch more",
+      "photos": [
+        {
+          "id": 11,
+          "sky": "clear",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 11",
+          "url": "https://example.com/11",
+          "kept": true
+        },
+        {
+          "id": 12,
+          "sky": "storm",
+          "light": "day",
+          "sea": "calm",
+          "activity": "none",
+          "setting": "coast",
+          "moon": "none",
+          "brightness": 0.5,
+          "color": "#102030",
+          "by": "Someone 12",
+          "url": "https://example.com/12",
+          "kept": false
+        }
+      ],
+      "choice": {
+        "kind": "photo",
+        "id": 12
+      },
+      "conditions": {},
+      "now": "2026-06-21T12:00:00Z",
+      "canFetch": false,
+      "expected": {
+        "id": 12,
+        "isChosen": true
+      }
+    }
+  ],
+  "dims": [
+    {
+      "name": "dims a bright photo at night",
+      "light": "night",
+      "look": "light",
+      "brightness": 0.5,
+      "expected": 0.6
+    },
+    {
+      "name": "dims a bright photo at dusk",
+      "light": "dusk",
+      "look": "light",
+      "brightness": 0.5,
+      "expected": 0.6
+    },
+    {
+      "name": "leaves a photo by day alone in the dark look",
+      "light": "day",
+      "look": "dark",
+      "brightness": 0.5,
+      "expected": 0
+    },
+    {
+      "name": "leaves a photo at sunset alone",
+      "light": "golden",
+      "look": "dark",
+      "brightness": 0.5,
+      "expected": 0
+    },
+    {
+      "name": "goes by the look when the boat says nothing",
+      "look": "dark",
+      "brightness": 0.4,
+      "expected": 0.5
+    },
+    {
+      "name": "leaves a photo alone in the light look when the boat says nothing",
+      "look": "light",
+      "brightness": 0.5,
+      "expected": 0
+    },
+    {
+      "name": "leaves a dark photo alone",
+      "light": "night",
+      "look": "dark",
+      "brightness": 0.1,
+      "expected": 0
+    },
+    {
+      "name": "leaves a black photo alone",
+      "light": "night",
+      "look": "dark",
+      "brightness": 0,
+      "expected": 0
+    }
+  ]
+}

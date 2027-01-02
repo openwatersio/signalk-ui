@@ -1414,6 +1414,69 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
     }
 
+    /// Home has a photo behind it and what the boat is doing under its name. At night, and for someone who wants none, it is plain.
+    @MainActor func testPhotoBehindHome() async throws {
+        let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"
+        let answer = try await admin("GET", kept)
+        let saved = try XCTUnwrap(answer as? [String: Any])
+        nonisolated(unsafe) let before = saved["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", home, before) }
+        func widget(_ kind: String, _ size: String, _ choice: [String: Any]) -> [String: Any] {
+            ["type": "widget", "id": UUID().uuidString, "widget": kind, "size": size].merging(choice) { $1 }
+        }
+        func number(_ path: String) -> [String: Any] { widget("number", "1x1", ["paths": ["value": ["path": path]]]) }
+        let first: [String: Any] = ["items": [
+            number("navigation.speedOverGround"), number("environment.depth.belowTransducer"), number("environment.wind.speedTrue"),
+            number("navigation.courseOverGroundTrue"), ["type": "app", "id": "@signalk/freeboard-sk"]
+        ]]
+        let second: [String: Any] = ["name": "Sailing", "icon": "sailboat", "items": [number("navigation.courseOverGroundTrue")]]
+        _ = try await admin("POST", home, ["pages": [first, second], "background": ["kind": "auto"]])
+        var credit: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Photo by '")).firstMatch }
+        var nextPhoto: XCUIElement { app.buttons["Next photo"] }
+
+        for (index, look) in (isForPictures ? ["light", "dark", "night"] : ["light", "night"]).enumerated() {
+            if index > 0 { app.terminate() }
+            launch(["appearance": look], isFresh: index == 0)
+            if index == 0 {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+            }
+            go(to: "Home")
+            see(app.buttons["Speed over ground"])
+            if look == "night" {
+                XCTAssertFalse(credit.waitForExistence(timeout: 3), "A photo at night")
+            } else {
+                see(credit)
+                see(nextPhoto)
+            }
+            // The boat may have to fetch the photo first.
+            picture("Home \(look)", after: 8)
+            go(to: "Sailing")
+            see(app.buttons["True course over ground"])
+            picture("A short dashboard \(look)", after: 1)
+        }
+
+        app.terminate()
+        launch(["appearance": "light"], isFresh: false)
+        go(to: "Home")
+        see(credit)
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'Photo '")).firstMatch
+        let one = see(shown).identifier
+        nextPhoto.tap()
+        XCTAssertTrue(wait(within: 10) { shown.exists && shown.identifier != one }, "It is still \(one)")
+        go(to: "Settings")
+        openBoat()
+        see(labeled("Background")).tap()
+        let plain = see(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'The plain page.'")).firstMatch)
+        picture("Background", after: 1)
+        plain.tap()
+        goBack()
+        go(to: "Home")
+        XCTAssertTrue(credit.waitForNonExistence(timeout: 5), "A photo that nobody wants")
+    }
+
     /// Each dashboard someone made on the web is a place in the menu. On a phone they are behind the name of the one that shows.
     @MainActor func testDashboardsInTheMenu() async throws {
         let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"

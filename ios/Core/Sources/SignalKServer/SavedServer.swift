@@ -31,6 +31,8 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     public var dismissed: Set<String> = []
     /// The dashboards someone arranged here who can't save them on the server, as the web keeps them in the browser.
     public var dashboards: String?
+    /// What someone chose here to have behind Home, kept for the same reason.
+    public var background: String?
 
     public init(name: String, arrival: Arrival, certificate: String? = nil) {
         id = UUID()
@@ -67,6 +69,7 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         certificates = try saved.decodeIfPresent([String: String].self, forKey: .certificates) ?? [:]
         dismissed = try saved.decodeIfPresent(Set<String>.self, forKey: .dismissed) ?? []
         dashboards = try saved.decodeIfPresent(String.self, forKey: .dashboards)
+        background = try saved.decodeIfPresent(String.self, forKey: .background)
         asked = try? saved.decodeIfPresent(AskedAccess.self, forKey: .asked)
     }
 

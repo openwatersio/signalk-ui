@@ -1,0 +1,68 @@
+package io.openwaters.signalk
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import io.openwaters.signalk.core.Background
+import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.core.Photos
+import io.openwaters.signalk.pages.BackgroundList
+import io.openwaters.signalk.server.ChosenBackground
+import io.openwaters.signalk.server.ServerError
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class BackgroundPageTest {
+    @get:Rule val compose = createComposeRule()
+    private val photos = Photos(Photos.listed(Json.parseToJsonElement("""{"photos":[{"id":7,"brightness":0.5,"by":"Ana"}]}""")))
+
+    private fun show(background: ChosenBackground, hasDefault: Boolean = true, look: Look = Look.LIGHT, onChoose: suspend (Background?) -> Unit = {}) =
+        compose.setContent { SignalKTheme(look) { BackgroundList(background, photos, hasDefault, {}, onChoose) } }
+
+    private fun row(words: String) = compose.onNodeWithText(words, substring = true)
+
+    @Test fun choosesAndSaysWhatTheBoatHas() {
+        var background by mutableStateOf(ChosenBackground(own = null, boat = Background.None, isBoatKnown = true))
+        val asked = mutableListOf<Background?>()
+        compose.setContent { SignalKTheme(Look.LIGHT) { BackgroundList(background, photos, hasDefault = true, {}) { asked += it; background = background.copy(own = it) } } }
+        row("Default").assertIsSelected()
+        row("A photo to suit").performClick()
+        row("A photo to suit").assertIsSelected()
+        row("Default").performClick()
+        row("Default").assertIsSelected()
+        assertEquals(listOf(Background.Automatic, null), asked)
+    }
+
+    @Test fun anOpenBoatHasNoDefault() {
+        show(ChosenBackground(own = null, boat = null, isBoatKnown = true), hasDefault = false)
+        row("Default").assertDoesNotExist()
+        row("Automatic").assertIsSelected()
+    }
+
+    @Test fun aPhotoChosenElsewhereIsAmongThem() {
+        show(ChosenBackground(Background.Chosen(7), null, isBoatKnown = true), look = Look.NIGHT)
+        row("Photo by Ana").assertIsSelected()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("keep your night vision", substring = true))
+        row("keep your night vision").assertIsDisplayed()
+    }
+
+    @Test fun saysWhyItCouldNotBeSaved() {
+        show(ChosenBackground(own = null, boat = null, isBoatKnown = true)) { throw ServerError(500, "Disk full") }
+        row("The plain page.").performClick()
+        row("Couldn’t save. Disk full").assertIsDisplayed()
+        row("Default").assertIsSelected()
+    }
+}

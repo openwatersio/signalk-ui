@@ -1,5 +1,5 @@
 {
-  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none. `starters` has the values a Home nobody has arranged starts with, from the paths the boat reports. `grid` has the size of each thing on a page, columns by rows, and the column and row its top left cell takes, counted from 0. `widgets` has one widget and what the boat reports, and what it says: its name, a shorter one where there is one, and its main number, or the one in the worst alarm zone. `note` is what it says in place of a number, `word` says which value it is where its unit doesn’t, `called` is which of the two names someone asked for, and `opens` is the value that number is of. With room for only that number, a touch opens it.",
+  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none. `starters` has the values a Home nobody has arranged starts with, from the paths the boat reports. `grid` has the size of each thing on a page, columns by rows, and the column and row its top left cell takes, counted from 0. `widgets` has one widget and what the boat reports, and what it says: its name, a shorter one where there is one, and its main number, or the one in the worst alarm zone. `note` is what it says in place of a number, `word` says which value it is where its unit doesn’t, `called` is which of the two names someone asked for, and `opens` is the value that number is of. With room for only that number, a touch opens it. `status` has what the boat reports and the line under its name, which says what it is doing.",
   "apps": [
     {
       "name": "uses the name we wrote, then the app’s own, then one made from the package name",
@@ -2793,6 +2793,246 @@
         "title": "Wind",
         "note": "“rose” isn’t available here."
       }
+    }
+  ],
+  "status": [
+    {
+      "name": "says nothing for a boat that reports nothing",
+      "items": [],
+      "expected": null
+    },
+    {
+      "name": "says what a boat at rest is doing",
+      "items": [
+        {
+          "path": "navigation.state",
+          "value": "moored"
+        },
+        {
+          "path": "navigation.speedOverGround",
+          "value": 0.03
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 1
+        }
+      ],
+      "expected": "Moored"
+    },
+    {
+      "name": "knows a state by its word, whatever its capitals",
+      "items": [
+        {
+          "path": "navigation.state",
+          "value": "Anchored"
+        }
+      ],
+      "expected": "At anchor"
+    },
+    {
+      "name": "adds speed and course when the boat is under way",
+      "items": [
+        {
+          "path": "navigation.state",
+          "value": "sailing"
+        },
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 2.478
+        }
+      ],
+      "expected": "Sailing · 6.2 kn · 142°"
+    },
+    {
+      "name": "says a boat that is under way without a speed",
+      "items": [
+        {
+          "path": "navigation.state",
+          "value": "motoring"
+        }
+      ],
+      "expected": "Motoring"
+    },
+    {
+      "name": "goes by the speed when the boat doesn't say what it is doing",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        }
+      ],
+      "expected": "Under way · 6.2 kn"
+    },
+    {
+      "name": "goes by the speed when it doesn't know the state",
+      "items": [
+        {
+          "path": "navigation.state",
+          "value": "not defined"
+        },
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        }
+      ],
+      "expected": "Under way · 6.2 kn"
+    },
+    {
+      "name": "says nothing of a slow boat that doesn't say what it is doing",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 0.1
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 1
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "shows the course in three digits",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 0.0873,
+          "meta": {
+            "units": "rad",
+            "displayUnits": {
+              "targetUnit": "degree",
+              "formula": "value * 57.29577951308231",
+              "symbol": "°",
+              "displayFormat": "0.0",
+              "override": {}
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 6.2 kn · 005°"
+    },
+    {
+      "name": "shows the course with the decimals stored for it",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 0.0873,
+          "meta": {
+            "units": "rad",
+            "displayUnits": {
+              "targetUnit": "degree",
+              "formula": "value * 57.29577951308231",
+              "symbol": "°",
+              "displayFormat": "0.0",
+              "override": {
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 6.2 kn · 005.0°"
+    },
+    {
+      "name": "says north as 000",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 6.2797,
+          "meta": {
+            "units": "rad",
+            "displayUnits": {
+              "targetUnit": "degree",
+              "formula": "value * 57.29577951308231",
+              "symbol": "°",
+              "displayFormat": "0.0",
+              "override": {}
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 6.2 kn · 000°"
+    },
+    {
+      "name": "rounds half a degree down to 000",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": 0.008726646259971648,
+          "meta": {
+            "units": "rad",
+            "displayUnits": {
+              "targetUnit": "degree",
+              "formula": "value * 57.29577951308231",
+              "symbol": "°",
+              "displayFormat": "0.0",
+              "override": {}
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 6.2 kn · 000°"
+    },
+    {
+      "name": "turns a course below zero around",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2
+        },
+        {
+          "path": "navigation.courseOverGroundTrue",
+          "value": -0.01745,
+          "meta": {
+            "units": "rad",
+            "displayUnits": {
+              "targetUnit": "degree",
+              "formula": "value * 57.29577951308231",
+              "symbol": "°",
+              "displayFormat": "0.0",
+              "override": {}
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 6.2 kn · 359°"
+    },
+    {
+      "name": "uses the units the boat has for speed",
+      "items": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": 3.2,
+          "meta": {
+            "units": "m/s",
+            "displayUnits": {
+              "formula": "value * 3.6",
+              "symbol": "km/h"
+            }
+          }
+        }
+      ],
+      "expected": "Under way · 11.5 km/h"
     }
   ]
 }

@@ -66,7 +66,9 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val scope = rememberCoroutineScope()
     // The boat asked about stays the same if another opens meanwhile.
     var signingOut by remember { mutableStateOf<Session?>(null) }
+    val photos = session.photos.collectAsStateWithLifecycle().value.photos
     LaunchedEffect(session, state.url) { session.loadUnits() }
+    LaunchedEffect(session, state.url) { session.loadPhotos() }
     val signIn = SignIn(saved, state)
     val ways = listOfNotNull(
         if (signIn.isWaiting) Way("See the request", R.drawable.ic_person_add) { onOpen(Screen.Join(Joining.CLOSED)) } else null,
@@ -81,6 +83,11 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         }
         units.choice?.currentName?.let { current ->
             single { Row("Preferred units", onClick = { onOpen(Screen.Units) }.takeIf { units.choice?.canChange == true }, icon = R.drawable.ic_units, line = { Text(current) }) }
+        }
+        // Without the plugin's photos there is nothing to choose between.
+        home.background?.takeIf { photos.all.isNotEmpty() }?.let { background ->
+            val name = nameOf(background.own, photos, hasDefault = state.access?.isOpen == false)
+            single { Row("Background", onClick = { onOpen(Screen.Background) }, icon = R.drawable.ic_background, line = { Text(name) }) }
         }
         if (state.access?.isAdmin == true) when (home.hasWebUI) {
             true -> settings(session, state, home.serverVersion, house, onOpen)
