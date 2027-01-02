@@ -130,17 +130,23 @@ extension Session {
     }
 
     /// Has the server ask npm again what there is to install and update, and reads what it then says.
+    ///
+    /// Signal K throws away what it saved of the store before it asks, and without the internet that saved copy is all
+    /// it has. So nothing is asked of a server that can't reach the store.
     public func checkForUpdates() async throws {
         let link = try reachable()
-        guard try await link.json("/skServer/appstore/refresh", method: "POST").object != nil else { throw Self.noAnswer }
+        guard !plugins.isOffline else { throw ServerError(status: nil, message: "This needs the internet.") }
+        guard try await link.json("/skServer/appstore/refresh", method: "POST")["ok"] == .bool(true) else { throw Self.noAnswer }
         await reloadStore(link)
+        if let storeProblem { throw storeProblem }
     }
 
     /// How much a plugin has saved on the boat, which an uninstall can delete.
-    public func dataSize(of package: String) async throws -> (bytes: Double, hasData: Bool) {
+    public func dataSize(of package: String) async throws -> (bytes: Int64?, hasData: Bool) {
         let answer = try await reachable().json("/skServer/appstore/datasize/\(Self.path(of: package))")
         guard let bytes = answer["totalBytes"]?.number else { throw Self.noAnswer }
-        return (bytes, answer["hasData"] == .bool(true))
+        // A size no file system has is shown as none.
+        return (Int64(exactly: bytes.rounded()).flatMap { $0 >= 0 ? $0 : nil }, answer["hasData"] == .bool(true))
     }
 
     /// What npm said while a package was last installed or removed, the code it ended with, and the version it was
@@ -270,11 +276,18 @@ extension Session {
         await home
     }
 }
-#endif
 
 extension PluginVersions {
     /// npm's own address. Signal K doesn't pass a package's versions on, so they are asked of npm, as the web does.
     public static let registry = "https://registry.npmjs.org"
+
+    /// Keeps nothing, and sends npm nothing the boat is told.
+    private static let npm: URLSession = {
+        let settings = URLSessionConfiguration.ephemeral
+        // A boat with no way out can leave the request hanging for minutes.
+        settings.timeoutIntervalForResource = 15
+        return URLSession(configuration: settings)
+    }()
 
     /// The versions npm has of a package. None when npm doesn't know it.
     public static func read(of package: String, from registry: String = registry) async throws -> PluginVersions {
@@ -282,10 +295,7 @@ extension PluginVersions {
         var request = URLRequest(url: url)
         // The short form leaves out each version's readme and files.
         request.setValue("application/vnd.npm.install-v1+json", forHTTPHeaderField: "Accept")
-        let settings = URLSessionConfiguration.ephemeral
-        // A boat with no way out can leave the request hanging for minutes.
-        settings.timeoutIntervalForResource = 15
-        let (data, response) = try await URLSession(configuration: settings).data(for: request)
+        let (data, response) = try await npm.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode
         if status == 404 { return PluginVersions(.object([:])) }
         guard let status, (200..<300).contains(status), let packument = try? JSON.parse(data), packument.object != nil else {
@@ -294,3 +304,4 @@ extension PluginVersions {
         return PluginVersions(packument)
     }
 }
+#endif

@@ -152,7 +152,7 @@ public struct Plugin: Sendable, Equatable, Identifiable {
     public var versions: String? {
         guard let installed else { return nil }
         // Trying again after a failure goes to the newest.
-        let to = change?.step == .failed ? installed.update ?? change?.version : change?.version ?? installed.update
+        let to = change?.step == .failed ? updateVersion : change?.version ?? installed.update
         if let to { return "\(installed.version) to \(to)" }
         // Only the server knows what it installed, and an old one doesn't say.
         return change?.step == .done ? nil : installed.version

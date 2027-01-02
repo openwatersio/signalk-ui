@@ -973,10 +973,14 @@ final class AppTests: XCTestCase {
         let answer = try await admin("GET", available) as? [String: Any]
         nonisolated(unsafe) var store = try XCTUnwrap(answer)
         store["installed"] = [["name": package, "version": "1.2.0", "installedVersion": "1.0.0"]]
-        store["available"] = [["name": package, "version": "1.2.0", "description": "Sunrise and sunset", "isPlugin": true]]
-        store["updates"] = [["name": package, "version": "1.2.0"]]
+        store["available"] = [
+            ["name": package, "version": "1.2.0", "description": "Sunrise and sunset", "isPlugin": true],
+            ["name": "signalk-test-moon", "version": "1.0.0", "description": "Moonrise and moonset", "isPlugin": true],
+        ]
+        // Signal K lists one that is changing among what it installs, and no longer among its updates.
         func storeSaying(_ flags: [String: Any]?) throws -> (String, String) {
             store["installing"] = flags.map { [["name": package].merging($0) { $1 }] } ?? []
+            store["updates"] = flags == nil ? [["name": package, "version": "1.2.0"]] : []
             return ("application/json", String(decoding: try JSONSerialization.data(withJSONObject: store), as: UTF8.self))
         }
         let way = try await Way(to: servers[1])
@@ -987,7 +991,7 @@ final class AppTests: XCTestCase {
         way.pages[available] = try storeSaying(nil)
         way.pages[ask] = ("application/json", #"{"queued": ["\#(package)"]}"#)
         way.pages[remove] = ("application/json", #""Removing \#(package)...""#)
-        way.pages["/skServer/appstore/plugin/\(package)"] = ("application/json", #"{"name": "\#(package)", "version": "1.2.0", "requires": []}"#)
+        way.pages["/skServer/appstore/plugin/\(package)"] = ("application/json", #"{"name": "\#(package)", "version": "1.2.0", "requires": ["signalk-test-moon"]}"#)
         way.pages["/skServer/appstore/datasize/\(package)"] = ("application/json", #"{"totalBytes": 12345, "fileCount": 2, "hasData": true}"#)
         way.pages["/skServer/appstore/installLog/\(package)"] = ("application/json", #"{"log": "changed 1 package in 2s", "code": 0}"#)
         way.pages["/npm/\(package)"] = (
@@ -1034,15 +1038,29 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["1.0.0 to 1.2.0"])
         XCTAssertTrue(app.buttons["Update all"].exists)
         picture("3 Updates", after: 1)
-        way.pages[available] = try storeSaying(["isInstalling": true])
+        // The new version needs a plugin that isn't installed, which the server installs with it.
         see(app.buttons["Update \(name)"]).tap()
+        see(app.staticTexts["Update \(name)?"])
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "moon")).firstMatch.exists)
+        XCTAssertEqual(way.count(ask), 0)
+        way.pages[available] = try storeSaying(["isInstalling": true, "pendingVersion": "1.2.0"])
+        see(app.buttons["Update"].firstMatch).tap()
         see(app.staticTexts["Updating"])
         XCTAssertEqual(way.count(ask), 1)
+        // One that failed can be tried again, for the version it was going to.
+        way.pages[available] = try storeSaying(["installFailed": true, "pendingVersion": "1.2.0"])
+        XCTAssertTrue(appears(app.staticTexts["Update failed"], within: 30))
+        see(app.staticTexts["1 available"])
+        way.pages[available] = try storeSaying(["isInstalling": true, "pendingVersion": "1.2.0"])
+        see(app.buttons["Update \(name)"]).tap()
+        see(app.buttons["Update"].firstMatch).tap()
+        see(app.staticTexts["Updating"])
+        XCTAssertEqual(way.count(ask), 2)
         way.pages[available] = try storeSaying([:])
         XCTAssertTrue(appears(app.staticTexts["Updated"], within: 30))
         see(app.staticTexts["Needs restart"])
         XCTAssertFalse(app.buttons["Update all"].exists)
-        XCTAssertEqual(way.count(ask), 1)
+        XCTAssertEqual(way.count(ask), 2)
         picture("4 Updated", after: 1)
 
         // Its own page says how it ended, and uninstalls it with or without what it saved.

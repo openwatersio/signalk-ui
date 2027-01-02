@@ -17,6 +17,10 @@ The apps connect to the servers in your list, on your boat's network or over the
 
 Whoever runs a server can see your requests to it, and decides what it keeps. That includes the demo boat, which sees your IP address like any website does. When a server's address starts with `http://`, the connection isn't encrypted, and others on the network may be able to read it.
 
+## Plugin versions
+
+When you open the list of a plugin's versions, the app asks npm's registry at `registry.npmjs.org` for it, as the server's own web page does. npm sees your IP address and which plugin you looked at, and handles them under its own privacy policy. The app sends npm nothing else.
+
 ## Apps from your server
 
 The apps can open web apps that are installed on your server, such as charts. Other people make most of them. They can store information on your device and contact services of their own, such as a map provider, under those services' privacy policies.

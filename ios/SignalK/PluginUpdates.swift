@@ -6,8 +6,12 @@ import SwiftUI
 struct InstallRequest: Equatable {
     let plugin: Plugin
     let version: String
-    /// What the question says about a version someone chose among all of them. With it the question is always asked.
+    /// Whether someone chose it among all the versions. The question is then always asked, and names the version.
+    var isChosen = false
+    /// What the question says about a version older than the one installed.
     var warning: String?
+
+    var verb: String { plugin.installed == nil || isChosen ? "Install" : "Update" }
 }
 
 extension View {
@@ -34,8 +38,8 @@ private struct Installs: ViewModifier {
 
     func body(content: Content) -> some View {
         let name = asked?.plugin.name ?? ""
-        let isChosen = asked?.warning != nil
-        let verb = asked?.plugin.installed == nil || isChosen ? "Install" : "Update"
+        let isChosen = asked?.isChosen == true
+        let verb = asked?.verb ?? "Install"
         content
             .task(id: request) { await learn() }
             .confirm(
@@ -49,18 +53,19 @@ private struct Installs: ViewModifier {
     /// out. Without an answer nobody can be asked about it, and nothing is sent.
     private func learn() async {
         guard let request else { return }
-        defer { self.request = nil }
+        // A later request is not this one's to end.
+        defer { if self.request == request { self.request = nil } }
         let plugin = request.plugin
         var needed = required
         if needed == nil {
             do { needed = try await session.pluginDetail(plugin.id).requires ?? plugin.requires } catch {
-                if !Task.isCancelled { say(error, about: plugin) }
+                if !Task.isCancelled { say(error, about: request) }
                 return
             }
         }
         guard !Task.isCancelled else { return }
         (asked, comesAlong) = (request, plugin.comesAlong(among: session.plugins.all, required: needed ?? []))
-        if comesAlong.isEmpty, request.warning == nil { start(request) } else { isAsking = true }
+        if comesAlong.isEmpty, !request.isChosen { start(request) } else { isAsking = true }
     }
 
     private func start(_ request: InstallRequest) {
@@ -68,12 +73,12 @@ private struct Installs: ViewModifier {
             do {
                 try await session.install(request.plugin.id, version: request.version)
                 onStart()
-            } catch { say(error, about: request.plugin) }
+            } catch { say(error, about: request) }
         }
     }
 
-    private func say(_ error: Error, about plugin: Plugin) {
-        problem = ("Couldn’t \(plugin.installed == nil ? "install" : "update") \(plugin.name)", (error as? ServerError)?.message ?? "Can’t reach the server.")
+    private func say(_ error: Error, about request: InstallRequest) {
+        problem = ("Couldn’t \(request.verb.lowercased()) \(request.plugin.name)", (error as? ServerError)?.message ?? "Can’t reach the server.")
     }
 }
 
@@ -83,11 +88,17 @@ struct PluginUpdatesPage: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var problem: (title: String, message: String)?
     @State private var isChecking = false
+    @State private var request: InstallRequest?
+    /// What Update all would bring along and for which plugins, while someone is asked about it.
+    @State private var comesAlong: [String] = []
+    @State private var askedAbout: [String: String] = [:]
+    @State private var isAskingAll = false
+    @State private var isLearningAll = false
 
     var body: some View {
         let installed = session.plugins.installed
-        let available = installed.filter(\.hasUpdate)
-        let all = installed.filter { $0.hasUpdate || $0.change?.kind == .update }
+        let available = installed.filter { $0.updateVersion != nil }
+        let all = installed.filter { $0.updateVersion != nil || $0.change?.kind == .update }
         Group {
             if !all.isEmpty {
                 List {
@@ -119,10 +130,15 @@ struct PluginUpdatesPage: View {
         .toolbar {
             if !available.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Update all") { available.forEach(update) }
-                        .disabled(available.allSatisfy { session.installsAsked.contains($0.id) } || session.serverRestart?.isUnderWay == true)
+                    Button("Update all") { Task { await updateAll(available) } }
+                        .disabled(
+                            isLearningAll || request != nil || available.allSatisfy { session.installsAsked.contains($0.id) } || session.serverRestart?.isUnderWay == true)
                 }
             }
+        }
+        .installs($request)
+        .confirm("Update all?", isPresented: $isAskingAll, message: Plugin.alongWith(comesAlong), action: "Update all", role: nil) {
+            for plugin in session.plugins.installed { if let version = askedAbout[plugin.id] { update(plugin, to: version) } }
         }
         .notice(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem?.message ?? "")
     }
@@ -144,13 +160,17 @@ struct PluginUpdatesPage: View {
                             if change.isBusy { ProgressView() }
                             Text(change.words).foregroundStyle(change.step == .failed ? AnyShapeStyle(.wrong) : AnyShapeStyle(.secondary))
                         }
-                        if plugin.hasUpdate {
-                            let isStarting = session.installsAsked.contains(plugin.id)
-                            Button { update(plugin) } label: { WideLabel(plugin.change == nil ? "Update" : "Try again", isBusy: isStarting) }
+                        if let version = plugin.updateVersion {
+                            let isStarting = session.installsAsked.contains(plugin.id) || request?.plugin.id == plugin.id
+                            // One question at a time.
+                            let isHeld = request != nil || isLearningAll
+                            Button { request = InstallRequest(plugin: plugin, version: version) } label: {
+                                WideLabel(plugin.change == nil ? "Update" : "Try again", isBusy: isStarting)
+                            }
                                 // Its own touch, apart from the row's.
                                 .buttonStyle(.bordered)
                                 .accessibilityLabel("Update \(plugin.name)")
-                                .disabled(isStarting || session.serverRestart?.isUnderWay == true)
+                                .disabled(isStarting || isHeld || session.serverRestart?.isUnderWay == true)
                         }
                     }
                 }
@@ -158,9 +178,30 @@ struct PluginUpdatesPage: View {
         }
     }
 
+    /// Asks once about everything the updates bring along. Without the store's word on each, nothing is sent.
+    private func updateAll(_ plugins: [Plugin]) async {
+        isLearningAll = true
+        defer { isLearningAll = false }
+        var along: [String] = []
+        let versions = Dictionary(plugins.compactMap { plugin in plugin.updateVersion.map { (plugin.id, $0) } }) { $1 }
+        for plugin in plugins {
+            do {
+                let required = try await session.pluginDetail(plugin.id).requires ?? plugin.requires
+                for name in plugin.comesAlong(among: session.plugins.all, required: required) where !along.contains(name) { along.append(name) }
+            } catch {
+                return problem = ("Couldn’t update \(plugin.name)", (error as? ServerError)?.message ?? "Can’t reach the server.")
+            }
+        }
+        if along.isEmpty {
+            for plugin in plugins { if let version = versions[plugin.id] { update(plugin, to: version) } }
+        } else {
+            (comesAlong, askedAbout, isAskingAll) = (along, versions, true)
+        }
+    }
+
     /// The server takes them one after another.
-    private func update(_ plugin: Plugin) {
-        guard let version = plugin.installed?.update, !session.installsAsked.contains(plugin.id) else { return }
+    private func update(_ plugin: Plugin, to version: String) {
+        guard !session.installsAsked.contains(plugin.id) else { return }
         Task {
             do { try await session.install(plugin.id, version: version) } catch {
                 problem = ("Couldn’t update \(plugin.name)", (error as? ServerError)?.message ?? "Can’t reach the server.")
@@ -187,6 +228,11 @@ struct PluginVersionsPage: View {
     @State private var asks = 0
     @State private var showsAll = false
     @State private var request: InstallRequest?
+
+    /// Until the store says so, a plugin may be one the server holds back.
+    private var isBlocked: Bool {
+        (session.plugins.isStorePending && !session.isStoreOffline) || session.plugins.all.first { $0.id == id }?.installed?.blockedUpdate != nil
+    }
 
     /// npm's address, or in a test the stand-in for it.
     private static var registry: String {
@@ -229,7 +275,9 @@ struct PluginVersionsPage: View {
             }
         }
         .navigationTitle("Versions")
-        .task(id: asks) {
+        .task(id: [asks, isBlocked ? 1 : 0]) {
+            // npm is asked only for a list that is shown.
+            guard !isBlocked else { return }
             versions = nil
             do { versions = .success(try await PluginVersions.read(of: id, from: Self.registry)) } catch {
                 if !Task.isCancelled { versions = .failure(error) }
@@ -253,7 +301,7 @@ struct PluginVersionsPage: View {
                             Button("Install") {
                                 let isOlder = installed.map { PluginVersions.compare(version, $0) < 0 } == true
                                 request = InstallRequest(
-                                    plugin: plugin, version: version,
+                                    plugin: plugin, version: version, isChosen: true,
                                     warning: isOlder
                                         ? "This version is older than the one installed, and may not work with settings the newer one saved. Signal K needs a restart afterwards."
                                         : "Signal K needs a restart afterwards.")
@@ -284,7 +332,7 @@ struct UninstallSheet: View {
     /// Says why the server refused, once this is gone.
     let onProblem: (String) -> Void
     @State private var deletesData = false
-    @State private var size: (bytes: Double, hasData: Bool)?
+    @State private var size: (bytes: Int64?, hasData: Bool)?
 
     var body: some View {
         NavigationStack {
@@ -292,7 +340,7 @@ struct UninstallSheet: View {
                 Section {
                     Text(deletesData ? "Its settings and data are deleted for good." : "Its settings are kept, in case you install it again.")
                     if let size, size.hasData {
-                        Toggle("Also delete its settings and data (\(Int64(size.bytes).formatted(.byteCount(style: .file))))", isOn: $deletesData)
+                        Toggle("Also delete its settings and data\(size.bytes.map { " (\($0.formatted(.byteCount(style: .file))))" } ?? "")", isOn: $deletesData)
                     }
                 }
                 Section {

@@ -828,8 +828,17 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let reads = asked("GET \(store)")
         try await session.checkForUpdates()
         #expect(asked("POST \(refresh)") == 1 && asked("GET \(store)") == reads + 1)
-        way.answer(refresh, with: #""<html>Sign in</html>""#)
+        for other in [#""<html>Sign in</html>""#, #"{"ok": false}"#] {
+            way.answer(refresh, with: other)
+            await #expect(throws: ServerError.self) { try await session.checkForUpdates() }
+        }
+        // Signal K throws away the copy of the store it saved before it asks npm. A boat without the internet has
+        // only that copy, so it isn't asked.
+        let offline = asked("POST \(refresh)")
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [], "storeAvailable": false}"#)
+        await session.reloadHousekeeping()
         await #expect(throws: ServerError.self) { try await session.checkForUpdates() }
+        #expect(asked("POST \(refresh)") == offline)
 
         // npm itself lists a package's versions. The stand-in answers for it.
         way.answer("/@signalk%2fset-system-time", with: #"{"versions": {"1.0.0": {}, "1.1.0": {}, "2.0.0-beta.1": {}}, "dist-tags": {"latest": "1.1.0", "beta": "2.0.0-beta.1"}}"#)

@@ -100,7 +100,7 @@ struct PluginsView: View {
             }
         } else if !found.isEmpty {
             List {
-                let updates = plugins.installed.filter(\.hasUpdate).count
+                let updates = plugins.installed.filter { $0.updateVersion != nil }.count
                 if updates > 0 {
                     Section {
                         NavigationLink(value: PluginStep.updates) {
@@ -362,7 +362,7 @@ private struct PluginPage: View {
             }
             ChangeNotice(plugin: plugin)
             if plugin.change?.step != .done {
-                MainInstallButton(plugin: plugin, version: installed.update, request: $request).installs($request)
+                MainInstallButton(plugin: plugin, version: plugin.updateVersion, request: $request).installs($request)
             }
             if installed.cantRun {
                 Section {
@@ -432,7 +432,7 @@ private struct PluginPage: View {
                 }
             }
             // One that comes with Signal K stays.
-            if !installed.isBundled, plugin.change?.kind != .uninstall {
+            if !installed.isBundled, plugin.change?.kind != .uninstall, plugin.change?.isBusy != true {
                 Section {
                     Button("Uninstall", role: .destructive) { isUninstalling = true }
                         .disabled(session.installsAsked.contains(plugin.id) || session.serverRestart?.isUnderWay == true)
