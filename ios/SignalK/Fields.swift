@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A field under its label, which stays once the field is filled, with what is wrong under it.
+/// One row for something typed: its label at the leading end and the field at the trailing end, as the system's own
+/// settings have it, with what is wrong under them. Touching the row anywhere starts typing.
 struct FormField<Field: View>: View {
     let label: String
     let problem: String?
@@ -14,13 +15,42 @@ struct FormField<Field: View>: View {
     }
 
     var body: some View {
+        FieldRow(label, problem: problem) { isTyping = true } field: { field.focused($isTyping) }
+    }
+}
+
+/// The row itself, for a form that moves between its fields by its own rules.
+struct FieldRow<Field: View>: View {
+    let label: String
+    let help: String?
+    let problem: String?
+    let type: () -> Void
+    let field: Field
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(_ label: String, help: String? = nil, problem: String? = nil, type: @escaping () -> Void, @ViewBuilder field: () -> Field) {
+        self.label = label
+        self.help = help
+        self.problem = problem
+        self.type = type
+        self.field = field()
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
-            field.focused($isTyping).accessibilityLabel(label).accessibilityHint(problem ?? "")
+            LabeledContent {
+                // At the largest text sizes the system puts the field under its label, where it starts at the leading end.
+                field.multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing)
+                    .accessibilityLabel(label).accessibilityHint(problem ?? help ?? "")
+            } label: {
+                // The field says both to a screen reader. The system draws the second line as the smaller one.
+                Text(label).accessibilityHidden(true)
+                if let help { Text(help).accessibilityHidden(true) }
+            }
             if let problem { Problem(problem).font(.subheadline) }
         }
         .contentShape(.rect)
-        .onTapGesture { isTyping = true }
+        .onTapGesture(perform: type)
     }
 }
 

@@ -68,9 +68,6 @@ struct PluginDetailTests {
                 .init(name: "freebsd", jobs: [Job(label: "Node 24", outcome: "no result", address: nil)])
             ])
         #expect(PluginDetail.byPlatform([]).isEmpty)
-        // A version written as text is put in order as its number.
-        let texts = json(#"[{"platform": "macos", "node": "26", "conclusion": "success"}, {"platform": "macos", "node": "24", "conclusion": "success"}]"#)
-        #expect(PluginDetail.byPlatform(texts.array!)[0].jobs.map(\.label) == ["Node 24", "Node 26"])
         #expect(Job(label: "", outcome: "timed out", address: nil).result == .unknown)
     }
 

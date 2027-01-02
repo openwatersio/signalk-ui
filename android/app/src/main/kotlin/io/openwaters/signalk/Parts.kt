@@ -35,6 +35,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -148,27 +156,47 @@ fun MainButton(words: String, onClick: () -> Unit, isBusy: Boolean = false, enab
 @Composable
 fun BackButton(onBack: () -> Unit) = IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
 
-/** A page that is one list. */
+/**
+ * A page that is one list.
+ *
+ * @param onRefresh what pulling the list down does, which shows as busy until it is done.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListPage(
     title: String,
     onBack: (() -> Unit)? = null,
     floatingButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    onRefresh: (suspend () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) = Page({ Text(title) }, onBack, floatingButton = floatingButton, actions = actions) { inside ->
     val direction = LocalLayoutDirection.current
-    LazyColumn(
-        Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(
-            start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
-            top = inside.calculateTopPadding() + 8.dp,
-            // The last row can be scrolled clear of the button.
-            bottom = inside.calculateBottomPadding() + if (floatingButton == null) 24.dp else FLOATING_BUTTON,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        content = content,
-    )
+    val list = @Composable { top: Dp ->
+        LazyColumn(
+            Modifier.fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(
+                start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
+                top = top + 8.dp,
+                // The last row can be scrolled clear of the button.
+                bottom = inside.calculateBottomPadding() + if (floatingButton == null) 24.dp else FLOATING_BUTTON,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            content = content,
+        )
+    }
+    if (onRefresh == null) list(inside.calculateTopPadding()) else {
+        val scope = rememberCoroutineScope()
+        var isRefreshing by remember { mutableStateOf(false) }
+        val refresh: () -> Unit = {
+            scope.launch {
+                isRefreshing = true
+                try { onRefresh() } finally { isRefreshing = false }
+            }
+        }
+        // The spinner comes down from under the bar.
+        PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) { list(0.dp) }
+    }
 }
 
 /** The height of a floating button, and the space above and below it. */

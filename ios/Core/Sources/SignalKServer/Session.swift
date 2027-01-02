@@ -105,14 +105,18 @@ public final class Session: Identifiable {
     public internal(set) var connections = Connections()
     /// The packages on the boat and in its store, while what Signal K needs is kept current.
     public internal(set) var plugins = Plugins()
-    /// The server's recent log, newest last, while something keeps it with ``keepLog()``.
+    /// The server's recent log, newest last, while something keeps it with ``keepLog(for:)``.
     public internal(set) var log: [LogLine] = []
     /// Why the server won't send its log, in its own words.
     public internal(set) var logRefusal: String?
     /// Counts the readers of the log, so one that ends late doesn't empty what a newer one reads.
     @ObservationIgnored var logReader = 0
-    /// The page the log is read for. Another window can have begun reading it since.
-    @ObservationIgnored var logPage: UUID?
+    /// The reader that reads the log for every page, when one does.
+    @ObservationIgnored var logReading: Int?
+    /// The connection that reader hears the log on, which ends when another takes over.
+    @ObservationIgnored var logSocket: URLSessionWebSocketTask?
+    /// The pages the log is read for. Each window can have one.
+    @ObservationIgnored var logPages: Set<UUID> = []
     /// Ends when the change to a plugin that is under way is over. Each change sends everything saved for its plugin.
     @ObservationIgnored var pluginChange: AsyncStream<Void>?
     /// Why the list of plugins couldn't be read, when it couldn't.
