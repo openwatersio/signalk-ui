@@ -26,6 +26,15 @@ import Testing
         #expect(Nearby.address(isSecure: false, host: host, port: 3000) == nil)
     }
 
+    @Test func readsTheBoatAnAnnouncementIsFor() {
+        let id = "urn:mrn:signalk:uuid:2204ae24-c944-4ffe-8b1d-4d411c9cea2e"
+        #expect(Nearby.vessel(announced: ["self": "vessels.\(id)", "vname": "Aurora"]) == "vessels.\(id)")
+        #expect(Nearby.vessel(announced: ["self": id]) == "vessels.\(id)")
+        #expect(Nearby.vessel(announced: ["self": "urn:mrn:imo:mmsi:230000001"]) == "vessels.urn:mrn:imo:mmsi:230000001")
+        #expect(Nearby.vessel(announced: ["self": ""]) == nil)
+        #expect(Nearby.vessel(announced: ["vname": "Aurora"]) == nil)
+    }
+
     @Test func leavesPlainHttpToAHostOnTheInternet() {
         #expect(Nearby.address(isSecure: false, host: "8.8.8.8", port: 3000) == nil)
         #expect(Nearby.address(isSecure: true, host: "8.8.8.8", port: 3443) == "https://8.8.8.8:3443")

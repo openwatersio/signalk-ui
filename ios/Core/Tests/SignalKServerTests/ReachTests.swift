@@ -31,6 +31,14 @@ enum Live {
         await #expect(throws: ReachError.otherBoat) { try await reach([Live.addresses[0]], vessel: second.vessel) }
     }
 
+    /// A server announces its id without the `vessels.` that it says it with on the live connection.
+    @Test func findsTheBoatThatWasAnnounced() async throws {
+        let first = try await reach([Live.addresses[0]])
+        let announced = try #require(Nearby.vessel(announced: ["self": String(first.vessel.dropFirst("vessels.".count))]))
+        #expect(try await reach([Live.addresses[0]], vessel: announced) == first)
+        await #expect(throws: ReachError.otherBoat) { try await reach([Live.addresses[1]], vessel: announced) }
+    }
+
     @Test(.enabled(if: Live.secure != nil)) func believesOnlyTheCertificateItWasToldTo() async throws {
         let address = try #require(Live.secure)
         var certificate: Certificate?

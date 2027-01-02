@@ -38,6 +38,7 @@ struct AddServerView: View {
         let address: String
         let addresses: [String]
         let name: String?
+        let vessel: String?
     }
 
     var body: some View {
@@ -55,7 +56,9 @@ struct AddServerView: View {
             NavigationStack {
                 CertificateView(certificate: question.certificate, isChanged: false) {
                     self.question = nil
-                    attempt(question.addresses, name: question.name, certificates: [question.address: question.certificate.fingerprint])
+                    attempt(
+                        question.addresses, name: question.name, vessel: question.vessel,
+                        certificates: [question.address: question.certificate.fingerprint])
                 }
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { self.question = nil } } }
             }
@@ -240,7 +243,8 @@ struct AddServerView: View {
                 if !Task.isCancelled { problem = "Can’t reach \(boat.name). Check that you’re on the boat’s Wi-Fi." }
                 return
             }
-            attempt([address], name: boat.name)
+            // Another boat can have the same address on another network, so only the one that was announced will do.
+            attempt([address], name: boat.name, vessel: boat.vessel)
         }
     }
 
@@ -254,19 +258,20 @@ struct AddServerView: View {
         }
     }
 
-    private func attempt(_ addresses: [String], name: String?, certificates: [String: String] = [:]) {
+    /// - Parameter vessel: The boat that has to answer, where one was announced.
+    private func attempt(_ addresses: [String], name: String?, vessel: String? = nil, certificates: [String: String] = [:]) {
         problem = nil
         isTrying = true
         attempts = Task {
-            await look(addresses, name: name, certificates: certificates)
+            await look(addresses, name: name, vessel: vessel, certificates: certificates)
             isTrying = false
             trying = nil
         }
     }
 
-    private func look(_ addresses: [String], name: String?, certificates: [String: String]) async {
+    private func look(_ addresses: [String], name: String?, vessel: String?, certificates: [String: String]) async {
         do throws(ReachError) {
-            let arrival = try await reach(addresses, certificates: certificates)
+            let arrival = try await reach(addresses, vessel: vessel, certificates: certificates)
             if Task.isCancelled { return }
             let host = URL(string: arrival.address)?.host() ?? arrival.address
             do throws(UsesHTTPS) {
@@ -282,11 +287,13 @@ struct AddServerView: View {
             return
         } catch .unknownCertificate(let certificate, let address), .changedCertificate(let certificate, let address) {
             if servers.knows(certificate, at: address), certificates[address] == nil {
-                return await look(addresses, name: name, certificates: [address: certificate.fingerprint])
+                return await look(addresses, name: name, vessel: vessel, certificates: [address: certificate.fingerprint])
             }
-            question = Question(certificate: certificate, address: address, addresses: addresses, name: name)
+            question = Question(certificate: certificate, address: address, addresses: addresses, name: name, vessel: vessel)
         } catch .notAllowed {
             problem = Self.notAllowed
+        } catch .otherBoat where vessel != nil && name != nil {
+            problem = name.map { "This isn’t \($0). Another boat answered at this address." }
         } catch {
             let tried = name ?? text.trimmingCharacters(in: .whitespaces)
             problem = "Can’t reach \(tried). Check that you’re on the boat’s Wi-Fi."
