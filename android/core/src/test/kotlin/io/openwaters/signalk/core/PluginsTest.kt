@@ -215,9 +215,9 @@ class PluginsTest {
             Json.parseToJsonElement("""[{"id":"wind","packageName":"signalk-wind","name":"Wind","version":"1.0.0","data":{"enabled":true},"schema":{}},{"id":"depth","packageName":"signalk-depth","name":"Depth","version":"3.0.0","data":{},"schema":{}},{"id":"tides","packageName":"signalk-tides","name":"Tides","version":"1.0.0","data":{},"schema":{}}]"""),
             Json.parseToJsonElement("[]"),
         )
-        // What Signal K 2.39.0 says when it can't reach npm: nothing on offer, and what failed is still among what is changing.
+        // What Signal K 2.39.0 says when it can't reach npm: nothing on offer, and what failed is still among what is changing, with the version that is installed and the one that was asked for.
         val offline = Json.parseToJsonElement(
-            """{"available":[],"installed":[],"updates":[],"storeAvailable":false,"installing":[{"name":"signalk-wind","version":"2.0.0","installFailed":true},{"name":"signalk-depth","version":"3.0.0","installFailed":true},{"name":"signalk-tides","version":"2.0.0","installFailed":true,"isRemove":true}]}""",
+            """{"available":[],"installed":[],"updates":[],"storeAvailable":false,"installing":[{"name":"signalk-wind","version":"1.0.0","pendingVersion":"2.0.0","installFailed":true},{"name":"signalk-depth","version":"3.0.0","pendingVersion":"3.0.0","installFailed":true},{"name":"signalk-tides","version":"2.0.0","installFailed":true,"isRemove":true}]}""",
         )
         fun Plugins.one(id: String) = all.single { it.id == id }
         // An app that starts then has only the version that failed to go by.

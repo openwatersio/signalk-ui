@@ -386,7 +386,7 @@ data class Plugins private constructor(private val packages: Packages, private v
                 val failing = changing.filter { isFailedInstall(it.second) }
                 val says = store["available"] is JsonArray && store["storeAvailable"].bool != false
                 val failed = if (says) failedUpdates(store) else {
-                    failing.filter { it.first !in before?.refused.orEmpty() }.mapNotNull { (id, entry) -> (before?.failedUpdates?.get(id) ?: entry["version"].string)?.let { id to it } }.toMap()
+                    failing.filter { it.first !in before?.refused.orEmpty() }.mapNotNull { (id, entry) -> (before?.failedUpdates?.get(id) ?: entry["pendingVersion"].string ?: entry["version"].string)?.let { id to it } }.toMap()
                 }
                 val refused = failing.mapTo(mutableSetOf()) { it.first }.apply { if (says) removeAll(failed.keys) else retainAll(before?.refused.orEmpty()) }
                 return Store(entries, installed.associate { (id, entry) -> id to entry["installedVersion"].string }, list("updates").toMap(), changing.toMap(), failed, refused, isOffline)
