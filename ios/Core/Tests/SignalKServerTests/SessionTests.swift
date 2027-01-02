@@ -758,12 +758,20 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(log, with: #"{"log": "added 1 package", "code": 0, "version": "\#(offered.version)"}"#)
         await until("hears from npm's log that it finished", within: 20) { session.installsAsked.isEmpty }
 
-        // One that got no answer, that the store leaves out and that Signal K has no log for didn't reach it. It
-        // doesn't hold up a restart for good.
+        // One that got no answer can have reached Signal K all the same, so it stays asked too. On a later connection
+        // nothing more can be learned about it, and it no longer holds up a restart.
         way.answer(ask, with: #""<html>Bad gateway</html>""#, status: 502)
         way.answer(log, with: #"{"error": "No install log for \#(package)"}"#, status: 404)
         await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
-        #expect(session.installsAsked.isEmpty && !session.isInstalling)
+        #expect(session.installsAsked == [package] && session.isInstalling)
+        way.isOpen = false
+        await until("loses the connection", within: 30) { session.state != .open }
+        way.isOpen = true
+        await until("connects again", within: 30) { session.state == .open }
+        // The app keeps house again on each connection.
+        let again = Task { await session.keepHousekeeping() }
+        defer { again.cancel() }
+        await until("reads the store on the new connection", within: 30) { session.installsAsked.isEmpty }
     }
 
     /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.

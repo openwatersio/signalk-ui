@@ -98,13 +98,13 @@ extension Session {
             } else {
                 // Without the server's own answer, as when something in between gave up waiting, the install can be on
                 // its way all the same, which the store says.
-                installsAnswered[package] = (version, false)
+                installsAnswered[package] = (version, ObjectIdentifier(link))
                 await reloadStore(link)
             }
             throw error
         }
         guard forgotten == installsForgotten else { return }
-        installsAnswered[package] = (version, true)
+        installsAnswered[package] = (version, ObjectIdentifier(link))
         await reloadStore(link)
     }
 
