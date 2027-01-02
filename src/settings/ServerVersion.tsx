@@ -2,8 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { SERVER_PACKAGE } from '@/plugins/model'
-import { usePlugin } from '@/plugins/usePlugins'
+import { useServerChange } from '@/plugins/usePlugins'
 import { Row } from '@/components/Card'
 import { Button } from '@/components/ui/button'
 import { queries, useUpdateServer } from '@/server/queries'
@@ -17,7 +16,7 @@ export function ServerVersion() {
   const store = useQuery(queries.store).data
   const update = useUpdateServer()
   // npm runs after the server answers. The store lists the server's own install while it works, like a plugin's.
-  const step = usePlugin(SERVER_PACKAGE).plugin?.change?.step
+  const step = useServerChange()?.step
   const next = store?.serverUpdate
   const line = !next
     ? store

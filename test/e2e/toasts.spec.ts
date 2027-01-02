@@ -110,6 +110,22 @@ test('an alarm stays until someone answers it on any screen', async ({ page, con
   await expect(toast).toHaveCount(0)
 })
 
+test('a README alone on the page has the boat’s alarms, except in a phone app, which has its own', async ({ page }) => {
+  await says({ [FAST]: DRAGGING })
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await page.goto('./#/plugins/signalk-ui/readme')
+  await expect(alarm).toBeVisible()
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.reload()
+  await expect(page.getByRole('main')).toHaveText(/\w/)
+  await settle(page)
+  await expect(alarm).toHaveCount(0)
+})
+
 test('one that ends takes its toast along, and touching one opens what it is about', async ({ page }) => {
   await open(page)
   await says({ [FAST]: DRAGGING })
@@ -512,14 +528,18 @@ test('an update that needs a restart says so on every page, below no toast', asy
   await page.goto('./#/plugins/updates')
   const row = (name: string) => page.getByRole('main').getByRole('link').filter({ hasText: name })
   // A restart would cut off the ones still going on or waiting, so nothing asks for one yet.
-  for (const state of [{ isInstalling: true }, { isWaiting: true }]) {
+  // An update that waits names the version it waits to put in, as Signal K has since 2.31.
+  for (const state of [{ isInstalling: true }, { isWaiting: true, pendingVersion: kip.version }]) {
     says(kip, ...others.map((each) => ({ ...each, ...state })))
     await expect(row('Plugin d')).toContainText(state.isWaiting ? 'Waiting' : 'Updating')
+    // Nothing is updated yet, so nothing says so.
+    await expect(page.getByRole('main').getByRole('heading')).toHaveText(['Updates'])
     await expect(row('KIP')).toContainText('Needs restart')
     await expect(bar).toHaveCount(0)
   }
   says(kip, ...others)
   await expect(bar).toContainText('KIP, Plugin a, Plugin b, and 2 more')
+  await expect(page.getByRole('heading', { name: 'Updated' })).toBeVisible()
   await expect(toasts(page).filter({ hasText: 'Restart' })).toHaveCount(0)
   for (const address of ['./#/notifications', './#/plugins/updates', './#/plugins/%40mxtommy%2Fkip', './#/']) {
     await page.goto(address)

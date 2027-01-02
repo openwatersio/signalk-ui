@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Logo } from './Logo'
 import { useTitle } from './title'
@@ -17,12 +17,24 @@ export function Entry({ title, children }: { title: string; children: ReactNode 
   )
 }
 
-export function EntryField({ label, ...input }: { label: string } & ComponentProps<typeof Input>) {
+export function EntryField({
+  label,
+  description,
+  ...input
+}: { label: string; description?: string } & ComponentProps<typeof Input>) {
+  const id = useId()
   return (
-    <label className="block space-y-1.5">
-      <span className="font-medium">{label}</span>
-      <Input required {...input} />
-    </label>
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block font-medium">
+        {label}
+      </label>
+      {description && (
+        <p id={`${id}-about`} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
+      <Input id={id} aria-describedby={description && `${id}-about`} required {...input} />
+    </div>
   )
 }
 

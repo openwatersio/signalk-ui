@@ -13,6 +13,7 @@ import { PluginPage } from '@/pages/PluginPage'
 import { PluginsPage } from '@/pages/PluginsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
+import { ReadmePage } from '@/pages/ReadmePage'
 import { VersionsPage } from '@/pages/VersionsPage'
 import { ChangesPage } from '@/pages/ChangesPage'
 import { ChecksPage } from '@/pages/ChecksPage'
@@ -48,6 +49,7 @@ import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSign
 import { SAVED } from '@/settings/saved'
 import { ErrorPage } from './ErrorPage'
 import { movedTo } from './moved'
+import { isInPhoneApp } from './phoneApp'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
@@ -55,12 +57,16 @@ import { SignIn, SignInAgain } from './SignIn'
 import { SectionMenu, SettingsMenu } from './MoreMenu'
 
 const client = createQueryClient()
-// A session can end at any time. Asking who is signed in again brings up the sign-in page.
+// A session can end at any time. Asking who is signed in again brings up the sign-in page. On a boat that lets anyone
+// look, the server's newer APIs refuse someone whose session ended as they do anyone without the right, with 403.
 const checkSignIn = (error: Error) => {
-  if (error instanceof ServerError && error.status === 401)
+  if (error instanceof ServerError && (error.status === 401 || error.status === 403))
     void client.invalidateQueries({ queryKey: queries.login.queryKey })
 }
-client.getQueryCache().config.onError = checkSignIn
+// A refusal of that question itself isn't a reason to ask it again.
+client.getQueryCache().config.onError = (error, query) => {
+  if (query.queryKey[0] !== queries.login.queryKey[0]) checkSignIn(error)
+}
 client.getMutationCache().config.onError = checkSignIn
 
 /** An error on a page, in the frame of one, so it starts where a page does and toasts stay below its title. */
@@ -162,6 +168,11 @@ export const router = createHashRouter([
       },
       { path: 'sign-in', element: <SignInPage /> }
     ]
+  },
+  {
+    element: <Alone />,
+    errorElement: <ErrorPage />,
+    children: [{ element: <AdminsOnly />, children: [{ path: 'plugins/:id/readme', element: <ReadmePage /> }] }]
   }
 ])
 
@@ -244,6 +255,11 @@ function Everywhere() {
       <Sound />
     </FailingPlugins>
   )
+}
+
+/** A page without the menu, for a phone app to show in one of its own, which has the toasts and the alarm's sound already. */
+function Alone() {
+  return isInPhoneApp() ? <Outlet /> : <Everywhere />
 }
 
 /** Sounds for as long as someone who can see the boat has the page open. */

@@ -85,7 +85,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run check`                         | Checks types, lint and formatting                                                                                                                                                                                |
 | `npm run format`                        | Formats everything                                                                                                                                                                                               |
 | `npm test`                              | Runs the unit tests                                                                                                                                                                                              |
-| `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
+| `npm run test:e2e`                      | Runs the browser tests on their own servers. The real install, update and uninstall of a plugin [run only in CI](#published-plugins). Needs `npx playwright install chromium` once, and the internet             |
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
 | `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
 | `npm run perf`                          | Measures what each page costs the browser while a busy boat streams to it, on a server of its own. [scripts/perf.mjs](scripts/perf.mjs) lists the pages and options                                              |
@@ -99,6 +99,17 @@ The browser tests run in parallel, and each worker has a Signal K server of its 
 No test server starts with an update waiting, whatever npm lists: [test/npm-search.mjs](test/npm-search.mjs) has npm list Signal K, this plugin and the plugins that come with Signal K at the version the server has. A test that needs an update answers for the store itself, or installs an old version of a plugin that doesn't come with Signal K.
 
 Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. Two runs in one checkout can't: the second one deletes the first one's files. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) works out each worker's ports from the slot.
+
+### Published plugins
+
+A published plugin is someone else's code, so it is installed and run only in CI on a GitHub-hosted runner, not on your computer or on a runner of our own.
+
+- A test that installs one from the store starts with `test.skip(!IS_ON_GITHUBS_RUNNER, ONLY_ON_GITHUBS_RUNNER)` from [test/hosted.ts](test/hosted.ts). Two do, both in [plugins.spec.ts](test/e2e/plugins.spec.ts): the real install, restart and uninstall, and the update from Notifications. They are skipped on your computer, so a change to installing, updating or removing a plugin is tested for real by CI alone.
+- A script that installs one refuses to start anywhere else, as `schemas.mjs` of [the plugin report](scripts/plugin-report/README.md) does. Its `--here` is for a machine that may be thrown away.
+- A job that can reach either stops on a runner that isn't GitHub-hosted, as the browser tests' and the plugin report's do. Our own Macs take only the [iOS app's job](.github/workflows/ios-app.yml), which installs no published plugin.
+- Everywhere else a test answers for the store itself or uses a plugin in this repository, such as [test/switch-plugin](test/switch-plugin). The packages a test server starts with, Signal K and the plugins it comes with, are pinned in [test/signalk-server](test/signalk-server).
+
+The check reads what the environment says, so it guards against a mistake, not against someone who sets the variables by hand.
 
 ### How long the tests take
 

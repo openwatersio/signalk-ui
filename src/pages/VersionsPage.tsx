@@ -41,7 +41,9 @@ function Versions({ plugin: e }: { plugin: Plugin }) {
   const [chosen, setChosen] = useState<string>()
   const install = useInstallOf(e)
   const navigate = useNavigate()
-  const installed = e.installed?.version
+  // After an install or update Signal K runs the old version until it restarts, and the new one is what is installed.
+  const waits = e.change?.step === 'done' && e.change.kind !== 'uninstall' ? e.change.version : undefined
+  const installed = waits ?? e.installed?.version
   if (versions.isPending) return <Loading />
   if (versions.isSuccess && !versions.data.all.length)
     return <Message title="No versions to choose from">The author of {e.name} doesn’t offer any.</Message>
@@ -60,9 +62,13 @@ function Versions({ plugin: e }: { plugin: Plugin }) {
     )
   const { recent, all, newest, tags } = versions.data
   const shown = showsAll ? all : recent
-  const isOlder = !!chosen && !!installed && compareVersions(chosen, installed) < 0
+  // The version that runs is the one that saved the settings, and the one that waits is what the choice replaces.
+  // Going back to the version that runs undoes a change, and its settings are its own.
+  const running = e.installed?.version
+  const isOlder =
+    !!chosen && chosen !== running && [running, waits].some((each) => !!each && compareVersions(chosen, each) < 0)
   // Nothing else can start while npm is busy with this plugin.
-  const isBusy = install.isPending || e.change?.step === 'working' || e.change?.step === 'waiting'
+  const isBusy = install.isPending || install.isFinding || e.change?.step === 'working' || e.change?.step === 'waiting'
   return (
     <>
       <Lead>
@@ -84,7 +90,8 @@ function Versions({ plugin: e }: { plugin: Plugin }) {
                   size="sm"
                   disabled={isBusy}
                   aria-label={`Install ${version}`}
-                  onClick={() => setChosen(version)}
+                  // The question says what comes along, which its details are asked for first.
+                  onClick={() => void install.find().then((others) => others && setChosen(version))}
                 >
                   Install
                 </Button>

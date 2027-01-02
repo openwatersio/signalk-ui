@@ -38,4 +38,8 @@ describe('the antennas form', () => {
   it('offers sources that report a position, and quiet ones already set up', () => {
     expect(sourcesFor(['n2k.115', 'n2k.3'], settings)).toEqual(['n2k.115', 'n2k.3', 'serial.GP'])
   })
+
+  it('leaves out the positions that Signal K corrected', () => {
+    expect(sourcesFor(['gnss1.ccrp', 'n2k.115'], settings)).toEqual(['n2k.115', 'serial.GP'])
+  })
 })
