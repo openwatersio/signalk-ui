@@ -683,6 +683,7 @@ final class AppTests: XCTestCase {
         // The boat stops knowing the sign-in, and turns the save away. The question says why, with no alert in its way.
         way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
         way.pages["PUT /skServer/vessel"] = ("401 text/plain", "bad auth token")
+        XCTAssertTrue(wait(within: 10) { save.isEnabled }, "Save stayed off after a change")
         save.tap()
         see(app.staticTexts["Sign in to save your changes"])
         way.pages["/skServer/loginStatus"] = nil
