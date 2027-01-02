@@ -363,6 +363,10 @@ public final class Session: Identifiable {
         hasWebUI = nil
         serverVersion = nil
         forgetHousekeeping()
+        // A lost connection keeps the log. Another boat or person doesn't get to read it.
+        logSocket?.cancel(with: .goingAway, reason: nil)
+        logReader += 1
+        (log, logRefusal, logReading, logSocket) = ([], nil, nil, nil)
         requests = .waiting
         conditions = nil
         raised = BoatNotifications()
