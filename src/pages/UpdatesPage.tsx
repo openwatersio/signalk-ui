@@ -47,9 +47,9 @@ export function UpdatesPage() {
   )
 }
 
-/** What heads the list. Nothing does while an update that failed can't be tried again. */
+/** What heads the list. Nothing does while one is still being updated, waits its turn or failed. */
 const titleOf = (available: number, all: Plugin[]) =>
-  available ? `${available} available` : all.some((e) => e.change?.step === 'failed') ? undefined : 'Updated'
+  available ? `${available} available` : all.every((e) => e.change?.step === 'done') ? 'Updated' : undefined
 
 function UpdateButton({ plugin, isStarting, onClick }: { plugin: Plugin; isStarting: boolean; onClick: () => void }) {
   return (

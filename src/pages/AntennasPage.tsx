@@ -17,6 +17,7 @@ export function AntennasPage() {
   const reporting = useQuery(queries.positionSources)
   const save = useSaveAntennas()
   const data = settings.data
+  const problem = settings.error ?? reporting.error
   return (
     <Page title="GPS antennas" back={BOAT_ADDRESS}>
       {data && reporting.data ? (
@@ -38,12 +39,21 @@ export function AntennasPage() {
             }
           />
         </Suspense>
-      ) : settings.error ? (
+      ) : problem ? (
         <Message
           title="Couldn’t load the antennas"
-          action={<Button onClick={() => void settings.refetch()}>Try again</Button>}
+          action={
+            <Button
+              onClick={() => {
+                void settings.refetch()
+                void reporting.refetch()
+              }}
+            >
+              Try again
+            </Button>
+          }
         >
-          {settings.error.message}
+          {problem.message}
         </Message>
       ) : (
         <Loading />
