@@ -7,8 +7,8 @@ import io.openwaters.signalk.core.ServerLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +31,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 
 private const val LIST = "/skServer/plugins"
@@ -175,6 +177,43 @@ class PluginsTest {
         coroutineContext.cancelChildren()
     }
 
+    @Test fun aCheckWhoseAnswerALaterReadOvertookReadsAgain() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":true}""")}]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        // Every read from opening the page is over.
+        session.reloadHousekeeping()
+        // The check's own read is answered late, by a server that had no internet yet. The read after it finds the store.
+        val reads = AtomicInteger()
+        val staysOffline = AtomicBoolean()
+        val late = AtomicReference(CountDownLatch(1))
+        boat.instead[STORE] = {
+            if (reads.incrementAndGet() > 1) boat.json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":${!staysOffline.get()}}""") else {
+                late.get().await(10, TimeUnit.SECONDS)
+                boat.json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+            }
+        }
+        val check = async { runCatching { session.checkForUpdates() }.exceptionOrNull()?.message }
+        withTimeout(10.seconds) { while (reads.get() == 0) delay(20) }
+        session.reloadHousekeeping()
+        assertEquals(2, reads.get())
+        late.get().countDown()
+        assertNull(check.await())
+        assertEquals(3, reads.get())
+        // A store that is still away by then is said to be.
+        reads.set(0)
+        late.set(CountDownLatch(1))
+        staysOffline.set(true)
+        val again = async { runCatching { session.checkForUpdates() }.exceptionOrNull()?.message }
+        withTimeout(10.seconds) { while (reads.get() == 0) delay(20) }
+        session.reloadHousekeeping()
+        late.get().countDown()
+        assertEquals("This needs the internet.", again.await())
+        assertEquals(3, reads.get())
+        coroutineContext.cancelChildren()
+    }
+
     @Test fun checkingForUpdatesSaysWhenWhatWasFoundCannotBeRead() = runBlocking<Unit> {
         answer(LIST, "[${plugin("tides", """{"enabled":true}""")}]")
         answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
@@ -182,6 +221,16 @@ class PluginsTest {
         session.until { !it.plugins.isPending }
         answer(STORE, """{"message":"The store is away"}""", 500)
         assertEquals("The store is away", runCatching { session.checkForUpdates() }.exceptionOrNull()?.message)
+        // A server that couldn't reach the store answers, and has checked nothing.
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+        assertEquals("This needs the internet.", runCatching { session.checkForUpdates() }.exceptionOrNull()?.message)
+        // Which is nothing to say to someone who only refreshed.
+        session.checkForUpdates(saysOffline = false)
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":true}""")
+        session.checkForUpdates()
+        // A server with its store turned off has nothing to check, which is no failure.
+        answer(STORE, """{"message":"Not found"}""", 404)
+        session.checkForUpdates()
         coroutineContext.cancelChildren()
     }
 
@@ -191,11 +240,25 @@ class PluginsTest {
         session.until { !it.plugins.isPending }
         // Someone else turned its log on since.
         answer(LIST, "[${plugin("tides", """{"enabled":false,"enableLogging":true,"configuration":{"port":1}}""")}]")
-        session.savePluginSettings("tides", Json.parseToJsonElement("""{"port":2}""") as JsonObject, enables = false)
-        assertEquals("""POST $LIST/tides/config {"enabled":false,"enableLogging":true,"configuration":{"port":2}}""", boat.answers.single())
+        // And saved a setting of their own, which the settings to save are made of.
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"enableLogging":true,"configuration":{"port":1,"host":"theirs"}}""")}]")
+        session.savePluginSettings("tides", enables = false) { saved -> JsonObject(saved!! + ("port" to JsonPrimitive(2))) }
+        assertEquals("""POST $LIST/tides/config {"enabled":false,"enableLogging":true,"configuration":{"port":2,"host":"theirs"}}""", boat.answers.single())
         boat.answers.clear()
         answer(LIST, "[${plugin("tides", "null")}]")
-        session.savePluginSettings("tides", Json.parseToJsonElement("""{"port":3}""") as JsonObject, enables = true)
+        session.savePluginSettings("tides", enables = true) { saved -> Json.parseToJsonElement("""{"port":${if (saved == null) 3 else 4}}""") as JsonObject }
+        assertEquals("""POST $LIST/tides/config {"configuration":{"port":3},"enabled":true}""", boat.answers.single())
+        boat.answers.clear()
+        // One that someone else set up and left off meanwhile isn't turned on by a first save from here.
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"configuration":{"port":9}}""")}]")
+        session.savePluginSettings("tides", enables = true) { saved -> JsonObject(saved!! + ("host" to JsonPrimitive("mine"))) }
+        assertEquals("""POST $LIST/tides/config {"enabled":false,"configuration":{"port":9,"host":"mine"}}""", boat.answers.single())
+        boat.answers.clear()
+        // Settings that can't be made of what is there by now are not saved.
+        assertTrue(runCatching { session.savePluginSettings("tides", enables = false) { throw IOException("Unfit") } }.exceptionOrNull() is IOException)
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        answer(LIST, "[${plugin("tides", "null")}]")
+        session.savePluginSettings("tides", enables = true) { Json.parseToJsonElement("""{"port":3}""") as JsonObject }
         assertEquals("""POST $LIST/tides/config {"configuration":{"port":3},"enabled":true}""", boat.answers.single())
         coroutineContext.cancelChildren()
     }
