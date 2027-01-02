@@ -100,9 +100,6 @@ import java.time.format.DateTimeParseException
 import java.util.Date
 import kotlinx.coroutines.launch
 
-/** The web UI's page for updating plugins, until the app has its own. */
-private const val UPDATES_PAGE = "/plugins/updates"
-
 /** The web UI's page shows the log of a change that failed, which the app doesn't have. */
 internal fun screenOf(plugin: Plugin) = if (plugin.change?.step == PluginChange.Step.FAILED) Screen.Web(pluginPage(plugin.id)) else Screen.Plugin(plugin.id)
 
@@ -136,14 +133,14 @@ internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plu
             ExtendedFloatingActionButton({ Text("Install") }, { Icon(painterResource(R.drawable.ic_add), "Install a plugin") }, { onOpen(Screen.AddPlugin()) })
         },
         actions = {
-            if (updates > 0) IconButton({ onOpen(Screen.Web(UPDATES_PAGE)) }) {
+            if (updates > 0) IconButton({ onOpen(Screen.PluginUpdates) }) {
                 // The button cuts off a number that grows with the text. Its words say how many there are.
                 val badge = Density(LocalDensity.current.density, 1f)
                 BadgedBox({ CompositionLocalProvider(LocalDensity provides badge) { Badge { Text("$updates") } } }) {
                     Icon(painterResource(R.drawable.ic_update), if (updates == 1) "1 update available" else "$updates updates available")
                 }
             }
-            More { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck(true) } } }
+            UpdatesMenu { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck(true) } } }
         },
         onRefresh = { failure.whenFailing("Couldn’t check for updates") { onCheck(false) } },
     ) {
@@ -215,7 +212,7 @@ private fun SearchAndFilter(search: TextFieldState, filter: PluginFilter, onFilt
 }
 
 @Composable
-private fun More(onCheck: () -> Unit) = Box {
+internal fun UpdatesMenu(onCheck: () -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
     DropdownMenu(isOpen, { isOpen = false }) { DropdownMenuItem({ Text("Check for updates") }, { isOpen = false; onCheck() }) }
