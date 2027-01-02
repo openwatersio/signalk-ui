@@ -49,13 +49,14 @@ jobs:
 
       - run: npm ci
 
-      # In a container that has the work folder and nothing else of the runner: not its environment, its tokens or the
-      # checkout. The plugins' code runs in there.
+      # In a container that has the work folder and nothing else of the runner: not its tokens or the checkout, and of
+      # its environment only whose runner it is. The plugins' code runs in there.
       - name: Read each plugin's schema from a server
         run: |
           mkdir -p "$RUNNER_TEMP/sandbox"
           chmod 777 "$RUNNER_TEMP/sandbox"
-          docker run --rm --user node --cap-drop ALL --security-opt no-new-privileges --env CI=1 \
+          docker run --rm --user node --cap-drop ALL --security-opt no-new-privileges \
+            --env CI=1 --env GITHUB_ACTIONS --env RUNNER_ENVIRONMENT \
             --volume "$PWD/scripts/plugin-report:/tool:ro" --volume "$RUNNER_TEMP/sandbox:/work" \
             "$NODE_IMAGE" node /tool/schemas.mjs /work
           # The container has exited, so nothing can add a link after this. Later steps read only the copy, which the
