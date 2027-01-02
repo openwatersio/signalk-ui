@@ -231,6 +231,48 @@ test('starts with a first admin on a boat that never had security', async ({ pag
   await expect(page.getByRole('button', { name: 'Start over with a new admin' })).toHaveCount(0)
 })
 
+test('asks for the setup code when Signal K does, and keeps its refusal on the form', async ({ page }) => {
+  const asks = 'Enter the setup code the server printed to its console output when it started'
+  const sent: unknown[] = []
+  // As for someone who leaves the boat's network with the page open.
+  let needsCode = false
+  await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ json: { hasBackup: false } }))
+  await page.route('**/skServer/loginStatus', (route) =>
+    route.fulfill({
+      json: {
+        status: 'notLoggedIn',
+        authenticationRequired: false,
+        securityWasEnabled: sent.length > 2,
+        ...(needsCode && { securitySetupCodeRequired: true })
+      }
+    })
+  )
+  await page.route('**/skServer/enableSecurity', (route) => {
+    sent.push(route.request().postDataJSON())
+    needsCode = true
+    return sent.length > 2 ? route.fulfill({ body: 'Security enabled' }) : route.fulfill({ status: 403, body: asks })
+  })
+  await page.goto('#/settings/security')
+  const enable = page.getByRole('button', { name: 'Enable security' })
+  await page.getByLabel('Username').fill('skipper')
+  await page.getByLabel('Password').fill('secret')
+  await expect(page.getByLabel('Setup code')).toHaveCount(0)
+  await enable.click()
+  await expect(page.getByRole('alert')).toHaveText(asks)
+  await expect(page.getByLabel('Username')).toHaveValue('skipper')
+  await expect(page.getByLabel('Setup code')).toBeVisible()
+  await enable.click()
+  await expect(page.getByLabel('Setup code')).toBeFocused()
+  expect(sent).toHaveLength(1)
+  await page.getByLabel('Setup code').fill('wrong')
+  await enable.click()
+  await expect(page.getByRole('alert')).toHaveText(asks)
+  await page.getByLabel('Setup code').fill('0123456789ab')
+  await enable.click()
+  await expect(page.getByText('Security will be enabled when Signal K restarts')).toBeVisible()
+  expect(sent[2]).toEqual({ userId: 'skipper', password: 'secret', setupCode: '0123456789ab', allow_readonly: true })
+})
+
 test('says once that security is disabled, and refuses a first admin called New', async ({ page }) => {
   await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ json: { hasBackup: true } }))
   await page.route('**/skServer/loginStatus', (route) =>

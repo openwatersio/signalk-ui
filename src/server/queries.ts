@@ -400,11 +400,13 @@ export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T,
 
 /* Changing */
 
+const signIn = (body: { username: string; password: string; rememberMe: boolean }) =>
+  request('/signalk/v1/auth/login', { method: 'POST', body })
+
 export function useSignIn() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (body: { username: string; password: string; rememberMe: boolean }) =>
-      request('/signalk/v1/auth/login', { method: 'POST', body }),
+    mutationFn: signIn,
     onSuccess: () => client.invalidateQueries()
   })
 }
@@ -724,7 +726,7 @@ export const useSaveSecurity = () =>
     request('/skServer/security/config', { method: 'PUT', body: config })
   )
 
-type FirstAdmin = { userId: string; password: string; allow_readonly: boolean }
+type FirstAdmin = { userId: string; password: string; allow_readonly?: boolean; setupCode?: string }
 /** Brings back everyone there was before security was turned off, for one of the admins among them. */
 type EarlierAdmin = { restore: true; username: string; password: string }
 
@@ -733,7 +735,25 @@ export function useEnableSecurity() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (body: FirstAdmin | EarlierAdmin) => request('/skServer/enableSecurity', { method: 'POST', body }),
-    onSuccess: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
+    // Also after an error, which can be about a setup code it didn't ask for before.
+    onSettled: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
+  })
+}
+
+/** Makes the first admin on a server that already has security on, which takes effect right away, and signs them in. */
+export function useCreateFirstAdmin() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ userId, password, setupCode }: FirstAdmin) => {
+      // With security disabled since the page opened, the same request would enable it for everyone.
+      if (!(await readLogin()).authenticationRequired) throw new Error('Security is disabled')
+      await request('/skServer/enableSecurity', { method: 'POST', body: { userId, password, setupCode } })
+      return signIn({ username: userId, password, rememberMe: true })
+    },
+    // What was sent holds a password, which isn't to be kept around.
+    gcTime: 0,
+    // Also after an error. The account may be there by now, and then they can sign in themselves.
+    onSettled: () => client.invalidateQueries()
   })
 }
 

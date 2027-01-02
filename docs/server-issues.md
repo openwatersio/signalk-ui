@@ -717,6 +717,42 @@ These would help other clients the most:
 - **What would need to change:** leave both files out of a backup made with security disabled, and make a new key when security is enabled again. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
+## The first admin's choice to let anyone view data is dropped
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity`, on a server that started with `--securityenabled` and no users, as the Docker image does.
+- **What happens:** `allow_readonly: true` is read only when security is disabled. Otherwise the admin is made, the answer is 200 "Security enabled", and `allow_readonly` stays false.
+- **Evidence:** reproduced on 2.39.0. The same request saved `allow_readonly: true` on a server with security disabled, and false on one started with `--securityenabled`. The standard admin UI has the checkbox in both cases.
+- **In this UI:** the form leaves the choice out there.
+- **What would need to change:** set `allow_readonly` from the request in both cases.
+- **Status:** not reported upstream.
+
+## A first admin that couldn't be saved can sign in until a restart
+
+- **Where:** `src/tokensecurity.ts`, `addUser`, which adds the user to the configuration in use before `POST /skServer/enableSecurity` saves it.
+- **What happens:** when the save fails, as on a full disk, the answer is 500 "Unable to save security configuration change". The admin can sign in all the same, and is gone after a restart.
+- **Evidence:** reproduced on 2.39.0, on a server started with `--securityenabled`, no users and a configuration folder it couldn't write to. The next sign-in answered 200, and there was no `security.json`.
+- **In this UI:** the sign-in page shows what Signal K said about the save.
+- **What would need to change:** use the new configuration only once it is saved.
+- **Status:** not reported upstream.
+
+## Making the first admin depends on how the server started
+
+- **Where:** `POST /skServer/enableSecurity` in `src/serverroutes.ts`, and `noUsers` in `getLoginStatus` in `src/tokensecurity.ts`.
+- **What happens:** the same request makes the first admin on a server with security enabled, and enables security on one with it disabled, from the next restart. A client can't say which it means, so a page that was open while that changed can enable security for everyone. The request exists only when there were no users as the server started, and is refused with "Security already enabled" once an admin was made in that run. `loginStatus` doesn't know that. When the last user is removed, it says `noUsers` again, and no admin can be made until a restart.
+- **Evidence:** read in the code of 2.25, 2.30, 2.38 and 2.39, not reproduced.
+- **In this UI:** the form for the first admin reads `loginStatus` right before it sends, and sends nothing when security is disabled. A restart between the two isn't noticed. The UI doesn't let anyone remove the last admin.
+- **What would need to change:** let the request say whether it is to enable security, and look at the users there are now instead of the ones at the start.
+- **Status:** not reported upstream.
+
+## Single sign-on can leave a new server without an admin
+
+- **Where:** `src/oidc/oidc-auth.ts`, `findOrCreateOIDCUser`, and `POST /skServer/enableSecurity` in `src/serverroutes.ts`.
+- **What happens:** on a server with security enabled, single sign-on set up and no users, the first person to sign in that way gets an account. With the defaults it is read-only, unless a group or `defaultPermission` says otherwise. `enableSecurity` then answers 403 "Security already enabled", so nobody can become an admin without changing the server's settings or files.
+- **Evidence:** read in the code of 2.39.0, not reproduced.
+- **In this UI:** the form for the first admin has no single sign-on button, and neither has the standard admin UI's. The address `/signalk/v1/auth/oidc/login` still works for anyone who opens it.
+- **What would need to change:** refuse to make a user who isn't an admin while there is no admin, or let `enableSecurity` make one for as long as there is none.
+- **Status:** not reported upstream.
+
 ## The server won't restart itself with security disabled
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.
