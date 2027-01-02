@@ -461,4 +461,48 @@ class PluginsTest {
         release.countDown()
         coroutineContext.cancelChildren()
     }
+
+    @Test fun anInstallWithoutAnAnswerCountsWhenTheStoreListsThePackageAsInstalled() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val release = CountDownLatch(1)
+        boat.instead["/skServer/appstore/install-with-deps"] = {
+            // npm is done before the answer gets here, and the store no longer lists a change.
+            answer(STORE, """{"available":[],"installed":[{"name":"wind","installedVersion":"1.0.0"}],"updates":[],"installing":[]}""")
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"queued":["wind"]}""")
+        }
+        session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 5_000)
+        assertEquals("1.0.0", session.plugins.value.plugins.all.single { it.id == "wind" }.installed?.version)
+        release.countDown()
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun signingOutLetsGoOfWhatWasHeldAndAnOldRequestLetsGoOfNothingNew() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val asks = AtomicInteger()
+        val release = CountDownLatch(1)
+        boat.instead["/skServer/appstore/install-with-deps"] = {
+            asks.incrementAndGet()
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"queued":["wind"]}""")
+        }
+        val old = async { runCatching { session.installPlugin("wind", "1.0.0", limitMs = 1_000, newsMs = 200, backMs = 200) } }
+        withTimeout(10.seconds) { while (asks.get() == 0) delay(20) }
+        session.signOut()
+        assertEquals(emptySet<String>(), session.installs.value)
+        // Whoever is here next holds the same package, and the old request ending leaves that alone.
+        val holder = Any()
+        session.installHolders["wind"] = holder
+        session.installsNow.value = setOf("wind")
+        old.await()
+        assertEquals(setOf("wind"), session.installs.value)
+        release.countDown()
+        coroutineContext.cancelChildren()
+    }
 }

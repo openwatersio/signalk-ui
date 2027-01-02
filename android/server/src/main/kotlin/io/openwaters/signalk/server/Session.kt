@@ -272,6 +272,8 @@ class Session(
     /** How often Check for updates has made the store's offer old. */
     internal var catalogChecks = 0
     internal val installsNow = MutableStateFlow(emptySet<String>())
+    /** Which request holds each of them, so that one from before a change of boat or of who is signed in lets go of nothing. */
+    internal val installHolders = java.util.concurrent.ConcurrentHashMap<String, Any>()
     /**
      * The packages whose install or update was asked for and that the store may not list yet. A restart would cut them
      * off, and asking again would queue them twice.
@@ -452,6 +454,8 @@ class Session(
                     connectionsNow.value = ConnectionsState()
                     pluginsNow.value = PluginsState()
                     catalogNow.value = CatalogState()
+        installHolders.clear()
+        installsNow.value = emptySet()
                 }
                 launch {
                     while (true) {
@@ -1399,6 +1403,8 @@ class Session(
         _housekeeping.value = HousekeepingState()
         pluginsNow.value = PluginsState()
         catalogNow.value = CatalogState()
+        installHolders.clear()
+        installsNow.value = emptySet()
         connectionReads++
         sourceNameReads++
         connectionsNow.value = ConnectionsState()

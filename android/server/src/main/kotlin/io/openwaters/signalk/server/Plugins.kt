@@ -110,8 +110,11 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         if (housekeeping.value.restart in listOf(Restart.Asking, Restart.Waiting, Restart.Slow)) throw IOException(Session.UNREACHABLE)
         val http = reachable()
         val before = era
-        fun change() = pluginsNow.value.plugins.all.find { it.id == id }?.change
-        val was = change()
+        // What the store says of it: how a change is going, and the version once npm is done before the answer got here.
+        fun seen() = pluginsNow.value.plugins.all.find { it.id == id }.let { it?.change to it?.installed?.version }
+        val was = seen()
+        val holder = Any()
+        installHolders[id] = holder
         installsNow.update { it + id }
         try {
             // Without an answer the server can have taken it all the same.
@@ -127,11 +130,12 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             val back = if (era == before && state.value.url != null) reachable() else null
             if (back != null) {
                 readStore(back)
-                if (withTimeoutOrNull(newsMs) { pluginsNow.first { change() != was } } != null) return@async
+                if (withTimeoutOrNull(newsMs) { pluginsNow.first { seen() != was } } != null) return@async
             }
             unanswered?.let { throw it }
         } finally {
-            installsNow.update { it - id }
+            // Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now.
+            if (installHolders.remove(id, holder)) installsNow.update { it - id }
         }
     }.await()
 }
