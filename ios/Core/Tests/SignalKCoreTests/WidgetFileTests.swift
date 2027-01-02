@@ -84,7 +84,7 @@ struct WidgetFileTests {
         }
         func lines(_ drawing: WidgetDrawing) -> [String] { drawing.part?.slots ?? [] }
         let both = try graph(#""value": {"path": "wind.true"}, "value2": {"path": "wind.apparent"}"#)
-        #expect(lines(both) == ["value", "value2"] && both.spoken == "20 kn, Apparent 12 m/s, Warning" && both.level == .warn)
+        #expect(lines(both) == ["value", "value2"] && both.spoken == "20 kn, Apparent 24 kn, Warning" && both.level == .warn)
         #expect(both.slots["value2"]?.line?.value == 12 && both.slots["value"]?.line?.text(4).text == "8")
         // One in another unit has no place on it, and one not heard lately has no number now.
         #expect(try lines(graph(#""value": {"path": "wind.true"}, "value2": {"path": "wind.angle"}"#)) == ["value"])

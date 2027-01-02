@@ -187,7 +187,9 @@ fun List<GraphPoint>.smooth(pieces: Int = 4): List<GraphPoint> {
             fun read(from: Pair<(GraphPoint) -> Double, List<Double>>) =
                 (2 * cube - 3 * square + 1) * from.first(start) + (cube - 2 * square + along) * gap * from.second[index - 1] +
                     (3 * square - 2 * cube) * from.first(end) + (cube - square) * gap * from.second[index]
-            GraphPoint(start.at + along * gap, read(values), read(lows), read(highs))
+            val value = read(values)
+            // Three curves can cross where their points only meet, and what is around the line stays around it.
+            GraphPoint(start.at + along * gap, value, minOf(value, read(lows)), maxOf(value, read(highs)))
         }
     } + last()
 }

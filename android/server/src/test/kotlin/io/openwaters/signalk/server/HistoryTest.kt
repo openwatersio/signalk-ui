@@ -46,6 +46,30 @@ class HistoryTest {
         assertEquals(setOf(question), history.answers.value.keys)
     }
 
+    @Test fun asksAgainWhenAProviderStartsAndNotWithoutOne() = within {
+        val asked = mutableListOf<String>()
+        val history = history { asked += it; throw ServerError(501, "No provider") }
+        fun question() = question.copy(provider = history.provider.value)
+        history.follow(question())
+        history.hear(Json.parseToJsonElement("""{"ids": [], "defaultId": null}"""))
+        history.follow(question())
+        assertEquals(1, asked.size)
+        history.hear(Json.parseToJsonElement("""{"ids": ["lake"], "defaultId": "lake"}"""))
+        history.follow(question())
+        assertEquals(2, asked.size)
+        assertEquals(asked[0], asked[1])
+    }
+
+    @Test fun twoGraphsOfTheSameAskOnce() = within {
+        // Real time passes here, and a minute is long.
+        var asked = 0
+        val history = History(now = { 0 }) { asked++; answer }
+        val following = List(2) { launch { history.follow(question) } }
+        kotlinx.coroutines.delay(200)
+        following.forEach { it.cancel() }
+        assertEquals(1, asked)
+    }
+
     @Test fun anAnswerForTheLastBoatIsNotForTheNext() = within {
         val (isAsked, goesOn) = CompletableDeferred<Unit>() to CompletableDeferred<Unit>()
         val history = history { isAsked.complete(Unit); goesOn.await(); answer }

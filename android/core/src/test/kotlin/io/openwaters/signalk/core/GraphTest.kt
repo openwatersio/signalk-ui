@@ -93,6 +93,11 @@ class GraphTest {
         assertEquals(line.take(1), line.take(1).smooth())
     }
 
+    @Test fun aRangeStaysAroundItsLine() {
+        val smooth = GraphShape.pointsOf(Past(numbers(0, 1, 2), numbers(0, 1, 1), numbers(0, 1, 3)), 0.0, STEP, 1)[0].smooth()
+        assertTrue(smooth.all { it.low <= it.value && it.value <= it.high })
+    }
+
     @Test fun hasAnAxisWhenNothingIsKnownOrNothingMoves() {
         assertEquals(GraphAxis(0.0, 1.0, 0.0, 0.0), GraphShape.axisOf(listOf(emptyList())))
         val still = GraphShape.axisOf(listOf(GraphShape.pointsOf(Past(numbers(5, 5)), 0.0, STEP, 1)))

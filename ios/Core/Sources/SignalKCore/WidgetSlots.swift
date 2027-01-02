@@ -122,7 +122,7 @@ extension BoatData {
             if let first = chosen.first(where: { $0.0.id == slot.with })?.1 {
                 // A line in another unit than the axis has no place on it.
                 if let one = items[first.path], (one.meta?.units ?? "") != (items[choice.path]?.meta?.units ?? "") { continue }
-                (choice.unit, choice.ignoresZones) = (first.unit, first.ignoresZones)
+                (choice.unit, choice.axis, choice.ignoresZones) = (first.unit, items[first.path], first.ignoresZones)
             }
             // A graph's further lines are other values, each with its own name.
             slots[slot.id] = self.slot(slot, choice, label: file.device == nil && slot.with == nil ? label : nil, decimals: decimals, definitions)
@@ -191,7 +191,7 @@ extension BoatData {
         let isOn = slot.isFlag ? last?.bool : nil
         // What it last was isn't how it stands.
         if slot.isFlag { (number, unit) = (ValuePart(text: isStale ? "—" : isOn.map { $0 ? "On" : "Off" } ?? "—"), nil) }
-        let units = item.flatMap { displayUnits(of: $0, choice.unit, definitions) }
+        let units = item.flatMap { displayUnits(of: choice.axis ?? $0, choice.unit, definitions) }
         let range = self.range(of: item, choice) ?? (isTurn && slot.isDial ? isSided ? -.pi...Double.pi : 0...turn : nil)
         let drawn = isTurn ? range.map { $0.lowerBound...min($0.upperBound, $0.lowerBound + turn) } : range
         let zone = choice.ignoresZones ? nil : item.flatMap { self.zone(at: $0, choice) }

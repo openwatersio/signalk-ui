@@ -124,7 +124,7 @@ fun BoatData.draw(widget: Widget, definitions: JsonElement? = null): WidgetDrawi
         val first = chosen.find { it.first.id == slot.with }?.second
         // A line in another unit than the axis has no place on it.
         if (first != null && first.path in items && items[first.path]?.meta?.units.orEmpty() != items[choice.path]?.meta?.units.orEmpty()) return@mapNotNull null
-        val own = if (first == null) choice else Choice(choice.path, choice.source, first.unit, choice.hasSides, first.ignoresZones, choice.range, choice.isZeroAtBottom)
+        val own = if (first == null) choice else Choice(choice.path, choice.source, first.unit, choice.hasSides, first.ignoresZones, choice.range, choice.isZeroAtBottom, items[first.path])
         // A graph's further lines are other values, each with its own name.
         slot.id to slotOf(slot, own, label.takeIf { file.device == null && slot.with == null }, decimals, definitions)
     }.toMap()
@@ -187,7 +187,7 @@ private fun BoatData.slotOf(slot: WidgetFile.Slot, choice: Choice, label: String
     // What it last was isn't how it stands.
     val (number, unit) = if (!slot.isFlag) read(choice, decimals, definitions)
     else ValuePart(text = if (isStale || isOn == null) NOTHING else if (isOn) "On" else "Off") to null
-    val units = item?.let { displayUnitsOf(it, choice.unit, definitions) }
+    val units = item?.let { displayUnitsOf(choice.axis ?: it, choice.unit, definitions) }
     // What someone set, then the value's own with its gaps filled from the defaults, then 0 to 1 for a ratio. Zones aren't a range: they
     // mark the bad ends.
     val range = choice.range

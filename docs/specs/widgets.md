@@ -250,7 +250,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **Numbers keep their place as they change.** Each has the room of the longest it has been in the last minute, and its digits end at a fixed place in it. For a large number that room is at most one digit more than it has now. A number also keeps the most decimals it had in that minute, and zero has no sign. In a row, one that gains a digit moves none of the others. The [design guidelines](../design/README.md#numbers-that-change) have the reasons.
 - **Gaps follow from the main number,** and are measured from the digits.
 - **A unit grows with its number.** After a main number it is a little under half its size, and after another a quarter of the main one's, as a label is. None is smaller than 12 px, except in a tile too small for that. The name stays 12 px.
-- **The iOS and Android apps don't follow these layouts yet.** They size each number to the room it has, draw every unit at 12 px, put a word beside its number, and hold a number's size for half a minute. A tank there also has its capacity.
+- **The iOS and Android apps don't follow these layouts yet.** They size each number to the room it has, draw every unit at 12 px, put a word beside its number, and hold a number's size for half a minute.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex),** at a heavier weight for values than for names. Its shapes are plain, with a 1 that has no foot and an open 6 and 9. [Typefaces](../research/appearance/typefaces.md) compares it with others. Digits are tabular, so one that changes doesn't move the others. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
@@ -697,7 +697,7 @@ A field of a node can hold one of these in place of a value. There is no express
 - **A tap** opens the first value the widget draws in Data.
 - **One control, the `switch`.** It writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails. It is off for someone who can't write, or when nothing takes the write. It has no `values` and doesn't ask first.
 - **A `graph` of paths,** with up to three lines, from the History API or from what the page has seen. It leads its widget alone, draws nothing from a plugin's content and doesn't take a color.
-- **The iOS and Android apps draw all but `graph`** from the same files, and say that a graph isn't available there. See [On the web, iOS and Android](#on-the-web-ios-and-android).
+- **The iOS and Android apps draw all of these** from the same files. See [On the web, iOS and Android](#on-the-web-ios-and-android).
 - **An app beside the widgets** of a dashboard, with the [panel](home.md#on-other-screens) on a phone.
 
 The web's code is in [src/widgets](../../src/widgets).

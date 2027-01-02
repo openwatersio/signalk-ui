@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.GraphAxis
 import io.openwaters.signalk.core.GraphLine
@@ -102,24 +105,31 @@ private val WidgetSlot.called get() = line?.short ?: name
 @Composable
 internal fun Graph(slots: List<WidgetSlot>, span: Double, isVertical: Boolean, isLarge: Boolean, past: Past?) {
     val lines = slots.map { GraphLine(it.path, it.source, it.line?.isAngle == true) }
-    val question = remember(lines, span) { HistoryQuestion(lines, span) }
     val newest = slots.map { slot -> slot.line?.value.takeIf { past == null || past.isCurrent } }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val history = past?.history ?: History.NONE
     val answers by history.answers.collectAsState()
+    val provider by history.provider.collectAsState()
+    val question = remember(lines, span, provider) { HistoryQuestion(lines, span, provider) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     lines.zip(newest).forEach { (line, value) ->
         LaunchedEffect(history, line, value) { if (value != null) history.note(value, line) }
     }
     val latest by rememberUpdatedState(lines.zip(newest))
-    LaunchedEffect(history) {
-        while (true) {
-            delay(NOTE_EVERY)
-            latest.forEach { (line, value) -> if (value != null) history.note(value, line) }
-            now = System.currentTimeMillis()
+    // Behind another app nothing new is heard, and what was heard last is no longer a reading of now.
+    LaunchedEffect(history, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(NOTE_EVERY)
+                latest.forEach { (line, value) -> if (value != null) history.note(value, line) }
+                now = System.currentTimeMillis()
+            }
         }
     }
     // Asked only while the boat answers, and again once it is back.
-    LaunchedEffect(history, question, past?.isCurrent) { if (past?.isCurrent == true) history.follow(question) }
+    LaunchedEffect(history, question, past?.isCurrent, lifecycle) {
+        if (past?.isCurrent == true) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { history.follow(question) }
+    }
 
     val answer = answers[question]
     val known = remember(history, question, newest, now, answer) {

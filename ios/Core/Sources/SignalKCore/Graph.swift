@@ -199,7 +199,8 @@ extension [GraphShape.Point] {
                     (2 * cube - 3 * square + 1) * value(start) + (cube - 2 * square + along) * gap * steep[index]
                         + (3 * square - 2 * cube) * value(end) + (cube - square) * gap * steep[index + 1]
                 }
-                return Element(at: start.at + along * gap, value: read[0], low: read[1], high: read[2])
+                // Three curves can cross where their points only meet, and what is around the line stays around it.
+                return Element(at: start.at + along * gap, value: read[0], low: Swift.min(read[0], read[1]), high: Swift.max(read[0], read[2]))
             }
         } + suffix(1)
     }

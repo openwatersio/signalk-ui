@@ -113,10 +113,13 @@ public struct HistoryQuestion: Sendable, Hashable {
     public let lines: [GraphLine]
     /// How far back it goes, in seconds.
     public let span: Double
+    /// The plugin that answers, once the server has said, and empty when it has none. Another one's answer is another past.
+    public let provider: String?
 
-    public init(_ lines: [GraphLine], span: Double) {
+    public init(_ lines: [GraphLine], span: Double, provider: String? = nil) {
         self.lines = lines
         self.span = span
+        self.provider = provider
     }
 
     /// How long a stretch is, in milliseconds.

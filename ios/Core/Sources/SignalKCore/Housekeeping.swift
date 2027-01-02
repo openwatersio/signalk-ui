@@ -188,6 +188,9 @@ public struct Housekeeping: Sendable, Equatable {
             line: listNames(all), page: "/plugins/updates")
     }
 
+    /// The plugin that keeps history now, once the server has said, and empty when none does.
+    public var historyProvider: String? { history.map { $0.inUse ?? "" } }
+
     private var lostHistory: Notice? {
         guard let history, let chosen = history.chosen, !history.isChosenAvailable else { return nil }
         let name = { id in packages.first { $0.installed?.plugin == id }?.name }

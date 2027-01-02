@@ -177,6 +177,8 @@ public final class Session: Identifiable {
     private static let redrawEvery = Duration.milliseconds(500)
     /// The least time between two questions about one graph, in seconds.
     private static let askHistoryEvery = 60.0
+    /// How long a week of history may take on a small computer, in seconds.
+    private static let historyLimit = 120.0
     /// What a server answers that has no History API, or no provider behind it.
     private static let noHistory = [404, 501]
     private static let selfContext = "vessels.self"
@@ -999,15 +1001,18 @@ public final class Session: Identifiable {
 
     /// Keeps the server's history of a graph current until the task is cancelled, or the server says that it keeps none.
     public func followHistory(_ question: HistoryQuestion) async {
-        guard let link else { return }
+        guard let link, question.provider != "" else { return }
         let pause = max(Self.askHistoryEvery, question.step / 1000)
         while !Task.isCancelled, self.link === link {
             let wait = pause - (historyAsked[question].map { Date.now.timeIntervalSince($0) } ?? pause)
-            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-            if Task.isCancelled || self.link !== link { return }
+            if wait > 0 {
+                // Another graph of the same may have asked by then.
+                try? await Task.sleep(for: .seconds(wait))
+                continue
+            }
             historyAsked[question] = .now
             do {
-                let answer = question.read(try await link.json(question.path))
+                let answer = question.read(try await link.json(question.path, within: Self.historyLimit))
                 if self.link !== link { return }
                 histories[question] = answer
             } catch is CancellationError {

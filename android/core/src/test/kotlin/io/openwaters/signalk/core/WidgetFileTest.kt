@@ -99,7 +99,7 @@ class WidgetFileTest {
         fun graph(paths: String) = drawing("graph", """"paths": {$paths}, "size": "2x1"""", tree)
         val both = graph(""""value": {"path": "wind.true"}, "value2": {"path": "wind.apparent"}""")
         assertEquals(listOf("value", "value2"), both.part?.slots)
-        assertEquals("20 kn, Apparent 12 m/s" to UrgentLevel.WARN, both.spoken to both.level)
+        assertEquals("20 kn, Apparent 24 kn" to UrgentLevel.WARN, both.spoken to both.level)
         assertEquals(12.0, both.slots["value2"]?.line?.value)
         assertEquals("8", both.slots["value"]?.line?.text(4.0)?.text)
         // One in another unit has no place on it, and one not heard lately has no number now.

@@ -86,6 +86,12 @@ struct GraphTests {
         #expect(Array(line.prefix(1)).smooth() == Array(line.prefix(1)))
     }
 
+    @Test func aRangeStaysAroundItsLine() {
+        let past = Past(average: [0, 1, 2], min: [0, 1, 1], max: [0, 1, 3])
+        let smooth = GraphShape.points(of: past, from: 0, step: step, per: 1)[0].smooth()
+        #expect(smooth.allSatisfy { $0.low <= $0.value && $0.value <= $0.high })
+    }
+
     @Test func hasAnAxisWhenNothingIsKnownOrNothingMoves() {
         let empty = GraphShape.axis(of: [[]])
         #expect(empty.lower == 0 && empty.upper == 1)

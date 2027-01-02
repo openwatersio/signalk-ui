@@ -43,7 +43,8 @@ struct WidgetGraph: View {
     private static let last = Double(HistoryQuestion.points - 1)
 
     private var question: HistoryQuestion {
-        HistoryQuestion(slots.map { GraphLine(path: $0.path, source: $0.source, isAngle: $0.line?.isAngle == true) }, span: span)
+        HistoryQuestion(slots.map { GraphLine(path: $0.path, source: $0.source, isAngle: $0.line?.isAngle == true) }, span: span,
+            provider: session.housekeeping.historyProvider)
     }
     private var isCurrent: Bool { session.state == .open && !session.isDataOld }
     /// What was last heard isn't a reading of now.
@@ -60,11 +61,10 @@ struct WidgetGraph: View {
                 }
             }
             .task {
-                while (try? await Task.sleep(for: Self.noteEvery)) != nil {
-                    for (line, value) in zip(question.lines, newest) { if let value { session.note(value, of: line) } }
-                    now = .now
-                }
+                while (try? await Task.sleep(for: Self.noteEvery)) != nil { now = .now }
             }
+            // The task above keeps the values it started with.
+            .onChange(of: now) { for (line, value) in zip(question.lines, newest) { if let value { session.note(value, of: line) } } }
             .task(id: Asking(question: question, isOpen: session.state == .open)) { await session.followHistory(question) }
     }
 

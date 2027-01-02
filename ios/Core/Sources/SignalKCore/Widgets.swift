@@ -85,6 +85,8 @@ extension BoatData {
         /// The range someone set for its bar or dial, and where an angle's zero is on it.
         var range: ClosedRange<Double>?
         var isZeroAtBottom: Bool?
+        /// For a further line of a graph, the value whose axis it is on, and so whose unit it is shown in.
+        var axis: Item?
 
         init(path: String) { self.path = path }
 
@@ -107,7 +109,7 @@ extension BoatData {
 
     func read(_ choice: Choice, _ decimals: Int?, _ definitions: JSON?) -> (ValuePart, unit: String?) {
         guard let item = items[choice.path] else { return (ValuePart(text: "—"), nil) }
-        let units = displayUnits(of: item, choice.unit, definitions)
+        let units = displayUnits(of: choice.axis ?? item, choice.unit, definitions)
         guard let value = choice.reading(of: item)?.value.number else {
             return (ValuePart(text: "—"), units?.symbol.flatMap { Units.isSign($0) || $0.isEmpty ? nil : $0 })
         }

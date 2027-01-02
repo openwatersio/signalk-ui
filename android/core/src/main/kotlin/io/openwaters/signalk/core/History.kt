@@ -96,8 +96,13 @@ class SeenValues {
     }
 }
 
-/** One question to the server's History API, for all the lines of a graph. [span] is how far back it goes, in seconds. */
-data class HistoryQuestion(val lines: List<GraphLine>, val span: Double) {
+/**
+ * One question to the server's History API, for all the lines of a graph.
+ *
+ * @param span how far back it goes, in seconds.
+ * @param provider the plugin that answers, once the server has said, and empty when it has none. Another one's answer is another past.
+ */
+data class HistoryQuestion(val lines: List<GraphLine>, val span: Double, val provider: String? = null) {
     /** How long a stretch is, in milliseconds. */
     val step get() = span * 1000 / POINTS
 
