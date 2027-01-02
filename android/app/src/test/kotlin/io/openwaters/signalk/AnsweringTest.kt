@@ -629,6 +629,17 @@ class AnsweringTest {
         assertEquals("/skServer/restart", answers.single())
     }
 
+    @Test fun thePluginsAreAmongTheBoatsSettingsAndOpenTheAppsPage() {
+        plugins = """[{"id":"bilge","packageName":"@x/bilge","name":"Bilge","version":"1.0.0","data":{}}]"""
+        arrive()
+        openBoat()
+        scrollTo("Restart Signal K")
+        val tops = listOf("Server features", "Bilge", "Restart Signal K").map { compose.onNodeWithText(it).getBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+        compose.onNodeWithText("Bilge").performClick()
+        compose.runOnIdle { assertEquals(Screen.Plugin("@x/bilge"), navigator.current) }
+    }
+
     @Test fun aRestartThatFailsSaysSoOnAnyPage() {
         canRestart = false
         arrive()

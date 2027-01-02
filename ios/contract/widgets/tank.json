@@ -2,7 +2,7 @@
   "widgets": 1,
   "id": "tank",
   "name": "Tank",
-  "description": "How full one tank is, and how much it holds.",
+  "description": "How full one tank is, and how much is left in it.",
   "category": "Devices",
   "sizes": ["1x2", "1x1", "2x1"],
   "defaultSize": "1x2",
@@ -25,8 +25,7 @@
       "id": "volume",
       "show": "number",
       "path": "currentVolume",
-      "title": "Volume",
-      "of": "capacity"
+      "title": "Volume"
     }
   ],
   "preview": {
@@ -45,18 +44,6 @@
     "volume": {
       "name": "Volume",
       "value": 0.124,
-      "meta": {
-        "units": "m3",
-        "displayUnits": {
-          "formula": "value * 1000",
-          "symbol": "L",
-          "displayFormat": "0"
-        }
-      }
-    },
-    "capacity": {
-      "name": "Capacity",
-      "value": 0.2,
       "meta": {
         "units": "m3",
         "displayUnits": {

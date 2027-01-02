@@ -2,7 +2,7 @@ package io.openwaters.signalk.core
 
 /** The boat's settings, as an admin sees them listed. The web's `settingsGroups` lists the same ones, and the contract compares them. */
 object BoatSettings {
-    /** @param hasVersion starts with Signal K's version and with restarting it. */
+    /** @param hasVersion starts with Signal K's version. Restarting it comes after every group. */
     data class Group(val title: String?, val pages: List<Page>, val hasVersion: Boolean = false)
 
     /** A page the web UI has. The app opens it there, unless it draws the page itself. */
@@ -11,11 +11,15 @@ object BoatSettings {
     /** Where the web UI has Signal K's version and its update. */
     const val VERSION_PAGE = "/settings/server?setting=version"
 
-    /** @param version Signal K's, once it is known. */
-    fun groups(isSecure: Boolean, version: String?): List<Group> {
+    /**
+     * @param version Signal K's, once it is known.
+     * @param installed what is installed, in the order it is listed. A web app without a plugin has no settings on the boat.
+     */
+    fun groups(isSecure: Boolean, version: String?, installed: List<Plugin> = emptyList()): List<Group> {
         fun page(title: String, name: String) = Page(title, "/settings/$name")
-        return listOf(
-            Group(null, listOfNotNull(page("Boat", "boat"), page("GPS antennas", "antennas"), page("Home background", "background").takeIf { isSecure })),
+        val plugins = installed.filter { it.installed?.plugin != null }.map { Page(it.name, pluginPage(it.id)) }
+        return listOfNotNull(
+            Group(null, listOfNotNull(page("Boat", "boat"), page("GPS antennas", "antennas"), page("Background", "background").takeIf { isSecure })),
             Group("People and devices", listOfNotNull(
                 page("Users", "users").takeIf { isSecure }, page("Devices", "devices").takeIf { isSecure }, page("Security", "security"),
             )),
@@ -27,6 +31,7 @@ object BoatSettings {
                 page("Network", "network"), page("Server log", "server-log"), page("Data logs", "data-logs"), page("Backups", "backups"),
                 page("Server features", "features"),
             ), hasVersion = true),
+            Group("Plugins", plugins).takeIf { plugins.isNotEmpty() },
         )
     }
 

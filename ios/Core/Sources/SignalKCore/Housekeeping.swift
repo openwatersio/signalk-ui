@@ -214,6 +214,11 @@ public struct Housekeeping: Sendable, Equatable {
     /// Whether something is being installed or removed, or waits its turn.
     public var isChanging: Bool { packages.contains { $0.change?.step == .working || $0.change?.step == .waiting } }
 
+    /// The installed plugins, by name. A web app without a plugin has no settings on the boat.
+    public var plugins: [BoatSettings.Plugin] {
+        packages.filter { $0.installed?.plugin != nil }.map { BoatSettings.Plugin(id: $0.id, name: $0.name) }
+    }
+
     private var hasPlugins: Bool { listed != nil && webapps != nil }
 
     /// Signal K hasn't said yet what there is.

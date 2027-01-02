@@ -15,8 +15,8 @@ enum SettingsStep: Hashable {
     /// A page of the boat's settings that is a file, by its name.
     case form(String)
 
-    /// One of the web UI's pages of Settings.
-    static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
+    /// One of the web UI's pages that the boat's settings lead to.
+    static func settings(_ address: String) -> SettingsStep { .web(.page(address, hasWebUI: true)) }
 
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
@@ -160,7 +160,8 @@ private struct BoatView: View {
     }
 
     @ViewBuilder private var settings: some View {
-        ForEach(BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion), id: \.title) { group in
+        let isSecure = session.access?.isOpen != true
+        ForEach(BoatSettings.groups(isSecure: isSecure, version: session.serverVersion, plugins: session.housekeeping.plugins), id: \.title) { group in
             Section {
                 if group.hasVersion {
                     row(BoatSettings.versionPage) {
@@ -169,11 +170,11 @@ private struct BoatView: View {
                             if let line = session.housekeeping.serverLine { Text(line).font(.subheadline).foregroundStyle(.secondary) }
                         }
                     }
-                    if session.access?.isOpen != true { RestartButton() }
                 }
                 ForEach(group.pages, id: \.address) { page in row(page.address) { Text(page.title) } }
             } header: { if let title = group.title { Text(title) } }
         }
+        if isSecure { Section { RestartButton() } }
     }
 
     @ViewBuilder private func row(_ address: String, label: () -> some View) -> some View {

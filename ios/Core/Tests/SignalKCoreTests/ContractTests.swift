@@ -462,7 +462,8 @@ import Testing
 
 @Suite struct SettingsContract {
     @Test(arguments: Case.all("settings", "groups")) func groups(_ c: Case) {
-        let groups = BoatSettings.groups(isSecure: c["isSecure"]!.bool!, version: c["version"]?.string).map { group in
+        let plugins = (c["plugins"]?.array ?? []).map { BoatSettings.Plugin(id: $0["id"]!.string!, name: $0["name"]!.string!) }
+        let groups = BoatSettings.groups(isSecure: c["isSecure"]!.bool!, version: c["version"]?.string, plugins: plugins).map { group in
             object([
                 "title": group.title.map(JSON.string), "hasVersion": group.hasVersion ? .bool(true) : nil,
                 "pages": .array(group.pages.map { object(["title": .string($0.title), "to": .string($0.address)]) })

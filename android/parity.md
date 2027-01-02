@@ -24,7 +24,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/photos` | The boat's photos | Behind |
 | `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
-| `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
+| `settings/background` | Background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Done |
 | `settings/users/new` | A new user | Done. The form is a full screen with Close and Save, and a mistake shows under its field |
