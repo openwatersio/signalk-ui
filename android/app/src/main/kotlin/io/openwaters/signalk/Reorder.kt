@@ -9,6 +9,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +102,9 @@ fun <K : Any> MoveHandle(order: RowOrder<K>, row: K, label: String? = null, enab
     DisposableEffect(order, row, enabled) { onDispose { order.release(row) } }
     val button = @Composable { IconButton({ isOpen = true }, with(order) { Modifier.moving(row, enabled) }, enabled = enabled) { RowIcon(R.drawable.ic_drag_handle, label) } }
     if (label == null) Box(Modifier.clearAndSetSemantics {}) { button() } else button()
-    DropdownMenu(isOpen, { isOpen = false }) {
+    // A menu that was open when the handle went off, as for a save, would still move the row.
+    LaunchedEffect(enabled) { if (!enabled) isOpen = false }
+    DropdownMenu(isOpen && enabled, { isOpen = false }) {
         for ((words, move) in order.moves(row)) DropdownMenuItem({ Text(words) }, { isOpen = false; move() })
     }
 }

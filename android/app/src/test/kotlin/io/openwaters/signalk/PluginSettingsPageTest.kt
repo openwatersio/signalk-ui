@@ -189,6 +189,21 @@ class PluginSettingsPageTest {
         assertEquals(listOf("""{"name":"Bow","sensors":[{"pin":4,"label":"Cabin"}],"ports":[]} false""", "close"), did)
     }
 
+    @Test fun aMenuOfMovesThatIsOpenWhenASaveBeginsCloses() {
+        schema = lists
+        show("""{"enabled":true,"configuration":{"ports":[80,443]}}""")
+        touch("Add to Ports")
+        type("Item 3", "8080")
+        touch("Move Item 3")
+        compose.onNodeWithText("Move up").assertIsDisplayed()
+        compose.onNodeWithText("Save").performClick()
+        // The list that is being saved is the one that stays.
+        compose.onNodeWithText("Move up").assertDoesNotExist()
+        answer.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(listOf("""{"ports":[80,443,8080],"sensors":[]} false""", "close"), did)
+    }
+
     @Test fun addsFillsMovesAndRemovesItemsThatAreOneSetting() {
         schema = lists
         show("""{"enabled":true,"configuration":{"ports":[80,443]}}""")
