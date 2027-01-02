@@ -39,6 +39,7 @@ import Testing
 
     @Test(arguments: cases("edits")) func savesWhatTheWebSaves(_ c: Case) {
         var saved = SavedDashboards(c["pages"]!)
+        saved.identify()
         for step in c["do"]!.array! {
             if step["add"] != nil { saved.add(id: "new") }
             if let move = step["move"]?.array { saved.move(from: Int(move[0].number!), to: Int(move[1].number!)) }

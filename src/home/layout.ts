@@ -231,6 +231,12 @@ export function pageIds(pages: LayoutPage[]): string[] {
   })
 }
 
+/** With an id of its own on every page to be known by, so one is still known when the pages are moved around. */
+export function withIds(pages: LayoutPage[]): LayoutPage[] {
+  const ids = pageIds(pages)
+  return pages.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
+}
+
 /** Whether someone named a page, or what made it did. */
 export const hasName = (page: LayoutPage) => text(page.name) !== undefined
 

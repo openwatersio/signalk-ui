@@ -44,7 +44,7 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
     }
 
     private fun savesWhatTheWebSaves() {
-        val saved = case["do"].array.fold(SavedDashboards.of(case["pages"]!!)) { all, step ->
+        val saved = case["do"].array.fold(SavedDashboards.of(case["pages"]!!).identified()) { all, step ->
             val at = step["change"].number?.toInt()
             when {
                 step["add"] != null -> all.adding("new")

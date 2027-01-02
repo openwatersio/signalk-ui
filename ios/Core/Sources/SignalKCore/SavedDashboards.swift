@@ -40,6 +40,16 @@ public struct SavedDashboards: Sendable, Equatable {
         }
     }
 
+    /// Writes its id on each dashboard, so one is still known when they are moved around. The web UI does this as editing
+    /// starts, and it is no change by itself.
+    public mutating func identify() {
+        for (index, id) in ids.enumerated() {
+            guard var page = pages[index].object else { continue }
+            page["id"] = .string(id)
+            pages[index] = .object(page)
+        }
+    }
+
     /// What one is called until someone names it.
     public static func defaultName(at index: Int) -> String { index == 0 ? firstName : "Dashboard \(index + 1)" }
 

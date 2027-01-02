@@ -33,6 +33,12 @@ class SavedDashboards private constructor(
         }
     }
 
+    /**
+     * With its id written on each dashboard, so one is still known when they are moved around. The web UI does this as editing
+     * starts, and it is no change by itself.
+     */
+    fun identified() = SavedDashboards(pages.zip(ids) { page, id -> JsonObject(page + ("id" to JsonPrimitive(id))) })
+
     fun nameAt(index: Int) = text(pages[index]["name"]) ?: defaultName(index)
 
     /** With an empty dashboard after the others. */

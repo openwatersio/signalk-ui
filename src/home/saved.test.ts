@@ -11,6 +11,7 @@ import {
   movePage,
   newPage,
   pageIds,
+  withIds,
   pageName,
   pagesFor,
   putApp,
@@ -120,13 +121,14 @@ describe('what the web saves', () => {
   })
   it.each(contract.edits)('$name', (each) => {
     type Step = { add?: true; move?: number[]; remove?: number; change?: number; name?: string; icon?: string }
-    const pages = pagesFor([], readSaved({ pages: each.pages }))
+    const before = pagesFor([], readSaved({ pages: each.pages }))
+    const pages = withIds(before)
     const next = (each.do as Step[]).reduce((all, { add, move, remove, change, ...how }) => {
       if (add) return [...all, { ...newPage(all), id: 'new' }]
       if (move) return movePage(all, move[0]!, move[1]!)
       return remove === undefined ? changePage(all, change!, how) : removePage(all, remove)
     }, pages)
-    const saved = JSON.parse(JSON.stringify(pagesToSave(next, pages, pages)))
+    const saved = JSON.parse(JSON.stringify(pagesToSave(next, pages, before)))
     if (process.env.WRITE_SAVED) Object.assign(each, { saved })
     expect(saved).toEqual((each as { saved?: unknown }).saved)
   })
