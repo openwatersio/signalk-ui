@@ -293,6 +293,9 @@ class PluginsTest {
             boat.json("""{"available":[{"name":"wind","version":"${reads.get()}.0.0"}],"installed":[],"updates":[],"installing":[]}""")
         }
         val session = looking()
+        // A machine that has only just started, whose clock is nowhere near as far along as an offer may be old.
+        val started = System.nanoTime()
+        session.uptime = { 1_000 + (System.nanoTime() - started) / 1_000_000 }
         session.until { !it.plugins.isPending }
         // The session reads the store for itself once someone looks, and that read isn't one of the ones counted here.
         withTimeout(20.seconds) {

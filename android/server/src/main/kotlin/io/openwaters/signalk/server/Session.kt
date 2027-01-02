@@ -267,8 +267,8 @@ class Session(
     internal val catalogNow = MutableStateFlow(CatalogState())
     /** The read of the store's offer that is under way, which everyone who asks meanwhile waits for. */
     internal var catalogRead: Deferred<Unit>? = null
-    /** When the store's offer was last read, by [now]. */
-    internal var catalogReadAt = 0L
+    /** When the store's offer was last read, by [now]. None when it wasn't, or is to be read again: that clock starts near nothing. */
+    internal var catalogReadAt: Long? = null
     /** How often Check for updates has made the store's offer old. */
     internal var catalogChecks = 0
     internal val installsNow = MutableStateFlow(emptySet<String>())
@@ -1132,7 +1132,9 @@ class Session(
     private fun keepHouse(change: (Housekeeping) -> Housekeeping) = _housekeeping.update { it.copy(housekeeping = change(it.housekeeping).look(now())) }
 
     /** It only goes forward, whatever someone does to the phone's clock. */
-    internal fun now() = System.nanoTime() / 1_000_000
+    /** How long the machine has run, in milliseconds, where that is what its clock counts. A test sets it. */
+    internal var uptime: () -> Long = { System.nanoTime() / 1_000_000 }
+    internal fun now() = uptime()
 
     /** Counts the times each list was asked for, since only the last answer is current. */
     private var listReads = 0
