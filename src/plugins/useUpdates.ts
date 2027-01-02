@@ -2,6 +2,7 @@ import { useMutationState } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { USES_NPM, useInstall } from '@/server/queries'
 import { hasUpdate, type Plugin } from './model'
+import { whyNot } from './useInstallOf'
 import { usePlugins } from './usePlugins'
 
 /** Plugins with a newer version, and the way to install it. The server takes them one after another. */
@@ -15,7 +16,7 @@ export function useUpdates() {
   const available = installed.filter(hasUpdate)
   const update = (e: Plugin) =>
     void install({ name: e.id, version: e.installed!.update! }).catch((error: Error) =>
-      toast.error(`Couldn’t update ${e.name}`, { description: error.message })
+      toast.error(`Couldn’t update ${e.name}`, { description: whyNot(error, catalog.isOffline) })
     )
   return {
     available,

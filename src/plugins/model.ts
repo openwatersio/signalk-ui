@@ -73,6 +73,9 @@ interface Sources {
 /** The store lists Signal K's own update among the plugins while it installs, and when that failed. */
 export const SERVER_PACKAGE = 'signalk-server'
 
+/** Signal K's own update is a change to restart for and to say failed, but not a plugin to list. */
+export const isPlugin = (e: Plugin) => e.id !== SERVER_PACKAGE
+
 const HIDDEN = new Set(['@signalk/server-admin-ui'])
 // The server reports which plugins it comes with, but not webapps.
 const BUNDLED_WEBAPPS = new Set(['@signalk/instrumentpanel'])
@@ -137,7 +140,12 @@ export function listPlugins({ plugins = [], webapps = [], store, server }: Omit<
       // Not after a removal failed: whether updates of it are disabled is said only among the updates, so the update
       // can't be told to be allowed.
       const isFailedUpdate = !!changed?.installFailed && !changed.isRemove && id !== SERVER_PACKAGE
-      const offered = isFailedUpdate && isNewer(entry?.version, installedVersion) ? entry!.version : undefined
+      // Without the internet the store offers nothing, and what failed still names the version it was putting in.
+      // With the internet only what the store offers is an update: the version that failed may be one someone chose.
+      // A test version is only ever someone's choice, so it isn't offered again as an update either way.
+      const failedAt = changed?.pendingVersion?.split('+')[0]!.includes('-') ? undefined : changed?.pendingVersion
+      const again = store?.storeAvailable === false ? failedAt : entry?.version
+      const offered = isFailedUpdate && isNewer(again, installedVersion) ? again : undefined
       const update = listed?.version ?? offered
       return {
         id,

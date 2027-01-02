@@ -112,16 +112,12 @@ function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
       setupCode: setupCode === null ? undefined : String(setupCode)
     }
     // Awaited, because the callbacks of mutate are dropped when the sign-in page takes this one's place.
-    void create
-      .mutateAsync(admin)
-      .catch((error: Error) => {
-        onProblem(error.message || 'Couldn’t enable security')
-        // Nobody signs in then, so this page is gone.
-        if (client.getQueryData(queries.login.queryKey)?.authenticationRequired === false)
-          toast.error('Security is disabled', { description: NO_SECURITY })
-      })
-      // Lets go of the password and the code.
-      .finally(create.reset)
+    void create.mutateAsync(admin).catch((error: Error) => {
+      onProblem(error.message || 'Couldn’t enable security')
+      // Nobody signs in then, so this page is gone.
+      if (client.getQueryData(queries.login.queryKey)?.authenticationRequired === false)
+        toast.error('Security is disabled', { description: NO_SECURITY })
+    })
   }
   return (
     <Entry title="Create an admin account">

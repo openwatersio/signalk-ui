@@ -112,6 +112,30 @@ describe('buildPlugins', () => {
     expect(hasUpdate(e)).toBe(true)
   })
 
+  // Without the internet Signal K's lists come from what is installed: the failed one has the installed version as
+  // its own, or is among what is changing alone, and still names the version that failed.
+  it('offers the version that failed when the store offers nothing', () => {
+    const offline = (more: Partial<StoreEntry>) => {
+      const failed = entry('a', { version: '1.0.0', installedVersion: '1.0.0', installFailed: true, ...more })
+      return only({ plugins: [plugin('a')], store: store({ storeAvailable: false, installing: [failed] }) })
+    }
+    const e = offline({ pendingVersion: '2.0.0' })
+    expect(e.installed).toMatchObject({ version: '1.0.0', update: '2.0.0' })
+    expect(hasUpdate(e)).toBe(true)
+    // A version that is no newer is no update, nor is one Signal K doesn't name or a removal.
+    expect(offline({ pendingVersion: '1.0.0' }).installed?.update).toBeUndefined()
+    expect(offline({}).installed?.update).toBeUndefined()
+    expect(offline({ pendingVersion: '2.0.0', isRemove: true }).installed?.update).toBeUndefined()
+    // A test version was someone's choice from Versions, and isn't an update for Update all to put in.
+    expect(offline({ pendingVersion: '2.0.0-beta.1' }).installed?.update).toBeUndefined()
+    // What follows a + says how a release was built, and a - there doesn't make it a test version.
+    expect(offline({ pendingVersion: '2.0.0+build-7' }).installed?.update).toBe('2.0.0+build-7')
+    expect(offline({ pendingVersion: '2.0.0-beta.1+build-7' }).installed?.update).toBeUndefined()
+    // With the internet only what the store offers is: the version that failed may be one someone chose from Versions.
+    expect(afterFailing({ version: '1.0.0', pendingVersion: '2.0.0-beta.1' }).installed?.update).toBeUndefined()
+    expect(afterFailing({ version: '3.0.0', pendingVersion: '2.0.0' }).installed?.update).toBe('3.0.0')
+  })
+
   // Signal K says that updates of a plugin are disabled only among the updates, where a failed one isn't. Nothing in
   // this UI updates such a plugin, but it can be removed, so a removal that failed says nothing of its update.
   it('offers no update after a removal failed', () => {

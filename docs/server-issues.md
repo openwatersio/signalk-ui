@@ -818,6 +818,15 @@ These would help other clients the most:
 - **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
 - **Status:** not reported upstream.
 
+## A connection is saved without the network port it needs
+
+- **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which checks no option, and `tcp.ts` and `udp.ts` in `packages/streams`, which pass the port on as it is.
+- **What happens:** the answer is "Connection added". Over UDP, Signal K then listens on any free port, another one after each restart, so nothing that is sent to it arrives. Over TCP, connecting throws `ERR_MISSING_ARGS`, which is only in the server's log.
+- **Evidence:** reproduced on 2.39.0 by adding a Yacht Devices gateway over UDP, Signal K over UDP, and a Yacht Devices gateway over TCP, each without a port. The server kept running, and started again with all three.
+- **In this UI:** the form asks for a port wherever it has no default to send. The standard admin UI doesn't. A connection that was saved without one is asked for it at the next save, and the switch on Connections works without.
+- **What would need to change:** the server would refuse a connection that can't work without a port, or say on the connection that it has none.
+- **Status:** not reported upstream.
+
 ## A Maretron gateway's password can end up in the log
 
 - **Where:** `maretron-ipg.js` in `@canboat/canboatjs`, which passes the whole message it signs in with to its debug log.
