@@ -761,7 +761,10 @@ class AnsweringTest {
         assertEquals(Place.DATA, navigator.place)
     }
 
-    private fun shows(name: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().size == 1 && isThere("Wren") }
+    /** Until the boat's dashboards have come, there is one called Home that lists nothing. */
+    private fun shows(name: String) = compose.waitUntil(10_000) {
+        !servers.open.value!!.home.value.isLoading && compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().size == 1 && isThere("Wren")
+    }
     private fun swipe(name: String, way: Dp) = button(name).performTouchInput { swipe(center, center.copy(x = center.x + way.toPx()), 200) }
 
     @Test fun aPhoneHasTheDashboardUnderItWithTheRestInAMenu() {
@@ -811,7 +814,8 @@ class AnsweringTest {
         sockets.forEach { it.send("""{"context":"vessels.urn:wren","updates":[{"${'$'}source":"gps","timestamp":"2026-06-01T10:00:00Z","values":[$values]}]}""") }
         fun scroll() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         fun scrolled() = scroll().value()
-        compose.waitUntil(10_000) { scroll().maxValue() > 0 }
+        // Two of them are there while one page makes way for the other.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size == 1 && scroll().maxValue() > 0 }
         compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
         compose.waitForIdle()
         assertTrue(scrolled() > 0)
@@ -992,7 +996,8 @@ class AnsweringTest {
         see("Wren: Man overboard")
         compose.onNodeWithContentDescription("More").performClick()
         see("Reload")
-        compose.onAllNodes(hasText("Notifications") and hasClickAction()).assertCountEquals(2)
+        // The dashboard by that name comes with the boat's answer.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Notifications") and hasClickAction()).fetchSemanticsNodes().size == 2 }
         compose.onNode(hasText("Notifications") and hasContentDescription("attention", substring = true)).assertExists()
     }
 
