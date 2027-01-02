@@ -202,13 +202,16 @@ public struct ConnectionForm: Sendable, Equatable {
         return .object(moved)
     }
 
-    /// Whether saving the values would send a token or a password to another server than it was entered or saved for, when one of
-    /// the two was changed here and the other elsewhere. The values are the ones in the form, and the same once they are moved.
+    /// Whether saving the values would send a token or a password to another server than it was entered or saved for, or another
+    /// way, such as without encryption, when one of the two was changed here and the other elsewhere. The values are the ones in
+    /// the form, and the same once they are moved.
     public static func givesSecretAway(_ entered: JSON, moved: JSON, to new: BoatConnection) -> Bool {
         let now = ConnectionForm(new).start
-        let address = table.fields(moved["type"]?.string, moved["kind"]?.string).filter { ["host", "port"].contains($0) }
+        let way = ["kind"] + table.fields(moved["type"]?.string, moved["kind"]?.string).filter { ["host", "port", "selfsignedcert"].contains($0) }
+        // A switch that was never touched is off.
+        func value(_ name: String, in values: JSON) -> JSON { values[name].flatMap { $0 == false ? nil : $0 } ?? .null }
         return secrets(moved).contains { secret in
-            func isSame(_ other: JSON) -> Bool { (address + [secret]).allSatisfy { moved[$0] ?? .null == other[$0] ?? .null } }
+            func isSame(_ other: JSON) -> Bool { (way + [secret]).allSatisfy { value($0, in: moved) == value($0, in: other) } }
             return !isBlank(moved[secret]) && !isSame(entered) && !isSame(now)
         }
     }

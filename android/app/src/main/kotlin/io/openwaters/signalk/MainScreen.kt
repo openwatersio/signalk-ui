@@ -468,8 +468,8 @@ private fun Destination(
             // The open one closes. One that an alarm covers is still there on the way back.
             if (navigator.current != screen) navigator.move(screen, Screen.ConnectionSettings(it))
         }
-        Screen.NewConnection -> NewConnectionPage(session, null, leave, onFound = { navigator.open(Screen.FoundConnection(it)) }) { navigator.close(screen) }
-        is Screen.FoundConnection -> NewConnectionPage(session, screen.id, leave) { navigator.close(screen, Screen.NewConnection) }
+        is Screen.NewConnection -> NewConnectionPage(session, null, leave, onFound = { navigator.open(Screen.FoundConnection(screen.form, it)) }) { navigator.closeNewConnection(screen.form) }
+        is Screen.FoundConnection -> NewConnectionPage(session, screen.id, leave) { navigator.closeNewConnection(screen.form) }
         is Screen.Device -> DevicePage(session, screen.source, back) { navigator.open(Screen.DeviceData(screen.source)) }
         is Screen.DeviceData -> DeviceDataPage(session, screen.source, back, openData)
     }

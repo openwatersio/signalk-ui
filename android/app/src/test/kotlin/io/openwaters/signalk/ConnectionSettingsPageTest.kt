@@ -88,6 +88,7 @@ class ConnectionSettingsPageTest {
     @Volatile private var hold: CountDownLatch? = null
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var navigator: Navigator
+    private lateinit var servers: Servers
 
     @After fun close() {
         ports.countDown()
@@ -164,8 +165,8 @@ class ConnectionSettingsPageTest {
         }
         boat.start()
         val url = boat.url("/").toString().removeSuffix("/")
-        val servers = Servers(object : ServerStore {
-            override fun load() = listOf(SavedServer(id = "0", self = "urn:wren", name = "Wren", addresses = listOf(url)))
+        servers = Servers(object : ServerStore {
+            override fun load() = listOf("0" to "Wren", "1" to "Heron").map { (id, name) -> SavedServer(id = id, self = "urn:wren", name = name, addresses = listOf(url)) }
             override fun save(servers: List<SavedServer>) = Unit
             override var openId: String? = "0"
         }, Clients(), scope).apply { isRunning = true }
@@ -524,6 +525,8 @@ class ConnectionSettingsPageTest {
     private val isSearching = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
     private val zeus = """{"id":"Zeus (12345)","type":"NMEA0183","enabled":true,"options":{"type":"tcp","host":"10.0.0.7","port":10110},"isNew":true}"""
     private val openplotter = """{"id":"ws-openplotter.local:3000 (10.0.0.9)","type":"SignalK","enabled":false,"options":{"type":"ws","host":"openplotter.local","port":3000,"address":"10.0.0.9"},"isNew":true}"""
+    private fun isAtNew() = compose.waitUntil(10_000) { navigator.current is Screen.NewConnection }
+    private fun isAtFound(id: String) = compose.waitUntil(10_000) { (navigator.current as? Screen.FoundConnection)?.id == id }
     private fun goBack() {
         // What was just typed decides where it leads.
         compose.waitForIdle()
@@ -558,13 +561,13 @@ class ConnectionSettingsPageTest {
         assertTrue(isThere("openplotter.local"))
         assertFalse(isThere("Triton"))
         row("openplotter.local").performClick()
-        isAt(Screen.FoundConnection("ws-openplotter.local:3000 (10.0.0.9)"))
+        isAtFound("ws-openplotter.local:3000 (10.0.0.9)")
         see("Connection method")
         assertFalse(isThere("Discovered connections"))
         field("openplotter").assertExists()
         row("Enabled").assertIsOff()
         goBack()
-        isAt(Screen.NewConnection)
+        isAtNew()
         see("Zeus (12345)")
         compose.onNode(hasSetTextAction() and hasText("openplotter")).assertDoesNotExist()
         assertEquals("Coming back starts no other search", 1, searches.get())
@@ -575,7 +578,7 @@ class ConnectionSettingsPageTest {
         save()
         isAt(Screen.Connections)
         see("Zeus-12345")
-        assertFalse(Screen.NewConnection in navigator.behind)
+        assertFalse(navigator.behind.any { it is Screen.NewConnection })
         assertEquals("10.0.0.7", sent().second["options"]["host"].string)
     }
 
@@ -614,7 +617,7 @@ class ConnectionSettingsPageTest {
         see("Signal K answered with something else.")
         compose.onNodeWithText("Close").performClick()
         field("10.0.0.8").assertExists()
-        assertEquals(Screen.FoundConnection("Zeus (12345)"), navigator.current)
+        isAtFound("Zeus (12345)")
         assertEquals(emptyList<String>(), saves.toList())
     }
 
@@ -628,7 +631,7 @@ class ConnectionSettingsPageTest {
         fun stays() {
             see("Leave without saving?")
             compose.onNodeWithText("Keep editing").performClick()
-            assertEquals(Screen.NewConnection, navigator.current)
+            assertTrue(navigator.current is Screen.NewConnection)
         }
         goBack()
         stays()
@@ -640,10 +643,10 @@ class ConnectionSettingsPageTest {
         scrollTo("Zeus (12345)")
         row("Zeus (12345)").performClick()
         compose.onNodeWithText("Leave").performClick()
-        isAt(Screen.FoundConnection("Zeus (12345)"))
+        isAtFound("Zeus (12345)")
         // Nothing was typed in this one.
         goBack()
-        isAt(Screen.NewConnection)
+        isAtNew()
         goBack()
         isAt(Screen.Connections)
     }
@@ -660,6 +663,37 @@ class ConnectionSettingsPageTest {
         compose.waitUntil(10_000) { !isThere("Connection method") }
         answer.countDown()
         compose.waitUntil(10_000) { saves.isNotEmpty() && settingsPages().last() == Screen.Connections }
+    }
+
+    @Test fun anAddOnOneBoatLeavesTheFormOfAnother() {
+        add()
+        choose("Type", "NMEA 0183")
+        choose("Connection method", "TCP, from another device")
+        scrollTo("Name")
+        field("Name").performTextReplacement("mast")
+        scrollTo("Address")
+        field("Address").performTextReplacement("10.0.0.6")
+        val answer = CountDownLatch(1).also { hold = it }
+        save()
+        compose.runOnIdle {
+            servers.open(servers.all.value.first { it.id == "1" })
+            navigator.showNotifications("1")
+        }
+        compose.waitUntil(10_000) { !isThere("Connection method") }
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections) }
+        see("plotter")
+        compose.onNodeWithContentDescription("Add connection").performClick()
+        see("Connection method")
+        scrollTo("Name")
+        field("Name").performTextReplacement("bow")
+        answer.countDown()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        // Long enough for the answer to arrive.
+        compose.waitUntil(10_000) { servers.all.value.first { it.id == "0" }.connections.value.list?.any { it.id == "mast" } == true }
+        Thread.sleep(200)
+        compose.waitForIdle()
+        assertTrue(navigator.current is Screen.NewConnection)
+        field("bow").assertExists()
     }
 
     @Test fun aConnectionThatIsGoneSaysSo() {

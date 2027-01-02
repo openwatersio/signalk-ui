@@ -217,6 +217,28 @@ class ConnectionFormTest {
         }
     }
 
+    /** Without encryption, or with any certificate, others can read it on the way. */
+    @Test fun aSecretDoesNotGoAnotherWayThanItWasSeenWith() {
+        fun server(way: String, token: String, accepts: Boolean? = null) =
+            connection("""{"id":"x","type":"SignalK","options":{"type":"$way","host":"a","port":1,"token":"$token"${accepts?.let { ""","selfsignedcert":$it""" }.orEmpty()}}}""")
+        fun gives(from: BoatConnection, to: BoatConnection, name: String, value: JsonElement): Boolean {
+            val form = ConnectionForm(from)
+            val entered = form.entering(value, name, form.start())
+            return ConnectionForm.givesSecretAway(entered, ConnectionForm.moved(entered, from, to), to)
+        }
+        val ws = JsonPrimitive("ws")
+        val accept = JsonPrimitive(true)
+        assertTrue("The way changed here", gives(server("wss", ""), server("wss", "abc"), "kind", ws))
+        assertTrue("One that was replaced", gives(server("wss", "abc"), server("wss", "xyz"), "kind", ws))
+        assertTrue("The certificate's check changed here", gives(server("wss", ""), server("wss", "abc"), "selfsignedcert", accept))
+        assertTrue("The way changed elsewhere", gives(server("wss", ""), server("ws", ""), "token", JsonPrimitive("abc")))
+        assertTrue("The check changed elsewhere", gives(server("wss", ""), server("wss", "", true), "token", JsonPrimitive("abc")))
+        assertFalse("The form showed the token", gives(server("wss", "abc"), server("wss", "abc"), "kind", ws))
+        assertFalse("The form showed the token", gives(server("wss", "abc"), server("wss", "abc"), "selfsignedcert", accept))
+        assertFalse("Only the name changed here", gives(server("wss", ""), server("wss", "abc", true), "id", JsonPrimitive("y")))
+        assertFalse("Not set is off", gives(server("wss", ""), server("wss", "abc"), "selfsignedcert", JsonPrimitive(false)))
+    }
+
     /** Dots look the same whatever they hide, so after a refusal it has to be entered again. */
     @Test fun aSecretThatIsEmptiedIsNotSent() {
         for (way in withSecrets) {

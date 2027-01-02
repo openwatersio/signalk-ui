@@ -84,7 +84,7 @@ Choosing another type or way of connecting changes the values:
 
 A setting that is empty when the form is saved is sent as the default its way of connecting has. [The cases](../../test/contract/connection-settings.json) hold all of this. An app has the file and its cases in `contract/connections`, as `kinds.json` and `cases.json`, once it is pinned to a web commit that has them. `npm run tokens` then writes the file into the app's code as `connectionKinds`, and removes that again when the app is pinned to a commit without the file.
 
-Both apps draw a connection's settings from that table with `ConnectionForm`, and run all of the cases. "Add connection" still opens the web UI there, and so does requesting access from another Signal K server. In the apps, "Enabled" is on the connection's own page and not in its settings. A save reads the connection again first, and sends what it has by then for everything nobody touched in the form.
+Both apps draw a connection's settings from that table with `ConnectionForm`, and run all of the cases. "Add connection" is the same form with nothing filled in, with the devices Signal K finds above it. Requesting access from another Signal K server opens the web UI there. In the apps, "Enabled" is on the connection's own page and not in its settings, and is in the form only when adding. A save reads the connection again first, and sends what it has by then for everything nobody touched in the form.
 
 ## In the apps
 

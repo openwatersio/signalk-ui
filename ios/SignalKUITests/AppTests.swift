@@ -327,18 +327,17 @@ final class AppTests: XCTestCase {
             goBack()
             // What isn't saved yet isn't lost by going back.
             // It may be further down than fits, and a list only has the rows near what shows.
-            let connections = labeled("Connections")
-            for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
-            open(connections, to: app.navigationBars["Connections"])
-            see(app.navigationBars["Connections"].buttons["Add connection"]).tap()
-            let name = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Name'")).firstMatch)
-            let before = name.value as? String
-            name.tap()
-            name.typeText("3")
+            let logs = labeled("Data logs")
+            for _ in 0..<4 where !appears(logs, within: 2) || !logs.isHittable { app.swipeUp() }
+            open(logs, to: app.webViews.firstMatch)
+            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
+            let before = folder.value as? String
+            folder.tap()
+            folder.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && name.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
@@ -347,7 +346,7 @@ final class AppTests: XCTestCase {
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
-            XCTAssertTrue(appears(name, within: 10), "The alarm took the page away")
+            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -359,14 +358,12 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(name, within: 5) && name.value as? String != before, "What wasn’t saved is gone")
+            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
-            see(app.navigationBars["Connections"])
-            goBack()
             see(app.navigationBars["Aurora"])
-            app.swipeDown()
+            for _ in 0..<4 where !app.staticTexts["Signed in as admin"].exists { app.swipeDown() }
         } else {
             goBack()
         }

@@ -237,6 +237,32 @@ struct ConnectionFormTests {
         #expect(try !gives("id", "y", from: has("a", 1, ""), to: has("b", 1, "abc")))
     }
 
+    /// Without encryption, or with any certificate, others can read it on the way.
+    @Test func aTokenDoesNotGoLessSafelyThanItWasSeenTo() throws {
+        func has(_ token: String, _ more: String = "") throws -> BoatConnection {
+            try connection(#"{"id":"x","type":"SignalK","options":{"type":"wss","host":"a","port":1,"token":"\#(token)"\#(more)}}"#)
+        }
+        func gives(_ change: (ConnectionForm) -> JSON, from old: BoatConnection, to new: BoatConnection) -> Bool {
+            let entered = change(ConnectionForm(old))
+            return ConnectionForm.givesSecretAway(entered, moved: ConnectionForm.moved(entered, from: old, to: new), to: new)
+        }
+        func toPlain(_ form: ConnectionForm) -> JSON { form.choose("kind", "ws", in: form.start) }
+        func toAny(_ form: ConnectionForm) -> JSON { form.start.writing(true, at: ["selfsignedcert"]) }
+        func renamed(_ form: ConnectionForm) -> JSON { form.start.writing("y", at: ["id"]) }
+        #expect(try gives(toPlain, from: has(""), to: has("abc")))
+        #expect(try gives(toPlain, from: has("abc"), to: has("xyz")))
+        #expect(try gives(toAny, from: has(""), to: has("abc")))
+        func withToken(_ form: ConnectionForm) -> JSON { form.start.writing("abc", at: ["token"]) }
+        let plain = try connection(#"{"id":"x","type":"SignalK","options":{"type":"ws","host":"a","port":1,"token":""}}"#)
+        #expect(try gives(withToken, from: has(""), to: plain))
+        #expect(try gives(withToken, from: has(""), to: has("", #","selfsignedcert":true"#)))
+        // One that the form showed goes the way that was chosen with it in sight.
+        #expect(try !gives(toPlain, from: has("abc"), to: has("abc")))
+        #expect(try !gives(toAny, from: has("abc"), to: has("abc")))
+        #expect(try !gives(renamed, from: has(""), to: has("abc", #","selfsignedcert":true"#)))
+        #expect(try !gives({ $0.start.writing(false, at: ["selfsignedcert"]) }, from: has(""), to: has("abc")), "Off is as good as never set")
+    }
+
     /// Dots look the same whatever they hide, so after a refusal it has to be entered again.
     @Test(arguments: withSecrets) func aSecretIsEmptiedAfterARefusal(_ type: String, _ way: String, _ secret: String) throws {
         func has(_ host: String, _ port: Int, _ value: String) throws -> BoatConnection { try server((type, way, secret), host, port, value) }

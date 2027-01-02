@@ -893,6 +893,12 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(run, with: "No", status: 500)
         await #expect(throws: ServerError(status: 500, message: "No")) { try await session.searchForConnections(at: began + 10) }
         #expect(session.connections.found.isEmpty)
+        for (place, other) in ["<html>Sign in</html>", #"{"state":"COMPLETED"}"#].enumerated() {
+            way.answer(run, with: other)
+            await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) {
+                try await session.searchForConnections(at: began + 20 + Double(place) * 10)
+            }
+        }
         hearing.cancel()
         await until("hears nothing more") { !session.connections.hearsSearches }
     }
@@ -1052,7 +1058,6 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.serverRestart == .failed("It didn’t answer."))
     }
 
-    /// An admin of the first boat, as it is.
     /// Removes the connection even when the test ends early, so that the server is left as it was.
     private func removing(_ id: String, as admin: Connection, _ test: @MainActor () async throws -> Void) async throws {
         let result: Result<Void, any Error>
@@ -1061,6 +1066,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try result.get()
     }
 
+    /// An admin of the first boat, as it is.
     private func adminSession() async throws -> Session {
         let session = Session(SavedServer(name: "Boat", arrival: try await reach([Live.addresses[0]])), secrets: Pocket())
         session.start()

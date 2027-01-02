@@ -55,6 +55,7 @@ import io.openwaters.signalk.single
 import io.openwaters.signalk.steady
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.UUID
 
 /** The ways instruments reach Signal K. */
 @Composable
@@ -62,9 +63,11 @@ fun ConnectionsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
     KeepConnections(session, onBack)
     val state by session.connections.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
+    // Two quick touches open one form.
+    val form = remember { UUID.randomUUID().toString() }
     val list = state.list ?: return Unread(session, "Connections", state.error, onBack)
     ConnectionList(
-        list, { house.housekeeping.healthOf(it, state.rates[it.id]) }, onBack, onAdd = { onOpen(Screen.NewConnection) },
+        list, { house.housekeeping.healthOf(it, state.rates[it.id]) }, onBack, onAdd = { onOpen(Screen.NewConnection(form)) },
         onOpen = { onOpen(Screen.Connection(it.id)) }, onEnable = { connection, isEnabled -> session.setEnabled(connection.id, isEnabled) },
     )
 }

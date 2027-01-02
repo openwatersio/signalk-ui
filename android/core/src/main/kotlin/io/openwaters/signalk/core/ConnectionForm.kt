@@ -216,16 +216,18 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         }
 
         /**
-         * Whether saving would send a token or a password to another server than it was entered or saved for, when one of the
-         * two was changed here and the other elsewhere.
+         * Whether saving would send a token or a password to another server than it was entered or saved for, or another way,
+         * such as without encryption, when one of the two was changed here and the other elsewhere.
          *
          * @param entered the values in the form, and [moved] the same once they are moved [to] what the connection is by now.
          */
         fun givesSecretAway(entered: JsonObject, moved: JsonObject, to: BoatConnection): Boolean {
             val now = ConnectionForm(to).start()
-            val address = shownBy(moved["type"].string, moved["kind"].string).filter { it == "host" || it == "port" }
+            val way = shownBy(moved["type"].string, moved["kind"].string).filter { it == "host" || it == "port" || it == "selfsignedcert" } + "kind"
+            // A switch that was never touched is off.
+            fun valueOf(name: String, form: JsonObject) = form[name]?.takeIf { it.bool != false } ?: JsonNull
             return secretsOf(moved).any { secret ->
-                fun isSame(other: JsonObject) = (address + secret).all { (moved[it] ?: JsonNull).holdsSameAs(other[it] ?: JsonNull) }
+                fun isSame(other: JsonObject) = (way + secret).all { valueOf(it, moved).holdsSameAs(valueOf(it, other)) }
                 !moved[secret].isBlank && !isSame(entered) && !isSame(now)
             }
         }

@@ -150,7 +150,8 @@ extension Session {
         connections.searchedAt = now
         connections.found = []
         // Whoever asked can leave before it is sent, and nobody else would ask for a while.
-        _ = try await Task { try await link.json("/skServer/runDiscovery", method: "PUT", within: Self.searchLasts) }.value
+        let answer = try await Task { try await link.json("/skServer/runDiscovery", method: "PUT", within: Self.searchLasts) }.value
+        guard answer == "Discovery started" else { throw Self.somethingElse }
     }
 
     public func removeConnection(_ id: String) async throws {
