@@ -1,5 +1,6 @@
 package io.openwaters.signalk
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +70,11 @@ class PhoneFrame(
 )
 
 /** The row at the bottom of a dashboard: the other places, the dashboard that shows, and search. */
-class PhoneRow(val dashboards: List<MenuPlace>, val shown: Int, val others: List<MenuPlace>, val find: () -> Unit)
+class PhoneRow(
+    val dashboards: List<MenuPlace>, val shown: Int, val others: List<MenuPlace>,
+    /** The changes to the dashboards, while there are any. Nothing leads away from them then. */
+    val editing: DashboardEditing?, val find: () -> Unit,
+)
 
 val LocalPhoneFrame = compositionLocalOf<PhoneFrame?> { null }
 
@@ -93,25 +99,26 @@ private fun BottomRow(row: PhoneRow) = Surface(color = NavigationBarDefaults.con
     ) {
         Box {
             var isOpen by remember { mutableStateOf(false) }
-            IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_menu), "Menu") }
+            IconButton({ isOpen = true }, enabled = row.editing == null) { Icon(painterResource(R.drawable.ic_menu), "Menu") }
             DropdownMenu(isOpen, { isOpen = false }) {
                 for (place in row.others) DropdownMenuItem(
                     { Text(place.label) }, { isOpen = false; place.go() }, leadingIcon = { Icon(painterResource(place.icon), contentDescription = null) },
                 )
             }
         }
-        Box(Modifier.weight(1f), Alignment.Center) { Switcher(row.dashboards, row.shown) }
-        IconButton(row.find) { Icon(painterResource(R.drawable.ic_search), "Search") }
+        Box(Modifier.weight(1f), Alignment.Center) { Switcher(row.dashboards, row.shown, row.editing) }
+        IconButton(row.find, enabled = row.editing == null) { Icon(painterResource(R.drawable.ic_search), "Search") }
     }
 }
 
 /** The dashboard that shows. Swiping it goes to the next or the previous one, and touching it lists them all. */
 @Composable
-private fun Switcher(dashboards: List<MenuPlace>, shown: Int) {
+private fun Switcher(dashboards: List<MenuPlace>, shown: Int, editing: DashboardEditing?) {
     var isListed by remember { mutableStateOf(false) }
     var pull by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
-    val isAlone = dashboards.size < 2
+    // While editing, the list is where another is added.
+    val isAlone = dashboards.size < 2 && editing == null
     val place = dashboards[shown]
     fun next() = dashboards.getOrNull(if (pull < 0) shown + 1 else shown - 1)
     Surface(
@@ -142,20 +149,48 @@ private fun Switcher(dashboards: List<MenuPlace>, shown: Int) {
             if (!isAlone) Icon(painterResource(R.drawable.ic_expand), contentDescription = null) else Spacer(Modifier.size(8.dp))
         }
     }
-    if (isListed) DashboardList(dashboards, shown) { isListed = false }
+    if (isListed) { if (editing == null) DashboardList(dashboards, shown) { isListed = false } else EditedList(dashboards, editing) { isListed = false } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DashboardList(dashboards: List<MenuPlace>, shown: Int, onClose: () -> Unit) = ModalBottomSheet(onClose) {
     Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-        dashboards.forEachIndexed { index, each ->
-            ListItem(
-                Modifier.selectable(index == shown, role = Role.RadioButton) { onClose(); if (index != shown) each.go() },
-                leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
-                trailingContent = if (index == shown) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null) }) else null,
-                colors = ListItemDefaults.colors(containerColor = BottomSheetDefaults.ContainerColor),
-            ) { Text(each.label) }
-        }
+        dashboards.forEachIndexed { index, each -> Listed(each, index == shown, onClose = onClose) }
     }
 }
+
+/** Every dashboard while they are changed, each with a handle, and a row to add another. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditedList(dashboards: List<MenuPlace>, editing: DashboardEditing, onClose: () -> Unit) = ModalBottomSheet(onClose) {
+    val order = rememberReordering(gap = 0f, { editing.dashboards.ids }, editing::move)
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.selectableGroup()) {
+            dashboards.zip(editing.dashboards.ids) { each, id ->
+                key(id) { Listed(each, id == editing.shown, order.row(id), isLifted = order.isDragged(id), onClose) { order.Handle(id) } }
+            }
+        }
+        ListItem(
+            Modifier.clickable(role = Role.Button) { onClose(); editing.add() },
+            leadingContent = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+            colors = ListItemDefaults.colors(containerColor = BottomSheetDefaults.ContainerColor),
+        ) { Text("Add a dashboard") }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Listed(
+    place: MenuPlace, isShown: Boolean, modifier: Modifier = Modifier, isLifted: Boolean = false, onClose: () -> Unit, handle: (@Composable () -> Unit)? = null,
+) = ListItem(
+    modifier.selectable(isShown, role = Role.RadioButton) { onClose(); if (!isShown) place.go() },
+    leadingContent = { Icon(painterResource(place.icon), contentDescription = null) },
+    trailingContent = if (!isShown && handle == null) null else ({
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isShown) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+            handle?.invoke()
+        }
+    }),
+    colors = ListItemDefaults.colors(containerColor = if (isLifted) MaterialTheme.colorScheme.surfaceContainerHighest else BottomSheetDefaults.ContainerColor),
+) { Text(place.label) }

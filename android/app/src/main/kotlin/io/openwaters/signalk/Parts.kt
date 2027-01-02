@@ -91,11 +91,13 @@ fun Page(
     onBack: (() -> Unit)? = null,
     floatingButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    /** A large title is drawn twice, which a field in it can't be. */
+    hasField: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val isShort = currentWindowAdaptiveInfoV2().isShort
     val frame = LocalPhoneFrame.current
-    val isSmall = isShort || frame?.row != null
+    val isSmall = isShort || frame?.row != null || hasField
     val scroll = if (isSmall) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val leave = onBack ?: frame?.back
     val back = @Composable { if (leave != null) BackButton(leave) }
@@ -108,7 +110,7 @@ fun Page(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             // With a keyboard up as well, a title would leave no room for the field someone is typing in.
-            if (isShort && WindowInsets.isImeVisible) Unit
+            if (isShort && WindowInsets.isImeVisible && !hasField) Unit
             else if (isSmall) TopAppBar(title, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
             else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
         },

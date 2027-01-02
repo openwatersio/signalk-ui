@@ -218,12 +218,16 @@ struct MainView: View {
         let places = MenuPlace.all(editing?.home ?? session.home.value)
         // A dashboard that is gone, another boat's, or the first one now, opens the first one.
         let shown = Binding {
-            if let editing { return places[editing.index].place }
+            // An alarm can be looked at meanwhile, and the changes are there to come back to.
+            if let editing, places.first(where: { $0.place == place })?.dashboard != nil { return places[editing.index].place }
             return places.contains { $0.place == place } ? place : .home
         } set: { next in
             guard let editing else { return place = next }
             // Another dashboard takes the changes along.
-            if let dashboard = places.first(where: { $0.place == next })?.dashboard { return editing.shown = dashboard }
+            if let dashboard = places.first(where: { $0.place == next })?.dashboard {
+                editing.shown = dashboard
+                return place = .home
+            }
             if editing.isChanged { return leaving = next }
             self.editing = nil
             place = next
@@ -253,7 +257,6 @@ struct MainView: View {
         .modifier(StatusAccessory(session: session, isAppOpen: !openApps.isEmpty))
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }
-            editing = nil
             place = destination
             servers.destination = nil
         }

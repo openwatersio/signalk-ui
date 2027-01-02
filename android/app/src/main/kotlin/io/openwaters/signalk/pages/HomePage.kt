@@ -58,6 +58,10 @@ import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatData
+import androidx.activity.compose.BackHandler
+import io.openwaters.signalk.DashboardTools
+import io.openwaters.signalk.LocalEditor
+import io.openwaters.signalk.Naming
 import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.draw
 import io.openwaters.signalk.pictureFilter
@@ -94,29 +98,42 @@ fun HomePage(
             isRefreshing = false
         }
     }
-    val all = remember(home.home, data?.data) { home.home?.dashboards(data?.data).orEmpty() }
+    val editor = LocalEditor.current
+    val editing = editor?.now
+    val now = if (editor == null) home.home else editor.shown(home.home)
+    val all = remember(now, data?.data) { now?.dashboards(data?.data).orEmpty() }
     // One that is gone, or another boat's, shows the first.
-    val shown = all.find { it.id == dashboard }?.takeIf { it != all.first() }
+    val shown = all.find { it.id == (editing?.shown ?: dashboard) }?.takeIf { it != all.first() }
     val items = (shown ?: all.firstOrNull())?.items.orEmpty()
     val row = LocalPhoneFrame.current?.row
     val finding = rememberSearchBarState()
     val find: () -> Unit = row?.find ?: { scope.launch { finding.animateToExpanded() } }
     val url = saved.addresses.first()
     // On a phone the dashboard's name is in the row under it.
-    val title = @Composable { if (shown != null && row == null) Text(shown.name) else ServerTitle(servers, saved.name, session, onServer, onServers) }
+    val title = @Composable {
+        if (editing != null) Naming(editing, (shown ?: all.firstOrNull())?.icon)
+        else if (shown != null && row == null) Text(shown.name) else ServerTitle(servers, saved.name, session, onServer, onServers)
+    }
+    BackHandler(editing != null) { editor?.leave {} }
     WhileClosed(session, title) {
         Page(title, actions = {
-            if (row == null && home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
-        }) { inside ->
+            if (row == null && editing == null && home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
+            if (editor != null) DashboardTools(editor, home, dashboard, canAddHere = row == null, isAdmin = state.access?.isAdmin == true)
+        }, hasField = editing != null) { inside ->
             when {
                 home.error != null && home.installed.isEmpty() -> Message("Couldn’t load Home", home.error!!, Modifier.padding(inside)) {
                     Button(refresh) { Text("Try again") }
                 }
                 // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
                 home.isLoading || home.home?.isArranged == false && data?.isLoading == true -> Loading(Modifier.padding(inside))
-                // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
-                items.isEmpty() && shown == null -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
-                else Message("Nothing on Home", "Every app is still a search away.", Modifier.padding(inside)) { Button(find) { Text(FIND_AN_APP) } }
+                items.isEmpty() && home.installed.isEmpty() && all.size < 2 && editing == null ->
+                    Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
+                // Pulling down reads it again, as on one that has something.
+                items.isEmpty() -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(inside)) {
+                    val nothing = if (all.size > 1 || all.firstOrNull()?.name != "Home") "Nothing on this dashboard" else "Nothing on Home"
+                    if (editing != null) Message(nothing, text = null)
+                    else Message(nothing, "Every app is still a search away.") { Button(find) { Text(FIND_AN_APP) } }
+                }
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {
                     val direction = LocalLayoutDirection.current
                     val padding = PaddingValues(
@@ -125,10 +142,11 @@ fun HomePage(
                     )
                     Arranged(items, padding) { item ->
                         when (item) {
-                            is Home.Item.App -> AppTile(item.app, onApp) { AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp) }
+                            // Nothing opens while the dashboards are changed.
+                            is Home.Item.App -> AppTile(item.app, if (editing == null) onApp else ({})) { AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp) }
                             is Home.Item.Tile -> WidgetTile(
-                                (data?.data ?: BoatData()).draw(item.widget, definitions), item.size, onValue,
-                                onSwitch = if (state.access?.canWrite != true) null else { path, isOn -> session.put(path, JsonPrimitive(isOn)) },
+                                (data?.data ?: BoatData()).draw(item.widget, definitions), item.size, if (editing == null) onValue else ({}),
+                                onSwitch = if (state.access?.canWrite != true || editing != null) null else { path, isOn -> session.put(path, JsonPrimitive(isOn)) },
                             )
                         }
                     }

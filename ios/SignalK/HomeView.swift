@@ -56,13 +56,12 @@ struct DashboardPage: View {
                 grid(items)
                     // Nothing opens while the dashboards are changed.
                     .allowsHitTesting(editing == nil)
-                    .onLongPressGesture { if editing == nil { withAnimation { editing = DashboardEditing(session, on: dashboard) } } }
             } else {
                 // Pulling down reads it again, as on one that has something.
                 ScrollView {
                     ContentUnavailableView(
                         isOnlyHome ? "Nothing on Home" : "Nothing on this dashboard", systemImage: "square.grid.2x2",
-                        description: Text("Every app is still a search away."))
+                        description: editing == nil ? Text("Every app is still a search away.") : nil)
                         .containerRelativeFrame(.vertical)
                 }
                 .refreshable { await session.loadHome() }
