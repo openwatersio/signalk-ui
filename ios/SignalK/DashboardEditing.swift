@@ -37,7 +37,8 @@ import SwiftUI
     var index: Int { draft.ids.firstIndex(of: shown) ?? 0 }
     var name: String { draft.pages[index]["name"]?.string ?? "" }
     var defaultName: String { SavedDashboards.defaultName(at: index) }
-    var isEmpty: Bool { draft.pages[index]["items"]?.array?.isEmpty ?? true }
+    /// Whether nothing is on it. One that an early version saved from a template has what the template finds, which only the web shows.
+    var isEmpty: Bool { draft.pages[index]["items"]?.array?.isEmpty ?? true && draft.pages[index]["preset"] == nil }
     var canSaveForEveryone: Bool { isChanged && session.canSaveForEveryone }
 
     /// Names the one that shows, at a pause in the typing. The whole menu is drawn again for a name, and letters typed meanwhile would
@@ -58,28 +59,34 @@ import SwiftUI
         pause?.cancel()
         guard let (id, name) = typing else { return }
         typing = nil
-        guard let index = draft.ids.firstIndex(of: id) else { return }
+        guard !isSaving, let index = draft.ids.firstIndex(of: id) else { return }
         draft.rename(at: index, to: name)
         typed = draft.pages[index]["name"]?.string ?? ""
     }
 
+    // What changes while it is being saved would be lost with the editing, so nothing does.
+
     func setIcon(to icon: String) {
+        if isSaving { return }
         settle()
         draft.setIcon(at: index, to: icon)
     }
 
     func move(by way: Int) {
+        if isSaving { return }
         settle()
         draft.move(from: index, to: index + way)
     }
 
     /// - Parameter to: The place it is dropped before, as the system's list counts them.
     func move(from: Int, before to: Int) {
+        if isSaving { return }
         settle()
         draft.move(from: from, to: to > from ? to - 1 : to)
     }
 
     func add() {
+        if isSaving { return }
         settle()
         draft.add()
         shown = draft.ids.last!
@@ -89,6 +96,7 @@ import SwiftUI
     func hasNamed() { added = nil }
 
     func remove() {
+        if isSaving { return }
         settle()
         draft.remove(at: index)
         if !draft.ids.contains(shown) { shown = draft.ids.contains(began) ? began : draft.ids[0] }
@@ -208,10 +216,17 @@ struct DashboardTools: ViewModifier {
 
     private func save(_ editing: DashboardEditing, forEveryone: Bool = false) {
         Task {
-            guard await attempt(forEveryone ? "Couldn’t save it for everyone" : "Couldn’t save Home", { try await editing.save(forEveryone: forEveryone) }) else { return }
-            // Dashboards of their own would hide what they just gave everyone.
-            if forEveryone, session.hasOwnDashboards { await attempt("Couldn’t save Home") { try await session.undoDashboards() } }
-            finish(editing, isSaved: true)
+            // Two taps can both come before the button is off.
+            if editing.isSaving { return }
+            do {
+                try await editing.save(forEveryone: forEveryone)
+                finish(editing, isSaved: true)
+            } catch let error as OwnDashboardsStay {
+                finish(editing, isSaved: true)
+                problem = Problem(title: "Couldn’t save Home", why: error.why)
+            } catch {
+                problem = Problem(title: forEveryone ? "Couldn’t save it for everyone" : "Couldn’t save Home", why: why(error))
+            }
         }
     }
 
@@ -225,12 +240,14 @@ struct DashboardTools: ViewModifier {
         }
     }
 
+    private func why(_ error: any Error) -> String { (error as? ServerError)?.message ?? "Can’t reach the server." }
+
     @discardableResult private func attempt(_ title: String, _ act: () async throws -> Void) async -> Bool {
         do {
             try await act()
             return true
         } catch {
-            problem = Problem(title: title, why: (error as? ServerError)?.message ?? "Can’t reach the server.")
+            problem = Problem(title: title, why: why(error))
             return false
         }
     }
@@ -263,9 +280,11 @@ private struct Naming: View {
                 .frame(width: 180, height: 40)
                 .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
         }
+        .disabled(editing.isSaving)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onChange(of: typed) {
-            if typed.count > 40 { typed = String(typed.prefix(40)) }
+            // As long as the web allows, which counts as it does.
+            while typed.utf16.count > 40 { typed.removeLast() }
             editing.rename(to: typed)
         }
         // One that is moved is given the name it had by its place. What was typed here stays, which can be a letter further by now.

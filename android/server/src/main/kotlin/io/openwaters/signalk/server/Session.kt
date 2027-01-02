@@ -998,7 +998,7 @@ class Session(
                 val home = Home.of(BoatApp.from(webapps.await()), ownHome, if (read.isSuccess) read.getOrNull() else kept?.value)
                 // Changed while this was on its way.
                 if (current != homeReads) return@coroutineScope
-                if (read.isSuccess) boatHome = Kept(read.getOrNull())
+                boatHome = if (read.isSuccess) Kept(read.getOrNull()) else kept?.copy(isCurrent = false)
                 val hasOwn = ownHome["pages"] is JsonArray
                 _home.update {
                     it.copy(
@@ -1033,20 +1033,34 @@ class Session(
         show(null)
     }
 
-    /** Makes these what everyone starts from. Someone's own still show in their place. */
+    /**
+     * Makes these what everyone starts from. Dashboards of this person's own would hide them, so those go.
+     *
+     * @throws OwnDashboardsStay when everyone has them and only the last part failed.
+     */
     suspend fun saveForEveryone(dashboards: SavedDashboards) = changeHome { http, before ->
         val pages = JsonArray(dashboards.pages)
-        http.ask("${arrangementOf("global")}/home/pages", pages)
-        checkStill(before, http)
+        write(http, before, "global", pages)
         boatHome = Kept(JsonObject(mapOf("pages" to pages)))
-        if (!_home.value.hasOwn) show(null)
+        if (_home.value.hasOwn) try {
+            saveOwn(http, before, JsonObject(emptyMap()))
+        } catch (error: IOException) {
+            throw OwnDashboardsStay(error)
+        }
+        show(null)
     }
 
     private suspend fun saveOwn(http: Http, before: Int, pages: JsonElement) {
         if (state.value.access?.keepsOwn != true) return save { it.copy(dashboards = pages as? JsonArray) }
-        // Only the dashboards are sent, so what another device saves of the rest of Home stays.
-        http.ask("${arrangementOf("user")}/home/pages", pages)
+        write(http, before, "user", pages)
+    }
+
+    /** Only the dashboards are sent, so what another device saves of the rest of Home stays. */
+    private suspend fun write(http: Http, before: Int, whose: String, pages: JsonElement) {
+        val words = http.ask("${arrangementOf(whose)}/home/pages", pages).string
         checkStill(before, http)
+        // Signal K says so in words. A page from a proxy comes as text too.
+        if (words == null || words.startsWith("<")) throw IOException(NOT_SIGNAL_K)
     }
 
     /** Goes on when whoever asked has left the page. */
@@ -1060,7 +1074,7 @@ class Session(
     private fun show(own: JsonElement?) {
         homeReads++
         val home = Home.of(_home.value.installed, own, boatHome?.value)
-        _home.update { it.copy(home = home, isLoading = false, error = null, canEdit = home.isArranged, hasOwn = own != null) }
+        _home.update { it.copy(home = home, isLoading = false, error = null, canEdit = home.isArranged && (boatHome?.isCurrent == true || own != null), hasOwn = own != null, isPartial = boatHome == null) }
     }
 
     /** The server lists the web UI even while it is off, so only its own address can tell. */
@@ -1078,12 +1092,20 @@ class Session(
         _home.update { it.copy(hasWebUI = hasWebUI, serverVersion = version) }
     }
 
-    /** What the boat arranged for everyone when it was last read, which can be nothing. */
-    private class Kept(val value: JsonElement?)
+    /**
+     * What the boat arranged for everyone when it was last read, which can be nothing.
+     *
+     * @property isCurrent whether no read of it has failed since, so nothing newer is known to be there.
+     */
+    private data class Kept(val value: JsonElement?, val isCurrent: Boolean = true)
 
     private var boatHome: Kept? = null
 
-    private suspend fun arrangement(http: Http, whose: String) = http.ask(arrangementOf(whose))["home"]
+    private suspend fun arrangement(http: Http, whose: String): JsonElement? {
+        // Anything else says nothing of what is saved, and would read as nothing.
+        val answer = http.ask(arrangementOf(whose)) as? JsonObject ?: throw IOException(NOT_SIGNAL_K)
+        return answer["home"]
+    }
 
     private fun arrangementOf(whose: String) = "/signalk/v1/applicationData/$whose/signalk-ui/1.0.0"
 

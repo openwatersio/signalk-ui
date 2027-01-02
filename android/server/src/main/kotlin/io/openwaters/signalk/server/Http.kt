@@ -28,6 +28,12 @@ import kotlin.coroutines.resumeWithException
 /** The server's refusal, in its own words when it gave any. */
 class ServerError(val status: Int, message: String) : IOException(message)
 
+/** What someone is told when what answered can't have been Signal K, such as a proxy's page. */
+internal const val NOT_SIGNAL_K = "The server answered with something else."
+
+/** Everyone has the dashboards that were saved for them, but this person's own couldn't be taken away and still show in their place. */
+class OwnDashboardsStay(cause: IOException) : IOException(cause.message, cause)
+
 /** One server at one address, as whoever holds the token. */
 internal class Http(private val client: OkHttpClient, val url: String, private val token: String? = null) {
     private fun request(path: String) = Request.Builder().url(url + path).header("Accept", "application/json")

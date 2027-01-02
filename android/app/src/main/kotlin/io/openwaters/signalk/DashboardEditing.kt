@@ -24,7 +24,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,8 +54,10 @@ import io.openwaters.signalk.core.string
 import io.openwaters.signalk.pages.Ask
 import io.openwaters.signalk.pages.words
 import io.openwaters.signalk.server.HomeState
+import io.openwaters.signalk.server.OwnDashboardsStay
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import java.io.IOException
@@ -64,6 +65,8 @@ import java.io.IOException
 /** The dashboards while someone changes them. Nothing is saved until Done. */
 class DashboardEditing private constructor(private val from: SavedDashboards, private val began: String) {
     private var draft by mutableStateOf(from)
+    /** What changes while it is being saved would be lost with the editing, so nothing does. */
+    var isSaving by mutableStateOf(false)
     /** The dashboard that shows, by its id. */
     var shown by mutableStateOf(began)
     /** One that was just added, whose name is there to be typed over. */
@@ -74,23 +77,27 @@ class DashboardEditing private constructor(private val from: SavedDashboards, pr
     val count get() = draft.pages.size
     val index get() = draft.ids.indexOf(shown).coerceAtLeast(0)
     val name get() = draft.pages[index]["name"].string.orEmpty()
-    val isEmpty get() = (draft.pages[index]["items"] as? JsonArray).isNullOrEmpty()
+    /** Whether nothing is on it. One that an early version saved from a template has what the template finds, which only the web shows. */
+    val isEmpty get() = (draft.pages[index]["items"] as? JsonArray).isNullOrEmpty() && draft.pages[index]["preset"] == null
 
-    fun rename(name: String) { draft = draft.renaming(index, name) }
-    fun setIcon(icon: String) { draft = draft.settingIcon(index, icon) }
+    fun rename(name: String) { if (!isSaving) draft = draft.renaming(index, name) }
+    fun setIcon(icon: String) { if (!isSaving) draft = draft.settingIcon(index, icon) }
 
     fun move(id: String, by: Int) {
+        if (isSaving) return
         val at = draft.ids.indexOf(id)
         draft = draft.moving(at, at + by)
     }
 
     fun add() {
+        if (isSaving) return
         draft = draft.adding()
         shown = draft.ids.last()
         added = shown
     }
 
     fun remove() {
+        if (isSaving) return
         draft = draft.removing(index)
         if (shown !in draft.ids) shown = began.takeIf { it in draft.ids } ?: draft.ids.first()
     }
@@ -111,15 +118,24 @@ class DashboardEditing private constructor(private val from: SavedDashboards, pr
     }
 }
 
-/** What is being changed on one boat, and what comes of it. */
-class Editor(private val session: Session, edited: MutableState<DashboardEditing?>, private val navigator: Navigator, private val scope: CoroutineScope) {
-    var now by edited
+/** What is being changed on one boat, and what comes of it. Android can make the screen again meanwhile, so this outlives it. */
+class Editor(private val session: Session) {
+    private val scope = CoroutineScope(Dispatchers.Main.immediate)
+    private var navigator: Navigator? = null
+    var now by mutableStateOf<DashboardEditing?>(null)
         private set
     var isSaving by mutableStateOf(false)
         private set
     /** What goes on once someone agrees to lose their changes. */
     var asked by mutableStateOf<(() -> Unit)?>(null)
     var problem by mutableStateOf<Pair<String, String>?>(null)
+
+    /** Goes on with the pages of a screen that was made again. What was asked led on from the last one's. */
+    fun follow(navigator: Navigator) {
+        if (this.navigator === navigator) return
+        this.navigator = navigator
+        asked = null
+    }
 
     fun start(dashboard: String?) { now = DashboardEditing.of(session.home.value, dashboard) }
 
@@ -138,14 +154,18 @@ class Editor(private val session: Session, edited: MutableState<DashboardEditing
 
     fun save(forEveryone: Boolean) {
         val editing = now ?: return
+        // Two taps can both come before the button is off.
+        if (isSaving) return
         scope.launch {
-            val isSaved = attempt(if (forEveryone) "Couldn’t save it for everyone" else "Couldn’t save Home") {
-                if (forEveryone) session.saveForEveryone(editing.dashboards) else if (editing.isChanged) session.save(editing.dashboards)
+            editing.isSaving = true
+            val isSaved = try {
+                attempt(if (forEveryone) "Couldn’t save it for everyone" else "Couldn’t save Home") {
+                    if (forEveryone) session.saveForEveryone(editing.dashboards) else if (editing.isChanged) session.save(editing.dashboards)
+                }
+            } finally {
+                editing.isSaving = false
             }
-            if (!isSaved) return@launch
-            // Dashboards of their own would hide what they just gave everyone.
-            if (forEveryone && session.home.value.hasOwn) attempt("Couldn’t save Home") { session.undoDashboards() }
-            finish(editing, isSaved = true)
+            if (isSaved) finish(editing, isSaved = true)
         }
     }
 
@@ -154,13 +174,16 @@ class Editor(private val session: Session, edited: MutableState<DashboardEditing
     private fun finish(editing: DashboardEditing, isSaved: Boolean) {
         if (now !== editing) return
         now = null
-        if (navigator.place == Place.HOME) navigator.goToDashboard(editing.dashboard(isSaved))
+        navigator?.run { if (place == Place.HOME) goToDashboard(editing.dashboard(isSaved)) }
     }
 
     private suspend fun attempt(title: String, act: suspend () -> Unit): Boolean {
         isSaving = true
         try {
             act()
+            return true
+        } catch (error: OwnDashboardsStay) {
+            problem = "Couldn’t save Home" to error.words
             return true
         } catch (error: IOException) {
             problem = title to error.words
@@ -193,7 +216,7 @@ fun EditorDialogs(editor: Editor) {
  * @param canAddHere whether one is added here, where the dashboards aren't listed.
  */
 @Composable
-fun DashboardTools(editor: Editor, home: HomeState, dashboard: String?, canAddHere: Boolean, isAdmin: Boolean) {
+fun DashboardTools(editor: Editor, home: HomeState, dashboard: String?, canAddHere: Boolean, canSaveForEveryone: Boolean) {
     val editing = editor.now
     var isOpen by remember { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
@@ -217,7 +240,7 @@ fun DashboardTools(editor: Editor, home: HomeState, dashboard: String?, canAddHe
     if (editing == null) return
     Box(Modifier.padding(horizontal = 8.dp)) {
         var isChoosing by remember { mutableStateOf(false) }
-        Button({ if (editing.isChanged && isAdmin) isChoosing = true else editor.save(forEveryone = false) }, enabled = !editor.isSaving) { Text("Done") }
+        Button({ if (editing.isChanged && canSaveForEveryone) isChoosing = true else editor.save(forEveryone = false) }, enabled = !editor.isSaving) { Text("Done") }
         DropdownMenu(isChoosing, { isChoosing = false }) {
             DropdownMenuItem({ Text("Save for me") }, { isChoosing = false; editor.save(forEveryone = false) })
             DropdownMenuItem({ Text("Save for everyone") }, { isChoosing = false; editor.save(forEveryone = true) })
@@ -263,7 +286,7 @@ private fun NameField(editing: DashboardEditing) {
             typed = if (it.text.length > NAME_LENGTH) typed else it
             editing.rename(typed.text)
         },
-        Modifier.widthIn(max = 320.dp).focusRequester(focus).semantics { contentDescription = "Dashboard name" },
+        enabled = !editing.isSaving, modifier = Modifier.widthIn(max = 320.dp).focusRequester(focus).semantics { contentDescription = "Dashboard name" },
         textStyle = MaterialTheme.typography.titleMedium, singleLine = true, shape = MaterialTheme.shapes.medium,
         placeholder = { Text(SavedDashboards.defaultName(editing.index), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface) },
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

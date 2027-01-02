@@ -118,7 +118,7 @@ fun HomePage(
     WhileClosed(session, title) {
         Page(title, actions = {
             if (row == null && editing == null && home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
-            if (editor != null) DashboardTools(editor, home, dashboard, canAddHere = row == null, isAdmin = state.access?.isAdmin == true)
+            if (editor != null) DashboardTools(editor, home, dashboard, canAddHere = row == null, canSaveForEveryone = state.access?.keepsEveryones == true)
         }, hasField = editing != null) { inside ->
             when {
                 home.error != null && home.installed.isEmpty() -> Message("Couldn’t load Home", home.error!!, Modifier.padding(inside)) {

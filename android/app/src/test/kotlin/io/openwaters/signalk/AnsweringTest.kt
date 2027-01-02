@@ -174,7 +174,7 @@ class AnsweringTest {
                 if (saving != 200) return json("""{"message":"Disk full"}""", saving)
                 val kept = """{"home":{"pages":${request.body?.utf8()}}}"""
                 if ("/user/" in path) home = kept else everyones = kept
-                json("{}")
+                json("\"ApplicationData saved\"")
             }
             path == "/ui/" && hasWebUI -> json("<!doctype html>")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")

@@ -844,8 +844,10 @@ class ServersTest {
         assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
-    private val ownDashboards = "POST /signalk/v1/applicationData/user/signalk-ui/1.0.0/home/pages"
-    private val boatDashboards = "POST /signalk/v1/applicationData/global/signalk-ui/1.0.0/home/pages"
+    private val ownHome = "/signalk/v1/applicationData/user/signalk-ui/1.0.0"
+    private val boatHome = "/signalk/v1/applicationData/global/signalk-ui/1.0.0"
+    private val ownDashboards = "POST $ownHome/home/pages"
+    private val boatDashboards = "POST $boatHome/home/pages"
     private suspend fun Session.whenHomeIsRead() = withTimeout(5.seconds) { home.first { !it.isLoading } }.home!!
     private val Session.names get() = home.value.home!!.dashboards(null).map { it.name }
 
@@ -890,6 +892,46 @@ class ServersTest {
         assertEquals(false, session.home.value.canEdit)
         assertTrue(runCatching { session.save(saved.adding()) }.exceptionOrNull() is IOException)
         assertEquals(emptyList<String>(), boat.answers)
+    }
+
+    @Test fun givesEveryoneTheirOwnDashboardsAndTakesTheirsAway() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val made = session.whenHomeIsRead().saved!!.adding("new")
+        session.save(made)
+        // A proxy's page isn't an answer, and the only copy has to stay.
+        boat.instead[boatHome + "/home/pages"] = { boat.json("<!doctype html>") }
+        assertTrue(runCatching { session.saveForEveryone(made) }.exceptionOrNull() is IOException)
+        assertEquals(true, session.home.value.hasOwn)
+        assertEquals(1, boat.answers.size)
+        boat.instead.remove(boatHome + "/home/pages")
+        boat.instead[ownHome + "/home/pages"] = { boat.json("""{"message":"Disk full"}""", 500) }
+        assertEquals("Disk full", (runCatching { session.saveForEveryone(made) }.exceptionOrNull() as OwnDashboardsStay).message)
+        assertEquals(true, session.home.value.hasOwn)
+        boat.instead.remove(ownHome + "/home/pages")
+        session.saveForEveryone(made)
+        assertEquals("$ownDashboards {}", boat.answers.last())
+        assertEquals(false, session.home.value.hasOwn)
+        assertEquals(listOf("Home", "Dashboard 2"), session.names)
+    }
+
+    @Test fun keepsToWhatItKnowsOfTheBoatsDashboards() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        session.save(session.whenHomeIsRead().saved!!.adding("new"))
+        boat.instead[ownHome] = { boat.json("""{"home":{"pages":[{"items":[]},{"items":[]}]}}""") }
+        boat.instead[boatHome] = { boat.json("", 503) }
+        session.reloadHome()
+        assertEquals(true, session.home.value.canEdit)
+        // What the boat has for everyone may be newer than what shows now.
+        session.undoDashboards()
+        assertEquals(listOf("Home"), session.names)
+        assertEquals(false, session.home.value.canEdit)
+        // A proxy's page doesn't say that someone has none of their own.
+        boat.instead.remove(boatHome)
+        boat.instead[ownHome] = { boat.json("<!doctype html>") }
+        session.reloadHome()
+        assertEquals(false, session.home.value.canEdit)
     }
 
     @Test fun keepsTheDashboardsWhenTheyCannotBeSaved() = runBlocking<Unit> {

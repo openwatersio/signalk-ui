@@ -131,6 +131,8 @@ public final class Session: Identifiable {
     @ObservationIgnored private var asked: [String: String] = [:]
     /// What the boat arranged for everyone when it was last read.
     @ObservationIgnored private var boatHome: JSON?
+    /// Whether the last read of it worked, so nothing newer is known to be there.
+    @ObservationIgnored private var isBoatHomeCurrent = false
     /// Whether the dashboards can be changed. Not while what shows may be old, since saving it could replace something newer.
     public private(set) var canEditDashboards = false
     /// Whether this person has dashboards of their own in place of the boat's.
@@ -348,6 +350,7 @@ public final class Session: Identifiable {
         unitSamples = [:]
         home = .waiting
         boatHome = nil
+        isBoatHomeCurrent = false
         (canEditDashboards, hasOwnDashboards) = (false, false)
         homeReads += 1
         hasWebUI = nil
@@ -904,8 +907,8 @@ public final class Session: Identifiable {
         do {
             async let webapps = link.json("/skServer/webapps")
             // The server keeps an arrangement only with security on, and one for each person who may change things.
-            async let own = access.keepsOwn ? link.json(Self.saved("user")) : .null
-            async let boat = access.isOpen ? .null : link.json(Self.saved("global"))
+            async let own = access.keepsOwn ? Self.arrangement(link, "user") : .null
+            async let boat = access.isOpen ? .null : Self.arrangement(link, "global")
             // Without the boat's, the last one read keeps showing, and before any there is still every app to open.
             let read = try? await boat
             let ownHome = access.keepsOwn ? try await own["home"] : dashboardsHere
@@ -913,8 +916,9 @@ public final class Session: Identifiable {
             // Someone may have signed out meanwhile, and what the last person could see isn't for the next one.
             if Task.isCancelled || self.link !== link || current != homeReads { return }
             if let read { boatHome = read["home"] }
+            isBoatHomeCurrent = read != nil
             hasOwnDashboards = ownHome?["pages"]?.array != nil
-            canEditDashboards = found.isArranged && (read != nil || hasOwnDashboards)
+            canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
             home = .loaded(found)
         } catch is CancellationError {
         } catch {
@@ -942,15 +946,19 @@ public final class Session: Identifiable {
         show(own: nil)
     }
 
-    /// Makes these what everyone starts from. Someone's own still show in their place.
+    /// Makes these what everyone starts from. Dashboards of this person's own would hide them, so those go.
+    ///
+    /// - Throws: `OwnDashboardsStay` when everyone has them and only the last part failed.
     public func saveForEveryone(_ dashboards: SavedDashboards) async throws {
         let link = try reachableHome()
         homeReads += 1
-        _ = try await link.data(Self.saved("global") + "/home/pages", method: "POST", body: .array(dashboards.pages))
-        guard self.link === link else { return }
-        homeReads += 1
+        try await write(.array(dashboards.pages), for: "global", on: link)
         boatHome = .object(["pages": .array(dashboards.pages)])
-        if !hasOwnDashboards { show(own: nil) }
+        isBoatHomeCurrent = true
+        if hasOwnDashboards {
+            do { try await saveOwn(.object([:])) } catch { throw OwnDashboardsStay(why: (error as? ServerError)?.message ?? "Can’t reach the server.") }
+        }
+        show(own: nil)
     }
 
     private func saveOwn(_ pages: JSON) async throws {
@@ -958,14 +966,29 @@ public final class Session: Identifiable {
         // An answer already on its way would put back what this replaces.
         homeReads += 1
         if access?.keepsOwn == true {
-            // Only the dashboards are sent, so what another device saves of the rest of Home stays.
-            _ = try await link.data(Self.saved("user") + "/home/pages", method: "POST", body: pages)
-            if self.link !== link { throw ServerError(status: nil, message: "The connection has changed.") }
-            homeReads += 1
+            try await write(pages, for: "user", on: link)
         } else {
             server.dashboards = pages.array == nil ? nil : pages.text
         }
     }
+
+    /// Only the dashboards are sent, so what another device saves of the rest of Home stays.
+    private func write(_ pages: JSON, for whose: String, on link: Connection) async throws {
+        let answer = try await link.json(Self.saved(whose) + "/home/pages", method: "POST", body: pages)
+        if self.link !== link { throw ServerError(status: nil, message: "The connection has changed.") }
+        // Signal K says so in words. A page from a proxy comes as text too.
+        guard let words = answer.string, !words.hasPrefix("<") else { throw Self.notSignalK }
+        homeReads += 1
+    }
+
+    private static func arrangement(_ link: Connection, _ whose: String) async throws -> JSON {
+        let answer = try await link.json(saved(whose))
+        // Anything else says nothing of what is saved, and would read as nothing.
+        guard case .object = answer else { throw notSignalK }
+        return answer
+    }
+
+    private static let notSignalK = ServerError(status: nil, message: "The server answered with something else.")
 
     private func reachableHome() throws -> Connection {
         guard canEditDashboards else { throw ServerError(status: nil, message: "Home hasn’t loaded yet.") }
@@ -976,7 +999,7 @@ public final class Session: Identifiable {
         guard let installed = home.value?.installed else { return }
         let found = Home(installed: installed, own: own, boat: boatHome)
         hasOwnDashboards = own != nil
-        canEditDashboards = found.isArranged
+        canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
         home = .loaded(found)
     }
 

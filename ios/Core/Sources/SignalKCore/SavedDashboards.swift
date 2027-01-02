@@ -1,8 +1,9 @@
 import Foundation
 
-/// The list of dashboards as the server keeps it, and the changes someone can make to it. Everything this version doesn't
-/// know stays as it was saved, so a dashboard arranged by a newer version of the web UI survives being renamed here. The
-/// cases in test/contract/saved hold this to what the web UI saves.
+/// The list of dashboards as the server keeps it, and the changes someone can make to it. Settings this version doesn't know
+/// stay as they were saved, so a dashboard arranged by a newer version of the web UI survives being renamed here. What can't be
+/// read as a dashboard or as a thing on one goes, as it does when the web UI saves. The cases in test/contract/saved hold this
+/// to that.
 public struct SavedDashboards: Sendable, Equatable {
     /// There is always one, though what was saved can have none.
     public private(set) var pages: [JSON]
