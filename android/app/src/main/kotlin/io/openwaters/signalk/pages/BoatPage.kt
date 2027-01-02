@@ -117,7 +117,8 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
 private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, installed: List<Plugin>, house: HousekeepingState, onOpen: (Screen) -> Unit) {
     val isSecure = state.access?.isOpen != true
     for (settings in BoatSettings.groups(isSecure, version, installed)) {
-        val rows = listOfNotNull(VERSION.takeIf { settings.hasVersion }) + settings.pages
+        val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
+        val rows = first + settings.pages
         group(rows, settings.title) { page, index ->
             val open = {
                 onOpen(when (page.address) {
@@ -131,11 +132,13 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
             }
             when (page) {
                 VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
+                RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)
                 else -> Row(page.title, index, rows.size, open)
             }
         }
     }
-    if (isSecure) single { RestartSignalK(session, "Restart Signal K", house, isConnected = state.url != null, 0, 1) }
 }
 
 private val VERSION = BoatSettings.Page("Signal K", BoatSettings.VERSION_PAGE)
+/** Has no page. */
+private val RESTART = BoatSettings.Page("Restart Signal K", "")

@@ -633,8 +633,8 @@ class AnsweringTest {
         plugins = """[{"id":"bilge","packageName":"@x/bilge","name":"Bilge","version":"1.0.0","data":{}}]"""
         arrive()
         openBoat()
-        scrollTo("Restart Signal K")
-        val tops = listOf("Server features", "Bilge", "Restart Signal K").map { compose.onNodeWithText(it).getBoundsInRoot().top }
+        scrollTo("Bilge")
+        val tops = listOf("Server", "Restart Signal K", "Network", "Server features", "Bilge").map { compose.onNodeWithText(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Bilge").performClick()
         compose.runOnIdle { assertEquals(Screen.Plugin("@x/bilge"), navigator.current) }

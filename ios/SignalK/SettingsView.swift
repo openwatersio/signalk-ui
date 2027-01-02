@@ -160,8 +160,7 @@ private struct BoatView: View {
     }
 
     @ViewBuilder private var settings: some View {
-        let isSecure = session.access?.isOpen != true
-        ForEach(BoatSettings.groups(isSecure: isSecure, version: session.serverVersion, plugins: session.housekeeping.plugins), id: \.title) { group in
+        ForEach(BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion, plugins: session.housekeeping.plugins), id: \.title) { group in
             Section {
                 if group.hasVersion {
                     row(BoatSettings.versionPage) {
@@ -170,11 +169,11 @@ private struct BoatView: View {
                             if let line = session.housekeeping.serverLine { Text(line).font(.subheadline).foregroundStyle(.secondary) }
                         }
                     }
+                    if session.access?.isOpen != true { RestartButton() }
                 }
                 ForEach(group.pages, id: \.address) { page in row(page.address) { Text(page.title) } }
             } header: { if let title = group.title { Text(title) } }
         }
-        if isSecure { Section { RestartButton() } }
     }
 
     @ViewBuilder private func row(_ address: String, label: () -> some View) -> some View {

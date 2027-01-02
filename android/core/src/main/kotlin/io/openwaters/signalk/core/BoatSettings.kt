@@ -2,7 +2,7 @@ package io.openwaters.signalk.core
 
 /** The boat's settings, as an admin sees them listed. The web's `settingsGroups` lists the same ones, and the contract compares them. */
 object BoatSettings {
-    /** @param hasVersion starts with Signal K's version. Restarting it comes after every group. */
+    /** @param hasVersion starts with Signal K's version and with restarting it. */
     data class Group(val title: String?, val pages: List<Page>, val hasVersion: Boolean = false)
 
     /** A page the web UI has. The app opens it there, unless it draws the page itself. */

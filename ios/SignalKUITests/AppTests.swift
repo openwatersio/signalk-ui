@@ -299,15 +299,10 @@ final class AppTests: XCTestCase {
         let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[0] + "/ui/")!)
         let hasWebUI = (answer as? HTTPURLResponse)?.statusCode == 200
         if hasWebUI {
-            // It comes after the boat's plugins, however many there are.
-            var swipes = 0
-            while swipes < 15, !appears(app.buttons["Restart Signal K"], within: 1) {
-                app.swipeUp()
-                swipes += 1
-            }
+            app.swipeUp()
             see(app.buttons["Restart Signal K"])
             picture("9b More of it", after: 1)
-            for _ in 0..<swipes { app.swipeDown() }
+            app.swipeDown()
         }
         see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
         see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)

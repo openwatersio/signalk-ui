@@ -2,7 +2,7 @@
 public enum BoatSettings {
     public struct Group: Sendable, Equatable {
         public let title: String?
-        /// Starts with Signal K's version. Restarting it comes after every group.
+        /// Starts with Signal K's version and with restarting it.
         public let hasVersion: Bool
         public let pages: [Page]
     }
