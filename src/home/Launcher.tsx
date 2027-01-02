@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { cn } from 'cn'
 import { Check, Plus, X } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Row } from '@/components/Card'
 import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
@@ -38,13 +38,14 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<Order>('recent')
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const found = useMemo(
     () => findApps(order === 'recent' ? byLastUsed(apps, lastUsed) : apps, query),
     [apps, lastUsed, order, query]
   )
   const places = useMemo(() => dashboardPlaces(pages), [pages])
   const dashboards = places.flatMap((place, index) =>
-    query.trim() && hasWords(place.name, query) ? [{ ...place, ...dashboardLink(places, index), index }] : []
+    query.trim() && hasWords(place.name, query) ? [{ ...place, ...dashboardLink(places, index, params), index }] : []
   )
   const close = () => {
     onOpenChange(false)

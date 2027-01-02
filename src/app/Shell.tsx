@@ -38,6 +38,19 @@ export function Shell() {
   )
 }
 
+/** It stays while it is out of sight, since it knows which dashboard was last open. */
+function MainMenu({ isShown }: { isShown: boolean }) {
+  const { isMissing, ...dashboards } = useDashboardPlaces()
+  const isNarrow = useIsNarrow()
+  if (!isShown) return null
+  return (
+    <>
+      {isMissing && <FindDashboards />}
+      {isNarrow ? <BottomRow {...dashboards} /> : <SideMenu {...dashboards} />}
+    </>
+  )
+}
+
 function Frame() {
   const main = useScrollMemory()
   usePublishedLeft(main)
@@ -49,12 +62,10 @@ function Frame() {
   // On a phone the app's own bar has the way to the other places.
   const hasMenu =
     !isInPhoneApp() && (isNarrow ? isDashboard(pathname) : !(isPhoneSize && pathname.startsWith('/apps/')))
-  const { isMissing, ...dashboards } = useDashboardPlaces()
   return (
     <div className="group/shell relative isolate flex h-full flex-col-reverse md:flex-row">
       {photo && <Backdrop photo={photo} isSoft={!isDashboard(pathname)} />}
-      {hasMenu && isMissing && <FindDashboards />}
-      {hasMenu && (isNarrow ? <BottomRow {...dashboards} /> : <SideMenu {...dashboards} />)}
+      {!isInPhoneApp() && <MainMenu isShown={hasMenu} />}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div
         className={cn(

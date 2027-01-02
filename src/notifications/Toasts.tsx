@@ -199,7 +199,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   if (inBar[0]?.id !== front) setFront(inBar[0]?.id)
   const barStays = !!inBar[0]?.stays
   const isNarrow = useIsNarrow()
-  const isOverBar = !isNarrow || isCovered
+  const isOverBar = !isNarrow || isCovered || location.pathname === '/sign-in'
   // One that got worse, or was raised again, hasn't been read either.
   const inFront = inBar[0] && `${inBar[0].id} ${inBar[0].urgency} ${inBar[0].notification?.id}`
   const [stayingToasts, leavingToasts] = [staying, leaving].map((all) => all.filter((item) => !item.notification)) as [
@@ -290,7 +290,7 @@ function AlertBar({ front, place, children }: AlertBarProps) {
   return (
     <div
       ref={box}
-      data-takes-touches={coversBar || undefined}
+      data-takes-touches={takesTouches ? place : undefined}
       className={cn(
         'fixed right-0 left-(--alert-left) z-[60]',
         place === 'foot' ? 'bottom-(--alarm-bottom) pb-(--alarm-clear)' : 'top-(--alert-top)',

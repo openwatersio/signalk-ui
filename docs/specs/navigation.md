@@ -49,7 +49,7 @@ A dashboard is what someone wants from day to day, and Data and Settings are ope
 - **An alarm has a red line above the bottom row,** or at the foot of a page without one, on every page but Notifications. Over a chart it is above the panel that is joined to the row, and what opens from the row opens above it. It has room of its own, so it covers no button of a chart while the panel under it is closed.
 - **A dashboard with an app shown in place** has its widgets in [a panel joined to the row](home.md#on-other-screens).
 
-A phone on its side has the same row on an iPhone. On the web and Android the menu is at the side there, as on a tablet.
+A phone on its side has the same row on an iPhone. On the web and Android the menu is at the side there, as on a tablet. In a browser that takes a screen 768 points wide, so a small phone keeps the row.
 
 ### The side menu
 

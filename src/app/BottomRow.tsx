@@ -144,7 +144,12 @@ function Switcher({ places, current }: BottomRowProps) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        onClick={() => !wasSwiped.current && setIsOpen(true)}
+        onClick={(event) => {
+          // The click that ends a swipe. One from a key has no count.
+          const isSwipe = wasSwiped.current && event.detail > 0
+          wasSwiped.current = false
+          if (!isSwipe) setIsOpen(true)
+        }}
         // With only one there is nothing to choose, and its name still says where someone is.
         className="min-w-0 flex-1 touch-none overflow-hidden disabled:opacity-100"
       >

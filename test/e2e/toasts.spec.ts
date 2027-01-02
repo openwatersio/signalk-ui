@@ -265,7 +265,10 @@ test('someone who can see the boat sees its alarms while signing in', async ({ b
     const visitor = await context.newPage()
     await visitor.goto('./#/sign-in')
     await expect(visitor.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
-    await expect(toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+    const alarm = toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })
+    await expect(alarm).toBeVisible()
+    await visitor.setViewportSize({ width: 390, height: 760 })
+    await expect.poll(async () => (await alarm.boundingBox())!.y).toBe(0)
   } finally {
     expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
     await context.close()
@@ -1039,6 +1042,61 @@ test('an alarm can be closed while Signal K can’t be reached', async ({ page }
   await expect(alarm).toHaveCount(0)
 })
 
+test('an alarm at the foot of a phone leaves an open sheet where it was for a touch on its way', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Search' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Search' })
+  await expect(sheet).toBeVisible()
+  await page.evaluate(() => {
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')) return
+      seeing.disconnect()
+      const under = [5, 30, 55].map((up) => document.elementFromPoint(195, innerHeight - up))
+      document.body.dataset.first = String(under.every((each) => each?.closest('[role=dialog]')))
+      // From then on, how much of what is beside the sheet shows between it and the alarm, in every frame.
+      let most = -Infinity
+      const measure = () => {
+        const bar = document.querySelector('[data-alert-bar]')
+        const sheet = document.querySelector('[role=dialog]')
+        if (!bar || !sheet) return
+        most = Math.max(most, bar.getBoundingClientRect().y - sheet.getBoundingClientRect().bottom)
+        document.body.dataset.most = String(most)
+        requestAnimationFrame(measure)
+      }
+      measure()
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'true')
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+  const line = (await page.locator('[data-alert-bar]').boundingBox())!
+  await expect
+    .poll(async () => (await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)
+    .toBeCloseTo(line.y, 0)
+  expect(await page.evaluate(() => Number(document.body.dataset.most))).toBeLessThan(1)
+})
+
+test('a warning on a phone covers nothing of an open sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Search' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Search' })
+  await expect(sheet).toBeVisible()
+  await says({ [LOW]: LOW_FUEL })
+  const warning = toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })
+  await expect(warning).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [bar, its] = [(await page.locator('[data-alert-bar]').boundingBox())!, (await sheet.boundingBox())!]
+      return its.y - bar.y - bar.height
+    })
+    .toBeGreaterThan(-1)
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(warning).toBeVisible()
+})
+
 test('an alarm keeps an open sheet where it was for a touch on its way', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 })
   await open(page, './#/')
@@ -1170,7 +1228,10 @@ test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an
   await says({ [FAST]: DRAGGING })
   await expect(alarm).toBeVisible()
   await expect.poll(() => above(sheet)).toBeGreaterThan(-1)
-  // A phone on its side has it at the top.
+  // A small phone on its side has it at the foot too.
+  await page.setViewportSize({ width: 740, height: 320 })
+  await expect.poll(() => above(sheet)).toBeGreaterThan(-1)
+  // A larger one has it at the top.
   await page.setViewportSize({ width: 844, height: 320 })
   await expect
     .poll(async () => {

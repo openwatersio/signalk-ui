@@ -207,23 +207,25 @@ export function HomePage() {
   const grid = isUpright ? UPRIGHT : WIDE
   // Compared with what editing started from. What's saved can change underneath, from another device.
   const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string; isNamed: boolean }>()
-  const isChanged = !!draft && draft !== from?.pages
+  const isEditing = !!draft
+  const isChanged = isEditing && draft !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        setIsFinding(true)
-      }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
       const hasSheet = !!setting || !!appSetting || isAdding || isAddingPage || isRemoving
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        // What it finds can be another dashboard, and going there closes settings that weren't saved.
+        if (!isEditing && !hasSheet) setIsFinding(true)
+      }
       // So it is with a popup open over the page, which Escape closes.
       const inPopup = event.target instanceof Element && !!event.target.closest('[role="dialog"]')
       if (event.key === 'Escape' && !isChanged && !hasSheet && !inPopup) setDraft(undefined)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
+  }, [isEditing, isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
   // So are the pages a new Home has, and one saved by the name of its template. Without that data they would be saved
@@ -272,7 +274,6 @@ export function HomePage() {
     const ids = pageIds(pages)
     move.current = (id, to) => changeDashboards(movePage(pages, ids.indexOf(id), ids.indexOf(to)))
   })
-  const isEditing = !!draft
   useLayoutEffect(() => {
     setActions(
       isEditing

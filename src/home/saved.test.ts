@@ -59,7 +59,7 @@ describe('the dashboards the phone apps show', () => {
   })
 })
 
-/** A bar on Android has five places. With more, the last two are Notifications and More, which has the rest. */
+/** The bar of the phone apps has five places, which the web has none of: these cases are for them. With more, the last two are Notifications and More, which has the rest. */
 const countInBar = (before: number) => (before + 2 <= 5 ? before : 3)
 
 describe('what a phone has in its bar', () => {

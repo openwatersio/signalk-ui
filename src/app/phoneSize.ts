@@ -14,6 +14,6 @@ export const useIsPhoneSize = matches('(width < 48rem), (max-height: 28rem)')
 
 /**
  * Whether the screen is as narrow as a phone held upright, as `md:` has it. The main menu is then a row under a
- * dashboard, and every other page has Back. Held sideways, a phone has the menu at the side.
+ * dashboard, and every other page has Back. Held sideways, most phones are wide enough for the menu at the side.
  */
 export const useIsNarrow = matches('(width < 48rem)')

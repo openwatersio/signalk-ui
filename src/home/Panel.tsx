@@ -44,8 +44,11 @@ export function settles(height: number, heights: readonly [number, number, numbe
 }
 
 const KEY = 'signalk-ui.panel'
+// What storage wouldn't take, which then lasts for the visit.
+let unsaved: string[] | undefined
 /** The dashboards whose main values are hidden on this device. */
 function readHidden(): string[] {
+  if (unsaved) return unsaved
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
     return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
@@ -55,10 +58,12 @@ function readHidden(): string[] {
 }
 function saveHidden(id: string, isHidden: boolean) {
   const others = readHidden().filter((each) => each !== id)
+  const hidden = isHidden ? [...others, id] : others
   try {
-    localStorage.setItem(KEY, JSON.stringify(isHidden ? [...others, id] : others))
+    localStorage.setItem(KEY, JSON.stringify(hidden))
+    unsaved = undefined
   } catch {
-    // Without storage it lasts for the visit.
+    unsaved = hidden
   }
 }
 
@@ -84,10 +89,14 @@ export function Panel({ on, over, summary, context, isEditing, children }: Panel
   const [rest, setRest] = useState<Level>(() => (readHidden().includes(on) ? 0 : 1))
   const [isPulledUp, setIsPulledUp] = useState(isEditing)
   // Editing opens it, and it goes back to how it was afterwards.
-  const [wasEditing, setWasEditing] = useState(isEditing)
-  if (wasEditing !== isEditing) {
-    setWasEditing(isEditing)
-    setIsPulledUp(isEditing)
+  const [before, setBefore] = useState(isEditing ? { rest, isPulledUp: false } : undefined)
+  if (isEditing && !before) {
+    setBefore({ rest, isPulledUp })
+    setIsPulledUp(true)
+  } else if (!isEditing && before) {
+    setBefore(undefined)
+    setRest(before.rest)
+    setIsPulledUp(before.isPulledUp)
   }
   const level = isPulledUp ? 2 : rest
   const isOpen = level === 2
@@ -95,7 +104,7 @@ export function Panel({ on, over, summary, context, isEditing, children }: Panel
     setIsPulledUp(next === 2)
     if (next === 2) return
     setRest(next)
-    saveHidden(on, next === 0)
+    if (!isEditing) saveHidden(on, next === 0)
   }
   // How tall what is under its handle is while a finger has it.
   const [held, setHeld] = useState<number>()
@@ -108,7 +117,9 @@ export function Panel({ on, over, summary, context, isEditing, children }: Panel
   const heights = [0, height.closed, height.open] as const
   const tall = held ?? heights[level]
   // From 0 when closed to 1.
-  const open = Math.max(0, (tall - height.closed) / Math.max(1, height.open - height.closed))
+  const span = height.open - height.closed
+  // On a screen too short for more, all of them are in the room of the main values, and scroll.
+  const open = span > 0 ? Math.max(0, (tall - height.closed) / span) : isOpen && held === undefined ? 1 : 0
   const isHiding = tall < height.closed
 
   const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; time: number; speed: number }>(
@@ -222,7 +233,7 @@ export function Panel({ on, over, summary, context, isEditing, children }: Panel
               aria-label="All widgets"
               aria-expanded={isOpen}
               aria-controls={id}
-              onClick={() => setLevel(isOpen ? 1 : 2)}
+              onClick={() => setLevel(isOpen ? rest : 2)}
               // What a finger does by pulling it.
               onKeyDown={(event) => {
                 const step = { ArrowUp: 1, ArrowDown: -1 }[event.key]

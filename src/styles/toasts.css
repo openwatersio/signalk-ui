@@ -36,7 +36,9 @@
   :root:has([data-row-menu]) {
     --alarm-bottom: var(--row, 0px);
   }
+  /* A sheet is over the page's bar too. */
   :root:has([data-sheet-open]) {
+    --alert-top: calc(env(safe-area-inset-top) + var(--bars, 0px));
     --alarm-bottom: 0px;
   }
 }
@@ -47,14 +49,17 @@
   --toast-top: calc(env(safe-area-inset-top) + var(--alert-bar, 0px) + 0.5rem);
 }
 /*
- * What a sheet keeps clear of. An open one stays until the bar takes touches, and then has no gap above it, so a touch
- * meant for its top never lands outside it, which would close it.
+ * What a sheet keeps clear of. An open one stays until the bar takes touches, and then has no gap beside it, so a touch
+ * meant for its edge never lands outside it, which would close it.
  */
-:root:has([data-takes-touches]) {
+:root:has([data-takes-touches]:not([data-takes-touches='foot'])) {
   --alert-bottom: calc(var(--alert-top) + var(--alert-bar, 0px));
 }
+:root:has([data-takes-touches='foot']) {
+  --sheet-bottom: var(--alarm-line, 0px);
+}
 /* A key reaches none of what can't be seen behind it. What someone is typing in stays. */
-:root:has([data-takes-touches]) [data-page-bar] :is(a, button, input:not(:focus)) {
+:root:has([data-takes-touches='bar']) [data-page-bar] :is(a, button, input:not(:focus)) {
   visibility: hidden;
 }
 /* An alarm that takes over the screen. */

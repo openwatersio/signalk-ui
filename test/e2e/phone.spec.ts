@@ -61,6 +61,11 @@ test('a dashboard has its name in the row, and a swipe on it goes to the one bes
   await expect(page.getByRole('menu')).toHaveCount(0)
   await pull(page, button(page, 'Home'), -20, 0)
   await expect(button(page, 'Home')).toBeVisible()
+  // A key opens the list straight after one.
+  await button(page, 'Home').press('Enter')
+  await expect(page.getByRole('menuitem')).toHaveCount(3)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await pull(page, button(page, 'Home'), -80, 0)
   await expect(page).toHaveURL(/#\/dashboard\/sailing$/)
   await expect(title(page, 'Sailing')).toBeAttached()
@@ -131,11 +136,13 @@ test('the other places open over the dashboard, with Back and the bell, and have
 })
 
 test('search finds dashboards and apps', async ({ page }) => {
-  await page.goto('./')
+  await page.goto('./#/?sky=storm')
   await button(page, 'Search').click()
   const search = page.getByRole('dialog', { name: 'Search' })
   await search.getByLabel('Search apps and dashboards').fill('tan')
   await search.getByRole('link', { name: 'Tanks' }).click()
+  // The rest of the address stays, as it does from the menu.
+  await expect(page).toHaveURL(/#\/dashboard\/tanks\?sky=storm$/)
   await expect(search).toHaveCount(0)
   await expect(button(page, 'Tanks')).toBeVisible()
   await button(page, 'Search').click()
@@ -153,6 +160,8 @@ test('while editing, the name takes the place of the boat’s, and the list orde
   await expect(bell(page)).toHaveCount(0)
   await expect(button(page, 'Menu')).toBeDisabled()
   await expect(button(page, 'Search')).toBeDisabled()
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await button(page, 'Sailing').click()
   await expect(page.getByRole('menuitem')).toHaveText(['Add a dashboard', 'Tanks', 'Sailing', 'Home'])
   const [from, to] = [await box(item(page, 'Tanks')), await box(item(page, 'Home'))]
@@ -199,6 +208,44 @@ test('the panel over a chart is pulled down to hide its numbers, and the phone r
   await expect.poll(async () => (await box(chart)).height).toBe(withNumbers)
   await handle.press('ArrowUp')
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
+  // Open before editing, it still is. What is done to it meanwhile isn't remembered.
+  await edit(page)
+  await handle.press('ArrowDown')
+  await handle.press('ArrowDown')
+  await expect(handle).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(handle).toHaveAttribute('aria-expanded', 'true')
+  await page.reload()
+  await expect(numbers).toBeVisible()
+})
+
+test('without storage, hidden numbers stay hidden for the visit', async ({ page }) => {
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'signalk-ui.panel') throw new DOMException('Full', 'QuotaExceededError')
+      set.call(this, key, value)
+    }
+  })
+  await page.goto('./#/dashboard/sailing')
+  const handle = page.getByRole('button', { name: 'All widgets' })
+  await handle.press('ArrowDown')
+  await expect(page.getByRole('list', { name: 'Main values' })).toHaveCount(0)
+  await pull(page, button(page, 'Sailing'), 80, 0)
+  await expect(title(page, 'Home')).toBeAttached()
+  await pull(page, button(page, 'Home'), -80, 0)
+  await expect(handle).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Main values' })).toHaveCount(0)
+})
+
+test('an open panel has its widgets on a screen too short for more than its handle', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 230 })
+  await page.goto('./#/dashboard/sailing')
+  const handle = page.getByRole('button', { name: 'All widgets' })
+  await handle.press('ArrowDown')
+  await handle.click()
+  await expect(handle).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('link', { name: /^Depth below transducer/ })).toBeInViewport()
 })
 
 test('an alarm has a line above the row, or at the foot, with room of its own', async ({ page }) => {
@@ -260,7 +307,10 @@ test('an alarm has a line above the row, or at the foot, with room of its own', 
   await page.keyboard.press('Escape')
   await bell(page).click()
   await expect(line).toHaveCount(0)
-  await page.goto('./#/settings')
-  await expect.poll(async () => (await box(line)).y + (await box(line)).height).toBe(844)
-  await touches(main, line)
+  for (const address of ['#/settings', `#/apps/${encodeURIComponent(FREEBOARD)}`]) {
+    await page.goto(`./${address}`)
+    await expect.poll(async () => (await box(line)).y + (await box(line)).height).toBe(844)
+    await touches(main, line)
+  }
+  await touches(page.locator('main iframe'), line)
 })

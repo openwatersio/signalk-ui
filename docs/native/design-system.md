@@ -178,7 +178,7 @@ The menu follows [the main menu's spec](../specs/navigation.md): the dashboards 
 
 | | Phone | Tablet |
 | --- | --- | --- |
-| **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
+| **Web** | A row under a dashboard, with a menu | A strip of icons, or a full list when wide |
 | **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
 | **Android** | `NavigationBar` through `NavigationSuiteScaffold`, with a More of ours that opens a sheet | A rail of ours from Material's rail items, so that Notifications and Settings stay at the foot while the rest scrolls |
 
