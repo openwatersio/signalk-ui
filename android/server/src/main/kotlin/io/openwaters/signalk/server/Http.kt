@@ -11,8 +11,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,8 +28,19 @@ import okhttp3.WebSocketListener
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
-/** The server's refusal, in its own words when it gave any. */
+/** The server's refusal, in its own words when it gave any that are for a person. */
 class ServerError(val status: Int, message: String) : IOException(message)
+
+/**
+ * The server's words for turning a request away are for programs, and one of them is part of a web page. They come with
+ * status 401; part of the server answers 403 "Unauthorized" to someone who is signed in and may not write.
+ */
+internal fun plainly(message: String) = when {
+    message == "Unauthorized" || message == "bad auth token" -> "You’re signed out."
+    // The second is what it says to whoever asks for JSON alone, as this app does.
+    message.startsWith("You do not have permission") || message == "Permission Denied" -> "You don’t have permission."
+    else -> message
+}
 
 /** One server at one address, as whoever holds the token. */
 internal class Http(private val client: OkHttpClient, val url: String, private val token: String? = null) {
@@ -44,7 +58,7 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         val request = request(path).method(method, content)
         val (status, text) = client.newCall(request.build()).answer()
         val json = parse(text) ?: JsonPrimitive(text)
-        if (status !in 200..299) throw ServerError(status, messageFrom(json).ifEmpty { "Signal K answered with an error ($status)." })
+        if (status !in 200..299) throw ServerError(status, messageFrom(json, text).let { if (status == 401) plainly(it) else it }.ifEmpty { "Signal K answered with an error ($status)." })
         return json
     }
 
@@ -84,8 +98,12 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         return Stream(socket, messages)
     }
 
-    private fun messageFrom(json: JsonElement) =
-        json["message"].string ?: json["error"].string ?: json.string?.takeIf { !it.startsWith("<") }.orEmpty()
+    /** A refusal in plain text is one word at times, which reads as JSON that isn't text. A number or a yes or no says nothing. */
+    private fun messageFrom(json: JsonElement, text: String) =
+        json["message"].string ?: json["error"].string
+            ?: (json.string ?: text.trim().takeIf { json.isWord }).orEmpty().takeIf { !it.startsWith("<") }.orEmpty()
+
+    private val JsonElement.isWord get() = this is JsonPrimitive && this !is JsonNull && booleanOrNull == null && doubleOrNull == null
 }
 
 internal class Stream(private val socket: WebSocket, private val channel: Channel<JsonElement>) : AutoCloseable {
