@@ -80,12 +80,13 @@ suspend fun Session.loadCatalog(maxAgeMs: Long = 0) {
  * What the server says of one plugin in the store. Its `requires` is what the server goes by when it installs, as a
  * list of `name` and `installed`. It is empty too when the server couldn't ask npm, and it keeps that for six hours.
  *
+ * @param limitMs how long the server may take, since it asks npm.
  * @throws IOException when there is no answer about the plugin, which is not the same as a plugin that requires nothing.
  */
-suspend fun Session.pluginDetail(id: String): JsonObject = scope.async(line) {
+suspend fun Session.pluginDetail(id: String, limitMs: Long = INSTALL_LIMIT_MS): JsonObject = scope.async(line) {
     val before = era
     val http = reachable()
-    val detail = http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) })
+    val detail = http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) }, limitMs = limitMs)
     if (detail !is JsonObject || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
     detail
 }.await()
@@ -99,9 +100,10 @@ const val CATALOG_AGE_MS = 10 * 60_000L
  * waits for it, and asking for it again does nothing.
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
+ * @param backMs how long a connection that was lost meanwhile has to come back.
  * @throws IOException when the server refused, or when it didn't answer and the store doesn't list the change either.
  */
-suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
+suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS, backMs: Long = INSTALL_LIMIT_MS) {
     scope.async(line) {
         if (id in installsNow.value) return@async
         // A restart that is on its way would cut it off.
@@ -120,8 +122,11 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
                 if (error is ServerError) throw error
                 error
             }
-            if (isStill(before, http)) {
-                readStore(http)
+            // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
+            if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }
+            val back = if (era == before && state.value.url != null) reachable() else null
+            if (back != null) {
+                readStore(back)
                 if (withTimeoutOrNull(newsMs) { pluginsNow.first { change() != was } } != null) return@async
             }
             unanswered?.let { throw it }
@@ -131,7 +136,7 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
     }.await()
 }
 
-/** How long the server may take to answer an install, which is longer than it may take over anything else. */
+/** How long the server may take over an install and over what it says of one plugin, for both of which it asks npm. */
 const val INSTALL_LIMIT_MS = 60_000L
 
 /** How long the store has to list an install that was asked for. */

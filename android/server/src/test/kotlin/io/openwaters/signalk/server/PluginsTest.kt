@@ -351,6 +351,14 @@ class PluginsTest {
         assertTrue(runCatching { session.pluginDetail("wind") }.exceptionOrNull() is IOException)
         answer("/skServer/appstore/plugin/wind", """{"message":"No"}""", 502)
         assertTrue(runCatching { session.pluginDetail("wind") }.exceptionOrNull() is ServerError)
+        // No answer in time is no answer either, and the server gets longer for it than for most things.
+        val release = CountDownLatch(1)
+        boat.instead["/skServer/appstore/plugin/wind"] = {
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"name":"wind","requires":[]}""")
+        }
+        assertTrue(runCatching { session.pluginDetail("wind", limitMs = 300) }.exceptionOrNull() is IOException)
+        release.countDown()
         coroutineContext.cancelChildren()
     }
 
@@ -397,6 +405,60 @@ class PluginsTest {
         release.countDown()
         answer("/skServer/appstore/install-with-deps", """{"message":"npm is busy."}""", 500)
         assertEquals("npm is busy.", runCatching { session.installPlugin("wind", "1.0.0", newsMs = 5_000) }.exceptionOrNull()?.message)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anInstallWithoutAnAnswerHoldsARestartAndARepeatUntilTheStoreHasHadItsTime() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val asks = AtomicInteger()
+        val release = CountDownLatch(1)
+        boat.instead["/skServer/appstore/install-with-deps"] = {
+            asks.incrementAndGet()
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"queued":["wind"]}""")
+        }
+        val first = async { runCatching { session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 3_000) }.exceptionOrNull() }
+        // The app has given up on the answer, and the store lists nothing yet: the server can be about to install.
+        delay(1_200)
+        assertEquals(setOf("wind"), session.installs.value)
+        session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 200)
+        session.restartServer()
+        assertEquals(1, asks.get())
+        assertTrue(boat.answers.toString(), boat.answers.none { "/skServer/restart" in it })
+        assertTrue(first.await() is IOException)
+        assertEquals(emptySet<String>(), session.installs.value)
+        release.countDown()
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anInstallThatLosesTheConnectionCountsOnceTheBoatIsBackAndItsStoreListsIt() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val asks = AtomicInteger()
+        val release = CountDownLatch(1)
+        boat.instead["/skServer/appstore/install-with-deps"] = {
+            asks.incrementAndGet()
+            release.await(10, TimeUnit.SECONDS)
+            boat.json("""{"queued":["wind"]}""")
+        }
+        val first = async { runCatching { session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 5_000, backMs = 10_000) }.exceptionOrNull() }
+        withTimeout(10.seconds) { while (asks.get() == 0) delay(20) }
+        session.leave()
+        delay(1_000)
+        // Nothing is said and nothing is let go while the boat is away.
+        assertEquals(setOf("wind"), session.installs.value)
+        assertTrue(first.isActive)
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","isInstalling":true}]}""")
+        session.reconnect()
+        assertNull(first.await())
+        assertEquals(1, asks.get())
+        assertEquals(emptySet<String>(), session.installs.value)
+        release.countDown()
         coroutineContext.cancelChildren()
     }
 }

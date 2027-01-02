@@ -198,9 +198,15 @@ class PluginStorePageTest {
         compose.waitForIdle()
         assertEquals(listOf("install 1.2.0"), did)
         compose.onNodeWithText("Install").assertIsNotEnabled()
-        // One that gives up lets it be tried again, and no timer of the first try gets in the way.
+        // One that gives up can be tried again at once, and is off again while that is asked.
         answer.completeExceptionally(ServerError(500, "npm is busy."))
         compose.onNodeWithText("npm is busy.").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        answer = CompletableDeferred()
+        along = emptyList()
+        compose.onNodeWithText("Install").performClick()
+        assertEquals(listOf("install 1.2.0", "install 1.2.0"), did)
+        compose.onNodeWithText("Install").assertIsNotEnabled()
     }
 
     @Test fun oneThatSomeoneElseBeganMeanwhileIsNotAskedForAgain() {
