@@ -200,7 +200,7 @@ Its title is the boat's name. It holds what belongs to the boat, in the order of
 
 **Signal K's version and Restart Signal K are the first rows under Server.** The version says whether there is an update, and opens the page that installs it. Restart asks first, with the same question as in Notifications. It can't be touched while Signal K says something is being installed, or while the boat is out of reach. With security disabled it isn't there, because Signal K can't restart itself then.
 
-**Without the web UI,** or with it disabled, the groups hold only the pages the app draws itself, and one row after them opens the standard admin UI.
+**Without the web UI,** or with it disabled, the groups hold only the pages the app draws itself, and one row after them opens the standard admin UI. When the boat doesn't answer whether it has the web UI, the groups hold the app's own pages without that row, and while it is still being asked nothing is listed.
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
