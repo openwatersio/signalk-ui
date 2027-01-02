@@ -326,6 +326,11 @@ struct PluginTests {
                {"properties": {"mode": {"const": "udp"}, "host": {"type": "string"}}, "required": ["host"]}]}}}
             """#
         #expect(SchemaForm.startingConfiguration(json(choice))?.isSame(as: json(#"{"mode": "tcp", "port": 10110}"#)) == true)
+        let nothing = #"""
+            {"properties": {"mode": {"type": "string", "enum": ["tcp"], "default": "tcp"}},
+             "dependencies": {"mode": {"oneOf": [{"properties": {"mode": {"const": "tcp"}, "port": {"type": "number", "default": null}}}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(nothing)) == json(#"{"mode": "tcp"}"#))
     }
 
     @Test func doesNotStartWithoutWhatItNeeds() {
@@ -345,6 +350,17 @@ struct PluginTests {
              "dependencies": {"mode": {"oneOf": [{"properties": {"host": {"type": "string"}}, "required": ["host"]}]}}}
             """#
         #expect(SchemaForm.startingConfiguration(json(unmarked)) == nil)
+        // A choice that says more about a setting from outside it, and a choice the schema has nothing for.
+        let tighter = #"""
+            {"properties": {"mode": {"type": "string", "default": "tcp"}, "host": {"type": "string", "default": ""}},
+             "dependencies": {"mode": {"oneOf": [{"properties": {"mode": {"const": "tcp"}, "host": {"type": "string", "minLength": 1}}}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(tighter)) == nil)
+        let other = #"""
+            {"properties": {"mode": {"type": "string", "enum": ["tcp", "serial"], "default": "serial"}},
+             "dependencies": {"mode": {"oneOf": [{"properties": {"mode": {"const": "tcp"}, "port": {"type": "number", "default": 1}}}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(other)) == nil)
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"port": {"type": "string", "default": "", "if": {}, "then": {"minLength": 1}}}}"#)))
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"a": {"type": "string", "oneOf": [{"minLength": 1}]}}}"#)))
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"a": {"type": "string"}}, "allOf": [{"required": ["a"]}]}"#)))

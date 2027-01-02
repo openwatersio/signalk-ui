@@ -195,6 +195,8 @@ extension SchemaForm {
                     (branch.object?.entries ?? []).allSatisfy({ ["properties", "required", "title", "description", "type"].contains($0.key) })
                 else { return false }
                 let brought = (branch["properties"]?.object?.entries ?? []).filter { !own.contains($0.key) }
+                // One that says more about a setting from outside it would go unchecked.
+                guard (branch["properties"]?.object?.entries ?? []).allSatisfy({ $0.key == choice || !own.contains($0.key) }) else { return false }
                 let asked = branch["required"]?.array?.map(\.string) ?? []
                 guard asked.allSatisfy({ name in name == choice || brought.contains { $0.key == name } }) else { return false }
                 settings += brought
@@ -235,7 +237,29 @@ extension SchemaForm {
                 kept[name] = setting
             }
             result["properties"] = .object(kept)
+            // What a choice brings is read the same way. A list there stays, and is more than the form checks.
+            if var choices = schema["dependencies"]?.object {
+                for (choice, rule) in choices.entries {
+                    guard var rule = rule.object, let branches = rule["oneOf"]?.array else { continue }
+                    rule["oneOf"] = .array(branches.map { $0["properties"]?.object?.entries.contains { $0.value["type"] == "array" } == true ? $0 : plain($0, path) })
+                    choices[choice] = .object(rule)
+                }
+                result["dependencies"] = .object(choices)
+            }
             return .object(result)
+        }
+        /// Whether each choice that was made is one the schema has settings for, as the schema asks.
+        func choicesAreKnown(_ schema: JSON, _ path: [String], in values: JSON) -> Bool {
+            for (choice, rule) in schema["dependencies"]?.object?.entries ?? [] {
+                guard let made = values.read(path + [choice]) else { continue }
+                let fitting = (rule["oneOf"]?.array ?? []).filter { branch in
+                    branch["properties"]?[choice]?["const"] == made || branch["properties"]?[choice]?["enum"]?.array?.contains(made) == true
+                }
+                if fitting.count != 1 { return false }
+            }
+            return (schema["properties"]?.object?.entries ?? []).allSatisfy { name, child in
+                child["properties"] == nil || choicesAreKnown(child, path + [name], in: values)
+            }
         }
         let schema = plain(.object((schema?.object ?? JSON.Object()).merging(["type": "object"])), [])
         guard isKnown, showsAll(schema) else { return nil }
@@ -248,7 +272,7 @@ extension SchemaForm {
             }
         }
         addGroups(schema, [])
-        guard form.errors(in: filled).isEmpty else { return nil }
+        guard form.errors(in: filled).isEmpty, choicesAreKnown(schema, [], in: filled) else { return nil }
         for path in lists { filled = filled.writing(.array([]), at: path) }
         return filled
     }

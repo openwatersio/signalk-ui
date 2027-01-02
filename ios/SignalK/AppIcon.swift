@@ -49,10 +49,10 @@ enum AppIcons {
         // The server's own address for a plugin's picture ends in a question, which stays one.
         let parts = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         guard let file = String(parts[0]).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
-        let path = parts.count > 1 ? "\(file)?\(parts[1])" : file
-        guard let data = try? await link.data(path) else { return nil }
+        let asked = parts.count > 1 ? String(parts[1]).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) : nil
+        guard let data = try? await link.data(asked.map { "\(file)?\($0)" } ?? file) else { return nil }
         var image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 180, height: 180))
-        if image == nil, path.lowercased().hasSuffix(".svg") { image = await VectorDrawing.draw(data) }
+        if image == nil, file.lowercased().hasSuffix(".svg") { image = await VectorDrawing.draw(data) }
         if let image { drawn.setObject(image, forKey: key) }
         return image
     }
@@ -61,7 +61,7 @@ enum AppIcons {
     static func image(at address: URL) async -> UIImage? {
         let key = address.absoluteString as NSString
         if let image = drawn.object(forKey: key) { return image }
-        guard let (data, answer) = try? await elsewhere.data(from: address), answer.expectedContentLength <= largest, data.count <= largest else { return nil }
+        guard let data = await read(address) else { return nil }
         var image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 180, height: 180))
         if image == nil, address.path.lowercased().hasSuffix(".svg") { image = await VectorDrawing.draw(data) }
         if let image { drawn.setObject(image, forKey: key) }
@@ -82,6 +82,19 @@ enum AppIcons {
 
     /// More than any icon needs, in bytes.
     private static let largest = 2_000_000
+
+    /// What is at an address, unless it is larger than an icon. It stops listening once it is.
+    private static func read(_ address: URL) async -> Data? {
+        guard let (bytes, answer) = try? await elsewhere.bytes(from: address), answer.expectedContentLength <= largest else { return nil }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                guard data.count < largest else { return nil }
+                data.append(byte)
+            }
+        } catch { return nil }
+        return data
+    }
 }
 
 /// Draws an SVG, which only a web view can do. As a picture inside a page it can't run scripts or fetch anything.
