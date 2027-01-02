@@ -271,8 +271,12 @@ class Session(
     internal var catalogReadAt = 0L
     /** How often Check for updates has made the store's offer old. */
     internal var catalogChecks = 0
-    /** Installs that were asked for and that the store may not list yet. A restart would cut them off. */
-    internal var installsStarting = 0
+    internal val installsNow = MutableStateFlow(emptySet<String>())
+    /**
+     * The packages whose install or update was asked for and that the store may not list yet. A restart would cut them
+     * off, and asking again would queue them twice.
+     */
+    val installs: StateFlow<Set<String>> = installsNow
     /** What the plugin store offers, once [loadCatalog] has read it. */
     val catalog: StateFlow<CatalogState> = catalogNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
@@ -1299,7 +1303,7 @@ class Session(
                 // Without an answer, that install could be under way.
                 if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
                 val now = _housekeeping.value
-                if (now.housekeeping.isChanging || installsStarting > 0 || (isWaiting && now.waitingForRestart == null)) return@async say(null)
+                if (now.housekeeping.isChanging || installsNow.value.isNotEmpty() || (isWaiting && now.waitingForRestart == null)) return@async say(null)
                 val boat = reachable()
                 isSent = true
                 withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { boat.ask("/skServer/restart", method = "PUT") } ?: throw IOException()

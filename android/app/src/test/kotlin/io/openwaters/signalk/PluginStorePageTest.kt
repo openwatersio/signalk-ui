@@ -56,6 +56,8 @@ class PluginStorePageTest {
     /** What the server says comes along with the one that is shown. */
     private var along = emptyList<String>()
     private var asked = CompletableDeferred(Unit)
+    /** The session has an install of the one that is shown under way. */
+    private var isInstalling by mutableStateOf(false)
     private val did = mutableListOf<String>()
     private var answer = CompletableDeferred<Unit>()
 
@@ -68,7 +70,7 @@ class PluginStorePageTest {
             val now = catalog!!.following(plugins)
             val plugin = now.all.find { it.id == id }
             PluginDetails(
-                id, plugin, false, null, {}, { did += "back" }, { did += "$it" }, isOffline = isOffline, comesAlong = { asked.await(); along },
+                id, plugin, false, null, {}, { did += "back" }, { did += "$it" }, isOffline = isOffline, comesAlong = { asked.await(); along }, isInstalling = isInstalling,
                 restart = if (restart) ({ androidx.compose.material3.Text("Restart Signal K to finish") }) else null,
                 onInstall = { did += "install $it"; answer.await() },
             ) { _, _ -> }
@@ -146,10 +148,9 @@ class PluginStorePageTest {
         compose.onNodeWithText("It needs Charts, which is installed with it.").assertIsDisplayed()
         compose.onAllNodesWithText("Install")[1].performClick()
         assertEquals(listOf("install 1.2.0"), did)
-        answer.complete(Unit)
-        compose.waitForIdle()
-        // Nobody asks twice while the server's news of it is on its way. Then that takes the button's place.
+        // Nobody asks twice while it is being asked for. Then the server's news of it takes the button's place.
         compose.onNodeWithText("Install").assertIsNotEnabled()
+        answer.complete(Unit)
         plugins = installed.hear(Json.parseToJsonElement("""{"type":"APP_STORE_CHANGED","data":{"installing":[{"name":"signalk-zz-tides","isInstalling":true}],"installed":[],"updates":[]}}"""))
         compose.onNodeWithText("Installing…").assertIsNotEnabled()
     }
@@ -197,6 +198,9 @@ class PluginStorePageTest {
         compose.waitForIdle()
         assertEquals(listOf("install 1.2.0"), did)
         compose.onNodeWithText("Install").assertIsNotEnabled()
+        // One that gives up lets it be tried again, and no timer of the first try gets in the way.
+        answer.completeExceptionally(ServerError(500, "npm is busy."))
+        compose.onNodeWithText("npm is busy.").assertIsDisplayed()
     }
 
     @Test fun oneThatSomeoneElseBeganMeanwhileIsNotAskedForAgain() {
@@ -209,5 +213,25 @@ class PluginStorePageTest {
         asked.complete(Unit)
         compose.onAllNodesWithText("Install Tides?").assertCountEquals(0)
         assertEquals(emptyList<String>(), did)
+    }
+
+    @Test fun withoutAnAnswerAboutWhatComesAlongNothingIsInstalled() {
+        asked = CompletableDeferred()
+        showOne("signalk-zz-tides")
+        compose.onNodeWithText("Install").performClick()
+        compose.onNodeWithText("Install").assertIsNotEnabled()
+        asked.completeExceptionally(java.io.IOException("Can’t reach Signal K."))
+        compose.onNodeWithText("Couldn’t install Tides").assertIsDisplayed()
+        compose.onNodeWithText("Can’t reach Signal K.").assertIsDisplayed()
+        assertEquals(emptyList<String>(), did)
+    }
+
+    @Test fun oneThePageBeganBeforeItWasLeftCannotBeAskedForAgain() {
+        isInstalling = true
+        showOne("signalk-zz-charts")
+        compose.onNodeWithText("Install").assertIsNotEnabled()
+        isInstalling = false
+        compose.onNodeWithText("Install").performClick()
+        assertEquals(listOf("install 1.2.0"), did)
     }
 }

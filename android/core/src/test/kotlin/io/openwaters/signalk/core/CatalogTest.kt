@@ -97,11 +97,9 @@ class CatalogTest {
         // The server said "there" is installed, and the list of what is installed knows better.
         assertEquals(listOf("Charts", "there", "unlisted"), along)
         assertEquals(listOf("Charts", "have", "unlisted"), catalog.comesAlong(tides, detail, Plugins()))
-        // Without an answer about the plugin, or with one that leaves it out, what the store's list says counts.
+        // With an answer that leaves it out, what the store's list says counts.
         val listed = tides.copy(requires = listOf("charts", "have"))
-        assertEquals(listOf("Charts"), catalog.comesAlong(listed, null, plugins("have")))
         assertEquals(listOf("Charts"), catalog.comesAlong(listed, Json.parseToJsonElement("""{"name":"tides","requires":[]}"""), plugins("have")))
-        assertEquals(emptyList<String>(), catalog.comesAlong(tides, Json.parseToJsonElement("\"<html>\""), plugins()))
         assertEquals("It needs Charts, there, and unlisted, which are installed with it.", Catalog.alongWith(along))
         assertEquals("It needs Charts, which is installed with it.", Catalog.alongWith(listOf("Charts")))
         assertEquals("It needs A, B, and C, which are installed with it.", Catalog.alongWith(listOf("A", "B", "C")))

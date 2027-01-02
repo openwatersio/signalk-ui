@@ -72,7 +72,7 @@ class Catalog(val all: List<Plugin>, private val unlisted: Set<String> = emptySe
      * list of everything says what a plugin requires only for a while after a search, and the answer about one plugin
      * leaves it out when npm couldn't be asked, so what either of them names counts.
      */
-    fun comesAlong(plugin: Plugin, detail: JsonElement?, plugins: Plugins): List<String> {
+    fun comesAlong(plugin: Plugin, detail: JsonElement, plugins: Plugins): List<String> {
         val installed = plugins.installed.mapTo(mutableSetOf()) { it.id }
         val required = detail["requires"].array.orEmpty().mapNotNull { required ->
             val id = required.string ?: required["name"].string

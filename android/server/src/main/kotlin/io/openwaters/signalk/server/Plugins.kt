@@ -7,6 +7,8 @@ import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -75,42 +77,65 @@ suspend fun Session.loadCatalog(maxAgeMs: Long = 0) {
 }
 
 /**
- * What the server says of one plugin in the store, or null when it can't be had. Its `requires` is what the server goes
- * by when it installs, as a list of `name` and `installed`. It is empty too when the server couldn't ask npm, and it
- * keeps that for six hours.
+ * What the server says of one plugin in the store. Its `requires` is what the server goes by when it installs, as a
+ * list of `name` and `installed`. It is empty too when the server couldn't ask npm, and it keeps that for six hours.
+ *
+ * @throws IOException when there is no answer about the plugin, which is not the same as a plugin that requires nothing.
  */
-suspend fun Session.pluginDetail(id: String): JsonElement? = scope.async(line) {
+suspend fun Session.pluginDetail(id: String): JsonObject = scope.async(line) {
     val before = era
-    try {
-        val http = reachable()
-        http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) }).takeIf { it is JsonObject && isStill(before, http) }
-    } catch (_: IOException) {
-        null
-    }
+    val http = reachable()
+    val detail = http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) })
+    if (detail !is JsonObject || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
+    detail
 }.await()
 
 /** How old the store's offer may be when someone opens it, as the web keeps it. */
 const val CATALOG_AGE_MS = 10 * 60_000L
 
 /**
- * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered. A
- * restart waits while this asks and reads the store again, and reads the store itself before it goes.
+ * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered.
+ * Until the store lists the change, or has had [newsMs] to do so, the package is among [Session.installs]: a restart
+ * waits for it, and asking for it again does nothing.
+ *
+ * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
+ * @throws IOException when the server refused, or when it didn't answer and the store doesn't list the change either.
  */
-suspend fun Session.installPlugin(id: String, version: String) {
+suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
     scope.async(line) {
+        if (id in installsNow.value) return@async
         // A restart that is on its way would cut it off.
         if (housekeeping.value.restart in listOf(Restart.Asking, Restart.Waiting, Restart.Slow)) throw IOException(Session.UNREACHABLE)
         val http = reachable()
         val before = era
-        installsStarting++
+        fun change() = pluginsNow.value.plugins.all.find { it.id == id }?.change
+        val was = change()
+        installsNow.update { it + id }
         try {
-            http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))))
-            if (isStill(before, http)) readStore(http)
+            // Without an answer the server can have taken it all the same.
+            val unanswered = try {
+                http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)
+                null
+            } catch (error: IOException) {
+                if (error is ServerError) throw error
+                error
+            }
+            if (isStill(before, http)) {
+                readStore(http)
+                if (withTimeoutOrNull(newsMs) { pluginsNow.first { change() != was } } != null) return@async
+            }
+            unanswered?.let { throw it }
         } finally {
-            installsStarting--
+            installsNow.update { it - id }
         }
     }.await()
 }
+
+/** How long the server may take to answer an install, which is longer than it may take over anything else. */
+const val INSTALL_LIMIT_MS = 60_000L
+
+/** How long the store has to list an install that was asked for. */
+const val NEWS_LIMIT_MS = 10_000L
 
 /** A plugin that was never set up has settings that only a person can fill in, so it wasn't started. */
 class NeedsSettings : IOException()

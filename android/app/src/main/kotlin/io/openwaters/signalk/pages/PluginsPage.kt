@@ -98,11 +98,7 @@ import java.text.DateFormat
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.Date
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-/** How long Install waits for the server's news of an install it has taken. */
-private const val NEWS_LIMIT_MS = 10_000L
 
 /** The web UI's page for updating plugins, until the app has its own. */
 private const val UPDATES_PAGE = "/plugins/updates"
@@ -286,6 +282,7 @@ fun PluginPage(session: Session, id: String, pictures: ImageLoader, onBack: () -
     AdminsOnly(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
     val store by session.catalog.collectAsStateWithLifecycle()
+    val installs by session.installs.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
     val access by session.state.collectAsStateWithLifecycle()
     val here = state.plugins.all.find { it.id == id }
@@ -301,7 +298,7 @@ fun PluginPage(session: Session, id: String, pictures: ImageLoader, onBack: () -
         isOffline = store.isOffline,
         comesAlong = { (store.catalog ?: Catalog(emptyList())).comesAlong(it, session.pluginDetail(id), session.plugins.value.plugins) },
         restart = if (house.waitingForRestart == null) null else ({ HousekeepingRow(session, house, null, isOpen = access.access?.isOpen == true, 0, 1, onOpen) }),
-        onInstall = { version -> session.installPlugin(id, version) },
+        isInstalling = id in installs, onInstall = { version -> session.installPlugin(id, version) },
     ) { pluginId, isEnabled ->
         session.setPluginEnabled(pluginId, isEnabled)
     }
@@ -310,7 +307,7 @@ fun PluginPage(session: Session, id: String, pictures: ImageLoader, onBack: () -
 @Composable
 internal fun PluginDetails(
     id: String, plugin: Plugin?, isPending: Boolean, error: String?, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit,
-    isOffline: Boolean = false, comesAlong: suspend (Plugin) -> List<String> = { emptyList() }, restart: (@Composable () -> Unit)? = null, onInstall: suspend (version: String) -> Unit = {},
+    isOffline: Boolean = false, comesAlong: suspend (Plugin) -> List<String> = { emptyList() }, restart: (@Composable () -> Unit)? = null, isInstalling: Boolean = false, onInstall: suspend (version: String) -> Unit = {},
     onEnable: suspend (pluginId: String, isEnabled: Boolean) -> Unit,
 ) {
     val failure = remember { Failure() }
@@ -322,7 +319,7 @@ internal fun PluginDetails(
             else -> Message("Not found", if (isOffline) "It isn’t installed, and the plugin store can’t be loaded without the internet." else "There’s nothing called $id.", Modifier.padding(it))
         }
     }
-    if (installed == null) return PluginOffer(plugin, comesAlong, icon, restart, onBack, onOpen, onInstall)
+    if (installed == null) return PluginOffer(plugin, comesAlong, icon, restart, onBack, onOpen, isInstalling, onInstall)
     val running = installed.plugin
     val pluginId = installed.pluginId
     val status = installed.status
@@ -391,40 +388,31 @@ private fun LazyListScope.changed(plugin: Plugin, restart: (@Composable () -> Un
 @Composable
 private fun PluginOffer(
     plugin: Plugin, comesAlong: suspend (Plugin) -> List<String>, icon: @Composable (Plugin) -> Unit, restart: (@Composable () -> Unit)?, onBack: () -> Unit, onOpen: (Screen) -> Unit,
-    onInstall: suspend (version: String) -> Unit,
+    isInstalling: Boolean, onInstall: suspend (version: String) -> Unit,
 ) {
     val failure = remember { Failure() }
     val scope = rememberCoroutineScope()
     // What comes along, while the question about it is open.
     var asking by remember { mutableStateOf<List<String>?>(null) }
-    // Once the server has taken it, the button waits for the server's news of it, so that nobody asks twice.
-    var isStarting by remember { mutableStateOf(false) }
-    // News of a change ends the wait and the question. One that failed earlier stays, and is no news.
-    LaunchedEffect(plugin.change) {
-        if (plugin.change != null) {
-            isStarting = false
-            asking = null
-        }
-    }
+    // The server is being asked what comes along, or to install. The session knows of an install this page began before.
+    var isAsking by remember { mutableStateOf(false) }
+    val isStarting = isAsking || isInstalling
+    // News of a change ends the question. One that failed earlier stays, and is no news.
+    LaunchedEffect(plugin.change) { if (plugin.change != null) asking = null }
     val now by rememberUpdatedState(plugin)
     fun start(isAsked: Boolean) {
-        isStarting = true
+        isAsking = true
         scope.launch {
             try {
                 val along = if (isAsked) emptyList() else comesAlong(plugin)
                 // Someone else can have begun it while the server was asked what comes along.
                 if (now.change?.step in listOf(PluginChange.Step.WORKING, PluginChange.Step.WAITING, PluginChange.Step.DONE)) return@launch
-                if (along.isEmpty()) {
-                    onInstall(plugin.version)
-                    // News that never comes, or that says what the page says already, doesn't hold the button for good.
-                    delay(NEWS_LIMIT_MS)
-                } else {
-                    asking = along
-                }
+                if (along.isEmpty()) onInstall(plugin.version) else asking = along
             } catch (error: IOException) {
                 failure.say("Couldn’t install ${plugin.name}", wordsFor(error))
+            } finally {
+                isAsking = false
             }
-            isStarting = false
         }
     }
     // While it's happening, the button stays where it was pressed and says so.
