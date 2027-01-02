@@ -112,17 +112,17 @@ fun AddServerPage(
 
     /**
      * @param id tells a boat from another with its name.
-     * @param trusted the certificate someone just agreed to, and where.
+     * @param trusted every certificate someone agreed to since the boat was chosen, by address.
      * @param self the boat that said it is there, which no other may answer for.
      */
     fun connect(
-        urls: List<String>, name: String?, tried: String, id: String = tried, trusted: Pair<String, String>? = null, self: String? = null,
+        urls: List<String>, name: String?, tried: String, id: String = tried, trusted: Map<String, String> = emptyMap(), self: String? = null,
     ) {
         if (trying != null) return
         trying = id
         error = null
         attempt = scope.launch {
-            when (val reached = servers.reach(urls, listOfNotNull(trusted).toMap(), self)) {
+            when (val reached = servers.reach(urls, trusted, self)) {
                 is Reached.Boat -> {
                     val isKnown = servers.known(reached) != null
                     val last = servers.open.value?.id
@@ -132,9 +132,9 @@ fun AddServerPage(
                     else error = "${servers.known(reached)?.saved?.value?.name} uses https at this address. " +
                         "To use plain http instead, remove the boat and add it again."
                 }
-                is Reached.NewCertificate -> asking = Asking(reached.url, reached.sha256, reached.name, urls, name, tried, id, self)
+                is Reached.NewCertificate -> asking = Asking(reached.url, reached.sha256, reached.name, urls, name, tried, id, self, trusted)
                 // It changed since someone agreed to it a moment ago.
-                is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, reached.name, urls, name, tried, id, self)
+                is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, reached.name, urls, name, tried, id, self, trusted)
                 Reached.AnotherBoat -> error = anotherBoat(tried)
                 Reached.Nobody -> error = "Can’t reach $tried. Check that you’re on the boat’s Wi-Fi."
             }
@@ -233,7 +233,7 @@ fun AddServerPage(
             confirmButton = {
                 TextButton({
                     asking = null
-                    connect(question.urls, question.name, question.tried, question.id, question.url to question.sha256, question.self)
+                    connect(question.urls, question.name, question.tried, question.id, question.trusted + (question.url to question.sha256), question.self)
                 }) { Text("Trust certificate") }
             },
             dismissButton = { TextButton({ asking = null }) { Text("Cancel") } },
@@ -243,7 +243,7 @@ fun AddServerPage(
 
 private class Asking(
     val url: String, val sha256: String, val certificate: String, val urls: List<String>, val name: String?, val tried: String, val id: String,
-    val self: String?,
+    val self: String?, val trusted: Map<String, String>,
 )
 
 /** What a boat that said it is there gets, when a different boat is at its address. */

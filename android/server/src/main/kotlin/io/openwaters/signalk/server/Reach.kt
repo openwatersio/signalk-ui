@@ -37,8 +37,13 @@ internal const val ATTEMPT_LIMIT_MS = 5000L
  * heard first, and one that changed rules out an address without https.
  *
  * @param self the boat to find. Without one, any boat will do.
+ * @param isNew whether the boat is one being added. Its own address can be behind a certificate nobody has agreed to
+ *   yet while another boat answers at another, so the certificate is asked about first. At a saved boat's address such
+ *   a certificate is more likely another boat's, and agreeing to it drops the sign-in there.
  */
-suspend fun Clients.reach(urls: List<String>, certificates: Map<String, String>, self: String? = null): Reached = coroutineScope {
+suspend fun Clients.reach(
+    urls: List<String>, certificates: Map<String, String>, self: String? = null, isNew: Boolean = false,
+): Reached = coroutineScope {
     val answers = urls.associateWith { url -> async { identify(url, certificates[url]) } }
     fun isWanted(reached: Reached) = reached is Reached.Boat && (self == null || reached.self == self)
     try {
@@ -57,8 +62,8 @@ suspend fun Clients.reach(urls: List<String>, certificates: Map<String, String>,
             if (isWanted(reached)) return@coroutineScope reached
             heard += reached
         }
-        // A certificate to ask about can be the wanted boat's, which another boat at an earlier address says nothing about.
-        heard.firstOrNull { it != Reached.Nobody && it !is Reached.Boat } ?: if (heard.any { it is Reached.Boat }) Reached.AnotherBoat else Reached.Nobody
+        val other = heard.firstOrNull { it != Reached.Nobody && !(isNew && it is Reached.Boat) } ?: heard.firstOrNull { it != Reached.Nobody }
+        if (other is Reached.Boat) Reached.AnotherBoat else other ?: Reached.Nobody
     } finally {
         coroutineContext.cancelChildren()
     }

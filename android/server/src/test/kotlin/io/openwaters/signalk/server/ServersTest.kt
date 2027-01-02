@@ -588,6 +588,24 @@ class ServersTest {
         }
     }
 
+    /** Both addresses of the boat that was chosen are another boat's. Each agreed certificate is kept, so it ends. */
+    @Test fun endsWhenEveryCertificateIsAnotherBoats() = runBlocking<Unit> {
+        val wrens = List(2) { boat("urn:mrn:signalk:uuid:wren", certificate = HeldCertificate.Builder().build()) }
+        val urls = wrens.map { it.url }
+        val first = servers.reach(urls, self = AURORA) as Reached.NewCertificate
+        val second = servers.reach(urls, mapOf(first.url to first.sha256), AURORA) as Reached.NewCertificate
+        assertEquals(urls.toSet(), setOf(first.url, second.url))
+        assertEquals(Reached.AnotherBoat, servers.reach(urls, mapOf(first.url to first.sha256, second.url to second.sha256), AURORA))
+    }
+
+    /** At a saved boat's address an unknown certificate is more likely another boat's, and agreeing drops the sign-in there. */
+    @Test fun aSavedBoatIsNotAskedAboutACertificateBehindAnotherBoat() = runBlocking<Unit> {
+        val wren = boat("urn:mrn:signalk:uuid:wren")
+        val secure = boat("urn:mrn:signalk:uuid:wren", certificate = HeldCertificate.Builder().build())
+        assertEquals(Reached.AnotherBoat, Clients().reach(listOf(wren.url, secure.url), emptyMap(), AURORA))
+        assertEquals(secure.url, (Clients().reach(listOf(wren.url, secure.url), emptyMap(), AURORA, isNew = true) as Reached.NewCertificate).url)
+    }
+
     @Test fun findsOnlyThatBoatBehindACertificateToo() = runBlocking<Unit> {
         val certificate = HeldCertificate.Builder().build()
         val wren = boat("urn:mrn:signalk:uuid:wren", certificate = certificate)
