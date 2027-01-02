@@ -208,7 +208,7 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 
 - **An upright tablet** has the same cells turned, 6 columns by 9 rows, so nothing is stretched tall and narrow. Everything keeps its size and goes in reading order, each in the first space it fits, which puts a chart at the top and what was beside it underneath. Once something is moved, resized or added there, it has an arrangement of its own, and the two are changed separately. A phone follows the wide one alone.
 - **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
-- **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
+- **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight under the chart. Pulling it up shows every widget over the chart, and never covers all of it. On a phone held upright it is one piece with [the bottom row](navigation.md#on-a-phone), and pulling it down hides the numbers, so only its handle is left. The chart ends where the panel starts, and the phone remembers for each dashboard whether the numbers are hidden. Editing opens the panel. Joining it to the row and hiding the numbers are not built.
 - **Reading order** is by row, then from left to right. A phone draws a widget at the size nearest to its place: one or two units each way.
 - **A phone's order can differ.** Moving something on a phone changes the order on every phone that shows the layout, and leaves the arrangement on larger screens alone.
 
@@ -256,11 +256,11 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### Moving between dashboards
 
-- **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
+- **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. On [a phone](navigation.md#on-a-phone) that is its name in the bottom row, where a swipe goes to the next one and a touch lists them all.
 - **The first is headed by [the boat's name](#the-header),** with the time and what the boat is doing, unless an app is shown on it, which needs the height. Every other is headed by its own name. The first is called Home and has a house for its icon until someone changes them.
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
 - **The address holds the dashboard,** by [its name](navigation.md#dashboards), as in `/dashboard/sailing`, so a link to it can be saved, shared or set as what a helm display opens on. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
-- **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu.
+- **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu or the bottom row.
 - **The background photo stays put** behind every dashboard.
 
 ### Arranging dashboards

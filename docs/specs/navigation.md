@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web. The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web, except for [the layout on a phone](#on-a-phone). The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Until the layout is built, a phone has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -16,9 +16,9 @@ What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), 
 
 A line parts the dashboards from the rest where there is room for one. In a menu down the side of the web, Notifications and Settings are at the foot.
 
-A dashboard has one way in on every screen, which is its place in the menu. There are no tabs, dots or swiping between them. On the web, Back returns to the page before, as it does from any place in the menu. The phone apps follow each system: on [Android](../design/android.md#moving-around) Back leads to Home, and an iPhone has no Back between tabs.
+A dashboard has one way in on every screen, which is its place in the menu. On [a phone](#on-a-phone) that place is the dashboard's name in the bottom row. On the web, Back returns to the page before, as it does from any place in the menu. The phone apps follow each system: on [Android](../design/android.md#moving-around) Back leads to Home, and on an iPhone it closes what is open over a dashboard.
 
-The first dashboard is headed by the boat's name, unless an app is shown on it, and every other one by its own name. A dashboard without an icon has a plain one in the menu, and nothing is saved for it.
+On a screen wider than a phone, the first dashboard is headed by the boat's name, unless an app is shown on it, and every other one by its own name. A dashboard without an icon has a plain one in the menu, and nothing is saved for it.
 
 A side menu or a rail with more places than the screen has height for scrolls, above Notifications and Settings, which stay in sight.
 
@@ -26,26 +26,30 @@ A side menu or a rail with more places than the screen has height for scrolls, a
 
 | Screen | Menu |
 | --- | --- |
-| **Phone, web and Android** | A bar along the bottom |
-| **iPhone** | The system's tab bar |
+| **Phone** | [A row along the bottom](#on-a-phone) |
 | **Tablet and laptop, web** | Down the left, as [icons with small names](#the-side-menu) |
 | **iPad** | The system's bar, as a sidebar or across the top. Its own button changes between them |
 | **Android tablet** | A rail at the side |
 
-### Five places on a phone
+### On a phone
 
-A phone's bar has room for five. With five places or fewer, all of them show. With more, the last two are always Notifications and "…", called More. The first three places fill the rest, and More has what is left. It opens upward from its button, so what comes next in the menu is at the bottom, nearest to the button, and Settings is at the top. A line parts the dashboards from the rest. So Settings and Plugins go into More first, then Data, then the dashboards from the end. Notifications never does, since an alarm has to be in sight.
+A dashboard is what someone wants from day to day, and Data and Settings are opened now and then. So on a phone the dashboard that shows has the middle of the bottom row, and the rest is behind a menu beside it.
 
-| Dashboards | In the bar, for an admin on the web | In More, from the bottom up |
-| --- | --- | --- |
-| **One** | Home, Data, Plugins, Notifications, Settings | |
-| **Two** | Home, Sailing, Data, Notifications, More | Plugins, Settings |
-| **Three** | Home, Sailing, Electrical, Notifications, More | Data, Plugins, Settings |
-| **Seven** | Home, Sailing, Electrical, Notifications, More | Tanks, Engines, Anchor, Passage, then above the line Data, Plugins, Settings |
+| Where | What is there |
+| --- | --- |
+| **Bottom row** | The menu at the left, with Data, Plugins for admins, and Settings. The dashboard that shows in the middle, with its icon and name. Search at the right |
+| **Top, at the left** | The boat's name. In the phone apps it is where someone switches boats |
+| **Top, at the right** | The dashboard's own buttons, its "…" menu, and the bell for [Notifications](#notifications) in the corner |
 
-From three dashboards up, Data is in More. The dashboards a [template](home.md#templates) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, two dashboards, Data, Notifications and Settings fill the bar without More.
+- **Swiping the dashboard's name goes to the next or the previous one,** in order, and stops at each end. The swipe is on the name alone, so dragging a chart still pans the chart.
+- **Touching the name lists every dashboard,** with a mark on the one that shows. Everything the swipe does can be done there. With only one dashboard the name does neither.
+- **The row is the same size on every dashboard** and doesn't depend on scrolling to get small, since most dashboards don't scroll. A dashboard leaves room for it, so nothing is under it at the end.
+- **Data, Plugins, Settings and Notifications open over the dashboard, with Back,** and have no bottom row. Back leads to the dashboard.
+- **Search finds dashboards and apps,** and will hold [the search for everything](../structure.md#search).
+- **An alarm has a red line above the bottom row,** or at the foot of a page without one, on every page but Notifications. It has room of its own, so it covers no button of a chart while the panel under it is closed.
+- **A dashboard with an app shown in place** has its widgets in [a panel joined to the row](home.md#on-other-screens).
 
-On the web, More opens a menu above the bar. On an iPhone it is the system's own page. On Android it is a sheet, which is ours to build.
+A phone on its side has the same row on an iPhone. On the web and Android the menu is at the side there, as on a tablet.
 
 ### The side menu
 
@@ -53,33 +57,34 @@ On the web, the side menu is icons with small names on every screen wider than a
 
 ## Editing the dashboards
 
-"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows. It is the same on every size of screen.
+"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows.
 
-There is no screen that lists the dashboards. A list would change them away from where they are, and be one more screen to learn. A dashboard's place in the menu doesn't open its name, icon and removal either: on a phone with a full bar, only the dashboard that is showing could be changed that way, and an iPhone's own bar can't do it.
+There is no separate screen for arranging them. That would change them away from where they are, and be one more screen to learn.
 
 | To | While editing |
 | --- | --- |
-| **Name it** | Its heading is a field. The first dashboard, which is headed by the boat's name, shows its own name there |
+| **Name it** | Its heading is a field. On a phone, and for a first dashboard headed by the boat's name, the field takes the place of the boat's name |
 | **Change its icon** | Touch the icon beside the name, which opens the icons to choose from |
 | **Add one** | "Dashboard", the last of what the "+" button lists. It goes on to an empty one, and what each [template](home.md#templates) can make. The new one shows at once, with its name selected to be typed over |
-| **Order them** | Drag one to its place in the menu, where each has a handle. All of it can be dragged, not only the handle. "Move earlier" and "Move later" in the "…" menu do the same without a drag, for a wet screen or a keyboard |
+| **Order them** | Drag one to its place in the menu, where each has a handle. On a phone that is the list of dashboards. All of it can be dragged, not only the handle. "Move earlier" and "Move later" in the "…" menu do the same without a drag, for a wet screen or a keyboard |
 | **Remove it** | "Remove dashboard" in the "…" menu. A dashboard with something on it asks first. The last one left can't be removed |
 | **Change another one** | Touch it in the menu. It opens, still being edited, and takes the changes along |
 
-- **On a phone a dashboard is dragged within the bar, and between the bar and More.** One held over More opens it. The place it will have is marked, since the bar and More run in different directions. In a side menu the others make way.
+- **On a phone the list of dashboards also has "Add a dashboard",** at its end, while editing. The menu and search can't be opened then.
+- **On a phone the bell makes room for the name while editing.** A notification still pops up when it arrives, below the top row, so it never covers Done. An alarm keeps its line.
+- **The others make way** for a dashboard that is being dragged.
 - **Outside editing nothing in the menu can be dragged,** so a touch that slips still opens the place it was on.
 - **Home is a dashboard like any other.** It can be named, given another icon, moved and removed. It is called Home, with a house, until someone changes that, and it keeps both when another is put before it. Whichever dashboard is first is the one that `/` opens.
 - **The menu follows each change,** and the dashboard that is showing stays the one that shows wherever it is moved.
 - **Nothing is saved until Done.** Cancel leaves the dashboards as they were. When the one that is showing was added, or the one the editing started on was removed, it goes back to where the editing started. For an admin, Done asks [whom it is for](home.md#saving).
-- **The phone apps follow this.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places. If that is offered as well, it saves the same order, and keeps Notifications in the bar.
 
 ## Notifications
 
-Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
+Notifications is a place in the menu, just before Settings, on every screen wider than a phone. On a phone it is a bell in the top right corner. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
 
-That is its one place on every page, and no bell is beside a page's buttons. The menu is where someone looks for the main parts of the app, and a place in it stays put when the page changes, while a page's buttons differ from page to page. On a phone this costs the bar one dashboard.
+That is its one place on every page. The menu stays put when the page changes, and so does the bell: it is always last, in the corner, and a page's own buttons are to the left of it. An open app has it too. Only [editing](#editing-the-dashboards) hides it.
 
-A message over the page can lead there too. On a phone its tab [always shows](#five-places-on-a-phone), except under [an open app](#an-open-app), whose "…" menu has Notifications with its number. An alarm shows over the app by itself.
+A message over the page can lead there too. An alarm shows over an open app by itself.
 
 ## An open app
 
@@ -88,14 +93,15 @@ An app opens under a slim bar of ours. It holds, from the left:
 - **Back**
 - **The app's name**
 - **"…",** a menu with the other places where the main menu isn't there, then "Reload", and "Open in new tab" on the web
+- **The bell,** on a phone
 
 Back leads to the page before the app, whatever was done inside it, or to Home when the app was opened from a link. Safari before 26.2 and Firefox before 147 can't tell the app's own steps apart, so there it always leads Home. Reload keeps the page of the app that is open. The bar is there while an app loads, when it fails, and when it is gone. An app shown on a dashboard has no bar.
 
 The rest of the screen is the app's:
 
 - **On a wide screen of the web,** the menu stays beside it.
-- **On a phone, upright or on its side,** nothing is under it or beside it, on the web and in both phone apps. A chart needs the height more than someone looking at it needs the tabs, which would take 11% of it on an iPhone. The phone apps do the same on a tablet.
-- **The other places are in "…",** two touches away: Data, Plugins for admins on the web, Notifications and Settings. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
+- **On a phone, upright or on its side,** nothing is under it or beside it, on the web and in both phone apps. A chart needs the height more than someone looking at it needs the menu. The phone apps do the same on a tablet.
+- **The other places are in "…",** two touches away: Data, Plugins for admins on the web, and Settings, with Notifications where there is no bell. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
 - **Coming back** to the place the app was opened from finds the app still open on iOS and Android. On Android it loads again.
 - **An alarm still shows over the app,** just under the bar, and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
 
