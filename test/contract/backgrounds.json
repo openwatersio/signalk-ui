@@ -222,6 +222,378 @@
       }
     },
     {
+      "name": "takes the step that applies now for the sky",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T09:00:00Z",
+          "description": "Clouds overcast clouds"
+        },
+        {
+          "date": "2026-06-21T11:00:00Z",
+          "description": "Clouds scattered clouds"
+        },
+        {
+          "date": "2026-06-21T13:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "cloud"
+      }
+    },
+    {
+      "name": "takes the next step when it starts within a step from now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T14:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T17:00:00Z",
+          "description": "Clouds"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "leaves out the next step when it starts later than a step from now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T16:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T19:00:00Z",
+          "description": "Clouds"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "takes a step alone when it starts within an hour",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "leaves out a step alone that starts later than an hour from now",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T14:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "knows no sky from a forecast that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T03:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T04:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T05:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "knows no fair sky from a step alone that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "knows no foul weather from a step alone that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "keeps the last step for as long as the steps are apart",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T07:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {
+        "sky": "rain"
+      }
+    },
+    {
+      "name": "ends the last step after that",
+      "now": "2026-06-21T14:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T07:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T10:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "ends a step when the next one starts",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T11:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "takes the sky the boat publishes before the step that applies now",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Clouds overcast clouds"
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "overcast"
+      }
+    },
+    {
+      "name": "takes rain the boat publishes",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Rain"
+          }
+        }
+      },
+      "expected": {
+        "sky": "rain"
+      }
+    },
+    {
+      "name": "leaves it to the forecast when what the boat publishes says nothing",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": " "
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "keeps a storm in force under a fair sky the boat publishes",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Clear"
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T11:30:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T12:30:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {
+        "sky": "storm"
+      }
+    },
+    {
+      "name": "knows no sky from an old forecast when the boat publishes only wind",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "wind": {
+            "speed": {
+              "value": 3
+            }
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T03:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T04:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T05:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "takes the sky the boat publishes over an old forecast",
+      "now": "2026-06-21T12:00:00Z",
+      "environment": {
+        "forecast": {
+          "description": {
+            "value": "Clear"
+          }
+        }
+      },
+      "forecast": [
+        {
+          "date": "2026-06-21T03:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T04:00:00Z",
+          "description": "Thunderstorm"
+        },
+        {
+          "date": "2026-06-21T05:00:00Z",
+          "description": "Thunderstorm"
+        }
+      ],
+      "expected": {
+        "sky": "clear"
+      }
+    },
+    {
+      "name": "takes no foul weather beyond half a day from steps that are far apart",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T12:00:00Z",
+          "wind": {
+            "speedTrue": 3
+          }
+        },
+        {
+          "date": "2026-06-22T12:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-23T12:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "goes by the narrowest gap for a forecast that has yet to start",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-21T14:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T15:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-21T16:00:00Z",
+          "description": "Clear"
+        },
+        {
+          "date": "2026-06-22T16:00:00Z",
+          "description": "Clear"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "goes by the narrowest gap for a forecast that ended",
+      "now": "2026-06-21T12:00:00Z",
+      "forecast": [
+        {
+          "date": "2026-06-20T09:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-20T10:00:00Z",
+          "description": "Rain"
+        },
+        {
+          "date": "2026-06-21T09:00:00Z",
+          "description": "Rain"
+        }
+      ],
+      "expected": {}
+    },
+    {
       "name": "leaves out steps whose time can't be read",
       "now": "2026-06-21T12:00:00Z",
       "forecast": [

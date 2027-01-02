@@ -19,12 +19,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   categoryName,
   DECIMALS,
+  NAME_TAKEN,
+  changedPlace,
   changedPreset,
   copiedPreset,
   exportPreset,
   hasDecimals,
   isNameTaken,
-  presetId,
+  newPlace,
   shownCategories,
   unitChoices,
   unitQueries,
@@ -61,12 +63,16 @@ export function PresetPage() {
   const client = useQueryClient()
   const [isDeleting, setIsDeleting] = useState(false)
   const isCustom = !!list?.custom?.some((p) => p.name === id)
-  const isGone = presetQuery.error instanceof ServerError && presetQuery.error.status === 404
+  const isBuiltIn = !isCustom && !!list?.builtIn?.some((p) => p.name === id)
+  const isGone =
+    (presetQuery.error instanceof ServerError && presetQuery.error.status === 404) ||
+    // It was there when it was read, and a list from after that doesn't have it.
+    (!!list && !isCustom && !isBuiltIn && listQuery.dataUpdatedAt > presetQuery.dataUpdatedAt && presetQuery.isSuccess)
   const preset = presetQuery.data
   const title = preset?.name ?? id
 
   // A built-in preset can't change, so editing one makes a new preset.
-  if (isAdmin && preset && list && !isCustom && !definitionsQuery.isPending)
+  if (isAdmin && preset && list && isBuiltIn && !definitionsQuery.isPending)
     return <CopyEditor key={id} id={id} title={title} preset={preset} list={list} definitions={definitionsQuery.data} />
 
   return (
@@ -75,7 +81,8 @@ export function PresetPage() {
       back={home}
       menu={
         isAdmin &&
-        preset && (
+        preset &&
+        !isGone && (
           <>
             <DropdownMenuItem onClick={() => exportPreset(id, preset)}>
               <Download /> Export
@@ -203,13 +210,10 @@ export function Editor({
     setSeen(preset)
     if (!isChanged) reset(preset)
   }
-  const save = useSavePreset()
+  const save = useSavePreset(failed('save'))
+  const client = useQueryClient()
   const sayUnfinished = useSayPresetUnfinished()
-  const problem = !name.trim()
-    ? 'Give it a name'
-    : isNameTaken(name, id, list)
-      ? 'Another preset has this name'
-      : undefined
+  const problem = !name.trim() ? 'Give it a name' : isNameTaken(name, id, list) ? NAME_TAKEN : undefined
   const change = (category: string, next: Partial<UnitPreference>) =>
     setCategories((current) => ({ ...current, [category]: { ...current[category], ...next } }))
   return (
@@ -219,32 +223,31 @@ export function Editor({
         event.preventDefault()
         const submitted = { name: name.trim(), categories }
         const before = preset
-        save.mutate(
-          { id, preset: changedPreset(preset, submitted.name, categories) },
-          {
-            onSuccess: (warning) => {
-              // Another save may have landed after this one, and then the form shows that. A refetch that failed
-              // leaves the preset as it was before, which isn't someone else's change.
-              const now = fromServer(latest.current)
-              const isOurs =
-                now.name === submitted.name && JSON.stringify(now.categories) === JSON.stringify(categories)
-              if (latest.current !== before && !isOurs) reset(latest.current)
-              else {
-                setBase(submitted)
-                // Anything typed while saving stays.
-                setName((current) => (current === name ? submitted.name : current))
-              }
-              sayUnfinished('Saved', warning)
-            },
-            onError: failed('save')
+        save.mutate((now) => changedPlace(id, changedPreset(preset, submitted.name, categories), now), {
+          onSuccess: (saved) => {
+            // Another save may have landed after this one, and then the form shows that. A refetch that failed
+            // leaves the preset as it was before, which isn't someone else's change.
+            const now = fromServer(latest.current)
+            const isOurs = now.name === submitted.name && JSON.stringify(now.categories) === JSON.stringify(categories)
+            if (latest.current !== before && !isOurs) reset(latest.current)
+            else {
+              setBase(submitted)
+              // Anything typed while saving stays.
+              setName((current) => (current === name ? submitted.name : current))
+            }
+            sayUnfinished('Saved', saved?.warning)
           }
-        )
+        })
       }}
     >
       <LeaveGuard when={isChanged} isSaving={save.isPending} />
       <Fields
         name={name}
-        onName={setName}
+        onName={(next) => {
+          setName(next)
+          // The preset that has it may have been renamed or deleted since.
+          if (isNameTaken(next, id, list)) void client.invalidateQueries({ queryKey: unitQueries.presets.queryKey })
+        }}
         categories={categories}
         onChange={change}
         problem={problem}
@@ -281,31 +284,23 @@ function CopyEditor({
   list: PresetList
   definitions?: Record<string, UnitDefinition>
 }) {
-  const all = [...(list.builtIn ?? []), ...(list.custom ?? [])]
   const start = preset.categories ?? {}
   const [categories, setCategories] = useState(start)
   const [isNaming, setIsNaming] = useState(false)
   const isChanged = JSON.stringify(categories) !== JSON.stringify(start)
-  const save = useSavePreset()
+  const save = useSavePreset(failed('save it'))
+  const client = useQueryClient()
   const sayUnfinished = useSayPresetUnfinished()
   const navigate = useNavigate()
   const submit = (name: string) => {
     const newName = name.trim()
-    const id = presetId(
-      newName,
-      all.map((p) => p.name)
-    )
-    save.mutate(
-      { id, preset: copiedPreset(preset, title, newName, categories) },
-      {
-        onSuccess: (warning) => {
-          sayUnfinished(`Saved ${newName}`, warning)
-          // The new preset takes the built-in one's place, so Back goes to the list.
-          void navigate(`/settings/units/${id}`, { replace: true, state: SAVED })
-        },
-        onError: failed('save it')
+    save.mutate((now) => newPlace(copiedPreset(preset, title, newName, categories), now), {
+      onSuccess: (saved) => {
+        sayUnfinished(`Saved ${newName}`, saved?.warning)
+        // The new preset takes the built-in one's place, so Back goes to the list.
+        void navigate(`/settings/units/${saved!.id}`, { replace: true, state: SAVED })
       }
-    )
+    })
   }
   return (
     <Page
@@ -317,7 +312,11 @@ function CopyEditor({
             size="icon"
             aria-label="Save as a new preset"
             title="Save as a new preset"
-            onClick={() => setIsNaming(true)}
+            onClick={() => {
+              // A name that is taken or free may not be by now.
+              void client.invalidateQueries({ queryKey: unitQueries.presets.queryKey })
+              setIsNaming(true)
+            }}
           >
             <Check />
           </Button>
@@ -349,7 +348,7 @@ function CopyEditor({
         initial=""
         action="Save"
         isBusy={save.isPending}
-        problemWith={(name) => (isNameTaken(name, '', list) ? 'Another preset has this name' : undefined)}
+        problemWith={(name) => (isNameTaken(name, '', list) ? NAME_TAKEN : undefined)}
         onSubmit={submit}
         onClose={() => setIsNaming(false)}
       />

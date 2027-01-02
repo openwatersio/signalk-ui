@@ -86,7 +86,7 @@ fun FindApp(state: SearchBarState, apps: List<BoatApp>, dashboards: List<MenuPla
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            group(foundDashboards, "Dashboards") { place, index ->
+            group(foundDashboards, "Dashboards", key = { it.key }) { place, index ->
                 Row(place.label, index, foundDashboards.size, { close(); place.go() }, icon = place.icon)
             }
             group(found, "Apps".takeIf { dashboards.isNotEmpty() }, key = { it.id }) { app, index -> Row(app.name, index, found.size, { open(app) }, leading = { icon(app) }) }

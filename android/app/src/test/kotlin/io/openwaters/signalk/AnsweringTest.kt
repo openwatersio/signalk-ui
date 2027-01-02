@@ -913,6 +913,9 @@ class AnsweringTest {
         button("Edit").performClick()
     }
 
+    /** The boat has a save a moment before the page is done with it. */
+    private fun seeNoEditing() = compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Dashboard name")).fetchSemanticsNodes().isEmpty() }
+
     private fun editDashboards() {
         val before = everyones
         name.performTextInput("Helm")
@@ -953,7 +956,7 @@ class AnsweringTest {
         button("Done").performClick()
         button("Save for me").performClick()
         compose.waitUntil(10_000) { names(home) == listOf("Anchor watch", "Helm") }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Dashboard name")).fetchSemanticsNodes().isEmpty() }
+        seeNoEditing()
         val helm = (Json.parseToJsonElement(home)["home"]["pages"] as JsonArray).last()
         assertEquals(listOf("home", "compass"), listOf(helm["id"].string, helm["icon"].string))
         assertEquals(before, everyones)
@@ -967,7 +970,7 @@ class AnsweringTest {
         button("Keep editing").performClick()
         named("Helm two")
         choose("Cancel")
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Dashboard name")).fetchSemanticsNodes().isEmpty() }
+        seeNoEditing()
         assertEquals(listOf("Anchor watch", "Helm"), names(home))
 
         // For everyone, their own go.
@@ -987,6 +990,7 @@ class AnsweringTest {
         button("Done").performClick()
         button("Save for me").performClick()
         compose.waitUntil(10_000) { names(home) != null }
+        seeNoEditing()
         val own = home
         choose("Edit")
         choose("Move later")
@@ -997,7 +1001,7 @@ class AnsweringTest {
         button("Close").performClick()
         assertEquals(own, home)
         assertEquals(names(own)!!.reversed(), names(everyones))
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Dashboard name")).fetchSemanticsNodes().isEmpty() }
+        seeNoEditing()
         assertEquals("The first of their own shows", Screen.Home, navigator.current)
     }
 

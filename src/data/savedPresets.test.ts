@@ -3,11 +3,13 @@ import { afterAll, describe, expect, it } from 'vitest'
 import contract from '../../test/contract/saved/unit-presets.json'
 import {
   categoryName,
+  changedPlace,
   changedPreset,
   copiedPreset,
   hasDecimals,
   importTarget,
   isNameTaken,
+  newPlace,
   presetId,
   presetIn,
   shownCategories,
@@ -77,12 +79,38 @@ describe('what saving a preset sends', () => {
       categories[category] = next
     }
     const name = each.typed.trim()
-    const taken = [...(each.list.builtIn ?? []), ...(each.list.custom ?? [])].map((p) => p.name)
     const sent = each.from
-      ? { id: presetId(name, taken), preset: copiedPreset(each.preset, each.from, name, categories) }
-      : { id: each.id, preset: changedPreset(each.preset, name, categories) }
+      ? newPlace(copiedPreset(each.preset, each.from, name, categories), each.list)
+      : changedPlace(each.id!, changedPreset(each.preset, name, categories), each.list)
     // As it goes over the wire, where a setting that was taken away isn't there.
     check(each, JSON.parse(JSON.stringify(sent)))
+  })
+})
+
+describe('where a preset is saved, given what the boat has now', () => {
+  const named = (name: string) => changedPreset({}, name, {})
+  const now = {
+    builtIn: [{ name: 'metric', displayName: 'Metric System' }],
+    custom: [
+      { name: 'ours', displayName: 'Ours' },
+      { name: 'summer', displayName: 'Summer' }
+    ]
+  }
+  it('keeps a changed one where it is, under its own name or a free one', () => {
+    expect(changedPlace('ours', named('Ours'), now).id).toBe('ours')
+    expect(changedPlace('ours', named('Winter'), now).id).toBe('ours')
+  })
+  it('doesn’t make a deleted one again', () => {
+    expect(() => changedPlace('winter', named('Winter'), now)).toThrow('There’s no such preset')
+  })
+  it('refuses another’s name', () => {
+    expect(() => changedPlace('ours', named('Summer'), now)).toThrow('Another preset has this name')
+    expect(() => changedPlace('ours', named('Metric System'), now)).toThrow('Another preset has this name')
+    expect(() => newPlace(named('Summer'), now)).toThrow('Another preset has this name')
+  })
+  it('gives a new one an ID that nothing has', () => {
+    expect(newPlace(named('Metric'), now).id).toBe('metric-2')
+    expect(newPlace(named('Ours!'), now).id).toBe('ours-2')
   })
 })
 
