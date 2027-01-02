@@ -231,12 +231,17 @@ suspend fun Session.checkForUpdates(saysOffline: Boolean = true) {
         catalogReadAt = null
         catalogChecks++
         if (!isStill(before, http)) return@async
-        var isOffline = false
-        readStore(http) { isOffline = it["storeAvailable"].bool == false }?.let { throw it }
+        var isOffline: Boolean? = null
+        var reads = 0
+        // A read that a later one overtook says nothing of the store, so the check reads again to answer for itself.
+        while (isOffline == null && reads++ < STORE_READS && isStill(before, http)) readStore(http) { isOffline = it?.get("storeAvailable").bool == false }?.let { throw it }
         // A server that couldn't reach the store has checked nothing. One with its store turned off has nothing to check.
-        if (isOffline && saysOffline && isStill(before, http)) throw ServerError(503, STORE_OFFLINE)
+        if (isOffline == true && saysOffline && isStill(before, http)) throw ServerError(503, STORE_OFFLINE)
     }.await()
 }
+
+/** How often a check reads the store before it gives up on an answer of its own, which other reads keep overtaking. */
+private const val STORE_READS = 3
 
 /** The web's words for a store that can't be reached, in src/pages/UpdatesPage.tsx. */
 const val STORE_OFFLINE = "This needs the internet."

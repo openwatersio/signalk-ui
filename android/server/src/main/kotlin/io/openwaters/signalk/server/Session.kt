@@ -1185,28 +1185,31 @@ class Session(
     /**
      * Reads what the store has, and gives why it couldn't when this is still the latest read.
      *
-     * @param onAnswer is handed what this read was answered with, which the session leaves aside when another read or news overtook it.
+     * @param onAnswer is handed what this read was answered with, or nothing by a server with its store turned off. It isn't
+     * called when another read overtook this one: that one is newer, and this one says nothing.
      */
-    internal suspend fun readStore(http: Http, onAnswer: (JsonElement) -> Unit = {}): IOException? {
+    internal suspend fun readStore(http: Http, onAnswer: (JsonElement?) -> Unit = {}): IOException? {
         val read = ++storeReads
         val heard = storeEvents
         val before = era
         var store: JsonElement? = null
         var problem: IOException? = null
         try {
-            store = http.ask("/skServer/appstore/available/").also { if (it["installing"] !is JsonArray) throw IOException(UNREACHABLE) }.also(onAnswer)
+            store = http.ask("/skServer/appstore/available/").also { if (it["installing"] !is JsonArray) throw IOException(UNREACHABLE) }
         } catch (error: IOException) {
             problem = error
         }
         if (read != storeReads || !isStill(before, http)) return null
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == null && heard == storeEvents
+        val answer = store
         if ((problem as? ServerError)?.status == 404) {
             // One with its store turned off has nothing to say, and what it said before no longer counts.
             isStoreCurrent = true
             problem = null
             store = NO_STORE
         }
+        if (problem == null) onAnswer(answer)
         if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
         if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
         storeProblem = problem?.let(::wordsFor)
