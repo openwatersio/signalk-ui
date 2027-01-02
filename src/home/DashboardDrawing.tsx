@@ -10,6 +10,7 @@ import { GRID, SPANS } from './grid'
 import type { App, LayoutItem, WidgetItem } from './model'
 import { Summary } from './Panel'
 import { drawnAt, rowsOf, WIDE } from './places'
+import { openSides } from './lines'
 import { AROUND_EACH, LINES, type Spacing } from './spacing'
 
 /** How large each is before it is drawn smaller, about what a dashboard gets on such a screen, and how much smaller. */
@@ -46,7 +47,8 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
       {app && <PluginIcon plugin={app} size={96} />}
     </span>
   )
-  const { places } = arrangementOf({ items }, app ? [app] : [], WIDE)
+  const { places, icons } = arrangementOf({ items }, app ? [app] : [], WIDE)
+  const edged = [...places].flatMap(([id, place]) => (icons.has(id) ? [] : [place]))
   const listed = (className: string) => (
     <ul className={className}>
       {widgets.map((item) => (
@@ -77,6 +79,7 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
                   <span
                     key={id}
                     style={percent(place, rowsOf(places, WIDE), WIDE.columns)}
+                    data-sides={openSides(place, edged)}
                     className={cn(AROUND_EACH, LINES)}
                   >
                     {item ? <Widget item={{ ...item, size: drawnAt(place, sizesOf(item)) }} context={context} /> : pane}
@@ -89,7 +92,7 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
           <span className={cn('block', EDGE[spacing])}>{listed(cn(GRID[spacing], 'm-0'))}</span>
         ) : arrangement === 'side' ? (
           <span className={cn('flex min-h-0 flex-1', EDGE[spacing])}>
-            <span className={cn('min-w-0 flex-[2]', AROUND_EACH)}>{pane}</span>
+            <span className={cn('relative min-w-0 flex-[2]', AROUND_EACH, LINES)}>{pane}</span>
             {!!widgets.length && (
               <span className="[container-type:size] min-w-0 flex-1">{listed(besideFor('side', spacing))}</span>
             )}
