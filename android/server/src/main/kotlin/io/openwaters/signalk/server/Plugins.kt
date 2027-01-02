@@ -1,5 +1,6 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.PluginVersions
 import io.openwaters.signalk.core.failedUpdates
 import io.openwaters.signalk.core.PluginStart
 import io.openwaters.signalk.core.Catalog
@@ -8,6 +9,16 @@ import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
@@ -251,3 +262,41 @@ suspend fun Session.checkForUpdates() {
 
 private const val PLUGINS = "/skServer/plugins"
 private const val ELSE = "Signal K answered with something else."
+
+/**
+ * The versions of a package, from npm itself, as the web UI asks it. Signal K only says which is newest.
+ *
+ * @throws IOException when npm can't be reached or doesn't answer with a package.
+ */
+suspend fun Session.pluginVersions(id: String): PluginVersions {
+    // The short form leaves out each version's readme and files.
+    val request = Request.Builder().url("$npmUrl/${id.replace("/", "%2f")}").header("Accept", "application/vnd.npm.install-v1+json").build()
+    // Leaving the page gives the request up.
+    val (status, body) = suspendCancellableCoroutine { waiting ->
+        val call = npm.newCall(request)
+        waiting.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { waiting.resumeWith(Result.failure(e)) }
+            override fun onResponse(call: Call, response: Response) {
+                waiting.resumeWith(runCatching { response.use { it.code to it.body.string() } })
+            }
+        })
+    }
+    // One that npm doesn't have has no versions to choose from.
+    if (status == 404) return PluginVersions.from(null)
+    if (status !in 200..299) throw ServerError(status, "npm answered $status")
+    // A package with hundreds of versions is a lot to read and sort.
+    return withContext(Dispatchers.Default) {
+        val packument = try {
+            Json.parseToJsonElement(body)
+        } catch (_: SerializationException) {
+            throw IOException(Session.UNREACHABLE)
+        }
+        // Something on the way can answer in npm's place.
+        if (packument["versions"] !is JsonObject) throw IOException(Session.UNREACHABLE)
+        PluginVersions.from(packument)
+    }
+}
+
+/** A boat with no way out can leave the request hanging for minutes. */
+private val npm by lazy { OkHttpClient.Builder().callTimeout(java.time.Duration.ofSeconds(15)).build() }

@@ -571,4 +571,23 @@ class PluginsTest {
         assertTrue(sent().toString(), sent().size == 3 && sent().last().contains(""""name":"signalk-wind","version":"3.0.0""""))
         coroutineContext.cancelChildren()
     }
+
+    @Test fun asksNpmForAPackagesVersionsInItsShortFormAndSaysWhenItCannot() = runBlocking<Unit> {
+        val session = looking()
+        session.npmUrl = boat.url
+        boat.instead["/@scope%2fsignalk-wind"] = { boat.json("""{"versions":{"1.0.0":{},"2.0.0":{"deprecated":"broken"}},"dist-tags":{"latest":"1.0.0"}}""") }
+        val found = session.pluginVersions("@scope/signalk-wind")
+        assertEquals(listOf("1.0.0"), found.all)
+        assertEquals("1.0.0", found.newest)
+        // One npm doesn't have has nothing to choose from, and anything else it says is a failure.
+        answer("/signalk-gone", """{"error":"Not found"}""", 404)
+        assertEquals(emptyList<String>(), session.pluginVersions("signalk-gone").all)
+        answer("/signalk-down", "{}", 503)
+        assertTrue(runCatching { session.pluginVersions("signalk-down") }.exceptionOrNull() is IOException)
+        for (odd in listOf("[]", """{"error":"rate limited"}""", """{"dist-tags":{"latest":"1.5.0"}}""", "<html>")) {
+            answer("/signalk-odd", odd)
+            assertTrue(odd, runCatching { session.pluginVersions("signalk-odd") }.exceptionOrNull() is IOException)
+        }
+        coroutineContext.cancelChildren()
+    }
 }
