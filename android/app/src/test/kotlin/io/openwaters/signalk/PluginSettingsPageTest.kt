@@ -3,6 +3,8 @@ package io.openwaters.signalk
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -62,6 +64,18 @@ class PluginSettingsPageTest {
                 answer.await()
             }
         }
+    }
+
+    @Test fun aPhoneHasTheAlarmUnderTheSettings() {
+        val frame = PhoneFrame(bell = null, back = null, line = { Text("Wren: Man overboard") })
+        compose.setContent {
+            SignalKTheme(Look.LIGHT) {
+                CompositionLocalProvider(LocalPhoneFrame provides frame) {
+                    PluginSettingsForm("Tides", Json.parseToJsonElement(schema), Json.parseToJsonElement("null"), {}) { _, _ -> }
+                }
+            }
+        }
+        compose.onNodeWithText("Wren: Man overboard").assertIsDisplayed()
     }
 
     private fun type(field: String, text: String) = compose.onNode(hasSetTextAction() and hasText(field)).performTextReplacement(text)

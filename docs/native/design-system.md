@@ -186,7 +186,7 @@ The menu follows [the main menu's spec](../specs/navigation.md): the dashboards 
 
 **On a phone every place opens over the dashboard,** so there is one way back to it from anywhere, and a page that is left for another is still there under it. Going to a place that is already under the page leads back to it, and what was over it closes. The bell is last in the top bar of every page but Notifications itself. On iOS a page that may hold changes nobody has saved stays open under the next one. On Android a page of the web UI [asks first](../specs/navigation.md#an-open-app), and a form that opens over the page has no bell.
 
-The items are the dashboards, Data, Notifications and Settings, for everyone. The bar of a narrow window on an iPad holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items are the dashboards, Data, Notifications and Settings, for everyone. The bar of a narrow window on an iPad holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, after Data.
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -351,9 +351,11 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
 | `ConnectionNotice` | A line at the foot of the page on an iPhone, and `tabViewBottomAccessory`, the tab bar's own slot, on an iPad | The same on a phone, and a bar above the content on a tablet |
 | `RestartBar` | The first row of the Signal K section in Notifications, which counts on the badge | The same |
-| `PluginIcon` | An image clipped to a rounded square | The same |
+| `PluginIcon` | An image clipped to a rounded square, on a white tile. One without a picture has its category's icon | The same |
+| The filter beside a search field | A `Menu` in the bar, with the filter icon. At night a sheet takes its place | |
+| A chip beside the title, such as how many updates there are | The first row of the list | |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
-| `Readme` | A web view with scripts off | The same |
+| `Readme` | The web UI's `/ui/#/plugins/<package>/readme` in a web view, which shows the README and nothing around it. Versions up to 0.3.1 show Home there | The same |
 | Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
 | A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
 | A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | The same, with Material's `Switch` |
@@ -397,6 +399,9 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Electrical | `Zap` | `bolt` | `bolt` |
 | Tanks | `Fuel` | `fuelpump` | `local_gas_station` |
 | Boat | `Sailboat` | `sailboat` | `sailing` |
+| A plugin's category: charts, anchoring, AIS, weather, instruments | `Map`, `Anchor`, `Radar`, `CloudSun`, `Gauge` | `map`, Lucide's drawing, `dot.radiowaves.left.and.right`, `cloud.sun`, `gauge.with.needle` | |
+| A plugin's category: sailing, power, logbook, alerts, connections | `Sailboat`, `BatteryCharging`, `NotebookText`, `BellRing`, `Cable` | `sailboat`, `battery.100percent.bolt`, `book.pages`, `bell.and.waves.left.and.right`, `cable.connector` | |
+| A plugin with a problem | `TriangleAlert` | `exclamationmark.triangle` | |
 | A dashboard without an icon | `LayoutDashboard` | `square.grid.2x2` | `dashboard` |
 | A dashboard's wind, map, gauge, battery, droplet | `Wind`, `Map`, `Gauge`, `BatteryMedium`, `Droplet` | `wind`, `map`, `gauge.with.needle`, `battery.50percent`, `drop` | `air`, `map`, `speed`, `battery_4_bar`, `water_drop` |
 | A dashboard's engine, thermometer, cloud | `Cog`, `Thermometer`, `Cloud` | `engine.combustion`, `thermometer.medium`, `cloud` | Lucide's drawing, `device_thermostat`, `cloud` |

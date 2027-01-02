@@ -11,7 +11,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CheckForUpdates } from '@/plugins/CheckForUpdates'
 import { onOff, PluginList, statusLine } from '@/plugins/PluginList'
-import { hasProblem, type Plugin } from '@/plugins/model'
+import { hasProblem, isPlugin, type Plugin } from '@/plugins/model'
 import { createSearch } from '@/plugins/search'
 import { usePlugins } from '@/plugins/usePlugins'
 import { useUpdates } from '@/plugins/useUpdates'
@@ -45,7 +45,7 @@ export function PluginsPage() {
     setParams({ ...(q && { q }), ...(show !== 'all' && { show }) }, { replace: true })
   const search = useMemo(() => {
     const ids = new Set(installed.map((e) => e.id))
-    return createSearch([...installed, ...changed.filter((e) => !ids.has(e.id))])
+    return createSearch([...installed, ...changed.filter((e) => !ids.has(e.id))].filter(isPlugin))
   }, [installed, changed])
   const found = search(query).filter(FILTERS[filter].matches)
   const isNew = (e: Plugin) => !e.installed

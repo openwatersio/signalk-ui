@@ -1,5 +1,5 @@
-// Keeps each native app's copy of the shared tokens, app names, built-in widgets, settings pages and contract cases at the web commit
-// the app matches.
+// Keeps each native app's copy of the shared tokens, app names, built-in widgets, settings pages, connection form and
+// contract cases at the web commit the app matches.
 //
 //   node scripts/native.mjs pin ios [commit]   Move an app to a web commit, HEAD unless one is given.
 //   node scripts/native.mjs check [ios]        Say whether each app's copy and parity list are right, or one app's.
@@ -15,15 +15,18 @@ const WIDGET_SCHEMA = 'src/widgets/widget.schema.json'
 const WIDGET_CASES = 'test/contract/widgets.json'
 const FORMS = 'src/settings/forms'
 const FORM_CASES = 'test/contract/settings-forms.json'
+const CONNECTIONS = 'src/settings/connection-kinds.json'
+const CONNECTION_CASES = 'test/contract/connection-settings.json'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 const lockOf = (app) => path.join(root, app, 'upstream.lock.json')
 
 /** The shared files as a commit has them, by the name each app keeps them under. */
 function sharedAt(commit) {
-  // The widgets' cases go with the widgets, below.
+  // These go with what they are about, below.
+  const apart = [WIDGET_CASES, FORM_CASES, CONNECTION_CASES]
   const listed = git('ls-tree', '--name-only', commit, 'test/contract/').split('\n')
-  const cases = listed.filter((file) => file.endsWith('.json') && file !== WIDGET_CASES && file !== FORM_CASES)
+  const cases = listed.filter((file) => file.endsWith('.json') && !apart.includes(file))
   if (!cases.length) throw new Error(`${commit} has no contract cases.`)
   // An app can be pinned to a commit that has the names in its older folder.
   const names = ['src/plugins/starter-set.md', 'src/addons/starter-set.md']
@@ -56,11 +59,16 @@ function sharedAt(commit) {
   const formName = (file) => (file === FORM_CASES ? 'cases.json' : path.basename(file))
   if (new Set(forms.map(formName)).size < forms.length)
     throw new Error(`${commit} has two settings files with the same name.`)
+  // So do what the form for a connection is made of, and its cases. A commit from before it was a file has neither.
+  const connections = git('ls-tree', '--name-only', commit, CONNECTIONS, CONNECTION_CASES)
+    .split('\n')
+    .filter((file) => file.endsWith('.json'))
   const show = (file) => git('show', `${commit}:${file}`)
   return new Map([
     ...files.map((file) => [path.basename(file), show(file)]),
     ...widgets.map((file) => [`widgets/${nameOf(file)}`, show(file)]),
-    ...forms.map((file) => [`settings/${formName(file)}`, show(file)])
+    ...forms.map((file) => [`settings/${formName(file)}`, show(file)]),
+    ...connections.map((file) => [`connections/${file === CONNECTIONS ? 'kinds.json' : 'cases.json'}`, show(file)])
   ])
 }
 

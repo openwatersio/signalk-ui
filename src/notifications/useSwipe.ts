@@ -19,20 +19,34 @@ interface Finger {
 
 /**
  * Moves a row aside with a finger going left. A short swipe leaves the button behind it in view, and one past half the
- * row does what the button does when the finger lifts.
+ * row does what the button does when the finger lifts. `of` tells what the row shows from what it shows next: a swipe
+ * under way and a button in view end when it changes.
  */
-export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => void }) {
+export function useSwipe({
+  isOff,
+  of,
+  onWhole
+}: {
+  isOff: boolean
+  of?: string
+  /** Tells whether it began. The row goes back when it didn't. */
+  onWhole: () => boolean
+}) {
   const row = useRef<HTMLDivElement>(null)
   const finger = useRef<Finger>(undefined)
   const [aside, setAside] = useState(0)
   const [isHeld, setIsHeld] = useState(false)
+  // What `of` names can change under the finger, and the swipe was for what it was before.
+  const [swiped, setSwiped] = useState(of)
+  const isOther = swiped !== of
+  if (isOther) setSwiped(of)
   // Such as when it gets worse and waits for someone again, under the finger or not.
-  if (isOff && aside) setAside(0)
-  if (isOff && isHeld) setIsHeld(false)
-  // It may be acknowledged again before the finger lifts, and the swipe was for what it was before.
+  if ((isOff || isOther) && aside) setAside(0)
+  if ((isOff || isOther) && isHeld) setIsHeld(false)
+  // It may be acknowledged again before the finger lifts. None lands while it is off.
   useEffect(() => {
-    if (isOff) finger.current = undefined
-  }, [isOff])
+    finger.current = undefined
+  }, [isOff, of])
 
   const close = () => setAside(0)
   const isOpen = aside > 0
@@ -86,10 +100,7 @@ export function useSwipe({ isOff, onWhole }: { isOff: boolean; onWhole: () => vo
       onTouchEnd: () =>
         letGo((aside, width) => {
           if (isOff) return 0
-          if (aside > width / 2) {
-            onWhole()
-            return width
-          }
+          if (aside > width / 2) return onWhole() ? width : 0
           return aside > BUTTON_PX / 2 ? BUTTON_PX : 0
         }),
       onTouchCancel: () => letGo(() => 0),
