@@ -107,7 +107,7 @@ fun UnitPresetsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
 }
 
 /** How long a file waits for the boat to be found again. Past it, the import says it can't reach the boat. */
-private const val RECONNECT_MS = 10_000L
+internal const val RECONNECT_MS = 10_000L
 
 /**
  * A preset on its way in from a file. It is kept apart from the list, which is gone while the boat is read again.

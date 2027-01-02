@@ -40,6 +40,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     /** Every request that carried a sign-in, or asked for one. */
     val secrets = CopyOnWriteArrayList<String>()
     val asked = CopyOnWriteArrayList<String>()
+    /** Every request, for a test that needs what came with it. */
+    val received = CopyOnWriteArrayList<RecordedRequest>()
     val sent = CopyOnWriteArrayList<String>()
     @Volatile var socket: WebSocket? = null
     /** What it says about itself to each connection that asks for that. */
@@ -74,6 +76,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
 
     private fun answer(request: RecordedRequest): MockResponse {
         asked += request.url.encodedPath
+        received += request
         if (request.url.queryParameter("displayUnitsOverride") == "true") askedForStored += request.url.encodedPath
         val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
         if (bearer != null) secrets += "token ${request.url.encodedPath}"

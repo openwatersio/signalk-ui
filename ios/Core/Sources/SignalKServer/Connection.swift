@@ -44,11 +44,13 @@ public final class Connection: Sendable {
     }
 
     /// The answer as it came, whatever its status.
-    func fetch(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil) async throws
-        -> (data: Data, response: HTTPURLResponse) {
+    func fetch(
+        _ path: String, method: String = "GET", body: JSON? = nil, cookie: String? = nil, within limit: TimeInterval? = nil
+    ) async throws -> (data: Data, response: HTTPURLResponse) {
         var request = try request(path)
         request.httpMethod = method
         if let limit { request.timeoutInterval = limit }
+        if let cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
         if let body {
             request.httpBody = Data(body.text.utf8)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -60,15 +62,25 @@ public final class Connection: Sendable {
 
     /// The server's answer as JSON, or its own words for what went wrong.
     @concurrent
-    public func json(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil) async throws -> JSON {
-        let data = try await data(path, method: method, body: body, within: limit)
-        return (try? JSON.parse(data)) ?? .string(String(decoding: data, as: UTF8.self))
+    public func json(
+        _ path: String, method: String = "GET", body: JSON? = nil, cookie: String? = nil, within limit: TimeInterval? = nil
+    ) async throws -> JSON {
+        Self.json(in: try await data(path, method: method, body: body, cookie: cookie, within: limit))
     }
 
-    public func data(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil) async throws -> Data {
+    public func data(
+        _ path: String, method: String = "GET", body: JSON? = nil, cookie: String? = nil, within limit: TimeInterval? = nil
+    ) async throws -> Data {
+        try await accepted { try await fetch(path, method: method, body: body, cookie: cookie, within: limit) }.data
+    }
+
+    private static func json(in data: Data) -> JSON { (try? JSON.parse(data)) ?? .string(String(decoding: data, as: UTF8.self)) }
+
+    /// What the server answered when it did what it was asked, or its own words for why it didn't.
+    private func accepted(_ ask: () async throws -> (data: Data, response: HTTPURLResponse)) async throws -> (data: Data, response: HTTPURLResponse) {
         let data: Data, response: HTTPURLResponse
         do {
-            (data, response) = try await fetch(path, method: method, body: body, within: limit)
+            (data, response) = try await ask()
         } catch let error as ServerError {
             throw error
         } catch {
@@ -78,11 +90,53 @@ public final class Connection: Sendable {
         guard (200..<300).contains(response.statusCode) else {
             throw ServerError(status: response.statusCode, message: Self.message(in: data, status: response.statusCode))
         }
-        return data
+        return (data, response)
+    }
+
+    /// Sends a file as the one field of a form, and gives the cookies that came with the answer. Nothing of the file is held
+    /// in memory, since a backup can be large.
+    @concurrent
+    func send(file: URL, as field: String, to path: String, within limit: TimeInterval) async throws -> (answer: JSON, cookies: [HTTPCookie]) {
+        let boundary = UUID().uuidString
+        var request = try request(path)
+        request.httpMethod = "POST"
+        request.timeoutInterval = limit
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let form = FileManager.default.temporaryDirectory.appending(path: boundary)
+        defer { try? FileManager.default.removeItem(at: form) }
+        do { try Self.write(file, as: field, between: boundary, to: form) } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw ServerError(status: nil, message: error.localizedDescription)
+        }
+        let (data, response) = try await accepted { [request] in
+            let (data, response) = try await session.upload(for: request, fromFile: form)
+            guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            return (data, response)
+        }
+        let headers = response.allHeaderFields as? [String: String] ?? [:]
+        return (Self.json(in: data), request.url.map { HTTPCookie.cookies(withResponseHeaderFields: headers, for: $0) } ?? [])
+    }
+
+    private static func write(_ file: URL, as field: String, between boundary: String, to form: URL) throws {
+        // As a browser writes a name that would end the header early.
+        let name = file.lastPathComponent.replacing("\"", with: "%22").replacing("\r", with: "%0D").replacing("\n", with: "%0A")
+        let from = try FileHandle(forReadingFrom: file)
+        defer { try? from.close() }
+        try Data().write(to: form)
+        let to = try FileHandle(forWritingTo: form)
+        defer { try? to.close() }
+        let head = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"; filename=\"\(name)\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        try to.write(contentsOf: Data(head.utf8))
+        while try autoreleasepool(invoking: {
+            guard let part = try from.read(upToCount: 1 << 20), !part.isEmpty else { return false }
+            try to.write(contentsOf: part)
+            return true
+        }) { try Task.checkCancellation() }
+        try to.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
     }
 
     /// Saves a file the server has where the system keeps what is temporary, under the name the server gives it. The caller
-    /// moves or removes it. Nothing of it is held in memory, since a data log can be large.
+    /// moves or removes it. Nothing of it is held in memory, since a data log or a backup can be large.
     public func file(_ path: String) async throws -> URL {
         let saved: URL, answer: URLResponse
         do {

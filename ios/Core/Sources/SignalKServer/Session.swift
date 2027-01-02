@@ -108,6 +108,8 @@ public final class Session: Identifiable {
     @ObservationIgnored var sourceNameReads = 0
     /// How the restart someone asked for is going, until Signal K is back.
     public private(set) var serverRestart: Restart?
+    /// What the server last said of a restore since one was asked for here. It can be another admin's.
+    public private(set) var restoreStatus: Restore.Status?
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
@@ -1012,6 +1014,8 @@ public final class Session: Identifiable {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
                     if self.link === link { connections.hear(statistics: message["data"]) }
+                } else if message["type"]?.string == "RESTORESTATUS" {
+                    if self.link === link { hear(restore: message["data"]) }
                 } else {
                     if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
                     keepHouse(link) { $0.hear(event: message) }
@@ -1053,6 +1057,15 @@ public final class Session: Identifiable {
         if next != housekeeping { housekeeping = next }
     }
 
+    func forgetRestoreStatus() { restoreStatus = nil }
+
+    /// A restore that is complete waits for a restart, whoever asked for it.
+    func hear(restore data: JSON?) {
+        guard let link, let status = Restore.Status(data) else { return }
+        restoreStatus = status
+        if status.isComplete { keepHouse(link) { $0.needsRestart(for: Backups.restart) } }
+    }
+
     private func forgetHousekeeping() {
         dismissalReads += 1
         waitingForReturn?.cancel()
@@ -1062,6 +1075,7 @@ public final class Session: Identifiable {
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
+        restoreStatus = nil
         (connectionReads, sourceNameReads) = (connectionReads + 1, sourceNameReads + 1)
         connections = Connections()
     }

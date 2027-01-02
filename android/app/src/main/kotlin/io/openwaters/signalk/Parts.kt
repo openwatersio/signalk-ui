@@ -249,6 +249,7 @@ fun Footer(text: String) = Text(
  * @param isAction whether touching it does something at once, on a page where the rows beside it are choices.
  * @param isSelected for one of several to choose from, whether it is the one chosen.
  * @param isOn for a switch, whether it is on.
+ * @param isChecked for one of several that can each be chosen, whether it is.
  */
 @Composable
 fun Row(
@@ -265,6 +266,7 @@ fun Row(
     isSelected: Boolean? = null,
     isAction: Boolean = false,
     isOn: Boolean? = null,
+    isChecked: Boolean? = null,
 ) {
     val isStacked = value != null && (stacks || end != null || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
@@ -275,6 +277,7 @@ fun Row(
     val states = when {
         isSelected != null -> Modifier.semantics { role = Role.RadioButton; selected = isSelected }
         isOn != null -> Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(isOn) }
+        isChecked != null -> Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(isChecked) }
         else -> Modifier
     }
     if (onClick == null) SegmentedListItem(

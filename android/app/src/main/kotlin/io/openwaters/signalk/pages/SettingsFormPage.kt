@@ -54,7 +54,7 @@ import java.io.IOException
 private val FORMS = listOf("boat", "timeouts", "data-logs")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
-internal fun settingsScreen(address: String): Screen =
+internal fun settingsScreen(address: String): Screen = if (address == "/settings/backups") Screen.Backups else
     FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
 
 /** What the server answered, with the form and the values it gives. */

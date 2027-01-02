@@ -15,14 +15,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.io.IOException
+import java.time.Duration
 import kotlin.coroutines.resumeWithException
 
 /** The server's refusal, in its own words when it gave any. */
@@ -34,11 +37,15 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         .apply { token?.let { header("Authorization", "Bearer $it") } }
 
     /** The answer. Some endpoints answer in plain text, which comes back as a string. */
-    suspend fun ask(path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST"): JsonElement {
+    suspend fun ask(path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST", cookie: String? = null): JsonElement {
         val content = if (method == "GET") null else body?.text?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody()
-        val request = request(path).method(method, content)
+        val request = request(path).method(method, content).apply { cookie?.let { header("Cookie", it) } }
         return client.newCall(request.build()).answer(::jsonFrom)
     }
+
+    /** Sends a form as a web page does, and gives the answer with its headers. [patience] is how long the server may take for it. */
+    suspend fun send(path: String, form: RequestBody, patience: Duration): Pair<JsonElement, Headers> =
+        client.newBuilder().readTimeout(patience).build().newCall(request(path).post(form).build()).answer { jsonFrom(it) to it.headers }
 
     /** Hands over an answer as it arrives, for one too large to keep. [read] may block. */
     suspend fun <T> receive(path: String, read: (Response) -> T): T = client.newCall(request(path).build()).answer {

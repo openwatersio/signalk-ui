@@ -53,6 +53,7 @@ data class Housekeeping private constructor(
             "HISTORYPROVIDERS" -> copy(history = History.from(data))
             // It leaves out what can be installed. Before that is known, the answer on its way says all of this too.
             "APP_STORE_CHANGED" -> copy(store = store?.let { Store.from(data, it.names, it.isOffline) })
+            "RESTORESTATUS" -> if (RestoreStatus.of(data).isComplete) needsRestart("Restored backup") else this
             else -> this
         }
     }

@@ -553,6 +553,7 @@ class SettingsFormPageTest {
         assertEquals(false, isThere("GPS antennas"))
         row("Boat").assertExists()
         row("Data logs").assertExists()
+        row("Backups").assertExists()
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

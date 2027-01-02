@@ -727,6 +727,54 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// An admin downloads a backup through the system's screen. Nothing is restored, since other tests use the same server.
+    @MainActor func testBackups() {
+        func open(as look: String, isFresh: Bool) {
+            launch(["appearance": look], isFresh: isFresh)
+            if isFresh {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+                declineToSave()
+            }
+            go(to: "Settings")
+            openBoat()
+            let row = app.buttons["Backups"]
+            for _ in 0..<15 where !row.isHittable { app.swipeUp() }
+            see(row).tap()
+            see(app.navigationBars["Backups"])
+        }
+
+        open(as: "light", isFresh: true)
+        let plugins = see(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Include plugins and apps'")).firstMatch)
+        XCTAssertEqual(plugins.value as? String, "0")
+        XCTAssertTrue(see(app.buttons["Choose a backup"]).isEnabled)
+        picture("1 Backups", after: 1)
+        plugins.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 5) { plugins.value as? String == "1" }, "It never turned on")
+        // Plugins would make the download as large as this checkout, which the server has as one of them.
+        plugins.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 5) { plugins.value as? String == "0" }, "It never turned off")
+
+        app.buttons["Download a backup"].tap()
+        XCTAssertTrue(app.buttons["DOCPicker.actionButton"].waitForExistence(timeout: 30 * patience), "It never offered a place for it")
+        let offered = app.textFields["DOCPicker.filenameTextField"].value as? String ?? ""
+        XCTAssertTrue(offered.hasPrefix("signalk-"), "It offers \(offered)")
+        picture("2 Saving a backup", after: 1)
+        app.buttons["DOCPicker.actionButton"].tap()
+        // One made in the same minute has the same name.
+        if appears(app.buttons["Replace"], within: 3) { app.buttons["Replace"].tap() }
+        XCTAssertTrue(app.buttons["DOCPicker.actionButton"].waitForNonExistence(timeout: 5 * patience), "It never saved the backup")
+        XCTAssertFalse(appears(app.alerts.firstMatch, within: 2), "Saving the backup failed")
+        XCTAssertTrue(see(app.buttons["Download a backup"]).isEnabled)
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            open(as: look, isFresh: false)
+            see(app.buttons["Choose a backup"])
+            picture("Backups, \(look)", after: 1)
+        }
+    }
+
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
     @MainActor func testConnections() async throws {
         let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"

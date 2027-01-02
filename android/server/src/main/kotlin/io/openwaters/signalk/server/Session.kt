@@ -15,6 +15,7 @@ import io.openwaters.signalk.core.Housekeeping
 import io.openwaters.signalk.core.Meta
 import io.openwaters.signalk.core.Notice
 import io.openwaters.signalk.core.Permission
+import io.openwaters.signalk.core.RestoreStatus
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
@@ -263,6 +264,12 @@ class Session(
     internal val pluginsNow = MutableStateFlow(PluginsState())
     /** The packages on the boat, for an admin. They are read along with [housekeeping], while someone follows that. */
     val plugins: StateFlow<PluginsState> = pluginsNow.asStateFlow()
+    /** Changed from Backups.kt too. */
+    internal val restoreNow = MutableStateFlow<RestoreStatus?>(null)
+    /** How putting back a backup goes, heard along with [housekeeping]. The server keeps the last one's, also from before this was open. */
+    val restoreStatus: StateFlow<RestoreStatus?> = restoreNow.asStateFlow()
+    /** Whether the server's events arrive. */
+    internal val hearsEvents = MutableStateFlow(false)
     /** Count the times each was asked for, since only the last answer is current. */
     internal var connectionReads = 0
     internal var sourceNameReads = 0
@@ -1055,6 +1062,7 @@ class Session(
                 } catch (_: IOException) {
                     // It is tried again soon, and the boat's own connection says whether Signal K is there.
                 } finally {
+                    hearsEvents.value = false
                     // Nobody says how many there are now.
                     connectionsNow.update { it.copy(rates = emptyMap()) }
                 }
@@ -1065,6 +1073,7 @@ class Session(
     private suspend fun hearHousekeeping(http: Http) = coroutineScope {
         val opened = withTimeoutOrNull(ATTEMPT_LIMIT_MS) { http.stream("subscribe=none&sendCachedValues=false&serverevents=all") } ?: return@coroutineScope
         opened.use { stream ->
+            hearsEvents.value = true
             // Much can have been installed since it was last read.
             areListsCurrent = false
             isStoreCurrent = false
@@ -1099,6 +1108,7 @@ class Session(
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    if (message["type"].string == "RESTORESTATUS") restoreNow.value = RestoreStatus.of(message["data"])
                     keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
