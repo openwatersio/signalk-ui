@@ -333,7 +333,7 @@ These would help other clients the most:
 - **Where:** handlers that answer with a bare `res.send('…')`: "Security enabled", "Security disabled, please restart the server" and "Security restored, please restart the server" in `src/serverroutes.ts`. Others say what they send: "User added", "Settings changed" and "Vessel changed" in the same file, and "Connection added", "Connection updated" and "Connection deleted" in `src/interfaces/providers.ts`, are `text/plain`.
 - **What happens:** Express labels a bare string `text/html`, so these answers have the `Content-Type` of a web page. Reads are answered in JSON. A client can't tell such an answer from a page that something between it and Signal K sent in its place, such as a proxy's sign-in page, without reading the text.
 - **Evidence:** the handlers were read in 2.38.2 and 2.39.0. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
-- **In this UI:** a read that isn't labeled JSON is a failed read. Saving, adding, switching and removing a connection count only with the line that Signal K answers them with, and saving the GPS antennas only with its `"result": "ok"`. Most other saves aren't checked, and the read that follows them is.
+- **In this UI:** a read that isn't labeled JSON is a failed read. A save under `/skServer` counts only with the line, the `"result": "ok"` or the empty answer that Signal K gives it. Each is the same in every version from 2.25 through 2.39 that has the request: source priority and the names of sources came in 2.28, and clearing the log in 2.34. Anything else is reported as "Signal K answered with something else." and what was typed stays. The GPS antennas are checked the same way. Not checked: installing, updating and removing plugins, checking for updates, updating Signal K, asking another server for access, signing in, and the other saves under `/signalk`, such as units and dashboards.
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 
@@ -663,12 +663,13 @@ These would help other clients the most:
 - **What would need to change:** the reply would pass on the other server's status code and message, with a state of its own for a request it doesn't know.
 - **Status:** not reported upstream.
 
-## Removing a UDP connection throws
+## Removing or saving a UDP connection throws
 
 - **Where:** `src/udp.ts` and `src/simple.ts` in `@signalk/streams`, and `identifyPluginFromStack` in `src/index.ts`.
+- **When:** a UDP connection that is on is removed, or saved with any change or none, since a save ends the connection and starts it again.
 - **What happens:** ending a UDP connection closes its socket and ends the rest of its pipeline. The end of the pipeline ends the connection again, which closes the socket a second time, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on. It then looks for the name of a plugin anywhere in the error's file paths, so a server installed in a folder whose path holds a plugin's name reports the error as that plugin's.
-- **Evidence:** seen on 2.38.2 when removing an NMEA 0183 connection over UDP that was on. The server's folder had `signalk-ui` in its path, and `signalk-ui` got the status "Uncaught error: Not running".
-- **In this UI:** the connection is removed, and the error is only in the server log unless a path matches.
+- **Evidence:** seen on 2.38.2 when removing an NMEA 0183 connection over UDP that was on. The server's folder had `signalk-ui` in its path, and `signalk-ui` got the status "Uncaught error: Not running". On 2.39.0 the same error was in the log after every save of a Signal K connection over UDP, and after removing it.
+- **In this UI:** the connection is removed or saved, and the error is only in the server log unless a path matches.
 - **What would need to change:** the connection would close its socket only once, and plugins would be matched by the folder they are installed in.
 - **Status:** not reported upstream.
 

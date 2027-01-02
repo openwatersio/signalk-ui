@@ -20,6 +20,18 @@ interface Options {
   isAnswer?: (data: unknown) => boolean
 }
 
+/**
+ * For a save that Signal K answers with a line of text. Each is the same in every version from 2.25 through 2.39 that has
+ * the request.
+ */
+export const says = (line: string) => (data: unknown) => data === line
+
+/** For a save that it answers with `"result": "ok"`. */
+export const isOk = (data: unknown) => (data as { result?: unknown } | null)?.result === 'ok'
+
+/** For a save that it answers with nothing, which a page sent in its place never is. */
+export const isNothing = says('')
+
 /** Every request to the server goes through here. `path` is absolute, such as `/skServer/plugins`. */
 export async function request<T>(
   path: string,
@@ -88,6 +100,14 @@ export function plainly(status: number, message: string) {
   if (message.startsWith('You do not have permission')) return 'You don’t have permission.'
   return message
 }
+
+/** Saves a plugin's whole options file. */
+export const savePluginOptions = (id: string, options: unknown) =>
+  request(`/skServer/plugins/${encodeURIComponent(id)}/config`, {
+    method: 'POST',
+    body: options,
+    isAnswer: says(`Saved configuration for plugin ${id}`)
+  })
 
 /** A package name as the app store endpoints want it: the scope stays its own path segment. */
 export const packagePath = (name: string) => name.split('/').map(encodeURIComponent).join('/')

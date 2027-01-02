@@ -71,6 +71,38 @@ it('has nothing unsaved when a default brings up more settings with defaults', a
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
+it('takes what the server made of a save, and keeps what it refused when the setting changes elsewhere', async () => {
+  let set!: (state: { name: string; isSaving: boolean }) => void
+  function Saving() {
+    const [{ name, isSaving }, setState] = useState({ name: 'Bow', isSaving: false })
+    set = setState
+    return (
+      <SettingsForm
+        schema={schema}
+        configuration={{ name }}
+        isSaving={isSaving}
+        isFirstTime={false}
+        onSave={() => setState({ name, isSaving: true })}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Saving /> }])} />)
+  const user = userEvent.setup()
+  const field = screen.getByLabelText(/^Name/)
+  await user.type(field, ' anchor')
+  await user.click(save())
+  act(() => set({ name: 'BOW ANCHOR', isSaving: true }))
+  act(() => set({ name: 'BOW ANCHOR', isSaving: false }))
+  expect(field).toHaveProperty('value', 'BOW ANCHOR')
+
+  await user.type(field, ' 2')
+  await user.click(save())
+  act(() => set({ name: 'BOW ANCHOR', isSaving: false }))
+  act(() => set({ name: 'Stern', isSaving: false }))
+  expect(field).toHaveProperty('value', 'BOW ANCHOR 2')
+  expect(save()).toBeDefined()
+})
+
 it('undoes changes', async () => {
   const { user } = show(schema, { name: 'Bow' })
   await user.type(screen.getByLabelText(/^Name/), ' anchor')

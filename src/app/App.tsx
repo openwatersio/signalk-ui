@@ -44,7 +44,7 @@ import { Toasts } from '@/notifications/Toasts'
 import { sounder } from '@/notifications/sounder'
 import { CoveredContext } from '@/notifications/covered'
 import { connection } from '@/server/connection'
-import { ServerError } from '@/server/http'
+import { NOT_AN_ANSWER, ServerError } from '@/server/http'
 import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { ErrorPage } from './ErrorPage'
@@ -67,7 +67,12 @@ const checkSignIn = (error: Error) => {
 client.getQueryCache().config.onError = (error, query) => {
   if (query.queryKey[0] !== queries.login.queryKey[0]) checkSignIn(error)
 }
-client.getMutationCache().config.onError = checkSignIn
+client.getMutationCache().config.onError = (error) => {
+  checkSignIn(error)
+  // Signal K may have done what was asked, and something in between answered in its place. Not waited for, so that the
+  // reason shows at once.
+  if (error.message === NOT_AN_ANSWER) void client.invalidateQueries()
+}
 
 /** An error on a page, in the frame of one, so it starts where a page does and toasts stay below its title. */
 const IN_PAGE = (

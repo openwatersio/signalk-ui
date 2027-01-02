@@ -161,6 +161,17 @@ test.describe('access requests', () => {
     await page.goto('#/settings/server')
     await page.getByRole('link', { name: /^Devices/ }).click()
     await expect(page.getByRole('link', { name: /^Helm display\s*Read and write Â· Never expires/ })).toBeVisible()
+
+    await page.getByRole('link', { name: /^Helm display/ }).click()
+    await page.getByRole('main').getByRole('textbox').fill('Chart table')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(saveButton(page)).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Chart table' })).toBeVisible()
+    await page.getByRole('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Remove device' }).click()
+    await page.getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(page).toHaveURL(/#\/settings\/devices$/)
+    await expect(page.getByRole('link', { name: /^Chart table/ })).toHaveCount(0)
     await device.dispose()
   })
 
@@ -416,7 +427,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
   await page.route('**/skServer/settings', (route) => {
     if (route.request().method() !== 'PUT') return route.fallback()
     sent.push(route.request().postDataJSON())
-    return route.fulfill({ json: 'ok' })
+    return route.fulfill({ json: 'Settings changed' })
   })
   await page.goto('#/settings/features')
   await page.getByRole('switch', { name: 'Plugins', exact: true }).click()
@@ -497,7 +508,7 @@ test('says that other sites wait for a restart, and other security settings donâ
     if (route.request().method() !== 'PUT')
       return route.fulfill({ json: { ...(await (await route.fetch()).json()), ...saved } })
     saved = route.request().postDataJSON()
-    return route.fulfill({ json: 'saved' })
+    return route.fulfill({ json: 'security config saved' })
   })
   await page.goto('#/settings/security')
   await page.getByRole('switch', { name: 'Allow people to request accounts' }).click()
@@ -665,6 +676,37 @@ test('records more detail in the server log', async ({ page }) => {
   await page.getByLabel('Search').fill('api:course')
   await page.getByRole('switch', { name: 'signalk-server:api:course' }).click()
   await expect(page.getByRole('switch', { name: 'signalk-server:api:course' })).not.toBeChecked()
+})
+
+test('keeps logging after a restart, and clears the log', async ({ page }) => {
+  await page.goto('#/settings/server-log/detail')
+  const keep = page.getByRole('switch', { name: 'Keep logging after a restart' })
+  for (const isOn of [true, false]) {
+    const answered = page.waitForResponse('**/skServer/rememberDebug')
+    await keep.click()
+    await answered
+    await expect(keep).toBeChecked({ checked: isOn })
+  }
+  await page.goto('#/settings/server-log')
+  await page.getByRole('main').getByRole('button', { name: 'More' }).click()
+  const cleared = page.waitForResponse('**/skServer/log')
+  await page.getByRole('menuitem', { name: 'Clear the log' }).click()
+  expect((await cleared).status()).toBe(204)
+  // Neither says anything when it worked. Given a moment, in which a message would show.
+  await page.waitForTimeout(500)
+  expect(await page.locator('[data-message]').count()).toBe(0)
+})
+
+test('names a source, and takes the name away again', async ({ page }) => {
+  await page.goto('#/settings/connections/nmea0183-sample-data/devices/II')
+  const name = page.getByLabel('Name', { exact: true })
+  await name.fill('Masthead')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(saveButton(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Masthead' })).toBeVisible()
+  await name.fill('')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Masthead' })).toHaveCount(0)
 })
 
 test('backs up and restores', async ({ page }) => {

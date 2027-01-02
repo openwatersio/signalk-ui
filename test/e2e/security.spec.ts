@@ -302,7 +302,7 @@ test('is turning off as soon as the server says so, before the users are read ag
   let isOff = false
   await page.route('**/skServer/disableSecurity', (route) => {
     isOff = true
-    return route.fulfill({ body: 'Security disabled' })
+    return route.fulfill({ body: 'Security disabled, please restart the server' })
   })
   await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ json: { hasBackup: isOff } }))
   // The list is asked for again, and never comes.

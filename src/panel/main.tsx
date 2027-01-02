@@ -7,7 +7,7 @@ import 'bootstrap/dist/css/bootstrap.min.css'
 import '@fortawesome/fontawesome-free/css/all.min.css'
 import 'simple-line-icons/dist/styles/simple-line-icons.css'
 import './panel.css'
-import { request } from '@/server/http'
+import { request, savePluginOptions } from '@/server/http'
 import type { ServerPlugin } from '@/server/types'
 import { loadPanel } from './remote'
 
@@ -24,7 +24,7 @@ Object.assign(window, {
 
 interface PanelProps {
   configuration: unknown
-  save: (configuration: Record<string, unknown>) => void
+  save: (configuration: Record<string, unknown>) => Promise<void>
 }
 
 const params = new URLSearchParams(location.search)
@@ -45,7 +45,7 @@ async function start() {
     let options = plugin.data ?? {}
     const save = async (configuration: Record<string, unknown>) => {
       options = { ...options, configuration }
-      await request(`/skServer/plugins/${encodeURIComponent(plugin.id)}/config`, { method: 'POST', body: options })
+      await savePluginOptions(plugin.id, options)
       tell({ type: 'saved' })
     }
     reactRoot.render(
@@ -75,7 +75,10 @@ function Panel({
       configuration={configuration}
       save={(next) => {
         setConfiguration(next)
-        void save(next)
+        const saved = save(next)
+        // Most screens don't wait for the answer, so the page around it says why.
+        saved.catch((problem: Error) => tell({ type: 'failed', message: problem.message }))
+        return saved
       }}
     />
   )

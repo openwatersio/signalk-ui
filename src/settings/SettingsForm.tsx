@@ -39,6 +39,7 @@ interface SettingsFormProps {
   schema: RJSFSchema
   uiSchema?: UiSchema
   configuration: unknown
+  /** Until the saved settings have been read back, so that the form takes the server's copy. */
   isSaving: boolean
   isFirstTime: boolean
   /** Returns false when nothing was sent, such as when it asks something first. */
@@ -129,6 +130,12 @@ function PageForm({
     setBasis(saved)
     if (!isChanged || isSame(data, sent)) setData(saved)
     setSent(undefined)
+  }
+  // A save is over once its settings have been read back, just above. One that was refused leaves nothing to take.
+  const [wasSaving, setWasSaving] = useState(isSaving)
+  if (wasSaving !== isSaving) {
+    setWasSaving(isSaving)
+    if (!isSaving) setSent(undefined)
   }
 
   return (

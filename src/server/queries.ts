@@ -15,7 +15,17 @@ import {
   type UseQueryOptions
 } from '@tanstack/react-query'
 import { hasUnsaved } from '@/lib/unsaved'
-import { NOT_AN_ANSWER, packagePath, plainly, request, ServerError } from './http'
+import {
+  isNothing,
+  isOk,
+  NOT_AN_ANSWER,
+  packagePath,
+  plainly,
+  request,
+  savePluginOptions,
+  says,
+  ServerError
+} from './http'
 import type {
   AccessRequest,
   Connection,
@@ -587,8 +597,7 @@ export function useSavePlugin(id: string) {
   const client = useQueryClient()
   return useMutation({
     mutationKey: ['savePlugin', id],
-    mutationFn: (options: PluginOptions) =>
-      request(`/skServer/plugins/${encodeURIComponent(id)}/config`, { method: 'POST', body: options }),
+    mutationFn: (options: PluginOptions) => savePluginOptions(id, options),
     onSuccess: (_result, options) => {
       client.setQueryData(queries.plugins.queryKey, (plugins) =>
         plugins?.map((p) => (p.id === id ? { ...p, data: options } : p))
@@ -603,7 +612,8 @@ export function useSavePlugin(id: string) {
 export function useSaveVessel() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (vessel: Vessel) => request('/skServer/vessel', { method: 'PUT', body: vessel }),
+    mutationFn: (vessel: Vessel) =>
+      request('/skServer/vessel', { method: 'PUT', body: vessel, isAnswer: says('Vessel changed') }),
     onSuccess: async () => {
       // An answer still on its way has the name from before.
       await client.cancelQueries({ queryKey: queries.boatName.queryKey })
@@ -620,7 +630,7 @@ export function useSaveAntennas() {
       request<{ restartRequired?: boolean }>('/signalk/v2/api/vessels/self/sensors/gnss', {
         method: 'PUT',
         body: { correction, sensors },
-        isAnswer: (data) => (data as { result?: unknown } | null)?.result === 'ok'
+        isAnswer: isOk
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.antennas.queryKey })
   })
@@ -658,7 +668,7 @@ export const useAddUser = () =>
   useSecurityChange(
     queries.users.queryKey,
     ({ userId, ...body }: { userId: string; type: Permission; password: string }) =>
-      request(user(userId), { method: 'POST', body })
+      request(user(userId), { method: 'POST', body, isAnswer: says('User added') })
   )
 
 /** A blank password leaves it as it is. */
@@ -666,21 +676,25 @@ export const useUpdateUser = () =>
   useSecurityChange(
     queries.users.queryKey,
     ({ userId, ...body }: { userId: string; type: Permission; password?: string }) =>
-      request(user(userId), { method: 'PUT', body })
+      request(user(userId), { method: 'PUT', body, isAnswer: says('User updated') })
   )
 
 export const useDeleteUser = () =>
-  useSecurityChange(queries.users.queryKey, (userId: string) => request(user(userId), { method: 'DELETE' }))
+  useSecurityChange(queries.users.queryKey, (userId: string) =>
+    request(user(userId), { method: 'DELETE', isAnswer: says('User deleted') })
+  )
 
 export const useUpdateDevice = () =>
   useSecurityChange(
     queries.devices.queryKey,
     ({ clientId, ...body }: { clientId: string; permissions: Permission; description?: string }) =>
-      request(device(clientId), { method: 'PUT', body })
+      request(device(clientId), { method: 'PUT', body, isAnswer: says('Device updated') })
   )
 
 export const useDeleteDevice = () =>
-  useSecurityChange(queries.devices.queryKey, (clientId: string) => request(device(clientId), { method: 'DELETE' }))
+  useSecurityChange(queries.devices.queryKey, (clientId: string) =>
+    request(device(clientId), { method: 'DELETE', isAnswer: says('Device deleted') })
+  )
 
 /** What tells one request from another. The whole of it can carry a password, and what a change is given is kept for a while. */
 type Asked = Pick<AccessRequest, 'requestId' | 'accessIdentifier'>
@@ -719,7 +733,8 @@ export function useAnswerRequest() {
       const answer = (status: string) =>
         request(`/skServer/security/access/requests/${encodeURIComponent(accessIdentifier)}/${status}`, {
           method: 'PUT',
-          body
+          body,
+          isAnswer: says('Request updated')
         })
       if (approve) {
         await checkStillAlone({ requestId, accessIdentifier })
@@ -756,7 +771,7 @@ export function useAnswerRequest() {
 /** The server replaces the whole file with what it is sent, so start from all of what it gave. */
 export const useSaveSecurity = () =>
   useSecurityChange(queries.security.queryKey, (config: SecurityConfig) =>
-    request('/skServer/security/config', { method: 'PUT', body: config })
+    request('/skServer/security/config', { method: 'PUT', body: config, isAnswer: says('security config saved') })
   )
 
 type FirstAdmin = { userId: string; password: string; allow_readonly?: boolean; setupCode?: string }
@@ -767,7 +782,12 @@ type EarlierAdmin = { restore: true; username: string; password: string }
 export function useEnableSecurity() {
   const client = useQueryClient()
   return useSecretMutation({
-    mutationFn: (body: FirstAdmin | EarlierAdmin) => request('/skServer/enableSecurity', { method: 'POST', body }),
+    mutationFn: (body: FirstAdmin | EarlierAdmin) =>
+      request('/skServer/enableSecurity', {
+        method: 'POST',
+        body,
+        isAnswer: says('restore' in body ? 'Security restored, please restart the server' : 'Security enabled')
+      }),
     // Also after an error, which can be about a setup code it didn't ask for before.
     onSettled: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
   })
@@ -780,7 +800,11 @@ export function useCreateFirstAdmin() {
     mutationFn: async ({ userId, password, setupCode }: FirstAdmin) => {
       // With security disabled since the page opened, the same request would enable it for everyone.
       if (!(await readLogin()).authenticationRequired) throw new Error('Security is disabled')
-      await request('/skServer/enableSecurity', { method: 'POST', body: { userId, password, setupCode } })
+      await request('/skServer/enableSecurity', {
+        method: 'POST',
+        body: { userId, password, setupCode },
+        isAnswer: says('Security enabled')
+      })
       return signIn({ username: userId, password, rememberMe: true })
     },
     // Also after an error. The account may be there by now, and then they can sign in themselves.
@@ -794,7 +818,11 @@ export function useDisableSecurity() {
   return useSecretMutation({
     mutationFn: async (body: { username: string; password: string }) => {
       await checkStillOn(client)
-      return request('/skServer/disableSecurity', { method: 'POST', body })
+      return request('/skServer/disableSecurity', {
+        method: 'POST',
+        body,
+        isAnswer: says('Security disabled, please restart the server')
+      })
     },
     onSuccess: () => {
       // What it has done by now, so that no page offers a change while the lists are read again.
@@ -829,7 +857,8 @@ export function useIsTurningOff() {
 export function useSaveServerSettings() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (settings: Partial<ServerSettings>) => request('/skServer/settings', { method: 'PUT', body: settings }),
+    mutationFn: (settings: Partial<ServerSettings>) =>
+      request('/skServer/settings', { method: 'PUT', body: settings, isAnswer: says('Settings changed') }),
     onSuccess: () => {
       // The folder they're in may have changed.
       void client.invalidateQueries({ queryKey: queries.dataLogs.queryKey })
@@ -858,15 +887,12 @@ export function useRenameSource() {
       const aliases = { ...(await client.fetchQuery({ ...queries.sourceAliases, staleTime: 0 })) }
       if (name.trim()) aliases[ref] = name.trim()
       else delete aliases[ref]
-      await request('/skServer/sourceAliases', { method: 'PUT', body: aliases })
+      await request('/skServer/sourceAliases', { method: 'PUT', body: aliases, isAnswer: isOk })
       return aliases
     },
     onSuccess: (aliases) => client.setQueryData(queries.sourceAliases.queryKey, aliases)
   })
 }
-
-/** Signal K says what it did with a connection in a line of text. */
-const says = (line: string) => (data: unknown) => data === line
 
 const putConnection = (id: string, body: Connection) =>
   request(`/skServer/providers/${encodeURIComponent(id)}`, {
@@ -935,7 +961,7 @@ export function useDiscover() {
   return useMutation({
     mutationFn: () => {
       client.setQueryData(queries.discovered.queryKey, [])
-      return request('/skServer/runDiscovery', { method: 'PUT' })
+      return request('/skServer/runDiscovery', { method: 'PUT', isAnswer: says('Discovery started') })
     }
   })
 }
@@ -956,7 +982,8 @@ export function useDeleteConnection() {
 export function useSavePriorities() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (priorities: Priorities) => request('/skServer/priorities', { method: 'PUT', body: priorities }),
+    mutationFn: (priorities: Priorities) =>
+      request('/skServer/priorities', { method: 'PUT', body: priorities, isAnswer: isOk }),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queries.priorities.queryKey }),
@@ -968,15 +995,18 @@ export function useSavePriorities() {
 /** Replaces the whole list. The server answers with an event, which updates `queries.debug`. */
 export const useSetDebug = () =>
   useMutation({
-    mutationFn: (keys: string[]) => request('/skServer/debug', { method: 'POST', body: { value: keys.join(',') } })
+    mutationFn: (keys: string[]) =>
+      request('/skServer/debug', { method: 'POST', body: { value: keys.join(',') }, isAnswer: isNothing })
   })
 
 export const useRememberDebug = () =>
   useMutation({
-    mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
+    mutationFn: (value: boolean) =>
+      request('/skServer/rememberDebug', { method: 'POST', body: { value }, isAnswer: isNothing })
   })
 
-export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })
+export const useClearLog = () =>
+  useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE', isAnswer: isNothing }) })
 
 /** Unpacks a backup on the server and lists what's in it. The server remembers it for 15 minutes. */
 export const useCheckBackup = () =>
@@ -992,9 +1022,21 @@ export const useCheckBackup = () =>
       const text = await response.text()
       if (!response.ok) throw new ServerError(response.status, plainly(response.status, text || response.statusText))
       // Sent as plain text, but it's JSON.
-      return JSON.parse(text) as string[]
+      let names: unknown
+      try {
+        names = JSON.parse(text)
+      } catch {
+        // Something other than Signal K answered.
+      }
+      if (!Array.isArray(names) || !names.every((name): name is string => typeof name === 'string'))
+        throw new ServerError(response.status, NOT_AN_ANSWER)
+      return names
     }
   })
+
+/** Whether the server is copying a backup or installing its plugins. */
+export const isRestoring = (status?: RestoreStatus | null) =>
+  !!status && status.state !== 'Complete' && status.state !== 'error'
 
 /** Copies what was chosen from the checked backup. Progress arrives in `queries.restore`. */
 export function useRestore() {
@@ -1003,7 +1045,11 @@ export function useRestore() {
     // The server keeps the last restore's status, and sends it to each page that connects.
     onMutate: () => client.setQueryData(queries.restore.queryKey, null),
     mutationFn: (names: string[]) =>
-      request('/skServer/restore', { method: 'POST', body: Object.fromEntries(names.map((n) => [n, true])) })
+      request('/skServer/restore', {
+        method: 'POST',
+        body: Object.fromEntries(names.map((n) => [n, true])),
+        isAnswer: isNothing
+      })
   })
 }
 
@@ -1073,4 +1119,9 @@ export const useChooseHistoryProvider = () =>
       request(`/signalk/v2/api/history/_providers/_default/${encodeURIComponent(id)}`, { method: 'POST' })
   })
 
-export const restartServer = () => request('/skServer/restart', { method: 'PUT', signal: AbortSignal.timeout(10_000) })
+export const restartServer = () =>
+  request('/skServer/restart', {
+    method: 'PUT',
+    signal: AbortSignal.timeout(10_000),
+    isAnswer: says('Restarting...')
+  })

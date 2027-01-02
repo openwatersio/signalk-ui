@@ -288,7 +288,7 @@ test('drags the items of a list in a plugin’s settings into order', async ({ p
   let sent: unknown
   await page.route('**/skServer/plugins/kip/config', async (route) => {
     sent = route.request().postDataJSON()
-    await route.fulfill({ status: 200, body: 'Saved' })
+    await route.fulfill({ json: 'Saved configuration for plugin kip' })
   })
   await page.goto('#/plugins/%40mxtommy%2Fkip')
   const handle = (name: string) => page.getByRole('button', { name: `Move ${name}`, exact: true })

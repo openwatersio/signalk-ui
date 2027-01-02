@@ -10,7 +10,7 @@ import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
-import { queries, useCheckBackup, useRestore } from '@/server/queries'
+import { isRestoring, queries, useCheckBackup, useRestore } from '@/server/queries'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
 const describe = (name: string) => CONTENTS[name.replace(/\/$/, '')]
@@ -64,13 +64,22 @@ function Restore() {
   const status = useQuery(queries.restore).data
   const [chosen, setChosen] = useState<string[]>([])
   const contents = check.data
-  const isDone = restore.isSuccess && status?.state === 'Complete'
-  const isWorking =
-    restore.isPending || (restore.isSuccess && status?.state !== 'Complete' && status?.state !== 'error')
+  // One can go on though its answer was lost. Its end alone doesn't say so, since that can be an earlier one's.
+  const [hasRun, setHasRun] = useState(false)
+  if (isRestoring(status) && !hasRun) setHasRun(true)
+  const isStarted = restore.isSuccess || hasRun
+  const isDone = isStarted && status?.state === 'Complete'
+  const isWorking = restore.isPending || isRestoring(status) || (restore.isSuccess && !status)
+  const progress = isWorking && (
+    <span className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
+      <Spinner /> {status?.state ?? 'Starting'}
+      {typeof status?.percentComplete === 'number' && ` · ${Math.round(status.percentComplete)}%`}
+    </span>
+  )
 
   return (
     <Section title="Restore" description="Replaces what’s there now with what’s in a backup.">
-      <Card className={isDone || contents ? 'p-4' : undefined}>
+      <Card className={isDone || contents || isWorking ? 'p-4' : undefined}>
         <input
           ref={input}
           type="file"
@@ -82,6 +91,7 @@ function Restore() {
             event.target.value = ''
             if (!file) return
             restore.reset()
+            setHasRun(false)
             check.mutate(file, {
               onSuccess: (names) => setChosen(names),
               onError: (problem) => toast.error('Couldn’t read that backup', { description: problem.message })
@@ -110,31 +120,29 @@ function Restore() {
                 </li>
               ))}
             </ul>
-            {restore.isSuccess && status?.state === 'error' && (
+            {isStarted && status?.state === 'error' && status.message && (
               <p className="mt-2 text-sm text-destructive">{status.message}</p>
             )}
             <div className="mt-4 flex items-center justify-end gap-2">
-              {isWorking && (
-                <span className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
-                  <Spinner /> {status?.state ?? 'Starting'}
-                  {typeof status?.percentComplete === 'number' && ` · ${Math.round(status.percentComplete)}%`}
-                </span>
-              )}
+              {progress}
               <Button variant="secondary" disabled={isWorking} onClick={() => check.reset()}>
                 Cancel
               </Button>
               <Button
                 disabled={!chosen.length || isWorking}
-                onClick={() =>
+                onClick={() => {
+                  setHasRun(false)
                   restore.mutate(chosen, {
                     onError: (problem) => toast.error('Couldn’t restore it', { description: problem.message })
                   })
-                }
+                }}
               >
                 Restore
               </Button>
             </div>
           </>
+        ) : isWorking ? (
+          progress
         ) : (
           <ActionText
             action={
