@@ -50,6 +50,7 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
   page.on('pageerror', (error) => problems.push(`${at}: ${error.message}`))
   const wide = page.viewportSize()!.width
   const menu = page.getByRole('navigation', { name: 'Main' })
+  const bell = page.getByRole('main').getByRole('link', { name: NOTIFICATIONS }).first()
   const heading = page.getByRole('heading', { level: 1 })
   const soon = expect.configure({ soft: true, timeout: 10_000 })
   const pages: { name: string; address: string; expected: Title; isBookmark?: boolean }[] = [
@@ -83,14 +84,17 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
       // An open app has a bar in place of a heading.
       if (address.startsWith('#/apps/')) return
       await soon(heading, name).toBeVisible()
-      for (const link of [NOTIFICATIONS, /^Settings$/])
-        await soon(menu.getByRole('link', { name: link }), name).toBeVisible()
+      if (wide < 768) await soon(bell, name).toBeVisible()
+      else
+        for (const link of [NOTIFICATIONS, /^Settings$/])
+          await soon(menu.getByRole('link', { name: link }), name).toBeVisible()
       for (const width of [320, wide]) {
         await page.setViewportSize({ width, height: 820 })
         const over = await page.evaluate(() =>
           ['main', 'h1'].map((part) => {
             const element = document.querySelector(part)
-            return element && element.scrollWidth - element.clientWidth
+            // A dashboard's name is at the foot of a phone, and its heading is only for a screen reader.
+            return element?.matches('.sr-only') ? 0 : element && element.scrollWidth - element.clientWidth
           })
         )
         soon(over, `${name}, at ${width}`).toEqual([0, 0])
@@ -110,11 +114,8 @@ test('names the tab of the sign-in page', async ({ browser }) => {
   await context.close()
 })
 
-test('every place in the menu shows, with its whole name, on a narrow phone and on one held sideways', async ({
-  page
-}) => {
+test('every place in the menu shows, with its whole name, on a phone held sideways', async ({ page }) => {
   for (const [address, width, height] of [
-    ['#/data', 320, 640],
     ['#/data', 844, 300],
     ['#/data', 1100, 300]
   ] as const) {
@@ -139,7 +140,6 @@ test('the bar is as tall without a menu as with one, so titles stay in place', a
     await expect(page.locator('main').getByRole('button', { name: 'More' })).toHaveCount(menus)
     return page.locator('.page-bar').evaluate((bar) => bar.getBoundingClientRect().height)
   }
-  // Neither has Back, which would hold the bar open by itself.
   const withMenu = await heightOn('#/plugins', 'Plugins', 1)
   expect(await heightOn('#/notifications', 'Notifications', 0)).toBe(withMenu)
 })

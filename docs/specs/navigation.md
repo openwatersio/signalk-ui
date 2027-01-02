@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web, except for [the layout on a phone](#on-a-phone). The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Until the layout is built, a phone has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web. The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards, and until [the layout on a phone](#on-a-phone) is built there, they have five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. Where there is room for it at the side or along the top, it is the same on the web, iPad and Android, and it stays in sight. [A phone](#on-a-phone) has the dashboards under their name in the bottom row, Notifications as a bell, and the rest behind a button. The phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -45,8 +45,8 @@ A dashboard is what someone wants from day to day, and Data and Settings are ope
 - **Touching the name lists every dashboard,** with a mark on the one that shows. Everything the swipe does can be done there. With only one dashboard the name does neither.
 - **The row is the same size on every dashboard** and doesn't depend on scrolling to get small, since most dashboards don't scroll. A dashboard leaves room for it, so nothing is under it at the end.
 - **Data, Plugins, Settings and Notifications open over the dashboard, with Back,** and have no bottom row. Back leads to the dashboard.
-- **Search finds dashboards and apps,** and will hold [the search for everything](../structure.md#search).
-- **An alarm has a red line above the bottom row,** or at the foot of a page without one, on every page but Notifications. It has room of its own, so it covers no button of a chart while the panel under it is closed.
+- **Search finds dashboards and apps,** on every screen, and will hold [the search for everything](../structure.md#search).
+- **An alarm has a red line above the bottom row,** or at the foot of a page without one, on every page but Notifications. Over a chart it is above the panel that is joined to the row, and what opens from the row opens above it. It has room of its own, so it covers no button of a chart while the panel under it is closed.
 - **A dashboard with an app shown in place** has its widgets in [a panel joined to the row](home.md#on-other-screens).
 
 A phone on its side has the same row on an iPhone. On the web and Android the menu is at the side there, as on a tablet.
@@ -76,7 +76,7 @@ There is no separate screen for arranging them. That would change them away from
 - **Outside editing nothing in the menu can be dragged,** so a touch that slips still opens the place it was on.
 - **Home is a dashboard like any other.** It can be named, given another icon, moved and removed. It is called Home, with a house, until someone changes that, and it keeps both when another is put before it. Whichever dashboard is first is the one that `/` opens.
 - **The menu follows each change,** and the dashboard that is showing stays the one that shows wherever it is moved.
-- **Nothing is saved until Done.** Cancel leaves the dashboards as they were. When the one that is showing was added, or the one the editing started on was removed, it goes back to where the editing started. For an admin, Done asks [whom it is for](home.md#saving).
+- **Nothing is saved until Done.** Cancel leaves the dashboards as they were. On a phone it is in the "…" menu, since the name has its room. When the one that is showing was added, or the one the editing started on was removed, it goes back to where the editing started. For an admin, Done asks [whom it is for](home.md#saving).
 
 ## Notifications
 

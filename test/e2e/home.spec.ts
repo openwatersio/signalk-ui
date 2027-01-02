@@ -134,13 +134,15 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
 
+  // A phone has the bell at the top, and Settings in the menu of its row.
   await page.setViewportSize({ width: 390, height: 760 })
   await expect(menu).toHaveCount(0)
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(menu.getByRole('link')).toHaveText(MENU)
-  await expect(notifications).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
-  await menu.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Notifications' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
+  await menu.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
@@ -318,22 +320,14 @@ test.describe('the bar over an app', () => {
       const app = (await page.locator('iframe[title="KIP"]').boundingBox())!
       expect([app.x, app.width, app.y + app.height]).toEqual([0, size.width, size.height])
       await more.click()
-      await expect(page.getByRole('menuitem')).toHaveText([
-        'Data',
-        'Plugins',
-        /^\s*Notifications/,
-        'Settings',
-        'Reload',
-        'Open in new tab'
-      ])
+      await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', 'Settings', 'Reload', 'Open in new tab'])
       await page.getByRole('menuitem', { name: 'Data' }).click()
       await expect(page).toHaveURL(/#\/data$/)
-      await expect(main).toBeVisible()
     }
     // One that is gone still leads elsewhere.
     await page.goto('./#/apps/not-installed')
     await more.click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', /^\s*Notifications/, 'Settings'])
+    await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', 'Settings'])
   })
 
   test('leads back to the page before, whatever was done in the app', async ({ page }) => {

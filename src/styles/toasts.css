@@ -32,6 +32,10 @@
     --alarm-bottom: calc(var(--row, 0px) + var(--panel, 0px));
     --alarm-clear: max(0px, env(safe-area-inset-bottom) - var(--alarm-bottom));
   }
+  /* What opens from the row covers the panel, and is above the line. */
+  :root:has([data-row-menu]) {
+    --alarm-bottom: var(--row, 0px);
+  }
   :root:has([data-sheet-open]) {
     --alarm-bottom: 0px;
   }

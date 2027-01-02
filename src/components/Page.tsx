@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
+import { lastDashboard } from '@/app/lastDashboard'
 import { MoreMenu } from '@/app/MoreMenu'
 import { NotificationsBell } from '@/app/Notifications'
 import { isInPhoneApp } from '@/app/phoneApp'
@@ -85,7 +86,7 @@ export function Page({
   const fill = isFilled || compact
   // The phone apps have a way back from here, and a title.
   const isOpenedByApp = isInPhoneApp() && isFirstPage()
-  const backTo = back ?? (isNarrow && !isDashboard && !isInPhoneApp() ? '/' : undefined)
+  const backTo = back ?? (isNarrow && !isDashboard && !isInPhoneApp() ? lastDashboard() : undefined)
   const hasBell = isNarrow && !hidesBell && !isInPhoneApp()
   const hasBar = !isOpenedByApp || actions || menu || compact
   return (
@@ -181,8 +182,10 @@ function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLEle
 /** The router numbers the pages of a visit from 0 in the browser's history. */
 const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
 
-export function BackButton({ to, up }: { to: string; up?: boolean }) {
+/** Back to the page before, or to `to` when there is none, or always with `up`. */
+export function BackButton({ to, up }: { to: string | ReturnType<typeof lastDashboard>; up?: boolean }) {
   const navigate = useNavigate()
+  const { to: address, state } = typeof to === 'string' ? { to, state: undefined } : to
   // The router numbers the pages of a visit from 0 in the browser's history. The first page keeps its number when a search
   // or signing in replaces its address, unlike its key.
   // What an app did in its frame is in the same history. `navigation` steps over it, where a browser has it.
@@ -198,7 +201,13 @@ export function BackButton({ to, up }: { to: string; up?: boolean }) {
       variant="raised"
       size="icon"
       aria-label="Back"
-      onClick={() => void (up ? navigate(to) : isFirstPage() ? navigate(to, { replace: true }) : goBack())}
+      onClick={() =>
+        void (up
+          ? navigate(address, { state })
+          : isFirstPage()
+            ? navigate(address, { state, replace: true })
+            : goBack())
+      }
     >
       <ChevronLeft className="size-6" />
     </Button>

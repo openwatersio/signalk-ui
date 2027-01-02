@@ -40,7 +40,7 @@ export function Naming({ page, index, onChange, field, isInBar }: NamingProps) {
         autoComplete="off"
         enterKeyHint="done"
         className={cn(
-          'h-10 w-full max-w-md min-w-0 rounded-xl bg-muted px-2 sm:px-3 outline-none placeholder:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
+          'h-10 w-full max-w-md min-w-0 rounded-xl bg-muted px-2 outline-none placeholder:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-3',
           isInBar && 'text-lg font-semibold'
         )}
         onChange={(event) => {

@@ -60,7 +60,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
-| More on a phone opens upward from its button, with what comes next in the menu nearest to the button | The system's own More page, from the top down | A sheet, from the top down in the menu's order: the rest of the dashboards, a line, then Data and Settings. A sheet doesn't grow out of the button |
+| A menu in a phone's bottom row opens upward from its button, with what comes next nearest to the button | The system's own More page, from the top down | A sheet, from the top down in the menu's order: the rest of the dashboards, a line, then Data and Settings. A sheet doesn't grow out of the button |
 | A dashboard's icon is one of sixteen drawings | The system's symbol with the same meaning, and the web's drawing for the anchor, which it lacks | Material's symbol with the same meaning, and the web's drawing for the engine and the fish, which it lacks |
 | Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
 

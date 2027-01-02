@@ -25,6 +25,10 @@ interface BottomRowProps {
   current?: string
 }
 
+// What opens from the row is above the line of an alarm, which can still be touched between them. See toasts.css.
+const OVER_ALARM = 'pointer-events-none pb-[calc(var(--alarm-line,-0.75rem)+0.75rem)]'
+const OVER_ALARM_POPUP = 'pointer-events-auto max-h-[calc(var(--available-height)-var(--alarm-line,-0.75rem)-0.75rem)]'
+
 /** The main menu on a phone, under a dashboard: the other places, the dashboard that shows, and search. */
 export function BottomRow({ places, current }: BottomRowProps) {
   const isAdmin = useIsAdmin()
@@ -46,7 +50,14 @@ export function BottomRow({ places, current }: BottomRowProps) {
         >
           <Menu />
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" aria-label="Menu">
+        <DropdownMenuContent
+          side="top"
+          align="start"
+          aria-label="Menu"
+          data-row-menu
+          positionerClassName={OVER_ALARM}
+          className={OVER_ALARM_POPUP}
+        >
           {/* It opens upward, so what comes next in the menu is nearest to the button. */}
           {rest.toReversed().map(({ label, icon: Icon, to }) => (
             <DropdownMenuItem key={to} render={<Link to={to} />}>
@@ -160,7 +171,9 @@ function Switcher({ places, current }: BottomRowProps) {
           aria-label="Dashboards"
           anchor={button}
           finalFocus={button}
-          className="w-64"
+          data-row-menu
+          positionerClassName={OVER_ALARM}
+          className={cn(OVER_ALARM_POPUP, 'w-64')}
         >
           {add && (
             <>

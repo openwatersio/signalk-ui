@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, type Location } from 'react-router'
+import { rememberDashboard } from '@/app/lastDashboard'
 import { useBoatData } from '@/data/useBoatData'
 import { chartFor } from './chart'
 import { hasName, pageIds, pageName } from './layout'
@@ -198,6 +199,9 @@ export function useDashboardPlaces() {
   // The one that was first when `/` was open, also once another is.
   if (asked.id === undefined && asked.name === undefined) asked.id = places[0]!.id
   if (isHome && !isSame(asked, last)) setLast(asked)
+  useEffect(() => {
+    if (isHome) rememberDashboard(location)
+  }, [isHome, location])
   const isHere = isHome || location.pathname.startsWith('/apps/')
   const at = dashboardAt(places, isHome ? asked : last)
   const params = isHome ? new URLSearchParams(location.search) : undefined

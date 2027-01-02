@@ -12,7 +12,7 @@ Apps and widgets share one grid, headed by the boat's name and what it is doing.
 
 <img src="../screenshots/app.png" alt="Freeboard-SK open under a bar with Back, its name and the More menu" width="800">
 
-The bar over an open app has Back, the app's name, and a menu with Reload and Open in new tab. On a phone the app has the rest of the screen, and that menu also leads to Data, Plugins, Notifications and Settings.
+The bar over an open app has Back, the app's name, and a menu with Reload and Open in new tab. On a phone the app has the rest of the screen, and that menu also leads to Data, Plugins and Settings. Notifications is the bell beside it.
 
 To change it, hold an app or a widget, or choose Edit from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make widgets and panes larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 
@@ -36,7 +36,7 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Dashboards
 
-Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To change them, choose Edit from the More menu. Touch the name or the icon at the top to change it, and drag a dashboard in the menu to move it. Add has a Dashboard among its widgets, and the More menu moves or removes the dashboard you are on. Home can be changed like the rest, as long as one dashboard is left. Each dashboard has an address with its name in it, so you can save a link to it or open a helm display on it. Renaming a dashboard changes its address, and a link by the old name opens the first dashboard.
+Each dashboard is a place in the menu, with its own icon and name. On a phone the one that shows has its name in the row at the bottom: swipe the name to go to the next one, or touch it to see them all. Data, Plugins and Settings are in the menu at the left of the row, and search is at the right. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To change them, choose Edit from the More menu. Touch the name or the icon at the top to change it, and drag a dashboard in the menu, or in the list on a phone, to move it. Add has a Dashboard among its widgets, and the More menu moves or removes the dashboard you are on. Home can be changed like the rest, as long as one dashboard is left. Each dashboard has an address with its name in it, so you can save a link to it or open a helm display on it. Renaming a dashboard changes its address, and a link by the old name opens the first dashboard.
 
 A dashboard you add can be empty, or start from a template: Underway, Electrical, Tanks, Engines or Sailing. Each template is drawn as it would look on your boat. A template fills the dashboard with what the boat reports, and what one dashboard can't hold goes on a second. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you started from a template in version 0.1 or 0.2 follows the boat until you change what is on it.
 
@@ -62,13 +62,13 @@ Each reading starts as the first of a few values the boat reports for it. Depth 
 
 <img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over three quarters of it and speed, depth, wind and course beside it" width="800">
 
-A tablet held upright shows the chart at the top and the readings under it. Move something there, and that arrangement is kept for upright screens alone. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
+A tablet held upright shows the chart at the top and the readings under it. Move something there, and that arrangement is kept for upright screens alone. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets. Pull it down to hide the readings and give the chart their room, which the phone remembers for each dashboard.
 
 <img src="../screenshots/home-underway-phone.png" alt="The Underway dashboard on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
 
 The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with sea marks from [OpenSeaMap](https://www.openseamap.org), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
 
-A finger on the chart moves the chart. To go to another dashboard, touch its name in the menu. The button beside the search opens the chart app on its own, or lists the apps when there are several.
+A finger on the chart moves the chart. To go to another dashboard, touch its name in the menu, or swipe the name at the bottom of a phone. The button with two arrows at the top opens the chart app on its own, or lists the apps when there are several.
 
 The chart and the widgets can all be moved, resized and removed, and more can be added.
 

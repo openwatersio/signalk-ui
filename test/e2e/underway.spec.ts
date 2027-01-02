@@ -489,7 +489,7 @@ test.describe('on a tablet', () => {
         .toBeGreaterThan(0)
       await expect(handle(page)).toHaveCount(0)
       await expect(widgets(page).last()).toBeInViewport({ ratio: 1 })
-      await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible()
+      await expect(menu(page)).toBeVisible()
     }
     await page.setViewportSize(PHONE)
     await expect(handle(page)).toBeVisible()
@@ -741,7 +741,6 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('menuitem')).toHaveText(['Freeboard-SK', 'KIP'])
     await page.keyboard.press('Escape')
     await editHome(page)
-    await handle(page).click()
     await page.getByRole('button', { name: 'Arrange KIP' }).click()
     const menu = page.getByRole('menu', { name: 'Arrange KIP' })
     // It is a pane on larger screens, and says so here.
@@ -749,6 +748,8 @@ test.describe('on a phone', () => {
     await menu.getByRole('menuitem', { name: 'Icon' }).click()
     await save(page)
     expect((await stored()).pages[1].items.at(-1)).toEqual(KIP)
+    // The panel closes again with that.
+    await handle(page).click()
     await page.getByRole('link', { name: 'KIP', exact: true }).click()
     await expect(page).toHaveURL(/apps\/%40mxtommy%2Fkip/)
   })
@@ -810,8 +811,7 @@ test.describe('on a phone', () => {
     await standIn(page)
     await openPage(page)
     await editHome(page)
-    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
-    await handle(page).click()
+    // Editing opens it.
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
     const [frame, grip] = [(await chart(page).boundingBox())!, (await handle(page).boundingBox())!]
     expect(grip.y - frame.y).toBeGreaterThan(10)
@@ -974,8 +974,9 @@ test.describe('on a phone', () => {
     await page.locator('main').getByRole('button', { name: 'More' }).click()
     await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
     await page.getByRole('textbox', { name: 'Dashboard name' }).fill('Passage')
-    await expect(page.locator('nav[aria-label="Main"] a', { hasText: 'Passage' })).toBeVisible()
-    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(menu(page).getByRole('button', { name: 'Passage' })).toBeVisible()
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Cancel' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
     expect(await isMarked(page)).toBe(true)
   })

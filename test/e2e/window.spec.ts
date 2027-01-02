@@ -53,11 +53,14 @@ test('the status bar takes the color of the photo, which is darker behind a page
     await expect(strip).toHaveCSS('background-clip', 'text')
     expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(12)
 
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data' }).click()
+    await page
+      .getByRole('link', { name: /^Notifications/ })
+      .first()
+      .click()
     await expect(html).toHaveAttribute('data-photo', 'soft')
     await expect(bar).toHaveAttribute('content', UNDER_SOFT_PHOTO)
     await expect(html).toHaveCSS('background-color', 'rgb(16, 32, 48)')
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+    await page.goBack()
     await expect(bar).toHaveAttribute('content', UNDER_PHOTO)
 
     // After dark the photo is dimmed, and the bar with it.
