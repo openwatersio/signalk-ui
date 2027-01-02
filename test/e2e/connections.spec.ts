@@ -584,6 +584,28 @@ test.describe('access to another Signal K server', () => {
     }
   })
 
+  test('waits on under a new name when someone leaves before it is saved', async ({ page }) => {
+    await page.getByRole('button', { name: 'Request access' }).click()
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+    let answerSave = () => {}
+    const isLeft = new Promise<void>((resolve) => (answerSave = resolve))
+    await page.route('**/skServer/providers/here', async (route) => {
+      await isLeft
+      await route.continue()
+    })
+    await page.getByLabel(/^Name/).fill('there')
+    const sent = page.waitForRequest('**/skServer/providers/here')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await sent
+    await page.evaluate(() => (location.hash = '#/settings/boat'))
+    await expect(page.getByRole('heading', { name: 'Boat', exact: true })).toBeVisible()
+    const isSaved = page.waitForResponse('**/skServer/providers/here')
+    answerSave()
+    expect((await isSaved).ok()).toBe(true)
+    await page.goto('#/settings/connections/there')
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+  })
+
   test('says when it is denied, and can be asked for again or canceled', async ({ page }) => {
     await page.getByRole('button', { name: 'Request access' }).click()
     await answer(page, 'denied')
@@ -597,6 +619,44 @@ test.describe('access to another Signal K server', () => {
     await page.reload()
     await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
   })
+})
+
+test('counts a connection as changed only when Signal K says so', async ({ page }) => {
+  const options = { type: 'tcp', host: 'plotter.local', port: 10110 }
+  const data = { id: 'here-plotter', type: 'NMEA0183', enabled: false, logging: false, options }
+  expect((await page.request.post('/skServer/providers', { data })).ok()).toBe(true)
+  const sent: string[] = []
+  // Something between this UI and Signal K, such as a proxy with its sign-in page.
+  await page.route('**/skServer/providers/here-plotter', (route) => {
+    sent.push(route.request().method())
+    return route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Sign in</title>' })
+  })
+  const isRefused = async (title: string) => {
+    const messages = page.getByRole('region', { name: 'Messages' })
+    await expect(messages).toContainText(title)
+    await expect(messages).toContainText('Signal K answered with something else.')
+  }
+  await page.goto('#/settings/connections')
+  const isOn = page.getByRole('switch', { name: 'here-plotter enabled' })
+  await isOn.click()
+  await isRefused('Couldn’t change it')
+  await expect(isOn).not.toBeChecked()
+
+  await page.getByRole('link', { name: /^here-plotter/ }).click()
+  const name = page.getByLabel('Name', { exact: true })
+  await name.fill('chart')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await isRefused('Couldn’t save')
+  await expect(name).toHaveValue('chart')
+  await expect(page).toHaveURL(/\/connections\/here-plotter$/)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.getByRole('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Remove connection' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await isRefused('Couldn’t remove it')
+  await expect(page).toHaveURL(/\/connections\/here-plotter$/)
+  expect(sent).toEqual(['PUT', 'PUT', 'DELETE'])
 })
 
 test('says what to enter when a name is left empty, and adds nothing', async ({ page }) => {

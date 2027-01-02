@@ -58,6 +58,20 @@ test('places a GPS antenna', async ({ page }) => {
   expect(saved.sensors[0].$source).not.toBe('')
 })
 
+test('keeps the antennas that were typed when something else answers the save', async ({ page }) => {
+  await page.route('**/sensors/gnss', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ json: { signedIn: false } }) : route.fallback()
+  )
+  await page.goto('#/settings/antennas')
+  const reported = page.getByRole('combobox', { name: 'Reported position' })
+  await reported.click()
+  await page.getByRole('option', { name: 'Both, as separate sources' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Signal K answered with something else.')).toBeVisible()
+  await expect(reported).toContainText('Both, as separate sources')
+  await expect(saveButton(page)).toBeVisible()
+})
+
 test('offers a GPS antenna every receiver, also one that Signal K doesn’t use', async ({ page }) => {
   const sources = '**/skServer/positionSources'
   await page.route(sources, (route) => route.fulfill({ status: 500, json: { error: 'Broken' } }))

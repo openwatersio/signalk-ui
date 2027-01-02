@@ -46,6 +46,7 @@ import { toForm } from '@/settings/connections'
 import {
   addressOf,
   answerOf,
+  moveAsked,
   remoteOf,
   saveAsked,
   type AccessReply,
@@ -618,7 +619,8 @@ export function useSaveAntennas() {
     mutationFn: ({ correction, sensors }: GnssSettings) =>
       request<{ restartRequired?: boolean }>('/signalk/v2/api/vessels/self/sensors/gnss', {
         method: 'PUT',
-        body: { correction, sensors }
+        body: { correction, sensors },
+        isAnswer: (data) => (data as { result?: unknown } | null)?.result === 'ok'
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.antennas.queryKey })
   })
@@ -863,14 +865,29 @@ export function useRenameSource() {
   })
 }
 
+/** Signal K says what it did with a connection in a line of text. */
+const says = (line: string) => (data: unknown) => data === line
+
+const putConnection = (id: string, body: Connection) =>
+  request(`/skServer/providers/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body,
+    isAnswer: says('Connection updated')
+  })
+
 /** The server restarts just that connection. A new one is added; one with `originalId` replaces it. */
 export function useSaveConnection() {
   const client = useQueryClient()
   return useSecretMutation({
-    mutationFn: (c: Connection) =>
-      c.originalId
-        ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
-        : request('/skServer/providers', { method: 'POST', body: c }),
+    mutationFn: async (c: Connection) => {
+      const { id, originalId } = c
+      if (!originalId)
+        return request('/skServer/providers', { method: 'POST', body: c, isAnswer: says('Connection added') })
+      const before = client.getQueryData(queries.connections.queryKey)?.find((each) => each.id === originalId)
+      await putConnection(originalId, c)
+      // Here, so that it isn't lost when someone leaves the page first.
+      if (before && id !== originalId) moveAsked(originalId, id, remoteOf(toForm(before)))
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
   })
 }
@@ -889,10 +906,7 @@ export function useEnableConnection() {
       const now = (await request<Connection[]>('/skServer/providers')).find((c) => c.id === id)
       // One that was given a pipeline of its own since has nothing here to send back.
       if (!now || now.editable === false) throw new Error('The connection has changed.')
-      await request(`/skServer/providers/${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: { ...now, enabled, originalId: id }
-      })
+      await putConnection(id, { ...now, enabled, originalId: id })
     },
     onSettled: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
   })
@@ -909,8 +923,7 @@ export function useSaveToken() {
       const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
       const there = now && remoteOf(toForm(now))
       if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')
-      const body = { ...now, options: { ...now.options, token }, originalId: id }
-      await request(`/skServer/providers/${encodeURIComponent(id)}`, { method: 'PUT', body })
+      await putConnection(id, { ...now, options: { ...now.options, token }, originalId: id })
     },
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
   })
@@ -930,7 +943,11 @@ export function useDiscover() {
 export function useDeleteConnection() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => request(`/skServer/providers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    mutationFn: (id: string) =>
+      request(`/skServer/providers/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        isAnswer: says('Connection deleted')
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
   })
 }

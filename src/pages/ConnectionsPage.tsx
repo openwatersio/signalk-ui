@@ -29,7 +29,7 @@ import {
 import { useNames } from '@/lib/address'
 import { ConnectionDevices } from '@/pages/SourcePage'
 import { RemoteAccess } from '@/pages/RemoteAccess'
-import { isWebSocket, moveAsked, remoteOf } from '@/settings/remoteAccess'
+import { isWebSocket } from '@/settings/remoteAccess'
 import { SAVED } from '@/settings/saved'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -123,7 +123,6 @@ export function ConnectionPage() {
     setSaved(next.id)
     save.mutate(next, {
       onSuccess: () => {
-        if (connection && next.id !== id) moveAsked(connection.id, next.id, remoteOf(toForm(connection)))
         // Drawn at once. Otherwise the old form can be typed in for a moment on a slow device, and that is lost.
         if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED, flushSync: true })
       },
