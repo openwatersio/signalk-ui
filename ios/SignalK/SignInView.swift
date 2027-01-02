@@ -35,7 +35,7 @@ struct SignInView: View {
     @ViewBuilder private var fields: some View {
         Section {
             FieldRow("User name") { focus = .name } field: {
-                TextField("", text: $name)
+                TextField("User name", text: $name)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -44,7 +44,7 @@ struct SignInView: View {
                     .onSubmit { focus = .password }
             }
             FieldRow("Password") { focus = .password } field: {
-                SecureField("", text: $password)
+                SecureField("Password", text: $password)
                     .textContentType(.password)
                     .focused($focus, equals: .password)
                     .submitLabel(.go)

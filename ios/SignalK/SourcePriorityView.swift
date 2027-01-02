@@ -117,7 +117,7 @@ private struct SourcePriorityForm: View {
             }
             Section("Switching") {
                 FieldRow("Delay (seconds)", help: "Before using the next source", problem: delayProblem) { isTypingDelay = true } field: {
-                    TextField("", text: $delay).keyboardType(.decimalPad).focused($isTypingDelay)
+                    TextField("Delay (seconds)", text: $delay).keyboardType(.decimalPad).focused($isTypingDelay)
                 }
                 let overrides = Priorities.overrides(of: order.saved)
                 if overrides > 0 {

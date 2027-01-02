@@ -616,7 +616,8 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(see(app.textFields["MMSI"]).isEnabled)
         app.swipeUp()
         let length = see(app.textFields["Length overall (m)"])
-        let had = length.value as? String ?? ""
+        // An empty field gives its placeholder as what it holds.
+        let had = (length.value as? String).flatMap { $0 == length.placeholderValue ? nil : $0 } ?? ""
         length.tap()
         length.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: had.count) + "0")
         save.tap()
