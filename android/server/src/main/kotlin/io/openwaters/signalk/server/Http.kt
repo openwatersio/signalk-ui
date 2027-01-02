@@ -59,9 +59,19 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         val client = if (limitMs == null) client else client.newBuilder().readTimeout(java.time.Duration.ofMillis(limitMs)).build()
         val content = if (method == "GET") null else body?.text?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody()
         val request = request(path).method(method, content)
-        val (status, text) = client.newCall(request.build()).answer()
+        return client.newCall(request.build()).answer(::jsonFrom)
+    }
+
+    /** Hands over an answer as it arrives, for one too large to keep. [read] may block. */
+    suspend fun <T> receive(path: String, read: (Response) -> T): T = client.newCall(request(path).build()).answer {
+        if (!it.isSuccessful) jsonFrom(it)
+        read(it)
+    }
+
+    private fun jsonFrom(response: Response): JsonElement {
+        val text = response.body.string()
         val json = parse(text) ?: JsonPrimitive(text)
-        if (status !in 200..299) throw ServerError(status, plainly(status, messageFrom(json, text)).ifEmpty { "Signal K answered with an error ($status)." })
+        if (!response.isSuccessful) throw ServerError(response.code, plainly(response.code, messageFrom(json, text)).ifEmpty { "Signal K answered with an error (${response.code})." })
         return json
     }
 
@@ -127,12 +137,12 @@ private fun parse(text: String): JsonElement? = try {
     null
 }
 
-private suspend fun Call.answer(): Pair<Int, String> = suspendCancellableCoroutine { waiting ->
+private suspend fun <T> Call.answer(read: (Response) -> T): T = suspendCancellableCoroutine { waiting ->
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
         override fun onResponse(call: Call, response: Response) {
-            val answer = runCatching { response.use { it.code to it.body.string() } }
+            val answer = runCatching { response.use(read) }
             waiting.resumeWith(answer)
         }
     })

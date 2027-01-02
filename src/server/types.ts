@@ -25,7 +25,8 @@ export interface PluginOptions {
   enabled?: boolean
   enableDebug?: boolean
   enableLogging?: boolean
-  configuration?: Record<string, unknown>
+  /** The server keeps what it is sent, and a plugin can save null. That is the same as none. */
+  configuration?: Record<string, unknown> | null
   [key: string]: unknown
 }
 
