@@ -663,13 +663,13 @@ test('installs nothing when a plugin’s details don’t say what it needs', asy
   })
   // Each says nothing of what it needs: no answer, none the catalog knows of, and an answer about something else.
   const silent = [
-    { status: 503, json: { error: 'Plugin details not available' } },
-    { status: 404, json: { error: 'Plugin not found' } },
-    { json: { error: 'busy' } },
-    { json: { name: 'signalk-other', version: '1.0.0', requires: [] } },
-    { json: needy }
+    { status: 503, json: { error: 'Plugin details not available' }, says: 'Plugin details not available' },
+    { status: 404, json: { error: 'Plugin not found' }, says: 'Plugin not found' },
+    { json: { error: 'busy' }, says: 'Signal K answered with something else.' },
+    { json: { name: 'signalk-other', version: '1.0.0', requires: [] }, says: 'Signal K answered with something else.' },
+    { json: needy, says: 'Signal K answered with something else.' }
   ]
-  let answer: object | undefined = silent[0]
+  let answer: (typeof silent)[number] | undefined = silent[0]
   await page.route('**/skServer/appstore/plugin/signalk-needy', (route) =>
     route.fulfill(answer ?? { json: { ...needy, requires: [{ name: 'signalk-nowhere', installed: false }] } })
   )
@@ -684,6 +684,7 @@ test('installs nothing when a plugin’s details don’t say what it needs', asy
     await install.click()
     await answered
     await expect(page.getByText('Couldn’t install Needy').first()).toBeVisible()
+    await expect(page.getByText(answer!.says).first()).toBeVisible()
     await expect(install).toBeEnabled()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(asked).toEqual([])
