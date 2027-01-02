@@ -577,6 +577,38 @@ test('says what kind of plugin it is, and links to its package', async ({ page }
   await expect(page.getByText(/These details were saved/)).toBeHidden()
 })
 
+test('shows only the README at an address of its own, for the phone apps', async ({ page }) => {
+  await detailed(page, {
+    readme: `# Detailed\n\nIt does things.\n\n![Chart](docs/chart.png)\n\n| ${'Wide | '.repeat(40)}\n|${' --- |'.repeat(40)}`,
+    githubUrl: 'https://github.com/example/detailed'
+  })
+  await page.route('https://raw.githubusercontent.com/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'
+    })
+  )
+  // The apps open every page about plugins where versions up to 0.1.0 have it.
+  await page.goto('#/addons/signalk-detailed/readme')
+  await expect(page).toHaveURL(/#\/plugins\/signalk-detailed\/readme$/)
+  await expect(page).toHaveTitle('Detailed · Signal K')
+  await expect(page.getByText('It does things.')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Chart' })).toHaveAttribute(
+    'src',
+    'https://raw.githubusercontent.com/example/detailed/HEAD/docs/chart.png'
+  )
+  for (const around of ['navigation', 'heading', 'button'] as const) await expect(page.getByRole(around)).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 600 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+
+  // Out of reach of the internet, the server lists only what is installed, and still has the README it saved.
+  await page.route('**/skServer/appstore/available/', (route) =>
+    route.fulfill({ json: { available: [], installed: [], installing: [], updates: [], storeAvailable: false } })
+  )
+  await page.reload()
+  await expect(page.getByText('It does things.')).toBeVisible()
+})
+
 test('says when the details are ones the server saved earlier', async ({ page }) => {
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
