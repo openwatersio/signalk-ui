@@ -44,7 +44,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/connections/new` | A new connection | Behind. Opens in the web UI, already signed in |
 | `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings open in the web UI |
 | `settings/connections/:id/devices/:device` | A device on a connection | Done. What it sends is on a page of its own. A name given here doesn't show in Data yet |
-| `settings/history` | History | Done. The plugins are a list to choose from in place of a menu. While another stands in for the chosen plugin, touching anywhere on that notice opens the chosen one's page, and not only its name. Find a plugin opens the web UI's page |
+| `settings/history` | History | Done. The plugins are a list to choose from in place of a menu. While another stands in for the chosen plugin, touching anywhere on that notice opens the chosen one's page, and not only its name. Find a plugin opens the app's own page for finding one, looking for "history" |
 | `settings/units` | Units | Behind. The default and the presets, reached from Preferred units and from the boat's settings. A preset is imported from a file through the system's own screen |
 | `settings/units/:id` | One set of units | Behind. An admin changes or deletes a preset in a full screen, and one of the server's own is saved as a new preset. Any preset is exported to a file |
 
@@ -54,12 +54,12 @@ Built last, after the web's own redesign.
 
 | Address | Page | State |
 | --- | --- | --- |
-| `plugins` | Plugins | Behind. An admin has Plugins in the main menu. The list is the web's: what is new, what needs setup and what is installed, each saying how it is doing, with the search, the filter and Check for updates, which pulling the list down does too. One that is on its way, or whose change failed, opens the web UI's page. A logo that isn't on the boat shows as its category's icon. Install and the updates button open the web UI's pages, and "Update all" is only there |
-| `plugins/add` | Finding one | Behind |
-| `plugins/add/all` | All of them | Behind |
-| `plugins/add/category/:index` | A category | Behind |
+| `plugins` | Plugins | Behind. An admin has Plugins in the main menu. The list is the web's: what is new, what needs setup and what is installed, each saying how it is doing, with the search, the filter and Check for updates, which pulling the list down does too. One whose change failed opens the web UI's page, which has the log of it. A logo that isn't on the boat shows as its category's icon. The updates button opens the web UI's page, and "Update all" is only there |
+| `plugins/add` | Finding one | Done. The categories are a list with their icons, where the web has a grid of tiles |
+| `plugins/add/all` | All of them | Done. The store's offer is read again when a page of it opens and it is ten minutes old, or older than the last Check for updates |
+| `plugins/add/category/:index` | A category | Done |
 | `plugins/updates` | Updates | Behind |
-| `plugins/:id` | One plugin | Behind. The switch, the status with the last problem, and what a change or a missing server feature needs are the app's. A plugin with settings nobody filled in starts with its defaults when they are enough, and says to fill in the settings when the app can't tell. Its settings are a full screen with Close and Save, drawn from the plugin's schema when that has only text, numbers, switches, choices and groups of them, and no search. A plugin with its own settings screen, lists or any other rule opens the web UI's page. Saving closes the form. Log is the app's page. Data and About open the web UI's pages. No History, and no Update, Versions, Website or Uninstall |
+| `plugins/:id` | One plugin | Behind. The switch, the status with the last problem, and what a change or a missing server feature needs are the app's. A plugin with settings nobody filled in starts with its defaults when they are enough, and says to fill in the settings when the app can't tell. Its settings are a full screen with Close and Save, drawn from the plugin's schema when that has only text, numbers, switches, choices and groups of them, and no search. A plugin with its own settings screen, lists or any other rule opens the web UI's page. Saving closes the form. Log is the app's page. Data and About open the web UI's pages. One the boat doesn't have has Install, which asks first when other plugins come along, and once it is installed the restart that finishes it. No History, and no Update, Versions, Website or Uninstall |
 | `plugins/:id/about` | About it | Behind |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |

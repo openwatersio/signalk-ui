@@ -80,7 +80,7 @@ class HistoryPageTest {
         say(emptyList())
         row("Nothing is keeping history").assertIsDisplayed()
         row("Find a plugin").performClick()
-        assertEquals(listOf(Screen.Plugin("@signalk/influx"), Screen.Web("/plugins/add?q=history")), opened)
+        assertEquals(listOf(Screen.Plugin("@signalk/influx"), Screen.AddPlugin("history")), opened)
     }
 
     @Test fun choosingOneShowsItAtOnceAndWaitsForTheServer() {

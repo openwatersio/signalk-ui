@@ -33,8 +33,8 @@ import io.openwaters.signalk.server.chooseHistoryProvider
 import io.openwaters.signalk.single
 import kotlinx.coroutines.launch
 
-/** The web UI's page for finding a plugin, until the app has its own. */
-private const val FIND_PAGE = "/plugins/add?q=history"
+/** What the web looks for behind "Find a plugin", at /plugins/add?q=history. */
+private const val FIND = "history"
 
 /** Which plugin answers questions about the past, for an admin. The web's is src/pages/HistoryPage.tsx. */
 @Composable
@@ -85,7 +85,7 @@ internal fun HistoryList(choice: HistoryChoice?, canChoose: Boolean, onBack: () 
             choice.providers.isEmpty() -> item {
                 Message(choice.noneTitle, choice.noneText, Modifier.fillParentMaxHeight(0.7f)) {
                     val plugin = choice.missing?.plugin
-                    Button({ onOpen(plugin?.let(::screenOf) ?: Screen.Web(FIND_PAGE)) }) { Text(plugin?.name ?: "Find a plugin") }
+                    Button({ onOpen(plugin?.let(::screenOf) ?: Screen.AddPlugin(FIND)) }) { Text(plugin?.name ?: "Find a plugin") }
                 }
             }
             else -> {
