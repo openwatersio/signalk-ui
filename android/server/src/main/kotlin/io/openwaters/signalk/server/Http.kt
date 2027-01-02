@@ -25,8 +25,12 @@ import okhttp3.WebSocketListener
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
-/** The server's refusal, in its own words when it gave any. */
-class ServerError(val status: Int, message: String) : IOException(message)
+/**
+ * The server's refusal, in its own words when it gave any.
+ *
+ * @param hasReason whether the words are the answer's own. Something in between that gave up, such as a proxy, has a page or nothing to say.
+ */
+class ServerError(val status: Int, message: String, val hasReason: Boolean = true) : IOException(message)
 
 /** One server at one address, as whoever holds the token. */
 internal class Http(private val client: OkHttpClient, val url: String, private val token: String? = null) {
@@ -44,7 +48,7 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
         val request = request(path).method(method, content)
         val (status, text) = client.newCall(request.build()).answer()
         val json = parse(text) ?: JsonPrimitive(text)
-        if (status !in 200..299) throw ServerError(status, messageFrom(json).ifEmpty { "Signal K answered with an error ($status)." })
+        if (status !in 200..299) throw messageFrom(json).let { ServerError(status, it.ifEmpty { "Signal K answered with an error ($status)." }, hasReason = it.isNotEmpty()) }
         return json
     }
 

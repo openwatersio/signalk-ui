@@ -469,47 +469,101 @@ class PluginsTest {
         coroutineContext.cancelChildren()
     }
 
-    @Test fun anInstallWithoutAnAnswerThatTheStoreDoesNotListFailsAndARefusalFailsAtOnce() = runBlocking<Unit> {
+    @Test fun aRefusalEndsAnInstallAtOnceAndAnAnswerThatIsNotSignalKsOwnDoesNot() = runBlocking<Unit> {
         answer(LIST, "[]")
         answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
         val session = looking()
         session.until { !it.plugins.isPending }
-        val release = CountDownLatch(1)
-        boat.instead["/skServer/appstore/install-with-deps"] = {
-            release.await(10, TimeUnit.SECONDS)
-            boat.json("""{"queued":["wind"]}""")
-        }
-        assertTrue(runCatching { session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 300) }.exceptionOrNull() is IOException)
+        val install = "/skServer/appstore/install-with-deps"
+        // Signal K says why it queued nothing, as when it can't look the package up.
+        answer(install, """{"message":"npm is busy."}""", 500)
+        assertEquals("npm is busy.", runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
         assertEquals(emptySet<String>(), session.installs.value)
-        release.countDown()
-        answer("/skServer/appstore/install-with-deps", """{"message":"npm is busy."}""", 500)
-        assertEquals("npm is busy.", runCatching { session.installPlugin("wind", "1.0.0", newsMs = 5_000) }.exceptionOrNull()?.message)
+        answer(install, """{"message":"No."}""", 403)
+        assertEquals("No.", runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
+        assertEquals(emptySet<String>(), session.installs.value)
+        // Something in between that gave up has a page or nothing to say, and Signal K can have taken it all the same.
+        answer(install, "<html>Bad gateway</html>", 502)
+        assertTrue(runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
+        assertEquals(setOf("wind"), session.installs.value)
+        answer(install, "", 500)
+        assertTrue(runCatching { session.installPlugin("depth", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
+        assertEquals(setOf("wind", "depth"), session.installs.value)
         coroutineContext.cancelChildren()
     }
 
-    @Test fun anInstallWithoutAnAnswerHoldsARestartAndARepeatUntilTheStoreHasHadItsTime() = runBlocking<Unit> {
+    @Test fun anInstallTheStoreLeavesOutHoldsARestartAndARepeatUntilNpmsLogHasAResultForItsVersion() = runBlocking<Unit> {
         answer(LIST, "[]")
-        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val offline = """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}"""
+        // The store was read while npm's search answered, and has been out of reach since.
+        answer(STORE, """{"available":[{"name":"wind","version":"1.0.0","description":"Wind instruments"}],"installed":[],"updates":[],"installing":[]}""")
         val session = looking()
         session.until { !it.plugins.isPending }
+        session.loadCatalog(0)
+        answer(STORE, offline)
+        session.reloadHousekeeping()
         val asks = AtomicInteger()
-        val release = CountDownLatch(1)
         boat.instead["/skServer/appstore/install-with-deps"] = {
             asks.incrementAndGet()
-            release.await(10, TimeUnit.SECONDS)
             boat.json("""{"queued":["wind"]}""")
         }
-        val first = async { runCatching { session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 3_000) }.exceptionOrNull() }
-        // The app has given up on the answer, and the store lists nothing yet: the server can be about to install.
-        delay(1_200)
+        val log = "/skServer/appstore/installLog/wind"
+        // Signal K has no log for a package until npm begins with it.
+        answer(log, """{"error":"No install log for wind"}""", 404)
+        /** One more reading of the store, and of npm's log after it. */
+        suspend fun read() {
+            val logs = boat.asked.count { it == log }
+            session.reloadHousekeeping()
+            withTimeout(10.seconds) { while (boat.asked.count { it == log } == logs) delay(20) }
+            delay(200)
+        }
+        session.installPlugin("wind", "1.0.0")
         assertEquals(setOf("wind"), session.installs.value)
-        session.installPlugin("wind", "1.0.0", limitMs = 300, newsMs = 200)
+        // It stays listed as it was last known, and says that it is being installed.
+        val held = session.plugins.value.plugins.all.single { it.id == "wind" }
+        assertEquals(PluginChange(PluginChange.Step.WORKING, PluginChange.Kind.INSTALL), held.change)
+        assertEquals("1.0.0", held.version)
+        assertNull(held.installed)
+        // Asking again does nothing, and neither does a restart, which would cut it off.
+        session.installPlugin("wind", "1.0.0")
         session.restartServer()
         assertEquals(1, asks.get())
         assertTrue(boat.answers.toString(), boat.answers.none { "/skServer/restart" in it })
-        assertTrue(first.await() is IOException)
+        read()
+        assertEquals(setOf("wind"), session.installs.value)
+        // The log of an earlier try is not about this one.
+        answer(log, """{"log":"npm error","code":1,"version":"0.9.0"}""")
+        read()
+        assertEquals(setOf("wind"), session.installs.value)
+        // npm is at work on it.
+        answer(log, """{"log":"added 1 package","version":"1.0.0"}""")
+        read()
+        assertEquals(setOf("wind"), session.installs.value)
+        // A store that is turned off says nothing of it either.
+        answer(STORE, """{"message":"Not found"}""", 404)
+        read()
+        assertEquals(setOf("wind"), session.installs.value)
+        answer(log, """{"log":"added 1 package","code":0,"version":"1.0.0"}""")
+        read()
         assertEquals(emptySet<String>(), session.installs.value)
-        release.countDown()
+        assertTrue(session.plugins.value.plugins.all.none { it.id == "wind" })
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anInstallTheStoreLeavesOutIsLetGoOnceTheAppHasConnectedAgain() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        answer("/skServer/appstore/install-with-deps", """{"queued":["wind"]}""")
+        answer("/skServer/appstore/installLog/wind", """{"error":"No install log for wind"}""", 404)
+        session.installPlugin("wind", "1.0.0")
+        session.reloadHousekeeping()
+        assertEquals(setOf("wind"), session.installs.value)
+        // Signal K forgets its queue and its logs when it restarts, so nothing more can be learned on a later connection.
+        session.leave()
+        session.reconnect()
+        withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         coroutineContext.cancelChildren()
     }
 
@@ -624,7 +678,8 @@ class PluginsTest {
         held.countDown()
         withTimeout(10.seconds) { while (sent().size < 2) delay(20) }
         assertTrue(sent().last().contains(""""name":"signalk-depth","version":"1.6.0""""))
-        offers("")
+        // The store lists what is installed, which lets go of what was asked for.
+        answer(STORE, """{"available":[],"installed":[{"name":"signalk-wind"},{"name":"signalk-depth"}],"updates":[],"installing":[]}""")
         withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         answer(STORE, """{"message":"No"}""", 503)
         assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
@@ -643,7 +698,7 @@ class PluginsTest {
 
     @Test fun anUpdateWaitsForAStoreThatAsksNpmFirstAndDoesNotGoByTheReadOfWhoeverWasHereBefore() = runBlocking<Unit> {
         answer(LIST, "[${plugin("wind", """{"enabled":true}""")}]")
-        val offer = """{"available":[],"installed":[],"updates":[{"name":"signalk-wind","version":"2.0.0"}],"installing":[]}"""
+        val offer = """{"available":[{"name":"signalk-wind","version":"2.0.0"}],"installed":[],"updates":[{"name":"signalk-wind","version":"2.0.0"}],"installing":[]}"""
         answer(STORE, offer)
         val session = looking()
         session.until { state -> state.plugins.all.any { it.hasUpdate } }

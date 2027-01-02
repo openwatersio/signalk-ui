@@ -245,6 +245,35 @@ class PluginsTest {
         assertEquals(emptyMap<String, String>(), failedUpdates(Json.parseToJsonElement(online.replace(""""installedVersion":"1.0.0"""", """"installedVersion":"1.0.0","updateDisabled":true"""))))
     }
 
+    @Test fun oneSomeoneAskedToInstallCountsAsBeingInstalledUntilItIsLetGo() {
+        val lists = plugins(plugin("wind") + "," + plugin("depth"), store = """{"available":[],"installed":[],"updates":[],"installing":[{"name":"depth","version":"2.0.0","installFailed":true}],"storeAvailable":false}""")
+        // What was known of one the boat doesn't have, from the store's offer before npm's search went out of reach.
+        val offered = plugins(store = """{"available":[{"name":"tides","version":"3.0.0","displayName":"Tides"}],"installed":[],"updates":[],"installing":[]}""").catalog(
+            json("""{"available":[{"name":"tides","version":"3.0.0","displayName":"Tides"}],"installed":[],"updates":[],"installing":[]}"""),
+        ).all.single()
+        val held = lists.holding("wind", lists.all.first { it.id == "wind" }).holding("depth", null).holding("tides", offered).holding("moon", null)
+        fun Plugins.one(id: String) = all.single { it.id == id }
+        // One the boat has is being updated, and one it doesn't have is being installed and stays listed as it was known.
+        assertEquals(PluginChange(PluginChange.Step.WORKING, PluginChange.Kind.UPDATE), held.one("wind").change)
+        assertEquals(PluginChange(PluginChange.Step.WORKING, PluginChange.Kind.INSTALL), held.one("tides").change)
+        assertEquals("Tides" to "3.0.0", held.one("tides").let { it.name to it.version })
+        assertEquals(listOf("depth", "tides", "wind"), held.all.map { it.id })
+        assertEquals(listOf("depth", "tides", "wind"), held.changed.map { it.id })
+        // What the store says of one comes first, also how an earlier try ended. One nothing is known of isn't listed.
+        assertEquals(PluginChange.Step.FAILED, held.one("depth").change?.step)
+        // The store's next answer and the server's news leave the hold as it is.
+        val later = held.withStore(json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")).hear(json("""{"type":"APP_STORE_CHANGED","data":{"installing":[],"installed":[],"updates":[]}}"""))
+        assertEquals(listOf("depth", "tides", "wind"), later.changed.map { it.id })
+        assertEquals(PluginChange.Step.WORKING, later.one("depth").change?.step)
+        // Once the store lists one as changing, that is what it says.
+        val listed = later.withStore(json("""{"available":[],"installed":[],"updates":[],"installing":[{"name":"tides","version":"3.0.0","isWaiting":true}]}"""))
+        assertEquals(PluginChange.Step.WAITING, listed.one("tides").change?.step)
+        val free = later.letGo("wind").letGo("depth").letGo("tides").letGo("moon")
+        assertEquals(listOf("depth", "wind"), free.all.map { it.id })
+        assertEquals(emptyList<String>(), free.changed.map { it.id })
+        assertTrue(held.packaged != free.packaged)
+    }
+
     @Test fun signalKsOwnUpdateIsNotAPlugin() {
         // What Signal K 2.39.0 lists of itself while it installs its own update: one entry among what is changing, and nowhere else.
         val itself = """{"name":"signalk-server","version":"99.0.0","isPlugin":false,"isWebapp":false,"npmUrl":null"""
