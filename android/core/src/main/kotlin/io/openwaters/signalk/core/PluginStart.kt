@@ -50,6 +50,8 @@ class PluginStart private constructor(val configuration: JsonObject, /** Whether
                 (typeOf(schema) != null || schema.keys.none { it in TYPED }) &&
                 // Its own default would have to be put together with those of its settings.
                 !(typeOf(schema) == "object" && "default" in schema) &&
+                // Each thing in a list's default would have to be filled in with the defaults of its own settings.
+                !(typeOf(schema) == "array" && (schema["default"] as? JsonArray).orEmpty().any { it is JsonObject || it is JsonArray }) &&
                 schema["properties"].fields.values.all { it is JsonObject && isKnown(it) } && (schema["items"] as? JsonObject)?.let(::isKnown) != false
 
         /** The value a setting starts with, or nothing. */

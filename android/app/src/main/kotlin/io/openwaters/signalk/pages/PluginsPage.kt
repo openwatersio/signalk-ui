@@ -37,7 +37,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -101,21 +100,13 @@ private fun screenOf(plugin: Plugin) =
 /** What is installed on the boat: plugins, and web apps such as KIP. */
 @Composable
 fun PluginsPage(session: Session, pictures: ImageLoader, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
-    KeepAdmin(session, onBack)
+    AdminsOnly(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
     PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = {
         // Pulling down is also how someone tries again.
         if (state.plugins.isPending) session.reloadHousekeeping()
         session.checkForUpdates()
     }, onOpen)
-}
-
-/** Leaves once this device may no longer see what is installed. */
-@Composable
-private fun KeepAdmin(session: Session, onBack: () -> Unit) {
-    val state by session.state.collectAsStateWithLifecycle()
-    val isOver = state.access?.isAdmin == false
-    LaunchedEffect(isOver) { if (isOver) onBack() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -279,7 +270,7 @@ internal fun PluginIcon(category: Int?, size: Dp = 40.dp, picture: @Composable (
 /** One plugin: whether it is enabled, how it is doing, and the ways to the rest about it. */
 @Composable
 fun PluginPage(session: Session, id: String, pictures: ImageLoader, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
-    KeepAdmin(session, onBack)
+    AdminsOnly(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
     val plugin = state.plugins.all.find { it.id == id }
     PluginDetails(id, plugin, state.plugins.isPending, state.error, { PluginIcon(it, session, pictures, 56.dp) }, onBack, onOpen) { pluginId, isEnabled ->
