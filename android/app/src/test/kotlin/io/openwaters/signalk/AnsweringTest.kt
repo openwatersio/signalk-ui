@@ -310,6 +310,15 @@ class AnsweringTest {
         see("Emergency")
     }
 
+    @Test fun oneIsNotClearedWhenTheBoatWentAwayWhileItWasAsked() {
+        arriveAcknowledged()
+        // What was heard last stays on screen, and may no longer be so.
+        onAsked = { sockets.forEach { it.close(1001, null) } }
+        clearAll()
+        see("Couldn’t clear it. Can’t reach Signal K.")
+        assertEquals(emptyList<String>(), answers.toList())
+    }
+
     @Test fun oneAcknowledgedAgainSinceIsNotCleared() {
         arriveAcknowledged()
         asked = """{"value":{"state":"alarm","id":"7","status":${status().replace(acknowledgedAt, "2026-06-01T10:05:00Z")}}}"""

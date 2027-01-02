@@ -714,6 +714,7 @@ class Session(
         val path = "/signalk/v2/api/notifications/${part(id)}"
         scope.async(line) {
             val http = reachable()
+            val live = stream
             if (answer != Answer.CLEAR) return@async http.ask("$path/${answer.name.lowercase()}", method = "POST").let {}
             // The server clears one at any level, whether or not it was acknowledged. This device may have missed that it got
             // worse, and that someone acknowledged that too, which has a time of its own.
@@ -728,6 +729,10 @@ class Session(
             val status = now["status"]
             // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
             // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.
+            // While the boat is away, what was heard last says nothing of now. It is kept for the screen. The stream goes
+            // first when the connection ends, before the rest has been put away, and a boat that came back has another.
+            val isHere = live != null && stream === live && state.value.connection == Connection.OPEN && state.value.url == http.url
+            if (!isHere) throw IOException(UNREACHABLE)
             val heardNow = heard.ordered.find { it.id == id }
             val isSame = status["acknowledged"].bool == true && status["acknowledgedAt"].string == notification.acknowledgedAt &&
                 heardNow?.canClear == true && heardNow.acknowledgedAt == notification.acknowledgedAt
