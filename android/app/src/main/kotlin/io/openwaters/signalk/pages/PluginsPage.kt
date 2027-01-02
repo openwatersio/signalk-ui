@@ -100,9 +100,6 @@ import java.time.format.DateTimeParseException
 import java.util.Date
 import kotlinx.coroutines.launch
 
-/** The web UI's page for updating plugins, until the app has its own. */
-private const val UPDATES_PAGE = "/plugins/updates"
-
 /** The web UI's page shows the log of a change that failed, which the app doesn't have. */
 internal fun screenOf(plugin: Plugin) = if (plugin.change?.step == PluginChange.Step.FAILED) Screen.Web(pluginPage(plugin.id)) else Screen.Plugin(plugin.id)
 
@@ -111,16 +108,16 @@ internal fun screenOf(plugin: Plugin) = if (plugin.change?.step == PluginChange.
 fun PluginsPage(session: Session, pictures: ImageLoader, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     AdminsOnly(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
-    PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = {
+    PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = { isAsked ->
         // Pulling down is also how someone tries again.
         if (state.plugins.isPending) session.reloadHousekeeping()
-        session.checkForUpdates()
+        session.checkForUpdates(saysOffline = isAsked)
     }, onOpen)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plugin) -> Unit, onCheck: suspend () -> Unit, onOpen: (Screen) -> Unit) {
+internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plugin) -> Unit, onCheck: suspend (isAsked: Boolean) -> Unit, onOpen: (Screen) -> Unit) {
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
     // Both are kept, so that Back from a plugin returns to the same list.
@@ -136,16 +133,16 @@ internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plu
             ExtendedFloatingActionButton({ Text("Install") }, { Icon(painterResource(R.drawable.ic_add), "Install a plugin") }, { onOpen(Screen.AddPlugin()) })
         },
         actions = {
-            if (updates > 0) IconButton({ onOpen(Screen.Web(UPDATES_PAGE)) }) {
+            if (updates > 0) IconButton({ onOpen(Screen.PluginUpdates) }) {
                 // The button cuts off a number that grows with the text. Its words say how many there are.
                 val badge = Density(LocalDensity.current.density, 1f)
                 BadgedBox({ CompositionLocalProvider(LocalDensity provides badge) { Badge { Text("$updates") } } }) {
                     Icon(painterResource(R.drawable.ic_update), if (updates == 1) "1 update available" else "$updates updates available")
                 }
             }
-            More { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck() } } }
+            UpdatesMenu { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck(true) } } }
         },
-        onRefresh = { failure.whenFailing("Couldn’t check for updates") { onCheck() } },
+        onRefresh = { failure.whenFailing("Couldn’t check for updates") { onCheck(false) } },
     ) {
         item(key = "search") { SearchAndFilter(search, filter) { filter = it } }
         when {
@@ -215,7 +212,7 @@ private fun SearchAndFilter(search: TextFieldState, filter: PluginFilter, onFilt
 }
 
 @Composable
-private fun More(onCheck: () -> Unit) = Box {
+internal fun UpdatesMenu(onCheck: () -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
     DropdownMenu(isOpen, { isOpen = false }) { DropdownMenuItem({ Text("Check for updates") }, { isOpen = false; onCheck() }) }
@@ -326,7 +323,7 @@ internal fun PluginDetails(
     // "Started" says nothing the switch doesn't. The last problem is worth knowing even once it has passed.
     val news = status?.message?.takeIf { it.isNotEmpty() && it != "Started" && installed.state == Plugin.State.ON }
     val lastProblem = status?.lastError?.takeIf { it.isNotEmpty() && it != status.message }
-    ListPage(plugin.name, onBack) {
+    ListPage(plugin.name, onBack, actions = { PluginMenu(plugin, onOpen) }) {
         item { Summary(plugin, icon) }
         changed(plugin, restart)
         if (installed.cantRun) group(listOf(false, true)) { isLink, index ->
@@ -352,7 +349,7 @@ internal fun PluginDetails(
             pluginId?.let { { index, count -> Row("Log", index, count, { onOpen(Screen.PluginLog(id)) }) } },
             { index, count ->
                 Row(
-                    "About", index, count, { onOpen(Screen.Web(pluginPage(id, "about"))) },
+                    "About", index, count, { onOpen(Screen.PluginAbout(id)) },
                     line = installed.blockedUpdate?.let { { Text("Updates are disabled on this server") } }, value = { Text(installed.version) },
                 )
             },
@@ -366,6 +363,18 @@ internal fun PluginDetails(
         }
     }
     failure.Dialog()
+}
+
+/** Any of a plugin's versions, which few people need. Its checks are a row of About. */
+@Composable
+private fun PluginMenu(plugin: Plugin, onOpen: (Screen) -> Unit) {
+    // One the store doesn't list shares no more than its name with what npm has. One the server holds back stays as it is, and so does one that is changing.
+    if (!plugin.isListed || plugin.installed?.blockedUpdate != null || plugin.change?.step.let { it == PluginChange.Step.WORKING || it == PluginChange.Step.WAITING }) return
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
+        DropdownMenu(isOpen, { isOpen = false }) { DropdownMenuItem({ Text("Versions") }, { isOpen = false; onOpen(Screen.PluginVersions(plugin.id)) }) }
+    }
 }
 
 /** The plugin's icon beside what it does. */
@@ -417,7 +426,7 @@ private fun PluginOffer(
     }
     // While it's happening, the button stays where it was pressed and says so.
     val step = plugin.change?.takeIf { it.step == PluginChange.Step.WORKING || it.step == PluginChange.Step.WAITING }
-    ListPage(plugin.name, onBack) {
+    ListPage(plugin.name, onBack, actions = { PluginMenu(plugin, onOpen) }) {
         item { Summary(plugin, icon) }
         changed(plugin, restart)
         plugin.deprecated?.let { single { Said(Plugin.Words("No longer maintained. $it".trim())) } }
@@ -429,7 +438,7 @@ private fun PluginOffer(
         } else if (plugin.change?.step != PluginChange.Step.DONE && plugin.version.isNotEmpty()) item {
             Button({ start(isAsked = false) }, Modifier.fillMaxWidth().padding(top = 16.dp), enabled = !isStarting) { Text("Install") }
         }
-        single { Row("About", onClick = { onOpen(Screen.Web(pluginPage(plugin.id, "about"))) }, value = if (plugin.version.isEmpty()) null else ({ Text(plugin.version) })) }
+        single { Row("About", onClick = { onOpen(Screen.PluginAbout(plugin.id)) }, value = if (plugin.version.isEmpty()) null else ({ Text(plugin.version) })) }
     }
     asking?.let { along ->
         AlertDialog(

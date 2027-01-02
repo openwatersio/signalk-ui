@@ -42,10 +42,13 @@ import java.io.IOException
 /** What Signal K itself needs an admin for, as rows in Notifications. The restart comes first, since one finishes any number of changes, and has no notice. */
 val HousekeepingState.rows: List<Notice?> get() = listOfNotNull(waitingForRestart).map { null } + notices
 
+/** The app's own screen for one of the web UI's pages, where it has one. */
+internal fun screenFor(page: String) = if (page == "/plugins/updates") Screen.PluginUpdates else settingsScreen(page)
+
 /** One of [rows], as the row at `index` of a group of `count`. */
 @Composable
 fun HousekeepingRow(session: Session, state: HousekeepingState, notice: Notice?, isOpen: Boolean, index: Int, count: Int, onOpen: (Screen) -> Unit) {
-    if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, count) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else settingsScreen(notice.page)) }
+    if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, count) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else screenFor(notice.page)) }
     else RestartRow(session, state.waitingForRestart.orEmpty(), state.restart, isOpen, index, count)
 }
 

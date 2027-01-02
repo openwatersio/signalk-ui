@@ -99,4 +99,20 @@ class SettingsFileTest {
         val kept = Json.parseToJsonElement("""{"n":"36"}""")
         assertEquals(null, file.restart(Json.parseToJsonElement("""{"n":36.0}"""), kept))
     }
+
+    @Test fun putsWhatSomeoneChangedOntoWhatTheBoatHasByNow() {
+        fun settings(text: String) = Json.parseToJsonElement(text) as JsonObject
+        val opened = settings("""{"host":"boat.local","port":2000,"tls":{"on":false,"name":"a"},"old":1}""")
+        val mine = settings("""{"host":"boat.local","port":2001,"tls":{"on":true,"name":"a"}}""")
+        val now = settings("""{"host":"other.local","port":2000,"tls":{"on":false,"name":"b"},"old":1,"new":true}""")
+        // The port, the switch and the removal are mine. The host, the name and the new setting are someone else's.
+        assertEquals(settings("""{"host":"other.local","port":2001,"tls":{"on":true,"name":"b"},"new":true}"""), mine.rebased(opened, now))
+        assertEquals(now, opened.rebased(opened, now))
+        // Clearing the last setting of a group here keeps what someone else added to it, and a group removed there stays removed.
+        assertEquals(settings("""{"tls":{"enabled":true}}"""), settings("{}").rebased(settings("""{"tls":{"name":"boat"}}"""), settings("""{"tls":{"name":"boat","enabled":true}}""")))
+        assertEquals(settings("""{"tls":{"name":"b"}}"""), settings("""{"tls":{"name":"b","port":1}}""").rebased(settings("""{"tls":{"name":"a","port":1}}"""), settings("{}")))
+        assertEquals(settings("{}"), settings("{}").rebased(settings("""{"tls":{"name":"boat"}}"""), settings("""{"tls":{"name":"boat"}}""")))
+        // A number written another way is no change.
+        assertEquals(now, settings("""{"host":"boat.local","port":2000.0,"tls":{"on":false,"name":"a"},"old":1}""").rebased(opened, now))
+    }
 }
