@@ -92,6 +92,11 @@
   /* For what covers other content and must show nothing of it. */
   --solid: var(--page);
   --shadow-card-value: 0 1px 2px rgb(16 24 40 / 0.08);
+  /* Between widgets that touch. Over a photo and on the dark page a border is too strong for so many of them. */
+  --line: var(--border);
+}
+[data-theme='dark'] {
+  --line: color-mix(in srgb, var(--border) 50%, transparent);
 }
 :root,
 .dark {
@@ -151,6 +156,7 @@ html[data-photo] {
   --muted: rgb(255 255 255 / 0.16);
   --muted-foreground: rgb(255 255 255 / 0.8);
   --border: rgb(255 255 255 / 0.2);
+  --line: rgb(255 255 255 / 0.1);
   --primary: #fff;
   --primary-foreground: #0c1420;
   --logo-ink: #fff;
@@ -182,6 +188,31 @@ html[data-photo]
 html[data-photo='soft'] nav[aria-label='Main'],
 html[data-photo='soft'] nav[aria-label='Main'] [data-slot='button'],
 html[data-photo='soft'] main :is([data-slot='button'], [data-glass]):not([data-page-bar] *) {
+  backdrop-filter: none;
+}
+/*
+ * Widgets that touch are on one sheet of glass, cut to where they are. Glass of its own behind each would blur only what
+ * is behind that one, and every edge would show as a seam.
+ */
+html[data-photo] [data-spacing='none'] [data-sheet]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--sheet);
+  background: var(--card);
+  backdrop-filter: blur(24px) saturate(1.6);
+  pointer-events: none;
+}
+html[data-photo] [data-spacing='none'] [data-sheet='moving']::before {
+  transition: clip-path 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-photo] [data-spacing='none'] [data-sheet='moving']::before {
+    transition: none;
+  }
+}
+html[data-photo] [data-spacing='none'] [data-sheet] [data-glass] {
+  background: transparent;
   backdrop-filter: none;
 }
 /* These are over other words: a list of choices over a sheet that is already glass, a toast over anything, and the bar that saves a form over the form. */
@@ -251,7 +282,13 @@ body {
 
 /* Text written elsewhere, as Markdown. */
 .readme {
-  & > * + * {
+  /* Where a link in it led. */
+  &[tabindex='-1'],
+  & [tabindex='-1'] {
+    outline: none;
+  }
+  /* The title's place is an empty one at the start. */
+  & > :where(:not(span:first-child)) + * {
     margin-top: 0.75rem;
   }
   & :is(h2, h3, h4, h5) {

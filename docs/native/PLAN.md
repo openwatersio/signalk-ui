@@ -181,7 +181,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 | --- | --- | --- |
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
-| Names, short lines and categories for plugins | [starter-set.md](../../src/plugins/starter-set.md) | Bundled when the app is built, once Plugins is |
+| Names, short lines and categories for plugins | [starter-set.md](../../src/plugins/starter-set.md) | Bundled when the app is built, where it has Plugins |
 | The built-in widgets | [src/widgets/builtin](../../src/widgets/builtin), in the format [widget.schema.json](../../src/widgets/widget.schema.json) describes, and [widgets.json](../../test/contract/widgets.json) for which values each draws at a size | Copied to `contract/widgets` in each app. Both apps draw from them, through `npm run tokens` |
 | How notifications get louder | [ladder.json](../../test/contract/ladder.json) | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
@@ -238,7 +238,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | **7. Stores** | Listings, the sample boat, privacy answers, review | Public, no earlier than the web UI's own first release |
 | **8. Plugins** | The list, installing, updating, and settings forms | The web's Plugins redesign is merged, and every row of the parity list is done or explained |
 
-- **Plugins is last** because its design is about to change, and the other screens matter more to most people. Until then the apps leave it out of the menu, and Settings links to it in the web UI. Home isn't affected: it shows the web apps already installed.
+- **Plugins is last** because its design is about to change, and the other screens matter more to most people. An app has it in the menu once it has the list of installed plugins, and until then Settings links to it in the web UI. Home isn't affected: it shows the web apps already installed.
 - **Data on tablets is a design of its own,** because the web's doesn't carry over. The web shows a column for every level and scrolls sideways to the earlier ones, with no limit on how deep it goes. A native tablet layout stops at three columns, and the main menu can take one. Phones aren't affected: both show one level at a time. Until this stage, tablets browse Data as phones do.
 - **The first layout to try has a fixed number of columns:** groups such as Electrical, then everything in the chosen group under headings such as "House battery", then the value. A group with hundreds of values is the risk, so it is compared with one closer to the web's columns.
 - **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.

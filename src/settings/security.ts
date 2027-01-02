@@ -29,17 +29,34 @@ export const EXPIRATIONS = [
 
 /* Users */
 
+export const USERNAME_RULE = 'Use a name other than “new”, without slashes'
+
 export const explainErrors = explain(
-  { '.userId': 'Use a name other than “new”, without slashes' },
+  { '.userId': USERNAME_RULE },
   { userId: 'Enter a username', password: 'Enter a password' }
 )
+
+/** What the standard admin UI says about it. */
+export const SETUP_CODE = {
+  title: 'Setup code',
+  description:
+    'Enter the setup code the server printed to its console output (service or container log) when it started.'
+}
+
+/** "new" is the address of the page that adds one. Signal K drops the spaces around a name. */
+export const USERNAME = '^(?!\\s*[Nn][Ee][Ww]\\s*$)[^/\\\\]+$'
+
+export const username: RJSFSchema = {
+  type: 'string',
+  title: 'Username',
+  pattern: USERNAME
+}
 
 export const newUserSchema: RJSFSchema = {
   type: 'object',
   required: ['userId', 'password', 'type'],
   properties: {
-    // "new" is the address of the page that adds one.
-    userId: { type: 'string', title: 'Username', pattern: '^(?![Nn][Ee][Ww]$)[^/\\\\]+$' },
+    userId: username,
     password: { type: 'string', title: 'Password', format: 'password' },
     type: permission
   }
@@ -109,3 +126,6 @@ export const securityToServer = (config: SecurityConfig, form: Record<string, un
 
 /** The name a restart is asked for under, when what was saved waits for one. */
 export const securityRestart = (config: SecurityConfig, form: Record<string, unknown>) => restartFor(file, config, form)
+
+/** What it means that security is disabled, for an admin. */
+export const NO_SECURITY = 'Anyone on the boat’s network can change anything. Enable security to have people sign in.'

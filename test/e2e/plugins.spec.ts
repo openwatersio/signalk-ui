@@ -58,6 +58,23 @@ test('saves settings, and warns before losing them', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Plugins' })).toBeVisible()
 })
 
+test('says so when an update of this UI took away files the page still needs', async ({ page }) => {
+  const gone = /\/assets\/(SettingsForm|defaults)-[^/]*\.js$/
+  const logged: string[] = []
+  page.on('console', (message) => void logged.push(message.text()))
+  await page.route(gone, (route) => route.fulfill({ status: 404 }))
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin')
+  await expect(page.getByText('Couldn’t load the settings')).toBeVisible()
+  await expect(page.getByText('These settings can’t be shown here')).toBeHidden()
+  await page.getByRole('switch', { name: /enabled$/ }).click()
+  await expect(page.getByText('Couldn’t save')).toBeVisible()
+  for (const file of ['SettingsForm', 'defaults'])
+    expect(logged.join('\n')).toMatch(new RegExp(`dynamically imported module: .*/${file}-`))
+  await page.unroute(gone)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('form').getByRole('button', { name: 'Add' })).toBeVisible()
+})
+
 test("shows a plugin's own settings screen", async ({ page }) => {
   await page.goto('#/plugins/%40signalk%2Fapp-dock')
   const panel = page.frameLocator('iframe')
@@ -312,6 +329,32 @@ test('drags the items of a list in a plugin’s settings into order', async ({ p
     })
 })
 
+test('says that checking for updates needs the internet when Signal K couldn’t reach the store', async ({ page }) => {
+  // The store is reachable when the page opens, so that what the check says comes from asking again.
+  let isReachable = true
+  await page.route('**/skServer/appstore/refresh', (route) => route.fulfill({ json: { ok: true } }))
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), storeAvailable: isReachable } })
+  })
+  const opened = page.waitForResponse('**/skServer/appstore/available/')
+  await page.goto('#/plugins')
+  const check = async () => {
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Check for updates' }).click()
+  }
+  await opened
+  isReachable = false
+  await check()
+  await expect(page.getByText('Couldn’t check for updates')).toBeVisible()
+  await expect(page.getByText('This needs the internet.')).toBeVisible()
+  await expect(page.getByText('Checked for updates')).toHaveCount(0)
+
+  isReachable = true
+  await check()
+  await expect(page.getByText('Checked for updates')).toBeVisible()
+})
+
 test('the list leads to the updates', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
@@ -375,6 +418,22 @@ test('turns the data log on from the log page', async ({ page }) => {
   expect(plugins.find((p: { id: string }) => p.id === 'udp-nmea-sender').data.enableLogging).toBe(true)
   await dataLog.click()
   await expect(dataLog).not.toBeChecked()
+})
+
+test('holds the data log’s switch until the server says whether it keeps any', async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/settings', async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin/log')
+  const dataLog = page.getByRole('switch', { name: 'Keep a data log' })
+  await expect(page.getByRole('switch', { name: 'Debug logging' })).toBeEnabled()
+  await expect(dataLog).toBeDisabled()
+  answer()
+  await expect(dataLog).toBeEnabled()
 })
 
 test('says when uninstalling is refused', async ({ page }) => {
@@ -474,13 +533,106 @@ test('leaves Signal K’s own update out of the plugins', async ({ page }) => {
   await expect(page.getByRole('main').getByText('Server', { exact: true })).toHaveCount(0)
 })
 
+/**
+ * The store as Signal K sends it after an update failed: the plugin is among what is changing and what is on offer, and
+ * no longer among the updates or what is installed.
+ */
+function afterFailing(store: Record<string, { name: string; version: string }[]>, name: string, version: string) {
+  const without = (list: { name: string }[]) => list.filter((each) => each.name !== name)
+  const was = [...store.installed!, ...store.available!].find((each) => each.name === name)!
+  const failed = { ...was, version, installedVersion: was.version, pendingVersion: version, installFailed: true }
+  return {
+    ...store,
+    updates: without(store.updates!),
+    installed: without(store.installed!),
+    available: [...without(store.available!), failed],
+    installing: [failed]
+  }
+}
+
+test('offers an update again after it failed', async ({ page }) => {
+  const asked: object[] = []
+  // Otherwise what another test installs would bring the server's own lists, which have no failed one.
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: afterFailing(await response.json(), '@mxtommy/kip', '99.0.0') })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/plugins/updates')
+  await expect(page.getByRole('heading', { name: '1 available' })).toBeVisible()
+  const row = page.getByRole('main')
+  await expect(row).toContainText('Update failed')
+  await expect(row).toContainText(' to 99.0.0')
+  await expect(page.getByRole('button', { name: 'Update all' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Update KIP' })).toHaveText('Try again')
+
+  // Its own page offers it too, on the button and in the menu.
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  await expect(page.getByText('Update failed.')).toBeVisible()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Update to 99.0.0' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  // The test server's KIP needs a plugin that isn't installed, which is asked about first.
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Update' }).click()
+  await expect.poll(() => asked).toEqual([{ name: '@mxtommy/kip', version: '99.0.0' }])
+})
+
+test('offers a failed update again without the internet, and says what it needs', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // Signal K's answer without the internet: nothing on offer and no updates, and the failed one among what is
+  // changing, with the installed version as its own and the version that failed.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    const failed = { ...was, installedVersion: was.version, pendingVersion: '99.0.0', installFailed: true }
+    await route.fulfill({
+      response,
+      json: { ...store, storeAvailable: false, available: [], updates: [], installing: [failed] }
+    })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', (route) =>
+    route.fulfill({ status: 500, json: { error: 'fetch failed' } })
+  )
+  await page.goto('#/plugins/updates')
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Update failed')
+  await expect(page.getByRole('heading', { name: '1 available' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Updated' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Update KIP' }).click()
+  await expect(page.getByText('Couldn’t update KIP')).toBeVisible()
+  await expect(page.getByText('This needs the internet.')).toBeVisible()
+  await expect(page.getByText('fetch failed')).toHaveCount(0)
+})
+
+test('has no heading over an update that failed and can’t be tried again', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // A Signal K too old to name the version that failed, without the internet.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    const failed = { ...was, installedVersion: was.version, installFailed: true }
+    await route.fulfill({
+      response,
+      json: { ...store, storeAvailable: false, available: [], updates: [], installing: [failed] }
+    })
+  })
+  await page.goto('#/plugins/updates')
+  await expect(page.getByRole('main')).toContainText('Update failed')
+  await expect(page.getByRole('main').getByRole('heading')).toHaveText(['Updates'])
+})
+
 test('shows what npm said when an install fails', async ({ page }) => {
   await page.routeWebSocket('**/signalk/v1/stream**', () => {})
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
-    const store = await response.json()
-    const installing = [{ name: '@mxtommy/kip', version: '99.0.0', installFailed: true }]
-    await route.fulfill({ response, json: { ...store, installing } })
+    await route.fulfill({ response, json: afterFailing(await response.json(), '@mxtommy/kip', '99.0.0') })
   })
   await page.route('**/skServer/appstore/installLog/**', (route) =>
     route.fulfill({ json: { name: '@mxtommy/kip', code: 1, log: 'npm ERR! no space left' } })
@@ -611,6 +763,38 @@ test('says what kind of plugin it is, and links to its package', async ({ page }
   await expect(page.getByText(/These details were saved/)).toBeHidden()
 })
 
+test('shows only the README at an address of its own, for the phone apps', async ({ page }) => {
+  await detailed(page, {
+    readme: `# Detailed\n\nIt does things.\n\n![Chart](docs/chart.png)\n\n| ${'Wide | '.repeat(40)}\n|${' --- |'.repeat(40)}`,
+    githubUrl: 'https://github.com/example/detailed'
+  })
+  await page.route('https://raw.githubusercontent.com/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'
+    })
+  )
+  // The apps open every page about plugins where versions up to 0.1.0 have it.
+  await page.goto('#/addons/signalk-detailed/readme')
+  await expect(page).toHaveURL(/#\/plugins\/signalk-detailed\/readme$/)
+  await expect(page).toHaveTitle('Detailed · Signal K')
+  await expect(page.getByText('It does things.')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Chart' })).toHaveAttribute(
+    'src',
+    'https://raw.githubusercontent.com/example/detailed/HEAD/docs/chart.png'
+  )
+  for (const around of ['navigation', 'heading', 'button'] as const) await expect(page.getByRole(around)).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 600 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+
+  // Out of reach of the internet, the server lists only what is installed, and still has the README it saved.
+  await page.route('**/skServer/appstore/available/', (route) =>
+    route.fulfill({ json: { available: [], installed: [], installing: [], updates: [], storeAvailable: false } })
+  )
+  await page.reload()
+  await expect(page.getByText('It does things.')).toBeVisible()
+})
+
 test('says when the details are ones the server saved earlier', async ({ page }) => {
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
@@ -646,6 +830,27 @@ test('shows what changed in each version', async ({ page }) => {
   // A heading the author gave their notes isn't taken for the page's title.
   await expect(page.getByRole('heading', { name: 'Highlights' })).toBeVisible()
   await expect(page.getByText('Charts the fog')).toBeVisible()
+})
+
+test('a README’s links to its own headings scroll there, and Back still leaves the page', async ({ page }) => {
+  const long = 'Something to read.\n\n'.repeat(60)
+  await detailed(page, { readme: `[Wiring](#wiring)\n\n${long}## Wiring\n\n${long}` })
+  await page.goto('#/plugins')
+  await page.goto('#/plugins/signalk-detailed')
+  const address = page.url()
+  const link = page.getByRole('link', { name: 'Wiring' })
+  const heading = page.getByRole('heading', { name: 'Wiring' })
+  await expect(heading).not.toBeInViewport()
+  await link.click()
+  await expect(heading).toBeInViewport({ ratio: 1 })
+  // Under the page's bar, and not behind it.
+  const bar = (await page.locator('[data-page-bar]').boundingBox())!
+  const gap = (await heading.boundingBox())!.y - bar.y - bar.height
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(50)
+  expect(page.url()).toBe(address)
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/plugins$/)
 })
 
 test('leaves out What’s new and Checks when the catalog has neither', async ({ page }) => {
@@ -834,4 +1039,73 @@ test('goes up from a page a link opened, also after searching it', async ({ page
   await expect(page).not.toHaveURL(/q=/)
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(search).toHaveValue('tides')
+})
+
+test('has no Enabled switch for a plugin that can’t run', async ({ page }) => {
+  // What the server says of a WebAssembly plugin while WebAssembly is disabled. It takes no options for it.
+  // The server lists its keywords, and one with a settings screen of its own would save from there.
+  const wind = {
+    id: 'wind',
+    packageName: 'wind',
+    name: 'Wind',
+    version: '1.0.0',
+    type: 'wasm',
+    state: 'disabled',
+    keywords: ['signalk-plugin-configurator']
+  }
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: [...(await response.json()), { ...wind, data: {} }] })
+  })
+  await page.goto('#/plugins/wind')
+  await expect(page.getByText('This plugin can’t run, because WebAssembly is disabled on this server.')).toBeVisible()
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  await expect(page.getByText('No settings')).toBeVisible()
+  // Its log is there to read, without what would be saved as the plugin's options.
+  await page.getByRole('link', { name: 'Log' }).click()
+  await expect(page.getByRole('switch', { name: 'Show the whole server log' })).toBeVisible()
+  await expect(page.getByRole('switch')).toHaveCount(1)
+  await page.goBack()
+
+  // The same plugin where it can run.
+  await page.unroute('**/skServer/plugins')
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: [...(await response.json()), { ...wind, state: 'running', data: {} }] })
+  })
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'Wind enabled' })).toBeVisible()
+  // Signal K keeps no data log for a WebAssembly plugin, so its log page doesn't offer one.
+  await page.getByRole('link', { name: 'Log' }).click()
+  await expect(page.getByRole('switch', { name: 'Debug logging' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Keep a data log' })).toHaveCount(0)
+})
+
+test('sets up a plugin that saved null as its settings, as one that has none', async ({ page }) => {
+  const tides = {
+    id: 'tides',
+    packageName: 'tides',
+    name: 'Tides',
+    version: '1.0.0',
+    schema: { type: 'object', required: ['station'], properties: { station: { type: 'string', title: 'Station' } } },
+    // What the server answers with after a plugin saved null as its settings.
+    data: { enabled: false, configuration: null }
+  }
+  let saved: unknown
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: [...(await response.json()), tides] })
+  })
+  await page.route('**/skServer/plugins/tides/config', async (route) => {
+    saved = route.request().postDataJSON()
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/plugins/tides')
+  await page.getByRole('switch', { name: 'Tides enabled' }).click()
+  await expect(page.getByText('Fill in the settings first')).toBeVisible()
+  expect(saved).toBeUndefined()
+
+  await page.getByLabel('Station').fill('Seattle')
+  await page.getByRole('button', { name: 'Save and enable' }).click()
+  await expect.poll(() => saved).toEqual({ enabled: true, configuration: { station: 'Seattle' } })
 })
