@@ -28,6 +28,7 @@ import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
@@ -283,15 +284,25 @@ class PluginsTest {
 
     @Test fun theStoresOfferIsReadOnceForAllWhoAskAndAgainWhenItIsOld() = runBlocking<Unit> {
         answer(LIST, "[]")
-        val session = looking()
-        session.until { !it.plugins.isPending }
         val reads = AtomicInteger()
         val release = CountDownLatch(1)
+        val isHeld = AtomicBoolean()
         boat.instead[STORE] = {
             reads.incrementAndGet()
-            release.await(10, TimeUnit.SECONDS)
+            if (isHeld.get()) release.await(10, TimeUnit.SECONDS)
             boat.json("""{"available":[{"name":"wind","version":"${reads.get()}.0.0"}],"installed":[],"updates":[],"installing":[]}""")
         }
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        // The session reads the store for itself once someone looks, and that read isn't one of the ones counted here.
+        withTimeout(20.seconds) {
+            var seen = -1
+            while (reads.get() == 0 || reads.get() != seen) {
+                seen = reads.get()
+                delay(500)
+            }
+        }
+        isHeld.set(true)
         val before = reads.get()
         val first = async { session.loadCatalog() }
         val second = async { session.loadCatalog(CATALOG_AGE_MS) }
