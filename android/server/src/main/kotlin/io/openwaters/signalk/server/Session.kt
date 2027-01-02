@@ -192,10 +192,12 @@ data class HousekeepingState(
     val restart: Restart? = null,
     /** Why each notice that someone dismissed is still there, by its ID. */
     val undismissed: Map<String, String> = emptyMap(),
+    /** An install was asked for and isn't known to be over, also one the store doesn't list. A restart would cut it off. */
+    val isHolding: Boolean = false,
 ) {
     val notices get() = housekeeping.notices
-    /** What the row about a restart names. It stays while one is on its way. */
-    val waitingForRestart get() = housekeeping.waitingForRestart
+    /** What the row about a restart names. It stays while one is on its way, and isn't there while a restart can't be asked for. */
+    val waitingForRestart get() = if (isHolding) null else housekeeping.waitingForRestart
     val count get() = notices.size + if (waitingForRestart == null) 0 else 1
 }
 
@@ -288,33 +290,48 @@ class Session(
     /**
      * One request to install a version of a package, from when it is asked until the server has said what became of it.
      *
-     * @param stream the connection it was asked on. Signal K forgets its queue and its logs when it restarts, which a later one can follow.
+     * @param stream the connection it was asked on, or answered on. Signal K forgets its queue and its logs when it restarts, which a later one can follow.
+     * @param askedAt when it was asked, by [now].
      */
-    internal class Install(val version: String, val stream: Stream?) {
+    internal class Install(val version: String, var stream: Stream?, val askedAt: Long) {
         /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
         var isAnswered = false
         /** Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to. */
         var isLost = false
         /** The finished log Signal K had for the package before this was asked. It keeps that one until npm begins again, so it says nothing of this try. */
         var earlier: JsonElement? = null
+        /** Whether that log could be read. When it couldn't, a finished log can be the earlier try's until npm has been seen at work. */
+        var isEarlierKnown = true
+        /** npm was seen at work on this version since it was asked. */
+        var wasAtWork = false
     }
 
     /** Counts a package as being installed from here on, listed as it was last known. */
     internal fun hold(id: String, version: String): Install {
-        val install = Install(version, stream)
+        val install = Install(version, stream, now())
         installHolders[id] = install
         installsNow.update { it + id }
+        _housekeeping.update { it.copy(isHolding = true) }
         val known = pluginsNow.value.plugins.all.find { it.id == id } ?: catalogNow.value.catalog?.all?.find { it.id == id }
         pluginsNow.update { it.copy(plugins = it.plugins.holding(id, known)) }
         return install
+    }
+
+    /** Signal K answered for the install on the connection there is now. */
+    internal fun answeredHere(install: Install) {
+        install.stream = stream
     }
 
     /** Ends a request's hold on its package. Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now. */
     internal fun letGo(id: String, holder: Any) {
         if (!installHolders.remove(id, holder)) return
         installsNow.update { it - id }
+        _housekeeping.update { it.copy(isHolding = installsNow.value.isNotEmpty()) }
         pluginsNow.update { it.copy(plugins = it.plugins.letGo(id)) }
     }
+
+    /** How long after asking an install whose answer was lost, and that npm never began on, is held. */
+    internal var lookupLimitMs = LOOKUP_LIMIT_MS
 
     /** Where Signal K has what npm said about a package. */
     internal fun installLog(id: String) = "/skServer/appstore/installLog/" + id.split("/").joinToString("/") { part(it) }
@@ -348,6 +365,10 @@ class Session(
      * log it had before this was asked, can be waiting its turn. That holds until the app has connected again: a Signal K that restarted has forgotten its queue,
      * and only one whose log still shows npm at work on this version is known not to have.
      *
+     * One whose answer was lost may never have reached Signal K, and then nothing above ends it. It is let go once
+     * Signal K has had longer than it can take to look a package up ([lookupLimitMs]), npm has not begun on the package
+     * since, and the store, which isn't its saved copy, doesn't list it as waiting or under way.
+     *
      * @param store the store's answer, or nothing from a server with its store turned off.
      */
     private suspend fun settleUnlisted(http: Http, store: JsonElement?) {
@@ -366,11 +387,15 @@ class Session(
                 continue
             }
             if (!isStill(before, http)) return
+            // Without a log, or with only the one from before, npm has not begun on the package since it was asked.
+            val isNeverBegun = said == null || said == install.earlier
+            val isGivenUp = install.isLost && isNeverBegun && store["fromCache"].bool != true && now() - install.askedAt > lookupLimitMs
             val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version && it != install.earlier }
             // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
-            val isOver = log?.containsKey("code") == true
             val isAtWork = log?.containsKey("code") == false
-            if (isOver || install.stream !== stream && !isAtWork) letGo(id, install)
+            if (isAtWork) install.wasAtWork = true
+            val isOver = log?.containsKey("code") == true && (install.isEarlierKnown || install.wasAtWork)
+            if (isOver || isGivenUp || install.stream !== stream && !isAtWork) letGo(id, install)
         }
     }
 

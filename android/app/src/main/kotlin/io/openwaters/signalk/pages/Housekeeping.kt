@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,14 +126,12 @@ private val Notice.icon get() = when (kind) {
 @Composable
 private fun RestartRow(session: Session, names: String, restart: Restart?, isOpen: Boolean, index: Int, count: Int) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    // A restart would cut off an install that was asked for, also one the store doesn't list.
-    val isHolding = session.installs.collectAsState().value.isNotEmpty()
     val line = @Composable { Text(names) }
     val progress = restart.progress
     if (progress != null) Row(progress, index, count, leading = { RestartSpinner() }, line = line)
     // Signal K refuses everyone while security is off.
     else if (isOpen) Row("Restart Signal K yourself to finish", index, count, icon = R.drawable.ic_restart, line = line)
-    else Row("Restart Signal K to finish", index, count, { isAsking = true }.takeIf { !isHolding }, icon = R.drawable.ic_restart, line = line)
+    else Row("Restart Signal K to finish", index, count, { isAsking = true }, icon = R.drawable.ic_restart, line = line)
     if (isAsking) RestartQuestion(session) { isAsking = false }
 }
 
@@ -142,10 +139,9 @@ private fun RestartRow(session: Session, names: String, restart: Restart?, isOpe
 @Composable
 fun RestartSignalK(session: Session, title: String, house: HousekeepingState, isConnected: Boolean, index: Int, count: Int) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    val isHolding = session.installs.collectAsState().value.isNotEmpty()
     val progress = house.restart.progress
     if (progress != null) Row(progress, index, count, end = { RestartSpinner() })
-    else Row(title, index, count, { isAsking = true }.takeIf { isConnected && !house.housekeeping.isChanging && !isHolding })
+    else Row(title, index, count, { isAsking = true }.takeIf { isConnected && !house.housekeeping.isChanging && !house.isHolding })
     if (isAsking) RestartQuestion(session) { isAsking = false }
 }
 

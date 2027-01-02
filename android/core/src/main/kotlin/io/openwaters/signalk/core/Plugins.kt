@@ -230,13 +230,13 @@ data class Plugins private constructor(private val packages: Packages, private v
     /** The server hasn't said yet what is installed. */
     val isPending get() = packages.plugins == null
 
-    /** The packages, with the ones that are held as being installed. What the store says of one, also how an earlier try ended, comes first. */
+    /** The packages, with the ones that are held as being installed. How far the store says one is comes first. How an earlier try ended doesn't. */
     private val listed: List<Plugin> by lazy {
         if (held.isEmpty()) return@lazy packages.list
         val known = packages.list.mapTo(mutableSetOf()) { it.id }
         val leftOut = held.filterKeys { it !in known }.values.filterNotNull().map { it.copy(change = null) }
         (packages.list + leftOut).sortedWith { a, b -> NAMES.compare(a.name, b.name) }.map {
-            if (it.id !in held || it.change != null) it
+            if (it.id !in held || it.change?.step in listOf(PluginChange.Step.WAITING, PluginChange.Step.WORKING)) it
             else it.copy(change = PluginChange(PluginChange.Step.WORKING, if (it.installed == null) PluginChange.Kind.INSTALL else PluginChange.Kind.UPDATE))
         }
     }

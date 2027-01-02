@@ -596,9 +596,8 @@ class AnsweringTest {
         val session = servers.open.value!!
         runBlocking { runCatching { session.installPlugin("tides", "1.0.0", newsMs = 100) } }
         assertEquals(setOf("tides"), session.installs.value)
-        compose.onNodeWithText("Restart Signal K to finish").performClick()
-        compose.waitForIdle()
-        assertEquals(false, isThere("Restart Signal K?"))
+        // The row that asks for a restart isn't there while one can't be asked for.
+        compose.waitUntil(10_000) { !isThere("Restart Signal K to finish") }
         openBoat()
         scrollTo("Restart Signal K")
         compose.onNodeWithText("Restart Signal K").performClick()

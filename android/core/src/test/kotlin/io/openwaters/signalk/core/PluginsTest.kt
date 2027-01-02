@@ -259,8 +259,8 @@ class PluginsTest {
         assertEquals("Tides" to "3.0.0", held.one("tides").let { it.name to it.version })
         assertEquals(listOf("depth", "tides", "wind"), held.all.map { it.id })
         assertEquals(listOf("depth", "tides", "wind"), held.changed.map { it.id })
-        // What the store says of one comes first, also how an earlier try ended. One nothing is known of isn't listed.
-        assertEquals(PluginChange.Step.FAILED, held.one("depth").change?.step)
+        // How an earlier try ended isn't about this one. One nothing is known of isn't listed.
+        assertEquals(PluginChange.Step.WORKING, held.one("depth").change?.step)
         // The store's next answer and the server's news leave the hold as it is.
         val later = held.withStore(json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")).hear(json("""{"type":"APP_STORE_CHANGED","data":{"installing":[],"installed":[],"updates":[]}}"""))
         assertEquals(listOf("depth", "tides", "wind"), later.changed.map { it.id })

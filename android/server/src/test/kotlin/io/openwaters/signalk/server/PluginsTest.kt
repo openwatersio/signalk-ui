@@ -572,6 +572,22 @@ class PluginsTest {
         read()
         assertEquals(emptySet<String>(), session.installs.value)
         assertTrue(session.plugins.value.plugins.all.none { it.id == "wind" })
+        // When the log from before can't be read, a finished one can be the earlier try's until npm is seen at work.
+        val depth = "/skServer/appstore/installLog/depth"
+        answer(depth, """{"message":"No"}""", 503)
+        session.installPlugin("depth", "1.0.0")
+        answer(depth, """{"log":"npm error","code":1,"version":"1.0.0"}""")
+        session.reloadHousekeeping()
+        delay(500)
+        assertEquals(setOf("depth"), session.installs.value)
+        assertTrue(session.housekeeping.value.isHolding)
+        answer(depth, """{"log":"npm","version":"1.0.0"}""")
+        session.reloadHousekeeping()
+        delay(500)
+        answer(depth, """{"log":"added 1 package","code":0,"version":"1.0.0"}""")
+        session.reloadHousekeeping()
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        assertFalse(session.housekeeping.value.isHolding)
         coroutineContext.cancelChildren()
     }
 
@@ -604,6 +620,64 @@ class PluginsTest {
         answer(depth, """{"error":"No install log for depth"}""", 404)
         session.reloadHousekeeping()
         withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anInstallWhoseAnswerWasLostAndThatNpmNeverBeganOnIsLetGoOnceSignalKHasHadLongerThanALookupTakes() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        val leftOut = """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}"""
+        answer(STORE, leftOut)
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val install = "/skServer/appstore/install-with-deps"
+        fun log(id: String) = "/skServer/appstore/installLog/$id"
+        val none = """{"error":"No install log"}"""
+        // An earlier try at tides has left its log.
+        val earlier = """{"log":"npm error","version":"1.0.0","code":1}"""
+        answer(log("tides"), earlier)
+        answer(log("wind"), none, 404)
+        answer(log("depth"), none, 404)
+        // Signal K answered for depth. Something in between answered for the other two.
+        answer(install, """{"queued":["depth"]}""")
+        session.installPlugin("depth", "1.0.0")
+        answer(install, "<html>Bad gateway</html>", 502)
+        assertTrue(runCatching { session.installPlugin("wind", "1.0.0", newsMs = 100) }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { session.installPlugin("tides", "1.0.0", newsMs = 100) }.exceptionOrNull() is IOException)
+        val all = setOf("depth", "wind", "tides")
+        /** One more reading of the store, and of npm's logs after it. */
+        suspend fun read() {
+            val logs = boat.asked.count { it == log("depth") }
+            session.reloadHousekeeping()
+            withTimeout(10.seconds) { while (boat.asked.count { it == log("depth") } == logs) delay(20) }
+            delay(300)
+        }
+        read()
+        assertEquals(all, session.installs.value)
+        // Signal K has had longer than a lookup can take.
+        val start = session.now()
+        session.uptime = { start + LOOKUP_LIMIT_MS + 1_000 }
+        // Its saved copy of the store doesn't say what is waiting.
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false,"fromCache":true}""")
+        read()
+        assertEquals(all, session.installs.value)
+        // One the store lists as waiting, and one npm has begun on, under this version or another, are still to come.
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","isWaiting":true}],"storeAvailable":false}""")
+        answer(log("tides"), """{"log":"npm","version":"1.0.0"}""")
+        read()
+        assertEquals(all, session.installs.value)
+        answer(log("tides"), """{"log":"npm","version":"0.9.0"}""")
+        read()
+        assertEquals(all, session.installs.value)
+        // A log that can't be read says nothing.
+        answer(STORE, leftOut)
+        answer(log("wind"), """{"message":"No"}""", 503)
+        read()
+        assertEquals(all, session.installs.value)
+        // With no log, or only the earlier try's, nothing is to come. The one Signal K answered for is.
+        answer(log("wind"), none, 404)
+        answer(log("tides"), earlier)
+        read()
+        assertEquals(setOf("depth"), session.installs.value)
         coroutineContext.cancelChildren()
     }
 

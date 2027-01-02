@@ -102,7 +102,8 @@ const val CATALOG_AGE_MS = 10 * 60_000L
  * From here on the package is among [Session.installs] and listed as being installed: a restart waits for it, and
  * asking for it again does nothing. It is let go once the store lists how it ended. One the store doesn't list as
  * changing, or whose answer was lost, is let go once npm's log has a result for this version, or once the app has
- * connected again to a Signal K whose log doesn't show npm at work on it.
+ * connected again to a Signal K whose log doesn't show npm at work on it. One whose answer was lost and that npm never
+ * began on is let go after [LOOKUP_LIMIT_MS].
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
  * @param newsMs how long the store has to list the change after an answer that was lost, before that is said.
@@ -124,7 +125,9 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         // An earlier try at this version has left its log, which would read as the end of this one.
         install.earlier = try {
             http.ask(installLog(id)).takeIf { (it as? JsonObject)?.containsKey("code") == true }
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            // Signal K answers 404 when it has none. Anything else leaves it unknown.
+            install.isEarlierKnown = error is ServerError && error.status == 404
             null
         }
         // Without the server's own answer it can have taken it all the same.
@@ -141,6 +144,8 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             error
         }
         install.isLost = unanswered != null
+        // A connection that came back while Signal K was answering is not a Signal K that restarted.
+        if (unanswered == null) answeredHere(install)
         install.isAnswered = true
         // The boat works on while the connection is away. What became of it shows once the boat is back and its store is read.
         if (unanswered != null && era == before) withTimeoutOrNull(backMs) { state.first { it.url != null } }
@@ -186,6 +191,16 @@ const val INSTALL_LIMIT_MS = 60_000L
 
 /** How long the store has to list an install that was asked for. */
 const val NEWS_LIMIT_MS = 10_000L
+
+/**
+ * Longer than Signal K 2.39.0 can take between a request to install and queueing it, which is 2,557 seconds of waiting
+ * on the network at most. It searches npm for three keywords at once, up to 20 pages of 60 seconds each (its
+ * modules.ts, NPM_SEARCH_TIMEOUT_MS and NPM_SEARCH_MAX_PAGES), then asks npm about installed packages the search left
+ * out, twice 15 seconds (interfaces/appstore.js, installedNotInSearch): 1,230 seconds. It does all of that again for
+ * the package's detail, whose own fetches add 97 seconds (npm-metadata.ts, icon-probe.ts, icon-bytes.ts, detail.ts,
+ * github-releases.ts).
+ */
+const val LOOKUP_LIMIT_MS = 50 * 60_000L
 
 /** A plugin that was never set up has settings that only a person can fill in, so it wasn't started. */
 class NeedsSettings : IOException()
