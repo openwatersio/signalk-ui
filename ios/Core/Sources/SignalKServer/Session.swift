@@ -673,6 +673,8 @@ public final class Session: Identifiable {
         }
         // It has ended, which is what was asked for.
         if now["value"]?["state"]?.string == "normal" { return }
+        // While the boat is away, what was heard last says nothing of now. It is kept for the screen.
+        guard link === boat, state == .open else { throw ServerError(status: nil, message: "Can’t reach the server.") }
         let status = now["value"]?["status"]
         // The boat can have said otherwise while that answer was on its way, and Signal K keeps the time of the last
         // acknowledgement on one that got worse. What was heard counts, since what is shown waits while it catches up.

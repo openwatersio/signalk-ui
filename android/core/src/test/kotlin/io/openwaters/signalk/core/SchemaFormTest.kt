@@ -93,4 +93,13 @@ class SchemaFormTest {
             form.errors(json("""{"host":"boat","mode":1.0,"code":"a"}""")),
         )
     }
+
+    @Test fun anEmptyTextThatIsThereMeetsTheSchemasRulesAndOneThatIsNotThereNeedsNone() {
+        val form = SchemaForm(json("""{"properties":{"name":{"type":"string","default":"","minLength":1},"code":{"type":"string","pattern":"^[a-z]+$"},"note":{"type":"string"}}}"""))
+        // The default is what "Save and enable" would start the plugin with.
+        assertEquals(mapOf(".name" to "Must NOT have fewer than 1 characters"), form.errors(form.filled(JsonObject(emptyMap()), isPlugin = true)))
+        assertEquals(mapOf(".code" to "Must match pattern \"^[a-z]+$\""), form.errors(json("""{"name":"a","code":"","note":""}""")))
+        assertEquals(emptyMap<String, String>(), form.errors(json("""{"name":"a"}""")))
+    }
+
 }

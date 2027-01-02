@@ -62,4 +62,14 @@ class PluginSettingsTest {
         // The app's own forms choose nothing until someone does.
         assertEquals("""{"side":null,"days":null,"port":10110}""", form.filled(kotlinx.serialization.json.JsonObject(emptyMap())).text)
     }
+
+    @Test fun aChoiceOfAnotherTypeThanTheSettingsOwnGoesToTheWebUi() {
+        fun one(setting: String) = of("""{"type":"object","properties":{"rate":$setting}}""")
+        assertEquals(PluginSettings.FORM, one("""{"type":"number","enum":[1,2.5]}"""))
+        assertEquals(PluginSettings.FORM, one("""{"enum":[1,"two"]}"""))
+        for (mixed in listOf(
+            """{"type":"number","enum":[1,"2"]}""", """{"type":"integer","enum":[1,2.5]}""", """{"type":"integer","enum":["",1],"default":""}""",
+            """{"type":"string","oneOf":[{"const":1,"title":"One"},{"const":2,"title":"Two"}]}""", """{"type":"array","enum":[1,[1]]}""", """{"enum":[1,[1]]}""", """{"enum":[{"a":1},{"a":2}]}""", """{"type":["string","null"],"enum":["a"]}""",
+        )) assertEquals(mixed, PluginSettings.WEB, one(mixed))
+    }
 }
