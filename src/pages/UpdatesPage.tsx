@@ -23,7 +23,7 @@ export function UpdatesPage() {
       }
     >
       {all.length > 0 ? (
-        <Section title={available.length ? `${available.length} available` : 'Updated'}>
+        <Section title={titleOf(available.length, all)}>
           <PluginList
             plugins={all}
             line={versionsOf}
@@ -46,6 +46,10 @@ export function UpdatesPage() {
     </Page>
   )
 }
+
+/** What heads the list. Nothing does while an update that failed can't be tried again. */
+const titleOf = (available: number, all: Plugin[]) =>
+  available ? `${available} available` : all.some((e) => e.change?.step === 'failed') ? undefined : 'Updated'
 
 function UpdateButton({ plugin, isStarting, onClick }: { plugin: Plugin; isStarting: boolean; onClick: () => void }) {
   return (
