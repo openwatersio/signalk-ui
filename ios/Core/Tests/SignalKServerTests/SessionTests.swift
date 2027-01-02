@@ -766,6 +766,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(Self.ownHome, with: "{}")
         way.answer(Self.boatHome, with: #"{"home":{"pages":[{"items":[]}]}}"#)
         for path in [Self.ownHome, Self.boatHome] { way.answer(path + "/home/pages", with: #""ApplicationData saved""#) }
+        way.answer(Self.ownHome + "/home/background", with: #""ApplicationData saved""#)
         let session = try await busySession(way, login: login)
         await until("shows the boat's dashboards") { session.canEditDashboards }
         return session
@@ -865,6 +866,53 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.undoDashboards()
         await session.loadHome()
         #expect(names(session) == ["Home"])
+    }
+
+    @Test func savesWhatIsBehindHome() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way)
+        way.answer(Self.boatHome, with: #"{"home":{"pages":[{"items":[]}],"background":{"kind":"none"}}}"#)
+        await session.loadHome()
+        #expect(session.background == ChosenBackground(own: nil, boat: Background.none, isBoatKnown: true))
+        try await session.setBackground(.automatic)
+        #expect(way.asked.filter { $0.hasPrefix("POST /signalk/v1/applicationData") } == ["POST \(Self.ownHome)/home/background"])
+        #expect(session.background?.current == .automatic)
+        try await session.setBackground(nil)
+        #expect(session.background?.current == Background.none)
+        // Saving dashboards leaves it as it is, for one person and for everyone.
+        var made = session.home.value!.saved!
+        made.add()
+        try await session.save(made)
+        try await session.saveForEveryone(made)
+        #expect(session.background?.current == Background.none)
+    }
+
+    @Test func keepsWhatIsBehindHomeHereForSomeoneWhoCannotSaveIt() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way, login: #"{"status":"loggedIn","authenticationRequired":true,"userLevel":"readonly","username":"crew"}"#)
+        try await session.setBackground(Background.none)
+        #expect(!way.asked.contains { $0.hasPrefix("POST /signalk/v1/applicationData") })
+        var made = session.home.value!.saved!
+        made.add()
+        try await session.save(made)
+        await session.loadHome()
+        #expect(session.background?.own == Background.none)
+        #expect(names(session) == ["Home", "Dashboard 2"])
+        let kept = try JSONDecoder().decode(SavedServer.self, from: JSONEncoder().encode(session.server))
+        #expect(kept.background == session.server.background && kept.background != nil)
+    }
+
+    @Test func showsNoPhotoUntilItKnowsSomeoneWantsOne() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer(Self.ownHome, with: "{}")
+        way.answer(Self.ownHome + "/home/background", with: #""ApplicationData saved""#)
+        way.answer(Self.boatHome, with: #"{"message":"Busy"}"#, status: 503)
+        let session = try await busySession(way)
+        await until("loads Home") { session.home.value != nil && session.background != nil }
+        // An admin may have chosen to have none for everyone.
+        #expect(session.background?.current == nil)
+        try await session.setBackground(.automatic)
+        #expect(session.background?.current == .automatic)
     }
 
     @Test func keepsToWhatItKnowsOfTheBoatsDashboards() async throws {

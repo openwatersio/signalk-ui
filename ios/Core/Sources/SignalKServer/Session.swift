@@ -36,6 +36,16 @@ public enum Restart: Sendable, Equatable {
     public var isUnderWay: Bool { [.asking, .waiting, .slow].contains(self) }
 }
 
+/// What is behind Home: what someone chose, else what an admin chose for everyone, else a photo to suit the weather and the light.
+public struct ChosenBackground: Sendable, Equatable {
+    public internal(set) var own: Background?
+    public let boat: Background?
+    /// Whether the boat's has been read, so nothing there means that no admin chose.
+    public let isBoatKnown: Bool
+    /// Missing while it may be to have nothing.
+    public var current: Background? { own ?? (isBoatKnown ? boat ?? .automatic : nil) }
+}
+
 /// Everything about one server: the connection, who is signed in, and what the boat says. Screens read it and never
 /// handle a message.
 @MainActor @Observable
@@ -137,6 +147,13 @@ public final class Session: Identifiable {
     public private(set) var canEditDashboards = false
     /// Whether this person has dashboards of their own in place of the boat's.
     public private(set) var hasOwnDashboards = false
+    /// What this person and the boat chose to have behind Home. Missing until Home has loaded.
+    public private(set) var background: ChosenBackground?
+    /// The photos there are for it, once something shows one.
+    public private(set) var photos = Photos()
+    /// What it is like around the boat, and when that was read.
+    private var scene: (around: PhotoScene, at: Date)?
+    @ObservationIgnored private var arePhotosCurrent = false
     /// How many times Home was asked for or changed. An answer from before the last time is out of date.
     @ObservationIgnored private var homeReads = 0
     @ObservationIgnored private var readers = 0
@@ -352,6 +369,7 @@ public final class Session: Identifiable {
         boatHome = nil
         isBoatHomeCurrent = false
         (canEditDashboards, hasOwnDashboards) = (false, false)
+        (background, photos, scene, arePhotosCurrent) = (nil, Photos(), nil, false)
         homeReads += 1
         hasWebUI = nil
         serverVersion = nil
@@ -920,6 +938,9 @@ public final class Session: Identifiable {
             hasOwnDashboards = ownHome?["pages"]?.array != nil
             canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
             home = .loaded(found)
+            background = ChosenBackground(
+                own: Background(ownHome?["background"]), boat: Background(boatHome?["background"]),
+                isBoatKnown: read != nil || background?.isBoatKnown == true)
         } catch is CancellationError {
         } catch {
             guard self.link === link, current == homeReads else { return }
@@ -953,7 +974,8 @@ public final class Session: Identifiable {
         let link = try reachableHome()
         homeReads += 1
         try await write(.array(dashboards.pages), for: "global", on: link)
-        boatHome = .object(["pages": .array(dashboards.pages)])
+        // Only the dashboards changed, and the background for everyone stays.
+        boatHome = .object((boatHome?.object ?? [:]).merging(["pages": .array(dashboards.pages)]))
         isBoatHomeCurrent = true
         if hasOwnDashboards {
             do { try await saveOwn(.object([:])) } catch { throw OwnDashboardsStay(why: (error as? ServerError)?.message ?? "Can’t reach the server.") }
@@ -972,9 +994,9 @@ public final class Session: Identifiable {
         }
     }
 
-    /// Only the dashboards are sent, so what another device saves of the rest of Home stays.
-    private func write(_ pages: JSON, for whose: String, on link: Connection) async throws {
-        let answer = try await link.json(Self.saved(whose) + "/home/pages", method: "POST", body: pages)
+    /// Only one part is sent, so what another device saves of the rest of Home stays.
+    private func write(_ value: JSON, as part: String = "pages", for whose: String, on link: Connection) async throws {
+        let answer = try await link.json(Self.saved(whose) + "/home/\(part)", method: "POST", body: value)
         if self.link !== link { throw ServerError(status: nil, message: "The connection has changed.") }
         // Signal K says "ApplicationData saved". A page from a proxy comes as text too, or with nothing in it.
         guard let words = answer.string?.trimmingCharacters(in: Self.blank), !words.isEmpty, !words.hasPrefix("<") else { throw Self.notSignalK }
@@ -990,10 +1012,11 @@ public final class Session: Identifiable {
 
     /// A page can start with a mark for its encoding.
     private static let blank = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+    private static let notLoaded = ServerError(status: nil, message: "Home hasn’t loaded yet.")
     private static let notSignalK = ServerError(status: nil, message: "The server answered with something else.")
 
     private func reachableHome() throws -> Connection {
-        guard canEditDashboards else { throw ServerError(status: nil, message: "Home hasn’t loaded yet.") }
+        guard canEditDashboards else { throw Self.notLoaded }
         return try reachable()
     }
 
@@ -1005,10 +1028,93 @@ public final class Session: Identifiable {
         home = .loaded(found)
     }
 
-    /// The dashboards kept on this device, as the server would answer with them.
+    /// The dashboards and the background kept on this device, as the server would answer with them.
     private var dashboardsHere: JSON? {
-        server.dashboards.flatMap { try? JSON.parse($0) }.map { .object(["pages": $0]) }
+        let pages = server.dashboards.flatMap { try? JSON.parse($0) }, background = server.background.flatMap { try? JSON.parse($0) }
+        var home = JSON.Object()
+        home["pages"] = pages
+        home["background"] = background
+        return .object(home)
     }
+
+    // MARK: - What is behind Home
+
+    /// Saves what this person wants behind Home, on the server or, when it keeps nothing for them, here. With nothing they
+    /// follow the boat.
+    public func setBackground(_ choice: Background?) async throws {
+        guard background != nil else { throw Self.notLoaded }
+        let link = try reachable()
+        // An answer already on its way would put back what this replaces.
+        homeReads += 1
+        if access?.keepsOwn == true {
+            // Taking a part away fails on the server when it is already gone, so something that doesn't read as one takes its place.
+            try await write(choice?.json ?? .object([:]), as: "background", for: "user", on: link)
+        } else {
+            server.background = choice?.json.text
+        }
+        background?.own = choice
+    }
+
+    /// Keeps up with what decides which photo is behind Home, until the task is cancelled.
+    public func followScene() async {
+        while !Task.isCancelled {
+            await loadPhotos()
+            await readScene()
+            try? await Task.sleep(for: Self.readSceneEvery)
+        }
+    }
+
+    /// The plugin lists the photos. A server without it has none, and answers with a page that isn't found.
+    public func loadPhotos() async {
+        guard !arePhotosCurrent, let link else { return }
+        var list: JSON?
+        do { list = try await link.json(Photo.list) } catch {
+            guard let status = (error as? ServerError)?.status, status < 500 else { return }
+        }
+        if Task.isCancelled || self.link !== link { return }
+        photos.all = Photos(list).all
+        arePhotosCurrent = true
+    }
+
+    /// The forecast and the warnings need a weather plugin, and a boat without one answers with an error, read as nothing.
+    private func readScene() async {
+        guard !photos.all.isEmpty, let link else { return }
+        @Sendable func ask(_ path: String) async -> JSON? { try? await link.json(path, within: 10) }
+        let own = "/signalk/v1/api/vessels/self"
+        async let environment = ask("\(own)/environment")
+        async let state = ask("\(own)/navigation/state/value")
+        var (forecast, warnings): (JSON?, JSON?)
+        if let at = await ask("\(own)/navigation/position/value"), let latitude = at["latitude"]?.number, let longitude = at["longitude"]?.number {
+            let here = "lat=\(latitude)&lon=\(longitude)"
+            async let coming = ask("/signalk/v2/api/weather/forecasts/point?\(here)&count=12")
+            async let warned = ask("/signalk/v2/api/weather/warnings?\(here)")
+            (forecast, warnings) = await (coming, warned)
+        }
+        let now = Date()
+        let around = await PhotoScene(environment: environment, state: state, forecast: forecast, warnings: warnings, now: now)
+        if !Task.isCancelled, self.link === link { scene = (around, now) }
+    }
+
+    /// The photo to have behind Home, and how much black to lay over it, from 0 to 1. None at night, where a picture would cost
+    /// night vision, and none until it is known that someone wants one.
+    public func photo(_ look: Look, skipped: Int) -> (shown: Photos.Shown, dim: Double)? {
+        guard look != .night, let choice = background?.current, let scene, let shown = photos.shown(choice, scene: scene.around, skipped: skipped, now: scene.at)
+        else { return nil }
+        return (shown, shown.photo.dim(light: scene.around[.light], look: look))
+    }
+
+    /// The photo itself. The boat fetches one it doesn't have yet, which can take as long as it gives Pexels.
+    public func data(of photo: Photo) async throws -> Data { try await reachable().data(photo.path, within: 70) }
+
+    /// Another takes the place of one that wouldn't come, or that came and can't be drawn.
+    public func failed(_ photo: Photo, status: Int?) async {
+        photos.failed(photo.id, status: status, now: Date())
+        // Which ones the boat has kept is worth asking again.
+        arePhotosCurrent = false
+        await loadPhotos()
+    }
+
+    private static let readSceneEvery = Duration.seconds(600)
 
     private static func saved(_ whose: String) -> String { "/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0" }
 

@@ -153,11 +153,6 @@ public struct Home: Sendable, Equatable {
         }
     }
 
-    /// Whether it shows anything of the boat's data, or would if the boat reports it.
-    public var readsData: Bool {
-        arranged?.contains { $0.items.contains { if case .widget = $0 { true } else { false } } } ?? true
-    }
-
     /// Whether someone arranged it. Until then, what is on it depends on what the boat reports.
     public var isArranged: Bool { arranged != nil }
 

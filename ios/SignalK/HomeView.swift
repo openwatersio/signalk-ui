@@ -17,9 +17,11 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             DashboardPage(dashboard: dashboard, isFirst: isFirst, path: $path, search: isSearching ? search : nil)
                 .navigationTitle(title)
+                .modifier(Doing(isOn: isFirst && editing == nil))
                 .modifier(DashboardTools(dashboard: dashboard))
                 // Home can leave apps out, and this is how to reach those.
                 .modifier(Searching(isOn: editing == nil, prompt: "Find an app", text: $search, isPresented: $isSearching))
+                .modifier(PhotoBehind(isOn: !isSearching))
                 .steps()
         }
         .onChange(of: session.state) { path.close(for: session.state) }
@@ -48,6 +50,7 @@ struct DashboardPage: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
     @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
 
     var body: some View {
         BoatContent(hasContent: items != nil || hasFailed) {
@@ -69,17 +72,18 @@ struct DashboardPage: View {
                     ContentUnavailableView(
                         isOnlyHome ? "Nothing on Home" : "Nothing on this dashboard", systemImage: "square.grid.2x2",
                         description: editing == nil ? Text("Every app is still a search away.") : nil)
+                        .onPhoto()
                         .containerRelativeFrame(.vertical)
+                        .overlay(alignment: .bottomTrailing) { PhotoCredit() }
                 }
                 .refreshable { await session.loadHome() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-        .task(id: readsData) { if readsData { await session.readData() } }
+        // What the boat is doing is part of its data, which its widgets show too.
+        .task { await session.readData() }
     }
 
-    private var readsData: Bool { session.home.value?.readsData == true }
     private var hasFailed: Bool { if case .failed = session.home { true } else { false } }
 
     /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
@@ -132,14 +136,24 @@ struct DashboardPage: View {
 
     private func grid(_ items: [Home.Item]) -> some View {
         ScrollView {
-            HomeLayout(columns: columns, rowHeight: rowHeight, spacing: Self.spacing) {
-                ForEach(items) { item in
-                    tile(item).buttonStyle(.plain).layoutValue(key: HomeLayout.Size.self, value: item.size)
+            VStack(spacing: 0) {
+                // One for all the tiles, which glass can't do for each by itself without drawing them one after the other.
+                GlassEffectContainer(spacing: 0) {
+                    HomeLayout(columns: columns, rowHeight: rowHeight, spacing: Self.spacing) {
+                        ForEach(items) { item in
+                            tile(item).buttonStyle(.plain).layoutValue(key: HomeLayout.Size.self, value: item.size)
+                        }
+                    }
                 }
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+                .padding()
+                Spacer(minLength: 0)
+                PhotoCredit()
             }
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-            .padding()
+            .frame(minHeight: height)
         }
+        // At the bottom of a dashboard too short to scroll.
+        .onScrollGeometryChange(for: CGFloat.self, of: \.containerSize.height) { height = $1 }
         .refreshable {
             if case .failed = session.data { session.reloadData() }
             await session.loadHome()
@@ -152,7 +166,7 @@ struct DashboardPage: View {
             NavigationLink(value: Step.app(app)) {
                 VStack(spacing: 4) {
                     AppIcon(app: app)
-                    Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9)
+                    Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .contentShape(.rect)

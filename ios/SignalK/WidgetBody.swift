@@ -237,7 +237,7 @@ private struct Small: View {
 
     var body: some View {
         Text(verbatim: text).font(.custom(WidgetFont.medium, fixedSize: size)).monospacedDigit().lineLimit(1)
-            .foregroundStyle(level.map { AnyShapeStyle(.zone($0)) } ?? AnyShapeStyle(.secondary))
+            .foregroundStyle(level.map { AnyShapeStyle(.zone($0)) } ?? AnyShapeStyle(.quiet))
     }
 }
 

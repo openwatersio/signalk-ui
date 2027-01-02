@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Where a row of Settings leads.
 enum SettingsStep: Hashable {
-    case boat, boats, units, appearance, alerts
+    case boat, boats, units, background, appearance, alerts
     case connections(ConnectionStep)
     /// The boat's sets of units, for an admin.
     case unitPresets
@@ -21,7 +21,7 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
+        case .boat, .units, .background, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -30,7 +30,7 @@ enum SettingsStep: Hashable {
     var isForAdmins: Bool {
         switch self {
         case .connections, .web: true
-        case .boat, .units, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
+        case .boat, .units, .background, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
         }
     }
 }
@@ -86,6 +86,7 @@ extension SettingsStep {
         case .boats: ServersView()
         case .units: UnitsView()
         case .unitPresets: UnitPresetsView()
+        case .background: BackgroundView()
         case .appearance: AppearanceView()
         case .alerts: AlertsView()
         case .connections(let step): ConnectionsPage(step: step)
@@ -136,6 +137,10 @@ private struct BoatView: View {
                     if units.canChange { NavigationLink(value: Step.settings(.units)) { label } } else { label }
                 }
             }
+            // Without the plugin's photos there is nothing to choose between.
+            if let background = session.background, !session.photos.all.isEmpty {
+                Section { NavigationLink(value: Step.settings(.background)) { LabeledContent("Background", value: session.name(of: background.own)) } }
+            }
             if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
                 if hasWebUI {
                     settings
@@ -154,6 +159,7 @@ private struct BoatView: View {
         .navigationTitle(session.server.name)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: session.link?.address) { await session.loadUnits() }
+        .task(id: session.link?.address) { await session.loadPhotos() }
         .sheet(isPresented: $isOrderingSources) { SourcePriorityView { isOpeningAdmin = true }.themed() }
         .navigationDestination(isPresented: $isOpeningAdmin) { WebAppView(app: .standardAdmin) }
         .confirm(
@@ -286,6 +292,84 @@ struct UnitsView: View {
                 }
             } catch {
                 let why = "Couldn’t change units. \((error as? ServerError)?.message ?? "Can’t reach the server.")"
+                problem = (choice, why)
+                AccessibilityNotification.Announcement(why).post()
+            }
+            saving = nil
+        }
+    }
+}
+
+extension Session {
+    /// Nothing chosen follows the boat, on one that keeps something for everyone.
+    fileprivate func name(of choice: Background?) -> String {
+        switch choice {
+        case nil: access?.isOpen == true ? "Automatic" : "Default"
+        case .automatic: "Automatic"
+        case .some(.none): "None"
+        case .photo(let id): photos.all.first { $0.id == id }.map { "Photo by \($0.by)" } ?? "Photo"
+        }
+    }
+}
+
+/// What someone has behind Home. Choosing it saves it.
+struct BackgroundView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.isNight) private var isNight
+    /// What is being saved.
+    @State private var saving: Choice?
+    @State private var problem: (at: Choice, why: String)?
+
+    /// The boat's is a choice of its own, and no background is one too.
+    private enum Choice: Hashable {
+        case standard
+        case own(Background)
+
+        var background: Background? { if case .own(let background) = self { background } else { nil } }
+    }
+
+    var body: some View {
+        List {
+            if let background = session.background {
+                Section {
+                    Picker("Background", selection: Binding { saving ?? picked(background) } set: { save($0, background) }) {
+                        if hasDefault { row(nil, background.isBoatKnown ? session.name(of: background.boat ?? .automatic) : " ") }
+                        row(.automatic, "A photo to suit the weather and the light.")
+                        row(Background.none, "The plain page.")
+                        if let own = background.own, case .photo = own { row(own) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } footer: { if isNight { Text("The Night colors show no photo, to keep your night vision.") } }
+            }
+        }
+        .disabled(saving != nil)
+        .navigationTitle("Background")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// With security off Signal K keeps nothing for everyone, so there is no default to follow.
+    private var hasDefault: Bool { session.access?.isOpen == false }
+
+    private func picked(_ background: ChosenBackground) -> Choice { background.own.map(Choice.own) ?? (hasDefault ? .standard : .own(.automatic)) }
+
+    private func row(_ background: Background?, _ line: String? = nil) -> some View {
+        let choice = background.map(Choice.own) ?? .standard
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(session.name(of: background))
+            if let line { Text(line).font(.subheadline).foregroundStyle(.secondary) }
+            if let problem, problem.at == choice { Text(problem.why).font(.subheadline).foregroundStyle(.wrong) }
+        }
+        .tag(choice)
+    }
+
+    private func save(_ choice: Choice, _ background: ChosenBackground) {
+        guard saving == nil, choice != picked(background) else { return }
+        problem = nil
+        saving = choice
+        Task { [session] in
+            do { try await session.setBackground(choice.background) } catch {
+                let why = "Couldn’t save. \((error as? ServerError)?.message ?? "Can’t reach the server.")"
                 problem = (choice, why)
                 AccessibilityNotification.Announcement(why).post()
             }

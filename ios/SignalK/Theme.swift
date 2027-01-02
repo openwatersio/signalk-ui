@@ -64,17 +64,26 @@ private struct Themed: ViewModifier {
     @AppStorage("lastAutomatic") private var last = ""
     @Environment(Servers.self) private var servers
     @Environment(\.colorScheme) private var scheme
+    /// Whether a photo fills the screen, which makes the system's own parts dark, such as the bars and the clock.
+    @State private var isOnPhoto = false
+    /// The system's look from before a photo, which can't be told while ours is over it.
+    @State private var system = ColorScheme.light
 
     func body(content: Content) -> some View {
         let conditions = servers.open?.conditions
         let chosen = appearance.look(conditions, last: servers.open == nil ? "" : last)
-        let look = chosen ?? (scheme == .dark ? .dark : .light)
+        let look = chosen ?? ((isOnPhoto ? system : scheme) == .dark ? .dark : .light)
         let filter = look == .night ? look.palette.foreground : 0xFFFFFF
         content
             .environment(\.isNight, look == .night)
-            .tint(Color(rgb: look.palette.primary, through: filter))
+            .environment(\.look, look)
+            .environment(\.isOnPhoto, Binding { isOnPhoto } set: { isOn in
+                if isOn, !isOnPhoto { system = scheme }
+                isOnPhoto = isOn
+            })
+            .tint(Color(rgb: (isOnPhoto ? Look.dark : look).palette.primary, through: filter))
             .colorMultiply(Color(rgb: filter))
-            .preferredColorScheme(chosen.map { $0 == .light ? .light : .dark })
+            .preferredColorScheme(isOnPhoto ? .dark : chosen.map { $0 == .light ? .light : .dark })
             .onChange(of: conditions, initial: true) {
                 guard appearance == .automatic, conditions != nil else { return }
                 last = chosen?.rawValue ?? ""
@@ -100,6 +109,10 @@ nonisolated extension ShapeStyle where Self == Wrong {
 nonisolated extension EnvironmentValues {
     /// Whether the Night colors are on. Menus and system alerts are drawn outside them, in white.
     @Entry var isNight = false
+    /// The look someone has on. A page over a photo is dark in the light one as well.
+    @Entry var look = Look.light
+    /// Whether a photo fills the screen. The page that has one says so.
+    @Entry var isOnPhoto = Binding.constant(false)
 }
 
 extension View {

@@ -11,7 +11,8 @@ import Testing
         "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails", "sides"],
         "ladder": ["levels", "clock"],
         "notifications": ["read", "apply", "order", "names", "limits"],
-        "home": ["apps", "shown", "starters", "grid", "widgets"],
+        "home": ["apps", "shown", "starters", "grid", "widgets", "status"],
+        "backgrounds": ["conditions", "shown", "dims"],
         "housekeeping": ["failing", "over", "notices", "restart"],
         "connections": ["titles", "health", "devices", "details", "data"],
         "settings": ["groups"],
@@ -259,6 +260,26 @@ import Testing
     }
 }
 
+@Suite struct BackgroundsContract {
+    @Test(arguments: Case.all("backgrounds", "conditions")) func conditions(_ c: Case) {
+        let scene = PhotoScene(environment: c["environment"], state: c["state"], forecast: c["forecast"], warnings: c["warnings"], now: date(c.string("now"))!)
+        #expect(scene == PhotoScene(c.expected))
+    }
+
+    @Test(arguments: Case.all("backgrounds", "shown")) func shown(_ c: Case) {
+        let shown = Photos.shown(
+            c["photos"]!.array!.map { Photo($0)! }, Background(c["choice"])!, scene: PhotoScene(c["conditions"]!), skipped: Int(c["skipped"]?.number ?? 0),
+            now: date(c.string("now"))!, zone: .gmt, canFetch: c["canFetch"]?.bool ?? true)
+        #expect(shown?.photo.id == c.expected["id"]?.number.map { Int($0) })
+        #expect(shown?.isChosen == c.expected["isChosen"]?.bool)
+    }
+
+    @Test(arguments: Case.all("backgrounds", "dims")) func dims(_ c: Case) {
+        let photo = Photo(.object(["id": .number(1), "brightness": c["brightness"]!]))!
+        #expect(abs(photo.dim(light: c["light"]?.string, look: Look(rawValue: c.string("look"))!) - c.number("expected")) < 1e-9)
+    }
+}
+
 @Suite struct HomeContract {
     @Test(arguments: Case.all("home", "apps")) func apps(_ c: Case) {
         let apps = WebApp.all(c["webapps"]!).map {
@@ -280,6 +301,16 @@ import Testing
     @Test(arguments: Case.all("home", "grid")) func grid(_ c: Case) {
         let places = HomeGrid.places(c.paths("sizes").map { CellSize($0)! }, columns: Int(c.number("columns")))
         #expect(places.map { [Double($0.column), Double($0.row)] } == c.expected.array!.map { $0.array!.map { $0.number! } })
+    }
+
+    @Test(arguments: Case.all("home", "status")) func status(_ c: Case) {
+        var data = BoatData()
+        for item in c["items"]!.array! {
+            let (path, value) = (item["path"]!.string!, item["value"]!)
+            _ = data.apply(Delta(.object(["updates": .array([.object(["values": .array([.object(["path": .string(path), "value": value])])])])])), now: 0)
+            if let meta = item["meta"]?.object { data.setMeta(Meta(meta), at: path) }
+        }
+        #expect(data.doing == c.expected.string)
     }
 
     @Test(arguments: Case.all("home", "widgets")) func widgets(_ c: Case) {

@@ -45,7 +45,7 @@ struct WidgetView: View {
                 }
             }
             if let note = drawing.note {
-                Text(note).font(WidgetFont.words).foregroundStyle(.secondary).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                Text(note).font(WidgetFont.words).foregroundStyle(.quiet).multilineTextAlignment(.center).minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 WidgetBody(drawing: drawing, size: size).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,7 +55,7 @@ struct WidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // What the boat stopped hearing no longer reads as now.
         .opacity(drawing.isStale ? 0.55 : 1)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20, style: .continuous))
+        .modifier(Surface(shape: .rect(cornerRadius: 20, style: .continuous)))
         .contentShape(.rect(cornerRadius: 20, style: .continuous))
     }
 
@@ -74,7 +74,7 @@ struct WidgetView: View {
             }
         }
         .font(WidgetFont.words)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.quiet)
     }
 }
 
