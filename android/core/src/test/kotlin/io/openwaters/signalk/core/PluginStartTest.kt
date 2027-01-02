@@ -56,4 +56,11 @@ class PluginStartTest {
         assertEquals("{}" to false, start("""{"properties":{"host":{"type":"string","required":true}}}"""))
         assertEquals("""{"channels":[1]}""" to false, start("""{"properties":{"channels":{"type":"array","default":[1],"items":false}}}"""))
     }
+
+    @Test fun needsSomeoneWhenAListStartsWithThingsThatHaveSettingsOfTheirOwn() {
+        val item = """"items":{"type":"object","properties":{"port":{"type":"number","default":10110}}}"""
+        assertEquals("""{"servers":[{}]}""" to false, start("""{"properties":{"servers":{"type":"array","default":[{}],$item}}}"""))
+        assertEquals("""{"servers":[]}""" to true, start("""{"properties":{"servers":{"type":"array",$item}}}"""))
+        assertEquals("""{"paths":["a"]}""" to true, start("""{"properties":{"paths":{"type":"array","default":["a"],"items":{"type":"string"}}}}"""))
+    }
 }
