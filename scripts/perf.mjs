@@ -72,6 +72,8 @@ const GRAPHS = [
   widget('graph', value('environment.wind.speedApparent'), '2x1'),
   ...NUMBERS.slice(0, 3).map((at) => widget('number', value(at)))
 ]
+/** The same graphs going back five minutes, which are drawn again the most often. */
+const SHORT = GRAPHS.map((each) => (each.widget === 'graph' ? { ...each, options: { span: 300 } } : each))
 const dashboard = (items, background) => ({
   pages: [{ id: 'perf', name: 'Perf', items }],
   ...(background && { background })
@@ -87,6 +89,7 @@ const SCENARIOS = {
   'home-1-widget': { home: dashboard([widget('number', value(NUMBERS[0]))], NO_PHOTO), address: '#/' },
   'home-empty': { home: dashboard([], NO_PHOTO), address: '#/' },
   'home-graphs': { home: dashboard(GRAPHS, NO_PHOTO), address: '#/' },
+  'home-graphs-5-min': { home: dashboard(SHORT, NO_PHOTO), address: '#/' },
   data: { home: {}, address: '#/data' },
   'data-one-value': { home: {}, address: '#/data/navigation/speedOverGround' },
   notifications: { home: {}, address: '#/notifications' },
