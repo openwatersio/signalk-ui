@@ -1323,9 +1323,11 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(["appearance": "light"], isFresh: false)
         go(to: "Home")
-        let by = see(credit).label
+        see(credit)
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'Photo '")).firstMatch
+        let one = see(shown).identifier
         nextPhoto.tap()
-        XCTAssertTrue(wait(within: 10) { credit.exists && credit.label != by }, "The photo is still \(by)")
+        XCTAssertTrue(wait(within: 10) { shown.exists && shown.identifier != one }, "It is still \(one)")
         go(to: "Settings")
         openBoat()
         see(labeled("Background")).tap()

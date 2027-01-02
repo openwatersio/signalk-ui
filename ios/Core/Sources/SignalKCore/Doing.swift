@@ -1,6 +1,9 @@
 import Foundation
 
 extension BoatData {
+    /// The values that ``doing`` takes.
+    public static let doingPaths = ["navigation.state", "navigation.speedOverGround", "navigation.courseOverGroundTrue"]
+
     /// What the boat is doing, in a few words, with its speed and course when it is moving. Nothing when it doesn't say.
     public var doing: String? {
         let said = items["navigation.state"]?.value.string?.lowercased()

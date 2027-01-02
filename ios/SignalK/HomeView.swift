@@ -80,9 +80,12 @@ struct DashboardPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // What the boat is doing is part of its data, which its widgets show too.
-        .task { await session.readData() }
+        .task { await session.readDoing() }
+        .task(id: readsData) { if readsData { await session.readData() } }
     }
+
+    /// The boat sends all its data only while something reads it, and a Home of apps alone doesn't.
+    private var readsData: Bool { (editing?.home ?? session.home.value)?.readsData == true }
 
     private var hasFailed: Bool { if case .failed = session.home { true } else { false } }
 

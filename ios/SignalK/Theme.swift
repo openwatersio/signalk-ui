@@ -64,6 +64,9 @@ private struct Themed: ViewModifier {
     @AppStorage("lastAutomatic") private var last = ""
     @Environment(Servers.self) private var servers
     @Environment(\.colorScheme) private var scheme
+    /// Under a sheet, where a photo would make this dark as well.
+    @Environment(\.isOnPhoto) @Binding private var isOverPhoto
+    @Environment(\.look) private var under
     /// Whether a photo fills the screen, which makes the system's own parts dark, such as the bars and the clock.
     @State private var isOnPhoto = false
     /// The system's look from before a photo, which can't be told while ours is over it.
@@ -72,7 +75,7 @@ private struct Themed: ViewModifier {
     func body(content: Content) -> some View {
         let conditions = servers.open?.conditions
         let chosen = appearance.look(conditions, last: servers.open == nil ? "" : last)
-        let look = chosen ?? ((isOnPhoto ? system : scheme) == .dark ? .dark : .light)
+        let look = chosen ?? (isOverPhoto ? under : (isOnPhoto ? system : scheme) == .dark ? .dark : .light)
         let filter = look == .night ? look.palette.foreground : 0xFFFFFF
         content
             .environment(\.isNight, look == .night)
@@ -83,7 +86,7 @@ private struct Themed: ViewModifier {
             })
             .tint(Color(rgb: (isOnPhoto ? Look.dark : look).palette.primary, through: filter))
             .colorMultiply(Color(rgb: filter))
-            .preferredColorScheme(isOnPhoto ? .dark : chosen.map { $0 == .light ? .light : .dark })
+            .preferredColorScheme(isOnPhoto ? .dark : chosen == nil && !isOverPhoto ? nil : look == .light ? .light : .dark)
             .onChange(of: conditions, initial: true) {
                 guard appearance == .automatic, conditions != nil else { return }
                 last = chosen?.rawValue ?? ""

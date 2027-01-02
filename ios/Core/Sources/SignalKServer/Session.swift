@@ -93,6 +93,8 @@ public final class Session: Identifiable {
     public private(set) var data: Loading<BoatData> = .waiting
     /// Nothing has followed the data since it was read, so what it says can be from long ago.
     public private(set) var isDataOld = false
+    /// What the boat is doing, in a few words. Nothing when it doesn't say.
+    public private(set) var doing: String?
     /// The server's units, with a formula for each. Read along with the data.
     public private(set) var unitDefinitions: JSON?
     /// The units someone sees and what they may choose, once the server has said.
@@ -157,7 +159,8 @@ public final class Session: Identifiable {
     /// How many times Home was asked for or changed. An answer from before the last time is out of date.
     @ObservationIgnored private var homeReads = 0
     @ObservationIgnored private var readers = 0
-    @ObservationIgnored private var isFollowing = false
+    @ObservationIgnored private var doingReaders = 0
+    @ObservationIgnored private var following = Following.nothing
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var readingPartUnits: Task<Void, Never>?
@@ -346,7 +349,7 @@ public final class Session: Identifiable {
         socket = nil
         // Another boat may be at the address by the time it is used again.
         link = nil
-        isFollowing = false
+        following = .nothing
         isDataOld = true
         loading?.cancel()
         loading = nil
@@ -360,6 +363,7 @@ public final class Session: Identifiable {
     private func forgetBoat() {
         feed = Feed()
         data = .waiting
+        doing = nil
         unitDefinitions = nil
         unitReads += 1
         sampleReads += 1
@@ -498,7 +502,7 @@ public final class Session: Identifiable {
             readPartUnits()
             loadUnitsSoon()
         }
-        if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
+        if following != .nothing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
     }
 
     private func climb(cameBack: Bool = false) {
@@ -1043,12 +1047,11 @@ public final class Session: Identifiable {
     /// follow the boat.
     public func setBackground(_ choice: Background?) async throws {
         guard background != nil else { throw Self.notLoaded }
-        let link = try reachable()
         // An answer already on its way would put back what this replaces.
         homeReads += 1
         if access?.keepsOwn == true {
             // Taking a part away fails on the server when it is already gone, so something that doesn't read as one takes its place.
-            try await write(choice?.json ?? .object([:]), as: "background", for: "user", on: link)
+            try await write(choice?.json ?? .object([:]), as: "background", for: "user", on: reachable())
         } else {
             server.background = choice?.json.text
         }
@@ -1064,16 +1067,15 @@ public final class Session: Identifiable {
         }
     }
 
-    /// The plugin lists the photos. A server without it has none, and answers with a page that isn't found.
+    /// The plugin lists the photos. A server without it has none, and answers with a page that isn't found. So does one that is
+    /// still starting, and any other answer says nothing of the photos, so both are asked again.
     public func loadPhotos() async {
         guard !arePhotosCurrent, let link else { return }
         var list: JSON?
-        do { list = try await link.json(Photo.list) } catch {
-            guard let status = (error as? ServerError)?.status, status < 500 else { return }
-        }
-        if Task.isCancelled || self.link !== link { return }
+        do { list = try await link.json(Photo.list) } catch { guard (error as? ServerError)?.status == 404 else { return } }
+        if Task.isCancelled || self.link !== link || list != nil && list?["photos"]?.array == nil { return }
         photos.all = Photos(list).all
-        arePhotosCurrent = true
+        arePhotosCurrent = !photos.all.isEmpty
     }
 
     /// The forecast and the warnings need a weather plugin, and a boat without one answers with an error, read as nothing.
@@ -1085,7 +1087,8 @@ public final class Session: Identifiable {
         async let state = ask("\(own)/navigation/state/value")
         var (forecast, warnings): (JSON?, JSON?)
         if let at = await ask("\(own)/navigation/position/value"), let latitude = at["latitude"]?.number, let longitude = at["longitude"]?.number {
-            let here = "lat=\(latitude)&lon=\(longitude)"
+            // Plain decimals, which a number near zero isn't by itself.
+            let here = "lat=\(fixed(latitude, 6))&lon=\(fixed(longitude, 6))"
             async let coming = ask("/signalk/v2/api/weather/forecasts/point?\(here)&count=12")
             async let warned = ask("/signalk/v2/api/weather/warnings?\(here)")
             (forecast, warnings) = await (coming, warned)
@@ -1100,8 +1103,11 @@ public final class Session: Identifiable {
     public func photo(_ look: Look, skipped: Int) -> (shown: Photos.Shown, dim: Double)? {
         guard look != .night, let choice = background?.current, let scene, let shown = photos.shown(choice, scene: scene.around, skipped: skipped, now: scene.at)
         else { return nil }
-        return (shown, shown.photo.dim(light: scene.around[.light], look: look))
+        return (shown, dim(shown.photo, look))
     }
+
+    /// How much black to lay over a photo, from 0 to 1.
+    public func dim(_ photo: Photo, _ look: Look) -> Double { photo.dim(light: scene?.around[.light], look: look) }
 
     /// The photo itself. The boat fetches one it doesn't have yet, which can take as long as it gives Pexels.
     public func data(of photo: Photo) async throws -> Data { try await reachable().data(photo.path, within: 70) }
@@ -1118,28 +1124,53 @@ public final class Session: Identifiable {
 
     private static func saved(_ whose: String) -> String { "/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0" }
 
+    /// How much of the boat's data comes as it changes, from least to most.
+    private enum Following: Int { case nothing, doing, everything }
+
     /// Keeps the boat's data current until the task is cancelled.
-    public func readData() async {
-        readers += 1
+    public func readData() async { await read(\.readers) }
+
+    /// Keeps what the boat is doing current until the task is cancelled. It takes three values, where a busy boat has hundreds.
+    public func readDoing() async { await read(\.doingReaders) }
+
+    private func read(_ readers: ReferenceWritableKeyPath<Session, Int>) async {
+        self[keyPath: readers] += 1
         follow()
         // A place in the menu that has gone out of sight, or a page being replaced by the next one.
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
         Task {
             try? await Task.sleep(for: .seconds(2))
-            readers -= 1
-            if readers == 0 { unfollow() }
+            self[keyPath: readers] -= 1
+            follow()
         }
     }
 
     private func follow() {
-        guard readers > 0, !isFollowing, state == .open, link != nil else { return }
-        isFollowing = true
-        send(subscribing: ["*"])
-        reloadData()
+        let wanted: Following = readers > 0 ? .everything : doingReaders > 0 ? .doing : .nothing
+        let before = following
+        guard wanted != before, wanted.rawValue < before.rawValue || state == .open && link != nil else { return }
+        following = wanted
+        if before == .everything {
+            isDataOld = true
+            loading?.cancel()
+            feed.stopLoading()
+        }
+        if wanted.rawValue < before.rawValue {
+            // The only unsubscribe the server accepts for data ends every subscription, so the rest start again.
+            send(.object(["context": "*", "unsubscribe": .array([.object(["path": "*"])])]))
+            send(subscribing: ["notifications.*"] + Conditions.paths)
+        }
+        switch wanted {
+        case .nothing: break
+        case .doing: send(subscribing: BoatData.doingPaths)
+        case .everything:
+            send(subscribing: ["*"])
+            reloadData()
+        }
     }
 
     public func reloadData() {
-        guard let link, isFollowing else { return }
+        guard let link, following == .everything else { return }
         loading?.cancel()
         feed.startLoading()
         readPartUnits()
@@ -1149,6 +1180,7 @@ public final class Session: Identifiable {
                 if Task.isCancelled { return }
                 feed.load(tree: tree)
                 data = .loaded(feed.data)
+                showDoing()
                 isDataOld = false
             } catch is CancellationError {
             } catch {
@@ -1158,14 +1190,8 @@ public final class Session: Identifiable {
         }
     }
 
-    private func unfollow() {
-        guard isFollowing else { return }
-        isFollowing = false
-        isDataOld = true
-        loading?.cancel()
-        // The only unsubscribe the server accepts for data ends every subscription, so the rest start again.
-        send(.object(["context": "*", "unsubscribe": .array([.object(["path": "*"])])]))
-        send(subscribing: ["notifications.*"] + Conditions.paths)
+    private func showDoing() {
+        if doing != feed.data.doing { doing = feed.data.doing }
     }
 
     private func redrawSoon() {
@@ -1173,8 +1199,9 @@ public final class Session: Identifiable {
         redraw = Task {
             try? await Task.sleep(for: Self.redrawEvery)
             redraw = nil
+            showDoing()
             // Before the tree has come there is only part of the boat to show.
-            if data.value != nil { data = .loaded(feed.data) }
+            if following != .doing, data.value != nil { data = .loaded(feed.data) }
         }
     }
 

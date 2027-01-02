@@ -147,7 +147,7 @@ data class Photo(
     /** Its average color, such as "#5C5045", for until it has come. */
     val color: String,
     val by: String,
-    /** Its page on Pexels, where it has one a browser can be sent to. The boat says where, and another kind of address could open an app. */
+    /** Its page on Pexels, where it has one on the web. The boat says where, and another kind of address could do something else, such as start a call. */
     val page: String?,
     /** The boat already has it, so it shows without the internet. */
     val isKept: Boolean,

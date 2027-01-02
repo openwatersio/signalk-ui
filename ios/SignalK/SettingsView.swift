@@ -304,7 +304,7 @@ extension Session {
     /// Nothing chosen follows the boat, on one that keeps something for everyone.
     fileprivate func name(of choice: Background?) -> String {
         switch choice {
-        case nil: access?.isOpen == true ? "Automatic" : "Default"
+        case nil: access?.isOpen == false ? "Default" : "Automatic"
         case .automatic: "Automatic"
         case .some(.none): "None"
         case .photo(let id): photos.all.first { $0.id == id }.map { "Photo by \($0.by)" } ?? "Photo"

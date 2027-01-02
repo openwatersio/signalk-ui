@@ -18,7 +18,7 @@ import Testing
         #expect(Photos("<html>").all.isEmpty)
     }
 
-    @Test func onlyABrowserIsSentToAPhotosPage() {
+    @Test func aPhotosPageIsOnTheWeb() {
         func page(_ url: String) -> URL? { Photo(.object(["id": .number(1), "brightness": .number(0.5), "url": .string(url)]))?.page }
         #expect(page("https://www.pexels.com/photo/1/")?.host() == "www.pexels.com")
         #expect(page("tel:112") == nil && page("") == nil)

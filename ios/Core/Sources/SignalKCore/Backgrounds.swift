@@ -47,7 +47,7 @@ public struct Photo: Sendable, Equatable, Identifiable {
     /// Its average color, such as "#5C5045", for until it has come.
     public let color: String
     public let by: String
-    /// Its page on Pexels, where it has one a browser can be sent to. The boat says where, and another kind of address could open an app.
+    /// Its page on Pexels, where it has one on the web. The boat says where, and another kind of address could do something else, such as start a call.
     public let page: URL?
     /// The boat already has it, so it shows without the internet.
     public let isKept: Bool
@@ -231,7 +231,7 @@ extension PhotoScene {
         // A warning that doesn't say when it ends counts for the moment it starts. A time that can't be read is never soon.
         func time(_ text: JSON?) -> Date? { text?.string.flatMap(date) }
         if warnings.contains(where: { warning in
-            guard let from = time(warning["startTime"]), let to = time(warning["endTime"] ?? warning["startTime"]) else { return false }
+            guard let from = time(warning["startTime"]), let to = time(warning["endTime"].flatMap { $0 == .null ? nil : $0 } ?? warning["startTime"]) else { return false }
             return isSoon(from, to)
         }) { return "storm" }
         let coming = forecast.filter { isSoon($0.at, $0.at + 3600) }.map(\.sky)

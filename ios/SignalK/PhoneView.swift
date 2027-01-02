@@ -198,7 +198,7 @@ private struct BoatName: View {
     }
 
     private func name(canSwitch: Bool) -> some View {
-        let doing = session.data.value?.doing
+        let doing = session.doing
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Text(session.server.name).font(.headline).lineLimit(1)

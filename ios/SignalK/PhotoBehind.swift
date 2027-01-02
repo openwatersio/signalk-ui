@@ -5,6 +5,15 @@ import SwiftUI
 nonisolated extension EnvironmentValues {
     /// Whether a photo is behind this, which makes everything on it white on dark glass in the light colors as well.
     @Entry var hasPhoto = false
+    /// The photo to credit, once there is one to see.
+    @Entry var credited: Credited?
+}
+
+/// The photo on the screen, which is the one before while the next is on its way.
+nonisolated struct Credited: Equatable {
+    let photo: Photo
+    /// Someone picked the one to show, so there is no next.
+    let isChosen: Bool
 }
 
 /// What is behind a dashboard: a photo, or the plain page.
@@ -16,6 +25,7 @@ struct PhotoBehind: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isOnPhoto) @Binding private var isOnPhoto
     @State private var isShown = false
+    @State private var drawn: Drawing?
     /// How many photos someone moved on past on this device.
     @AppStorage("photosSkipped") private var skipped = 0
 
@@ -23,13 +33,14 @@ struct PhotoBehind: ViewModifier {
         let photo = isOn && session.home.value != nil && !isClosed ? session.photo(look, skipped: skipped) : nil
         content
             .environment(\.hasPhoto, photo != nil)
+            .environment(\.credited, photo.flatMap { photo in drawn.map { Credited(photo: $0.photo, isChosen: photo.shown.isChosen) } })
             .environment(\.colorScheme, photo == nil ? scheme : .dark)
             .background { Presence { isShown = $0 } }
             .onChange(of: photo != nil && isShown, initial: true) { isOnPhoto = $1 }
             .background {
                 ZStack {
                     Color(.systemGroupedBackground)
-                    if let photo { Backdrop(photo: photo.shown.photo, dim: photo.dim).transition(.opacity) }
+                    if let photo { Backdrop(photo: photo.shown.photo, look: look, drawn: $drawn).transition(.opacity) }
                 }
                 .ignoresSafeArea()
             }
@@ -68,38 +79,42 @@ private struct Presence: UIViewControllerRepresentable {
     }
 }
 
+private struct Drawing {
+    let photo: Photo
+    let image: UIImage
+}
+
 /// The photo, as large as the screen. The last one stays until the next has come, and that one fades in over it.
 private struct Backdrop: View {
     let photo: Photo
-    /// How much black is over it, from 0 to 1.
-    let dim: Double
+    let look: Look
+    @Binding var drawn: Drawing?
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var isStill
-    @State private var drawn: (id: Int, image: UIImage)?
 
     var body: some View {
         Color(rgb: UInt32(photo.color.dropFirst(), radix: 16) ?? 0)
             .overlay {
                 if let drawn {
-                    Image(uiImage: drawn.image).resizable().scaledToFill().id(drawn.id).transition(.opacity)
+                    Image(uiImage: drawn.image).resizable().scaledToFill().id(drawn.photo.id).transition(.opacity)
                 }
             }
             .overlay { LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.05), .black.opacity(0.4)], startPoint: .top, endPoint: .bottom) }
-            .overlay { Color.black.opacity(dim) }
+            .overlay { Color.black.opacity(session.dim(drawn?.photo ?? photo, look)) }
             .clipped()
             .accessibilityHidden(true)
             .task(id: "\(photo.id) \(session.link?.address ?? "")") { await load() }
     }
 
     private func load() async {
-        guard drawn?.id != photo.id else { return }
-        if let image = Drawn.photo(photo.id) { return drawn = (photo.id, image) }
+        guard drawn?.photo.id != photo.id else { return }
+        if let image = Drawn.photo(photo.id) { return drawn = Drawing(photo: photo, image: image) }
         guard session.link != nil else { return }
         do {
             let data = try await session.data(of: photo)
             guard let image = await UIImage(data: data)?.byPreparingForDisplay() else { return await session.failed(photo, status: 200) }
             Drawn.keep(image, photo.id)
-            if !Task.isCancelled { withAnimation(isStill ? nil : .easeInOut(duration: 1)) { drawn = (photo.id, image) } }
+            if !Task.isCancelled { withAnimation(isStill ? nil : .easeInOut(duration: 1)) { drawn = Drawing(photo: photo, image: image) } }
         } catch {
             // Without the boat nothing is known of the photo, and it is asked for again once the boat is back.
             if !Task.isCancelled, session.link != nil { await session.failed(photo, status: (error as? ServerError)?.status) }
@@ -120,26 +135,29 @@ private struct Backdrop: View {
 
 /// Who took the photo, which Pexels asks to be shown with it, and a way to the next one.
 struct PhotoCredit: View {
-    @Environment(Session.self) private var session
     @Environment(\.hasPhoto) private var hasPhoto
+    @Environment(\.credited) private var credited
     @AppStorage("photosSkipped") private var skipped = 0
 
     var body: some View {
-        // The look decides how dark the photo is, and not which one it is.
-        if hasPhoto, let shown = session.photo(.dark, skipped: skipped)?.shown {
+        if hasPhoto {
             HStack(spacing: 0) {
-                let words = Text("Photo by \(shown.photo.by)")
-                if let page = shown.photo.page { Link(destination: page) { words.frame(minHeight: 44).contentShape(.rect) } } else { words }
-                // One someone picked stays until they pick another.
-                if !shown.isChosen {
-                    Button("Next photo", systemImage: "forward.end.fill") { skipped += 1 }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                if let credited {
+                    let words = Text("Photo by \(credited.photo.by)").accessibilityIdentifier("Photo \(credited.photo.id)")
+                    if let page = credited.photo.page { Link(destination: page) { words.frame(minHeight: 44).contentShape(.rect) } } else { words }
+                    // One someone picked stays until they pick another.
+                    if !credited.isChosen {
+                        Button("Next photo", systemImage: "forward.end.fill") { skipped += 1 }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                    }
                 }
             }
+            // As tall before there is one, so nothing moves when it comes.
+            .frame(minHeight: 44)
             .font(.caption)
             .foregroundStyle(.quiet)
             .onPhoto()
             .buttonStyle(.plain)
-            .padding(.horizontal, shown.isChosen ? 16 : 4)
+            .padding(.horizontal, credited?.isChosen == true ? 16 : 4)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -151,11 +169,9 @@ struct Surface<S: InsettableShape>: ViewModifier {
     @Environment(\.hasPhoto) private var hasPhoto
 
     func body(content: Content) -> some View {
-        if hasPhoto {
-            content.glassEffect(.regular.tint(Color(rgb: 0x101822).opacity(0.4)), in: shape)
-        } else {
-            content.background(Color(.secondarySystemGroupedBackground), in: shape)
-        }
+        // One view either way. With two, a switch that waits for the boat would be lost when a photo comes.
+        content.background(hasPhoto ? .clear : Color(.secondarySystemGroupedBackground), in: shape)
+            .glassEffect(hasPhoto ? .regular.tint(Color(rgb: 0x101822).opacity(0.4)) : .identity, in: shape)
     }
 }
 
@@ -182,5 +198,5 @@ nonisolated extension ShapeStyle where Self == QuietColor {
 struct Doing: ViewModifier {
     let isOn: Bool
     @Environment(Session.self) private var session
-    func body(content: Content) -> some View { content.navigationSubtitle(isOn ? session.data.value?.doing ?? "" : "") }
+    func body(content: Content) -> some View { content.navigationSubtitle(isOn ? session.doing ?? "" : "") }
 }
