@@ -116,7 +116,7 @@ class PluginChecksPageTest {
 
     @Test fun saysWhenTheServerCouldOnlyGiveWhatItHadSaved() {
         val found = """"indicators":{"checks":[{"id":"compatible","status":"ok","title":"Compatible","subtitle":"x"}]}"""
-        checks = found("""{"fromCache":true,"storeAvailable":false,"fetchedAt":"2026-06-01T10:00:00Z",$found}""")
+        checks = found("""{"fromCache":true,"storeAvailable":false,"fetchedAt":1780308000000,$found}""")
         show()
         compose.onNodeWithText("The plugin store can’t be reached. These details were saved on June 1, 2026 and may be out of date.", substring = true).assertExists()
         checks = found("""{"fromCache":true,"storeAvailable":false,$found}""")

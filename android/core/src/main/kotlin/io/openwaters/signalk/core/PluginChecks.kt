@@ -75,8 +75,8 @@ class PluginChecks(detail: JsonElement?) {
 
     /** Whether the server couldn't reach the store and answered from what it had saved, which may be out of date. */
     val isSaved: Boolean = detail["fromCache"].bool == true && detail["storeAvailable"].bool == false
-    /** When it saved that, as the server wrote it. */
-    val savedAt: String? = detail["fetchedAt"].string
+    /** When it saved that, in milliseconds since 1970, as Signal K writes it. */
+    val savedAt: Long? = detail["fetchedAt"].number?.toLong()
 
     companion object {
         // The registry words its checks for plugin authors. Checks it adds later keep its wording.

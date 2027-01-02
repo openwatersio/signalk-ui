@@ -74,9 +74,9 @@ class PluginChecksTest {
 
     @Test fun namesAJobByWhatItSaysOfItselfAndKnowsDetailsTheServerHadSaved() {
         assertEquals(listOf(Platform("Linux", listOf(Job("", "passed"), Job("Signal K latest", "passed")))), jobs("""[{"platform":"linux-x64","conclusion":"success"},{"platform":"linux-x64","conclusion":"success","server_version":"latest"}]"""))
-        val saved = detail("""{"fromCache":true,"storeAvailable":false,"fetchedAt":"2026-06-01T10:00:00Z"}""")
+        val saved = detail("""{"fromCache":true,"storeAvailable":false,"fetchedAt":1780308000000}""")
         assertTrue(saved.isSaved)
-        assertEquals("2026-06-01T10:00:00Z", saved.savedAt)
+        assertEquals(1780308000000L, saved.savedAt)
         // What the store just answered, and what was saved while the store can be reached, are as good as new.
         assertTrue(!detail("""{"fromCache":true,"storeAvailable":true}""").isSaved)
         assertTrue(!detail("""{"storeAvailable":false}""").isSaved)

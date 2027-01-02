@@ -80,7 +80,7 @@ internal fun PluginCheckList(name: String, checks: Result<PluginChecks>?, onBack
             else -> {
                 // The web's words for details the server had saved, under what they are about.
                 val saved = if (!found.isSaved) "" else {
-                    val on = found.savedAt?.let { runCatching { DateFormat.getDateInstance(DateFormat.LONG).format(Date.from(Instant.parse(it))) }.getOrNull() }
+                    val on = found.savedAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it)) }
                     "\n\nThe plugin store can’t be reached. These details were saved ${if (on != null) "on $on" else "earlier"} and may be out of date."
                 }
                 val lead = (if (found.isTested || found.run != null) "What the Signal K plugin registry found when it tried $name: whether it works, not whether it suits your boat."
