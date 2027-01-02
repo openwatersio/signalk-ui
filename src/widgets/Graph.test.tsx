@@ -29,8 +29,13 @@ let answer: (url: string) => Response
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+const lessMotion = (matches: boolean) =>
+  vi.stubGlobal('matchMedia', () => ({ matches, addEventListener() {}, removeEventListener() {} }))
+
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.useFakeTimers({
+    toFake: ['Date', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance']
+  })
   vi.setSystemTime(NOW)
   asked = []
   answer = () => json({ error: 'No history api provider configured' }, 501)
@@ -42,6 +47,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1200)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100)
   forget()
+  // Each reading is drawn where it belongs at once. What moves has tests of its own.
+  lessMotion(true)
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -450,5 +457,91 @@ describe('in words', () => {
     const boat = contextOf(item(WIND, 9.5, { $source: 'n2k.110', values }))
     const widget = graph({ value: { path: WIND }, value2: { path: WIND, source: 'n2k.115' } })
     expect(say(widget, boat).text).toMatch(/^9\.5 m\/s, .*8 m\/s$/)
+  })
+})
+
+describe('what moves', () => {
+  const now = () => Number(document.querySelector('[data-now="0"]')?.getAttribute('cy'))
+  const path = () => document.querySelector('[data-line="0"]')!.getAttribute('d')
+  const wind = (value: number | null, more?: object) => contextOf(item(WIND, value, more))
+  /** A graph that has been from 5 to 15, and is at 6. */
+  const moving = () => {
+    remember(WIND, undefined, 5, NOW - 600_000)
+    remember(WIND, undefined, 15, NOW - 300_000)
+    return draw(graph({ value: { path: WIND } }, '2x1'), wind(6))
+  }
+  const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+  beforeEach(() => lessMotion(false))
+
+  it('glides to a new reading, and rests before live data is drawn again', () => {
+    const { report } = moving()
+    const from = now()
+    pass(500)
+    expect(now()).toBe(from)
+    report(wind(14))
+    // The number is never one the boat didn't report.
+    expect(document.querySelector('[data-figure]')?.textContent).toMatch(/^(14|27)/)
+    expect(now()).toBe(from)
+    pass(50)
+    const between = now()
+    expect(between).toBeLessThan(from)
+    pass(200)
+    const to = now()
+    expect(to).toBeLessThan(between)
+    const line = path()
+    pass(1000)
+    expect([now(), path()]).toEqual([to, line])
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(1)
+  })
+
+  it('goes on from where it is when another reading comes on the way', () => {
+    const { report } = moving()
+    report(wind(14))
+    pass(50)
+    const between = now()
+    report(wind(6.5))
+    expect(now()).toBeCloseTo(between, 0)
+    pass(250)
+    expect(now()).toBeGreaterThan(between)
+  })
+
+  it('is drawn at once for someone who asked for less motion', () => {
+    lessMotion(true)
+    const { report } = moving()
+    const from = now()
+    report(wind(14))
+    const to = now()
+    expect(to).toBeLessThan(from)
+    pass(300)
+    expect(now()).toBe(to)
+  })
+
+  it('takes the names beside the lines along', () => {
+    remember(WIND, undefined, 5, NOW - 600_000)
+    remember(WIND, undefined, 15, NOW - 300_000)
+    const two = graph({ value: { path: WIND }, value2: { path: APPARENT } })
+    const { report } = draw(two, contextOf(item(WIND, 6), item(APPARENT, 12)))
+    const name = () =>
+      parseFloat(document.querySelector<HTMLElement>('[data-name="0"]')!.style.translate.split(' ')[1]!)
+    const from = name()
+    report(contextOf(item(WIND, 14), item(APPARENT, 12)))
+    expect(name()).toBeCloseTo(from, 0)
+    pass(50)
+    const between = name()
+    expect(between).toBeLessThan(from)
+    pass(200)
+    expect(name()).toBeLessThan(between)
+  })
+
+  it('is drawn at once when the value is heard again', () => {
+    const { report } = moving()
+    report(wind(null, { timedOut: true }))
+    pass(60_000)
+    expect(document.querySelector('[data-now]')).toBeNull()
+    report(wind(14))
+    const to = now()
+    pass(300)
+    expect(now()).toBe(to)
   })
 })

@@ -81,6 +81,10 @@ A dashboard of 24 widgets, ten of them with a bar whose fill eased its size over
 
 A bar's fill is as long as its track and is moved into it in 200 ms. A [browser test](../test/e2e/widgets.spec.ts) holds that it lays nothing out and rests before the next reading.
 
+Dials and graphs take the same 200 ms. The dot of a dial that points is turned as a whole drawing of its own, which lays nothing out. A dial that fills and a graph's line have a new shape in every frame, which is laid out inside that drawing alone: 28 a second, which together take 0.5 ms. The page writes a graph's shapes straight to the drawing, in the one loop that [glide.ts](../src/lib/glide.ts) runs, so React draws nothing for them.
+
+The frames are what costs, and everything that moves shares them. On a dashboard of eight widgets in Chromium without a window, with every value changing, nothing moving cost 9, bars alone 26 to 28, and bars, dials and a graph 26 to 28. Without a window the processor does the graphics chip's work, so these compare with each other and not with the table above. A dashboard of graphs and dials with no bar has frames to draw where it otherwise had none.
+
 ### Every value, every update
 
 A page that subscribes to everything on the own vessel is sent one message for each value each time it is reported, whatever it shows. A Home with no widgets that is sent everything costs about 10, and 1.5 with the stream cut off. Applying the messages takes the page's JavaScript under 1% of a core. The rest is the browser receiving them and handing them to the page.
@@ -122,8 +126,8 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 
 ### Not a cause
 
-- **Timers and animation loops.** None runs on. The ones there are tick every second or slower, or end.
-- **The graph.** Three graphs and three numbers cost what a Home with no widgets and the same stream costs. A graph keeps at most a week of 30 second steps and an hour of 2.5 second steps for each line. One of five minutes is drawn again every 2.5 seconds when nothing changes, which shows in no figure: measured in turn, graphs of an hour cost 9.4 and 10.0 and graphs of five minutes 9.9 and 10.2.
+- **Timers and animation loops.** None runs on. The ones there are tick every second or slower, or end. Everything the page moves itself shares [one loop](../src/lib/glide.ts).
+- **A graph at rest.** Three graphs and three numbers cost what a Home with no widgets and the same stream costs. A graph keeps at most a week of 30 second steps and an hour of 2.5 second steps for each line. One of five minutes is drawn again every 2.5 seconds when nothing changes, which shows in no figure: measured in turn, graphs of an hour cost 9.4 and 10.0 and graphs of five minutes 9.9 and 10.2. Those graphs were measured without the glide that each step ends in.
 - **Growth.** Over five minutes each on 24 widgets, on Data and on the graphs, the memory in use, the number of elements and the number of listeners ended where they began.
 
 ## What costs more than it should

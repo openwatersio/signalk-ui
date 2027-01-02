@@ -433,9 +433,12 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
   await expect(gauge.locator('[data-side]')).toHaveAttribute('data-side', 'starboard')
   await expect(gauge.getByRole('link')).toHaveAccessibleName(/: 10° starboard$/)
   // Starboard is on the right, and the rudder's zero is at the bottom.
-  const dot = gauge.locator('circle')
-  expect(Number(await dot.getAttribute('cx'))).toBeGreaterThan(50)
-  expect(Number(await dot.getAttribute('cy'))).toBeGreaterThan(80)
+  const [dot, dial] = [
+    (await gauge.locator('circle').boundingBox())!,
+    (await gauge.locator('svg:has(path)').first().boundingBox())!
+  ]
+  expect(dot.x + dot.width / 2).toBeGreaterThan(dial.x + dial.width / 2)
+  expect(dot.y + dot.height / 2).toBeGreaterThan(dial.y + dial.height * 0.8)
   await expect(tileOf(page, 'bar').locator('[data-side]')).toHaveAttribute('data-side', 'starboard')
 
   // Dead astern is the longest it reads, and has no side.
