@@ -59,8 +59,8 @@ export function between(last: Scene | undefined, next: Scene): ((share: number) 
     const old = last.lines[index]
     if (!old || isAtNow(line) !== isAtNow(old)) return false
     const [start, oldStart] = [line[0]?.[0]?.at, old[0]?.[0]?.at]
-    // Something known from further back than before.
-    return start === undefined || oldStart === undefined || start + shift > oldStart - 2 * next.per
+    // Something known from further back than before, or for the first time.
+    return start === undefined || (oldStart !== undefined && start + shift > oldStart - 2 * next.per)
   })
   if (!isLater) return undefined
 

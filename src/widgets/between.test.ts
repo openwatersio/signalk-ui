@@ -80,5 +80,8 @@ describe('on the way from one reading to the next', () => {
     // History that came from the server, and a value that is no longer heard.
     expect(between(last, scene([points([10, 1], [119, 5])]))).toBeUndefined()
     expect(between(last, scene([points([100, 1], [110, 4])]))).toBeUndefined()
+    // The first history of a line that had none, which has no reading at now either.
+    expect(between(scene([[]]), scene([points([10, 1], [110, 4])]))).toBeUndefined()
+    expect(between(scene([last.lines[0]!, []]), scene([last.lines[0]!, points([10, 1], [110, 4])]))).toBeUndefined()
   })
 })
