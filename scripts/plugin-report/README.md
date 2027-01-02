@@ -13,7 +13,7 @@ It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workfl
 
 The weekly run fails when a plugin is wrong, not checked, not loaded or not installed, so it shows as a failed run on `main`. Its summary starts with those plugins and what was found, unless the run failed before any schema was read. A plugin checked in part doesn't fail it. A weekly run that reports on no plugin fails too. On a pull request, and when started by hand, the run succeeds whatever the table says and only reports.
 
-Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. The job stops on any runner that isn't GitHub-hosted. Don't run it on your own machine.
+Loading a plugin runs its code. The workflow does it in a container that has the work folder, whose runner it is, and nothing else of the runner, and `schemas.mjs` refuses to start anywhere but in CI on a GitHub-hosted runner unless it is passed `--here`. The job stops on any runner that isn't GitHub-hosted. Don't run it on your own machine.
 
 The server and each plugin are checked against their pinned hash before they are installed, after, and once more before the server starts, by the hash npm recorded for each, and the run stops if one differs. What they depend on is not pinned: npm resolves it on each run.
 

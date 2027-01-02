@@ -97,7 +97,7 @@ The apps draw text, numbers, switches and one choice from several, in groups. Th
 
 ## What stays in code
 
-- **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`, and its case holds what that code gives. Whether its save waits for a restart is in the server's reply. Its sources come from live data, through `x-choices`.
+- **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`, and its case holds what that code gives. Whether its save waits for a restart is in the server's reply. Its sources come from `GET /skServer/positionSources`, through `x-choices`: every receiver heard in the last minute, also one that Signal K doesn't use because another comes first. One that is set up and quiet is added to them. A position that Signal K corrected, whose source ends in `.ccrp`, is left out.
 - **The way back** that Server features names before plugins or web apps are disabled.
 - **What an app leaves alone.** The MMSI on Boat can be read in the apps and not changed, by a rule in each app's `SettingsFile`.
 - **The words for a limit**, such as "Must be <= 65535", which come from the web's validator.
