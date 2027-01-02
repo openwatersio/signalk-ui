@@ -1258,9 +1258,12 @@ public final class Session: Identifiable {
             atWork.insert(package)
             guard var held = installsHeld[package] else { continue }
             // A reading begun before the request, an install when a removal was asked or the other way around, and
-            // another version are of something else.
+            // another version are of something else. One that waits its turn says which it is only by its version,
+            // which a removal doesn't have and an older server doesn't send.
             if let read, read <= held.heldAfter { continue }
-            if (entry["isRemove"]?.bool == true) != (held.version == nil) { continue }
+            let isRemoval = entry["isRemoving"]?.bool == true || entry["isRemove"]?.bool == true
+            let isInstall = entry["isInstalling"]?.bool == true || entry["pendingVersion"]?.string != nil
+            if held.version == nil ? isInstall : isRemoval { continue }
             if let version = entry["pendingVersion"]?.string, version != held.version { continue }
             held.wasListed = true
             // One that waits its turn still has the earlier log. npm begins a new one.
@@ -1313,7 +1316,9 @@ public final class Session: Identifiable {
                 installsHeld[package] = nil
             }
         }
-        if problem?.status == 404 {
+        // A store that isn't there hasn't left the package out: it says nothing of it.
+        let isStoreOff = problem?.status == 404
+        if isStoreOff {
             // One with its store turned off has nothing to say, and what it said before no longer counts.
             (isStoreCurrent, problem) = (true, nil)
             store = .object(["installing": .array([]), "storeAvailable": .bool(false)])
@@ -1364,7 +1369,7 @@ public final class Session: Identifiable {
             if isAtWork { installsHeld[package]?.begin() }
             // Without a log, or with only the one from before, npm has not begun on the package since it was asked.
             let isNeverBegun = said == nil || (said == asked.earlier && !asked.isEarlierUnknown)
-            let isGivenUp = asked.isLost && installsHeld[package]?.wasListed == false && isNeverBegun && !isSavedCopy && asked.askedAt.duration(to: .now) > .seconds(installLookupLimit)
+            let isGivenUp = asked.isLost && installsHeld[package]?.wasListed == false && isNeverBegun && !isSavedCopy && !isStoreOff && asked.askedAt.duration(to: .now) > .seconds(installLookupLimit)
             if isOver || isGivenUp || (restarted && !isAtWork) {
                 installsAsked.remove(package)
                 installsHeld[package] = nil
