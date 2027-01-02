@@ -313,9 +313,9 @@ class Session(
         return install
     }
 
-    /** Signal K answered for the install on the connection there is now. Without one, the one it was asked on stands. */
+    /** Signal K answered for the install on the connection there is now. Without one, it is the next one. */
     internal fun answeredHere(install: Install) {
-        stream?.let { install.stream = it }
+        install.stream = stream
     }
 
     /** Ends a request's hold on its package. Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now. */
@@ -372,6 +372,8 @@ class Session(
         val before = era
         for ((id, holder) in installHolders.toMap()) {
             val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
+            // One asked or answered while the connection was away is on the first one there is.
+            if (install.stream == null) install.stream = stream
             if (id in atWork) continue
             val said = try {
                 http.ask(installLog(id))
