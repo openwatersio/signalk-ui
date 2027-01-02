@@ -19,6 +19,7 @@ class PluginSettingsTest {
             "token":{"type":"string","format":"password"},
             "port":{"type":"integer","default":10110,"minimum":1,"maximum":65535},
             "on":{"type":"boolean","default":true},
+            "side":{"type":"string","default":null,"oneOf":[{"const":"port"},{"const":"starboard"}]},
             "level":{"type":"string","enum":["info","debug"]},
             "unit":{"type":"string","oneOf":[{"const":"m","title":"Meters"},{"const":"ft","title":"Feet"}]},
             "log":{"type":"object","title":"Log","properties":{"keep":{"type":"number","description":"Days"}}}}}"""
@@ -35,9 +36,28 @@ class PluginSettingsTest {
             """{"type":"array","items":{"type":"string"}}""", """{"${'$'}ref":"#/definitions/host"}""", """{"type":["string","null"]}""", """{"type":"string","format":"uri"}""",
             """{"type":"number","multipleOf":5}""", """{"type":"object"}""", """{"type":"object","properties":{"a":{"type":"string"}},"default":{"a":"b"}}""",
             """{"oneOf":[{"type":"string"},{"type":"number"}]}""", """{"type":"string","const":"x"}""", """{"title":"Anything"}""",
+            // Rules the form doesn't check for a choice, choices that can't be told apart, and none to choose from.
+            """{"type":"integer","enum":[0,80],"minimum":1}""", """{"type":"string","enum":["a","bb"],"minLength":2}""", """{"type":"string","enum":[]}""",
+            """{"type":"string","oneOf":[{"const":"a"},{"const":"a"}]}""", """{"type":"number","minimum":0,"exclusiveMinimum":true}""",
+            // A group that must be there, that needs something once it is, or that says what it is for.
+            """{"type":"object","properties":{"a":{"type":"string"}},"required":["a"]}""", """{"type":"object","description":"Why","properties":{"a":{"type":"string"}}}""",
+            """{"type":"object","additionalProperties":true,"properties":{"a":{"type":"string"}}}""",
         )) assertEquals(setting, PluginSettings.WEB, of("""{"properties":{$host,"other":$setting}}"""))
+        assertEquals(PluginSettings.WEB, of("""{"required":["log"],"properties":{"log":{"type":"object","properties":{"keep":{"type":"integer"}}}}}"""))
         for (more in listOf(""""dependencies":{"host":["port"]}""", """"allOf":[{"required":["host"]}]""", """"patternProperties":{"^x":{"type":"string"}}""", """"additionalProperties":{"type":"string"}""")) {
             assertEquals(more, PluginSettings.WEB, of("""{"properties":{$host},$more}"""))
         }
+    }
+
+    @Test fun aPluginsSettingsStartAsTheStandardAdminUIStartsThem() {
+        val form = SchemaForm(Json.parseToJsonElement("""{"properties":{
+            "unit":{"type":"string","oneOf":[{"const":"m","title":"Meters"},{"const":"ft","title":"Feet"}]},
+            "side":{"type":"string","default":null,"oneOf":[{"const":"port"},{"const":"starboard"}]},
+            "level":{"type":"string","enum":["info","debug"]},
+            "days":{"type":"number","default":null},
+            "port":{"type":"number","default":10110}}}""") as kotlinx.serialization.json.JsonObject)
+        assertEquals("""{"unit":"m","side":"port","port":10110}""", form.filled(kotlinx.serialization.json.JsonObject(emptyMap()), isPlugin = true).text)
+        // The app's own forms choose nothing until someone does.
+        assertEquals("""{"side":null,"days":null,"port":10110}""", form.filled(kotlinx.serialization.json.JsonObject(emptyMap())).text)
     }
 }

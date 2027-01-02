@@ -92,7 +92,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
+    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {

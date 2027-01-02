@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Loading
+import io.openwaters.signalk.Message
+import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.PluginSettings
 import io.openwaters.signalk.core.SchemaForm
@@ -65,16 +67,23 @@ fun PluginSettingsPage(session: Session, id: String, onClose: () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val plugins by session.plugins.collectAsStateWithLifecycle()
     val running = plugins.plugins.all.find { it.id == id }?.installed?.plugin
-    // What the form starts from stays put while someone types. The save reads the rest of the options again.
+    // The form that opened stays while someone types, whatever the plugin says about its settings later. Its values follow the boat's.
     var opened by remember(id) { mutableStateOf<JsonObject?>(null) }
-    if (opened == null && running != null) opened = running
-    val isOver = state.isClosed || state.access?.isAdmin == false || !plugins.plugins.isPending && running == null ||
-        running != null && PluginSettings.of(running) != PluginSettings.FORM
-    LaunchedEffect(isOver) { if (isOver) onClose() }
+    if (opened == null && running != null && PluginSettings.of(running) == PluginSettings.FORM) opened = running
+    var wasAdmin by remember { mutableStateOf(false) }
+    LaunchedEffect(state.access, state.isClosed, plugins.plugins.isPending, running == null, opened == null) {
+        val access = state.access
+        // Someone signed out, may no longer change the boat's settings, or there is no form to show.
+        val isOver = state.isClosed || access?.isAdmin == false || access == null && wasAdmin || opened == null && !plugins.plugins.isPending
+        if (isOver) onClose()
+        wasAdmin = access?.isAdmin == true
+    }
     val plugin = opened
     val pluginId = plugin?.get("id").string
-    if (plugin == null || pluginId == null) Loading()
-    else PluginSettingsForm(plugin["name"].string ?: id, plugin["schema"], plugin["data"], onClose) { configuration, enables ->
+    if (plugin == null || pluginId == null) Page({}, onClose) {
+        plugins.error?.let { why -> Message("Couldn’t load your plugins", why, Modifier.padding(it)) } ?: Loading(Modifier.padding(it))
+    }
+    else PluginSettingsForm(plugin["name"].string ?: id, plugin["schema"], (running ?: plugin)["data"], onClose) { configuration, enables ->
         session.savePluginSettings(pluginId, configuration, enables)
     }
 }
@@ -89,16 +98,23 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val form = remember(schema) { SchemaForm(JsonObject(schema.fields)) }
-    val saved = remember(form, data) { form.filled(JsonObject(data["configuration"].fields)) }
+    val saved = remember(form, data) { form.filled(JsonObject(data["configuration"].fields), isPlugin = true) }
     // Settings that were never saved are saved with the plugin turned on, as someone who fills them in means to use it.
     val isFirstTime = data["configuration"].let { it == null || it is JsonNull } && data["enabled"].bool != true
-    var values by remember(saved) { mutableStateOf(saved) }
+    var basis by remember { mutableStateOf(saved) }
+    var values by remember { mutableStateOf(saved) }
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
     var isSaving by remember { mutableStateOf(false) }
     var isLeaving by remember { mutableStateOf(false) }
     val failure = remember { Failure() }
     // A number typed again as it was is no change, though it is written another way.
-    val isChanged = !saved.holdsSameAs(values)
+    var isChanged = !basis.holdsSameAs(values)
+    // Settings can change elsewhere. The new ones are taken, unless that would lose what is being typed, as on the web.
+    if (basis !== saved) {
+        if (!isChanged) values = saved
+        basis = saved
+        isChanged = !saved.holdsSameAs(values)
+    }
 
     fun save() {
         if (isSaving) return
@@ -143,6 +159,8 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
+            // A plugin often says here what its settings are for, or where to get a key.
+            schema["description"].string?.let { words -> item(key = "about") { Text(words, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
             schemaFormRows(form, values, errors, isEnabled = !isSaving) { path, value -> values = values.writing(value, path) }
         }
     }

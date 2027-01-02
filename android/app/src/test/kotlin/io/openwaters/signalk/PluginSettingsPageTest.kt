@@ -1,6 +1,9 @@
 package io.openwaters.signalk
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -33,7 +36,10 @@ class PluginSettingsPageTest {
     private val did = mutableListOf<String>()
     private var answer = CompletableDeferred<Unit>()
 
-    private fun show(data: String) = compose.setContent {
+    private var data by mutableStateOf("null")
+
+    private fun show(first: String) = compose.setContent {
+        data = first
         SignalKTheme(Look.LIGHT) {
             PluginSettingsForm("Tides", Json.parseToJsonElement(schema), Json.parseToJsonElement(data), { did += "close" }) { configuration, enables ->
                 did += "$configuration $enables"
@@ -90,5 +96,20 @@ class PluginSettingsPageTest {
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithText("Leave").performClick()
         assertEquals(listOf("close", "close"), did)
+    }
+
+    @Test fun settingsSavedElsewhereAreTakenUnlessThatLosesWhatIsTyped() {
+        show("null")
+        // Someone else set it up and turned it off, so a save here no longer turns it on.
+        data = """{"enabled":false,"configuration":{"host":"new.local","port":1}}"""
+        compose.onNode(hasSetTextAction() and hasText("new.local")).assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        type("Port", "2")
+        data = """{"enabled":false,"configuration":{"host":"newer.local","port":1}}"""
+        compose.onNode(hasSetTextAction() and hasText("new.local")).assertExists()
+        compose.onNodeWithText("Save").performClick()
+        answer.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(listOf("""{"host":"new.local","port":2} false""", "close"), did)
     }
 }

@@ -87,14 +87,22 @@ data class SchemaForm(
         return groups
     }
 
-    /** The values with the schema's defaults filled in, for the settings that show. */
-    fun filled(values: JsonObject): JsonObject {
+    /**
+     * The values with the schema's defaults filled in, for the settings that show.
+     *
+     * @param isPlugin a plugin's settings start as the standard admin UI starts them: a menu of titled choices at the
+     * first, and a default of null as none. The web's src/settings/defaults.ts does the same.
+     */
+    fun filled(values: JsonObject, isPlugin: Boolean = false): JsonObject {
         var filled = values
         // A default can bring up more settings with defaults of their own, and each pass goes one step further.
         repeat(10) {
             val before = filled
             for (field in groups(before).flatMap { it.fields }) {
-                if (filled.read(field.path) == null) field.schema["default"]?.let { filled = filled.write(field.path, it) }
+                if (filled.read(field.path) != null) continue
+                val given = field.schema["default"]?.takeUnless { isPlugin && it is JsonNull }
+                val start = given ?: field.schema["oneOf"].array.firstOrNull()?.get("const").takeIf { isPlugin }
+                if (start != null) filled = filled.write(field.path, start)
             }
             if (filled === before) return filled
         }
@@ -225,23 +233,46 @@ enum class PluginSettings {
             "exclusiveMaximum", "minLength", "maxLength", "pattern", "\$schema", "\$id", "id", "examples", "additionalProperties",
         )
 
-        private fun isDrawn(group: JsonObject): Boolean {
+        private val NUMBERS = setOf("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength")
+
+        /** Rules about a value that the form doesn't check for a choice, which is only checked to be one of those offered. */
+        private val CHECKED = NUMBERS + "pattern"
+
+        private fun isDrawn(group: JsonObject, isRoot: Boolean = true): Boolean {
             // A group's own default would have to be put together with those of its settings.
             if (group.keys.any { it !in DRAWN } || "oneOf" in group || "enum" in group || "default" in group || "format" in group) return false
-            if (group["type"]?.let { it.string == "object" } == false || group["additionalProperties"] is JsonObject) return false
+            if (group["type"]?.let { it.string == "object" } == false) return false
+            // The web has a button to add settings to a group that allows others.
+            if ("additionalProperties" in group && group["additionalProperties"].bool != false) return false
             if ("required" in group && group["required"] !is JsonArray) return false
+            // A group is saved once something in it is, so the form can't say that one must be there, or what one that isn't would need.
+            if (!isRoot && ("required" in group || "description" in group)) return false
             val settings = group["properties"] as? JsonObject ?: return false
+            val required = group["required"].array.mapNotNull { it.string }
             return settings.isNotEmpty() && settings.all { (name, setting) ->
                 when {
                     setting !is JsonObject || setting.keys.any { it !in DRAWN } -> false
-                    "properties" in setting || setting["type"].string == "object" -> isDrawn(setting)
+                    "properties" in setting || setting["type"].string == "object" -> name !in required && isDrawn(setting, isRoot = false)
                     "format" in setting && setting["format"].string != "password" -> false
-                    "properties" in setting || "required" in setting || "additionalProperties" in setting -> false
-                    // Choices that are written any other way than a value with a title.
-                    "oneOf" in setting && setting["oneOf"].array.let { options -> options.isEmpty() || options.any { it["const"] == null || it.fields.keys.any { key -> key !in setOf("const", "title") } } } -> false
+                    "required" in setting || "additionalProperties" in setting -> false
+                    // Older drafts wrote some rules another way, such as an "exclusiveMinimum" of true.
+                    NUMBERS.any { it in setting && setting[it].number == null } || "pattern" in setting && setting["pattern"].string == null -> false
+                    "type" in setting && setting["type"].string == null -> false
+                    ("oneOf" in setting || "enum" in setting) && !isChoice(setting) -> false
                     else -> kindOf(setting, name) != null
                 }
             }
+        }
+
+        /** Choices written as plain values, or each as one value with a title, that are all different. */
+        private fun isChoice(setting: JsonObject): Boolean {
+            if ("oneOf" in setting && "enum" in setting || setting.keys.any { it in CHECKED }) return false
+            val values = if ("enum" in setting) (setting["enum"] as? JsonArray ?: return false).toList() else {
+                val options = setting["oneOf"] as? JsonArray ?: return false
+                if (options.any { it !is JsonObject || "const" !in it || it.keys.any { key -> key != "const" && key != "title" } }) return false
+                options.map { it["const"]!! }
+            }
+            return values.isNotEmpty() && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
         }
     }
 }
