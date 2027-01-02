@@ -1252,6 +1252,27 @@ public final class Session: Identifiable {
         take(token, from: link.address)
     }
 
+    /// Makes the first admin where the boat is now, and signs them in.
+    ///
+    /// What this device may do is read again when that fails: the account can be there all the same, or someone else made one,
+    /// and then there is someone to sign in as. It can also be that Signal K asks for a setup code it didn't ask for before.
+    public func createFirstAdmin(name: String, password: String, setupCode: String?) async throws {
+        let link = try await confirmed(at: address)
+        do {
+            var admin: JSON.Object = ["userId": .string(name), "password": .string(password)]
+            if let setupCode { admin["setupCode"] = .string(setupCode) }
+            _ = try await link.json("/skServer/enableSecurity", method: "POST", body: .object(admin))
+            try await signIn(name: name, password: password)
+        } catch {
+            let now = era
+            if let answer = try? await link.json("/skServer/loginStatus", within: Connection.patience), Access.isAnswer(answer),
+                now == era, self.link?.address == link.address {
+                access = Access(answer)
+            }
+            throw error
+        }
+    }
+
     private func take(_ token: String, from address: String) {
         era += 1
         secrets.setToken(token, for: id, at: address)

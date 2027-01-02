@@ -314,13 +314,17 @@ struct BoatContent<Content: View>: View {
             ContentUnavailableView {
                 MessageLabel(session.isSignedOut ? "Your access ended" : "Connect to \(session.server.name)", systemImage: "person.badge.key")
             } description: {
-                if session.server.asked != nil {
+                if session.access?.needsFirstAdmin == true {
+                    EmptyView()
+                } else if session.server.asked != nil {
                     Text("Waiting for approval")
                 } else if let refusal = session.refusal {
                     Text(refusal.text)
                 }
             } actions: {
-                if session.server.asked != nil {
+                if session.access?.needsFirstAdmin == true {
+                    Button("Create an admin account") { joining = .password }.mainButton()
+                } else if session.server.asked != nil {
                     Button("See the request") { joining = .status }.mainButton()
                 } else if session.access?.canAsk == true {
                     VStack(spacing: 12) {

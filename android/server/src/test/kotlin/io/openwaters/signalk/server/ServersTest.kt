@@ -801,6 +801,43 @@ class ServersTest {
         assertFalse(session.state.value.hasSignedIn || store.kept.single().hasSignedIn)
     }
 
+    private fun FakeBoat.hasNobody(more: String = "") {
+        instead["/skServer/loginStatus"] = { json("""{"status":"notLoggedIn","authenticationRequired":true,"noUsers":true$more}""") }
+    }
+
+    @Test fun makesTheFirstAdmin() = runBlocking<Unit> {
+        val boat = boat()
+        boat.hasNobody()
+        boat.instead["/skServer/enableSecurity"] = {
+            boat.instead.clear()
+            boat.json("Security enabled")
+        }
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED && it.access?.needsFirstAdmin == true }
+        session.createFirstAdmin(boat.url, "skipper", "right", null)
+        assertTrue(session.until { it.connection == Connection.OPEN }.access!!.isAdmin)
+        assertEquals("skipper", session.saved.value.signIns[boat.url]?.user)
+    }
+
+    @Test fun learnsWhatChangedWhenTheFirstAdminIsRefused() = runBlocking<Unit> {
+        val boat = boat()
+        boat.hasNobody()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        suspend fun refused() = runCatching { session.createFirstAdmin(boat.url, "skipper", "right", null) }.exceptionOrNull()!!.message
+        // It asks for the code only from an internet address, which a device can have come to since.
+        boat.hasNobody(""","securitySetupCodeRequired":true""")
+        boat.instead["/skServer/enableSecurity"] = { boat.json("Enter the setup code", 403) }
+        assertEquals("Enter the setup code", refused())
+        assertTrue(session.state.value.access!!.needsSetupCode)
+        // Someone else was first.
+        boat.instead["/skServer/enableSecurity"] = { boat.json("Security already enabled", 403) }
+        boat.instead.remove("/skServer/loginStatus")
+        assertEquals("Security already enabled", refused())
+        assertFalse(session.state.value.access!!.needsFirstAdmin)
+        assertTrue(session.saved.value.signIns.isEmpty())
+    }
+
     /** A page from something on the way says nothing about the sign-in. */
     @Test fun keepsTheSignInWhenTheAnswerIsNotTheServers() = runBlocking<Unit> {
         val boat = boat()

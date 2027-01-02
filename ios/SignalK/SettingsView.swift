@@ -119,6 +119,8 @@ private struct BoatView: View {
                 Text(session.who)
                 if session.access?.isSignedIn == true {
                     Button("Sign out", role: .destructive) { signingOut = session }
+                } else if session.access?.needsFirstAdmin == true {
+                    Button("Create an admin account") { joining = .password }
                 } else if session.server.asked != nil {
                     Button("See the request") { joining = .status }
                 } else if session.access?.canSignIn == true {

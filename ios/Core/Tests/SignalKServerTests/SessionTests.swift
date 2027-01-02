@@ -99,6 +99,40 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    @Test func makesTheFirstAdmin() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let status = "/skServer/loginStatus"
+        func hasNobody(_ more: String = "") {
+            way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":true,"noUsers":true\#(more)}"#)
+        }
+        hasNobody()
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("sees that nobody has an account") { session.state == .needsSignIn && session.access?.needsFirstAdmin == true }
+
+        // It asks for the code only from an internet address, which a device can have come to since.
+        hasNobody(#","securitySetupCodeRequired":true"#)
+        way.answer("/skServer/enableSecurity", with: #"{"message":"Enter the setup code"}"#, status: 403)
+        await #expect(throws: ServerError(status: 403, message: "Enter the setup code")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        }
+        #expect(session.access?.needsSetupCode == true)
+
+        // Someone else was first.
+        way.answer("/skServer/enableSecurity", with: #"{"message":"Security already enabled"}"#, status: 403)
+        way.answer(status, with: #"{"status":"notLoggedIn","authenticationRequired":true}"#)
+        await #expect(throws: ServerError(status: 403, message: "Security already enabled")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: "a1b2")
+        }
+        #expect(session.access?.needsFirstAdmin == false && session.state == .needsSignIn)
+
+        way.answer("/skServer/enableSecurity", with: #""Security enabled""#)
+        way.answer(status, with: #"{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"admin"}"#)
+        try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: nil)
+        await until("is in as an admin") { session.state == .open && session.access?.isAdmin == true }
+        session.stop()
+    }
+
     /// While the app is away someone else may answer, so nothing gets louder until the boat is heard again.
     @Test func isBehindOnceItStops() async throws {
         let session = try await session()

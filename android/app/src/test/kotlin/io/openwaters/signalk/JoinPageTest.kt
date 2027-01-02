@@ -1,11 +1,14 @@
 package io.openwaters.signalk
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
@@ -41,6 +44,9 @@ class JoinPageTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val boat = MockWebServer()
     @Volatile private var answer = """{"state":"PENDING"}"""
+    @Volatile private var login = ""
+    /** What someone sent to make the first admin. */
+    @Volatile private var admin = ""
     private var timesDone = 0
     private var timesBack = 0
 
@@ -52,6 +58,7 @@ class JoinPageTest {
     private fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
 
     private fun arrive(loginStatus: String) {
+        login = loginStatus
         boat.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = when (request.url.encodedPath) {
                 "/signalk" -> json("""{"endpoints":{"v1":{}}}""")
@@ -60,7 +67,13 @@ class JoinPageTest {
                         webSocket.send("""{"name":"signalk-server","self":"vessels.urn:wren"}""")
                     }
                 }).build()
-                "/skServer/loginStatus" -> json("""{"status":"notLoggedIn",$loginStatus}""")
+                "/skServer/loginStatus" -> json("""{"status":"notLoggedIn",$login}""")
+                "/skServer/enableSecurity" -> {
+                    admin = request.body!!.utf8()
+                    // The account is there all the same.
+                    login = """"authenticationRequired":true"""
+                    json("Unable to save security configuration change", 500)
+                }
                 "/signalk/v1/access/requests" -> json("""{"state":"PENDING","href":"/signalk/v1/requests/7"}""", 202)
                 "/signalk/v1/requests/7" -> json(answer)
                 else -> json("{}", 401)
@@ -99,6 +112,35 @@ class JoinPageTest {
         arrive(""""authenticationRequired":true,"readOnlyAccess":true,"allowDeviceAccessRequests":false""")
         see("Continue without signing in")
         assertEquals(false, isThere("Request access"))
+    }
+
+    @Test fun aBoatWithoutAnyoneMakesTheFirstAdmin() {
+        arrive(""""authenticationRequired":true,"allowDeviceAccessRequests":true,"noUsers":true,"securitySetupCodeRequired":true""")
+        see("Create an admin account")
+        assertEquals(false, isThere("Request access") || isThere("Sign in with a password") || isThere("Continue without signing in"))
+        compose.onNodeWithText("User name").performTextInput("new")
+        compose.onNodeWithText("Password").performTextInput("secret")
+        compose.onNodeWithText("Enable security").assertIsNotEnabled()
+        compose.onNodeWithText("Setup code").performTextInput("a1b2")
+        compose.onNodeWithText("Enable security").performClick()
+        see("Use a name other than “new”, without slashes")
+        assertEquals("", admin)
+        compose.onNodeWithText("User name").performTextReplacement("skipper ")
+        compose.onNodeWithText("Enable security").performClick()
+        // The page is for signing in from here on, and keeps what Signal K said.
+        see("Sign in to Wren")
+        see("Unable to save security configuration change")
+        assertEquals("""{"userId":"skipper","password":"secret","setupCode":"a1b2"}""", admin)
+        compose.onNodeWithContentDescription("Back").performClick()
+        see("Sign in with a password")
+        assertEquals(0, timesBack)
+    }
+
+    @Test fun aBoatWithoutAnyoneThatAnyoneMayLookAtCanBeLookedAt() {
+        arrive(""""authenticationRequired":true,"readOnlyAccess":true,"noUsers":true""")
+        see("Create an admin account")
+        compose.onNodeWithText("Continue without signing in").performClick()
+        assertEquals(1, timesDone)
     }
 
     @Test fun aBoatWithSecurityOffAsksNothing() {

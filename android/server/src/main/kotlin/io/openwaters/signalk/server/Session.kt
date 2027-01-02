@@ -1381,8 +1381,31 @@ class Session(
      *
      * @param url the address the person was told their password goes to. It goes nowhere else.
      */
-    suspend fun signIn(url: String, user: String, password: String) = withContext(line) {
+    suspend fun signIn(url: String, user: String, password: String) = withContext(line) { signIn(verified(url), user, password) }
+
+    /**
+     * Makes the first admin, and signs them in.
+     *
+     * What this device may do is read again when that fails: the account can be there all the same, or someone else made one, and
+     * then there is someone to sign in as. It can also be that Signal K asks for a setup code it didn't ask for before.
+     *
+     * @param url the address the person was told their password goes to. It goes nowhere else.
+     */
+    suspend fun createFirstAdmin(url: String, user: String, password: String, setupCode: String?) = withContext(line) {
         val http = verified(url)
+        try {
+            val admin = listOfNotNull("userId" to user, "password" to password, setupCode?.let { "setupCode" to it })
+            http.ask("/skServer/enableSecurity", JsonObject(admin.associate { (key, value) -> key to JsonPrimitive(value) }))
+            signIn(http, user, password)
+        } catch (error: IOException) {
+            val now = era
+            val access = try { Access.of(http.loginStatus()) } catch (_: IOException) { null }
+            if (access != null && now == era) _state.update { if (it.url == url) it.copy(access = access) else it }
+            throw error
+        }
+    }
+
+    private suspend fun signIn(http: Http, user: String, password: String) {
         val answer = http.ask(
             "/signalk/v1/auth/login",
             JsonObject(mapOf("username" to JsonPrimitive(user), "password" to JsonPrimitive(password), "rememberMe" to JsonPrimitive(true))),

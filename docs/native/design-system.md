@@ -192,7 +192,7 @@ The items are the dashboards, Data, Notifications and Settings, for everyone. A 
 
 Its title is the boat's name. It holds what belongs to the boat, in the order of [the spec](../specs/navigation.md#the-boats-page).
 
-**Who is signed in comes first,** with Sign out. Someone who isn't signed in has Request access and Sign in with a password there, or See the request while one is waiting.
+**Who is signed in comes first,** with Sign out. Someone who isn't signed in has Request access and Sign in with a password there, or See the request while one is waiting. Where nobody has an account, Create an admin account takes the place of all of them.
 
 **Preferred units sits with the boat,** because the boat keeps the choice and every device follows it. The row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
 
@@ -220,7 +220,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | Switching | A button beside the title of Home, with a `Menu` of the boats and "Boats", or Boats in Settings | Touch the title of Home, for a bottom sheet with the same, or Boats in Settings |
 | The list | A `List` with the name and one line of status, and the address when two have the same name. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the names of the boats nearby, and a link to enter an address | A full screen, the same |
-| Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Back forgets the boat just added | The same |
+| Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Where nobody has an account, the form for the first admin comes up in their place. Back forgets the boat just added | The same |
 | An alarm on another boat | Its name and the most urgent alarm in the slot above the tab bar, which opens it, with how many more there are and a button that closes it | The same, in a bar above the content |
 
 With one server saved, nothing mentions switching. First run is the same as adding a boat, with a page before it that says to join the boat's Wi-Fi. A link to the demo is on every page that looks for a boat, on the first run and later, and puts the demo in the list when it isn't there. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.

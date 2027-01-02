@@ -55,7 +55,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - The keyboard fits what is typed, and its return key says what comes next. [HIG](https://developer.apple.com/design/human-interface-guidelines/virtual-keyboards#Best-practices)
 - The button that goes on is available once what it needs is there. [HIG](https://developer.apple.com/design/human-interface-guidelines/entering-data#Best-practices)
 - What went wrong shows beside the field, with how to fix it. [HIG](https://developer.apple.com/design/human-interface-guidelines/writing#Best-practices)
-- User names and passwords are marked as such, so the password manager can fill them in. [Apple](https://developer.apple.com/documentation/security/enabling-password-autofill-on-a-text-input-view)
+- User names and passwords are marked as such, so the password manager can fill them in. A new password is marked `.password` too: with `.newPassword`, what someone types on a hardware keyboard while the sheet with a strong password is open leaves only its last letter in the field. [Apple](https://developer.apple.com/documentation/security/enabling-password-autofill-on-a-text-input-view)
 
 ## Choices
 

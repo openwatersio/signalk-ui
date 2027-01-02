@@ -1,26 +1,36 @@
+import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// Signs in with a password.
+/// Signs in with a password, or makes the first admin on a boat where nobody has an account.
 struct SignInView: View {
     let session: Session
     /// What to do once someone is signed in, when this follows another page.
     var onDone: (() -> Void)?
     var canClose = true
+    /// Goes on without signing in, where this is the first thing someone sees of a boat they can look at.
+    var onLook: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var password = ""
+    @State private var setupCode = ""
     @State private var isWorking = false
+    /// Keeps the page what it was while they are signed in to the account it made.
+    @State private var isCreating = false
     @State private var problem: String?
     @FocusState private var focus: Field?
 
-    private enum Field { case name, password }
+    private enum Field { case name, password, setupCode }
+
+    private var isFirst: Bool { isCreating || session.access?.needsFirstAdmin == true }
+    private var asksForCode: Bool { isFirst && session.access?.needsSetupCode == true }
+    private var canSend: Bool { !name.isEmpty && !password.isEmpty && !(asksForCode && setupCode.isEmpty) && !isWorking }
 
     var body: some View {
         Form {
             fields
         }
-        .navigationTitle("Sign in to \(session.server.name)")
+        .navigationTitle(isFirst ? "Create an admin account" : "Sign in to \(session.server.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let onDone {
@@ -45,42 +55,70 @@ struct SignInView: View {
             }
             FieldRow("Password") { focus = .password } field: {
                 SecureField("Password", text: $password)
-                    .textContentType(.password)
+                    .textContentType(.typedPassword)
                     .focused($focus, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit(signIn)
+                    .submitLabel(asksForCode ? .next : .go)
+                    .onSubmit { if asksForCode { focus = .setupCode } else { send() } }
             }
         } footer: {
             if let problem {
                 Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.wrong)
             } else if let host = URL(string: session.address)?.host() {
-                Text(["Your password goes to \(host).", session.access?.singleSignOnNote].compactMap(\.self).joined(separator: " "))
+                Text(["Your password goes to \(host).", isFirst ? nil : session.access?.singleSignOnNote].compactMap(\.self).joined(separator: " "))
+            }
+        }
+        if asksForCode {
+            Section {
+                FieldRow("Setup code") { focus = .setupCode } field: {
+                    TextField("Setup code", text: $setupCode)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .setupCode)
+                        .submitLabel(.go)
+                        .onSubmit(send)
+                }
+            } footer: {
+                Text("Enter the setup code the server printed to its console output (service or container log) when it started.")
             }
         }
         Section {
-            Button(action: signIn) {
+            Button(action: send) {
                 HStack {
-                    Text("Sign in")
+                    Text(isFirst ? "Enable security" : "Sign in")
                     Spacer()
                     if isWorking { ProgressView() }
                 }
             }
-            .disabled(name.isEmpty || password.isEmpty || isWorking)
+            .disabled(!canSend)
+        }
+        if let onLook { Button("Continue without signing in", action: onLook) }
+    }
+
+    private func send() {
+        guard canSend else { return }
+        guard isFirst else { return work(or: "Couldn’t sign in.") { try await session.signIn(name: name, password: password) } }
+        // The keyboard adds a space after a word it suggests.
+        let name = name.trimmingCharacters(in: .whitespaces)
+        problem = BoatUser.problem(withName: name)
+        guard problem == nil else { return }
+        let code = asksForCode ? setupCode : nil
+        isCreating = true
+        work(or: "Couldn’t enable security") {
+            do {
+                try await session.createFirstAdmin(name: name, password: password, setupCode: code)
+            } catch {
+                isCreating = false
+                throw error
+            }
         }
     }
 
-    private func signIn() {
-        guard !name.isEmpty, !password.isEmpty else { return }
-        work { try await session.signIn(name: name, password: password) }
-    }
-
-    private func work(_ what: @escaping () async throws -> Void) {
-        guard !isWorking else { return }
+    private func work(or words: String, _ what: @escaping () async throws -> Void) {
         problem = nil
         isWorking = true
         Task {
             defer { isWorking = false }
-            do { try await what() } catch { problem = (error as? ServerError)?.message ?? "Couldn’t sign in." }
+            do { try await what() } catch { problem = (error as? ServerError)?.message ?? words }
         }
     }
 }
