@@ -8,7 +8,7 @@ struct SettingsFormPage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     /// The pages the app draws itself. The rest of the boat's settings open in the web UI.
-    static let names = ["boat", "timeouts", "data-logs"]
+    static let names = ["antennas", "boat", "timeouts", "data-logs"]
 
     /// The name of the file for a page of the web UI, where the app draws it.
     static func name(at address: String) -> String? { names.first { SettingsFile.all[$0]?.address == address } }
@@ -25,6 +25,8 @@ struct SettingsFormPage: View {
     /// How many times Save found something wrong.
     @State private var checks = 0
     @State private var isLeaving = false
+    /// What is open of a list in the form.
+    @State private var open: SchemaFormPlace?
     /// How many times the page was saved, for what under the form depends on it.
     @State private var saves = 0
     @State private var dataLogList = DataLogList()
@@ -35,19 +37,17 @@ struct SettingsFormPage: View {
 
     /// Taking a value out and putting it back moves it to the end, which is no change.
     private var isChanged: Bool { loaded.map { !$0.values.isSame(as: values) } ?? false }
-    private var firstWrong: SchemaForm.Field? {
-        loaded?.form.groups(for: values).flatMap(\.fields).first { errors[$0.id] != nil }
-    }
+    private var firstWrong: (row: String, title: String, error: String)? { loaded?.form.firstWrong(in: values, errors: errors) }
 
     var body: some View {
         ScrollViewReader { scroll in
             List {
                 if let loaded {
-                    SchemaFormRows(form: loaded.form, values: $values, errors: errors, fixed: file.fixed)
+                    SchemaFormRows(form: loaded.form, values: $values, errors: $errors, fixed: file.fixed, open: $open)
                     if let dataLogs { DataLogFiles(list: dataLogs) }
                 } else if let loadProblem {
                     Section {
-                        Text("Couldn’t load. \(loadProblem)").foregroundStyle(.wrong)
+                        Text("\(file.loadFailure). \(loadProblem)").foregroundStyle(.wrong)
                         Button("Try again") { Task { await load() } }
                     }
                 }
@@ -57,8 +57,11 @@ struct SettingsFormPage: View {
             .disabled(isSaving)
             .onChange(of: checks) {
                 // The first thing that is wrong may be off the screen.
-                if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.id, anchor: .center) } }
+                if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.row, anchor: .center) } }
             }
+        }
+        .navigationDestination(item: $open) { place in
+            if let loaded { SchemaFormItemPage(form: loaded.form, at: place, values: $values, errors: $errors) }
         }
         .navigationTitle(file.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -83,7 +86,7 @@ struct SettingsFormPage: View {
         loadProblem = nil
         do {
             let answer = try await session.load(file)
-            let form = SchemaForm(file, for: answer)
+            let form = SchemaForm(file, for: answer, choices: try await session.choices(for: file, in: answer))
             let start = form.filled(file.values(from: answer))
             loaded = (answer, form, start)
             values = start
@@ -102,7 +105,7 @@ struct SettingsFormPage: View {
         errors = loaded.form.errors(in: values).filter { !file.fixed.contains($0.key) }
         if let firstWrong {
             checks += 1
-            AccessibilityNotification.Announcement("\(firstWrong.title): \(errors[firstWrong.id] ?? "")").post()
+            AccessibilityNotification.Announcement("\(firstWrong.title): \(firstWrong.error)").post()
             return
         }
         question = file.question(about: file.losses(for: values, from: loaded.answer))

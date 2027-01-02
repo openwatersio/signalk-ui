@@ -326,14 +326,14 @@ private fun Choice(field: SchemaForm.Field, listed: List<SchemaForm.Option>, val
     var isOpen by remember { mutableStateOf(false) }
     val chosen = listed.find { it.value.text == value?.text } ?: value?.let { SchemaForm.Option(it, it.entry) }
     val options = if (chosen == null || chosen in listed) listed else listOf(chosen) + listed
-    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled }) {
+    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled && options.isNotEmpty() }) {
         OutlinedTextField(
             chosen?.title.orEmpty(), {}, fieldSize.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, isEnabled).wrong(error), enabled = isEnabled,
             readOnly = true, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
         )
         DropdownMenu(isOpen, { isOpen = false }, Modifier.exposedDropdownSize()) {
-            if (!field.isRequired && chosen != null) DropdownMenuItem({ Text("Not set") }, { onChange(null); isOpen = false })
+            if (field.canBeEmpty && chosen != null) DropdownMenuItem({ Text("Not set") }, { onChange(null); isOpen = false })
             for (option in options) DropdownMenuItem({ Text(option.title) }, { onChange(option.value); isOpen = false })
         }
     }

@@ -1,23 +1,14 @@
 package io.openwaters.signalk.pages
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -29,37 +20,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
+import io.openwaters.signalk.core.Antennas
 import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.holdsSameAs
-import io.openwaters.signalk.core.writing
-import io.openwaters.signalk.covered
-import io.openwaters.signalk.rowOf
-import io.openwaters.signalk.schemaFormRows
-import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
+import io.openwaters.signalk.server.choices
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
 /** The pages the app draws itself. The rest of the boat's settings open in the web UI. */
-private val FORMS = listOf("boat", "timeouts", "data-logs")
+private val FORMS = listOf("boat", "antennas", "timeouts", "data-logs")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
     FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
 
 /** What the server answered, with the form and the values it gives. */
-private class Loaded(file: SettingsFile, val answer: JsonObject) {
-    val form = SchemaForm(file, answer)
+private class Loaded(file: SettingsFile, val answer: JsonObject, choices: Map<String, List<String>>) {
+    val form = SchemaForm(file, answer, choices)
     val values = form.filled(file.values(answer))
 }
 
@@ -76,8 +62,9 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var loaded by remember { mutableStateOf<Loaded?>(null) }
-    var values by remember { mutableStateOf(JsonObject(emptyMap())) }
-    var errors by remember { mutableStateOf(emptyMap<String, String>()) }
+    val entry = remember { FormEntry(JsonObject(emptyMap())) }
+    var values by entry::values
+    var errors by entry::errors
     var loadProblem by remember { mutableStateOf<String?>(null) }
     var saveProblem by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
@@ -90,7 +77,8 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
     suspend fun load() {
         loadProblem = null
         try {
-            val read = Loaded(file, session.load(file))
+            val answer = session.load(file)
+            val read = Loaded(file, answer, session.choices(file, answer))
             loaded = read
             values = read.values
             errors = emptyMap()
@@ -122,7 +110,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
         val from = loaded ?: return
         // Nobody can put right what they can't change.
         errors = from.form.errors(values) - file.fixed
-        val first = errors.keys.firstOrNull()?.let { from.form.rowOf(it, values) }
+        val first = errors.keys.firstOrNull()?.let { from.form.rowOnPage(it, values) }
         // The first thing that is wrong may be off the screen.
         if (first != null) return scope.launch { list.animateScrollToItem(first) }.let {}
         question = file.question(file.losses(values, from.answer))
@@ -143,32 +131,19 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
     }
 
     BackHandler(isChanged || isSaving) { if (!isSaving) isLeaving = true }
-    Scaffold(
-        topBar = {
+    SchemaFormPage(
+        loaded?.form, entry, list, isEnabled = !isSaving, fixed = file.fixed, under = under,
+        bar = {
             TopAppBar(
                 { Text(file.title) },
                 navigationIcon = { IconButton(::close, enabled = !isSaving) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") } },
                 actions = { TextButton(::save, enabled = isChanged && !isSaving) { Text("Save") } },
             )
         },
-        contentWindowInsets = covered,
     ) { inside ->
-        val direction = LocalLayoutDirection.current
-        val form = loaded?.form
         val problem = loadProblem
-        if (form != null) LazyColumn(
-            Modifier.fillMaxSize().imePadding(), list,
-            contentPadding = PaddingValues(
-                start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
-                top = inside.calculateTopPadding(), bottom = inside.calculateBottomPadding() + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed) { path, value -> values = values.writing(value, path) }
-            under()
-        }
-        else if (problem == null) Loading(Modifier.padding(inside))
-        else Message("Couldn’t load. $problem", null, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }
+        if (problem == null) Loading(Modifier.padding(inside))
+        else Message(if (file.convert == Antennas.NAME) "Couldn’t load the antennas" else "Couldn’t load. $problem", problem.takeIf { file.convert == Antennas.NAME }, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }
     }
 
     if (isLeaving) AlertDialog(

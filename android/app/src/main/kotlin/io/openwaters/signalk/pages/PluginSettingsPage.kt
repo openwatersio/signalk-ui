@@ -1,22 +1,13 @@
 package io.openwaters.signalk.pages
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -28,12 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.openwaters.signalk.BackButton
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
@@ -47,15 +35,9 @@ import io.openwaters.signalk.core.holdsSameAs
 import io.openwaters.signalk.core.read
 import io.openwaters.signalk.core.rebased
 import io.openwaters.signalk.core.string
-import io.openwaters.signalk.core.withItemsMoved
-import io.openwaters.signalk.core.writing
-import io.openwaters.signalk.covered
-import io.openwaters.signalk.rowOf
-import io.openwaters.signalk.schemaFormRows
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.savePluginSettings
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -110,19 +92,12 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
     // What the settings here were last made from: what was saved when the form last heard, or what the server had when it refused a save.
     var basis by remember { mutableStateOf(saved) }
     var heard by remember { mutableStateOf(saved) }
-    var values by remember { mutableStateOf(saved) }
-    var errors by remember { mutableStateOf(emptyMap<String, String>()) }
+    val entry = remember { FormEntry(saved) }
+    var values by entry::values
+    var errors by entry::errors
     var isSaving by remember { mutableStateOf(false) }
     var isLeaving by remember { mutableStateOf(false) }
     val failure = remember { Failure() }
-    // The item of a list that is open, which is a group of settings with a page of its own: its list and its place there.
-    var opened by remember { mutableStateOf<Pair<SchemaForm.Field, Int>?>(null) }
-    val item = opened?.let { (list, index) ->
-        // The list can have gone, or lost the item, with what someone else saved.
-        val shown = form.groups(values).any { group -> group.fields.any { it.id == list.id } }
-        (values.read(list.path) as? JsonArray)?.getOrNull(index)?.takeIf { shown }?.let { Triple(list, index, it as? JsonObject ?: JsonObject(emptyMap())) }
-    }
-    val itemList = rememberLazyListState()
     // A number typed again as it was is no change, though it is written another way.
     var isChanged = !basis.holdsSameAs(values)
     // Settings can change elsewhere. The new ones are taken, except for the settings someone here has changed.
@@ -134,7 +109,7 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
             val was = before.read(list.path)
             val now = values.read(list.path)
             if (was == now || was != null && now != null && was.holdsSameAs(now)) continue
-            if (opened?.first?.id == list.id) opened = null
+            if (entry.opened?.first?.id == list.id) entry.opened = null
             errors = errors.filterKeys { it != list.id && !it.startsWith("${list.id}.") }
         }
         basis = saved
@@ -142,13 +117,10 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
         isChanged = !saved.holdsSameAs(values)
     }
 
-    /** Where a setting is in the list below, which can start with what the plugin says about its settings. */
-    fun rowOf(id: String) = form.rowOf(id, values)?.let { it + if (schema["description"].string != null) 1 else 0 }
-
     fun save() {
         if (isSaving) return
         errors = form.errors(values)
-        val first = errors.keys.firstOrNull()?.let { rowOf(it) }
+        val first = errors.keys.firstOrNull()?.let { form.rowOnPage(it, values) }
         // The first thing that is wrong may be off the screen.
         if (first != null) return scope.launch { list.animateScrollToItem(first) }.let {}
         if (errors.isNotEmpty()) return
@@ -171,11 +143,11 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
                 // Nothing was saved. The form shows what the settings would have been, and what is wrong with them.
                 values = unfit.settings
                 // An item is known by its place, which someone else's save can have given to another.
-                opened = null
+                entry.opened = null
                 // What someone else saved is in them now, and is theirs at the next save too.
                 basis = unfit.saved
                 errors = unfit.errors
-                rowOf(unfit.errors.keys.first())?.let { list.animateScrollToItem(it) }
+                form.rowOnPage(unfit.errors.keys.first(), values)?.let { list.animateScrollToItem(it) }
             } catch (error: IOException) {
                 failure.say("Couldn’t save", wordsFor(error))
             }
@@ -186,73 +158,18 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
     // A save that was sent goes on, so leaving waits for it.
     fun close() = if (isSaving) Unit else if (isChanged) isLeaving = true else onClose()
 
-    /** Puts a list as someone left it, with what was wrong in its items where they are now. */
-    fun put(list: SchemaForm.Field, items: List<JsonElement>, from: List<Int?>) {
-        values = values.writing(JsonArray(items), list.path)
-        // It is a list now, whatever was there.
-        errors = (errors - list.id).withItemsMoved(list.id, from)
-    }
-
     BackHandler(isChanged || isSaving) { if (!isSaving) isLeaving = true }
-    BackHandler(item != null) { opened = null }
-    Scaffold(
-        topBar = {
-            if (item == null) TopAppBar(
+    SchemaFormPage(
+        form, entry, list, isEnabled = !isSaving, isPlugin = true,
+        bar = {
+            TopAppBar(
                 // A plugin's name can be long, and the bar has one line beside the button.
                 { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(::close, enabled = !isSaving) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") } },
                 actions = { TextButton(::save, enabled = (isChanged || isFirstTime) && !isSaving) { Text(if (isFirstTime) "Save and enable" else "Save") } },
-            ) else {
-                val (list, index, held) = item
-                val name = form.itemName(list, held, index)
-                TopAppBar(
-                    { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { BackButton { opened = null } },
-                    actions = {
-                        IconButton(
-                            {
-                                val items = values.read(list.path) as? JsonArray ?: return@IconButton
-                                opened = null
-                                put(list, items.filterIndexed { place, _ -> place != index }, items.indices.filter { it != index })
-                            },
-                            enabled = !isSaving,
-                        ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove $name") }
-                    },
-                )
-            }
+            )
         },
-        contentWindowInsets = covered,
-    ) { inside ->
-        val direction = LocalLayoutDirection.current
-        val padding = PaddingValues(
-            start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
-            top = inside.calculateTopPadding(), bottom = inside.calculateBottomPadding() + 24.dp,
-        )
-        if (item == null) LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            // A plugin often says here what its settings are for, or where to get a key.
-            schema["description"].string?.let { words -> item(key = "about") { About(words) } }
-            schemaFormRows(
-                form, values, errors, isEnabled = !isSaving, isPlugin = true,
-                onOpen = { list, index ->
-                    opened = list to index
-                    scope.launch { itemList.scrollToItem(0) }
-                },
-                onItems = { list, items, from -> put(list, items, from) },
-            ) { path, value -> values = values.writing(value, path) }
-        } else {
-            val (list, index, held) = item
-            val at = "${list.id}.$index"
-            val inItem = form.itemForm(list) ?: return@Scaffold
-            LazyColumn(Modifier.fillMaxSize().imePadding(), itemList, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                inItem.schema["description"].string?.let { words -> item(key = "about") { About(words) } }
-                schemaFormRows(inItem, held, errors.filterKeys { it.startsWith("$at.") }.mapKeys { it.key.removePrefix(at) }, isEnabled = !isSaving, isPlugin = true) { path, value ->
-                    val items = values.read(list.path) as? JsonArray ?: return@schemaFormRows
-                    // An item stays in its list with nothing in it.
-                    values = values.writing(JsonArray(items.mapIndexed { place, it -> if (place == index) held.writing(value, path) else it }), list.path)
-                }
-            }
-        }
-    }
+    )
 
     if (isLeaving) AlertDialog(
         onDismissRequest = { isLeaving = false },
@@ -262,10 +179,6 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
     )
     failure.Dialog()
 }
-
-/** What a plugin says its settings, or the items of a list, are for. */
-@Composable
-private fun About(words: String) = Text(words, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The settings as they would be saved onto what the server has, which the plugin's schema refuses. */
 private class Unfit(val settings: JsonObject, val saved: JsonObject, val errors: Map<String, String>) : IOException()
