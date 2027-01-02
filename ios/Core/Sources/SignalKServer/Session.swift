@@ -976,8 +976,8 @@ public final class Session: Identifiable {
     private func write(_ pages: JSON, for whose: String, on link: Connection) async throws {
         let answer = try await link.json(Self.saved(whose) + "/home/pages", method: "POST", body: pages)
         if self.link !== link { throw ServerError(status: nil, message: "The connection has changed.") }
-        // Signal K says so in words. A page from a proxy comes as text too.
-        guard let words = answer.string, !words.hasPrefix("<") else { throw Self.notSignalK }
+        // Signal K says "ApplicationData saved". A page from a proxy comes as text too, or with nothing in it.
+        guard let words = answer.string?.trimmingCharacters(in: Self.blank), !words.isEmpty, !words.hasPrefix("<") else { throw Self.notSignalK }
         homeReads += 1
     }
 
@@ -988,6 +988,8 @@ public final class Session: Identifiable {
         return answer
     }
 
+    /// A page can start with a mark for its encoding.
+    private static let blank = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
     private static let notSignalK = ServerError(status: nil, message: "The server answered with something else.")
 
     private func reachableHome() throws -> Connection {

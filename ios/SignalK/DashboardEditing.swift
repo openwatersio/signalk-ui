@@ -122,6 +122,13 @@ import SwiftUI
 extension EnvironmentValues {
     /// The dashboards while they are changed.
     @Entry var editing: Binding<DashboardEditing?> = .constant(nil)
+    /// What kept them from being saved. An iPad can go to another tab as the editing ends, so it isn't the dashboard's to say.
+    @Entry var editingProblem: Binding<EditingProblem?> = .constant(nil)
+}
+
+struct EditingProblem {
+    let title: String
+    let why: String
 }
 
 /// What a dashboard has in its top bar for changing it: "…" with Edit, and while editing its icon and name, and Done.
@@ -136,12 +143,7 @@ struct DashboardTools: ViewModifier {
     @Environment(\.place) @Binding private var place: Place
     @State private var isRemoving = false
     @State private var isSwitching = false
-    @State private var problem: Problem?
-
-    private struct Problem {
-        let title: String
-        let why: String
-    }
+    @Environment(\.editingProblem) @Binding private var problem: EditingProblem?
 
     func body(content: Content) -> some View {
         content
@@ -171,7 +173,6 @@ struct DashboardTools: ViewModifier {
                 "Remove \(shownName)?", isPresented: $isRemoving,
                 message: "Everything on it goes with it. Apps stay installed, and can be found by searching.", action: "Remove"
             ) { withAnimation { editing?.remove() } }
-            .notice(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem?.why ?? "")
     }
 
     @ViewBuilder private func buttons(_ editing: DashboardEditing) -> some View {
@@ -222,10 +223,11 @@ struct DashboardTools: ViewModifier {
                 try await editing.save(forEveryone: forEveryone)
                 finish(editing, isSaved: true)
             } catch let error as OwnDashboardsStay {
-                finish(editing, isSaved: true)
-                problem = Problem(title: "Couldn’t save Home", why: error.why)
+                // Everyone has them, but the list here is still the one the editing began with.
+                finish(editing, isSaved: false)
+                problem = EditingProblem(title: "Couldn’t save Home", why: error.why)
             } catch {
-                problem = Problem(title: forEveryone ? "Couldn’t save it for everyone" : "Couldn’t save Home", why: why(error))
+                problem = EditingProblem(title: forEveryone ? "Couldn’t save it for everyone" : "Couldn’t save Home", why: why(error))
             }
         }
     }
@@ -247,7 +249,7 @@ struct DashboardTools: ViewModifier {
             try await act()
             return true
         } catch {
-            problem = Problem(title: title, why: why(error))
+            problem = EditingProblem(title: title, why: why(error))
             return false
         }
     }

@@ -126,6 +126,8 @@ class AnsweringTest {
     /** And for everyone. */
     @Volatile private var everyones = "{}"
     @Volatile private var saving = 200
+    /** What saving the dashboards of whoever is signed in answers, where it isn't the same. */
+    @Volatile private var savingOwn: Int? = null
     private val full = FullScreen()
     private val leaving = Leaving()
     /** The last question about the page that got an answer. */
@@ -171,7 +173,8 @@ class AnsweringTest {
             path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json(home)
             path == "/signalk/v1/applicationData/global/signalk-ui/1.0.0" -> json(everyones)
             path.endsWith("/signalk-ui/1.0.0/home/pages") -> {
-                if (saving != 200) return json("""{"message":"Disk full"}""", saving)
+                val status = savingOwn?.takeIf { "/user/" in path } ?: saving
+                if (status != 200) return json("""{"message":"Disk full"}""", status)
                 val kept = """{"home":{"pages":${request.body?.utf8()}}}"""
                 if ("/user/" in path) home = kept else everyones = kept
                 json("\"ApplicationData saved\"")
@@ -934,6 +937,27 @@ class AnsweringTest {
         compose.waitUntil(10_000) { names(everyones) == listOf("Helm", "Anchor watch") && names(home) == null }
         compose.onNodeWithContentDescription("More").performClick()
         compose.waitUntil(10_000) { !isThere("Undo my changes") }
+    }
+
+    /** Everyone has them then, but their own still show, and what opens has to be one of those. */
+    @Test fun dashboardsOfTheirOwnThatCannotBeTakenAwayStay() {
+        startEditing()
+        name.performTextInput("Mine")
+        button("Done").performClick()
+        button("Save for me").performClick()
+        compose.waitUntil(10_000) { names(home) != null }
+        val own = home
+        choose("Edit")
+        choose("Move later")
+        savingOwn = 500
+        button("Done").performClick()
+        button("Save for everyone").performClick()
+        see("Disk full")
+        button("Close").performClick()
+        assertEquals(own, home)
+        assertEquals(names(own)!!.reversed(), names(everyones))
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Dashboard name")).fetchSemanticsNodes().isEmpty() }
+        assertEquals("The first of their own shows", Screen.Home, navigator.current)
     }
 
     @Test fun dashboardsAreEditedOnAPhone() { startEditing(); editDashboards() }

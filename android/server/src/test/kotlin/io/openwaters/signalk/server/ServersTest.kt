@@ -900,8 +900,10 @@ class ServersTest {
         val made = session.whenHomeIsRead().saved!!.adding("new")
         session.save(made)
         // A proxy's page isn't an answer, and the only copy has to stay.
-        boat.instead[boatHome + "/home/pages"] = { boat.json("<!doctype html>") }
-        assertTrue(runCatching { session.saveForEveryone(made) }.exceptionOrNull() is IOException)
+        for (page in listOf("<!doctype html>", "\uFEFF\n<!doctype html>", "", "{}")) {
+            boat.instead[boatHome + "/home/pages"] = { boat.json(page) }
+            assertTrue(runCatching { session.saveForEveryone(made) }.exceptionOrNull() is ServerError)
+        }
         assertEquals(true, session.home.value.hasOwn)
         assertEquals(1, boat.answers.size)
         boat.instead.remove(boatHome + "/home/pages")

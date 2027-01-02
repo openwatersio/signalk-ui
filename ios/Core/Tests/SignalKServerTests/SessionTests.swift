@@ -818,8 +818,10 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.save(made)
         made.add()
         // A proxy's page isn't an answer, and the only copy has to stay.
-        way.answer(Self.boatHome + "/home/pages", with: "<!doctype html>")
-        await #expect(throws: ServerError.self) { try await session.saveForEveryone(made) }
+        for page in ["<!doctype html>", "\u{FEFF}\n<!doctype html>", "", "{}"] {
+            way.answer(Self.boatHome + "/home/pages", with: page)
+            await #expect(throws: ServerError.self) { try await session.saveForEveryone(made) }
+        }
         #expect(session.hasOwnDashboards)
         #expect(way.asked.count { $0 == "POST \(Self.ownHome)/home/pages" } == 1)
         way.answer(Self.boatHome + "/home/pages", with: #""ApplicationData saved""#)

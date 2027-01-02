@@ -130,9 +130,8 @@ class Editor(private val session: Session) {
     var asked by mutableStateOf<(() -> Unit)?>(null)
     var problem by mutableStateOf<Pair<String, String>?>(null)
 
-    /** Goes on with the pages of a screen that was made again. What was asked led on from the last one's. */
-    fun follow(navigator: Navigator) {
-        if (this.navigator === navigator) return
+    /** Goes on with the pages of a screen that was made again, or with none once it is gone or shows another boat. What was asked led on from the last one's. */
+    fun follow(navigator: Navigator?) {
         this.navigator = navigator
         asked = null
     }
@@ -158,14 +157,18 @@ class Editor(private val session: Session) {
         if (isSaving) return
         scope.launch {
             editing.isSaving = true
-            val isSaved = try {
-                attempt(if (forEveryone) "Couldn’t save it for everyone" else "Couldn’t save Home") {
+            try {
+                val isSaved = attempt(if (forEveryone) "Couldn’t save it for everyone" else "Couldn’t save Home") {
                     if (forEveryone) session.saveForEveryone(editing.dashboards) else if (editing.isChanged) session.save(editing.dashboards)
                 }
+                if (isSaved) finish(editing, isSaved = true)
+            } catch (error: OwnDashboardsStay) {
+                // Everyone has them, but the list here is still the one the editing began with.
+                problem = "Couldn’t save Home" to error.why.words
+                finish(editing, isSaved = false)
             } finally {
                 editing.isSaving = false
             }
-            if (isSaved) finish(editing, isSaved = true)
         }
     }
 
@@ -183,8 +186,7 @@ class Editor(private val session: Session) {
             act()
             return true
         } catch (error: OwnDashboardsStay) {
-            problem = "Couldn’t save Home" to error.words
-            return true
+            throw error
         } catch (error: IOException) {
             problem = title to error.words
             return false

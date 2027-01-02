@@ -163,6 +163,7 @@ struct MainView: View {
     /// The web apps on the screen. Each has a line for alarms of its own.
     @State private var openApps: Set<UUID> = []
     @State private var editing: DashboardEditing?
+    @State private var editingProblem: EditingProblem?
     /// Where someone was going when they were asked about the changes they would lose.
     @State private var leaving: Place?
 
@@ -201,6 +202,10 @@ struct MainView: View {
                 .environment(\.joining, joining)
                 .environment(\.openApps, $openApps)
                 .environment(\.editing, $editing)
+                .environment(\.editingProblem, $editingProblem)
+                .notice(
+                    editingProblem?.title ?? "", isPresented: Binding { editingProblem != nil } set: { if !$0 { editingProblem = nil } },
+                    message: editingProblem?.why ?? "")
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) {
                     self.joining = nil

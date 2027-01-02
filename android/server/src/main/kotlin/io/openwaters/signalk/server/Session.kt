@@ -1057,10 +1057,10 @@ class Session(
 
     /** Only the dashboards are sent, so what another device saves of the rest of Home stays. */
     private suspend fun write(http: Http, before: Int, whose: String, pages: JsonElement) {
-        val words = http.ask("${arrangementOf(whose)}/home/pages", pages).string
+        val words = http.ask("${arrangementOf(whose)}/home/pages", pages).string?.trim { it.isWhitespace() || it == '\uFEFF' }
         checkStill(before, http)
-        // Signal K says so in words. A page from a proxy comes as text too.
-        if (words == null || words.startsWith("<")) throw IOException(NOT_SIGNAL_K)
+        // Signal K says "ApplicationData saved". A page from a proxy comes as text too, or with nothing in it.
+        if (words.isNullOrEmpty() || words.startsWith("<")) throw notSignalK()
     }
 
     /** Goes on when whoever asked has left the page. */
@@ -1103,7 +1103,7 @@ class Session(
 
     private suspend fun arrangement(http: Http, whose: String): JsonElement? {
         // Anything else says nothing of what is saved, and would read as nothing.
-        val answer = http.ask(arrangementOf(whose)) as? JsonObject ?: throw IOException(NOT_SIGNAL_K)
+        val answer = http.ask(arrangementOf(whose)) as? JsonObject ?: throw notSignalK()
         return answer["home"]
     }
 
