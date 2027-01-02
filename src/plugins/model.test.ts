@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
-import type { StoreEntry } from '@/server/types'
+import type { Store, StoreEntry } from '@/server/types'
 import { versionsOf } from './PluginList'
 import {
-  type Plugin,
   buildPlugins,
   hasProblem,
   hasUpdate,
@@ -87,10 +86,77 @@ describe('buildPlugins', () => {
     expect(line({ pendingVersion: '2.0.0' })).toBe('1.0.0 to 2.0.0')
     expect(line({})).toBeUndefined()
     // An older version than the newest, chosen on its page, is what it goes to.
-    const chosen = { installed: { version: '1.0.0', update: '2.0.0' }, change: { version: '1.5.0' } }
-    expect(versionsOf(chosen as Plugin)).toBe('1.0.0 to 1.5.0')
-    const failed = { ...chosen, change: { ...chosen.change, step: 'failed' } }
-    expect(versionsOf(failed as Plugin)).toBe('1.0.0 to 2.0.0')
+    expect(line({ version: '2.0.0', isInstalling: true, pendingVersion: '1.5.0' })).toBe('1.0.0 to 1.5.0')
+    // One that failed is offered the newest again, which Signal K then lists only as still on offer.
+    const failed = entry('a', {
+      version: '2.0.0',
+      installedVersion: '1.0.0',
+      installFailed: true,
+      pendingVersion: '1.5.0'
+    })
+    const lists = store({ available: [failed], installing: [failed] })
+    expect(versionsOf(only({ plugins: [plugin('a')], store: lists }))).toBe('1.0.0 to 2.0.0')
+  })
+
+  // What Signal K sends of a plugin whose change failed: among what is changing and what is on offer, and neither
+  // among the updates nor what is installed.
+  const afterFailing = (more: Partial<StoreEntry>) => {
+    const failed = entry('a', { installedVersion: '1.0.0', installFailed: true, ...more })
+    return only({ plugins: [plugin('a')], store: store({ available: [failed], installing: [failed] }) })
+  }
+
+  it('offers the update again after it failed', () => {
+    const e = afterFailing({ version: '2.0.0', pendingVersion: '2.0.0' })
+    expect(e.installed).toMatchObject({ version: '1.0.0', update: '2.0.0' })
+    expect(e.change).toEqual({ step: 'failed', kind: 'update', version: '2.0.0' })
+    expect(hasUpdate(e)).toBe(true)
+  })
+
+  // Signal K says that updates of a plugin are disabled only among the updates, where a failed one isn't. Nothing in
+  // this UI updates such a plugin, but it can be removed, so a removal that failed says nothing of its update.
+  it('offers no update after a removal failed', () => {
+    const e = afterFailing({ version: '2.0.0', isRemove: true })
+    expect(e.change).toMatchObject({ step: 'failed', kind: 'uninstall' })
+    expect(e.installed?.update).toBeUndefined()
+    expect(hasUpdate(e)).toBe(false)
+  })
+
+  it('knows what is installed from the failed change alone', () => {
+    const failed = entry('a', { version: '2.0.0', installedVersion: '1.0.0', installFailed: true })
+    const e = only({ store: store({ available: [failed], installing: [failed] }) })
+    expect(e.installed).toMatchObject({ version: '1.0.0', update: '2.0.0' })
+    expect(e.change).toMatchObject({ step: 'failed', kind: 'update' })
+  })
+
+  it('offers no update after Signal K’s own update failed', () => {
+    const failed = entry('signalk-server', { version: '9.0.0', installedVersion: '2.0.0', installFailed: true })
+    const e = only({ store: store({ installing: [failed] }) })
+    expect(e.installed?.update).toBeUndefined()
+  })
+
+  it.each([
+    ['v2.0.0', '1.0.0'],
+    ['1.0.0', 'v2.0.0'],
+    ['1.0', '2.0.0'],
+    ['local', '2.0.0']
+  ])('offers no update from %s to %s, which can’t be compared', (installedVersion, version) => {
+    const failed = entry('a', { version, installedVersion, installFailed: true })
+    const lists = store({ available: [failed], installing: [failed] })
+    const e = only({ plugins: [plugin('a', { version: installedVersion })], store: lists })
+    expect(e.installed?.update).toBeUndefined()
+  })
+
+  it.each(['1.0.0', '0.9.0', '1.0.0-beta.1'])('offers no update to %s after a change failed', (version) => {
+    const e = afterFailing({ version })
+    expect(e.installed?.update).toBeUndefined()
+    expect(hasUpdate(e)).toBe(false)
+  })
+
+  it('offers no update of one that isn’t installed, after installing it failed', () => {
+    const failed = entry('a', { version: '2.0.0', installFailed: true })
+    const e = only({ store: store({ available: [failed], installing: [failed] }) })
+    expect(e.installed).toBeUndefined()
+    expect(e.change).toMatchObject({ step: 'failed', kind: 'install' })
   })
 
   it('calls installing over an installed version an update', () => {
@@ -194,7 +260,12 @@ it.each([
   ['one on its way', { installing: [entry('a', { isInstalling: true })] }, false],
   ['one waiting for a restart', { installing: [entry('a')] }, false],
   ['one that failed', { installing: [entry('a', { installFailed: true })] }, true]
-])('knows whether to offer %s', (_name, more, expected) => {
-  const updates = [entry('a', { version: '2.0.0' })]
-  expect(hasUpdate(only({ plugins: [plugin('a')], store: store({ updates, ...more }) }))).toBe(expected)
+])('knows whether to offer %s', (_name, more: Partial<Store>, expected) => {
+  const newer = { version: '2.0.0', installedVersion: '1.0.0' }
+  // Signal K lists one that is being changed there alone, and not among the updates as well.
+  const changing = more.installing?.map((each) => ({ ...each, ...newer }))
+  const lists = changing
+    ? { installing: changing, available: changing.filter((each) => each.installFailed) }
+    : { updates: [entry('a', newer)] }
+  expect(hasUpdate(only({ plugins: [plugin('a')], store: store(lists) }))).toBe(expected)
 })
