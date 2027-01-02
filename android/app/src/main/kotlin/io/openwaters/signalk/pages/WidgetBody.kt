@@ -131,7 +131,7 @@ internal val UrgentLevel.zoneColor: Color
     @Composable get() = if (this < UrgentLevel.ALARM) MaterialTheme.warning else MaterialTheme.colorScheme.error
 
 /** The small text of a widget, which grows with the text size someone chose. */
-private val small: Dp @Composable get() = with(LocalDensity.current) { WidgetFont.words.fontSize.toDp() }
+internal val small: Dp @Composable get() = with(LocalDensity.current) { WidgetFont.words.fontSize.toDp() }
 
 private class Known(val slot: WidgetSlot, val align: WidgetPart.Align, val label: String?)
 
@@ -140,17 +140,17 @@ private val List<Known>.widest get() = maxOf(WidgetFont.widthOf("-88.8"), maxOfO
 
 /** What is in a widget: its values, laid out for its size. */
 @Composable
-fun WidgetBody(drawing: WidgetDrawing, size: CellSize, onSwitch: (suspend (String, Boolean) -> Unit)?) {
-    drawing.part?.let { Part(it, drawing, size, onSwitch) }
+fun WidgetBody(drawing: WidgetDrawing, size: CellSize, onSwitch: (suspend (String, Boolean) -> Unit)?, past: Past?) {
+    drawing.part?.let { Part(it, drawing, size, onSwitch, past) }
 }
 
 @Composable
-private fun Part(part: WidgetPart, drawing: WidgetDrawing, size: CellSize, onSwitch: (suspend (String, Boolean) -> Unit)?) {
+private fun Part(part: WidgetPart, drawing: WidgetDrawing, size: CellSize, onSwitch: (suspend (String, Boolean) -> Unit)?, past: Past?) {
     // Another value, or the same one from elsewhere or in another unit, is sized afresh.
     @Composable
     fun drawn(id: String, content: @Composable (WidgetSlot) -> Unit) = drawing.slots[id]?.let { key(it.path, it.source, it.unit) { content(it) } }
     fun known(numbers: List<WidgetPart.Number>) = numbers.mapNotNull { number -> drawing.slots[number.slot]?.let { Known(it, number.align, number.label) } }
-    val each: @Composable (WidgetPart) -> Unit = { Part(it, drawing, size, onSwitch) }
+    val each: @Composable (WidgetPart) -> Unit = { Part(it, drawing, size, onSwitch, past) }
     when (part) {
         is WidgetPart.Row -> Shares(part.parts, isRow = true, each)
         is WidgetPart.Column -> Shares(part.parts, isRow = false, each)
@@ -178,6 +178,10 @@ private fun Part(part: WidgetPart, drawing: WidgetDrawing, size: CellSize, onSwi
         is WidgetPart.Gauge -> drawn(part.slot) { Gauge(it, isSmall = size == CellSize.SMALL) }
         // What was asked of one path, or seen of it, says nothing about another.
         is WidgetPart.Control -> drawn(part.slot) { Control(it, size, onSwitch) }
+        is WidgetPart.Graph -> Graph(part.slots.mapNotNull(drawing.slots::get), part.span, part.isVertical, isLarge = size == CellSize.LARGE, past)
+        is WidgetPart.Keys -> Box(contentAlignment = if (size == CellSize.WIDE) Alignment.CenterStart else Alignment.Center) {
+            GraphKeys(part.slots.mapNotNull(drawing.slots::get), hasNames = size != CellSize.TALL)
+        }
         is WidgetPart.Portion -> Portion(part.slot?.let(drawing.slots::get), part.of?.let(drawing.slots::get), part.label, part.align)
     }
 }
@@ -273,7 +277,7 @@ private fun Chevron(icon: Int, isShown: Boolean, size: Dp, color: Color) = Icon(
 )
 
 @Composable
-private fun Small(text: String, modifier: Modifier = Modifier, level: UrgentLevel? = null, size: Dp? = null) = Text(
+internal fun Small(text: String, modifier: Modifier = Modifier, level: UrgentLevel? = null, size: Dp? = null) = Text(
     text, modifier, color = level?.zoneColor ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
     overflow = TextOverflow.Ellipsis,
     style = if (size == null) WidgetFont.words else with(LocalDensity.current) { WidgetFont.words.copy(fontSize = size.toSp(), lineHeight = size.toSp()) },
@@ -332,7 +336,7 @@ private fun Readings(numbers: List<Known>, columns: Int, widest: Double) = BoxWi
 }
 
 /** The color a level is drawn in. */
-private val WidgetSlot.fill: Color @Composable get() = level?.zoneColor ?: MaterialTheme.colorScheme.primary
+internal val WidgetSlot.fill: Color @Composable get() = level?.zoneColor ?: MaterialTheme.colorScheme.primary
 /** What a level is drawn on. */
 private val track: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest
 

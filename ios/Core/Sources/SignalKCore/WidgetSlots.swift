@@ -10,6 +10,26 @@ public struct WidgetSlot: Sendable, Equatable {
         public let isAngle: Bool
     }
 
+    /// What a graph draws of a value.
+    public struct Line: Sendable, Equatable {
+        /// What it is now, when it is a number that is still heard.
+        public let value: Double?
+        /// What to call it where its name doesn't fit.
+        public let short: String?
+        public let isAngle: Bool
+        public let isSided: Bool
+        let units: DisplayUnits?
+        let stored: String?
+        let decimals: Int?
+
+        /// Any of its values as it reads, without a unit that stands apart.
+        public func text(_ value: Double) -> ValuePart {
+            if isSided { return Angles.part(value, units, decimals: decimals) }
+            let (text, unit) = Units.parts(value, units, units: stored, decimals: decimals)
+            return ValuePart(text: unit.map(Units.isSign) == true ? Units.with(unit, text) : text)
+        }
+    }
+
     public let name: String
     /// The number, with a degree or percent sign against it. Any other unit is on its own.
     public let number: ValuePart
@@ -31,6 +51,7 @@ public struct WidgetSlot: Sendable, Equatable {
     public let source: String?
     /// Whether something on the boat takes a write to it, and it is on, off or no longer heard.
     public let canSwitch: Bool
+    public var line: Line?
 
     var hasValue: Bool { number.text != "—" }
 
@@ -41,6 +62,7 @@ public struct WidgetSlot: Sendable, Equatable {
         a.name == b.name && a.number == b.number && a.unit == b.unit && a.share == b.share && a.ends?.lower == b.ends?.lower
             && a.ends?.upper == b.ends?.upper && a.dial == b.dial && a.level == b.level
             && a.message == b.message && a.isStale == b.isStale && a.isOn == b.isOn && a.path == b.path && a.source == b.source && a.canSwitch == b.canSwitch
+            && a.line == b.line
     }
 }
 
@@ -71,6 +93,8 @@ public struct WidgetDrawing: Sendable, Equatable {
 }
 
 private let turn = 2 * Double.pi
+/// How far back a graph can go, in seconds: an hour, six, a day and a week.
+private let spans = [3600.0, 21_600, 86_400, 604_800]
 
 extension BoatData {
     /// What a widget draws of this boat.
@@ -93,7 +117,15 @@ extension BoatData {
         let decimals = options?["decimals"]?.number.flatMap { (0...3).contains($0) ? Int(exactly: $0) : nil }
         var slots: [String: WidgetSlot] = [:]
         for (slot, choice) in chosen where slot.isRequired || items[choice.path] != nil {
-            slots[slot.id] = self.slot(slot, choice, label: file.device == nil ? label : nil, decimals: decimals, definitions)
+            var choice = choice
+            // A graph's further lines are on the first one's axis, so they are shown in its unit, with or without zones as it is.
+            if let first = chosen.first(where: { $0.0.id == slot.with })?.1 {
+                // A line in another unit than the axis has no place on it.
+                if let one = items[first.path], (one.meta?.units ?? "") != (items[choice.path]?.meta?.units ?? "") { continue }
+                (choice.unit, choice.axis, choice.ignoresZones) = (first.unit, items[first.path], first.ignoresZones)
+            }
+            // A graph's further lines are other values, each with its own name.
+            slots[slot.id] = self.slot(slot, choice, label: file.device == nil && slot.with == nil ? label : nil, decimals: decimals, definitions)
         }
         let first = chosen.first { slots[$0.0.id] != nil }?.1.path
         let names: (name: String, short: String?) =
@@ -103,7 +135,11 @@ extension BoatData {
                 (items[first] ?? Item(path: first, value: .null)).named(shortName)
             } else { (file.name, nil) }
         let absent = Set(file.slots.map(\.id)).subtracting(slots.keys)
-        let part = file.layOut(widget.size, absent: absent) { slots[$0]?.level.map { UrgentLevel.allCases.firstIndex(of: $0)! + 1 } ?? 0 }
+        let isSided = file.fields.first { $0.show == .graph }.flatMap { slots[$0.id]?.line?.isSided } == true
+        // Up shows more of an angle with sides, whose port is then on the left, and a tall tile is too narrow for time to run across it.
+        let isVertical = ["horizontal": false, "vertical": true][options?["direction"]?.string ?? ""] ?? (isSided || widget.size == .tall)
+        let span = options?["span"]?.number.flatMap { spans.contains($0) ? $0 : nil }
+        let part = file.layOut(widget.size, absent: absent, span: span, isVertical: isVertical) { slots[$0]?.level.map { UrgentLevel.allCases.firstIndex(of: $0)! + 1 } ?? 0 }
         guard let part else { return WidgetDrawing(title: label ?? names.name, note: "Not reported right now") }
         var drawing = WidgetDrawing(
             // Someone's own name for it has no shorter form.
@@ -131,6 +167,10 @@ extension BoatData {
         }
         return file.slots.compactMap { each in
             guard let slot = known(each.id) else { return nil }
+            if let first = each.with {
+                // A line of the graph's own value says nothing more about now, and any other is a value of its own.
+                return slot.path == slots[first]?.path && slot.source == slots[first]?.source ? nil : "\(slot.name) \(slot.said)"
+            }
             let part = file.fields.first { $0.of == each.id }
             if let part, known(part.id) != nil { return nil }
             let field = file.fields.first { $0.id == each.id }
@@ -151,7 +191,7 @@ extension BoatData {
         let isOn = slot.isFlag ? last?.bool : nil
         // What it last was isn't how it stands.
         if slot.isFlag { (number, unit) = (ValuePart(text: isStale ? "—" : isOn.map { $0 ? "On" : "Off" } ?? "—"), nil) }
-        let units = item.flatMap { displayUnits(of: $0, choice.unit, definitions) }
+        let units = item.flatMap { displayUnits(of: choice.axis ?? $0, choice.unit, definitions) }
         let range = self.range(of: item, choice) ?? (isTurn && slot.isDial ? isSided ? -.pi...Double.pi : 0...turn : nil)
         let drawn = isTurn ? range.map { $0.lowerBound...min($0.upperBound, $0.lowerBound + turn) } : range
         let zone = choice.ignoresZones ? nil : item.flatMap { self.zone(at: $0, choice) }
@@ -162,7 +202,7 @@ extension BoatData {
             plain(significant(units?.formula.flatMap { Units.convert(value, $0) } ?? value, 3))
         }
         let isFromBottom = choice.isZeroAtBottom ?? ((item?.meta?.fields["displayScale"]?["zero"]?.string ?? Defaults.at(choice.path)?.zero) == "bottom")
-        return WidgetSlot(
+        var result = WidgetSlot(
             name: label ?? item?.name ?? choice.path, number: number, unit: unit,
             widest: isSided ? Angles.part(.pi, units, decimals: decimals).text : number.text,
             share: drawn.flatMap { drawn in value.map { share(isTurn ? place($0, drawn, isSided) : $0) } },
@@ -171,6 +211,12 @@ extension BoatData {
             level: zone?.level, message: zone?.message, isStale: isStale, isOn: isOn, path: choice.path, source: choice.source,
             canSwitch: slot.isFlag && item?.meta?.fields["supportsPut"]?.bool == true
                 && (isOn != nil || isStale && (last ?? .null) == .null))
+        if slot.isLine {
+            result.line = .init(
+                value: isStale ? nil : value, short: label == nil ? item.flatMap(shortName) : nil, isAngle: isTurn, isSided: isSided,
+                units: units, stored: item?.meta?.units, decimals: decimals)
+        }
+        return result
     }
 
     /// The range to draw: what someone set, then the value's own with its gaps filled from the defaults, then 0 to 1 for a ratio. Zones aren't one: they mark the bad ends.

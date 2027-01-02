@@ -73,10 +73,53 @@ struct WidgetFileTests {
         #expect(own.dial.sweep > 80 && own.dial.start < 0)
     }
 
+    @Test func aGraphsLinesShareTheFirstOnesAxis() throws {
+        let tree = #"{"wind": {"true": {"value": 10, "meta": {"units": "m/s", "displayName": "True", "#
+            + #""displayUnits": {"formula": "value * 2", "symbol": "kn", "displayFormat": "0"}}}, "#
+            + #""apparent": {"value": 12, "meta": {"units": "m/s", "displayName": "Apparent", "zones": [{"lower": 11, "state": "warn"}]}}, "#
+            + #""angle": {"value": -1, "meta": {"units": "rad", "displayScale": {"lower": -3.14, "upper": 3.14}}}, "#
+            + #""old": {"value": null, "state": {"timedOut": true, "lastValue": {"value": 3}}, "meta": {"units": "m/s", "displayName": "Old"}}}}"#
+        func graph(_ paths: String, _ more: String = #""size": "2x1""#) throws -> WidgetDrawing {
+            try drawing("graph", #""paths": {\#(paths)}, \#(more)"#, tree)
+        }
+        func lines(_ drawing: WidgetDrawing) -> [String] { drawing.part?.slots ?? [] }
+        let both = try graph(#""value": {"path": "wind.true"}, "value2": {"path": "wind.apparent"}"#)
+        #expect(lines(both) == ["value", "value2"] && both.spoken == "20 kn, Apparent 24 kn, Warning" && both.level == .warn)
+        #expect(both.slots["value2"]?.line?.value == 12 && both.slots["value"]?.line?.text(4).text == "8")
+        // One in another unit has no place on it, and one not heard lately has no number now.
+        #expect(try lines(graph(#""value": {"path": "wind.true"}, "value2": {"path": "wind.angle"}"#)) == ["value"])
+        #expect(try graph(#""value": {"path": "wind.old"}"#).slots["value"]?.line?.value == nil)
+        // The zones of the first are ignored for all of them, and a line of the same value says nothing more.
+        let quiet = try graph(#""value": {"path": "wind.apparent", "ignoreZones": true}, "value2": {"path": "wind.apparent"}"#)
+        #expect(quiet.level == nil && quiet.spoken == "12 m/s")
+    }
+
+    @Test func aGraphsTimeRunsTheWayThatShowsMore() throws {
+        func part(_ more: String, _ units: String = "m/s") throws -> (span: Double, isVertical: Bool)? {
+            let tree = #"{"a": {"value": 1, "meta": {"units": "\#(units)", "displayScale": {"lower": -3, "upper": 3}}}}"#
+            func find(_ part: WidgetPart?) -> (Double, Bool)? {
+                switch part {
+                case .row(let parts, _), .column(let parts, _): parts.compactMap(find).first
+                case .graph(_, let span, let isVertical, _): (span, isVertical)
+                default: nil
+                }
+            }
+            return find(try drawing("graph", #""paths": {"value": {"path": "a"}}, \#(more)"#, tree).part)
+        }
+        let usual = try #require(try part(#""size": "2x2""#))
+        #expect(usual.span == 3600 && !usual.isVertical)
+        #expect(try part(#""size": "1x2""#)?.isVertical == true)
+        #expect(try part(#""size": "2x2""#, "rad")?.isVertical == true)
+        let chosen = try #require(try part(#""size": "1x2", "options": {"direction": "horizontal", "span": 86400}"#, "rad"))
+        #expect(chosen.span == 86400 && !chosen.isVertical)
+        // Only a length of time that is one of the choices counts.
+        #expect(try part(#""options": {"span": 17, "direction": "sideways"}"#)?.span == 3600)
+    }
+
     @Test func saysEverythingItShows() throws {
         let tank = #"{"tanks": {"fuel": {"0": {"currentLevel": {"value": 0.62, "meta": {"units": "ratio"}}, "#
-            + #""currentVolume": {"value": 0.124, "meta": {"units": "m3"}}, "capacity": {"value": 0.2, "meta": {"units": "m3"}}}}}}"#
-        #expect(try drawing("tank", #""root": "tanks.fuel.0""#, tank).spoken.hasSuffix("0.124 m3 of 0.2 m3"))
+            + #""currentVolume": {"value": 0.124, "meta": {"units": "m3"}}}}}}"#
+        #expect(try drawing("tank", #""root": "tanks.fuel.0""#, tank).spoken.hasSuffix(", 0.124 m3"))
         let engine = #"{"propulsion": {"port": {"revolutions": {"value": 30, "meta": {"units": "Hz"}}, "#
             + #""oilPressure": {"value": 1000, "meta": {"units": "Pa", "zones": [{"upper": 2000, "state": "alarm", "message": "Low"}]}}}}}"#
         let drawn = try drawing("engine", #""root": "propulsion.port""#, engine)

@@ -83,6 +83,8 @@ public final class Session: Identifiable {
     public private(set) var data: Loading<BoatData> = .waiting
     /// Nothing has followed the data since it was read, so what it says can be from long ago.
     public private(set) var isDataOld = false
+    /// What the server's History API answered, by what was asked of it.
+    private var histories: [HistoryQuestion: HistoryAnswer] = [:]
     /// The server's units, with a formula for each. Read along with the data.
     public private(set) var unitDefinitions: JSON?
     /// The units someone sees and what they may choose, once the server has said.
@@ -111,7 +113,10 @@ public final class Session: Identifiable {
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
-    public private(set) var link: Connection?
+    public private(set) var link: Connection? {
+        // What was on its way over the last one never ends here.
+        didSet { historyAsked = [:] }
+    }
     /// Whether the boat has been checked since the device last could have changed networks.
     public private(set) var isConfirmed = false
 
@@ -133,6 +138,10 @@ public final class Session: Identifiable {
     @ObservationIgnored private var boatHome: JSON?
     @ObservationIgnored private var readers = 0
     @ObservationIgnored private var isFollowing = false
+    /// What this device has seen of the values its graphs show. A graph is drawn again when a value changes, so nothing follows this.
+    @ObservationIgnored private var seen = SeenValues()
+    /// When the History API last answered each question. One on its way has the far future, and isn't asked again meanwhile.
+    @ObservationIgnored private var historyAsked: [HistoryQuestion: Date] = [:]
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var readingPartUnits: Task<Void, Never>?
@@ -169,6 +178,12 @@ public final class Session: Identifiable {
     private static let retryLocked = Duration.seconds(30)
     /// Live data redraws at most this often, however fast it arrives.
     private static let redrawEvery = Duration.milliseconds(500)
+    /// The least time between two questions about one graph, in seconds.
+    private static let askHistoryEvery = 60.0
+    /// How long a week of history may take on a small computer, in seconds.
+    private static let historyLimit = 120.0
+    /// What a server answers that has no History API, or no provider behind it.
+    private static let noHistory = [404, 501]
     private static let selfContext = "vessels.self"
     private static let requestsPath = "/skServer/security/access/requests"
     private static let unitsPath = "/signalk/v1/unitpreferences"
@@ -335,6 +350,9 @@ public final class Session: Identifiable {
     private func forgetBoat() {
         feed = Feed()
         data = .waiting
+        seen = SeenValues()
+        histories = [:]
+        historyAsked = [:]
         unitDefinitions = nil
         unitReads += 1
         sampleReads += 1
@@ -982,6 +1000,44 @@ public final class Session: Identifiable {
             redraw = nil
             // Before the tree has come there is only part of the boat to show.
             if data.value != nil { data = .loaded(feed.data) }
+        }
+    }
+
+    // MARK: - What a graph shows
+
+    /// Notes what a graph's line is now, for the time the server keeps nothing of.
+    public func note(_ value: Double, of line: GraphLine) { seen.note(value, of: line, at: Date.now.timeIntervalSince1970 * 1000) }
+
+    /// The past of a graph's lines, from the server's history and what this device has seen.
+    public func past(_ question: HistoryQuestion, newest: [Double?], now: Date) -> GraphPast {
+        GraphPast(question, newest: newest, now: now.timeIntervalSince1970 * 1000, seen: seen, answer: histories[question])
+    }
+
+    /// Keeps the server's history of a graph current until the task is cancelled, or the server says that it keeps none.
+    public func followHistory(_ question: HistoryQuestion) async {
+        guard let link, question.provider != "" else { return }
+        let pause = max(Self.askHistoryEvery, question.step / 1000)
+        while !Task.isCancelled, self.link === link {
+            let wait = min(pause, pause - (historyAsked[question].map { Date.now.timeIntervalSince($0) } ?? pause))
+            if wait > 0 {
+                // Another graph of the same may have asked by then.
+                try? await Task.sleep(for: .seconds(wait))
+                continue
+            }
+            historyAsked[question] = .distantFuture
+            do {
+                let answer = question.read(try await link.json(question.path, within: Self.historyLimit))
+                if self.link !== link { return }
+                histories[question] = answer
+                historyAsked[question] = .now
+            } catch is CancellationError {
+                if self.link === link { historyAsked[question] = nil }
+            } catch {
+                if self.link !== link { return }
+                historyAsked[question] = .now
+                // Any other failure can pass.
+                if let status = (error as? ServerError)?.status, Self.noHistory.contains(status) { return }
+            }
         }
     }
 

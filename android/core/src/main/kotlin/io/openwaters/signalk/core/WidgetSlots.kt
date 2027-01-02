@@ -33,7 +33,28 @@ data class WidgetSlot(
     val source: String?,
     /** Whether something on the boat takes a write to it, and it is on, off or no longer heard. */
     val canSwitch: Boolean,
+    /** For a graph, what it draws of the value. */
+    val line: Line? = null,
 ) {
+    data class Line(
+        /** What it is now, when it is a number that is still heard. */
+        val value: Double?,
+        /** What to call it where its name doesn't fit. */
+        val short: String?,
+        val isAngle: Boolean,
+        val isSided: Boolean,
+        private val units: DisplayUnits?,
+        private val stored: String?,
+        private val decimals: Int?,
+    ) {
+        /** Any of its values as it reads, without a unit that stands apart. */
+        fun text(value: Double): ValuePart {
+            if (isSided) return Angles.part(value, units, decimals)
+            val (text, unit) = Units.partsOf(value, units, stored, decimals)
+            return ValuePart(text = if (unit != null && Units.isSign(unit)) Units.withUnit(unit, text) else text)
+        }
+    }
+
     /** How a dial turns, in degrees clockwise from the top. An angle can run the other way. */
     data class Dial(
         val start: Double,
@@ -77,6 +98,8 @@ data class WidgetDrawing(
 }
 
 private const val TURN = 2 * PI
+/** How far back a graph can go, in seconds: an hour, six, a day and a week. */
+private val SPANS = setOf(3600.0, 21_600.0, 86_400.0, 604_800.0)
 
 /**
  * What a widget draws of this boat.
@@ -96,16 +119,26 @@ fun BoatData.draw(widget: Widget, definitions: JsonElement? = null): WidgetDrawi
         return WidgetDrawing(file.name, note = "Choose ${withArticle(file.device?.title ?: "Value")}")
     }
     val decimals = options["decimals"].number?.takeIf { it in 0.0..3.0 && it % 1 == 0.0 }?.toInt()
-    val slots = chosen.filter { (slot, choice) -> slot.isRequired || choice.path in items }.associate { (slot, choice) ->
-        slot.id to slotOf(slot, choice, label.takeIf { file.device == null }, decimals, definitions)
-    }
+    val slots = chosen.filter { (slot, choice) -> slot.isRequired || choice.path in items }.mapNotNull { (slot, choice) ->
+        // A graph's further lines are on the first one's axis, so they are shown in its unit, with or without zones as it is.
+        val first = chosen.find { it.first.id == slot.with }?.second
+        // A line in another unit than the axis has no place on it.
+        if (first != null && first.path in items && items[first.path]?.meta?.units.orEmpty() != items[choice.path]?.meta?.units.orEmpty()) return@mapNotNull null
+        val own = if (first == null) choice else Choice(choice.path, choice.source, first.unit, choice.hasSides, first.ignoresZones, choice.range, choice.isZeroAtBottom, items[first.path])
+        // A graph's further lines are other values, each with its own name.
+        slot.id to slotOf(slot, own, label.takeIf { file.device == null && slot.with == null }, decimals, definitions)
+    }.toMap()
     val first = chosen.find { it.first.id in slots }?.second?.path
     val (name, short) = when {
         file.device != null && root != null -> deviceNames(root, file.device.each, file.device.noun)
         first != null -> (items[first] ?: Item(first, Reading(JsonNull))).let { it.name to shortNameOf(it) }
         else -> file.name to null
     }
-    val part = file.layOut(widget.size, file.slots.map { it.id }.toSet() - slots.keys) { slots[it]?.level?.let { level -> level.ordinal + 1 } ?: 0 }
+    val isSided = file.fields.find { it.show == WidgetFile.Show.GRAPH }?.let { slots[it.id]?.line?.isSided } == true
+    // Up shows more of an angle with sides, whose port is then on the left, and a tall tile is too narrow for time to run across it.
+    val isVertical = when (options["direction"].string) { "horizontal" -> false; "vertical" -> true; else -> isSided || widget.size == CellSize.TALL }
+    val span = options["span"].number?.takeIf { it in SPANS }
+    val part = file.layOut(widget.size, file.slots.map { it.id }.toSet() - slots.keys, span, isVertical) { slots[it]?.level?.let { level -> level.ordinal + 1 } ?: 0 }
         ?: return WidgetDrawing(label ?: name, note = "Not reported right now")
     // The first of those that are as serious.
     val worst = file.slots.mapNotNull { slots[it.id] }.filter { it.level != null }.maxByOrNull { it.level!! }
@@ -127,6 +160,11 @@ private fun spokenOf(file: WidgetFile, slots: Map<String, WidgetSlot>): List<Str
     fun known(id: String) = slots[id]?.takeIf { it.hasValue }
     return file.slots.mapNotNull { each ->
         val slot = known(each.id) ?: return@mapNotNull null
+        if (each.with != null) {
+            // A line of the graph's own value says nothing more about now, and any other is a value of its own.
+            val first = slots[each.with]
+            return@mapNotNull if (slot.path == first?.path && slot.source == first.source) null else "${slot.name} ${slot.said}"
+        }
         val part = file.fields.find { it.of == each.id }
         if (part != null && known(part.id) != null) return@mapNotNull null
         val field = file.fields.find { it.id == each.id }
@@ -149,7 +187,7 @@ private fun BoatData.slotOf(slot: WidgetFile.Slot, choice: Choice, label: String
     // What it last was isn't how it stands.
     val (number, unit) = if (!slot.isFlag) read(choice, decimals, definitions)
     else ValuePart(text = if (isStale || isOn == null) NOTHING else if (isOn) "On" else "Off") to null
-    val units = item?.let { displayUnitsOf(it, choice.unit, definitions) }
+    val units = item?.let { displayUnitsOf(choice.axis ?: it, choice.unit, definitions) }
     // What someone set, then the value's own with its gaps filled from the defaults, then 0 to 1 for a ratio. Zones aren't a range: they
     // mark the bad ends.
     val range = choice.range
@@ -169,6 +207,9 @@ private fun BoatData.slotOf(slot: WidgetFile.Slot, choice: Choice, label: String
         dial = if (isTurn && drawn != null) dialOf(drawn, isFromBottom) else WidgetSlot.Dial(-135.0, 270.0, isAngle = false),
         level = zone?.level, message = zone?.message, isStale = isStale, isOn = isOn, path = choice.path, source = choice.source,
         canSwitch = slot.isFlag && item?.meta?.fields?.get("supportsPut").bool == true && (isOn != null || isStale && (last ?: JsonNull) == JsonNull),
+        line = if (!slot.isLine) null else WidgetSlot.Line(
+            value.takeUnless { isStale }, if (label == null) item?.let(::shortNameOf) else null, isTurn, isSided, units, item?.meta?.units, decimals,
+        ),
     )
 }
 
