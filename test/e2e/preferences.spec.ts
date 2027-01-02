@@ -176,6 +176,86 @@ test('imports a preset, and replaces it with a file of the same name', async ({ 
   await expect(page.getByRole('link', { name: /^Nautical \(Metric\) 2/ })).toHaveCount(0)
 })
 
+test('saves a preset by what the boat has now, not by what it had when the page opened', async ({ page }) => {
+  const api = '/signalk/v1/unitpreferences/presets'
+  const builtIn = await (await page.request.get(`${api}/nautical-metric`)).json()
+  // What another admin does, which this page isn't told.
+  const elsewhere = {
+    put: (id: string, name: string) => page.request.put(`${api}/custom/${id}`, { data: { ...builtIn, name } }),
+    delete: (id: string) => page.request.delete(`${api}/custom/${id}`)
+  }
+  const ids = async () =>
+    ((await (await page.request.get(api)).json()) as { custom: { name: string }[] }).custom.map((p) => p.name).sort()
+  await elsewhere.put('ours', 'Ours')
+  await elsewhere.put('summer', 'Summer')
+  await page.goto('#/settings/units')
+  await page.getByRole('link', { name: /^Ours/ }).click()
+  const name = page.getByLabel('Name')
+  await expect(name).toHaveValue('Ours')
+
+  // A name that another preset has been given since is refused, and nothing is saved.
+  await name.fill('Winter')
+  await elsewhere.put('summer', 'Winter')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('main').getByText('Another preset has this name')).toBeVisible()
+  expect((await (await page.request.get(`${api}/ours`)).json()).name).toBe('Ours')
+
+  // The one it had before is free.
+  await name.fill('Summer')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  expect((await (await page.request.get(`${api}/ours`)).json()).name).toBe('Summer')
+
+  // A preset that was deleted stays deleted.
+  await name.fill('Autumn')
+  await elsewhere.delete('ours')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('[data-message]')).toContainText('There’s no such preset')
+  await expect(page.getByText('It may have been deleted.')).toBeVisible()
+  expect(await ids()).toEqual(['summer'])
+
+  // A new one doesn't take the place of one made since, even when the list was asked for before that.
+  await page.goto('#/settings/units/nautical-metric')
+  await page.getByRole('combobox', { name: 'Depth unit' }).click()
+  await page.getByRole('option', { name: 'foot', exact: true }).click()
+  let release = () => {}
+  let read = () => {}
+  const wasRead = new Promise<void>((resolve) => (read = resolve))
+  const isHeld = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    '**/unitpreferences/presets',
+    async (route) => {
+      const response = await route.fetch()
+      read()
+      await isHeld
+      await route.fulfill({ response }).catch(() => {})
+    },
+    { times: 1 }
+  )
+  await page.getByRole('button', { name: 'Save as a new preset' }).click()
+  await wasRead
+  const naming = page.getByRole('alertdialog')
+  await naming.getByLabel('Name').fill('Feet below')
+  await elsewhere.put('feet-below', 'Theirs')
+  await naming.getByRole('button', { name: 'Save' }).click()
+  await expect(page).toHaveURL(/#\/settings\/units\/feet-below-2$/)
+  release()
+  expect(await ids()).toEqual(['feet-below', 'feet-below-2', 'summer'])
+
+  // Nor does one from a file, without asking.
+  await page.goto('#/settings/units')
+  await expect(page.getByRole('link', { name: /^Feet below/ })).toBeVisible()
+  await elsewhere.put('deck', 'Deck')
+  await page.getByLabel('Preset file').setInputFiles({
+    name: 'deck.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...builtIn, name: 'From a file' }))
+  })
+  const asking = page.getByRole('alertdialog', { name: 'Replace Deck?' })
+  await asking.getByRole('button', { name: 'Cancel' }).click()
+  expect((await (await page.request.get(`${api}/deck`)).json()).name).toBe('Deck')
+})
+
 test('keeps saying on the page that others may still see the old units', async ({ page }) => {
   const warning = 'Pages already open may show the old units until they reload.'
   const builtIn = await (await page.request.get('/signalk/v1/unitpreferences/presets/nautical-metric')).json()
