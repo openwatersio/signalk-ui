@@ -81,6 +81,8 @@ class SettingsFormPageTest {
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
     @Volatile private var antennas = """{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"n2k.1","fromBow":4,"fromCenter":-0.5}],"status":{"mode":"off"}}"""
+    /** What the boat answers to a save of the antennas. */
+    @Volatile private var saved = """{"result":"ok","restartRequired":true}"""
     private var timesClosed = 0
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var servers: Servers
@@ -112,7 +114,7 @@ class SettingsFormPageTest {
         "/skServer/loginStatus" -> json("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"$level","username":"skipper"}""")
         "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
-        "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json("""{"restartRequired":true}""") else it }
+        "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json(saved) else it }
         "/signalk/v1/api/vessels/self/navigation/position" -> json("""{"${'$'}source":"n2k.2"}""")
         "/skServer/settings" -> page(settings, request) { settings = it }
         else -> json("{}", 404)
@@ -311,6 +313,24 @@ class SettingsFormPageTest {
         compose.onNodeWithText("Save").assertIsEnabled().performClick()
         compose.waitUntil(10_000) { saves.isNotEmpty() }
         assertEquals("""PUT /signalk/v2/api/vessels/self/sensors/gnss {"correction":"off","sensors":[]}""", saves.single())
+    }
+
+    @Test fun aSaveThatSignalKDidNotAnswerKeepsWhatWasChanged() {
+        open("antennas")
+        see("n2k.1")
+        row("n2k.1").performClick()
+        field("From the bow (m)").performTextReplacement("3")
+        touch("Back")
+        for (other in listOf("<!doctype html><title>Marina</title>", """{"error":"upstream unavailable"}""")) {
+            saved = other
+            compose.onNodeWithText("Save").performClick()
+            see("Couldn’t save")
+            see("Signal K answered with something else.")
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Save").assertIsEnabled()
+        }
+        row("n2k.1").performClick()
+        see("3")
     }
 
     @Test fun putsTheAntennasInAnotherOrder() {

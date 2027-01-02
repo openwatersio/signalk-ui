@@ -103,6 +103,12 @@ class SettingsFile(val json: JsonElement) {
     /** Whether the server's answer is what the form is for. Another one would show as a form with nothing in it, and a save would put that on the boat. */
     fun canRead(loaded: JsonElement): Boolean = convert != Antennas.NAME || Antennas.canRead(loaded)
 
+    /** Whether the server's answer to a save says that it has it. Something in between can answer for it, and only the antennas' answer tells. */
+    fun isSaved(answer: JsonElement): Boolean = convert != Antennas.NAME || Antennas.isSaved(answer)
+
+    /** What the server's answer to a save asks a restart for, or nothing. Only the antennas' answer says. */
+    fun restartIn(answer: JsonElement): String? = title.takeIf { convert == Antennas.NAME && answer["restartRequired"].bool == true }
+
     /** The server's answer as the form's values. A setting the answer doesn't have is left out, for its default. */
     fun values(loaded: JsonElement): JsonObject = if (convert == Antennas.NAME) Antennas.toForm(loaded) else settings(loaded).fold(EMPTY) { form, found ->
         asField(found.setting, loaded.read(found.at))?.let { form.write(found.path, it) } ?: form

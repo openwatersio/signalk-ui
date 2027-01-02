@@ -180,7 +180,8 @@ data class SchemaForm(
      * What to call one item of a list: its own name if it has one, or the first text in it. A default says nothing about
      * which item it is, so it isn't used. Nor is a choice that the schema writes, which says what an item is like, as one
      * of what the boat has (`x-choices`) says which it is. Nor is a secret, which a heading would show, or text the schema
-     * doesn't list, which might be one. Without a name it is numbered, as what the schema calls each one. The web's is `itemName` in src/settings/schema.ts.
+     * doesn't list, which might be one. Without a name it is numbered, as what the schema calls each one. The web's `itemName`, in
+     * src/settings/schema.ts, differs: it also takes a choice that the schema writes.
      */
     fun itemName(list: Field, value: JsonElement?, index: Int): String {
         val item = (list.kind as Kind.List).item

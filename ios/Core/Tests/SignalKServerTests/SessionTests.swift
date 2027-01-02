@@ -809,13 +809,26 @@ private func admin(_ index: Int = 0) async throws -> Connection {
 
         let body = file.body(for: file.values(from: loaded), from: loaded)
         let before = session.housekeeping.waitingForRestart
-        way.answer(file.saveTo, with: #"{"state":"COMPLETED","restartRequired":false}"#)
+        way.answer(file.saveTo, with: #"{"result":"ok","restartRequired":false}"#)
         try await session.save(body, of: file, restart: nil)
         #expect(session.housekeeping.waitingForRestart == before)
-        way.answer(file.saveTo, with: #"{"state":"COMPLETED","restartRequired":true}"#)
+        way.answer(file.saveTo, with: #"{"result":"ok","restartRequired":true}"#)
         try await session.save(body, of: file, restart: nil)
         #expect(session.housekeeping.waitingForRestart?.contains("GPS antennas") == true)
         #expect(way.asked.count { $0 == "PUT \(file.saveTo)" } == 2)
+    }
+
+    /// Something in between, such as a marina's sign-in, can answer for the server with a 200.
+    @Test(arguments: ["<!doctype html><title>Marina</title>", #"{"error":"upstream unavailable"}"#, #"{"restartRequired":true}"#])
+    func refusesASaveThatTheServerDidNotAnswer(_ other: String) async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        way.answer(file.saveTo, with: other)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        let before = session.housekeeping.waitingForRestart
+        await #expect(throws: ServerError.self) { try await session.save(.object(["correction": "off", "sensors": .array([])]), of: file, restart: nil) }
+        #expect(session.housekeeping.waitingForRestart == before)
     }
 
     private static let store = "/skServer/appstore/available/"

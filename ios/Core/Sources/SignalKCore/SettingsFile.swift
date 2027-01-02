@@ -31,6 +31,13 @@ public struct SettingsFile: Sendable, Equatable {
     /// Whether the server's answer is one this page can show and save.
     public func isAnswer(_ loaded: JSON) -> Bool { loaded.object != nil && (convert != "antennas" || Antennas.isAnswer(loaded)) }
 
+    /// Whether the server's answer to a save says that it has it. Something in between can answer for it, and only the
+    /// antennas' answer tells.
+    public func isSaved(_ answer: JSON) -> Bool { convert != "antennas" || Antennas.isSaved(answer) }
+
+    /// What the server's answer to a save asks a restart for, or nothing. Only the antennas' answer says.
+    public func restart(in answer: JSON) -> String? { convert == "antennas" && answer["restartRequired"] == true ? title : nil }
+
     /// What is lost when a setting is turned off.
     public struct Loss: Sendable, Equatable {
         public let title: String

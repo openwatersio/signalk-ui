@@ -15,6 +15,9 @@ object Antennas {
     /** Signal K always answers with both, and with an empty list when there are no antennas. */
     fun canRead(loaded: JsonElement): Boolean = loaded["correction"].string != null && loaded["sensors"] is JsonArray
 
+    /** Signal K says "ok" once it has written them down, and answers with an error when it couldn't. */
+    fun isSaved(answer: JsonElement): Boolean = answer["result"].string == "ok"
+
     /** Asks for a side and a distance, because some phone keyboards have no minus key. */
     fun toForm(loaded: JsonElement): JsonObject = objectOf(
         "correction" to loaded["correction"],

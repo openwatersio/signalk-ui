@@ -73,15 +73,32 @@ class AntennasTest {
         val answer = session.load(file)
         val body = file.body(file.values(answer), answer)
         assertEquals("""{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"serial.GP","fromBow":2,"fromCenter":null}]}""", body.text)
-        boat.instead[file.saveTo] = { boat.json("""{"restartRequired":false}""") }
+        boat.instead[file.saveTo] = { boat.json("""{"result":"ok","restartRequired":false}""") }
         session.save(body, file, file.restart(file.values(answer), answer))
         assertNull(session.housekeeping.value.waitingForRestart)
-        boat.instead[file.saveTo] = { boat.json("""{"restartRequired":true}""") }
+        boat.instead[file.saveTo] = { boat.json("""{"result":"ok","restartRequired":true}""") }
         session.save(body, file, file.restart(file.values(answer), answer))
         assertEquals("GPS antennas", session.housekeeping.value.waitingForRestart)
-        boat.instead.remove(file.saveTo)
-        session.save(body, file, null)
-        assertEquals("PUT ${file.saveTo} ${body.text}", boat.answers.single())
         looking.cancel()
+    }
+
+    @Test fun anAnswerThatIsNotSignalKsIsAFailedSave() = runBlocking<Unit> {
+        val session = open()
+        val answer = session.load(file)
+        val body = file.body(file.values(answer), answer)
+        for (other in listOf("<!doctype html><title>Marina</title>", """{"error":"upstream unavailable"}""", """{"restartRequired":true}""")) {
+            boat.instead[file.saveTo] = { boat.json(other) }
+            val error = runCatching { session.save(body, file, null) }.exceptionOrNull()
+            assertEquals(other, "Signal K answered with something else.", (error as? ServerError)?.message)
+        }
+        assertNull(session.housekeeping.value.waitingForRestart)
+        // The boat's own list of what it was sent has nothing that `instead` answered.
+        boat.instead.remove(file.saveTo)
+        runCatching { session.save(body, file, null) }
+        assertEquals("PUT ${file.saveTo} ${body.text}", boat.answers.single())
+        // What the other pages of settings answer is their own.
+        val timeouts = SettingsFile.all.getValue("timeouts")
+        boat.instead[timeouts.saveTo] = { boat.json("\"Saved\"") }
+        session.save(body, timeouts, null)
     }
 }

@@ -835,7 +835,8 @@ public final class Session: Identifiable {
     public func save(_ body: JSON, of file: SettingsFile, restart: String?) async throws {
         let link = try reachable()
         let answer = try await link.json(file.saveTo, method: file.saveMethod, body: body)
-        if let restart = restart ?? (answer["restartRequired"] == true ? file.title : nil) { keepHouse(link) { $0.needsRestart(for: restart) } }
+        guard file.isSaved(answer) else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        if let restart = restart ?? file.restart(in: answer) { keepHouse(link) { $0.needsRestart(for: restart) } }
     }
 
     private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")

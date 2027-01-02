@@ -6,12 +6,16 @@ public enum Antennas {
     /// Whether an answer is about the antennas. Any other would draw as no antennas, and saving that would remove them all.
     static func isAnswer(_ loaded: JSON) -> Bool { loaded["correction"]?.string != nil && loaded["sensors"]?.array != nil }
 
+    /// Whether an answer to a save says that it was kept. Signal K says "ok" once it has written them down, and answers
+    /// with an error when it couldn't.
+    static func isSaved(_ answer: JSON) -> Bool { answer["result"] == "ok" }
+
     static func form(from loaded: JSON) -> JSON {
         let antennas = (loaded["sensors"]?.array ?? []).map { sensor -> JSON in
             var antenna = JSON.Object()
             antenna["id"] = sensor["sensorId"]
             if let source = sensor["$source"]?.string, !source.isEmpty { antenna["source"] = .string(source) }
-            antenna["fromBow"] = sensor["fromBow"]?.number.map(JSON.number)
+            if let fromBow = sensor["fromBow"], fromBow != .null { antenna["fromBow"] = fromBow }
             // Asked as a side and a distance, because the keyboards for numbers have no minus.
             let fromCenter = sensor["fromCenter"]?.number
             antenna["side"] = (fromCenter ?? 0) < 0 ? "port" : "starboard"

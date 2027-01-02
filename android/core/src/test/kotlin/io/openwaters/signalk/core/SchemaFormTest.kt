@@ -175,6 +175,8 @@ class SchemaFormTest {
         fun name(item: String, index: Int = 0) = lists.itemName(sensors, Json.parseToJsonElement(item), index)
         assertEquals("Fridge", name("""{"side":"port","label":"Fridge"}"""))
         assertEquals("port", name("""{"side":"port"}"""))
+        // A choice says what it is like and not which one it is, though the web would call it "f".
+        assertEquals("Sensor 1", name("""{"unit":"f"}"""))
         // What it starts with says nothing about which one it is, a secret would show, and so might text the schema doesn't list.
         assertEquals("Sensor 1", name("""{"side":"starboard"}"""))
         assertEquals("Sensor 2", name("""{"pin":"1234","wifiLabel":"hunter2","label":"  "}""", 1))

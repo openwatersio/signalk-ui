@@ -670,12 +670,15 @@ final class AppTests: XCTestCase {
     /// An antenna is added on a page of its own and saved with the rest, then removed again.
     @MainActor func testAntennas() async throws {
         let address = "/signalk/v2/api/vessels/self/sensors/gnss"
-        let answer = try await admin("GET", address) as? [String: Any]
-        let had = try XCTUnwrap(answer)
-        nonisolated(unsafe) let kept: [String: Any] = ["correction": had["correction"] ?? "off", "sensors": had["sensors"] ?? []]
+        // Any other answer would have the server lose its antennas, now or when they are put back.
+        func settings() async throws -> (correction: String, sensors: [[String: Any]]) {
+            let answer = try await admin("GET", address) as? [String: Any]
+            return (try XCTUnwrap(answer?["correction"] as? String), try XCTUnwrap(answer?["sensors"] as? [[String: Any]]))
+        }
+        let had = try await settings()
+        nonisolated(unsafe) let kept: [String: Any] = ["correction": had.correction, "sensors": had.sensors]
         let server = Boat(address: servers[1])
         addTeardownBlock { try await server.admin("PUT", address, kept) }
-        func sensors() async throws -> [[String: Any]] { (try await admin("GET", address) as? [String: Any])?["sensors"] as? [[String: Any]] ?? [] }
         try await admin("PUT", address, ["correction": "off", "sensors": [Any]()])
 
         // For pictures in the look someone names.
@@ -716,7 +719,7 @@ final class AppTests: XCTestCase {
         goBack()
         see(save).tap()
         XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
-        let saved = try await sensors()
+        let saved = try await settings().sensors
         XCTAssertEqual(saved.map { $0["$source"] as? String }, [chosen])
         XCTAssertEqual(saved.first?["fromBow"] as? Double, 0.5)
         picture("6 Saved", after: 1)
@@ -728,7 +731,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(labeled(chosen).waitForNonExistence(timeout: 5 * patience), "It is still there")
         save.tap()
         XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
-        let left = try await sensors()
+        let left = try await settings().sensors
         XCTAssertTrue(left.isEmpty)
     }
 

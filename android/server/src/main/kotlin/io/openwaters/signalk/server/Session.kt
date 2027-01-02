@@ -731,8 +731,8 @@ class Session(
         scope.async(line) {
             val before = era
             val answer = reachable().ask(file.saveTo, body, file.saveMethod)
-            // GPS antennas is the one page whose answer says whether a restart is needed.
-            val waiting = restart ?: file.title.takeIf { answer["restartRequired"].bool == true }
+            if (!file.isSaved(answer)) throw ServerError(200, "Signal K answered with something else.")
+            val waiting = restart ?: file.restartIn(answer)
             if (waiting != null && era == before) keepHouse { it.needsRestart(waiting) }
         }.await()
     }

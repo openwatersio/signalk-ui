@@ -20,6 +20,26 @@ struct AntennasTests {
         #expect(same(first, try JSON.parse(#"{"id":"gnss1","source":"n2k.115","fromBow":4,"side":"port","fromCenter":0.5}"#)))
     }
 
+    /// As the web has it, so that it shows as wrong and isn't lost.
+    @Test func keepsADistanceThatIsNoNumber() throws {
+        let given = try JSON.parse(#"{"correction":"off","sensors":[{"sensorId":"gnss1","$source":"n2k.115","fromBow":"far","fromCenter":null}]}"#)
+        let values = file.values(from: given)
+        #expect(values["antennas"]?.array?.first?["fromBow"] == "far")
+        #expect(form.errors(in: values) == [".antennas.0.fromBow": "Must be number"])
+        #expect(same(Antennas.body(for: values), given))
+    }
+
+    @Test func onlyTheServersOwnYesIsASave() throws {
+        #expect(file.isSaved(try JSON.parse(#"{"result":"ok","restartRequired":false}"#)))
+        for other in ["{}", #"{"error":"upstream unavailable"}"#, #"{"restartRequired":true}"#, #"{"result":"failed"}"#, #""<!doctype html>""#, "[]"] {
+            #expect(!file.isSaved(try JSON.parse(other)), "\(other)")
+        }
+        let timeouts = try #require(SettingsFile.all["timeouts"])
+        #expect(timeouts.isSaved("Saved"))
+        let asks = try JSON.parse(#"{"result":"ok","restartRequired":true}"#)
+        #expect(file.restart(in: asks) == "GPS antennas" && timeouts.restart(in: asks) == nil)
+    }
+
     @Test func givesBackWhatItWasGiven() {
         #expect(same(Antennas.body(for: Antennas.form(from: settings)), settings))
         #expect(same(file.body(for: form.filled(file.values(from: settings)), from: settings), settings))

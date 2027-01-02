@@ -24,6 +24,25 @@ class AntennasTest {
     @Test fun asksForASideAndADistanceInsteadOfASignedNumber() =
         assertEquals("""{"id":"gnss1","source":"n2k.115","fromBow":4,"side":"port","fromCenter":0.5}""", Antennas.toForm(settings)["antennas"].array[0].text)
 
+    /** As the web has it, so that it shows as wrong and isn't lost. */
+    @Test fun keepsADistanceThatIsNoNumber() {
+        val given = json("""{"correction":"off","sensors":[{"sensorId":"gnss1","${'$'}source":"n2k.115","fromBow":"far","fromCenter":null}]}""")
+        val values = file.values(given)
+        assertEquals("far", values["antennas"].array[0]["fromBow"].string)
+        assertEquals(mapOf(".antennas.0.fromBow" to "Must be number"), form.errors(values))
+        assertEquals(given.text, Antennas.toServer(values).text)
+    }
+
+    @Test fun onlySignalKsOwnYesIsASave() {
+        assertTrue(file.isSaved(json("""{"result":"ok","restartRequired":false}""")))
+        for (other in listOf("{}", """{"error":"upstream unavailable"}""", """{"restartRequired":true}""", """{"result":"failed"}""", "\"<!doctype html>\"", "[]"))
+            assertFalse(other, file.isSaved(Json.parseToJsonElement(other)))
+        val timeouts = SettingsFile.all.getValue("timeouts")
+        assertTrue("Another page's answer is its own", timeouts.isSaved(Json.parseToJsonElement("\"Saved\"")))
+        val asks = json("""{"result":"ok","restartRequired":true}""")
+        assertEquals(listOf("GPS antennas", null), listOf(file, timeouts).map { it.restartIn(asks) })
+    }
+
     @Test fun givesBackWhatItWasGiven() = assertEquals(settings.text, Antennas.toServer(Antennas.toForm(settings)).text)
 
     @Test fun namesANewAntennaWithoutTakingANameInUse() {
