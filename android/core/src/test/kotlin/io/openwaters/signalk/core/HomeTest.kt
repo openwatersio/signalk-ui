@@ -1,8 +1,20 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+
+/** A boat that reports these. */
+internal fun reporting(values: Map<String, JsonElement>): BoatData {
+    val said = JsonArray(values.map { (path, value) -> JsonObject(mapOf("path" to JsonPrimitive(path), "value" to value)) })
+    return BoatData().apply(Delta.from(JsonObject(mapOf("updates" to JsonArray(listOf(JsonObject(mapOf("values" to said))))))), now = 0)
+}
 
 class HomeTest {
     @Test fun anAppShownOnAPageIsAnIcon() {
@@ -23,8 +35,28 @@ class HomeTest {
     }
 
     @Test fun aStarterHasAValueWhereOneOfItsPathsDoes() {
-        val speeds = setOf("navigation.speedOverGround", "navigation.speedThroughWater")
-        assertEquals(listOf("navigation.speedThroughWater"), Home.starters(speeds, setOf("navigation.speedThroughWater")))
-        assertEquals(listOf("navigation.speedOverGround"), Home.starters(speeds, emptySet()))
+        val (ground, water) = "navigation.speedOverGround" to "navigation.speedThroughWater"
+        assertEquals(listOf(water), Home.starters(reporting(mapOf(ground to JsonNull, water to JsonPrimitive(1)))))
+        assertEquals(listOf(ground), Home.starters(reporting(mapOf(water to JsonNull, ground to JsonNull))))
+    }
+
+    @Test fun aHomeNobodyArrangedHasWhatTheBoatReports() {
+        val home = Home.of(listOf(BoatApp("@signalk/freeboard-sk", "Freeboard", null, "/")), null, null)
+        assertEquals(listOf("Home"), home.dashboards(null).map { it.name })
+        val dashboards = home.dashboards(reporting((1..25).associate { "propulsion.$it.revolutions" to JsonPrimitive(1) }))
+        assertEquals(listOf("Home", "Underway", "Engines", "Dashboard 4"), dashboards.map { it.name })
+        assertEquals(listOf("home", "sailboat", "engine", null), dashboards.map { it.icon })
+        // The chart that the web shows in place is its icon here.
+        assertEquals(listOf("@signalk/freeboard-sk"), dashboards[1].items.map { it.id })
+        assertEquals(listOf("engines:propulsion.25"), dashboards[3].items.map { it.id })
+    }
+
+    @Test fun aDashboardSavedByItsTemplateWaitsForTheBoat() {
+        val home = Home.of(emptyList(), Json.parseToJsonElement("""{"pages":[{"id":"one","preset":"engines","items":[]},{"id":"two","items":[]}]}"""), null)
+        assertTrue(home.readsData)
+        assertEquals(listOf(true, false), home.dashboards(null).map { it.isWaiting })
+        val found = home.dashboards(reporting(mapOf("propulsion.port.revolutions" to JsonPrimitive(1))))
+        assertEquals(listOf(listOf("one:engines:propulsion.port"), emptyList()), found.map { each -> each.items.map { it.id } })
+        assertEquals(listOf(false, false), found.map { it.isWaiting })
     }
 }

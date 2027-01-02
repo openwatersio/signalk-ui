@@ -1,8 +1,6 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * A widget on Home, as someone saved it in the web UI. Anything can be in the server's storage, so what is read from it is
@@ -19,25 +17,23 @@ class Widget internal constructor(val id: String, internal val fields: JsonEleme
             return saved?.takeIf { file == null || it in file.sizes } ?: file?.defaultSize ?: CellSize.SMALL
         }
 
-    companion object {
-        /** A number for one of the boat's values. */
-        internal fun number(path: String) = Widget(
-            "start:$path",
-            JsonObject(mapOf(
-                "widget" to JsonPrimitive("number"),
-                "paths" to JsonObject(mapOf("value" to JsonObject(mapOf("path" to JsonPrimitive(path))))),
-            )),
-        )
-    }
+    override fun equals(other: Any?) = other is Widget && other.id == id && other.fields == fields
+    override fun hashCode() = id.hashCode()
 }
 
 /** Columns and rows of Home's grid. */
 enum class CellSize(val columns: Int, val rows: Int) {
     SMALL(1, 1), WIDE(2, 1), TALL(1, 2), LARGE(2, 2);
 
+    /** What it is saved under, such as 2x1. */
+    internal val id get() = "${columns}x$rows"
+
     companion object {
-        /** By the name it is saved under, such as 2x1. */
-        fun of(name: String?) = entries.find { "${it.columns}x${it.rows}" == name }
+        fun of(id: String?) = entries.find { it.id == id }
+
+        /** The size a widget is drawn at in a place: the largest it comes in that the place has room for. Of two that are as good it is the first. */
+        internal fun drawnIn(width: Int, height: Int, sizes: List<CellSize>) = sizes.filter { width >= it.columns && height >= it.rows }
+            .maxByOrNull { it.columns * it.rows * 2 + if ((it.columns > it.rows) == (width >= height)) 1 else 0 } ?: sizes.firstOrNull() ?: SMALL
     }
 }
 

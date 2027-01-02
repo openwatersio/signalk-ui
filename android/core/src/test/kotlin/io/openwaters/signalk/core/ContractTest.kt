@@ -182,6 +182,17 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["expected"].number!!, photo.dim(c["light"].string, Look.valueOf(c["look"].string!!.uppercase())), 1e-9)
                 },
             ),
+            "templates" to mapOf(
+                "starts" to { c ->
+                    val apps = c["apps"].array.map { BoatApp(it.string!!, it.string!!, null, "/") }
+                    val home = Home.of(apps, obj("lastUsed" to c["lastUsed"]), null)
+                    assertEquals(c["expected"].array, Template.startPages(reporting(c["reports"].fields), home.chart))
+                },
+                "found" to { c ->
+                    val saved = SavedDashboards.of(c["pages"]!!)
+                    assertEquals(c["expected"].array, saved.pages.zip(saved.ids) { page, id -> Template.asOrdinary(page, id, reporting(c["reports"].fields)) })
+                },
+            ),
             "home" to mapOf(
                 "status" to { c ->
                     val data = c["items"].array.fold(BoatData.from(obj())) { data, item ->
@@ -202,7 +213,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["expected"].array.map { it.string }, Home.of(installed, c["own"], c["boat"]).items(null).filterIsInstance<Home.Item.App>().map { it.id })
                 },
                 "starters" to { c ->
-                    assertEquals(c["expected"].array.map { it.string }, Home.starters(c["paths"].array.map { it.string!! }.toSet()))
+                    assertEquals(c["expected"].array.map { it.string }, Home.starters(reporting(c["paths"].array.associate { it.string!! to JsonPrimitive(1) })))
                 },
                 "grid" to { c ->
                     val places = placesOf(c["sizes"].array.map { CellSize.of(it.string)!! }, c["columns"].number!!.toInt())

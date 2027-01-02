@@ -846,6 +846,26 @@ class ServersTest {
         assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
+    /** Nobody arranged Home on this boat, so what it reports decides which dashboards there are. */
+    @Test fun showsADashboardForEachKindOfThingTheBoatHas() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.instead["/signalk/v1/api/vessels/self"] = { boat.json("""{"propulsion":{"port":{"revolutions":{"value":30}}}}""") }
+        val session = add(boat.url)
+        val before = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
+        assertEquals(listOf("Home"), before.dashboards.map { it.name })
+        assertTrue(before.isMissingDashboards)
+        val reader = launch { session.data.collect {} }
+        val found = withTimeout(5.seconds) { session.home.first { !it.isMissingDashboards } }
+        assertEquals(listOf("Home", "Engines"), found.dashboards.map { it.name })
+        assertEquals(listOf("engines:propulsion.port"), found.dashboards[1].items.map { it.id })
+        boat.say("tanks.fuel.0.currentLevel", "0.5")
+        withTimeout(5.seconds) { session.home.first { state -> state.dashboards.map { it.name } == listOf("Home", "Tanks", "Engines") } }
+        reader.cancel()
+        // They stay in the menu when nothing reads the data any more.
+        session.reloadHome()
+        assertEquals(listOf("Home", "Tanks", "Engines"), session.home.value.dashboards.map { it.name })
+    }
+
     private val ownHome = "/signalk/v1/applicationData/user/signalk-ui/1.0.0"
     private val boatHome = "/signalk/v1/applicationData/global/signalk-ui/1.0.0"
     private val ownDashboards = "POST $ownHome/home/pages"

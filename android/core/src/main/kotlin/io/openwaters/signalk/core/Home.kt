@@ -2,7 +2,7 @@ package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.text.Normalizer
 
@@ -75,13 +75,15 @@ data class BoatApp(
 }
 
 /** One of the dashboards someone made on the web: a place in the main menu, with what is on it in the order of its list. */
-class Dashboard(
+data class Dashboard(
     /** What tells it from the others, and stays when it is renamed or moved. */
     val id: String,
     val name: String,
     /** One of [ICONS], or none for a plain one. */
     val icon: String?,
     val items: List<Home.Item>,
+    /** Whether more may be on it once the boat's data has been read. */
+    val isWaiting: Boolean = false,
 ) {
     companion object {
         /** The icons a dashboard can have, by the name saved with it. */
@@ -98,28 +100,34 @@ class Home private constructor(
     val installed: List<BoatApp>,
     /** This person's dashboards, else the boat's, as they were saved. Missing until someone arranges Home. */
     val saved: SavedDashboards?,
+    /** When this person last opened each app, in the web UI. */
+    private val lastUsed: JsonElement?,
 ) {
-    private val arranged = saved?.let { saved ->
-        saved.pages.mapIndexed { index, page ->
-            val shown = page["items"].array.mapNotNull { item ->
-                val id = item["id"].string!!
-                when (item["type"].string) {
-                    "app" -> installed.find { it.id == id }?.let { Item.App(it) }
-                    // The web can show an app in place on a dashboard. Here that is its icon.
-                    "frame" -> installed.find { it.id == item["app"].string }?.let { Item.App(it) }
-                    "widget" -> Item.Tile(Widget(id, item))
-                    else -> null
-                }
-            }.distinctBy { it.id }
-            val id = saved.ids[index]
-            // The one everybody starts with has a house until it is given another, wherever it is moved.
-            val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS } ?: FIRST.takeIf { id == FIRST }
-            Dashboard(id, saved.nameAt(index), icon, shown)
-        }
+    /** Whether what the boat reports decides what is on it: nobody has arranged it, or a dashboard was saved by the name of its template. */
+    val followsBoat = saved == null || saved.pages.any { Template.of(it) != null }
+
+    private val arranged = saved?.let { read(it) }
+
+    /** @param data missing while it isn't known what the boat has, which leaves out what templates find. */
+    private fun read(saved: SavedDashboards, data: BoatData? = null) = saved.pages.mapIndexed { index, page ->
+        val id = saved.ids[index]
+        val shown = (if (data == null) page else Template.asOrdinary(page, id, data))["items"].array.mapNotNull { item ->
+            val own = item["id"].string!!
+            when (item["type"].string) {
+                "app" -> installed.find { it.id == own }?.let { Item.App(it) }
+                // The web can show an app in place on a dashboard. Here that is its icon.
+                "frame" -> installed.find { it.id == item["app"].string }?.let { Item.App(it) }
+                "widget" -> Item.Tile(Widget(own, item))
+                else -> null
+            }
+        }.distinctBy { it.id }
+        // The one everybody starts with has a house until it is given another, wherever it is moved.
+        val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS } ?: FIRST.takeIf { id == FIRST }
+        Dashboard(id, saved.nameAt(index), icon, shown, isWaiting = data == null && Template.of(page) != null)
     }
 
     /** The same apps with other dashboards, such as the ones someone is changing. */
-    fun showing(saved: SavedDashboards) = Home(installed, saved)
+    fun showing(saved: SavedDashboards) = Home(installed, saved, lastUsed)
 
     /** One thing on a dashboard. */
     sealed interface Item {
@@ -137,23 +145,32 @@ class Home private constructor(
         }
     }
 
-    /** Whether someone arranged it. Until then, what is on it depends on what the boat reports. */
+    /** Whether someone arranged it. Until then, which dashboards there are depends on what the boat reports. */
     val isArranged get() = arranged != null
 
     /** Whether it shows anything of the boat's data, or would if the boat reports it. */
-    val readsData get() = arranged == null || arranged.any { dashboard -> dashboard.items.any { it is Item.Tile } }
+    val readsData get() = followsBoat || arranged.orEmpty().any { dashboard -> dashboard.items.any { it is Item.Tile } }
 
     /**
-     * The dashboards, in the order of the main menu. There is always one. Until someone arranges Home it is the only one,
-     * and starts with a few of the numbers the boat reports.
+     * The dashboards, in the order of the main menu. There is always one. Until someone arranges Home that starts with a few of
+     * the numbers the boat reports, and after it comes one for each kind of thing the boat has.
+     *
+     * @param data missing until the boat's data has been read. Until then only the first is there, or what was saved.
      */
     fun dashboards(data: BoatData?): List<Dashboard> {
-        if (arranged != null) return arranged
-        val reported = data?.items.orEmpty()
-        val live = reported.filterValues { it.value != JsonNull }
-        val items = starters(reported.keys, live.keys).map { Item.Tile(Widget.number(it)) } + installed.map { Item.App(it) }
-        return listOf(Dashboard(FIRST, SavedDashboards.defaultName(0), FIRST, items))
+        if (arranged != null) return if (followsBoat && data != null) read(saved!!, data) else arranged
+        val numbers = starters(data ?: BoatData()).map { path ->
+            JsonObject(mapOf(
+                "type" to JsonPrimitive("widget"), "id" to JsonPrimitive("start:$path"), "widget" to JsonPrimitive("number"), "paths" to Template.valueAt(path),
+            ))
+        }
+        val apps = installed.map { JsonObject(mapOf("type" to JsonPrimitive("app"), "id" to JsonPrimitive(it.id))) }
+        val first = JsonObject(mapOf("items" to JsonArray(numbers + apps)))
+        return read(SavedDashboards.of(JsonArray(listOf(first) + data?.let { Template.startPages(it, chart) }.orEmpty())))
     }
+
+    /** The chart app opened last, or the first there is when none has been. */
+    internal val chart: BoatApp? get() = CHARTS.mapNotNull { id -> installed.find { it.id == id } }.maxByOrNull { lastUsed[it.id].number ?: 0.0 }
 
     /** Everything on every dashboard as one list, each thing once. */
     fun items(data: BoatData?): List<Item> = dashboards(data).flatMap { it.items }.distinctBy { it.id }
@@ -168,21 +185,16 @@ class Home private constructor(
          */
         fun of(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): Home {
             val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray
-            return Home(installed, pages?.let(SavedDashboards::of))
+            return Home(installed, pages?.let(SavedDashboards::of), own["lastUsed"])
         }
 
         /**
-         * What most boats report and most people look for first. Each line is one number, from the first of its paths with
-         * a value, or else the first the boat reports.
+         * The apps that are a chart to steer by. Signal K's own category for chart plotters can't tell, since apps that manage
+         * charts and symbols are in it too.
          */
-        private val STARTERS = listOf(
-            listOf("navigation.speedOverGround", "navigation.speedThroughWater"),
-            listOf("navigation.courseOverGroundTrue", "navigation.headingTrue", "navigation.headingMagnetic"),
-            listOf("environment.wind.speedApparent", "environment.wind.speedTrue"),
-            listOf("environment.depth.belowTransducer", "environment.depth.belowKeel", "environment.depth.belowSurface"),
-        )
+        private val CHARTS = listOf("@signalk/freeboard-sk", "signalk-binnacle", "caveman-chartplotter")
 
-        internal fun starters(reported: Set<String>, live: Set<String> = emptySet()) =
-            STARTERS.mapNotNull { paths -> paths.find { it in live } ?: paths.find { it in reported } }
+        /** The numbers it starts with, until someone arranges it. */
+        internal fun starters(data: BoatData) = Template.ESSENTIALS.mapNotNull(data::firstReported)
     }
 }
