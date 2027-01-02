@@ -83,6 +83,7 @@ extension Session {
         let link = try reachable()
         guard serverRestart?.isUnderWay != true, !installsAsked.contains(package) else { return }
         installsAsked.insert(package)
+        let forgotten = installsForgotten
         do {
             let answer = try await link.json(
                 "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]),
@@ -90,6 +91,7 @@ extension Session {
             // Something else can answer in the server's place, such as a proxy with a page about an error.
             guard answer.object != nil else { throw Self.noAnswer }
         } catch {
+            guard forgotten == installsForgotten else { throw error }
             if let status = (error as? ServerError)?.status, status < 500 {
                 // The server refused, and that is the end of it.
                 installsAsked.remove(package)
@@ -101,6 +103,7 @@ extension Session {
             }
             throw error
         }
+        guard forgotten == installsForgotten else { return }
         installsAnswered.insert(package)
         await reloadStore(link)
     }

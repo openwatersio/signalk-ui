@@ -178,6 +178,8 @@ public final class Session: Identifiable {
     public internal(set) var installsAsked: Set<String> = []
     /// Those of them that the server has answered, or whose answer was lost. The next reading of the store settles them.
     @ObservationIgnored var installsAnswered: Set<String> = []
+    /// Counts the times both were forgotten, as at a sign-out, so that an answer from before changes nothing after.
+    @ObservationIgnored var installsForgotten = 0
     @ObservationIgnored private var waitingForReturn: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
@@ -1082,7 +1084,7 @@ public final class Session: Identifiable {
         pluginsProblem = nil
         (listReads, storeReads) = (listReads + 1, storeReads + 1)
         (areListsCurrent, isStoreCurrent, listsProblem, storeProblem) = (false, false, nil, nil)
-        (installsAsked, installsAnswered) = ([], [])
+        (installsAsked, installsAnswered, installsForgotten) = ([], [], installsForgotten + 1)
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
