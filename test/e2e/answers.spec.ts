@@ -28,6 +28,21 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save' })
 const noRestart = (page: Page) =>
   expect(page.getByRole('status').filter({ hasText: /^Restart Signal K (yourself )?to finish/ })).toHaveCount(0)
 
+test('stops looking for connections when the search didn’t start', async ({ page }) => {
+  let answer = () => {}
+  const isReady = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/runDiscovery', async (route) => {
+    await isReady
+    return route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Sign in</title>' })
+  })
+  await page.goto('#/settings/connections/new')
+  const found = page.getByRole('heading', { name: 'Discovered connections' })
+  await expect(found).toBeVisible()
+  answer()
+  // Sooner than a search would take. Nobody asked for it, so nothing says so.
+  await expect(found).toHaveCount(0, { timeout: 3000 })
+})
+
 test('keeps what was typed about the boat', async ({ page }) => {
   await answerInstead(page, '**/skServer/vessel')
   await page.goto('#/settings/boat')
