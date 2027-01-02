@@ -131,6 +131,12 @@ public final class Session: Identifiable {
     @ObservationIgnored private var asked: [String: String] = [:]
     /// What the boat arranged for everyone when it was last read.
     @ObservationIgnored private var boatHome: JSON?
+    /// Whether the dashboards can be changed. Not while what shows may be old, since saving it could replace something newer.
+    public private(set) var canEditDashboards = false
+    /// Whether this person has dashboards of their own in place of the boat's.
+    public private(set) var hasOwnDashboards = false
+    /// How many times Home was asked for or changed. An answer from before the last time is out of date.
+    @ObservationIgnored private var homeReads = 0
     @ObservationIgnored private var readers = 0
     @ObservationIgnored private var isFollowing = false
     @ObservationIgnored private var redraw: Task<Void, Never>?
@@ -342,6 +348,8 @@ public final class Session: Identifiable {
         unitSamples = [:]
         home = .waiting
         boatHome = nil
+        (canEditDashboards, hasOwnDashboards) = (false, false)
+        homeReads += 1
         hasWebUI = nil
         serverVersion = nil
         forgetHousekeeping()
@@ -891,23 +899,90 @@ public final class Session: Identifiable {
     }
 
     private func arrangeHome(_ link: Connection, _ access: Access) async {
+        homeReads += 1
+        let current = homeReads
         do {
             async let webapps = link.json("/skServer/webapps")
             // The server keeps an arrangement only with security on, and one for each person who may change things.
-            async let own = access.isSignedIn && access.canWrite ? link.json(Self.saved("user")) : .null
+            async let own = access.keepsOwn ? link.json(Self.saved("user")) : .null
             async let boat = access.isOpen ? .null : link.json(Self.saved("global"))
             // Without the boat's, the last one read keeps showing, and before any there is still every app to open.
             let read = try? await boat
-            let found = Home(installed: WebApp.all(try await webapps), own: try await own["home"], boat: read.map { $0["home"] } ?? boatHome)
+            let ownHome = access.keepsOwn ? try await own["home"] : dashboardsHere
+            let found = Home(installed: WebApp.all(try await webapps), own: ownHome, boat: read.map { $0["home"] } ?? boatHome)
             // Someone may have signed out meanwhile, and what the last person could see isn't for the next one.
-            if Task.isCancelled || self.link !== link { return }
+            if Task.isCancelled || self.link !== link || current != homeReads { return }
             if let read { boatHome = read["home"] }
+            hasOwnDashboards = ownHome?["pages"]?.array != nil
+            canEditDashboards = found.isArranged && (read != nil || hasOwnDashboards)
             home = .loaded(found)
         } catch is CancellationError {
         } catch {
+            guard self.link === link, current == homeReads else { return }
+            canEditDashboards = false
             // What is there still opens, and says more than an error would.
-            if self.link === link, home.value == nil { home = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
+            if home.value == nil { home = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
         }
+    }
+
+    /// An admin decides what everyone starts from.
+    public var canSaveForEveryone: Bool { access.map { $0.isSignedIn && $0.isAdmin } ?? false }
+
+    /// Saves the dashboards for this person, on the server or, when it keeps none for them, here.
+    public func save(_ dashboards: SavedDashboards) async throws {
+        try await saveOwn(.array(dashboards.pages))
+        show(own: .object(["pages": .array(dashboards.pages)]))
+    }
+
+    /// Back to the boat's dashboards.
+    public func undoDashboards() async throws {
+        // Taking them away fails on the server when they are already gone, so something that doesn't read as dashboards
+        // takes their place.
+        try await saveOwn(.object([:]))
+        show(own: nil)
+    }
+
+    /// Makes these what everyone starts from. Someone's own still show in their place.
+    public func saveForEveryone(_ dashboards: SavedDashboards) async throws {
+        let link = try reachableHome()
+        homeReads += 1
+        _ = try await link.data(Self.saved("global") + "/home/pages", method: "POST", body: .array(dashboards.pages))
+        guard self.link === link else { return }
+        homeReads += 1
+        boatHome = .object(["pages": .array(dashboards.pages)])
+        if !hasOwnDashboards { show(own: nil) }
+    }
+
+    private func saveOwn(_ pages: JSON) async throws {
+        let link = try reachableHome()
+        // An answer already on its way would put back what this replaces.
+        homeReads += 1
+        if access?.keepsOwn == true {
+            // Only the dashboards are sent, so what another device saves of the rest of Home stays.
+            _ = try await link.data(Self.saved("user") + "/home/pages", method: "POST", body: pages)
+            if self.link !== link { throw ServerError(status: nil, message: "The connection has changed.") }
+            homeReads += 1
+        } else {
+            server.dashboards = pages.array == nil ? nil : pages.text
+        }
+    }
+
+    private func reachableHome() throws -> Connection {
+        guard canEditDashboards else { throw ServerError(status: nil, message: "Home hasn’t loaded yet.") }
+        return try reachable()
+    }
+
+    private func show(own: JSON?) {
+        guard let installed = home.value?.installed else { return }
+        let found = Home(installed: installed, own: own, boat: boatHome)
+        hasOwnDashboards = own != nil
+        canEditDashboards = found.isArranged
+        home = .loaded(found)
+    }
+
+    /// The dashboards kept on this device, as the server would answer with them.
+    private var dashboardsHere: JSON? {
+        server.dashboards.flatMap { try? JSON.parse($0) }.map { .object(["pages": $0]) }
     }
 
     private static func saved(_ whose: String) -> String { "/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0" }

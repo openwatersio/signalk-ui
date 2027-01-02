@@ -761,6 +761,55 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"])
     }
 
+    /// The dashboards on a boat where only they are made up.
+    private func arranged(_ way: Way) async throws -> Session {
+        way.answer(Self.ownHome, with: "{}")
+        way.answer(Self.boatHome, with: #"{"home":{"pages":[{"items":[]}]}}"#)
+        for path in [Self.ownHome, Self.boatHome] { way.answer(path + "/home/pages", with: "{}") }
+        let session = try await busySession(way)
+        await until("shows the boat's dashboards") { session.canEditDashboards }
+        return session
+    }
+
+    private static let ownHome = "/signalk/v1/applicationData/user/signalk-ui/1.0.0"
+    private static let boatHome = "/signalk/v1/applicationData/global/signalk-ui/1.0.0"
+    private func names(_ session: Session) -> [String] { session.home.value?.dashboards(nil).map(\.name) ?? [] }
+
+    @Test func savesOnlyTheDashboards() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way)
+        var made = session.home.value!.saved!
+        made.add()
+        try await session.save(made)
+        #expect(way.asked.filter { $0.hasPrefix("POST /signalk/v1/applicationData") } == ["POST \(Self.ownHome)/home/pages"])
+        #expect(names(session) == ["Home", "Dashboard 2"])
+        #expect(session.hasOwnDashboards)
+        // The boat's are as they were.
+        try await session.undoDashboards()
+        #expect(names(session) == ["Home"])
+        #expect(!session.hasOwnDashboards)
+        #expect(session.canSaveForEveryone)
+        try await session.saveForEveryone(made)
+        #expect(way.asked.last { $0.hasPrefix("POST") } == "POST \(Self.boatHome)/home/pages")
+        #expect(names(session) == ["Home", "Dashboard 2"])
+    }
+
+    @Test func changesNoDashboardsThatMayBeOld() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way)
+        var made = session.home.value!.saved!
+        made.add()
+        way.answer(Self.ownHome + "/home/pages", with: #"{"message":"Disk full"}"#, status: 500)
+        await #expect(throws: ServerError(status: 500, message: "Disk full")) { try await session.save(made) }
+        #expect(names(session) == ["Home"])
+        #expect(session.canEditDashboards)
+        way.answer(Self.boatHome, with: #"{"message":"Busy"}"#, status: 503)
+        await session.loadHome()
+        #expect(!session.canEditDashboards)
+        await #expect(throws: ServerError.self) { try await session.saveForEveryone(made) }
+        #expect(!way.asked.contains("POST \(Self.boatHome)/home/pages"))
+    }
+
     private func busySession(_ way: Way) async throws -> Session {
         way.answer("/skServer/plugins", with: #"[{"id":"wasm","packageName":"wasm","name":"Wasm","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#)
         way.answer("/skServer/webapps", with: "[]")

@@ -7,7 +7,7 @@ import Testing
 /// that this app shows, so a change to what it saves has to pass here too.
 @Suite struct SavedDashboardsTests {
     static let folder = URL(filePath: #filePath).appending(path: "../../../../../test/contract/saved").standardized
-    static let lists = ["dashboards", "saves", "places", "bar"]
+    static let lists = ["dashboards", "saves", "edits", "places", "bar"]
     static let file = try! JSON.parse(Data(contentsOf: folder.appending(path: "dashboards.json")))
 
     static func cases(_ lists: String...) -> [Case] {
@@ -23,6 +23,32 @@ import Testing
         for (id, place) in places {
             #expect(expected[id] == .array([place.column, place.row, place.width, place.height].map { .number(Double($0)) }), "\(id)")
         }
+    }
+
+    /// With every field in the same order, which says nothing in what is saved.
+    private static func sorted(_ json: JSON) -> JSON {
+        switch json {
+        case .array(let all): return .array(all.map(sorted))
+        case .object(let object):
+            var next = JSON.Object()
+            for key in object.keys.sorted() { next[key] = sorted(object[key]!) }
+            return .object(next)
+        default: return json
+        }
+    }
+
+    @Test(arguments: cases("edits")) func savesWhatTheWebSaves(_ c: Case) {
+        var saved = SavedDashboards(c["pages"]!)
+        for step in c["do"]!.array! {
+            if step["add"] != nil { saved.add(id: "new") }
+            if let move = step["move"]?.array { saved.move(from: Int(move[0].number!), to: Int(move[1].number!)) }
+            if let at = step["remove"]?.number { saved.remove(at: Int(at)) }
+            if let at = step["change"]?.number {
+                if let name = step["name"]?.string { saved.rename(at: Int(at), to: name) }
+                if let icon = step["icon"]?.string { saved.setIcon(at: Int(at), to: icon) }
+            }
+        }
+        #expect(Self.sorted(.array(saved.pages)) == Self.sorted(c["saved"]!))
     }
 
     /// A new file or list fails here until something runs it.
