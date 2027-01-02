@@ -1,10 +1,18 @@
 package io.openwaters.signalk
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
@@ -35,6 +44,7 @@ import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.text
 import io.openwaters.signalk.core.writing
+import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.SettingsFormPage
 import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.SavedServer
@@ -62,7 +72,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** The pages of the boat's settings that the app draws, against a boat that keeps what is saved. */
@@ -79,6 +91,8 @@ class SettingsFormPageTest {
     @Volatile private var saving = 200
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
+    @Volatile private var logs = "[]"
+    @Volatile private var listing = 200
     private var timesClosed = 0
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var servers: Servers
@@ -111,6 +125,10 @@ class SettingsFormPageTest {
         "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
         "/skServer/settings" -> page(settings, request) { settings = it }
+        "/skServer/logfiles/" -> if (listing == 200) json(logs) else json("\"Error reading logfiles list\"", listing)
+        "/skServer/ziplogs" -> MockResponse(200, headersOf("Content-Disposition", "attachment; filename=\"sk-logs-Tern-2027-01-01-10-00.zip\""), "a zip")
+        "/skServer/logfiles/a%20b%23.log" -> MockResponse(200, headersOf("Content-Type", "text/plain"), "recorded")
+        "/skServer/logfiles/gone.log" -> MockResponse(400, headersOf("Content-Type", "text/plain"), "Invalid filename")
         else -> json("{}", 404)
     }
 
@@ -268,6 +286,105 @@ class SettingsFormPageTest {
         compose.waitUntil(10_000) { timesClosed == 1 }
     }
 
+    /** What was asked of the system's screen for where a file goes, which answers with [place]. */
+    private val places = mutableListOf<Intent>()
+    private val place = Uri.parse("content://files/1")
+    private val kept = ByteArrayOutputStream()
+    private val registry = object : ActivityResultRegistry(), ActivityResultRegistryOwner {
+        override val activityResultRegistry get() = this
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            places += input as Intent
+            dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(place))
+        }
+    }
+
+    private fun openDataLogs() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>().contentResolver).registerOutputStream(place, kept)
+        arrive {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) {
+                DataLogsPage(session, SettingsFile.all.getValue("data-logs")) { timesClosed++ }
+            }
+        }
+        see("Files")
+    }
+
+    private fun download(name: String) = compose.onNodeWithContentDescription("Download $name")
+
+    @Test fun listsTheNewestDataLogFirst() {
+        logs = """["raw_2027-01-01.log","raw_2027-01-03.log","raw_2027-01-02.log"]"""
+        openDataLogs()
+        see("Download all")
+        val tops = (3 downTo 1).map { day -> "raw_2027-01-0$day.log".also(::scrollTo).let { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y } }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test fun savingReadsTheDataLogsAgain() {
+        settings = """{"options":{}}"""
+        openDataLogs()
+        scrollTo("No data logs")
+        see("Enable “Keep a data log” for a connection or a plugin to record one.")
+        assertEquals(false, isThere("Download all"))
+        logs = """["raw.log"]"""
+        scrollTo("Folder")
+        field("Folder").performTextReplacement("/logs")
+        assertEquals(false, isThere("Files to keep"))
+        scrollTo("Delete old data logs")
+        row("Delete old data logs").performClick()
+        scrollTo("Files to keep")
+        field("Files to keep").performTextReplacement("0")
+        compose.onNodeWithText("Save").performClick()
+        see("Must be >= 1")
+        field("Files to keep").performTextReplacement("24")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Data log settings" }
+        assertEquals("""PUT /skServer/settings {"options":{},"loggingDirectory":"/logs","keepMostRecentLogsOnly":true,"logCountToKeep":24}""", saves.single())
+        compose.waitUntil(10_000) { !isThere("No data logs") }
+        scrollTo("raw.log")
+        assertEquals(true, isThere("Download all"))
+    }
+
+    @Test fun saysWhyTheDataLogsCouldNotLoad() {
+        listing = 500
+        openDataLogs()
+        scrollTo("Couldn’t load the data logs")
+        see("Error reading logfiles list")
+        listing = 200
+        scrollTo("Try again")
+        compose.onNodeWithText("Try again").performClick()
+        see("No data logs")
+    }
+
+    @Test fun savesADataLogWhereSomeoneChooses() {
+        logs = """["a b#.log"]"""
+        openDataLogs()
+        scrollTo("a b#.log")
+        download("a b#.log").performClick()
+        compose.waitUntil(10_000) { kept.toString() == "recorded" }
+        assertEquals("a b#.log", places.single().getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(false, isThere("Couldn’t save the file"))
+    }
+
+    @Test fun savesAllUnderTheServersName() {
+        logs = """["a.log"]"""
+        openDataLogs()
+        scrollTo("Download all")
+        row("Download all").performClick()
+        compose.waitUntil(10_000) { kept.toString() == "a zip" }
+        assertEquals("sk-logs-Tern-2027-01-01-10-00.zip", places.single().getStringExtra(Intent.EXTRA_TITLE))
+    }
+
+    @Test fun saysWhyADataLogWasNotSaved() {
+        logs = """["gone.log"]"""
+        openDataLogs()
+        scrollTo("gone.log")
+        download("gone.log").performClick()
+        see("Couldn’t save the file")
+        see("Invalid filename")
+        compose.onNodeWithText("OK").performClick()
+        download("gone.log").assertIsEnabled()
+        assertEquals("", kept.toString())
+    }
+
     private fun openTheBoatsPage(): Navigator {
         lateinit var navigator: Navigator
         val alerts = Alerts(ApplicationProvider.getApplicationContext()) {}
@@ -297,6 +414,7 @@ class SettingsFormPageTest {
         see("Standard admin UI")
         assertEquals(false, isThere("GPS antennas"))
         row("Boat").assertExists()
+        row("Data logs").assertExists()
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

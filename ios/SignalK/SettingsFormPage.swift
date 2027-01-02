@@ -8,7 +8,7 @@ struct SettingsFormPage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     /// The pages the app draws itself. The rest of the boat's settings open in the web UI.
-    static let names = ["boat", "timeouts"]
+    static let names = ["boat", "timeouts", "data-logs"]
 
     /// The name of the file for a page of the web UI, where the app draws it.
     static func name(at address: String) -> String? { names.first { SettingsFile.all[$0]?.address == address } }
@@ -25,6 +25,8 @@ struct SettingsFormPage: View {
     /// How many times Save found something wrong.
     @State private var checks = 0
     @State private var isLeaving = false
+    /// How many times the page was saved, for what under the form depends on it.
+    @State private var saves = 0
     /// What saving would lose, while it is asked about.
     @State private var question: SettingsFile.Question?
 
@@ -39,6 +41,7 @@ struct SettingsFormPage: View {
             List {
                 if let loaded {
                     SchemaFormRows(form: loaded.form, values: $values, errors: errors, fixed: file.fixed)
+                    if file.address == DataLogs.address { DataLogFiles(saves: saves) }
                 } else if let loadProblem {
                     Section {
                         Text("Couldn’t load. \(loadProblem)").foregroundStyle(.wrong)
@@ -111,6 +114,7 @@ struct SettingsFormPage: View {
                 try await session.save(file.body(for: values, from: loaded.answer), of: file, restart: restart)
                 // What the server now has is what the next save starts from.
                 await load()
+                saves += 1
             } catch {
                 saveProblem = (error as? ServerError)?.message ?? "Can’t reach the server."
             }

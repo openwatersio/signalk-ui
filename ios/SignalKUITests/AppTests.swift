@@ -654,6 +654,70 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// An admin changes how data logs are kept, and saves one of the files through the system's screen. The servers CI starts
+    /// have no data logs, so there it sees that there are none.
+    @MainActor func testDataLogs() async throws {
+        let server = Boat(address: servers[1])
+        let before = try XCTUnwrap(try await admin("GET", "/skServer/settings") as? [String: Any])
+        let allowed = (before["options"] as? [String: Any])?["enablePluginLogging"] as? Bool ?? false
+        addTeardownBlock { try await server.admin("PUT", "/skServer/settings", ["options": ["enablePluginLogging": allowed]]) }
+        let files = (try await admin("GET", "/skServer/logfiles/") as? [String] ?? []).sorted(by: >)
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func open(as look: String, isFresh: Bool) {
+            launch(["appearance": look], isFresh: isFresh)
+            if isFresh {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+                declineToSave()
+            }
+            go(to: "Settings")
+            openBoat()
+            let row = app.buttons["Data logs"]
+            for _ in 0..<15 where !row.isHittable { app.swipeUp() }
+            see(row).tap()
+            see(app.navigationBars["Data logs"])
+            see(says("Files"))
+        }
+
+        open(as: "light", isFresh: true)
+        let allow = see(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Allow plugins to keep data logs'")).firstMatch)
+        XCTAssertEqual(allow.value as? String, allowed ? "1" : "0")
+        if let newest = files.first {
+            see(app.buttons["Download \(newest)"])
+            XCTAssertTrue(app.buttons["Download all"].exists)
+            picture("1 Data logs", after: 1)
+            app.buttons["Download \(newest)"].tap()
+            // The system's screen for where a file goes.
+            see(app.buttons["Move"])
+            picture("2 Saving a file", after: 1)
+            app.buttons["Cancel"].firstMatch.tap()
+        } else {
+            see(says("No data logs"))
+            XCTAssertFalse(app.buttons["Download all"].exists)
+            picture("1 No data logs", after: 1)
+        }
+
+        let save = app.navigationBars["Data logs"].buttons["Save"]
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        allow.switches.firstMatch.tap()
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let after = try await admin("GET", "/skServer/settings") as? [String: Any]
+        XCTAssertEqual((after?["options"] as? [String: Any])?["enablePluginLogging"] as? Bool, !allowed)
+        // The files are read again, since the folder may be another one.
+        see(says(files.first ?? "No data logs"))
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            open(as: look, isFresh: false)
+            see(says(files.first ?? "No data logs"))
+            picture("Data logs, \(look)", after: 1)
+        }
+    }
+
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
     @MainActor func testConnections() async throws {
         let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"
