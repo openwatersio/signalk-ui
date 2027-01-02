@@ -81,7 +81,7 @@ struct DashboardPage: View {
                         .containerRelativeFrame(.vertical)
                         .overlay(alignment: .bottomTrailing) { PhotoCredit() }
                 }
-                .refreshable { await session.loadHome() }
+                .refreshable { await refresh() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -90,6 +90,12 @@ struct DashboardPage: View {
         } action: { (width, windowHeight) = ($0.width, $0.height) }
         .task { await session.readDoing() }
         .task(id: readsData) { if readsData { await session.readData() } }
+    }
+
+    /// What the boat has decides which dashboards there are, so a failed read of it is tried again too.
+    private func refresh() async {
+        if case .failed = session.data { session.reloadData() }
+        await session.loadHome()
     }
 
     /// The boat sends all its data only while something reads it, and a Home of apps alone doesn't.
@@ -194,10 +200,7 @@ struct DashboardPage: View {
         }
         // At the bottom of a dashboard too short to scroll.
         .onScrollGeometryChange(for: CGFloat.self, of: \.containerSize.height) { height = $1 }
-        .refreshable {
-            if case .failed = session.data { session.reloadData() }
-            await session.loadHome()
-        }
+        .refreshable { await refresh() }
     }
 
     /// How large an icon is at the usual text size, above a name this tall. It grows with the text, as the name does.
