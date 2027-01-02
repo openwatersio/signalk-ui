@@ -61,6 +61,46 @@ class UnitPresetsTest {
         assertEquals(listOf("GET /presets"), boat.asked)
     }
 
+    private fun named(name: String) = json("""{"version":"1.0.0","name":"$name","categories":{"depth":{"baseUnit":"m","targetUnit":"ft"}}}""") as JsonObject
+    private val summer = """[{"name":"ours","displayName":"Ours"},{"name":"summer","displayName":"Summer"}]"""
+
+    @Test fun aChangedPresetIsSavedWhereItIsUnderItsOwnNameOrAFreeOne() = runBlocking {
+        for (name in listOf("Ours", "Winter")) {
+            val boat = Boat(custom = summer)
+            assertNull(saveChangedPreset(boat.ask, UnitPresetNotes(), "ours", named(name)))
+            assertEquals(listOf("GET /presets", "PUT /presets/custom/ours ${named(name)}"), boat.asked.take(2))
+        }
+    }
+
+    @Test fun aDeletedPresetIsNotMadeAgain() {
+        val boat = Boat(custom = summer)
+        // One of the server's own can't be changed either.
+        for (id in listOf("winter", "nautical-metric")) {
+            val error = assertThrows(ServerError::class.java) { runBlocking { saveChangedPreset(boat.ask, UnitPresetNotes(), id, named("Winter")) } }
+            assertEquals("There’s no such preset", error.message)
+        }
+        assertEquals(listOf("GET /presets", "GET /presets"), boat.asked)
+    }
+
+    @Test fun aChangedPresetDoesNotTakeAnothersName() {
+        val boat = Boat(custom = summer)
+        for (name in listOf("Summer", "Nautical (Metric)")) {
+            val error = assertThrows(ServerError::class.java) { runBlocking { saveChangedPreset(boat.ask, UnitPresetNotes(), "ours", named(name)) } }
+            assertEquals("Another preset has this name", error.message)
+        }
+        assertEquals(listOf("GET /presets", "GET /presets"), boat.asked)
+    }
+
+    @Test fun aChangedPresetIsNotSavedWithoutTheList() {
+        val boat = Boat()
+        for (list in listOf(""""<html>Sign in</html>"""", """{"builtIn":[]}""", """{"custom":[{"name":"ours"}]}""")) {
+            boat.list = list
+            val error = assertThrows(ServerError::class.java) { runBlocking { saveChangedPreset(boat.ask, UnitPresetNotes(), "ours", preset) } }
+            assertEquals("Signal K answered with something else.", error.message)
+        }
+        assertEquals(emptyList<String>(), boat.asked.filter { it.startsWith("PUT") })
+    }
+
     @Test fun aNewPresetIsNotSavedWithoutTheList() {
         val boat = Boat().apply { list = """"<html>Sign in</html>"""" }
         val new = json("""{"name":"Winter","categories":{}}""") as JsonObject
