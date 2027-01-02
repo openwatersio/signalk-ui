@@ -35,9 +35,11 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), inData.behind)
     }
 
-    @Test fun theAppDrawsTwoPagesOfTheBoatsSettings() {
+    @Test fun theAppDrawsSomePagesOfTheBoatsSettings() {
         assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
         assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
+        assertEquals(Screen.Form("data-logs"), settingsScreen("/settings/data-logs"))
+        assertEquals(Screen.Backups, settingsScreen("/settings/backups"))
         assertEquals(Screen.Web("/settings/network"), settingsScreen("/settings/network"))
         assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
     }
@@ -180,7 +182,7 @@ class NavigatorTest {
     }
 
     @Test fun theBoatsSettingsComeBackAsTheyWere() {
-        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.Backups, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
             assertEquals(screen, Screen.at(screen.address))
     }
 

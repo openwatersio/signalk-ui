@@ -15,6 +15,8 @@ import io.openwaters.signalk.core.Housekeeping
 import io.openwaters.signalk.core.Meta
 import io.openwaters.signalk.core.Notice
 import io.openwaters.signalk.core.Permission
+import io.openwaters.signalk.core.RestoreStatus
+import io.openwaters.signalk.core.Restoring
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -65,6 +68,7 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -264,6 +268,13 @@ class Session(
     internal val pluginsNow = MutableStateFlow(PluginsState())
     /** The packages on the boat, for an admin. They are read along with [housekeeping], while someone follows that. */
     val plugins: StateFlow<PluginsState> = pluginsNow.asStateFlow()
+    /** Changed from Backups.kt too. */
+    internal val restoreNow = MutableStateFlow<Restoring?>(null)
+    /** The last restore asked for here, and how it goes. */
+    val restoring: StateFlow<Restoring?> = restoreNow.asStateFlow()
+    internal val lastRestore = AtomicInteger()
+    /** Whether the server's events arrive, mostly past those it repeats to each new connection. */
+    internal val hearsEvents = MutableStateFlow(false)
     internal val catalogNow = MutableStateFlow(CatalogState())
     /** The read of the store's offer that is under way, which everyone who asks meanwhile waits for. */
     internal var catalogRead: Deferred<Unit>? = null
@@ -1074,13 +1085,16 @@ class Session(
      * So it is open only while someone can see what it says, and never wakes a phone that waits for alarms.
      */
     private suspend fun followHousekeeping(http: Http) =
-        _housekeeping.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { isRead ->
+        // A restore is heard to its end, also while Android makes the page again.
+        combine(_housekeeping.subscriptionCount, restoreNow) { readers, restoring -> readers > 0 || restoring?.isWorking == true }.distinctUntilChanged().collectLatest { isRead ->
             while (isRead) {
                 try {
                     hearHousekeeping(http)
                 } catch (_: IOException) {
                     // It is tried again soon, and the boat's own connection says whether Signal K is there.
                 } finally {
+                    hearsEvents.value = false
+                    restoreNow.update { it?.lost() }
                     // Nobody says how many there are now.
                     connectionsNow.update { it.copy(rates = emptyMap()) }
                 }
@@ -1125,6 +1139,9 @@ class Session(
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    // The server says it after the last of what it repeats. Once someone changed debugging, it is also among those.
+                    if (message["type"].string == "DEBUG_SETTINGS") hearsEvents.value = true
+                    if (message["type"].string == "RESTORESTATUS") restoreNow.update { it?.hear(RestoreStatus.of(message["data"])) }
                     keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
@@ -1415,6 +1432,7 @@ class Session(
         connectionReads++
         sourceNameReads++
         connectionsNow.value = ConnectionsState()
+        restoreNow.value = null
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
     }
 
@@ -1572,6 +1590,6 @@ class Session(
         private const val SLOW_MS = 90_000L
         private const val ALL_HEARD = "all-notifications"
 
-        private fun wordsFor(error: IOException) = if (error is ServerError) error.message!! else UNREACHABLE
+        internal fun wordsFor(error: IOException) = if (error is ServerError) error.message!! else UNREACHABLE
     }
 }

@@ -1,10 +1,20 @@
 package io.openwaters.signalk
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.setContent
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,13 +31,14 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
@@ -35,8 +46,10 @@ import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.text
 import io.openwaters.signalk.core.writing
+import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.SettingsFormPage
 import io.openwaters.signalk.server.Clients
+import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
@@ -52,6 +65,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -62,14 +76,17 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /** The pages of the boat's settings that the app draws, against a boat that keeps what is saved. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [36], qualifiers = "w411dp-h891dp-port")
 class SettingsFormPageTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val boat = MockWebServer()
     private val saves = CopyOnWriteArrayList<String>()
@@ -79,6 +96,10 @@ class SettingsFormPageTest {
     @Volatile private var saving = 200
     @Volatile private var level = "admin"
     @Volatile private var hasWebUI = true
+    @Volatile private var logs = "[]"
+    @Volatile private var listing = 200
+    @Volatile private var zips = 0
+    @Volatile private var recorded = MockResponse(200, headersOf("Content-Type", "text/plain"), "recorded")
     private var timesClosed = 0
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var servers: Servers
@@ -111,6 +132,12 @@ class SettingsFormPageTest {
         "/ui/" -> if (hasWebUI) json("<!doctype html>") else json("{}", 404)
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
         "/skServer/settings" -> page(settings, request) { settings = it }
+        "/skServer/logfiles/" -> if (listing == 200) json(logs) else json("\"Error reading logfiles list\"", listing)
+        "/skServer/ziplogs" -> MockResponse(200, headersOf("Content-Disposition", "attachment; filename=\"sk-logs-Tern-2027-01-01-10-0${zips++}.zip\""), "a zip")
+        "/skServer/logfiles/raw.log" -> recorded
+        "/skServer/logfiles/raw.log.gz" -> MockResponse(200, headersOf("Content-Type", "application/gzip"), "packed")
+        "/skServer/logfiles/a%20b%23.log" -> MockResponse(200, headersOf("Content-Type", "text/plain"), "recorded")
+        "/skServer/logfiles/gone.log" -> MockResponse(400, headersOf("Content-Type", "text/plain"), "Invalid filename")
         else -> json("{}", 404)
     }
 
@@ -125,7 +152,11 @@ class SettingsFormPageTest {
             override fun save(servers: List<SavedServer>) = Unit
             override var openId: String? = "0"
         }, Clients(), scope).apply { isRunning = true }
-        compose.setContent {
+        show(content)
+    }
+
+    private fun show(content: @Composable () -> Unit) = compose.activityRule.scenario.onActivity {
+        it.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             SignalKTheme(Look.LIGHT, content)
         }
@@ -268,6 +299,230 @@ class SettingsFormPageTest {
         compose.waitUntil(10_000) { timesClosed == 1 }
     }
 
+    /** What was asked of the system's screen for where a file goes, which answers with [chosen], or not yet without one. */
+    private val places = mutableListOf<Intent>()
+    private val place = Uri.parse("content://files/1")
+    private val kept = ByteArrayOutputStream()
+    private var chosen: Pair<Int, Intent?>? = Activity.RESULT_OK to Intent().setData(place)
+    private var asking = 0
+    private val registry = object : ActivityResultRegistry(), ActivityResultRegistryOwner {
+        override val activityResultRegistry get() = this
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            places += input as Intent
+            asking = requestCode
+            chosen?.let { (code, data) -> dispatchResult(requestCode, code, data) }
+        }
+    }
+    private val context get() = ApplicationProvider.getApplicationContext<Application>()
+    /** What the app keeps of its own until it has a place. */
+    private val waiting get() = context.cacheDir.listFiles { it.name.startsWith("data-log") }!!.toList()
+    private var isOpen by mutableStateOf(true)
+
+    private val dataLogs = @Composable {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) {
+            if (isOpen) DataLogsPage(session, SettingsFile.all.getValue("data-logs")) { isOpen = false }
+        }
+    }
+
+    private fun openDataLogs() {
+        waiting.forEach { it.delete() }
+        shadowOf(context.contentResolver).registerOutputStream(place, kept)
+        arrive(dataLogs)
+        see("Files")
+    }
+
+    private fun download(name: String) = compose.onNodeWithContentDescription("Download $name")
+
+    @Test fun listsTheNewestDataLogFirst() {
+        logs = """["raw_2027-01-01.log","raw_2027-01-03.log","raw_2027-01-02.log"]"""
+        openDataLogs()
+        see("Download all")
+        val tops = (3 downTo 1).map { day -> "raw_2027-01-0$day.log".also(::scrollTo).let { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y } }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test fun savingReadsTheDataLogsAgain() {
+        settings = """{"options":{}}"""
+        openDataLogs()
+        see("No data logs")
+        see("Enable “Keep a data log” for a connection or a plugin to record one.")
+        assertEquals(false, isThere("Download all"))
+        logs = """["raw.log"]"""
+        scrollTo("Folder")
+        field("Folder").performTextReplacement("/logs")
+        assertEquals(false, isThere("Files to keep"))
+        scrollTo("Delete old data logs")
+        row("Delete old data logs").performClick()
+        scrollTo("Files to keep")
+        field("Files to keep").performTextReplacement("0")
+        compose.onNodeWithText("Save").performClick()
+        see("Must be >= 1")
+        field("Files to keep").performTextReplacement("24")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Data log settings" }
+        assertEquals("""PUT /skServer/settings {"options":{},"loggingDirectory":"/logs","keepMostRecentLogsOnly":true,"logCountToKeep":24}""", saves.single())
+        see("raw.log")
+        assertEquals(true, isThere("Download all"))
+    }
+
+    @Test fun saysWhyTheDataLogsCouldNotLoad() {
+        listing = 500
+        openDataLogs()
+        see("Couldn’t load the data logs")
+        see("Error reading logfiles list")
+        listing = 200
+        scrollTo("Try again")
+        compose.onNodeWithText("Try again").performClick()
+        see("No data logs")
+    }
+
+    @Test fun savesADataLogWhereSomeoneChooses() {
+        logs = """["a b#.log"]"""
+        openDataLogs()
+        see("a b#.log")
+        download("a b#.log").performClick()
+        compose.waitUntil(10_000) { kept.toString() == "recorded" }
+        assertEquals("a b#.log", places.single().getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(false, isThere("Couldn’t save the file"))
+    }
+
+    /** The server makes a zip for each request, and names it after the minute. */
+    @Test fun savesAllUnderTheNameTheZipCameWith() {
+        logs = """["a.log"]"""
+        openDataLogs()
+        see("Download all")
+        row("Download all").performClick()
+        compose.waitUntil(10_000) { kept.toString() == "a zip" && waiting.isEmpty() }
+        assertEquals("sk-logs-Tern-2027-01-01-10-00.zip", places.single().getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(1, zips)
+    }
+
+    @Test fun keepsNothingWhenSomeoneDecidesAgainstIt() {
+        logs = """["raw.log"]"""
+        chosen = null
+        openDataLogs()
+        see("raw.log")
+        download("raw.log").performClick()
+        compose.waitUntil(10_000) { places.size == 1 }
+        assertEquals("recorded", waiting.single().readText())
+        compose.runOnIdle { registry.dispatchResult(asking, Activity.RESULT_CANCELED, null) }
+        compose.waitUntil(10_000) { waiting.isEmpty() }
+        assertEquals(false, isThere("Couldn’t save the file"))
+
+        download("raw.log").performClick()
+        compose.waitUntil(10_000) { places.size == 2 && waiting.size == 1 }
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(10_000) { waiting.isEmpty() }
+        assertEquals("", kept.toString())
+    }
+
+    @Test fun savesWhatWaitedWhileAndroidStartedTheAppAgain() {
+        logs = """["raw.log"]"""
+        chosen = null
+        openDataLogs()
+        see("raw.log")
+        download("raw.log").performClick()
+        compose.waitUntil(10_000) { places.size == 1 }
+        compose.activityRule.scenario.recreate()
+        show(dataLogs)
+        see("Files")
+        compose.runOnIdle { registry.dispatchResult(asking, Activity.RESULT_OK, Intent().setData(place)) }
+        compose.waitUntil(10_000) { kept.toString() == "recorded" && waiting.isEmpty() }
+    }
+
+    @Test fun saysWhyADataLogStoppedHalfway() {
+        logs = """["raw.log"]"""
+        recorded = MockResponse.Builder().body("recorded".repeat(10_000)).onResponseBody(SocketEffect.CloseSocket()).build()
+        openDataLogs()
+        see("raw.log")
+        download("raw.log").performClick()
+        see("Couldn’t save the file")
+        see("Can’t reach Signal K.")
+        // No document was made for it, so there is none to remove.
+        assertEquals(emptyList<Intent>(), places)
+        assertEquals(emptyList<Any>(), waiting)
+    }
+
+    @Test fun leavingThePageStopsADownload() {
+        logs = """["raw.log"]"""
+        recorded = MockResponse.Builder().body("recorded".repeat(10_000)).throttleBody(1_000, 1, TimeUnit.SECONDS).build()
+        openDataLogs()
+        see("raw.log")
+        download("raw.log").performClick()
+        compose.waitUntil(10_000) { waiting.singleOrNull()?.let { it.length() > 0 } == true }
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(5_000) { waiting.isEmpty() }
+        assertEquals(emptyList<Intent>(), places)
+    }
+
+    @Test fun aFullDeviceIsNotTakenForALostBoat() {
+        logs = """["raw.log"]"""
+        openDataLogs()
+        see("raw.log")
+        context.cacheDir.setWritable(false)
+        try {
+            download("raw.log").performClick()
+            see("Couldn’t save the file")
+            assertEquals(false, isThere("Can’t reach Signal K."))
+        } finally {
+            context.cacheDir.setWritable(true)
+        }
+    }
+
+    /** Signal K packs the logs of connections. */
+    @Test fun savesAPackedDataLogAsWhatItIs() {
+        logs = """["raw.log.gz"]"""
+        openDataLogs()
+        see("raw.log.gz")
+        download("raw.log.gz").performClick()
+        compose.waitUntil(10_000) { kept.toString() == "packed" }
+        assertEquals("raw.log.gz", places.single().getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals("application/gzip", places.single().type)
+    }
+
+    /** The server changes folders at once, and the files of the last one aren't in the new one. */
+    @Test fun aFolderThatIsNotThereShowsNoFilesOfTheLast() {
+        settings = """{"options":{}}"""
+        logs = """["raw.log"]"""
+        openDataLogs()
+        see("raw.log")
+        listing = 500
+        scrollTo("Folder")
+        field("Folder").performTextReplacement("/nowhere")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.size == 1 }
+        see("Folder")
+        see("Couldn’t load the data logs")
+        assertEquals(false, isThere("raw.log"))
+        see("Error reading logfiles list")
+        scrollTo("Try again")
+    }
+
+    @Test fun theListStaysWhileTheBoatIsAway() {
+        logs = """["raw.log"]"""
+        openDataLogs()
+        see("raw.log")
+        boat.close()
+        compose.waitUntil(30_000) { session.state.value.connection == Connection.LOST }
+        compose.waitForIdle()
+        Thread.sleep(500)
+        compose.onNodeWithText("raw.log").assertExists()
+        assertEquals(false, isThere("Couldn’t load the data logs"))
+    }
+
+    @Test fun saysWhyADataLogWasNotSaved() {
+        logs = """["gone.log"]"""
+        openDataLogs()
+        see("gone.log")
+        download("gone.log").performClick()
+        see("Couldn’t save the file")
+        see("Invalid filename")
+        compose.onNodeWithText("OK").performClick()
+        download("gone.log").assertIsEnabled()
+        assertEquals(emptyList<Intent>(), places)
+        assertEquals(emptyList<Any>(), waiting)
+    }
+
     private fun openTheBoatsPage(): Navigator {
         lateinit var navigator: Navigator
         val alerts = Alerts(ApplicationProvider.getApplicationContext()) {}
@@ -297,6 +552,8 @@ class SettingsFormPageTest {
         see("Standard admin UI")
         assertEquals(false, isThere("GPS antennas"))
         row("Boat").assertExists()
+        row("Data logs").assertExists()
+        row("Backups").assertExists()
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

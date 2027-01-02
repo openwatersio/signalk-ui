@@ -22,7 +22,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
 | `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat, Data timeouts, Data logs and Backups itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
 | `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
@@ -36,8 +36,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |
 | `settings/server-log/detail` | Debugging | Behind |
-| `settings/data-logs` | Data logs | Behind |
-| `settings/backups` | Backups | Behind |
+| `settings/data-logs` | Data logs | Done. The settings are drawn from the same file as the web's page, with the files under them. A file, or all of them in one, is saved through the system's own screen for where it goes. Download all is the first row of the files, since a list has no button in a section's header |
+| `settings/backups` | Backups | Done. A backup is saved and chosen through the system's own screens. What is in one is a list of switches, since a list has no checkboxes, and Restore and Cancel are rows under it. The line about how a backup's file is named shows only when a file has another name, since the system's screen offers only backups and zip files. Such a file isn't sent. A restore that failed says so, also when the failure comes after Signal K said that it is complete, where the web says that it is restored. One whose connection is lost stops waiting. A restore is followed only while the app is in front: locking the phone or leaving the app during one ends with “Can’t reach the server.”, even when the restore went on. Someone who leaves the page while it works and comes back sees how it is going, or how it ended meanwhile. Once the page has shown the end, leaving clears it. Reading a backup needs free space for a copy of it |
 | `settings/priority` | Source priority | Done. The form is a sheet with Cancel and Save. A source is put in order by the handle at the end of its row, as on the web, and VoiceOver moves it with the handle’s own actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
 | `settings/connections` | Connections | Done |

@@ -40,10 +40,14 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     /** Every request that carried a sign-in, or asked for one. */
     val secrets = CopyOnWriteArrayList<String>()
     val asked = CopyOnWriteArrayList<String>()
+    /** Every request, for a test that needs what came with it. */
+    val received = CopyOnWriteArrayList<RecordedRequest>()
     val sent = CopyOnWriteArrayList<String>()
     @Volatile var socket: WebSocket? = null
     /** What it says about itself to each connection that asks for that. */
     val events = CopyOnWriteArrayList<String>()
+    /** Whether it then says what it says after the last of those. */
+    @Volatile var endsReplay = true
     /** What the server log holds. It is sent to a connection that asks for the log, and not to any other. */
     val logs = CopyOnWriteArrayList<String>()
     /** The connection that last asked for the log. */
@@ -74,6 +78,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
 
     private fun answer(request: RecordedRequest): MockResponse {
         asked += request.url.encodedPath
+        received += request
         if (request.url.queryParameter("displayUnitsOverride") == "true") askedForStored += request.url.encodedPath
         val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
         if (bearer != null) secrets += "token ${request.url.encodedPath}"
@@ -88,6 +93,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                         if (request.url.queryParameter("sendMeta") != null) socket = webSocket
                         if (request.url.queryParameter("serverevents") == null) return
                         for (event in events) webSocket.send(event)
+                        if (endsReplay) webSocket.send(REPLAY_END)
                         eventSocket = webSocket
                     }
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = closed(webSocket)
@@ -149,4 +155,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         socket!!.send("""{"context":"$self","updates":[{"timestamp":"2026-06-01T10:00:00Z","meta":[{"path":"$path","value":$fields}]}]}""")
 
     override fun close() = server.close()
+
+    companion object {
+        const val REPLAY_END = """{"type":"DEBUG_SETTINGS","data":{}}"""
+    }
 }

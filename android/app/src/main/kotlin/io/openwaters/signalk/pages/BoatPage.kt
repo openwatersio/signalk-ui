@@ -87,7 +87,7 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             false -> {
                 // The pages the app draws itself need nothing installed on the boat.
                 val drawn = BoatSettings.groups(isSecure = state.access?.isOpen != true, home.serverVersion).flatMap { it.pages }
-                    .map { it.title to settingsScreen(it.address) }.filter { (_, screen) -> screen is Screen.Form }
+                    .map { it.title to settingsScreen(it.address) }.filter { (_, screen) -> screen !is Screen.Web }
                 val rows = drawn + ("Standard admin UI" to Screen.StandardAdmin)
                 group(rows) { (title, screen), index -> Row(title, index, rows.size, { onOpen(screen) }) }
             }

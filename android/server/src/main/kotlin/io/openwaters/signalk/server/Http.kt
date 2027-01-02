@@ -15,14 +15,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.io.IOException
+import java.time.Duration
 import kotlin.coroutines.resumeWithException
 
 /** The server's refusal, in its own words when it gave any. */
@@ -38,13 +41,29 @@ internal class Http(private val client: OkHttpClient, val url: String, private v
      *
      * @param limitMs how long the server may take over its answer, where that is longer than for most requests.
      */
-    suspend fun ask(path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST", limitMs: Long? = null): JsonElement {
+    suspend fun ask(
+        path: String, body: JsonElement? = null, method: String = if (body == null) "GET" else "POST", cookie: String? = null, limitMs: Long? = null,
+    ): JsonElement {
         val client = if (limitMs == null) client else client.newBuilder().readTimeout(java.time.Duration.ofMillis(limitMs)).build()
         val content = if (method == "GET") null else body?.text?.toRequestBody("application/json".toMediaType()) ?: "".toRequestBody()
-        val request = request(path).method(method, content)
-        val (status, text) = client.newCall(request.build()).answer()
+        val request = request(path).method(method, content).apply { cookie?.let { header("Cookie", it) } }
+        return client.newCall(request.build()).answer(::jsonFrom)
+    }
+
+    /** Sends a form as a web page does, and gives the answer with its headers. [patience] is how long the server may take for it. */
+    suspend fun send(path: String, form: RequestBody, patience: Duration): Pair<JsonElement, Headers> =
+        client.newBuilder().readTimeout(patience).build().newCall(request(path).post(form).build()).answer { jsonFrom(it) to it.headers }
+
+    /** Hands over an answer as it arrives, for one too large to keep. [read] may block. */
+    suspend fun <T> receive(path: String, read: (Response) -> T): T = client.newCall(request(path).build()).answer {
+        if (!it.isSuccessful) jsonFrom(it)
+        read(it)
+    }
+
+    private fun jsonFrom(response: Response): JsonElement {
+        val text = response.body.string()
         val json = parse(text) ?: JsonPrimitive(text)
-        if (status !in 200..299) throw ServerError(status, messageFrom(json).ifEmpty { "Signal K answered with an error ($status)." })
+        if (!response.isSuccessful) throw ServerError(response.code, messageFrom(json).ifEmpty { "Signal K answered with an error (${response.code})." })
         return json
     }
 
@@ -106,12 +125,12 @@ private fun parse(text: String): JsonElement? = try {
     null
 }
 
-private suspend fun Call.answer(): Pair<Int, String> = suspendCancellableCoroutine { waiting ->
+private suspend fun <T> Call.answer(read: (Response) -> T): T = suspendCancellableCoroutine { waiting ->
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
         override fun onResponse(call: Call, response: Response) {
-            val answer = runCatching { response.use { it.code to it.body.string() } }
+            val answer = runCatching { response.use(read) }
             waiting.resumeWith(answer)
         }
     })

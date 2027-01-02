@@ -108,6 +108,11 @@ public final class Session: Identifiable {
     @ObservationIgnored var sourceNameReads = 0
     /// How the restart someone asked for is going, until Signal K is back.
     public private(set) var serverRestart: Restart?
+    /// How the restore that was last asked for here is going.
+    public internal(set) var restoring = Restore()
+    /// The connection that the server's events come on, once the server has repeated its last ones there.
+    @ObservationIgnored private var events: URLSessionWebSocketTask?
+    var hearsEvents: Bool { events != nil }
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
@@ -1006,14 +1011,22 @@ public final class Session: Identifiable {
             socket.cancel(with: .goingAway, reason: nil)
             // Nobody says how many there are now.
             connections.rates = [:]
+            // The next one can be open already.
+            if events === socket {
+                events = nil
+                restoring.lose()
+            }
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
+                noteOpening(of: socket, by: message)
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
                     if self.link === link { connections.hear(statistics: message["data"]) }
+                } else if message["type"]?.string == "RESTORESTATUS" {
+                    if self.link === link { hear(restore: message["data"]) }
                 } else {
                     if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
                     keepHouse(link) { $0.hear(event: message) }
@@ -1055,6 +1068,23 @@ public final class Session: Identifiable {
         if next != housekeeping { housekeeping = next }
     }
 
+    /// To whoever connects, the server repeats the last event of each kind, an earlier restore's among them. Then it sends
+    /// this one, which it can also have repeated before.
+    func noteOpening(of socket: URLSessionWebSocketTask, by message: JSON) {
+        guard events !== socket, message["type"]?.string == "DEBUG_SETTINGS" else { return }
+        events = socket
+        restoring.lose()
+    }
+
+    /// A restore that worked waits for a restart, whoever asked for it. One that is over before anyone listens says only
+    /// that it is complete.
+    func hear(restore data: JSON?) {
+        guard let link, let status = Restore.Status(data) else { return }
+        let isWaiting = housekeeping.saved.contains(Backups.restart)
+        let waits = restoring.hear(status, isWaiting: isWaiting)
+        if waits != isWaiting { keepHouse(link) { if waits { $0.needsRestart(for: Backups.restart) } else { $0.needsNoRestart(for: Backups.restart) } } }
+    }
+
     private func forgetHousekeeping() {
         dismissalReads += 1
         waitingForReturn?.cancel()
@@ -1064,6 +1094,7 @@ public final class Session: Identifiable {
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
+        restoring = Restore()
         (connectionReads, sourceNameReads) = (connectionReads + 1, sourceNameReads + 1)
         connections = Connections()
     }
@@ -1223,7 +1254,10 @@ public final class Session: Identifiable {
         guard let restart = serverRestart else { return }
         waitingForReturn?.cancel()
         serverRestart = nil
-        if restart.isUnderWay { housekeeping.restarted() }
+        if restart.isUnderWay {
+            housekeeping.restarted()
+            restoring.forget()
+        }
     }
 
     // MARK: - Signing in

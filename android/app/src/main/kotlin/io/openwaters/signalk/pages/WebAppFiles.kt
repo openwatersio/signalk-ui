@@ -389,7 +389,7 @@ private fun Context.isEmpty(file: Uri): Boolean = try {
 }
 
 /** What someone called it, which can differ from the name they were offered. */
-private fun Context.nameOf(file: Uri): String? = try {
+internal fun Context.nameOf(file: Uri): String? = try {
     read(file, OpenableColumns.DISPLAY_NAME)
 } catch (_: RuntimeException) {
     null

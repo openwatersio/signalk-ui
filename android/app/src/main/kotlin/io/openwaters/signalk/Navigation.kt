@@ -76,6 +76,7 @@ sealed class Screen(val address: String) {
     data class AccessDevice(val id: String) : Screen("access-device $id")
     /** Which source Signal K prefers when several report the same thing. */
     data object SourcePriority : Screen("source-priority")
+    data object Backups : Screen("backups")
     /** Where the boat's settings are without the web UI. */
     data object StandardAdmin : Screen("admin")
     /** Signal K's documentation. */
@@ -125,7 +126,7 @@ sealed class Screen(val address: String) {
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, Backups, StandardAdmin, Help).first { it.address == address }
         }
     }
 }

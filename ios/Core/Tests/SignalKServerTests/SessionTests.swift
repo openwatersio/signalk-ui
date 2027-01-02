@@ -747,6 +747,101 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         return session
     }
 
+    /// The way answers in the server's place, so nothing is restored.
+    @Test func hearsOnlyOfTheRestoreItAskedFor() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer(Backups.checkPath, with: #"["settings.json","resources/"]"#)
+        way.answer(Backups.restorePath, with: "not exting restore file", status: 400)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        defer { session.stop() }
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let file = FileManager.default.temporaryDirectory.appending(path: "signalk-\(UUID().uuidString).backup")
+        try Data("zip".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let backup = try await session.check(backup: file)
+        #expect(backup.names == ["settings.json", "resources/"])
+
+        let keeping = Task { await session.keepHousekeeping() }
+        defer { keeping.cancel() }
+        // The last restore's, which the server sends to whoever connects. It still waits for its restart.
+        func say(_ state: String) { session.hear(restore: .object(["state": .string(state)])) }
+        say("Complete")
+        #expect(!session.restoring.isDone)
+        #expect(session.housekeeping.saved == ["Restored backup"])
+        await #expect(throws: ServerError(status: 400, message: "not exting restore file")) { try await session.restore(["settings.json"], from: backup) }
+        #expect(!session.restoring.isWorking)
+        way.answer(Backups.restorePath, with: "", status: 202)
+        try await session.restore(["settings.json"], from: backup)
+        say("Copying Files")
+        #expect(session.restoring.progress == "Copying Files")
+        session.signOut()
+        #expect(session.restoring == Restore())
+    }
+
+    /// The way answers in the server's place, so nothing is restored.
+    @Test func aRestoreThatFailsOrIsLostIsNoSuccess() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer(Backups.checkPath, with: #"["settings.json"]"#)
+        way.answer(Backups.restorePath, with: "", status: 202)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        defer { session.stop() }
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let file = FileManager.default.temporaryDirectory.appending(path: "signalk-\(UUID().uuidString).backup")
+        try Data("zip".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let backup = try await session.check(backup: file)
+        // Nothing would say how it goes, so it isn't asked for.
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) { try await session.restore(backup.names, from: backup, within: 0.3) }
+        #expect(!session.restoring.isWorking)
+        #expect(!way.asked.contains("POST \(Backups.restorePath)"))
+
+        // One that is on its way is waited for.
+        let keeping = Task { await session.keepHousekeeping() }
+        try await session.restore(backup.names, from: backup)
+        #expect(session.restoring.isWorking)
+        for state in ["Copying Files", "error", "Complete"] { session.hear(restore: .object(["state": .string(state)])) }
+        #expect(session.restoring.problem == "Couldn’t restore it")
+        #expect(session.housekeeping.saved.isEmpty)
+
+        // A copy can fail after the server has said that it is complete.
+        func say(_ state: String) { session.hear(restore: .object(["state": .string(state)])) }
+        try await session.restore(backup.names, from: backup)
+        for state in ["Copying Files", "Complete"] { say(state) }
+        #expect(session.restoring.isDone && session.housekeeping.saved == ["Restored backup"])
+        say("error")
+        #expect(session.restoring.problem == "Couldn’t restore it" && session.housekeeping.saved.isEmpty)
+
+        // The answer never comes, and nothing says that the server has started.
+        way.cut(Backups.restorePath)
+        try await session.restore(backup.names, from: backup, within: 0.3)
+        #expect(session.restoring.problem == "Can’t reach the server.")
+        // The answer never comes, and the server is heard to have started.
+        let lost = Task { try await session.restore(backup.names, from: backup) }
+        await until("gives up on the answer") { session.restoring.isUnanswered }
+        say("Copying Files")
+        try await lost.value
+        #expect(session.restoring.progress == "Copying Files" && session.restoring.isWorking)
+        say("Complete")
+        #expect(session.restoring.isDone)
+
+        way.answer(Backups.restorePath, with: "", status: 202)
+        try await session.restore(backup.names, from: backup)
+        #expect(session.restoring.isWorking)
+        keeping.cancel()
+        await keeping.value
+        #expect(session.restoring.problem == "Can’t reach the server.")
+        session.hear(restore: .object(["state": "Complete"]))
+        #expect(!session.restoring.isDone)
+        _ = try await session.check(backup: file)
+        #expect(session.restoring.problem == nil)
+    }
+
     /// Saving a page nobody changed sends back what the server had, so a second save changes nothing.
     @Test(arguments: ["boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
         let file = try #require(SettingsFile.all[name])
@@ -971,6 +1066,7 @@ private final class Way: @unchecked Sendable {
                     // With one request on each connection, none gets past.
                     return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
                 }
+                if page.status == 0 { return near.cancel() }
                 let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
                 queue.asyncAfter(deadline: .now() + page.delay) {
                     near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
@@ -994,6 +1090,9 @@ private final class Way: @unchecked Sendable {
     func answer(_ path: String, with body: String, status: Int = 200, after delay: Double = 0) {
         queue.sync { pages[path] = (body, status, delay) }
     }
+
+    /// Takes a request and closes the connection without an answer.
+    func cut(_ path: String) { answer(path, with: "", status: 0) }
 
     private func join(_ near: NWConnection, after first: Data? = nil) {
         let far = NWConnection(to: server, using: .tcp)

@@ -10,6 +10,8 @@ enum SettingsStep: Hashable {
     case unitPresets
     /// Who can sign in to the boat, and the displays and apps an admin let in.
     case users, accessDevices
+    /// Saving what Signal K keeps, and putting it back.
+    case backups
     /// The boat's settings, on the boat.
     case web(WebApp)
     /// A page of the boat's settings that is a file, by its name.
@@ -21,7 +23,7 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .backups, .connections, .web, .form: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -29,7 +31,7 @@ enum SettingsStep: Hashable {
     /// Whether Settings closes it for someone who is no admin. The boat's sets of units, users and devices close themselves.
     fileprivate var isForAdmins: Bool {
         switch self {
-        case .connections, .web: true
+        case .backups, .connections, .web: true
         case .boat, .units, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
         }
     }
@@ -76,6 +78,7 @@ struct SettingsView: View {
                 case .connections(let step): ConnectionsPage(step: step)
                 case .users: UsersView()
                 case .accessDevices: AccessDevicesView()
+                case .backups: BackupsView()
                 case .web(let app): WebAppView(app: app)
                 case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
                 }
@@ -139,7 +142,7 @@ private struct BoatView: View {
                     Section {
                         // The pages the app draws itself need nothing installed on the boat.
                         let groups = BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion)
-                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil }, id: \.address) { page in
+                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil || $0.address == Backups.address }, id: \.address) { page in
                             row(page.address) { Text(page.title) }
                         }
                         NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin))
@@ -194,7 +197,7 @@ private struct BoatView: View {
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list), Backups.address: .backups]
 }
 
 struct AppearanceView: View {
