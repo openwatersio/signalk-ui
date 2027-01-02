@@ -211,8 +211,12 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         place = Place.HOME
     }
 
-    /** Goes on with a page under another address, such as a connection's whose name changed, which is its ID. */
-    fun move(from: Screen, to: Screen) {
+    /**
+     * Goes on with a page under another address, such as a connection's whose name changed, which is its ID. The answer can
+     * come once another boat is open, whose connection of that name keeps its page.
+     */
+    fun move(boat: String, from: Screen, to: Screen) {
+        if (boat != this.boat) return
         for (stack in stacks.values) for (index in stack.indices) if (stack[index] == from) stack[index] = to
     }
 

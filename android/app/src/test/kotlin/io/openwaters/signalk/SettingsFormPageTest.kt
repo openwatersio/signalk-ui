@@ -119,6 +119,7 @@ class SettingsFormPageTest {
         "/skServer/vessel" -> page(vessel, request) { vessel = it }
         "/signalk/v2/api/vessels/self/sensors/gnss" -> page(antennas, request) { antennas = it }.let { if (request.method == "PUT" && it.code == 200) json(saved) else it }
         "/skServer/positionSources" -> json(sources, listing)
+        "/skServer/providers" -> json("""[{"id":"plotter","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"tcp","host":"10.0.0.5","port":10110}}]""")
         "/skServer/settings" -> page(settings, request) { settings = it }
         else -> json("{}", 404)
     }
@@ -452,7 +453,23 @@ class SettingsFormPageTest {
         val navigator = openTheBoatsPage()
         see("Standard admin UI")
         assertEquals(false, isThere("Background"))
-        for (drawn in listOf("Boat", "GPS antennas")) row(drawn).assertExists()
+        // Security is one of the web's only.
+        assertEquals(false, isThere("Security"))
+        for (drawn in listOf("Boat", "GPS antennas", "Users", "Devices", "Source priority", "Units")) {
+            scrollTo(drawn)
+            row(drawn).assertExists()
+        }
+        scrollTo("Connections")
+        row("Connections").performClick()
+        see("plotter")
+        assertEquals(Screen.Connections, navigator.current)
+        row("plotter").performClick()
+        see("Enabled")
+        compose.runOnIdle { navigator.open(Screen.ConnectionSettings("plotter")) }
+        see("Connection method")
+        compose.runOnIdle { navigator.back(); navigator.back(); navigator.back() }
+        see("Data timeouts")
+        scrollTo("Data timeouts")
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

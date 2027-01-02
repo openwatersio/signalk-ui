@@ -7,10 +7,19 @@ public enum BoatSettings {
         public let pages: [Page]
     }
 
-    /// A page the web UI has. The app opens it there.
+    /// A page the web UI has. The app opens it there, unless it draws it itself.
     public struct Page: Sendable, Equatable {
         public let title: String
         public let address: String
+    }
+
+    /// The pages the app has one of its own for, by their address in the web UI. It also draws the ones in `SettingsFile.drawn`.
+    public enum OwnPage: String, CaseIterable, Sendable {
+        case users = "/settings/users"
+        case devices = "/settings/devices"
+        case priority = "/settings/priority"
+        case units = "/settings/units"
+        case connections = "/settings/connections"
     }
 
     /// An installed plugin, by its package name and the name it is shown by.
@@ -25,7 +34,17 @@ public enum BoatSettings {
     /// - Parameters:
     ///   - version: Signal K's, once it is known.
     ///   - plugins: the installed ones, in the order they are listed.
-    public static func groups(isSecure: Bool, version: String?, plugins: [Plugin] = []) -> [Group] {
+    ///   - hasWebUI: whether the boat has the web UI. Without it there are only the pages that the app draws itself, which need
+    ///     nothing installed on the boat.
+    public static func groups(isSecure: Bool, version: String?, plugins: [Plugin] = [], hasWebUI: Bool = true) -> [Group] {
+        let all = allGroups(isSecure: isSecure, version: version, plugins: plugins)
+        if hasWebUI { return all }
+        return all.map { group in
+            Group(title: group.title, hasVersion: false, pages: group.pages.filter { OwnPage(rawValue: $0.address) != nil || SettingsFile.drawn(at: $0.address) != nil })
+        }.filter { !$0.pages.isEmpty }
+    }
+
+    private static func allGroups(isSecure: Bool, version: String?, plugins: [Plugin]) -> [Group] {
         func group(_ title: String?, hasVersion: Bool = false, _ pages: [(String, String)]) -> Group {
             Group(title: title, hasVersion: hasVersion, pages: pages.map { Page(title: $0, address: "/settings/\($1)") })
         }

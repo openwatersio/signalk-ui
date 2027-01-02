@@ -312,6 +312,16 @@ final class AppTests: XCTestCase {
             picture("9b More of it", after: 1)
             app.swipeDown()
         }
+        if !hasWebUI {
+            // The app's own pages don't need it. A list only has the rows near what shows.
+            let connections = labeled("Connections")
+            for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+            XCTAssertFalse(app.buttons["Background"].exists, "A page of the web UI is listed without it")
+            open(connections, to: app.navigationBars["Connections"])
+            goBack()
+            let admin = app.buttons["Standard admin UI"]
+            for _ in 0..<4 where !appears(admin, within: 2) || !admin.isHittable { app.swipeUp() }
+        }
         open(app.buttons[hasWebUI ? "Background" : "Standard admin UI"].firstMatch, to: app.webViews.firstMatch)
         see(app.webViews.staticTexts[hasWebUI ? "Background" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
@@ -366,6 +376,7 @@ final class AppTests: XCTestCase {
             for _ in 0..<4 where !app.staticTexts["Signed in as admin"].exists { app.swipeDown() }
         } else {
             goBack()
+            for _ in 0..<4 where !app.staticTexts["Signed in as admin"].exists { app.swipeDown() }
         }
         see(app.staticTexts["Signed in as admin"])
         goBack()
@@ -678,7 +689,7 @@ final class AppTests: XCTestCase {
         func isLogged() async throws -> Bool? {
             (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["logging"] as? Bool
         }
-        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        // The boat's page lists all of its settings, whether or not this checkout has been built.
         let way = try await Way(to: servers[1])
         way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
         launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
@@ -738,7 +749,7 @@ final class AppTests: XCTestCase {
         }
         // Nothing sends to this one, or to the one that is added.
         try await admin("POST", list, ["id": taken, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": 41995]])
-        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        // The boat's page lists all of its settings, whether or not this checkout has been built.
         let way = try await Way(to: servers[1])
         way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
         launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
@@ -896,7 +907,7 @@ final class AppTests: XCTestCase {
         func isEnabled() async throws -> Bool? {
             (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["enabled"] as? Bool
         }
-        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        // The boat's page lists all of its settings, whether or not this checkout has been built.
         let way = try await Way(to: servers[1])
         way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
         // For pictures in the look someone names.
@@ -1087,7 +1098,7 @@ final class AppTests: XCTestCase {
 
     /// An admin adds, changes and removes a user, then renames and removes a device, with the web's words throughout.
     @MainActor func testUsersAndDevices() async throws {
-        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        // The boat's page lists all of its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
         let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[1] + "/ui/")!)
         guard (answer as? HTTPURLResponse)?.statusCode == 200 else { return }
         let server = Boat(address: servers[1])

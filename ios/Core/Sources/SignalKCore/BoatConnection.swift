@@ -26,7 +26,7 @@ public struct BoatConnection: Sendable, Equatable {
 
     /// The web UI's address for it.
     public var page: String { "\(Self.listPage)/\(id.asWebPathPart)" }
-    public static let listPage = "/settings/connections"
+    public static let listPage = BoatSettings.OwnPage.connections.rawValue
 
     public func enabled(_ isEnabled: Bool) -> BoatConnection {
         var fields = fields

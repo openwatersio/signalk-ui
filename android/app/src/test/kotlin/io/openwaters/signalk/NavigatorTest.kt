@@ -88,9 +88,10 @@ class NavigatorTest {
     }
 
     @Test fun aConnectionWithAnotherNameKeepsItsPlace() {
+        inData.show("wren")
         inData.go(Place.SETTINGS)
         listOf(Screen.Connections, Screen.Connection("gps"), Screen.ConnectionSettings("gps")).forEach(inData::open)
-        inData.move(Screen.Connection("gps"), Screen.Connection("mast"))
+        inData.move("wren", Screen.Connection("gps"), Screen.Connection("mast"))
         assertEquals(Screen.ConnectionSettings("gps"), inData.current)
         inData.back()
         assertEquals(listOf(Screen.Connections, Screen.Connection("mast")), inData.behind.takeLast(2))

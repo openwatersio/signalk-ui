@@ -133,18 +133,8 @@ private struct BoatView: View {
                 }
             }
             if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
-                if hasWebUI {
-                    settings
-                } else {
-                    Section {
-                        // The pages the app draws itself need nothing installed on the boat.
-                        let groups = BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion)
-                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil }, id: \.address) { page in
-                            row(page.address) { Text(page.title) }
-                        }
-                        NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin))
-                    }
-                }
+                settings(hasWebUI: hasWebUI)
+                if !hasWebUI { Section { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) } }
             }
         }
         .navigationTitle(session.server.name)
@@ -159,8 +149,10 @@ private struct BoatView: View {
         ) { [signingOut] in signingOut?.signOut() }
     }
 
-    @ViewBuilder private var settings: some View {
-        ForEach(BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion, plugins: session.housekeeping.plugins), id: \.title) { group in
+    private func settings(hasWebUI: Bool) -> some View {
+        let groups = BoatSettings.groups(
+            isSecure: session.access?.isOpen != true, version: session.serverVersion, plugins: session.housekeeping.plugins, hasWebUI: hasWebUI)
+        return ForEach(groups, id: \.title) { group in
             Section {
                 if group.hasVersion {
                     row(BoatSettings.versionPage) {
@@ -177,7 +169,8 @@ private struct BoatView: View {
     }
 
     @ViewBuilder private func row(_ address: String, label: () -> some View) -> some View {
-        if address == "/settings/priority" {
+        switch BoatSettings.OwnPage(rawValue: address) {
+        case .priority:
             // A form is a sheet, and its row looks like the ones that open a page.
             Button { isOrderingSources = true } label: {
                 HStack {
@@ -188,13 +181,13 @@ private struct BoatView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-        } else {
-            NavigationLink(value: Self.own[address] ?? SettingsFormPage.name(at: address).map(SettingsStep.form) ?? .settings(address), label: label)
+        case .users: NavigationLink(value: SettingsStep.users, label: label)
+        case .devices: NavigationLink(value: SettingsStep.accessDevices, label: label)
+        case .units: NavigationLink(value: SettingsStep.unitPresets, label: label)
+        case .connections: NavigationLink(value: SettingsStep.connections(.list), label: label)
+        case nil: NavigationLink(value: SettingsFile.drawn(at: address).map(SettingsStep.form) ?? .settings(address), label: label)
         }
     }
-
-    /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
 }
 
 struct AppearanceView: View {

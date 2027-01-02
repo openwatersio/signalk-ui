@@ -32,6 +32,19 @@ import Testing
         #expect(housekeeping.plugins == [.init(id: "a", name: "Apple"), .init(id: "@x/b", name: "Zebra")])
     }
 
+    /// The app's own pages need nothing installed on the boat, and the web's can't open without the web UI.
+    @Test func listsTheAppsOwnPagesWithoutTheWebUI() {
+        func groups(isSecure: Bool) -> [BoatSettings.Group] {
+            BoatSettings.groups(isSecure: isSecure, version: "2.39.0", plugins: [.init(id: "a", name: "Apple")], hasWebUI: false)
+        }
+        let secure = groups(isSecure: true)
+        let drawn = BoatSettings.OwnPage.allCases.map(\.rawValue) + SettingsFile.drawn.compactMap { SettingsFile.all[$0]?.address }
+        #expect(Set(secure.flatMap(\.pages).map(\.address)) == Set(drawn))
+        #expect(secure.flatMap(\.pages).map(\.title) == ["Boat", "GPS antennas", "Users", "Devices", "Connections", "Source priority", "Data timeouts", "Units"])
+        #expect(secure.allSatisfy { !$0.hasVersion && !$0.pages.isEmpty })
+        #expect(groups(isSecure: false).flatMap(\.pages).map(\.title) == ["Boat", "GPS antennas", "Connections", "Source priority", "Data timeouts", "Units"])
+    }
+
     @Test func opensOnePageOfTheWebUI() {
         #expect(WebApp.page("/settings/history", named: "Settings", hasWebUI: true).open == "/ui/#/settings/history")
         #expect(WebApp.page("/settings/history", named: "Settings", hasWebUI: false).open == "/admin/")

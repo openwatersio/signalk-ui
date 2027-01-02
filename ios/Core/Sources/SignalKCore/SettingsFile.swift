@@ -13,6 +13,12 @@ public struct SettingsFile: Sendable, Equatable {
         (try? JSON.parse(text)).map(SettingsFile.init)
     }
 
+    /// The ones the app draws itself. The rest open in the web UI.
+    public static let drawn = ["antennas", "boat", "timeouts"]
+
+    /// The name of the file for a page of the web UI, where the app draws it.
+    public static func drawn(at address: String) -> String? { drawn.first { all[$0]?.address == address } }
+
     /// The settings an app shows and can't change, by their `id` in the form. A new MMSI makes the boat another one to the app.
     public var fixed: Set<String> { address == "/settings/boat" ? [".mmsi"] : [] }
 

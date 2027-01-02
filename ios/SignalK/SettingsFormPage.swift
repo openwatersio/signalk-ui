@@ -7,12 +7,6 @@ import SwiftUI
 struct SettingsFormPage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
-    /// The pages the app draws itself. The rest of the boat's settings open in the web UI.
-    static let names = ["antennas", "boat", "timeouts"]
-
-    /// The name of the file for a page of the web UI, where the app draws it.
-    static func name(at address: String) -> String? { names.first { SettingsFile.all[$0]?.address == address } }
-
     let file: SettingsFile
 
     /// What the server answered, with the form and the values it gives.

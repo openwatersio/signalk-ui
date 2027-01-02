@@ -264,6 +264,26 @@ class ConnectionSettingsPageTest {
         assertFalse(isThere("There’s no such connection"))
     }
 
+    @Test fun anotherNameOnOneBoatLeavesAnotherBoatsConnectionOpen() {
+        open()
+        val answer = CountDownLatch(1).also { hold = it }
+        field("Name").performTextReplacement("chart")
+        save()
+        val first = servers.all.value.first { it.id == "0" }
+        compose.runOnIdle {
+            servers.open(servers.all.value.first { it.id == "1" })
+            navigator.showNotifications("1")
+        }
+        compose.waitUntil(10_000) { !isThere("Connection method") }
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections); navigator.open(Screen.Connection("plotter")) }
+        see("Enabled")
+        answer.countDown()
+        compose.waitUntil(10_000) { first.connections.value.list?.any { it.id == "chart" } == true }
+        Thread.sleep(200)
+        compose.waitForIdle()
+        assertEquals(Screen.Connection("plotter"), navigator.current)
+    }
+
     /** What is open under Settings, wherever someone is. */
     private fun settingsPages(): List<Screen> = compose.runOnIdle {
         val place = navigator.place

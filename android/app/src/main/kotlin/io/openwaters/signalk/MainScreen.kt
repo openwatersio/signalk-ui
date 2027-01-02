@@ -464,9 +464,9 @@ private fun Destination(
         Screen.Connections -> ConnectionsPage(session, back, navigator::open)
         is Screen.Connection -> ConnectionPage(session, screen.id, back, navigator::open)
         is Screen.ConnectionSettings -> ConnectionSettingsPage(session, screen.id, leave) {
-            navigator.move(Screen.Connection(screen.id), Screen.Connection(it))
+            navigator.move(session.id, Screen.Connection(screen.id), Screen.Connection(it))
             // The open one closes. One that an alarm covers is still there on the way back.
-            if (navigator.current != screen) navigator.move(screen, Screen.ConnectionSettings(it))
+            if (navigator.current != screen) navigator.move(session.id, screen, Screen.ConnectionSettings(it))
         }
         is Screen.NewConnection -> NewConnectionPage(session, null, leave, onFound = { navigator.open(Screen.FoundConnection(screen.form, it)) }) { navigator.closeNewConnection(screen.form) }
         is Screen.FoundConnection -> NewConnectionPage(session, screen.id, leave) { navigator.closeNewConnection(screen.form) }

@@ -26,6 +26,7 @@ import io.openwaters.signalk.Message
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.Antennas
+import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.holdsSameAs
@@ -35,12 +36,18 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
-/** The pages the app draws itself. The rest of the boat's settings open in the web UI. */
+/** The pages the app draws from their files. */
 private val FORMS = listOf("boat", "antennas", "timeouts")
 
-/** What a page of the boat's settings opens, by its address in the web UI. */
-internal fun settingsScreen(address: String): Screen =
-    FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
+/** What a page of the boat's settings opens, by its address in the web UI. One the app doesn't draw opens there. */
+internal fun settingsScreen(address: String): Screen = when (address) {
+    "/settings/users" -> Screen.Users
+    "/settings/devices" -> Screen.AccessDevices
+    "/settings/priority" -> Screen.SourcePriority
+    "/settings/units" -> Screen.UnitPresets
+    BoatConnection.LIST_PAGE -> Screen.Connections
+    else -> FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
+}
 
 /** What the server answered, with the form and the values it gives. */
 private class Loaded(file: SettingsFile, val answer: JsonObject, choices: Map<String, List<String>>) {
