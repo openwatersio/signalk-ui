@@ -157,8 +157,8 @@ struct DashboardPage: View {
         let spacing: CGFloat = switch shown.spacing { case .none: 0; case .tight: 8; case .loose: 16 }
         let hasPane = placed.contains { if case .pane = $0.content { true } else { false } }
         // A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter,
-        // unless an icon is among them, whose name needs the room.
-        let least = (hasPane && placed.allSatisfy(\.hasSurface) ? 75 : 96) * rowHeight / 124
+        // so a chart fits a short screen.
+        let least = (hasPane ? 75 : 96) * rowHeight / 124
         let room = height - spacing - (hasPhoto ? PhotoCredit.height : 0)
         let row = grid == nil ? rowHeight + spacing : max(least, room / CGFloat(down))
         // Only what has a surface has lines around it.
@@ -230,9 +230,14 @@ struct DashboardPage: View {
         switch item {
         case .app(let app):
             NavigationLink(value: Step.app(app)) {
-                VStack(spacing: 4) {
-                    AppIcon(app: app)
-                    Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
+                // Smaller in a short cell, so there is room for the name.
+                ViewThatFits(in: .vertical) {
+                    ForEach([60.0, 36], id: \.self) { size in
+                        VStack(spacing: 4) {
+                            AppIcon(app: app, size: size)
+                            Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWhole ? .center : .top)
                 .contentShape(.rect)

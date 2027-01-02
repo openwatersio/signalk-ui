@@ -163,8 +163,8 @@ fun HomePage(
                     arranged.Show(padding) { content ->
                         if (content is Dashboard.Content.Pane) Pane(content, open) { app, size -> AppIcon(app, url, isConnected = state.url != null, pictures, size) }
                         else when (val item = (content as Dashboard.Content.Item).item) {
-                            is Home.Item.App -> AppTile(item.app, isCentered = arranged.grid != null, open) {
-                                AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp)
+                            is Home.Item.App -> AppTile(item.app, isCentered = arranged.grid != null, open) { size ->
+                                AppIcon(item.app, url, isConnected = state.url != null, pictures, size)
                             }
                             is Home.Item.Tile -> WidgetTile(
                                 data.data.draw(item.widget, definitions), item.size, if (editing == null) onValue else ({}),
@@ -213,10 +213,10 @@ private class Arranged(shown: Dashboard?, width: Dp, height: Dp, scale: Float) {
     val spacing = when (shown?.spacing) { Dashboard.Spacing.NONE -> 0.dp; Dashboard.Spacing.TIGHT -> 8.dp; else -> 16.dp }
     val rows = maxOf(grid?.rows ?: 0, placed.maxOfOrNull { it.place.row + it.place.height } ?: 0)
 
-    /** A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter, unless an icon is among them, whose name needs the room. */
+    /** A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter, so a chart fits a short screen. */
     fun rowIn(room: Dp): Dp {
         if (grid == null) return rowHeight + spacing
-        val least = rowHeight * (if (placed.any { it.content is Dashboard.Content.Pane } && placed.all { it.hasSurface }) 75 / 124f else 96 / 124f)
+        val least = rowHeight * (if (placed.any { it.content is Dashboard.Content.Pane }) 75 / 124f else 96 / 124f)
         return maxOf(least, room / rows)
     }
 }
@@ -246,8 +246,8 @@ private fun Pane(pane: Dashboard.Content.Pane, onApp: (BoatApp) -> Unit, icon: @
     val app = pane.app
     if (app == null) Message("${pane.name} isn’t here", "It may have been disabled or uninstalled.")
     else BoxWithConstraints(Modifier.clickable(role = Role.Button) { onApp(app) }) {
-        // Smaller in a short pane, so there is room for the name.
-        val size = if (maxHeight < 200.dp) 48.dp else 96.dp
+        // Smaller in a short pane, so there is room for two lines of the name.
+        val size = (maxHeight - 44.dp - 48.dp * LocalDensity.current.fontScale).coerceIn(48.dp, 96.dp)
         Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             icon(app, size)
             Text(app.name, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -256,13 +256,19 @@ private fun Pane(pane: Dashboard.Content.Pane, onApp: (BoatApp) -> Unit, icon: @
 }
 
 @Composable
-private fun AppTile(app: BoatApp, isCentered: Boolean, onApp: (BoatApp) -> Unit, icon: @Composable () -> Unit) = Column(
+private fun AppTile(app: BoatApp, isCentered: Boolean, onApp: (BoatApp) -> Unit, icon: @Composable (Dp) -> Unit) = BoxWithConstraints(
     Modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button) { onApp(app) },
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(4.dp, if (isCentered) Alignment.CenterVertically else Alignment.Top),
 ) {
-    icon()
-    Text(app.name, style = MaterialTheme.typography.labelMedium.copy(shadow = onPhoto.takeIf { LocalPhoto.current != null }), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // Smaller in a short cell, so there is room for the name.
+    val size = (maxHeight - 4.dp - 20.dp * LocalDensity.current.fontScale).coerceIn(32.dp, 56.dp)
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, if (isCentered) Alignment.CenterVertically else Alignment.Top),
+    ) {
+        icon(size)
+        Text(app.name, style = MaterialTheme.typography.labelMedium.copy(shadow = onPhoto.takeIf { LocalPhoto.current != null }), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
