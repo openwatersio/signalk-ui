@@ -19,11 +19,11 @@ Whoever runs a server can see your requests to it, and decides what it keeps. Th
 
 ## Plugin icons and pictures
 
-A server's admin can see its plugins in the apps, with their icons. Most icons come from the server itself.
+A server's admin can see plugins in the apps, with their icons. Most icons come from the server itself.
 
-On an iPhone or iPad, when the server doesn't have a plugin's icon, the app gets it from the web address the server gives for it. That is usually a public site that holds the files of published plugins, such as `unpkg.com`. The site can see your IP address and which icon was asked for, which can show what is installed on your boat. The app sends it no cookies and nothing about your sign-in. On Android the app itself gets icons only from your server.
+On an iPhone or iPad, when the server doesn't have a plugin's icon, the app gets it from the web address the server gives for it. That is usually a public site that holds the files of published plugins, such as `unpkg.com`. The site can see your IP address and which icon was asked for, which can show what is installed on your boat or which plugins you looked at. The app sends it no cookies and nothing about your sign-in. On Android the app itself gets icons only from your server.
 
-On both, the pages for a plugin's details, and for finding, installing and updating plugins, are your server's own web pages, shown inside the app. They can load icons, screenshots and other pictures from sites like that one.
+On both, some pages about plugins are your server's own web pages, shown inside the app. They can load icons, screenshots and other pictures from sites like that one.
 
 ## Apps from your server
 
