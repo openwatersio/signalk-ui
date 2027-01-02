@@ -51,7 +51,7 @@ class UnitPresetsPageTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun json(text: String) = Json.parseToJsonElement(text)
-    private val list = json("""{"builtIn":[{"name":"nautical-metric","displayName":"Nautical (Metric)"}],"custom":[{"name":"ours","displayName":"Our own"}]}""")
+    private val list = json("""{"builtIn":[{"name":"nautical-metric","displayName":"Nautical (Metric)"}],"custom":[{"name":"ours","displayName":"Our own"},{"name":"summer","displayName":"Summer"}]}""")
     private val definitions = json(
         """{"m/s":{"conversions":{"kn":{"symbol":"kn","longName":"knots"},"km/h":{"symbol":"km/h","longName":"kilometers per hour"}}},"V":{"conversions":{}}}""",
     )
@@ -69,12 +69,14 @@ class UnitPresetsPageTest {
     private var backs = 0
 
     private fun show(content: @Composable () -> Unit) = compose.setContent { SignalKTheme(Look.LIGHT, content = content) }
+    /** Why the boat doesn't take what is saved. */
+    private var refusal: ServerError? = null
     /** What the boat says its default is when it is asked again, or the reason it doesn't say. */
     private var defaultNow: Result<String?> = Result.success("nautical-metric")
 
     private fun showForm(id: String, preset: JsonObject?, boat: String? = "nautical-metric") = show {
         UnitPresetForm(
-            id, UnitPresetRead(preset, list, definitions, boat), { backs++ }, { saveAs, saved -> sent += "${saveAs ?: "new"} $saved"; answer.await() },
+            id, UnitPresetRead(preset, list, definitions, boat), { backs++ }, { saveAs, saved -> refusal?.let { throw it }; sent += "${saveAs ?: "new"} $saved"; answer.await() },
             { sent += "delete"; answer.await() }, onDefault = { defaultNow.getOrThrow() },
         )
     }
@@ -280,13 +282,48 @@ class UnitPresetsPageTest {
 
     @Test fun aNameAnotherPresetHasIsNotSaved() {
         showForm("ours", ours)
-        field("Name").performTextReplacement("Nautical (Metric)")
+        // The boat says so when it saves, whatever the list the form opened with has.
+        refusal = ServerError(409, "Another preset has this name")
+        field("Name").performTextReplacement("Winter")
         touch("Save")
         compose.onNodeWithText("Another preset has this name").assertIsDisplayed()
+        // The field says it, so the top of the form doesn't.
+        compose.onNodeWithText("Couldn’t save.", substring = true).assertDoesNotExist()
+        assertEquals(0, backs)
         field("Name").performTextReplacement(" ")
         touch("Save")
         compose.onNodeWithText("Give it a name").assertIsDisplayed()
         assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun aNameThatBecameFreeIsSaved() {
+        answer.complete(Unit)
+        showForm("ours", ours)
+        // Another preset had it when the form opened, and the boat takes it now.
+        field("Name").performTextReplacement("Summer")
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(1, sent.size)
+        assertEquals(1, backs)
+    }
+
+    @Test fun aPresetDeletedSinceTheFormOpenedSaysSoAndKeepsTheForm() {
+        showForm("ours", ours)
+        refusal = ServerError(404, "There’s no such preset")
+        field("Name").performTextReplacement("Winter")
+        touch("Save")
+        compose.onNodeWithText("Couldn’t save. There’s no such preset").assertIsDisplayed()
+        assertEquals(0, backs)
+    }
+
+    @Test fun aSettingTakenAwayAndChosenAgainIsNoChange() {
+        showForm("ours", ours)
+        choose("Speed decimal places", "Automatic")
+        choose("Speed decimal places", "12.3")
+        touch("Save")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), sent)
+        assertEquals(1, backs)
     }
 
     @Test fun aPresetThatWasNotChangedIsNotSentAgain() {
@@ -332,9 +369,11 @@ class UnitPresetsPageTest {
         touch("Save")
         compose.onNodeWithText("Give it a name").assertIsDisplayed()
         // Its own name is taken, by itself.
+        refusal = ServerError(409, "Another preset has this name")
         field("Name").performTextInput("Nautical (Metric)")
         touch("Save")
         compose.onNodeWithText("Another preset has this name").assertIsDisplayed()
+        refusal = null
         field("Name").performTextReplacement("Ours")
         touch("Save")
         compose.waitForIdle()
