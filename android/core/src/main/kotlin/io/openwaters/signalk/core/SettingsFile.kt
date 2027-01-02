@@ -189,7 +189,33 @@ internal fun isSame(one: JsonElement?, other: JsonElement?) = one?.text == other
 /** Whether two values hold the same, in whatever order their fields are and however a number was written. */
 fun JsonElement.holdsSameAs(other: JsonElement): Boolean = when {
     this is JsonObject && other is JsonObject -> keys == other.keys && all { (key, value) -> value.holdsSameAs(other.getValue(key)) }
+    this is JsonArray && other is JsonArray -> size == other.size && indices.all { this[it].holdsSameAs(other[it]) }
     else -> isSame(this, other)
+}
+
+/**
+ * These settings with what someone changed in them since [from], put onto [onto]: what the boat has by now. A setting
+ * they left alone follows the boat, so that a save doesn't put back what someone else changed meanwhile.
+ */
+fun JsonObject.rebased(from: JsonObject, onto: JsonObject): JsonObject {
+    fun isGroup(value: JsonElement?) = value == null || value is JsonObject
+    // In the boat's order, so that a save moves nothing in what is saved.
+    val settings = (onto.keys + keys + from.keys).mapNotNull { name ->
+        val mine = this[name]
+        val was = from[name]
+        val now = onto[name]
+        val isLeftAlone = if (mine == null || was == null) mine == was else mine.holdsSameAs(was)
+        val value = when {
+            isLeftAlone -> now
+            // A group is gone here once its last setting is cleared, and gone there when someone removed it. What each side did
+            // to the settings in it still counts one by one.
+            isGroup(mine) && isGroup(was) && isGroup(now) && listOf(mine, was, now).count { it != null } >= 2 ->
+                (mine as? JsonObject ?: EMPTY).rebased(was as? JsonObject ?: EMPTY, now as? JsonObject ?: EMPTY).takeIf { it.isNotEmpty() }
+            else -> mine
+        }
+        value?.let { name to it }
+    }
+    return JsonObject(settings.toMap())
 }
 
 /** Whether a value counts as on, as the web's code reads it. */

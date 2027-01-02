@@ -232,7 +232,8 @@ function Installed({ plugin: e }: { plugin: Plugin }) {
     <>
       <Overview plugin={e} />
       <div className="mt-6">
-        {plugin ? (
+        {/* Nor a screen of its own, which would save them too. */}
+        {plugin && !e.installed!.cantRun ? (
           <PluginSettings key={plugin.id} plugin={plugin} />
         ) : (
           <p className="px-1 text-muted-foreground">No settings</p>
@@ -243,14 +244,15 @@ function Installed({ plugin: e }: { plugin: Plugin }) {
 }
 
 function Overview({ plugin: e }: { plugin: Plugin }) {
-  const { plugin, status, version, blockedUpdate } = e.installed!
+  const { plugin, status, version, blockedUpdate, cantRun } = e.installed!
   const history = useQuery(queries.history).data
   const lastError = status?.lastError !== status?.message && status?.lastError
   // "Started" says nothing the switch doesn't. The last problem is worth knowing even once it has passed.
   const hasNews = !!status?.message && status.message !== 'Started' && !!plugin?.data?.enabled
   return (
     <Card>
-      {plugin && <Enabled plugin={plugin} />}
+      {/* The server takes no options for one that can't run, so the switch could only fail. */}
+      {plugin && !cantRun && <Enabled plugin={plugin} />}
       {status && (hasNews || lastError) && (
         <div className="relative px-4 py-3 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border">
           <p className="font-medium">Status</p>
