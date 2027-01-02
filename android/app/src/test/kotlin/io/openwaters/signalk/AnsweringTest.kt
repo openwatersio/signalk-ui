@@ -34,6 +34,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -53,6 +54,7 @@ import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.pages.FullScreen
 import io.openwaters.signalk.pages.Leaving
 import io.openwaters.signalk.server.Clients
+import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
@@ -227,6 +229,8 @@ class AnsweringTest {
             val app = @Composable { SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} } }
             if (turns) DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size), app) else app()
         }
+        // A dashboard that arrives moves the places in the menu, and a touch would miss the one it was for. A locked boat has none.
+        compose.waitUntil(10_000) { servers.open.value!!.run { !home.value.isLoading || state.value.connection == Connection.LOCKED } }
         go("Notifications")
         see(first)
     }
@@ -323,6 +327,8 @@ class AnsweringTest {
 
     private fun clearAll() {
         compose.onNodeWithContentDescription("More").performClick()
+        // It is off until the boat has answered the last one.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Clear all") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Clear all").performClick()
     }
 
@@ -340,6 +346,15 @@ class AnsweringTest {
         see("Couldn’t clear it. It may have ended, or been answered somewhere else.")
         assertEquals(emptyList<String>(), answers.toList())
         see("Emergency")
+    }
+
+    @Test fun oneIsNotClearedWhenTheBoatWentAwayWhileItWasAsked() {
+        arriveAcknowledged()
+        // What was heard last stays on screen, and may no longer be so.
+        onAsked = { sockets.forEach { it.close(1001, null) } }
+        clearAll()
+        see("Couldn’t clear it. Can’t reach Signal K.")
+        assertEquals(emptyList<String>(), answers.toList())
     }
 
     @Test fun oneAcknowledgedAgainSinceIsNotCleared() {
@@ -511,6 +526,7 @@ class AnsweringTest {
         hasAlarm = false
         requests = "[]"
         arrive(first = "$longName can’t run")
+        seeAll(2)
         compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
         see("Dismiss")
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
@@ -551,13 +567,14 @@ class AnsweringTest {
         installing = """[{"name":"wind","displayName":"Wind"}]"""
     }
 
-    /** Each of the four comes from an answer of its own. */
-    private fun seeWhatIsNeeded() = listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "can’t run").forEach(::see)
+    /** Each row comes from an answer of its own, and moves those below it. A touch meanwhile would miss the one it was for. */
+    private fun seeAll(count: Int) =
+        listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "can’t run").takeLast(count).forEach(::see)
 
     @Test fun whatSignalKNeedsComesAfterTheBoatAndRequests() {
         needMuch()
         arrive()
-        seeWhatIsNeeded()
+        seeAll(4)
         val tops = listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "$longName can’t run")
             .map { compose.onNodeWithText(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
@@ -566,7 +583,7 @@ class AnsweringTest {
     @Test fun theKindsHaveNoHeadings() {
         needMuch()
         arrive()
-        seeWhatIsNeeded()
+        seeAll(4)
         listOf("Boat", "Access requests", "Signal K").forEach { compose.onAllNodes(hasText(it)).assertCountEquals(0) }
     }
 
@@ -577,6 +594,7 @@ class AnsweringTest {
         hasAlarm = false
         requests = "[]"
         arrive(first = "$longName can’t run")
+        seeAll(2)
         val title = compose.onNode(hasText("$longName can’t run"), useUnmergedTree = true)
         val before = title.getBoundsInRoot()
         compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
@@ -598,7 +616,7 @@ class AnsweringTest {
         needMuch()
         dismissing = 500
         arrive()
-        see("$longName can’t run")
+        seeAll(4)
         compose.onNodeWithText("$longName can’t run").performClick()
         see("WebAssembly is disabled")
         // It is there once the app knows the boat has the page it leads to.
@@ -614,7 +632,7 @@ class AnsweringTest {
     @Test fun aRestartAsksFirst() {
         needMuch()
         arrive()
-        see("Restart Signal K to finish")
+        seeAll(4)
         compose.onNodeWithText("Restart Signal K to finish").performClick()
         see("Restart Signal K?")
         assertEquals(emptyList<String>(), answers.toList())
@@ -715,8 +733,6 @@ class AnsweringTest {
 
     /** A dashboard takes the place in the menu that this one had, under a finger that is already down. */
     private fun touchWhileADashboardArrives(place: String, vararg names: String) {
-        // Or what it read first could still come after what is read below.
-        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
         assertFalse(isThere("Passage"))
         button(place).performTouchInput { down(center) }
         dashboards(*names)
@@ -940,6 +956,8 @@ class AnsweringTest {
         button("Home").performClick()
         see("Sailing")
         compose.runOnIdle { navigator.goToDashboard("gone") }
+        // Waiting for the navigator alone doesn't draw the change, which is what makes the app leave.
+        compose.waitForIdle()
         compose.waitUntil(10_000) { navigator.dashboard == null }
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
