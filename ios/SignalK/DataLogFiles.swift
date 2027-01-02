@@ -99,7 +99,6 @@ struct DataLogSaving: ViewModifier {
 
     func body(content: Content) -> some View {
         if let list {
-            @Bindable var list = list
             content
                 .task(id: saves) { await list.load(from: session) }
                 .fileMover(isPresented: Binding { list.fetched != nil } set: { if !$0 { list.discard() } }, file: list.fetched) { moved in
