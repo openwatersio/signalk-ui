@@ -11,6 +11,8 @@ id=$(xcrun simctl list devices available -j | jq -r --arg name "$1" '
   | max_by(.version).udid // empty')
 [ -n "$id" ] || { echo "There is no simulator called $1." >&2; exit 1; }
 recent=2m
+# One that is on already stays as it is.
+"$(dirname "$0")/slim-simulator.sh" "$id" || echo "::warning::The simulator runs with all its services, so it takes more memory." >&2
 # Fails if it is on already, and then the service can have started long ago.
 if ! xcrun simctl boot "$id"; then
   xcrun simctl list devices booted | grep -qF "$id"
