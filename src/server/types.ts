@@ -205,13 +205,6 @@ export interface GnssSettings {
   sensors: GnssSensor[]
 }
 
-/** The latest value at a path, with every source that reports it. */
-export interface PathValue {
-  value?: unknown
-  $source?: string
-  values?: Record<string, unknown>
-}
-
 export type Permission = 'readonly' | 'readwrite' | 'admin'
 
 export interface User {
