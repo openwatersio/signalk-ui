@@ -114,7 +114,9 @@ data class SchemaForm(
         groups(values).flatMap { it.fields }.mapNotNull { field -> error(field, values.read(field.path))?.let { field.id to it } }.toMap()
 
     private fun error(field: Field, value: JsonElement?): String? {
-        if (value == null || value is JsonNull || value.string == "") return if (field.isRequired) requiredWords[field.path.last()] ?: "Required" else null
+        // Typing a setting empty takes it away. An empty text that is there is a default or was saved, and the schema's rules hold for it.
+        val isHeldEmpty = value.string == "" && field.kind is Kind.Text && !field.isRequired
+        if (value == null || value is JsonNull || value.string == "" && !isHeldEmpty) return if (field.isRequired) requiredWords[field.path.last()] ?: "Required" else null
         fun limit(name: String) = field.schema[name].number
         return when (field.kind) {
             is Kind.Choice -> if (field.kind.options.any { isSame(it.value, value) }) null else NOT_LISTED
@@ -272,8 +274,17 @@ enum class PluginSettings {
                 if (options.any { it !is JsonObject || "const" !in it || it.keys.any { key -> key != "const" && key != "title" } }) return false
                 options.map { it["const"]!! }
             }
+            // A choice of another type than the setting's is one the schema refuses, and one with no plain type says more than a menu can.
+            val fits: (JsonElement) -> Boolean = when (setting["type"]) {
+                null -> { value -> value is JsonPrimitive }
+                JsonPrimitive("string") -> { value -> value.string != null }
+                JsonPrimitive("number") -> { value -> value.number != null }
+                JsonPrimitive("integer") -> { value -> value.number?.let { it % 1 == 0.0 } == true }
+                JsonPrimitive("boolean") -> { value -> value.bool != null }
+                else -> { _ -> false }
+            }
             // The form takes null for a setting nobody filled in, so it can't save null as a choice.
-            return values.isNotEmpty() && values.none { it is JsonNull } && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
+            return values.isNotEmpty() && values.all(fits) && values.none { it is JsonNull } && values.indices.all { index -> values.take(index).none { isSame(it, values[index]) } }
         }
     }
 }

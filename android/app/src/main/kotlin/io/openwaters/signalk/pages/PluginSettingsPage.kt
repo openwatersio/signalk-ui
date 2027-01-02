@@ -43,6 +43,7 @@ import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.holdsSameAs
+import io.openwaters.signalk.core.rebased
 import io.openwaters.signalk.core.string
 import io.openwaters.signalk.core.writing
 import io.openwaters.signalk.covered
@@ -83,25 +84,28 @@ fun PluginSettingsPage(session: Session, id: String, onClose: () -> Unit) {
     if (plugin == null || pluginId == null) Page({}, onClose) {
         plugins.error?.let { why -> Message("Couldn’t load your plugins", why, Modifier.padding(it)) } ?: Loading(Modifier.padding(it))
     }
-    else PluginSettingsForm(plugin["name"].string ?: id, plugin["schema"], (running ?: plugin)["data"], onClose) { configuration, enables ->
-        session.savePluginSettings(pluginId, configuration, enables)
+    else PluginSettingsForm(plugin["name"].string ?: id, plugin["schema"], (running ?: plugin)["data"], onClose) { enables, settings ->
+        session.savePluginSettings(pluginId, enables, settings)
     }
 }
 
 /**
  * @param data the plugin's options as the server has them, with its settings under "configuration".
- * @param onSave saves the settings, and enables the plugin when they are saved for the first time.
+ * @param onSave saves the settings, and enables the plugin when they are saved for the first time. It is handed what
+ * makes the settings to save of the ones the server has by then, which someone else can have changed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonElement?, onClose: () -> Unit, onSave: suspend (configuration: JsonObject, enables: Boolean) -> Unit) {
+internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonElement?, onClose: () -> Unit, onSave: suspend (enables: Boolean, settings: (saved: JsonObject?) -> JsonObject) -> Unit) {
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val form = remember(schema) { SchemaForm(JsonObject(schema.fields)) }
     val saved = remember(form, data) { form.filled(JsonObject(data["configuration"].fields), isPlugin = true) }
     // Settings that were never saved are saved with the plugin turned on, as someone who fills them in means to use it.
     val isFirstTime = data["configuration"].let { it == null || it is JsonNull } && data["enabled"].bool != true
+    // What the settings here were last made from: what was saved when the form last heard, or what the server had when it refused a save.
     var basis by remember { mutableStateOf(saved) }
+    var heard by remember { mutableStateOf(saved) }
     var values by remember { mutableStateOf(saved) }
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
     var isSaving by remember { mutableStateOf(false) }
@@ -109,10 +113,11 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
     val failure = remember { Failure() }
     // A number typed again as it was is no change, though it is written another way.
     var isChanged = !basis.holdsSameAs(values)
-    // Settings can change elsewhere. The new ones are taken, unless that would lose what is being typed, as on the web.
-    if (basis !== saved) {
-        if (!isChanged) values = saved
+    // Settings can change elsewhere. The new ones are taken, except for the settings someone here has changed.
+    if (heard !== saved) {
+        values = values.rebased(basis, saved)
         basis = saved
+        heard = saved
         isChanged = !saved.holdsSameAs(values)
     }
 
@@ -126,8 +131,25 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
         isSaving = true
         scope.launch {
             try {
-                onSave(values, isFirstTime)
+                val mine = values
+                val since = basis
+                // Only what was changed here goes onto what the server has by then. One that has nothing saved gets all of it.
+                onSave(isFirstTime) { now ->
+                    if (now == null) return@onSave mine
+                    val theirs = form.filled(now, isPlugin = true)
+                    val merged = mine.rebased(since, theirs)
+                    // What someone else saved meanwhile can leave the settings short of what the plugin asks for.
+                    form.errors(merged).let { if (it.isNotEmpty()) throw Unfit(merged, theirs, it) }
+                    merged
+                }
                 onClose()
+            } catch (unfit: Unfit) {
+                // Nothing was saved. The form shows what the settings would have been, and what is wrong with them.
+                values = unfit.settings
+                // What someone else saved is in them now, and is theirs at the next save too.
+                basis = unfit.saved
+                errors = unfit.errors
+                form.rowOf(unfit.errors.keys.first(), values)?.let { list.animateScrollToItem(it) }
             } catch (error: IOException) {
                 failure.say("Couldn’t save", wordsFor(error))
             }
@@ -173,3 +195,6 @@ internal fun PluginSettingsForm(title: String, schema: JsonElement?, data: JsonE
     )
     failure.Dialog()
 }
+
+/** The settings as they would be saved onto what the server has, which the plugin's schema refuses. */
+private class Unfit(val settings: JsonObject, val saved: JsonObject, val errors: Map<String, String>) : IOException()

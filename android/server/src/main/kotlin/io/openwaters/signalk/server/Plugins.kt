@@ -1,9 +1,11 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.failedUpdates
 import io.openwaters.signalk.core.PluginStart
 import io.openwaters.signalk.core.Catalog
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.Plugins
+import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
@@ -87,7 +89,8 @@ suspend fun Session.pluginDetail(id: String, limitMs: Long = INSTALL_LIMIT_MS): 
     val before = era
     val http = reachable()
     val detail = http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) }, limitMs = limitMs)
-    if (detail !is JsonObject || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
+    // Something on the way can answer in the server's place, and its answer would read as a plugin that requires nothing.
+    if (detail !is JsonObject || detail["name"].string != id || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
     detail
 }.await()
 
@@ -140,6 +143,35 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
     }.await()
 }
 
+/**
+ * Updates a plugin to the newest version the store has when this is asked. What the app last heard can be behind what
+ * someone else has installed since, so the store is asked again, once for all the updates asked for at the same time.
+ * One the store no longer offers isn't sent, and the page is told what the store says now.
+ *
+ * @param limitMs how long the server may take to say what the store has. It may ask npm first, which is slow on a boat.
+ * @throws IOException when the store can't say, since an older version could go over a newer one.
+ */
+suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
+    // Someone who leaves the page has still asked for the update.
+    scope.async(line) {
+        val before = era
+        val http = reachable()
+        // A read that is on its way for the same person on the same boat is shared. Anyone else's says nothing here.
+        val offers = (updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url }?.read ?: scope.async(line) {
+            val store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
+            checkStill(before, http)
+            // Something else answering at the address, such as a proxy, isn't the store, however much of its answer fits.
+            if (store["updates"] !is JsonArray || store["installing"] !is JsonArray) throw IOException(Session.UNREACHABLE)
+            if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
+            // One whose last try failed is offered again, though the server no longer lists it as an update.
+            failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }
+        }.also { updateOffers = Session.Offers(before, http.url, it) }).await()
+        val version = offers[id]?.ifEmpty { null }
+        // One the store no longer offers is shown as what it is now.
+        if (version == null) readStore(reachable()) else installPlugin(id, version, newsMs = newsMs)
+    }.await()
+}
+
 /** How long the server may take over an install and over what it says of one plugin, for both of which it asks npm. */
 const val INSTALL_LIMIT_MS = 60_000L
 
@@ -169,10 +201,15 @@ suspend fun Session.setPluginEnabled(id: String, isEnabled: Boolean) = changePlu
 /**
  * Saves a plugin's settings, by its own ID, and leaves the rest of its options as they are by now.
  *
- * @param enables whether it is also enabled, as one is whose settings are saved for the first time.
+ * @param enables whether it is also enabled, as one is whose settings are saved for the first time. It isn't when the
+ * server has settings for it by now.
+ * @param settings makes the settings to save of the ones the server has by now, or of none when it has none. Someone
+ * else can have saved theirs since the form opened.
  */
-suspend fun Session.savePluginSettings(id: String, configuration: JsonObject, enables: Boolean) = changePlugin(id) { _, data ->
-    data + ("configuration" to configuration) + if (enables) mapOf("enabled" to JsonPrimitive(true)) else emptyMap()
+suspend fun Session.savePluginSettings(id: String, enables: Boolean, settings: (saved: JsonObject?) -> JsonObject) = changePlugin(id) { _, data ->
+    val saved = data["configuration"] as? JsonObject
+    // One that someone else set up meanwhile is theirs to turn on.
+    data + ("configuration" to settings(saved)) + if (enables && saved == null) mapOf("enabled" to JsonPrimitive(true)) else emptyMap()
 }
 
 /** What the server records for a plugin beyond what it logs anyway. */
@@ -209,8 +246,14 @@ private suspend fun Session.changePlugin(id: String, change: (plugin: JsonObject
     }.await()
 }
 
-/** Has Signal K ask again which versions there are, and reads what it found. */
-suspend fun Session.checkForUpdates() {
+/**
+ * Has Signal K ask again which versions there are, and reads what it found.
+ *
+ * @param saysOffline whether a server that couldn't reach the store counts as a failure, which it does for someone who asked
+ * for the check and doesn't for one that comes along with a refresh: a boat at sea has no internet.
+ * @throws IOException when it couldn't.
+ */
+suspend fun Session.checkForUpdates(saysOffline: Boolean = true) {
     scope.async(line) {
         val http = reachable()
         val before = era
@@ -218,9 +261,21 @@ suspend fun Session.checkForUpdates() {
         // What the store offers is as old as what it said of the updates.
         catalogReadAt = null
         catalogChecks++
-        if (isStill(before, http)) readStore(http)?.let { throw it }
+        if (!isStill(before, http)) return@async
+        var isOffline: Boolean? = null
+        var reads = 0
+        // A read that a later one overtook says nothing of the store, so the check reads again to answer for itself.
+        while (isOffline == null && reads++ < STORE_READS && isStill(before, http)) readStore(http) { isOffline = it?.get("storeAvailable").bool == false }?.let { throw it }
+        // A server that couldn't reach the store has checked nothing. One with its store turned off has nothing to check.
+        if (isOffline == true && saysOffline && isStill(before, http)) throw ServerError(503, STORE_OFFLINE)
     }.await()
 }
+
+/** How often a check reads the store before it gives up on an answer of its own, which other reads keep overtaking. */
+private const val STORE_READS = 3
+
+/** The web's words for a store that can't be reached, in src/pages/UpdatesPage.tsx. */
+const val STORE_OFFLINE = "This needs the internet."
 
 private const val PLUGINS = "/skServer/plugins"
 private const val ELSE = "Signal K answered with something else."

@@ -15,10 +15,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.core.get
 import io.openwaters.signalk.pages.PluginSettingsForm
 import io.openwaters.signalk.server.ServerError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,12 +39,15 @@ class PluginSettingsPageTest {
     private var answer = CompletableDeferred<Unit>()
 
     private var data by mutableStateOf("null")
+    /** The settings the server has when the save reaches it, which are none for a plugin that was never set up. */
+    private var savedByThen: JsonObject? = null
 
     private fun show(first: String) = compose.setContent {
         data = first
+        if (savedByThen == null) savedByThen = Json.parseToJsonElement(first)["configuration"] as? JsonObject
         SignalKTheme(Look.LIGHT) {
-            PluginSettingsForm("Tides", Json.parseToJsonElement(schema), Json.parseToJsonElement(data), { did += "close" }) { configuration, enables ->
-                did += "$configuration $enables"
+            PluginSettingsForm("Tides", Json.parseToJsonElement(schema), Json.parseToJsonElement(data), { did += "close" }) { enables, settings ->
+                did += "${settings(savedByThen)} $enables"
                 answer.await()
             }
         }
@@ -98,7 +103,7 @@ class PluginSettingsPageTest {
         assertEquals(listOf("close", "close"), did)
     }
 
-    @Test fun settingsSavedElsewhereAreTakenUnlessThatLosesWhatIsTyped() {
+    @Test fun settingsSavedElsewhereAreTakenExceptForWhatIsTyped() {
         show("null")
         // Someone else set it up and turned it off, so a save here no longer turns it on.
         data = """{"enabled":false,"configuration":{"host":"new.local","port":1}}"""
@@ -106,10 +111,47 @@ class PluginSettingsPageTest {
         compose.onNodeWithText("Save").assertIsNotEnabled()
         type("Port", "2")
         data = """{"enabled":false,"configuration":{"host":"newer.local","port":1}}"""
-        compose.onNode(hasSetTextAction() and hasText("new.local")).assertExists()
+        savedByThen = Json.parseToJsonElement("""{"host":"newer.local","port":1}""") as JsonObject
+        compose.onNode(hasSetTextAction() and hasText("newer.local")).assertExists()
         compose.onNodeWithText("Save").performClick()
         answer.complete(Unit)
         compose.waitForIdle()
-        assertEquals(listOf("""{"host":"new.local","port":2} false""", "close"), did)
+        assertEquals(listOf("""{"host":"newer.local","port":2} false""", "close"), did)
+    }
+
+    @Test fun whatSomeoneElseSavedMeanwhileIsKeptAndShown() {
+        show("""{"enabled":true,"configuration":{"host":"boat.local","port":2000}}""")
+        type("Port", "2001")
+        // Someone else changes the host while the port is being typed, and the form shows it.
+        data = """{"enabled":true,"configuration":{"host":"other.local","port":2000}}"""
+        compose.onNode(hasSetTextAction() and hasText("other.local")).assertExists()
+        // And once more after the form last heard, which only the server knows when the save reaches it.
+        savedByThen = Json.parseToJsonElement("""{"host":"third.local","port":2000,"added":true}""") as JsonObject
+        compose.onNodeWithText("Save").performClick()
+        answer.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(listOf("""{"host":"third.local","port":2001,"added":true} false""", "close"), did)
+    }
+
+    @Test fun settingsThatSomeoneElsesSaveLeavesShortAreNotSaved() {
+        show("""{"enabled":true,"configuration":{"host":"boat.local","port":2000}}""")
+        type("Port", "2001")
+        // Someone else took the host away, which the plugin asks for, and the form hasn't heard.
+        savedByThen = Json.parseToJsonElement("""{"port":2000}""") as JsonObject
+        answer.complete(Unit)
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), did)
+        compose.onNodeWithText("Required").assertExists()
+        compose.onNodeWithText("Save").assertIsEnabled()
+        // What the server had then is someone else's at the next save too, and follows what they save after.
+        savedByThen = Json.parseToJsonElement("""{"port":2000,"added":1}""") as JsonObject
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(emptyList<String>(), did)
+        type("Host", "mine.local")
+        savedByThen = Json.parseToJsonElement("""{"port":2000,"added":2}""") as JsonObject
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("""{"port":2001,"added":2,"host":"mine.local"} false""", "close"), did)
     }
 }
