@@ -15,10 +15,9 @@ val DOING_PATHS = listOf("navigation.state", "navigation.speedOverGround", "navi
 /** What the boat is doing, in a few words, with its speed and course when it is moving. Nothing when it doesn't say. */
 val BoatData.doing: String?
     get() {
-        val said = items["navigation.state"]?.value.string?.lowercase(Locale.ROOT)
+        val (doing, speed, course) = DOING_PATHS.map { items[it] }
+        val said = doing?.value.string?.lowercase(Locale.ROOT)
         val state = STATES[said]
-        val speed = items["navigation.speedOverGround"]
-        val course = items["navigation.courseOverGroundTrue"]
         // By what it says it is doing, or by its speed when it doesn't say.
         val isUnderway = if (state == null) (speed?.value.number ?: 0.0) > 0.5 else said !in AT_REST
         if (!isUnderway) return state

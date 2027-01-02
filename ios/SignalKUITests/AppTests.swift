@@ -1289,8 +1289,8 @@ final class AppTests: XCTestCase {
         }
         func number(_ path: String) -> [String: Any] { widget("number", "1x1", ["paths": ["value": ["path": path]]]) }
         let first: [String: Any] = ["items": [
-            widget("battery", "2x1", ["root": "electrical.batteries.house"]), widget("tank", "1x2", ["root": "tanks.fuel.0"]),
-            number("navigation.speedOverGround"), widget("rose", "1x1", [:]), ["type": "app", "id": "@signalk/freeboard-sk"]
+            number("navigation.speedOverGround"), number("environment.depth.belowTransducer"), number("environment.wind.speedTrue"),
+            number("navigation.courseOverGroundTrue"), ["type": "app", "id": "@signalk/freeboard-sk"]
         ]]
         let second: [String: Any] = ["name": "Sailing", "icon": "sailboat", "items": [number("navigation.courseOverGroundTrue")]]
         _ = try await admin("POST", home, ["pages": [first, second], "background": ["kind": "auto"]])

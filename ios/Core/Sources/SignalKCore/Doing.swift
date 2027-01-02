@@ -6,9 +6,9 @@ extension BoatData {
 
     /// What the boat is doing, in a few words, with its speed and course when it is moving. Nothing when it doesn't say.
     public var doing: String? {
-        let said = items["navigation.state"]?.value.string?.lowercased()
+        let found = Self.doingPaths.map { items[$0] }
+        let said = found[0]?.value.string?.lowercased(), speed = found[1], course = found[2]
         let state = said.flatMap { Self.states[$0] }
-        let speed = items["navigation.speedOverGround"], course = items["navigation.courseOverGroundTrue"]
         // By what it says it is doing, or by its speed when it doesn't say.
         let isUnderway = state == nil ? speed?.value.number ?? 0 > 0.5 : !Self.atRest.contains(said!)
         guard isUnderway else { return state }
