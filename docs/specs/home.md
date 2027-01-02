@@ -291,13 +291,13 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The dashboard. `icon` is one of a set of names this UI has pictures for |
-| `spacing` | `none`, `tight` or `loose`. A new dashboard is saved as `tight`, or as the full one it continues. Without one, or with one a version doesn't know, it is `loose`. The iOS and Android apps don't read it |
+| `spacing` | `none`, `tight` or `loose`. A new dashboard is saved as `tight`, or as the full one it continues. Without one, or with one a version doesn't know, it is `loose`. |
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
 | `places` | Where an item is on each grid, `8x6` and, once someone arranges the dashboard on an upright screen, `6x8`: its top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, and so does one in the place of another. A dashboard with no places at all is laid out in the order of its list, with widgets at twice their size while they fit the screen. Any other grid is ignored, such as the `9x6` and `6x9` that previews before version 0.4 saved |
 | `place` | Where version 0.3 saved it, on a grid of 24 by 16. Each edge goes to the nearest line, so a full screen stays full, or where there are only icons and small widgets in whole steps of an icon, each step is a cell, so they stay even, unless they cover the whole screen with widgets at its edges. Saving a place on `8x6` takes it away. Version 0.3 then lays the dashboard out by its list, and writes a `place` with any change saved there, so an item with both was last saved by 0.3 and `place` counts |
-| `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions read only this. The iOS and Android apps show each dashboard's list at this size, and draw no places yet |
+| `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions read only this. The iOS and Android apps show a phone's list at this size |
 
 The list is the order a phone shows. It follows the reading order when things are moved on a wide screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
 

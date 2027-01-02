@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowSize
@@ -125,6 +127,7 @@ class AnsweringTest {
     private val asks = AtomicInteger()
     @Volatile private var hasWebUI = true
     @Volatile private var webapps = 200
+    @Volatile private var installed = "[]"
     @Volatile private var canRestart = true
     /** What the web saved of Home for whoever is signed in. */
     @Volatile private var home = "{}"
@@ -176,7 +179,7 @@ class AnsweringTest {
                 }
             }).build()
             path == "/skServer/plugins" && plugins != null -> json(plugins!!)
-            path == "/skServer/webapps" -> json("[]", webapps)
+            path == "/skServer/webapps" -> json(installed, webapps)
             path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json(home)
             path == "/signalk/v1/applicationData/global/signalk-ui/1.0.0" -> json(everyones)
             path.endsWith("/signalk-ui/1.0.0/home/pages") -> {
@@ -1127,6 +1130,69 @@ class AnsweringTest {
         arrive(login = """{"status":"notLoggedIn","authenticationRequired":true,"readOnlyAccess":false}""", first = "Sign in")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(10_000) { navigator.current == Screen.Home }
+    }
+
+    private fun wholeDashboard() {
+        fun number(id: String, path: String, place: String) =
+            """{"type":"widget","id":"$id","widget":"number","options":{"label":"$id"},"paths":{"value":{"path":"$path"}},"places":{"8x6":$place}}"""
+        home = """{"home":{"pages":[{"spacing":"none","items":[${number("One", "a.b", "[0,0,4,3]")},${number("Two", "a.c", "[4,0,4,2]")},
+            {"type":"frame","id":"x","app":"signalk-gone","places":{"8x6":[4,2,4,4]}}]}]}}"""
+        arrive()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("One", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun tile(name: String) = compose.onNode(hasContentDescription(name, substring = true)).fetchSemanticsNode().boundsInRoot
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun aTabletHasEverythingWhereItWasPut() {
+        wholeDashboard()
+        see("Gone isn’t here")
+        val (one, two) = tile("One") to tile("Two")
+        assertEquals("They touch", one.right, two.left, 1f)
+        assertEquals(one.width, two.width, 2f)
+        assertEquals(1.5f, one.height / two.height, 0.02f)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xxxhdpi")
+    fun aWidgetCanBeSavedTallerThanAnythingCanBeMeasured() {
+        home = """{"home":{"pages":[{"items":[{"type":"widget","id":"One","widget":"number","options":{"label":"One"},"paths":{"value":{"path":"a.b"}},"places":{"8x6":[0,0,1,1000]}}]}]}}"""
+        arrive()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("One", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** A chart fits a screen 480 dp tall, as on the web, and what is beside it is still named. */
+    @Test @Config(qualifiers = "w960dp-h600dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun appsAreNamedOnAShortScreen() {
+        fun app(id: String, name: String) = """{"name":"$id","keywords":["signalk-webapp"],"signalk":{"displayName":"$name"}}"""
+        installed = "[${app("a", "Anemone")},${app("b", "Barnacle Data Browser")}]"
+        home = """{"home":{"pages":[{"items":[{"type":"frame","id":"x","app":"a","places":{"8x6":[0,0,2,2]}},{"type":"app","id":"b","places":{"8x6":[6,0,1,1]}}]}]}}"""
+        arrive()
+        compose.runOnIdle { back.onBackPressed() }
+        for (name in listOf("Anemone", "Barnacle Data Browser")) {
+            see(name)
+            val text = compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode()
+            val whole = mutableListOf<TextLayoutResult>()
+            text.config[SemanticsActions.GetTextLayoutResult].action!!(whole)
+            assertFalse("$name is cut short", whole.single().run { didOverflowHeight || isLineEllipsized(lineCount - 1) })
+        }
+        val page = compose.onNode(hasAnyDescendant(hasText("Barnacle Data Browser")) and hasScrollAction()).fetchSemanticsNode()
+        assertEquals("It scrolls", 0f, page.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land", fontScale = 1.5f)
+    fun aTabletHasAListOfThemAtLargeText() {
+        wholeDashboard()
+        assertFalse(isThere("Gone isn’t here"))
+        assertEquals(tile("One").height, tile("Two").height, 1f)
+    }
+
+    @Test fun aPhoneHasAListOfThem() {
+        wholeDashboard()
+        assertFalse(isThere("Gone isn’t here"))
+        assertEquals(tile("One").height, tile("Two").height, 1f)
     }
 
     @Test fun aDashboardThatIsGoneShowsTheFirstAndBackLeaves() {

@@ -151,13 +151,16 @@ private fun colorOf(text: String) = text.removePrefix("#").toIntOrNull(16)?.let 
 fun OnPhoto(content: @Composable () -> Unit) =
     ProvideTextStyle(if (LocalPhoto.current == null) LocalTextStyle.current else LocalTextStyle.current.copy(shadow = onPhoto), content)
 
+/** How tall the credit is. */
+val CREDIT = 48.dp
+
 /** Who took the photo, which Pexels asks to be shown with it, and a way to the next one. */
 @Composable
 fun PhotoCredit(modifier: Modifier = Modifier) {
     val photo = LocalPhoto.current ?: return
     val browser = LocalUriHandler.current
     // As tall before there is one, so nothing moves when it comes.
-    Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = CREDIT), verticalAlignment = Alignment.CenterVertically) {
         val drawn = photo.drawn ?: return@Row
         val page = drawn.page
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant

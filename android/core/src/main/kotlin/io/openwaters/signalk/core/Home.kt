@@ -84,7 +84,50 @@ data class Dashboard(
     val items: List<Home.Item>,
     /** Whether more may be on it once the boat's data has been read. */
     val isWaiting: Boolean = false,
+    /** What is on it as the web would save it, and the apps that decide which icons show. */
+    private val page: JsonElement? = null,
+    private val installed: List<BoatApp> = emptyList(),
 ) {
+    /** How much space is around everything on it. Loose where none is saved: versions 0.1 and 0.2 had more space, and save none. */
+    val spacing = Spacing.entries.find { it.id == page["spacing"].string } ?: Spacing.LOOSE
+
+    /** By the name the web saves. */
+    enum class Spacing(val id: String) { NONE("none"), TIGHT("tight"), LOOSE("loose") }
+
+    /** Something in its place on a dashboard. */
+    data class Placed(val id: String, val content: Content, val place: DashboardPlace)
+
+    sealed interface Content {
+        data class Item(val item: Home.Item) : Content
+
+        /** An app that someone put there to run in place. [app] is missing when it is no longer on the boat. */
+        data class Pane(val app: BoatApp?, val name: String) : Content
+    }
+
+    /** Everything on it as a list in columns, as a screen without room for the whole dashboard has it. A later thing moves up into a gap it fits. */
+    fun listed(columns: Int) = items.zip(placesOf(items.map { it.size }, columns)) { item, cell ->
+        Placed(item.id, Content.Item(item), DashboardPlace(cell.column, cell.row, minOf(item.size.columns, columns), item.size.rows))
+    }
+
+    /** Everything on it where the web has it on this grid, in reading order. */
+    fun placed(grid: DashboardGrid): List<Placed> {
+        val places = Arrangement.of(JsonArray(listOfNotNull(page)), 0, installed, grid)
+        return page["items"].array.mapNotNull { item ->
+            val id = item["id"].string ?: return@mapNotNull null
+            val place = places[id] ?: return@mapNotNull null
+            val content = when (item["type"].string) {
+                "app" -> Content.Item(Home.Item.App(installed.find { it.id == id } ?: return@mapNotNull null))
+                "frame" -> item["app"].string.orEmpty().let { app ->
+                    val found = installed.find { it.id == app }
+                    Content.Pane(found, found?.name ?: BoatApp.nameOf(app, null))
+                }
+                "widget" -> Content.Item(Home.Item.Tile(Widget(id, item).filling(place)))
+                else -> return@mapNotNull null
+            }
+            Placed(id, content, place)
+        }.sortedWith(compareBy({ it.place.row }, { it.place.column }))
+    }
+
     companion object {
         /** The icons a dashboard can have, by the name saved with it. */
         val ICONS = listOf(
@@ -111,7 +154,8 @@ class Home private constructor(
     /** @param data missing while it isn't known what the boat has, which leaves out what templates find. */
     private fun read(saved: SavedDashboards, data: BoatData? = null) = saved.pages.mapIndexed { index, page ->
         val id = saved.ids[index]
-        val shown = (if (data == null) page else Template.asOrdinary(page, id, data))["items"].array.mapNotNull { item ->
+        val whole = if (data == null) page else Template.asOrdinary(page, id, data)
+        val shown = whole["items"].array.mapNotNull { item ->
             val own = item["id"].string!!
             when (item["type"].string) {
                 "app" -> installed.find { it.id == own }?.let { Item.App(it) }
@@ -123,7 +167,7 @@ class Home private constructor(
         }.distinctBy { it.id }
         // The one everybody starts with has a house until it is given another, wherever it is moved.
         val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS } ?: FIRST.takeIf { id == FIRST }
-        Dashboard(id, saved.nameAt(index), icon, shown, isWaiting = data == null && Template.of(page) != null)
+        Dashboard(id, saved.nameAt(index), icon, shown, isWaiting = data == null && Template.of(page) != null, whole, installed)
     }
 
     /** The same apps with other dashboards, such as the ones someone is changing. */
@@ -169,7 +213,7 @@ class Home private constructor(
             ))
         }
         val apps = installed.map { JsonObject(mapOf("type" to JsonPrimitive("app"), "id" to JsonPrimitive(it.id))) }
-        val first = JsonObject(mapOf("items" to JsonArray(numbers + apps)))
+        val first = JsonObject(mapOf("items" to JsonArray(numbers + apps), "spacing" to JsonPrimitive(Dashboard.Spacing.TIGHT.id)))
         return read(SavedDashboards.of(JsonArray(listOf(first) + data?.let { Template.startPages(it, chart) }.orEmpty())))
     }
 

@@ -1477,6 +1477,69 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(credit.waitForNonExistence(timeout: 5), "A photo that nobody wants")
     }
 
+    /// Everything on a dashboard is where someone put it on the web. A phone has it as a list, and so has an iPad at the largest text.
+    @MainActor func testAWholeDashboard() async throws {
+        let way = try await Way(to: servers[0])
+        func number(_ id: String, _ path: String, _ place: [Int]) -> [String: Any] {
+            ["type": "widget", "id": id, "widget": "number", "paths": ["value": ["path": path]], "places": ["8x6": place]]
+        }
+        // An id is on one dashboard only.
+        func numbers(_ page: String) -> [[String: Any]] {
+            [
+                number("\(page)-sog", "navigation.speedOverGround", [0, 0, 4, 3]), number("\(page)-dbt", "environment.depth.belowTransducer", [4, 0, 4, 2]),
+                number("\(page)-aws", "environment.wind.speedApparent", [0, 3, 2, 3]), number("\(page)-cog", "navigation.courseOverGroundTrue", [2, 3, 2, 3])
+            ]
+        }
+        let icon: [String: Any] = ["type": "app", "id": "@signalk/freeboard-sk", "places": ["8x6": [6, 4, 1, 1]]]
+        let gone: [String: Any] = ["type": "frame", "id": "gone", "app": "signalk-gone", "places": ["8x6": [4, 2, 4, 4]]]
+        let pages: [[String: Any]] = [
+            ["id": "home", "spacing": "none", "items": numbers("home") + [icon]], ["id": "two", "name": "Chart", "spacing": "loose", "items": numbers("two") + [gone]]
+        ]
+        let home = String(data: try JSONSerialization.data(withJSONObject: ["home": ["pages": pages]]), encoding: .utf8)!
+        way.pages["/signalk/v1/applicationData/user/signalk-ui/1.0.0"] = ("application/json", home)
+        way.pages["/signalk/v1/applicationData/global/signalk-ui/1.0.0"] = ("application/json", "{}")
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        for (index, look) in (isForPictures ? ["light", "dark", "night", "largest"] : ["light", "largest"]).enumerated() {
+            if index > 0 { app.terminate() }
+            let isLargest = look == "largest"
+            launch(
+                ["appearance": isLargest ? "light" : look, "UIPreferredContentSizeCategoryName": "UICTContentSizeCategory\(isLargest ? "AccessibilityXXXL" : "L")"],
+                isFresh: index == 0)
+            if index == 0 {
+                connect(to: way.address)
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+            }
+            go(to: "Home")
+            let speed = see(app.buttons["Speed over ground"]), depth = app.buttons["Depth below transducer"]
+            picture("Whole \(look)", after: 2)
+            if isPhone || isLargest {
+                // A list has all of them at one size.
+                XCTAssertEqual(speed.frame.width, depth.frame.width, accuracy: 1)
+                XCTAssertEqual(speed.frame.height, depth.frame.height, accuracy: 1)
+            } else {
+                // Held upright the grid is turned, and the widgets keep their shapes: four columns of six, and two.
+                XCTAssertEqual(speed.frame.width / app.buttons["Apparent wind speed"].frame.width, 2, accuracy: 0.02)
+            }
+            if isPhone { continue }
+            XCUIDevice.shared.orientation = .landscapeLeft
+            picture("Whole on its side \(look)", after: 3)
+            if !isLargest {
+                // They touch, and are four columns of eight each.
+                XCTAssertEqual(speed.frame.maxX, depth.frame.minX, accuracy: 1)
+                XCTAssertEqual(speed.frame.width, depth.frame.width, accuracy: 1)
+                XCTAssertEqual(speed.frame.height / depth.frame.height, 1.5, accuracy: 0.02)
+            }
+            go(to: "Chart")
+            see(app.buttons["Speed over ground"])
+            if !isLargest { see(app.staticTexts["Gone isn’t here"]) }
+            picture("Chart on its side \(look)", after: 2)
+            XCUIDevice.shared.orientation = .portrait
+            picture("Chart \(look)", after: 3)
+        }
+    }
+
     /// A boat nobody has arranged has a dashboard for each kind of thing it reports.
     @MainActor func testDashboardsABoatStartsWith() async throws {
         let way = try await Way(to: servers[0])

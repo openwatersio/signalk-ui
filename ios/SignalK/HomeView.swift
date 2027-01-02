@@ -51,9 +51,11 @@ struct DashboardPage: View {
     @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
+    @State private var windowHeight: CGFloat = 0
+    @Environment(\.hasPhoto) private var hasPhoto
 
     var body: some View {
-        BoatContent(hasContent: items != nil || hasFailed) {
+        BoatContent(hasContent: shown != nil || hasFailed) {
             if case .failed(let why) = session.home {
                 ContentUnavailableView {
                     MessageLabel("Couldn’t load Home", systemImage: "exclamationmark.triangle")
@@ -62,8 +64,11 @@ struct DashboardPage: View {
                 }
             } else if let search {
                 found(search.trimmingCharacters(in: .whitespaces))
-            } else if let items, !items.isEmpty {
-                grid(items)
+            } else if width == 0 {
+                // What fits isn't known yet.
+                Color.clear
+            } else if let shown, !placed(shown).isEmpty {
+                board(shown)
                     // Nothing opens while the dashboards are changed.
                     .allowsHitTesting(editing == nil)
             } else {
@@ -80,6 +85,9 @@ struct DashboardPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self) { page in
+            CGSize(width: page.size.width, height: page.size.height + page.safeAreaInsets.top + page.safeAreaInsets.bottom)
+        } action: { (width, windowHeight) = ($0.width, $0.height) }
         .task { await session.readDoing() }
         .task(id: readsData) { if readsData { await session.readData() } }
     }
@@ -100,12 +108,12 @@ struct DashboardPage: View {
 
     /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
     /// apps before that is known would make them jump. So would what was added to a template.
-    private var items: [Home.Item]? {
+    private var shown: Dashboard? {
         guard let home = editing?.home ?? session.home.value else { return nil }
         let all = all
         let shown = all.first { $0.id == dashboard } ?? all.first
         if case .waiting = session.data, !home.isArranged || shown?.isWaiting == true { return nil }
-        return shown?.items
+        return shown
     }
 
     private var isOnlyHome: Bool {
@@ -139,27 +147,52 @@ struct DashboardPage: View {
         }
     }
 
-    /// Four on every phone, where the web has three on a narrow one. The largest text needs wider ones, and a tablet has room for more.
-    private var columns: Int {
-        if textSize.isAccessibilitySize { return 2 }
-        return max(4, width < 640 ? 4 : Int((width + Self.spacing) / (112 + Self.spacing)))
-    }
+    /// Four on every phone, where the web has three on a narrow one. The largest text needs wider ones.
+    private var columns: Int { textSize.isAccessibilitySize ? max(2, Int(width / (rowHeight * 0.9))) : 4 }
 
-    private static let spacing: CGFloat = 12
+    /// The cells of a whole dashboard, where there is room for one. The largest text has none in them, so there it is a list, as on
+    /// a phone.
+    private var grid: DashboardGrid? { textSize.isAccessibilitySize ? nil : .fitting(width: width, height: windowHeight) }
 
-    private func grid(_ items: [Home.Item]) -> some View {
-        ScrollView {
+    private func placed(_ shown: Dashboard) -> [Dashboard.Placed] { grid.map(shown.placed) ?? shown.listed(columns: columns) }
+
+    private func board(_ shown: Dashboard) -> some View {
+        let placed = placed(shown)
+        let bottom = placed.map { $0.place.row + $0.place.height }.max() ?? 0
+        let (across, down) = (grid?.columns ?? columns, max(grid?.rows ?? 0, bottom))
+        let spacing: CGFloat = switch shown.spacing { case .none: 0; case .tight: 8; case .loose: 16 }
+        let hasPane = placed.contains { if case .pane = $0.content { true } else { false } }
+        // A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter,
+        // so a chart fits a short screen.
+        let least = (hasPane ? 75 : 96) * rowHeight / 124
+        let room = height - spacing - (hasPhoto ? PhotoCredit.height : 0)
+        let row = grid == nil ? rowHeight + spacing : max(least, room / CGFloat(down))
+        // Only what has a surface has lines around it.
+        let places = placed.filter(\.hasSurface).map(\.place)
+        return ScrollView {
             VStack(spacing: 0) {
                 // One for all the tiles, which glass can't do for each by itself without drawing them one after the other.
                 GlassEffectContainer(spacing: 0) {
-                    HomeLayout(columns: columns, rowHeight: rowHeight, spacing: Self.spacing) {
-                        ForEach(items) { item in
-                            tile(item).buttonStyle(.plain).layoutValue(key: HomeLayout.Size.self, value: item.size)
+                    Board(columns: across, rows: down, rowHeight: row, spacing: spacing) {
+                        ForEach(placed) { each in
+                            thing(each.content, isWhole: grid != nil)
+                                // An app's icon has room around it even where widgets touch.
+                                .padding(spacing == 0 && !each.hasSurface ? 8 : 0)
+                                .buttonStyle(.plain).layoutValue(key: Board.Place.self, value: each.place)
                         }
                     }
+                    .background {
+                        if spacing == 0 {
+                            Color.clear.modifier(Surface(shape: Together(places: places, columns: across, rows: down), isOn: hasPhoto))
+                        }
+                    }
+                    .environment(\.isTouching, spacing == 0)
                 }
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-                .padding()
+                // Outside the container, whose glass would cover them.
+                .overlay {
+                    if spacing == 0 { Between(places: places, columns: across, rows: down).stroke(.line, lineWidth: 1).allowsHitTesting(false) }
+                }
+                .padding(spacing / 2)
                 Spacer(minLength: 0)
                 PhotoCredit()
             }
@@ -170,15 +203,47 @@ struct DashboardPage: View {
         .refreshable { await refresh() }
     }
 
-    @ViewBuilder private func tile(_ item: Home.Item) -> some View {
+    /// How large an icon is at the usual text size, above a name this tall. It grows with the text, as the name does.
+    private func iconSize(in height: CGFloat, name: CGFloat, _ sizes: ClosedRange<CGFloat>) -> CGFloat {
+        min(max(height * 124 / rowHeight - name, sizes.lowerBound), sizes.upperBound)
+    }
+
+    @ViewBuilder private func thing(_ content: Dashboard.Placed.Content, isWhole: Bool) -> some View {
+        switch content {
+        case .item(let item): tile(item, isWhole: isWhole)
+        case .pane(let app?, _):
+            NavigationLink(value: Step.app(app)) {
+                GeometryReader { room in
+                    VStack(spacing: 12) {
+                        // Smaller in a short pane, so there is room for two lines of the name. It is a new one when the pane is
+                        // given another app, or the picture would stay.
+                        AppIcon(app: app, size: iconSize(in: room.size.height - 12, name: 44, 48...96)).id(app)
+                        Text(app.name).font(.headline).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding()
+                .modifier(Tile())
+                .contentShape(.rect)
+            }
+        case .pane(nil, let name):
+            ContentUnavailableView("\(name) isn’t here", systemImage: "puzzlepiece.extension", description: Text("It may have been disabled or uninstalled.").foregroundStyle(.quiet))
+                .modifier(Tile())
+        }
+    }
+
+    @ViewBuilder private func tile(_ item: Home.Item, isWhole: Bool) -> some View {
         switch item {
         case .app(let app):
             NavigationLink(value: Step.app(app)) {
-                VStack(spacing: 4) {
-                    AppIcon(app: app)
-                    Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
+                GeometryReader { room in
+                    VStack(spacing: 4) {
+                        // Smaller in a short cell, so there is room for two lines of the name.
+                        AppIcon(app: app, size: iconSize(in: room.size.height - 4, name: 32, 20...60))
+                        Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWhole ? .center : .top)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .contentShape(.rect)
             }
         case .widget(let widget):
@@ -195,6 +260,11 @@ struct DashboardPage: View {
             }
         }
     }
+}
+
+private extension Dashboard.Placed {
+    /// An app's icon has none, so it sits straight on the page.
+    var hasSurface: Bool { if case .item(.app) = content { false } else { true } }
 }
 
 struct ServerChoices: View {

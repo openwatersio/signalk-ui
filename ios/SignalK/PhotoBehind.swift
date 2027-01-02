@@ -135,6 +135,7 @@ private struct Backdrop: View {
 
 /// Who took the photo, which Pexels asks to be shown with it, and a way to the next one.
 struct PhotoCredit: View {
+    static let height: CGFloat = 44
     @Environment(\.hasPhoto) private var hasPhoto
     @Environment(\.credited) private var credited
     @AppStorage("photosSkipped") private var skipped = 0
@@ -152,7 +153,7 @@ struct PhotoCredit: View {
                 }
             }
             // As tall before there is one, so nothing moves when it comes.
-            .frame(minHeight: 44)
+            .frame(minHeight: Self.height)
             .font(.caption)
             .foregroundStyle(.quiet)
             .onPhoto()
@@ -166,12 +167,23 @@ struct PhotoCredit: View {
 /// What a widget is on: a part of the page, or dark glass over a photo.
 struct Surface<S: InsettableShape>: ViewModifier {
     let shape: S
+    var isOn = true
     @Environment(\.hasPhoto) private var hasPhoto
 
     func body(content: Content) -> some View {
         // One view either way. With two, a switch that waits for the boat would be lost when a photo comes.
-        content.background(hasPhoto ? .clear : Color(.secondarySystemGroupedBackground), in: shape)
-            .glassEffect(hasPhoto ? .regular.tint(Color(rgb: 0x101822).opacity(0.4)) : .identity, in: shape)
+        content.background(hasPhoto || !isOn ? .clear : Color(.secondarySystemGroupedBackground), in: shape)
+            .glassEffect(hasPhoto && isOn ? .regular.tint(Color(rgb: 0x101822).opacity(0.4)) : .identity, in: shape)
+    }
+}
+
+/// What a thing on a dashboard is on. Things that touch share one behind all of them.
+struct Tile: ViewModifier {
+    @Environment(\.isTouching) private var isTouching
+
+    func body(content: Content) -> some View {
+        // One view either way, as above.
+        content.modifier(Surface(shape: .rect(cornerRadius: 20, style: .continuous), isOn: !isTouching))
     }
 }
 
@@ -188,6 +200,17 @@ private struct Edged: ViewModifier {
 /// The color of words that matter less. Over a photo they are lighter than the system's.
 nonisolated struct QuietColor: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color { environment.hasPhoto ? .white.opacity(0.8) : Color(.secondaryLabel) }
+}
+
+/// The color of a line between things that touch. It is fainter over a photo and on a dark page, where the system's stands out.
+nonisolated struct LineColor: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.hasPhoto ? .white.opacity(0.14) : Color(.separator).opacity(environment.colorScheme == .dark && !environment.isNight ? 0.5 : 1)
+    }
+}
+
+nonisolated extension ShapeStyle where Self == LineColor {
+    static var line: LineColor { LineColor() }
 }
 
 nonisolated extension ShapeStyle where Self == QuietColor {

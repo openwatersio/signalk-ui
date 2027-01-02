@@ -13,6 +13,13 @@ public struct Widget: Sendable, Equatable {
         kind = fields["widget"].map { $0.string ?? $0.text } ?? "undefined"
     }
 
+    /// The same widget at the largest size it comes in that a place has room for.
+    func filling(_ place: DashboardPlace) -> Widget {
+        let file = WidgetFile.all[kind]
+        let size = CellSize.drawn(in: place, from: file?.sizes ?? [.small, .wide, .tall, .large])
+        return Widget(id: id, .object((fields.object ?? [:]).merging(["size": .string("\(size.columns)x\(size.rows)")])))
+    }
+
     /// How many columns and rows it takes.
     public var size: CellSize {
         let file = WidgetFile.all[kind]

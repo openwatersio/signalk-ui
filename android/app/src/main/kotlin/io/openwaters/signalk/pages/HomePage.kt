@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import coil3.svg.SvgDecoder
 import io.openwaters.signalk.DashboardTools
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Backdrop
+import io.openwaters.signalk.CREDIT
 import io.openwaters.signalk.LocalEditor
 import io.openwaters.signalk.LocalPhoneFrame
 import io.openwaters.signalk.LocalPhoto
@@ -67,6 +69,8 @@ import io.openwaters.signalk.Page
 import io.openwaters.signalk.PhotoCredit
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.BoatApp
+import io.openwaters.signalk.core.Dashboard
+import io.openwaters.signalk.core.DashboardGrid
 import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.draw
 import io.openwaters.signalk.onPhoto
@@ -113,7 +117,7 @@ fun HomePage(
     val all = if (editing == null) home.dashboards else remember(now, data.known) { now?.dashboards(data.known).orEmpty() }
     // One that is gone, or another boat's, shows the first.
     val shown = all.find { it.id == (editing?.shown ?: dashboard) }?.takeIf { it != all.first() }
-    val items = (shown ?: all.firstOrNull())?.items.orEmpty()
+    val current = shown ?: all.firstOrNull()
     val row = LocalPhoneFrame.current?.row
     val finding = rememberSearchBarState()
     val find: () -> Unit = row?.find ?: { scope.launch { finding.animateToExpanded() } }
@@ -130,7 +134,9 @@ fun HomePage(
         OverPhoto({ Backdrop(session, it, pictures) }) { Page({ OnPhoto(title) }, subtitle = subtitle, actions = {
             if (row == null && editing == null && home.installed.isNotEmpty()) IconButton(find) { Icon(painterResource(R.drawable.ic_search), FIND_AN_APP) }
             if (editor != null) DashboardTools(editor, home, dashboard, canAddHere = row == null, canSaveForEveryone = state.access?.keepsEveryones == true)
-        }, hasField = editing != null) { inside ->
+        }, hasField = editing != null) { inside -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            val scale = LocalDensity.current.fontScale
+            val arranged = remember(current, maxWidth, maxHeight, scale) { Arranged(current, maxWidth, maxHeight, scale) }
             when {
                 home.error != null && home.installed.isEmpty() -> Credited(Modifier.padding(inside)) {
                     Message("Couldn’t load Home", home.error!!) { Button(refresh) { Text("Try again") } }
@@ -138,10 +144,10 @@ fun HomePage(
                 // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
                 // So would what was added to a template.
                 home.isLoading || (home.isMissingDashboards || (shown ?: all.firstOrNull())?.isWaiting == true) && data.isLoading -> Loading(Modifier.padding(inside))
-                items.isEmpty() && home.installed.isEmpty() && all.size < 2 && editing == null ->
+                arranged.placed.isEmpty() && home.installed.isEmpty() && all.size < 2 && editing == null ->
                     Credited(Modifier.padding(inside)) { Message("No apps yet", "Apps installed on the boat show here.") }
                 // Pulling down reads it again, as on one that has something.
-                items.isEmpty() -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(inside)) { Credited {
+                arranged.placed.isEmpty() -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(inside)) { Credited {
                     val nothing = if (all.size > 1 || all.firstOrNull()?.name != "Home") "Nothing on this dashboard" else "Nothing on Home"
                     if (editing != null) Message(nothing, text = null)
                     else Message(nothing, "Every app is still a search away.") { Button(find) { Text(FIND_AN_APP) } }
@@ -149,13 +155,17 @@ fun HomePage(
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {
                     val direction = LocalLayoutDirection.current
                     val padding = PaddingValues(
-                        start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
-                        top = 8.dp, bottom = inside.calculateBottomPadding() + 24.dp,
+                        start = inside.calculateStartPadding(direction), end = inside.calculateEndPadding(direction),
+                        bottom = inside.calculateBottomPadding(),
                     )
-                    Arranged(items, padding) { item ->
-                        when (item) {
-                            // Nothing opens while the dashboards are changed.
-                            is Home.Item.App -> AppTile(item.app, if (editing == null) onApp else ({})) { AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp) }
+                    // Nothing opens while the dashboards are changed.
+                    val open = if (editing == null) onApp else ({})
+                    arranged.Show(padding) { content ->
+                        if (content is Dashboard.Content.Pane) Pane(content, open) { app, size -> AppIcon(app, url, isConnected = state.url != null, pictures, size) }
+                        else when (val item = (content as Dashboard.Content.Item).item) {
+                            is Home.Item.App -> AppTile(item.app, isCentered = arranged.grid != null, open) { size ->
+                                AppIcon(item.app, url, isConnected = state.url != null, pictures, size)
+                            }
                             is Home.Item.Tile -> WidgetTile(
                                 data.data.draw(item.widget, definitions), item.size, if (editing == null) onValue else ({}),
                                 onSwitch = if (state.access?.canWrite != true || editing != null) null else { path, isOn -> session.put(path, JsonPrimitive(isOn)) },
@@ -164,7 +174,7 @@ fun HomePage(
                     }
                 }
             }
-        } }
+        } } }
         if (row == null) FindOnBoat(finding, session, pictures, dashboards = emptyList(), onApp)
     }
 }
@@ -191,37 +201,74 @@ private fun Credited(modifier: Modifier = Modifier, message: @Composable () -> U
     PhotoCredit(Modifier.align(Alignment.BottomEnd))
 }
 
-private val SPACING = 12.dp
+/** What to show in this much room: a whole dashboard, or a list of what is on it. */
+private class Arranged(shown: Dashboard?, width: Dp, height: Dp, scale: Float) {
+    // The largest text has no room in the cells of a whole dashboard, so there it is a list, as on a phone.
+    private val isLarge = scale >= 1.5f
+    val grid = if (isLarge) null else DashboardGrid.fitting(width.value, height.value)
+    val rowHeight = 124.dp * scale.coerceAtLeast(1f)
+    // Four on every phone, where the web has three on a narrow one. The largest text needs wider ones.
+    val columns = grid?.columns ?: if (isLarge) (width / (rowHeight * 0.9f)).toInt().coerceAtLeast(2) else 4
+    val placed = grid?.let { shown?.placed(it) } ?: shown?.listed(columns).orEmpty()
+    val spacing = when (shown?.spacing) { Dashboard.Spacing.NONE -> 0.dp; Dashboard.Spacing.TIGHT -> 8.dp; else -> 16.dp }
+    val rows = maxOf(grid?.rows ?: 0, placed.maxOfOrNull { it.place.row + it.place.height } ?: 0)
+
+    /** A whole dashboard fills the screen. One too short for rows that can be read scrolls. With a pane they can be shorter, so a chart fits a short screen. */
+    fun rowIn(room: Dp): Dp {
+        if (grid == null) return rowHeight + spacing
+        val least = rowHeight * (if (placed.any { it.content is Dashboard.Content.Pane }) 75 / 124f else 96 / 124f)
+        return maxOf(least, room / rows)
+    }
+}
+
+/** An app's icon has none, so it sits straight on the page. */
+private val Dashboard.Placed.hasSurface get() = (content as? Dashboard.Content.Item)?.item !is Home.Item.App
 
 @Composable
-private fun Arranged(items: List<Home.Item>, padding: PaddingValues, tile: @Composable (Home.Item) -> Unit) =
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val scale = LocalDensity.current.fontScale
-        val direction = LocalLayoutDirection.current
-        val width = maxWidth - padding.calculateStartPadding(direction) - padding.calculateEndPadding(direction)
-        // Four on every phone, where the web has three on a narrow one. The largest text needs wider ones, and a tablet has room for more.
-        val columns = when {
-            scale > 1.5f -> 2
-            width < 640.dp -> 4
-            else -> ((width + SPACING) / (112.dp + SPACING)).toInt()
-        }
-        // The credit is at the bottom of a dashboard too short to scroll.
-        Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(padding), Arrangement.SpaceBetween) {
-            HomeGrid(items.map { it.size }, columns, rowHeight = 124.dp * scale.coerceAtLeast(1f), SPACING) {
-                items.forEach { key(it.id) { tile(it) } }
+private fun Arranged.Show(padding: PaddingValues, thing: @Composable (Dashboard.Content) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val credit = if (LocalPhoto.current == null) 0.dp else CREDIT
+    val room = maxHeight - padding.calculateTopPadding() - padding.calculateBottomPadding() - spacing - credit
+    // The credit is at the bottom of a dashboard too short to scroll.
+    Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(padding), Arrangement.SpaceBetween) {
+        CompositionLocalProvider(LocalTouching provides (spacing == 0.dp)) {
+            Board(placed.map { it.place }, placed.filter { it.hasSurface }.map { it.place }, columns, rows, rowIn(room), spacing, Modifier.padding(spacing / 2)) {
+                // An app's icon has room around it even where widgets touch.
+                placed.forEach { each -> key(each.id) { Box(if (spacing == 0.dp && !each.hasSurface) Modifier.padding(8.dp) else Modifier, propagateMinConstraints = true) { thing(each.content) } } }
             }
-            PhotoCredit(Modifier.align(Alignment.End))
+        }
+        PhotoCredit(Modifier.align(Alignment.End))
+    }
+}
+
+/** An app that runs in place on the web. Here a touch opens it. */
+@Composable
+private fun Pane(pane: Dashboard.Content.Pane, onApp: (BoatApp) -> Unit, icon: @Composable (BoatApp, Dp) -> Unit) = TileSurface {
+    val app = pane.app
+    if (app == null) Message("${pane.name} isn’t here", "It may have been disabled or uninstalled.")
+    else BoxWithConstraints(Modifier.clickable(role = Role.Button) { onApp(app) }) {
+        // Smaller in a short pane, so there is room for two lines of the name.
+        val size = (maxHeight - 44.dp - 48.dp * LocalDensity.current.fontScale).coerceIn(48.dp, 96.dp)
+        Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            icon(app, size)
+            Text(app.name, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
+}
 
 @Composable
-private fun AppTile(app: BoatApp, onApp: (BoatApp) -> Unit, icon: @Composable () -> Unit) = Column(
+private fun AppTile(app: BoatApp, isCentered: Boolean, onApp: (BoatApp) -> Unit, icon: @Composable (Dp) -> Unit) = BoxWithConstraints(
     Modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button) { onApp(app) },
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
-    icon()
-    Text(app.name, style = MaterialTheme.typography.labelMedium.copy(shadow = onPhoto.takeIf { LocalPhoto.current != null }), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // Smaller in a short cell, so there is room for two lines of the name.
+    val size = (maxHeight - 4.dp - 32.dp * LocalDensity.current.fontScale).coerceIn(20.dp, 56.dp)
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, if (isCentered) Alignment.CenterVertically else Alignment.Top),
+    ) {
+        icon(size)
+        Text(app.name, style = MaterialTheme.typography.labelMedium.copy(shadow = onPhoto.takeIf { LocalPhoto.current != null }), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable

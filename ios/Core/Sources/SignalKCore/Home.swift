@@ -76,6 +76,66 @@ public struct Dashboard: Sendable, Equatable, Identifiable {
     public let items: [Home.Item]
     /// Whether more may be on it once the boat's data has been read.
     public let isWaiting: Bool
+    /// How much space is around everything on it.
+    public let spacing: Spacing
+    /// What is on it as the web would save it, and the apps that decide which icons show.
+    private let page: JSON
+    private let installed: [WebApp]
+
+    init(id: String, name: String, icon: String?, items: [Home.Item], isWaiting: Bool, page: JSON, installed: [WebApp]) {
+        self.id = id
+        self.name = name
+        self.icon = icon
+        self.items = items
+        self.isWaiting = isWaiting
+        self.page = page
+        self.installed = installed
+        // Loose where none is saved: versions 0.1 and 0.2 had more space, and save none.
+        spacing = page["spacing"]?.string.flatMap(Spacing.init) ?? .loose
+    }
+
+    /// The names are the web's, as it saves them.
+    public enum Spacing: String, Sendable { case none, tight, loose }
+
+    /// Something in its place on a screen with room for the whole dashboard.
+    public struct Placed: Sendable, Equatable, Identifiable {
+        public enum Content: Sendable, Equatable {
+            case item(Home.Item)
+            /// An app that someone put there to run in place. Missing when it is no longer on the boat.
+            case pane(WebApp?, name: String)
+        }
+
+        public let id: String
+        public let content: Content
+        public let place: DashboardPlace
+    }
+
+    /// Everything on it as a list in columns, as a screen without room for the whole dashboard has it. A later thing moves up
+    /// into a gap it fits.
+    public func listed(columns: Int) -> [Placed] {
+        zip(items, HomeGrid.places(items.map(\.size), columns: columns)).map { item, cell in
+            let place = DashboardPlace(cell.column, cell.row, min(item.size.columns, columns), item.size.rows)
+            return Placed(id: item.id, content: .item(item), place: place)
+        }
+    }
+
+    /// Everything on it where the web has it on this grid, in reading order.
+    public func placed(on grid: DashboardGrid) -> [Placed] {
+        let places = Arrangement.of(pages: .array([page]), on: 0, installed: installed, grid: grid)
+        return (page["items"]?.array ?? []).compactMap { item -> Placed? in
+            guard let id = item["id"]?.string, let place = places[id] else { return nil }
+            switch item["type"]?.string {
+            case "app": return installed.first { $0.id == id }.map { Placed(id: id, content: .item(.app($0)), place: place) }
+            case "frame":
+                let app = item["app"]?.string ?? ""
+                let found = installed.first { $0.id == app }
+                return Placed(id: id, content: .pane(found, name: found?.name ?? packageName(app, given: nil)), place: place)
+            case "widget": return Placed(id: id, content: .item(.widget(Widget(id: id, item).filling(place))), place: place)
+            default: return nil
+            }
+        }
+        .sorted { ($0.place.row, $0.place.column) < ($1.place.row, $1.place.column) }
+    }
 
     /// The icons a dashboard can have, by the name saved with it.
     public static let icons = [
@@ -172,7 +232,7 @@ public struct Home: Sendable, Equatable {
             let first = SavedDashboards.first
             return Dashboard(
                 id: id, name: saved.name(at: index), icon: icon ?? (id == first ? first : nil), items: items,
-                isWaiting: data == nil && Template.of(page) != nil)
+                isWaiting: data == nil && Template.of(page) != nil, page: shown, installed: installed)
         }
     }
 
@@ -194,7 +254,7 @@ public struct Home: Sendable, Equatable {
             .object(["type": "widget", "id": .string("start:\(path)"), "widget": "number", "paths": .object(["value": .object(["path": .string(path)])])])
         }
         let apps = installed.map { app -> JSON in .object(["type": "app", "id": .string(app.id)]) }
-        let first = JSON.object(["items": .array(numbers + apps)])
+        let first = JSON.object(["items": .array(numbers + apps), "spacing": .string(Dashboard.Spacing.tight.rawValue)])
         return Self.read(SavedDashboards(.array([first] + (data.map { Template.startPages($0, chart: chart) } ?? []))), installed)
     }
 
