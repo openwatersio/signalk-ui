@@ -209,6 +209,8 @@ class AnsweringTest {
             navigator = rememberNavigator()
             SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} }
         }
+        // A dashboard that arrives moves the places in the menu, and a touch would miss the one it was for.
+        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
         // A dashboard can have the same name, and comes before it.
         compose.onAllNodes(hasText("Notifications")).onLast().performClick()
         see(first)
@@ -488,6 +490,7 @@ class AnsweringTest {
         hasAlarm = false
         requests = "[]"
         arrive(first = "$longName can’t run")
+        seeAll(2)
         compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
         see("Dismiss")
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
@@ -528,11 +531,14 @@ class AnsweringTest {
         installing = """[{"name":"wind","displayName":"Wind"}]"""
     }
 
+    /** Each row comes from an answer of its own, and moves those below it. A touch meanwhile would miss the one it was for. */
+    private fun seeAll(count: Int) =
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("$count need attention")).fetchSemanticsNodes().size == 1 }
+
     @Test fun whatSignalKNeedsComesAfterTheBoatAndRequests() {
         needMuch()
         arrive()
-        // Each of the four comes from an answer of its own.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        seeAll(4)
         val tops = listOf("Man overboard", "Galley tablet wants access", "Restart Signal K to finish", "$longName can’t run")
             .map { compose.onNodeWithText(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
@@ -541,7 +547,7 @@ class AnsweringTest {
     @Test fun theKindsHaveNoHeadings() {
         needMuch()
         arrive()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("4 need attention")).fetchSemanticsNodes().size == 1 }
+        seeAll(4)
         listOf("Boat", "Access requests", "Signal K").forEach { compose.onAllNodes(hasText(it)).assertCountEquals(0) }
     }
 
@@ -552,6 +558,7 @@ class AnsweringTest {
         hasAlarm = false
         requests = "[]"
         arrive(first = "$longName can’t run")
+        seeAll(2)
         val title = compose.onNode(hasText("$longName can’t run"), useUnmergedTree = true)
         val before = title.getBoundsInRoot()
         compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
@@ -573,7 +580,7 @@ class AnsweringTest {
         needMuch()
         dismissing = 500
         arrive()
-        see("$longName can’t run")
+        seeAll(4)
         compose.onNodeWithText("$longName can’t run").performClick()
         see("WebAssembly is disabled")
         // It is there once the app knows the boat has the page it leads to.
@@ -589,7 +596,7 @@ class AnsweringTest {
     @Test fun aRestartAsksFirst() {
         needMuch()
         arrive()
-        see("Restart Signal K to finish")
+        seeAll(4)
         compose.onNodeWithText("Restart Signal K to finish").performClick()
         see("Restart Signal K?")
         assertEquals(emptyList<String>(), answers.toList())
@@ -690,8 +697,6 @@ class AnsweringTest {
 
     /** A dashboard takes the place in the menu that Data had, under a finger that is already down. */
     private fun touchDataWhileADashboardArrives(vararg names: String) {
-        // Or what it read first could still come after what is read below.
-        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
         assertFalse(isThere("Passage"))
         button("Data").performTouchInput { down(center) }
         dashboards(*names)
