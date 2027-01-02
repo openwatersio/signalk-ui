@@ -227,7 +227,7 @@ jobs:
       - run: >-
           node scripts/test-logs/gradle.mjs
           ${{ needs.changes.outputs.android == 'true'
-          && ':core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease'
+          && ':core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease'
           || ':core:test' }}
 
       # However the run ends, so that one stopped at its time limit can be looked into. Read them with npm run test:compare.

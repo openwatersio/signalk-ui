@@ -21,7 +21,13 @@ To try alerts, turn on Settings › Alerts, touch Send a test, and lock the phon
 CI runs these checks on a pull request that can affect the app:
 
 ```bash
-./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
+./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease
+```
+
+The tests in `app/src/androidTest` ask Android itself, so they need an emulator, and CI only builds them. Run them on an emulator nobody signs in on, since one takes the place of the password manager while it runs:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
 ```
 
 While you work, run only what covers your change. To run one test class, name it: `./gradlew :core:test --tests '*ContractTest'`.

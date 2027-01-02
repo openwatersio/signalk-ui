@@ -104,7 +104,7 @@ private fun SignInForm(session: Session, modifier: Modifier) {
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
         )
         OutlinedSecureTextField(
-            password, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+            password, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }.readAsDots(password, isShown),
             label = { Text("Password") }, isError = error != null,
             supportingText = { Text(error ?: listOfNotNull(url?.toUri()?.host?.let { "Your password goes to $it." }, state.singleSignOn?.let { "This app can’t use $it yet." }).joinToString(" ")) },
             textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,

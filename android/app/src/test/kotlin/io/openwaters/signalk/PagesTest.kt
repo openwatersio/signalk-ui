@@ -334,6 +334,19 @@ class PagesTest {
         assertTrue(compose.onNodeWithText("Sign in").box.width <= FORM_WIDTH)
     }
 
+    /** A password is dots to a screen reader as it is on the screen, until someone shows it. */
+    @Test fun thePasswordToSignInWithIsReadAsDots() {
+        val session = boats(1).all.value.single()
+        show { SignInPage(session, onBack = {}) }
+        val field = compose.onNode(hasText("Password") and hasSetTextAction())
+        field.performTextInput("secret")
+        assertEquals("••••••", compose.readBy(field).text.toString())
+        assertTrue(compose.readBy(field).isPassword)
+        assertEquals("secret", field.typed())
+        compose.onNodeWithContentDescription("Show password").performClick()
+        assertEquals("secret", compose.readBy(field).text.toString())
+    }
+
     private fun assertForm(button: String, title: String) {
         val form = compose.onNodeWithText(button).box
         assertTrue("It is ${form.width} wide", form.width <= FORM_WIDTH)

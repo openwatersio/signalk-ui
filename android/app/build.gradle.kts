@@ -15,6 +15,7 @@ android {
         // Google Play takes each code once, so the nightly gives every upload its own.
         versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes.getByName("release") {
         isMinifyEnabled = true
@@ -55,6 +56,11 @@ dependencies {
     testImplementation(libs.mockwebserver)
     testImplementation(libs.okhttp.tls)
     debugImplementation(libs.compose.test.manifest)
+    // Tests that need a phone or an emulator: what Android itself does with a page.
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.android.test.runner)
 }
 
 kotlin { compilerOptions { allWarningsAsErrors = true } }
