@@ -195,7 +195,7 @@ public struct Housekeeping: Sendable, Equatable {
         guard let lost = name(chosen) ?? (hasPlugins ? nil : chosen) else { return nil }
         return Notice(
             id: "history", kind: .history, title: "\(lost) isn’t keeping history",
-            line: history.inUse.map { "\(name($0) ?? $0) is answering for now" } ?? "Nothing else can answer", page: "/settings/history")
+            line: history.inUse.map { "\(name($0) ?? $0) is answering for now" } ?? "Nothing else can answer", page: BoatSettings.historyPage)
     }
 
     /// What a restart would finish. One would cut off a change on its way, so there is nothing until all of them are over.
@@ -229,6 +229,27 @@ public struct Housekeeping: Sendable, Equatable {
         return names.isEmpty ? nil : listNames(names)
     }
 
+    /// The plugins that can answer questions about the past. Missing until the server has said which.
+    public var historyProviders: HistoryProviders? {
+        guard let history else { return nil }
+        func provider(_ id: String) -> HistoryProviders.Provider {
+            let package = packages.first { $0.installed?.plugin == id }
+            // Without the list of what is installed, a warning about one that is beats silence about it.
+            return HistoryProviders.Provider(
+                id: id, name: package?.name ?? id, isInstalled: package != nil || !hasPlugins, isDisabled: package?.installed?.isOff == true,
+                page: package.map { "/plugins/\($0.id.asWebPathPart)" })
+        }
+        return HistoryProviders(
+            all: history.ids.map(provider), isStarting: history.chosen != nil && history.isChosenAvailable && history.ids.isEmpty,
+            inUse: history.inUse.map(provider), missing: history.isChosenAvailable ? nil : history.chosen.map(provider))
+    }
+
+    /// The server took someone's choice, and its event that says so is still on its way.
+    public mutating func chose(historyProvider id: String) {
+        guard let history, history.ids.contains(id) else { return }
+        self.history = History(ids: history.ids, inUse: id, chosen: id, isChosenAvailable: true)
+    }
+
     // MARK: - Packages
 
     /// Puts together what the server knows about each package it has, or that is changing.
@@ -245,7 +266,7 @@ public struct Housekeeping: Sendable, Equatable {
                 id: id, name: packageName(id, given: given, fallback: plugin?.name),
                 installed: isInstalled
                     ? Package.Installed(
-                        plugin: plugin?.id, isOn: plugin?.isOn ?? false, cantRun: plugin?.cantRun ?? false,
+                        plugin: plugin?.id, isOn: plugin?.isOn ?? false, isOff: plugin.map { !$0.isOn && !$0.needsSetup } ?? false, cantRun: plugin?.cantRun ?? false,
                         hasUpdate: store?.updates.contains(id) ?? false) : nil,
                 change: store?.changing[id].map { change in
                     Package.Change(kind: change.isRemoval ? .uninstall : isInstalled ? .update : .install, step: change.step)
@@ -258,6 +279,8 @@ public struct Housekeeping: Sendable, Equatable {
             /// The plugin's own ID, which its package doesn't share. Missing for a web app.
             let plugin: String?
             let isOn: Bool
+            /// A plugin that is disabled, and not one that waits for its first settings.
+            let isOff: Bool
             /// A WebAssembly plugin on a server with WebAssembly turned off.
             let cantRun: Bool
             let hasUpdate: Bool
@@ -281,6 +304,8 @@ public struct Housekeeping: Sendable, Equatable {
         let name: String?
         let version: String?
         let isOn: Bool
+        /// It has settings, and has never been set up or enabled.
+        let needsSetup: Bool
         let cantRun: Bool
 
         init?(_ plugin: JSON) {
@@ -290,6 +315,9 @@ public struct Housekeeping: Sendable, Equatable {
             name = plugin["name"]?.string
             version = plugin["version"]?.string
             isOn = plugin["data"]?["enabled"]?.bool == true
+            // What comes with the server is there whether or not anyone means to use it.
+            needsSetup = !isOn && plugin["bundled"]?.bool != true && plugin["schema"]?["properties"]?.object?.keys.isEmpty == false
+                && (plugin["data"]?["configuration"] ?? .null) == .null
             cantRun = plugin["type"]?.string == "wasm" && plugin["state"]?.string == "disabled"
         }
     }
@@ -372,13 +400,19 @@ public struct Housekeeping: Sendable, Equatable {
     }
 
     private struct History: Equatable {
+        let ids: [String]
         /// The plugin answering now.
         let inUse: String?
         /// The one an admin chose, which may not be running.
         let chosen: String?
         let isChosenAvailable: Bool
 
+        init(ids: [String], inUse: String?, chosen: String?, isChosenAvailable: Bool) {
+            (self.ids, self.inUse, self.chosen, self.isChosenAvailable) = (ids, inUse, chosen, isChosenAvailable)
+        }
+
         init(_ history: JSON) {
+            ids = (history["ids"]?.array ?? []).compactMap(\.string)
             inUse = history["defaultId"]?.string.flatMap { $0.isEmpty ? nil : $0 }
             chosen = history["configuredId"]?.string.flatMap { $0.isEmpty ? nil : $0 }
             isChosenAvailable = history["configuredAvailable"]?.bool == true

@@ -31,7 +31,7 @@ object BoatSettings {
     }
 
     /** Signal K says which plugins keep history since 2.31, its test versions included. */
-    private fun saysWhoKeepsHistory(version: String?): Boolean {
+    fun saysWhoKeepsHistory(version: String?): Boolean {
         val (major, minor) = version.orEmpty().split('.').take(2).mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return true
         return major > 2 || major == 2 && minor >= 31
     }

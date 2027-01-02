@@ -9,6 +9,8 @@ enum NotificationStep: Hashable {
     case request(AccessRequest)
     /// One of Signal K's own that can be dismissed.
     case notice(Housekeeping.Notice)
+    /// Which plugin answers for the past.
+    case history
 }
 
 /// Sends an answer for everyone, and says why when it couldn't. A yes needs no word: the boat tells every device.

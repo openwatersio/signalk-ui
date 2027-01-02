@@ -95,7 +95,7 @@ private const val ADD_PAGE = "/plugins/add"
 private const val UPDATES_PAGE = "/plugins/updates"
 
 /** The web UI's page shows one that is on its way, and the log of a change that failed. The app has neither. */
-private fun screenOf(plugin: Plugin) =
+internal fun screenOf(plugin: Plugin) =
     if (plugin.installed == null || plugin.change?.step == PluginChange.Step.FAILED) Screen.Web(pluginPage(plugin.id)) else Screen.Plugin(plugin.id)
 
 /** What is installed on the boat: plugins, and web apps such as KIP. */

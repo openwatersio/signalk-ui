@@ -16,6 +16,9 @@ public enum BoatSettings {
     /// Where the web UI has Signal K's version and its update.
     public static let versionPage = "/settings/server?setting=version"
 
+    /// Where the web UI has the choice of who keeps history.
+    public static let historyPage = "/settings/history"
+
     /// - Parameter version: Signal K's, once it is known.
     public static func groups(isSecure: Bool, version: String?) -> [Group] {
         func group(_ title: String?, hasVersion: Bool = false, _ pages: [(String, String)]) -> Group {
@@ -35,7 +38,7 @@ public enum BoatSettings {
     }
 
     /// Signal K says which plugins keep history since 2.31, its test versions included.
-    private static func saysWhoKeepsHistory(_ version: String?) -> Bool {
+    public static func saysWhoKeepsHistory(_ version: String?) -> Bool {
         let numbers = (version ?? "").split(separator: ".").prefix(2).compactMap { Int($0) }
         return numbers.count < 2 || (numbers[0], numbers[1]) >= (2, 31)
     }

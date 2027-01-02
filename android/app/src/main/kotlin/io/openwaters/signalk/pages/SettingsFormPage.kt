@@ -54,7 +54,7 @@ private val FORMS = listOf("boat", "timeouts")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
-    FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
+    if (address == "/settings/history") Screen.History else FORMS.find { SettingsFile.all[it]?.address == address }?.let(Screen::Form) ?: Screen.Web(address)
 
 /** What the server answered, with the form and the values it gives. */
 private class Loaded(file: SettingsFile, val answer: JsonObject) {

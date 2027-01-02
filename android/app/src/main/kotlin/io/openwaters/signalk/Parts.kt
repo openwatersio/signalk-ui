@@ -249,6 +249,7 @@ fun Footer(text: String) = Text(
  * @param isAction whether touching it does something at once, on a page where the rows beside it are choices.
  * @param isSelected for one of several to choose from, whether it is the one chosen.
  * @param isOn for a switch, whether it is on.
+ * @param isEnabled whether touching it does anything, for one with an [onClick].
  */
 @Composable
 fun Row(
@@ -265,13 +266,16 @@ fun Row(
     isSelected: Boolean? = null,
     isAction: Boolean = false,
     isOn: Boolean? = null,
+    isEnabled: Boolean = true,
 ) {
     val isStacked = value != null && (stacks || end != null || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
     val trailing = end ?: value.takeIf { !isStacked }
     val shapes = ListItemDefaults.segmentedShapes(index, count)
     val headline: @Composable () -> Unit = { Text(title, color = if (isAction) MaterialTheme.colorScheme.primary else Color.Unspecified) }
-    val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer, disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
     val states = when {
         isSelected != null -> Modifier.semantics { role = Role.RadioButton; selected = isSelected }
         isOn != null -> Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(isOn) }
@@ -280,7 +284,7 @@ fun Row(
     if (onClick == null) SegmentedListItem(
         shapes, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     ) else SegmentedListItem(
-        onClick, shapes, states, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
+        onClick, shapes, states, enabled = isEnabled, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     )
 }
 

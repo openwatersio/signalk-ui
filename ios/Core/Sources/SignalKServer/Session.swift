@@ -1045,7 +1045,7 @@ public final class Session: Identifiable {
     private static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     /// Every change is also a look at which plugins fail.
-    private func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
+    func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
         guard self.link === link else { return }
         var next = housekeeping
         change(&next)

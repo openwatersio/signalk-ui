@@ -45,7 +45,7 @@ val HousekeepingState.rows: List<Notice?> get() = listOfNotNull(waitingForRestar
 /** One of [rows], as the row at `index` of a group of `count`. */
 @Composable
 fun HousekeepingRow(session: Session, state: HousekeepingState, notice: Notice?, isOpen: Boolean, index: Int, count: Int, onOpen: (Screen) -> Unit) {
-    if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, count) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else Screen.Web(notice.page)) }
+    if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, count) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else settingsScreen(notice.page)) }
     else RestartRow(session, state.waitingForRestart.orEmpty(), state.restart, isOpen, index, count)
 }
 
