@@ -294,9 +294,10 @@ private const val ELSE = "Signal K answered with something else."
 /**
  * The versions of a package, from npm itself, as the web UI asks it. Signal K only says which is newest.
  *
+ * @param limit the most that is read of the answer, in bytes.
  * @throws IOException when npm can't be reached or doesn't answer with a package.
  */
-suspend fun Session.pluginVersions(id: String): PluginVersions {
+suspend fun Session.pluginVersions(id: String, limit: Long = NPM_LIMIT): PluginVersions {
     // The short form leaves out each version's readme and files.
     val request = Request.Builder().url("$npmUrl/${id.replace("/", "%2f")}").header("Accept", "application/vnd.npm.install-v1+json").build()
     // Leaving the page gives the request up.
@@ -306,7 +307,14 @@ suspend fun Session.pluginVersions(id: String): PluginVersions {
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { waiting.resumeWith(Result.failure(e)) }
             override fun onResponse(call: Call, response: Response) {
-                waiting.resumeWith(runCatching { response.use { it.code to it.body.string() } })
+                waiting.resumeWith(runCatching {
+                    response.use {
+                        // A package with every version it ever had is a few megabytes. More than that isn't one.
+                        val source = it.body.source()
+                        if (source.request(limit + 1)) throw IOException(Session.UNREACHABLE)
+                        it.code to source.readUtf8()
+                    }
+                })
             }
         })
     }
@@ -327,4 +335,10 @@ suspend fun Session.pluginVersions(id: String): PluginVersions {
 }
 
 /** A boat with no way out can leave the request hanging for minutes. */
-private val npm by lazy { OkHttpClient.Builder().callTimeout(java.time.Duration.ofSeconds(15)).build() }
+private val npm by lazy {
+    // npm answers for a package where it is asked. An answer that sends the app on elsewhere isn't followed.
+    OkHttpClient.Builder().callTimeout(java.time.Duration.ofSeconds(15)).followRedirects(false).followSslRedirects(false).build()
+}
+
+/** The most that is read of npm's answer about one package, in bytes. */
+const val NPM_LIMIT = 32L * 1024 * 1024

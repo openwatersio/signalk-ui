@@ -20,6 +20,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import mockwebserver3.MockResponse
+import okhttp3.Headers.Companion.headersOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -657,6 +659,11 @@ class PluginsTest {
             answer("/signalk-odd", odd)
             assertTrue(odd, runCatching { session.pluginVersions("signalk-odd") }.exceptionOrNull() is IOException)
         }
+        // An answer that sends the app on to another address isn't followed, and one that is too long isn't read to its end.
+        boat.instead["/signalk-moved"] = { MockResponse(302, headersOf("Location", boat.url + "/@scope%2fsignalk-wind"), "") }
+        assertTrue(runCatching { session.pluginVersions("signalk-moved") }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { session.pluginVersions("@scope/signalk-wind", limit = 20) }.exceptionOrNull() is IOException)
+        assertEquals(listOf("1.0.0"), session.pluginVersions("@scope/signalk-wind", limit = 200).all)
         coroutineContext.cancelChildren()
     }
 

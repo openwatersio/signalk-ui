@@ -149,7 +149,7 @@ private fun Mark(result: PluginChecks.Result, size: Int = 24) = Icon(
 /** The web's words for details the server couldn't ask the store for and had saved. Nothing when they are new. */
 internal fun savedNotice(checks: PluginChecks): String? {
     if (!checks.isSaved) return null
-    val on = checks.savedAt?.let(::longDate)
+    val on = checks.savedAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it)) }
     return "The plugin store can’t be reached. These details were saved ${if (on != null) "on $on" else "earlier"} and may be out of date."
 }
 

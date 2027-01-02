@@ -428,7 +428,7 @@ private fun Destination(
         is Screen.PluginSettings -> PluginSettingsPage(session, screen.id) { if (navigator.current == screen) back() }
         is Screen.AddPlugin, is Screen.PluginCategory, Screen.AllPlugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginStorePage(session, screen, pictures, back, navigator::open) }
         Screen.PluginUpdates -> WhileClosed(session, title = { Text("Plugins") }) { PluginUpdatesPage(session, pictures, back, navigator::open) }
-        is Screen.PluginVersions -> WhileClosed(session, title = { Text("Plugins") }) { PluginVersionsPage(session, screen.id, back) }
+        is Screen.PluginVersions -> WhileClosed(session, title = { Text("Plugins") }) { PluginVersionsPage(session, screen.id, leave) }
         is Screen.PluginChecks -> WhileClosed(session, title = { Text("Plugins") }) { PluginChecksPage(session, screen.id, back) }
         is Screen.PluginAbout -> WhileClosed(session, title = { Text("Plugins") }) { PluginAboutPage(session, screen.id, pictures, back, navigator::open) }
         is Screen.PluginLog -> WhileClosed(session, title = { Text("Plugins") }) { PluginLogPage(session, screen.id, back) }

@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 
 /** Any version of a plugin, for when the newest one is the problem. The web's is src/pages/VersionsPage.tsx. */
 @Composable
-fun PluginVersionsPage(session: Session, id: String, onBack: () -> Unit) {
+fun PluginVersionsPage(session: Session, id: String, onBack: () -> Unit, versionsOf: suspend (id: String) -> PluginVersions = session::pluginVersions) {
     AdminsOnly(session, onBack)
     val scope = rememberCoroutineScope()
     val state by session.plugins.collectAsStateWithLifecycle()
@@ -63,7 +63,7 @@ fun PluginVersionsPage(session: Session, id: String, onBack: () -> Unit) {
     LaunchedEffect(id, tries, mayChoose) {
         versions = null
         if (mayChoose) versions = try {
-            Result.success(session.pluginVersions(id))
+            Result.success(versionsOf(id))
         } catch (error: IOException) {
             Result.failure(error)
         }
@@ -95,7 +95,8 @@ internal fun PluginVersionList(
     // The version someone chose and what comes along with it, while the question about it is open.
     var chosen by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var isAsking by remember { mutableStateOf(false) }
-    val installed = plugin?.installed?.version
+    // A version that is installed and waits for a restart is the one the boat has by now, though the one before it still runs.
+    val installed = plugin?.change?.takeIf { it.step == PluginChange.Step.DONE && it.kind != PluginChange.Kind.UNINSTALL }?.version ?: plugin?.installed?.version
     // Nothing else can start while npm is busy with this plugin.
     val isBusy = isAsking || isInstalling || plugin?.change?.step == PluginChange.Step.WORKING || plugin?.change?.step == PluginChange.Step.WAITING
     // Whether a version may still be chosen by the time an answer about it is back: nobody else began on the plugin, and the server doesn't hold it.
@@ -103,7 +104,7 @@ internal fun PluginVersionList(
         !isInstalling && plugin?.isListed == true && plugin.installed?.blockedUpdate == null && plugin.change?.step.let { it != PluginChange.Step.WORKING && it != PluginChange.Step.WAITING },
     )
     // A question asked before the plugin changed is no longer the one to answer.
-    LaunchedEffect(plugin?.change?.step, plugin?.installed?.version, plugin?.installed?.blockedUpdate, plugin?.isListed, isInstalling) { chosen = null }
+    LaunchedEffect(plugin?.change?.step, installed, plugin?.installed?.blockedUpdate, plugin?.isListed, isInstalling) { chosen = null }
     val found = versions?.getOrNull()
     ListPage("Versions", onBack) {
         when {
@@ -155,7 +156,10 @@ internal fun PluginVersionList(
         }
     }
     chosen?.let { (version, along) ->
-        val isOlder = installed != null && PluginVersions.compare(version, installed) < 0
+        // The version that runs is the one that saved the settings, and the one that waits is what the choice replaces.
+        // Going back to the version that runs undoes a change, and its settings are its own.
+        val running = plugin?.installed?.version
+        val isOlder = version != running && listOfNotNull(running, installed).any { PluginVersions.compare(version, it) < 0 }
         AlertDialog(
             { chosen = null },
             title = { Text("Install ${plugin?.name} $version?") },
@@ -168,7 +172,7 @@ internal fun PluginVersionList(
             confirmButton = {
                 TextButton({
                     chosen = null
-                    // Someone else may have begun on the plugin in the moment before the question closed.
+                    // The question closes a frame after someone else begins on the plugin, and a tap can land in between.
                     if (!mayStart) return@TextButton
                     isAsking = true
                     scope.launch {
