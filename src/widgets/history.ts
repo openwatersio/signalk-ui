@@ -7,7 +7,7 @@ import type { Past } from './curve'
 
 /** How many stretches of time a graph is made of, whatever its span. */
 export const POINTS = 120
-/** How often a value that isn't changing is noted again, so a steady hour is a line and not a gap. */
+/** The longest between two looks at the clock, when a value that isn't changing is noted again so it is a line and not a gap. */
 const NOTE_EVERY = 10_000
 /** The least time between two questions to the server about one graph. */
 const ASK_EVERY = 60_000
@@ -99,6 +99,7 @@ const both = (method: Aggregate, one?: number, other?: number) =>
  * and what this page has seen wherever that has nothing. See "Graphs" in docs/specs/widgets.md.
  */
 export function useGraph(lines: readonly Line[], span: number): Graphed {
+  const step = (span * 1000) / POINTS
   const [now, setNow] = useState(() => Date.now())
   const real = lines.filter(({ past }) => !past)
   const latest = useRef(real)
@@ -119,14 +120,16 @@ export function useGraph(lines: readonly Line[], span: number): Graphed {
     note(true)
   })
   useEffect(() => {
-    const timer = setInterval(() => {
-      note(false)
-      setNow(Date.now())
-    }, NOTE_EVERY)
+    const timer = setInterval(
+      () => {
+        note(false)
+        setNow(Date.now())
+      },
+      Math.min(NOTE_EVERY, step)
+    )
     return () => clearInterval(timer)
-  }, [])
+  }, [step])
 
-  const step = (span * 1000) / POINTS
   // The window ends with the stretch that now is in, so it moves a whole stretch at a time.
   const from = (Math.floor(now / step) + 1) * step - span * 1000
   const client = useContext(QueryClientContext)
