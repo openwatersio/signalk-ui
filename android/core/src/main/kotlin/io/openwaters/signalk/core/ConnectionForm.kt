@@ -219,6 +219,18 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         }
 
         /**
+         * Whether saving would send a token to another server than it was entered or saved for, when one of the two was
+         * changed here and the other elsewhere.
+         *
+         * @param entered the values in the form, and [moved] the same once they are moved [to] what the connection is by now.
+         */
+        fun givesTokenAway(entered: JsonObject, moved: JsonObject, to: BoatConnection): Boolean {
+            val now = ConnectionForm(to).start()
+            fun isSame(other: JsonObject) = listOf("host", "port", "token").all { (moved[it] ?: JsonNull).holdsSameAs(other[it] ?: JsonNull) }
+            return takesToken(moved["type"].string, moved["kind"].string) && !moved["token"].isBlank && !isSame(entered) && !isSame(now)
+        }
+
+        /**
          * What to send to save the form. The server merges the options into what it has, and drops all of them when the way of
          * connecting changes. Lists it keeps whole, such as talker groups, go back as they were.
          */

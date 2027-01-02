@@ -73,7 +73,7 @@ extension Session {
             guard let now, now.isEditable else { throw ServerError(status: nil, message: "The connection has changed.") }
             guard self.link === link else { throw CancellationError() }
             let next = now.enabled(isEnabled)
-            _ = try await link.json("\(Self.connectionsPath)/\(id.asPathPart)", method: "PUT", body: next.saved)
+            try await Self.send("PUT", id, next.saved, on: link, answer: "Connection updated")
             return { $0.map { $0.id == id ? next : $0 } }
         }
     }
@@ -89,16 +89,17 @@ extension Session {
             let entered = values
             let values = ConnectionForm.moved(entered, from: started, to: now).writing(now.fields["enabled"], at: ["enabled"])
             // Another type or way of connecting than the one in the form can lack what was entered, which a save would drop.
-            guard ["type", "kind"].allSatisfy({ values[$0] ?? .null == entered[$0] ?? .null }) else {
+            // Nor may a token go to a server that whoever is saving hasn't seen it with.
+            guard ["type", "kind"].allSatisfy({ values[$0] ?? .null == entered[$0] ?? .null }),
+                !ConnectionForm.givesTokenAway(entered, moved: values, to: now)
+            else {
                 throw ServerError(status: nil, message: "The connection has changed.")
             }
             let form = ConnectionForm(now, ports: form.ports, hasCanboat: form.hasCanboat)
             // What someone else saved can lack something that what was entered needs. The page has both once the list is read again.
             guard form.schemaForm(for: values).errors(in: values).isEmpty else { throw ServerError(status: nil, message: "The connection has changed.") }
             let body = form.body(for: values)
-            let answer = try await link.json("\(Self.connectionsPath)/\(now.id.asPathPart)", method: "PUT", body: body)
-            // Something in between can answer for it, such as a marina's sign-in.
-            guard answer == "Connection updated" else { throw Self.somethingElse }
+            try await Self.send("PUT", now.id, body, on: link, answer: "Connection updated")
             guard let next = BoatConnection(body.writing(nil, at: ["originalId"])) else { return { $0 } }
             if next.id != now.id, self.link === link { connections.renames[now.id] = next.id }
             return { $0.map { $0.id == now.id ? next : $0 } }
@@ -118,9 +119,14 @@ extension Session {
 
     public func removeConnection(_ id: String) async throws {
         try await changeConnections { link in
-            _ = try await link.json("\(Self.connectionsPath)/\(id.asPathPart)", method: "DELETE")
+            try await Self.send("DELETE", id, on: link, answer: "Connection deleted")
             return { $0.filter { $0.id != id } }
         }
+    }
+
+    /// A change counts only on Signal K's own answer. Something in between can answer for it, such as a marina's sign-in.
+    private static func send(_ method: String, _ id: String, _ body: JSON? = nil, on link: Connection, answer: String) async throws {
+        guard try await link.json("\(connectionsPath)/\(id.asPathPart)", method: method, body: body) == .string(answer) else { throw somethingElse }
     }
 
     /// The change shows even if reading the list again fails, and the list is read again even if the change does.

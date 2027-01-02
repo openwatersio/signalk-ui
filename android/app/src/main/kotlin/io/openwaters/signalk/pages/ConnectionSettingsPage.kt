@@ -143,7 +143,8 @@ internal fun ConnectionSettingsForm(
                     val moved = ConnectionForm.moved(entered, from, now)
                     val merged = moved.withoutEmpty()
                     // Another type or way of connecting than the form shows can lack what was entered, which a save would drop.
-                    if (listOf("type", "kind").any { merged[it] != shown[it] }) throw Refused(moved, now)
+                    // Nor may a token go to a server that whoever is saving hasn't seen it with.
+                    if (listOf("type", "kind").any { merged[it] != shown[it] } || ConnectionForm.givesTokenAway(entered, moved, now)) throw Refused(moved, now)
                     // With what someone else saved, they can lack something, or not go together.
                     ConnectionForm(now, ports, hasCanboat).form(merged).errors(merged).let { if (it.isNotEmpty()) throw Refused(moved, now, it) }
                     ConnectionForm.body(merged, now)
@@ -206,5 +207,5 @@ internal fun ConnectionSettingsForm(
     failure.Dialog()
 }
 
-/** The settings on top of what the connection is by now, which aren't saved. Without errors, it connects in another way than the form showed. */
+/** The settings on top of what the connection is by now, which aren't saved. Without errors, it has what the form did not show. */
 private class Refused(val settings: JsonObject, val connection: BoatConnection, val errors: Map<String, String> = emptyMap()) : IOException("The connection has changed.")

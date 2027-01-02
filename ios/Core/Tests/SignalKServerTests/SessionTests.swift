@@ -726,6 +726,39 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.removeConnection(id)
     }
 
+    /// Signal K keeps a setting that a save leaves out, so a token that was cleared has to be sent as empty.
+    @Test func aTokenThatIsClearedIsGone() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let admin = try await admin(), path = "/skServer/providers", id = "test-\(UUID().uuidString.prefix(6))"
+        func connection(_ host: String, _ token: String) throws -> JSON {
+            try JSON.parse(#"{"id":"\#(id)","originalId":"\#(id)","type":"SignalK","enabled":false,"logging":false,"options":{"type":"ws","host":"\#(host)","port":41995,"token":"\#(token)"}}"#)
+        }
+        func options() async throws -> JSON? { try await admin.json(path).array?.first { $0["id"]?.string == id }?["options"] }
+        func read() async throws -> ConnectionForm {
+            await session.loadConnections()
+            return ConnectionForm(try #require(session.connections.list.value?.first { $0.id == id }))
+        }
+        _ = try await admin.json(path, method: "POST", body: try connection("127.0.0.1", "abc"))
+        var form = try await read()
+        // As on the web, it stays with another address until someone clears it.
+        try await session.save(form.start.writing("127.0.0.2", at: ["host"]), in: form)
+        #expect(try await options()?["token"] == "abc")
+        form = try await read()
+        try await session.save(form.updated(form.start, to: form.start.writing(nil, at: ["token"])), in: form)
+        #expect(try await options()?["token"] == "")
+        form = try await read()
+        #expect(form.start["token"] == nil)
+
+        // One that someone else saved for the old address isn't sent to a new one.
+        _ = try await admin.json("\(path)/\(id)", method: "PUT", body: try connection("127.0.0.2", "theirs"))
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) {
+            try await session.save(form.start.writing("127.0.0.3", at: ["host"]), in: form)
+        }
+        #expect(try await options()?["host"] == "127.0.0.2")
+        try await session.removeConnection(id)
+    }
+
     /// A page from something in between says nothing about the connection, so nothing changes here either.
     @Test func aSaveCountsOnlyOnSignalKsOwnAnswer() async throws {
         let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
@@ -742,6 +775,32 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer("\(path)/gps", with: "Connection updated")
         try await session.save(renamed, in: form)
         #expect(session.connections.renames == ["gps": "bow"])
+    }
+
+    /// The other tests of connections have the answers of Signal K itself.
+    @Test(arguments: ["<html>Sign in</html>", "OK", #"{"state":"COMPLETED"}"#]) func aSwitchOrARemovalCountsOnlyOnSignalKsOwnAnswer(_ other: String) async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183","enabled":true,"options":{"type":"udp","port":41995}}]"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await session.loadConnections()
+        let somethingElse = ServerError(status: nil, message: "The server answered with something else.")
+        // Each counts on its own answer, and not on the other's.
+        for answer in [other, "Connection deleted"] {
+            way.answer("\(path)/gps", with: answer)
+            await #expect(throws: somethingElse) { try await session.setEnabled(false, connection: "gps") }
+            #expect(session.connections.list.value?.map(\.isEnabled) == [true])
+        }
+        for answer in [other, "Connection updated"] {
+            way.answer("\(path)/gps", with: answer)
+            await #expect(throws: somethingElse) { try await session.removeConnection("gps") }
+            #expect(session.connections.list.value?.map(\.id) == ["gps"])
+        }
+        #expect(way.asked.contains("PUT \(path)/gps") && way.asked.contains("DELETE \(path)/gps"))
+        way.answer("\(path)/gps", with: "Connection updated")
+        try await session.setEnabled(false, connection: "gps")
+        way.answer("\(path)/gps", with: "Connection deleted")
+        try await session.removeConnection("gps")
     }
 
     @Test func readsThePortsAndWhetherCanboatIsThere() async throws {

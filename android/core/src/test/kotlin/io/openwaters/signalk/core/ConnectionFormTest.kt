@@ -158,6 +158,39 @@ class ConnectionFormTest {
         assertEquals(ConnectionForm(tcp).start(), ConnectionForm.moved(typed, server, tcp))
     }
 
+    @Test fun aTokenThatIsSentIsShownAndCanBeCleared() {
+        for (way in listOf("ws", "wss", "tcp", "udp", "serial")) {
+            val form = ConnectionForm(server)
+            val edited = form.entering(JsonPrimitive("b"), "host", form.entering(JsonPrimitive(way), "kind", form.start()))
+            fun sent(values: JsonObject) = ConnectionForm.body(values, server)["options"]["token"]
+            val field = form.form(edited).groups(edited).flatMap { it.fields }.find { it.id == ".token" }
+            val isShown = way == "ws" || way == "wss"
+            assertEquals(way, if (isShown) SchemaForm.Kind.Text(isSecret = true) else null, field?.kind)
+            // Another address keeps it, in sight.
+            assertEquals(way, if (isShown) JsonPrimitive("abc") else null, sent(edited))
+            if (!isShown) continue
+            assertEquals(JsonPrimitive("abc"), edited["token"])
+            val cleared = form.entering(null, "token", edited)
+            assertEquals(JsonPrimitive("b"), cleared["host"])
+            assertEquals("The server keeps one that is left out", JsonPrimitive(""), sent(cleared))
+        }
+    }
+
+    /** A token and an address that two people changed don't belong together. */
+    @Test fun aTokenDoesNotGoToAServerItWasNotSeenWith() {
+        fun server(host: String, token: String) = connection("""{"id":"x","type":"SignalK","options":{"type":"ws","host":"$host","port":3000,"token":"$token"}}""")
+        fun gives(name: String, value: JsonElement, from: BoatConnection, to: BoatConnection): Boolean {
+            val entered = JsonObject(ConnectionForm(from).start() + (name to value))
+            return ConnectionForm.givesTokenAway(entered, ConnectionForm.moved(entered, from, to), to)
+        }
+        assertTrue(gives("host", JsonPrimitive("b"), server("a", ""), server("a", "abc")))
+        assertTrue("One that was replaced", gives("host", JsonPrimitive("b"), server("a", "abc"), server("a", "xyz")))
+        assertTrue(gives("token", JsonPrimitive("abc"), server("a", ""), server("b", "")))
+        assertFalse(gives("host", JsonPrimitive("b"), server("a", "abc"), server("a", "abc")))
+        assertFalse(gives("token", JsonNull, server("a", "abc"), server("b", "abc")))
+        assertFalse(gives("id", JsonPrimitive("y"), server("a", ""), server("b", "abc")))
+    }
+
     @Test fun whatSomeoneEnteredStaysWhenTheConnectionChanges() {
         val new = connection("""{"id":"other","type":"SignalK","enabled":false,"logging":true,"options":{"type":"ws","host":"b","port":3000,"token":"abc"}}""")
         val start = ConnectionForm(server).start()

@@ -190,6 +190,34 @@ struct ConnectionFormTests {
         #expect(try !lacks(#"{"type":"ws","host":"a","port":3000}"#, type: "NMEA0183"))
     }
 
+    /// The page draws the token's field for whatever `sendsToken` says. A save sends a token then, and never otherwise.
+    @Test(arguments: ["ws", "wss", "tcp", "udp", "serial"]) func aTokenThatIsSentIsShownAndCanBeCleared(_ way: String) throws {
+        let form = ConnectionForm(try connection(#"{"id":"x","type":"SignalK","options":{"type":"ws","host":"a","port":3000,"token":"abc"}}"#))
+        let edited = form.choose("kind", way, in: form.start).writing("b", at: ["host"])
+        #expect(ConnectionForm.sendsToken(edited) == (form.body(for: edited)["options"]?["token"] != nil))
+        guard ConnectionForm.sendsToken(edited) else { return }
+        // Another address keeps it, in sight.
+        #expect(edited["token"] == "abc" && form.body(for: edited)["options"]?["token"] == "abc")
+        let cleared = form.updated(edited, to: ConnectionForm.withoutEmpty(edited).writing(nil, at: ["token"]))
+        #expect(cleared["host"] == "b" && form.body(for: cleared)["options"]?["token"] == "")
+    }
+
+    /// A token and an address that two people changed don't belong together.
+    @Test func aTokenDoesNotGoToAServerItWasNotSeenWith() throws {
+        func server(_ host: String, _ token: String) throws -> BoatConnection {
+            try connection(#"{"id":"x","type":"SignalK","options":{"type":"ws","host":"\#(host)","port":3000,"token":"\#(token)"}}"#)
+        }
+        func gives(_ name: String, _ value: JSON, from old: BoatConnection, to new: BoatConnection) -> Bool {
+            let entered = ConnectionForm(old).start.writing(value, at: [name])
+            return ConnectionForm.givesTokenAway(entered, moved: ConnectionForm.moved(entered, from: old, to: new), to: new)
+        }
+        #expect(try gives("host", "b", from: server("a", ""), to: server("a", "abc")))
+        #expect(try gives("token", "abc", from: server("a", ""), to: server("b", "")))
+        #expect(try !gives("host", "b", from: server("a", "abc"), to: server("a", "abc")))
+        #expect(try !gives("token", .null, from: server("a", "abc"), to: server("b", "abc")))
+        #expect(try !gives("id", "y", from: server("a", ""), to: server("b", "abc")))
+    }
+
     @Test func aTokenIsASecretWithoutTheSpacesAroundIt() throws {
         let form = ConnectionForm(try connection(Self.server))
         #expect(ConnectionForm.tokenForm.groups(for: form.start).flatMap(\.fields).map(\.kind) == [.text(isSecret: true)])

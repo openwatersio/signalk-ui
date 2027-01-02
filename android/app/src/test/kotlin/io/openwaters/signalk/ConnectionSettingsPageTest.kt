@@ -3,6 +3,8 @@ package io.openwaters.signalk
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
@@ -110,8 +113,10 @@ class ConnectionSettingsPageTest {
         page?.let { return MockResponse(200, headersOf("Content-Type", "text/html"), it) }
         saves += "$path $body"
         val saved = Json.parseToJsonElement(body)
-        val others = Json.parseToJsonElement(list).array.filter { it["id"].string != saved["originalId"].string }
-        list = JsonArray(others + JsonObject(saved.fields - "originalId")).toString()
+        val (before, others) = Json.parseToJsonElement(list).array.partition { it["id"].string == path.substringAfterLast('/') }
+        // As the server does: what is left out stays while the way of connecting does, apart from two lists.
+        val kept = before.single()["options"].fields.takeIf { it["type"] == saved["options"]["type"] }.orEmpty() - setOf("talkerGroups", "nmea0183eventSentences")
+        list = JsonArray(others + JsonObject(saved.fields - "originalId" + ("options" to JsonObject(kept + saved["options"].fields)))).toString()
         return MockResponse(200, text, "Connection updated")
     }
 
@@ -363,15 +368,85 @@ class ConnectionSettingsPageTest {
         assertFalse(isThere("Not set"))
     }
 
-    @Test fun aTokenIsASecretAndClearingItIsSaved() {
-        list = """[{"id":"buddy","type":"SignalK","enabled":true,"logging":false,"options":{"type":"ws","host":"a","port":3000,"selfHandling":"useRemoteSelf","token":"abc"}}]"""
-        open("buddy")
+    private val buddy = """[{"id":"buddy","type":"SignalK","enabled":true,"logging":false,"options":{"type":"ws","host":"a","port":3000,"selfHandling":"useRemoteSelf","token":"abc"}}]"""
+    private fun stored() = Json.parseToJsonElement(list).array.single()["options"]
+
+    /** What the token's field has for the screen, and for a screen reader. */
+    private fun assertTokenIsMasked(length: Int) {
         scrollTo("Authentication token")
-        field("Authentication token").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        val node = field("Authentication token").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).fetchSemanticsNode()
+        val drawn = mutableListOf<TextLayoutResult>()
+        compose.runOnIdle { node.config[SemanticsActions.GetTextLayoutResult].action!!(drawn) }
+        assertEquals("•".repeat(length), drawn.single().layoutInput.text.text)
+        val read = compose.runOnIdle { (node.root as ViewRootForTest).view.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!! }
+        assertTrue(read.isPassword)
+        assertEquals("•".repeat(length), read.text.toString())
+    }
+
+    @Test fun aStoredTokenIsMaskedAndStaysWithAnotherAddress() {
+        list = buddy
+        open("buddy")
+        assertTokenIsMasked(3)
+        scrollTo("Address")
+        field("Address").performTextReplacement("b")
+        assertTokenIsMasked(3)
+        save()
+        isAt(Screen.Connection("buddy"))
+        assertEquals(listOf("b", "abc"), listOf("host", "token").map { stored()[it].string })
+    }
+
+    @Test fun aTokenSavedElsewhereIsSeenBeforeItGoesToAnotherAddress() {
+        list = buddy.replace(""","token":"abc"""", "")
+        open("buddy")
+        field("Address").performTextReplacement("b")
+        list = buddy
+        save()
+        see("The connection has changed.")
+        compose.onNodeWithText("Close").performClick()
+        assertEquals(emptyList<String>(), saves.toList())
+        assertTokenIsMasked(3)
         field("Authentication token").performTextReplacement("")
         save()
         isAt(Screen.Connection("buddy"))
-        assertEquals("", sent().second["options"]["token"].string)
+        assertEquals(listOf("b", ""), listOf("host", "token").map { stored()[it].string })
+    }
+
+    @Test fun aTokenTypedHereIsNotSentToAnAddressSavedElsewhere() {
+        list = buddy.replace(""","token":"abc"""", "")
+        open("buddy")
+        scrollTo("Authentication token")
+        field("Authentication token").performTextReplacement("mine")
+        list = list.replace("\"host\":\"a\"", "\"host\":\"b\"")
+        save()
+        see("The connection has changed.")
+        compose.onNodeWithText("Close").performClick()
+        assertEquals(emptyList<String>(), saves.toList())
+        scrollTo("Address")
+        field("Address").assert(hasText("b"))
+        assertTokenIsMasked(4)
+        save()
+        isAt(Screen.Connection("buddy"))
+        assertEquals(listOf("b", "mine"), listOf("host", "token").map { stored()[it].string })
+    }
+
+    @Test fun anotherNameIsSavedAfterSomeoneElseAddedAToken() {
+        list = buddy.replace(""","token":"abc"""", "")
+        open("buddy")
+        field("Name").performTextReplacement("friend")
+        list = buddy
+        save()
+        isAt(Screen.Connection("friend"))
+        assertEquals(listOf("a", "abc"), listOf("host", "token").map { stored()[it].string })
+    }
+
+    @Test fun aTokenThatIsClearedIsGone() {
+        list = buddy
+        open("buddy")
+        scrollTo("Authentication token")
+        field("Authentication token").performTextReplacement("")
+        save()
+        isAt(Screen.Connection("buddy"))
+        assertEquals("", stored()["token"].string)
         // Without one, it can be asked for.
         see("Request access")
         scrollTo("Request access")

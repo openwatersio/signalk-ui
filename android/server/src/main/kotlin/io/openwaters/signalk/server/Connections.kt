@@ -83,11 +83,20 @@ private suspend fun Session.connectionNow(id: String, http: Http, before: Int): 
     return now
 }
 
+/**
+ * Saves a connection, or removes it without a [body]. Only Signal K's own answer says that it did: something on the way
+ * can answer for it, such as a marina's sign-in page.
+ */
+private suspend fun Session.changeOne(http: Http, id: String, body: JsonObject?) {
+    val (method, done) = if (body == null) "DELETE" to "Connection deleted" else "PUT" to "Connection updated"
+    if (http.ask("$CONNECTIONS/${part(id)}", body, method = method).string != done) throw somethingElse()
+}
+
 /** Enables or disables a connection, and leaves the rest of it as it is by now. */
 suspend fun Session.setEnabled(id: String, isEnabled: Boolean) = changeConnections { http, before ->
     val now = connectionNow(id, http, before)
     val next = now.enabled(isEnabled)
-    http.ask("$CONNECTIONS/${part(id)}", next.saved, method = "PUT");
+    changeOne(http, id, next.saved);
     { list -> list.map { if (it.id == id) next else it } }
 }
 
@@ -102,8 +111,7 @@ suspend fun Session.saveConnection(id: String, settings: (now: BoatConnection) -
     changeConnections { http, before ->
         val now = connectionNow(id, http, before)
         val body = settings(now)
-        // Something on the way can answer for Signal K, such as a marina's sign-in page.
-        if (http.ask("$CONNECTIONS/${part(id)}", body, method = "PUT").string != "Connection updated") throw somethingElse()
+        changeOne(http, id, body)
         saved = body["id"].string ?: id
         val next = BoatConnection(saved, JsonObject(now.fields + body - "originalId"));
         { list -> list.map { if (it.id == id) next else it } }
@@ -127,7 +135,7 @@ private suspend fun Session.askAboutConnections(path: String): JsonElement = wit
 }
 
 suspend fun Session.removeConnection(id: String) = changeConnections { http, _ ->
-    http.ask("$CONNECTIONS/${part(id)}", method = "DELETE");
+    changeOne(http, id, null);
     { list -> list.filter { it.id != id } }
 }
 

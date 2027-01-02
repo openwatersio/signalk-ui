@@ -117,6 +117,32 @@ class ConnectionsTest {
         }
     }
 
+    @Test fun theSwitchAndRemovingCountOnlyOnSignalKsOwnAnswer() = runBlocking<Unit> {
+        val session = signedIn()
+        fun says(text: String, type: String = "text/plain") { boat.instead["$LIST/gps"] = { MockResponse(200, headersOf("Content-Type", type), text) } }
+        val changes = listOf<Pair<String, suspend () -> Unit>>(
+            "Connection updated" to { session.setEnabled("gps", false) }, "Connection deleted" to { session.removeConnection("gps") },
+        )
+        for ((done, change) in changes) {
+            /** The list is read before the change and, for the switch, in it. It can't be read afterwards, so what is applied here shows. */
+            suspend fun run(): String? {
+                var reads = 0
+                val most = if (done == "Connection updated") 2 else 1
+                boat.instead[LIST] = { if (++reads <= most) boat.json("[$gps]") else boat.json("""{"message":"Disk full"}""", 500) }
+                session.loadConnections()
+                return runCatching { change() }.exceptionOrNull()?.message
+            }
+            for ((text, type) in listOf("<html>Sign in</html>" to "text/html", "Connection added" to "text/plain", changes.first { it.first != done }.first to "text/plain")) {
+                says(text, type)
+                assertEquals("$done: $text", "Signal K answered with something else.", run())
+                assertEquals(listOf("gps" to true), session.shown())
+            }
+            says(done)
+            assertNull(run())
+            assertEquals(if (done == "Connection updated") listOf("gps" to false) else emptyList(), session.shown())
+        }
+    }
+
     @Test fun listsThePortsThatKeepTheirNamesFirst() = runBlocking<Unit> {
         answer("/skServer/serialports", """{"byId":["/dev/serial/by-id/gps"],"byPath":["/dev/serial/by-path/1"],"byOpenPlotter":["/dev/ttyOP_gps"],
             "serialports":[{"path":"/dev/ttyUSB0"},{"path":"/dev/ttyOP_gps"}]}""")

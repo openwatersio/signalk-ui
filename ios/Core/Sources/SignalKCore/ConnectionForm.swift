@@ -202,6 +202,14 @@ public struct ConnectionForm: Sendable, Equatable {
         return .object(moved)
     }
 
+    /// Whether saving the values would send a token to another server than it was entered or saved for, when one of the two was
+    /// changed here and the other elsewhere. The values are the ones in the form, and the same once they are moved.
+    public static func givesTokenAway(_ entered: JSON, moved: JSON, to new: BoatConnection) -> Bool {
+        let now = ConnectionForm(new).start
+        func isSame(_ other: JSON) -> Bool { ["host", "port", "token"].allSatisfy { moved[$0] ?? .null == other[$0] ?? .null } }
+        return sendsToken(moved) && isSet(moved["token"]) && !isSame(entered) && !isSame(now)
+    }
+
     // MARK: - Saving
 
     /// What to send to save the values.

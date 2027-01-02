@@ -45,11 +45,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -343,7 +345,8 @@ private fun Secret(field: SchemaForm.Field, text: String, error: String?, isEnab
     val typed = remember { TextFieldState(text) }
     LaunchedEffect(text) { if (typed.text.toString() != text) typed.setTextAndPlaceCursorAtEnd(text) }
     OutlinedSecureTextField(
-        typed, fieldSize.wrong(error), enabled = isEnabled, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
+        // Compose hands the text itself to screen readers and other accessibility services, where Android's own fields hand dots.
+        typed, fieldSize.wrong(error).semantics { editableText = AnnotatedString("•".repeat(typed.text.length)) }, enabled = isEnabled, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
         inputTransformation = { onChange(asCharSequence().toString()) },
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
     )
