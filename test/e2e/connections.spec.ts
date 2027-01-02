@@ -533,6 +533,56 @@ test.describe('access to another Signal K server', () => {
     }
   })
 
+  test('stays out of the form while that has another address', async ({ page }) => {
+    const address = page.getByLabel(/^Address/)
+    const devices: string[] = []
+    const approveElsewhere = async () => {
+      await page.getByRole('button', { name: 'Request access' }).click()
+      await expect(page.getByText('Waiting for approval')).toBeVisible()
+      await address.fill('elsewhere.local')
+      devices.push(await answer(page, 'approved'))
+      // The connection still has the address that was asked, and can use it.
+      await expect.poll(() => saved(page)).toMatch(/./)
+      await expect(token(page)).toHaveValue('')
+      await expect(address).toHaveValue('elsewhere.local')
+    }
+    const connectBy = async (method: string) => {
+      await page.getByRole('combobox', { name: 'Connection method' }).click()
+      await page.getByRole('option', { name: method, exact: true }).click()
+    }
+    const clear = async () => {
+      await token(page).fill('')
+      await page.getByRole('button', { name: 'Save' }).click()
+      await expect.poll(() => saved(page)).toBe('')
+    }
+    try {
+      await approveElsewhere()
+      await connectBy('TCP')
+      await expect(token(page)).toHaveCount(0)
+      await connectBy('WebSocket')
+      await page.getByLabel(/^Network port/).fill(String(SERVER_PORT))
+      await expect(token(page)).toHaveValue('')
+      await address.fill(host!)
+      await expect(token(page)).toHaveValue((await saved(page)) as string)
+      await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+      await clear()
+
+      await approveElsewhere()
+      await token(page).fill('typed')
+      await address.fill(host!)
+      await expect(token(page)).toHaveValue('typed')
+      await clear()
+
+      await approveElsewhere()
+      await page.getByRole('button', { name: 'Save' }).click()
+      await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+      const { options } = (await connections(page)).find(({ id }) => id === 'here')!
+      expect(options).toMatchObject({ host: 'elsewhere.local', token: '' })
+    } finally {
+      for (const device of devices) await page.request.delete(`/skServer/security/devices/${device}`)
+    }
+  })
+
   test('is saved to the connection that asked, as it is by then, and again when that fails', async ({ page }) => {
     await page.getByRole('button', { name: 'Request access' }).click()
     await expect(page.getByText('Waiting for approval')).toBeVisible()
