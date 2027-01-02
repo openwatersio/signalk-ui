@@ -273,6 +273,8 @@ class Session(
     internal var catalogReadAt: Long? = null
     /** How often Check for updates has made the store's offer old. */
     internal var catalogChecks = 0
+    /** Where npm is, which a test puts elsewhere. */
+    internal var npmUrl = "https://registry.npmjs.org"
     /** The read of what the store offers as updates that is under way, which every update asked for meanwhile goes by. */
     internal var updateOffers: Offers? = null
 

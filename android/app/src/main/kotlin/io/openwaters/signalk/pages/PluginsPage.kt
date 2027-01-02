@@ -323,7 +323,7 @@ internal fun PluginDetails(
     // "Started" says nothing the switch doesn't. The last problem is worth knowing even once it has passed.
     val news = status?.message?.takeIf { it.isNotEmpty() && it != "Started" && installed.state == Plugin.State.ON }
     val lastProblem = status?.lastError?.takeIf { it.isNotEmpty() && it != status.message }
-    ListPage(plugin.name, onBack) {
+    ListPage(plugin.name, onBack, actions = { PluginMenu(plugin, onOpen) }) {
         item { Summary(plugin, icon) }
         changed(plugin, restart)
         if (installed.cantRun) group(listOf(false, true)) { isLink, index ->
@@ -363,6 +363,23 @@ internal fun PluginDetails(
         }
     }
     failure.Dialog()
+}
+
+/** The pages about a plugin that few people need: any of its versions, and what tests found. */
+@Composable
+private fun PluginMenu(plugin: Plugin, onOpen: (Screen) -> Unit) {
+    // One the store doesn't list shares no more than its name with what npm and the registry have.
+    if (!plugin.isListed) return
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
+        DropdownMenu(isOpen, { isOpen = false }) {
+            // One the server holds back stays as it is, and so does one that is changing.
+            if (plugin.installed?.blockedUpdate == null && plugin.change?.step.let { it != PluginChange.Step.WORKING && it != PluginChange.Step.WAITING })
+                DropdownMenuItem({ Text("Versions") }, { isOpen = false; onOpen(Screen.PluginVersions(plugin.id)) })
+            DropdownMenuItem({ Text("Checks") }, { isOpen = false; onOpen(Screen.PluginChecks(plugin.id)) })
+        }
+    }
 }
 
 /** The plugin's icon beside what it does. */
@@ -414,7 +431,7 @@ private fun PluginOffer(
     }
     // While it's happening, the button stays where it was pressed and says so.
     val step = plugin.change?.takeIf { it.step == PluginChange.Step.WORKING || it.step == PluginChange.Step.WAITING }
-    ListPage(plugin.name, onBack) {
+    ListPage(plugin.name, onBack, actions = { PluginMenu(plugin, onOpen) }) {
         item { Summary(plugin, icon) }
         changed(plugin, restart)
         plugin.deprecated?.let { single { Said(Plugin.Words("No longer maintained. $it".trim())) } }
