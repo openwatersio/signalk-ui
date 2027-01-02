@@ -4,7 +4,7 @@ import io.openwaters.signalk.core.string
 import kotlinx.serialization.json.JsonArray
 import java.io.OutputStream
 
-// The files that connections and plugins record. Nothing is kept: a page reads the list, and hands each file on as it arrives.
+// The files that connections and plugins record. Nothing is kept here: a page reads the list, and writes each file where it says as it arrives.
 
 /** Where all of them are, in one zip. */
 const val ALL_DATA_LOGS = "/skServer/ziplogs"

@@ -27,6 +27,9 @@ struct SettingsFormPage: View {
     @State private var isLeaving = false
     /// How many times the page was saved, for what under the form depends on it.
     @State private var saves = 0
+    @State private var dataLogList = DataLogList()
+    /// Only the page of data logs has files under its form.
+    private var dataLogs: DataLogList? { file.address == DataLogs.address ? dataLogList : nil }
     /// What saving would lose, while it is asked about.
     @State private var question: SettingsFile.Question?
 
@@ -41,7 +44,7 @@ struct SettingsFormPage: View {
             List {
                 if let loaded {
                     SchemaFormRows(form: loaded.form, values: $values, errors: errors, fixed: file.fixed)
-                    if file.address == DataLogs.address { DataLogFiles(saves: saves) }
+                    if let dataLogs { DataLogFiles(list: dataLogs) }
                 } else if let loadProblem {
                     Section {
                         Text("Couldn’t load. \(loadProblem)").foregroundStyle(.wrong)
@@ -50,6 +53,7 @@ struct SettingsFormPage: View {
                 }
             }
             .overlay { if loaded == nil, loadProblem == nil { ProgressView() } }
+            .modifier(DataLogSaving(list: dataLogs, saves: saves))
             .disabled(isSaving)
             .onChange(of: checks) {
                 // The first thing that is wrong may be off the screen.

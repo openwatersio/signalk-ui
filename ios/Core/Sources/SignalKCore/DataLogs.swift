@@ -12,6 +12,7 @@ public enum DataLogs {
         answer.array.map { $0.compactMap(\.string).sorted(by: >) }
     }
 
-    /// Where the server has one file. It lists only names of letters, digits, `.`, `_` and `-`, which go in an address as they are.
+    /// Where the server has one file. It lists only files named `skserver-raw_<hour>.log`, or `.log.gz` once packed, and
+    /// refuses any name with more than letters, digits, `.`, `_` and `-`, so a name goes in an address as it is.
     public static func path(of name: String) -> String { listPath + name }
 }

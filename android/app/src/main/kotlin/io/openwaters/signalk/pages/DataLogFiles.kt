@@ -98,6 +98,8 @@ fun DataLogsPage(session: Session, file: SettingsFile, onClose: () -> Unit) {
         if (place == null) kept?.delete()
         else if (kept != null) scope.launch {
             var isSaved = false
+            // No other starts meanwhile: it would take this one's file away.
+            saving = ""
             try {
                 withContext(Dispatchers.IO) {
                     try {
@@ -115,6 +117,7 @@ fun DataLogsPage(session: Session, file: SettingsFile, onClose: () -> Unit) {
                     kept.delete()
                     if (!isSaved) context.discardEmpty(place)
                 }
+                saving = null
             }
         }
     }
