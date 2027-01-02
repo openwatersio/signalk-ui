@@ -577,27 +577,6 @@ test('says what kind of plugin it is, and links to its package', async ({ page }
   await expect(page.getByText(/These details were saved/)).toBeHidden()
 })
 
-test('a README’s links to its own headings scroll there, and Back still leaves the page', async ({ page }) => {
-  const long = 'Something to read.\n\n'.repeat(60)
-  await detailed(page, { readme: `[Wiring](#wiring)\n\n${long}## Wiring\n\n${long}` })
-  await page.goto('#/plugins')
-  await page.goto('#/plugins/signalk-detailed')
-  const address = page.url()
-  const link = page.getByRole('link', { name: 'Wiring' })
-  const heading = page.getByRole('heading', { name: 'Wiring' })
-  await expect(heading).not.toBeInViewport()
-  await link.click()
-  await expect(heading).toBeInViewport({ ratio: 1 })
-  // Under the page's bar, and not behind it.
-  const bar = (await page.locator('[data-page-bar]').boundingBox())!
-  const gap = (await heading.boundingBox())!.y - bar.y - bar.height
-  expect(gap).toBeGreaterThanOrEqual(0)
-  expect(gap).toBeLessThan(50)
-  expect(page.url()).toBe(address)
-  await page.goBack()
-  await expect(page).toHaveURL(/#\/plugins$/)
-})
-
 test('says when the details are ones the server saved earlier', async ({ page }) => {
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
@@ -633,6 +612,27 @@ test('shows what changed in each version', async ({ page }) => {
   // A heading the author gave their notes isn't taken for the page's title.
   await expect(page.getByRole('heading', { name: 'Highlights' })).toBeVisible()
   await expect(page.getByText('Charts the fog')).toBeVisible()
+})
+
+test('a README’s links to its own headings scroll there, and Back still leaves the page', async ({ page }) => {
+  const long = 'Something to read.\n\n'.repeat(60)
+  await detailed(page, { readme: `[Wiring](#wiring)\n\n${long}## Wiring\n\n${long}` })
+  await page.goto('#/plugins')
+  await page.goto('#/plugins/signalk-detailed')
+  const address = page.url()
+  const link = page.getByRole('link', { name: 'Wiring' })
+  const heading = page.getByRole('heading', { name: 'Wiring' })
+  await expect(heading).not.toBeInViewport()
+  await link.click()
+  await expect(heading).toBeInViewport({ ratio: 1 })
+  // Under the page's bar, and not behind it.
+  const bar = (await page.locator('[data-page-bar]').boundingBox())!
+  const gap = (await heading.boundingBox())!.y - bar.y - bar.height
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(50)
+  expect(page.url()).toBe(address)
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/plugins$/)
 })
 
 test('leaves out What’s new and Checks when the catalog has neither', async ({ page }) => {
