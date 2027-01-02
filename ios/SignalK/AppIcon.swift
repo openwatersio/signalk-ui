@@ -46,9 +46,11 @@ enum AppIcons {
         // Two boats can have one address, on networks of their own.
         let key = "\(server) \(path)" as NSString
         if let image = drawn.object(forKey: key) { return image }
-        guard let path = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-            let data = try? await link.data(path)
-        else { return nil }
+        // The server's own address for a plugin's picture ends in a question, which stays one.
+        let parts = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let file = String(parts[0]).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
+        let path = parts.count > 1 ? "\(file)?\(parts[1])" : file
+        guard let data = try? await link.data(path) else { return nil }
         var image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 180, height: 180))
         if image == nil, path.lowercased().hasSuffix(".svg") { image = await VectorDrawing.draw(data) }
         if let image { drawn.setObject(image, forKey: key) }
@@ -59,15 +61,27 @@ enum AppIcons {
     static func image(at address: URL) async -> UIImage? {
         let key = address.absoluteString as NSString
         if let image = drawn.object(forKey: key) { return image }
-        guard let (data, _) = try? await elsewhere.data(from: address) else { return nil }
+        guard let (data, answer) = try? await elsewhere.data(from: address), answer.expectedContentLength <= largest, data.count <= largest else { return nil }
         var image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 180, height: 180))
         if image == nil, address.path.lowercased().hasSuffix(".svg") { image = await VectorDrawing.draw(data) }
         if let image { drawn.setObject(image, forKey: key) }
         return image
     }
 
-    /// Keeps no cookies, so a site that serves pictures learns nothing from one request to the next.
-    private static let elsewhere = URLSession(configuration: .ephemeral)
+    /// Keeps no cookies and signs in nowhere, so a site that serves pictures learns nothing from one request to the next.
+    private static let elsewhere: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 30
+        return URLSession(configuration: configuration)
+    }()
+
+    /// More than any icon needs, in bytes.
+    private static let largest = 2_000_000
 }
 
 /// Draws an SVG, which only a web view can do. As a picture inside a page it can't run scripts or fetch anything.

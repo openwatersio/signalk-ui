@@ -1,4 +1,4 @@
-// A copy of ios/contract/starter-set.md, which StarterSetTests compares with the file. Change it there.
+// A copy of ios/contract/starter-set.md, which PluginTests compares with the file. Change it there.
 
 let starterSetSource = #"""
 # Starter set

@@ -314,11 +314,39 @@ struct PluginTests {
         #expect(SchemaForm.startingConfiguration(defaults)?.isSame(as: json(#"{"port": 10110, "advanced": {"retry": true, "more": {}}}"#)) == true)
     }
 
+    @Test func startsWithEmptyListsAndWhatAChoiceBrings() {
+        let lists = json(#"{"required": ["paths"], "properties": {"paths": {"type": "array", "items": {"type": "string"}}, "group": {"type": "object", "properties": {"more": {"type": "array"}}}}}"#)
+        #expect(SchemaForm.startingConfiguration(lists)?.isSame(as: json(#"{"paths": [], "group": {"more": []}}"#)) == true)
+        // A default of nothing is no default, as the standard admin UI has it.
+        #expect(SchemaForm.startingConfiguration(json(#"{"properties": {"rate": {"type": "number", "default": null}}}"#)) == json("{}"))
+        let choice = #"""
+            {"properties": {"mode": {"type": "string", "enum": ["tcp", "udp"], "default": "tcp"}},
+             "dependencies": {"mode": {"oneOf": [
+               {"properties": {"mode": {"const": "tcp"}, "port": {"type": "number", "default": 10110}}, "required": ["port"]},
+               {"properties": {"mode": {"const": "udp"}, "host": {"type": "string"}}, "required": ["host"]}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(choice))?.isSame(as: json(#"{"mode": "tcp", "port": 10110}"#)) == true)
+    }
+
     @Test func doesNotStartWithoutWhatItNeeds() {
         // A setting it requires has no default.
         #expect(SchemaForm.startingConfiguration(json(#"{"required": ["host"], "properties": {"host": {"type": "string"}}}"#)) == nil)
-        // A list, and settings that depend on each other, are more than the form fills in.
-        #expect(SchemaForm.startingConfiguration(json(#"{"properties": {"paths": {"type": "array", "items": {"type": "string"}}}}"#)) == nil)
+        // A list that needs something in it.
+        #expect(SchemaForm.startingConfiguration(json(#"{"properties": {"paths": {"type": "array", "minItems": 1}}}"#)) == nil)
+        #expect(SchemaForm.startingConfiguration(json(#"{"properties": {"paths": {"type": "array", "default": ["a"]}}}"#)) == nil)
+        // Settings that depend on each other in a way the form doesn't check.
+        let asksLater = #"""
+            {"properties": {"mode": {"type": "string", "default": "tcp"}, "host": {"type": "string"}},
+             "dependencies": {"mode": {"oneOf": [{"properties": {"mode": {"const": "tcp"}}, "required": ["host"]}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(asksLater)) == nil)
+        let unmarked = #"""
+            {"properties": {"mode": {"type": "string", "default": "tcp"}},
+             "dependencies": {"mode": {"oneOf": [{"properties": {"host": {"type": "string"}}, "required": ["host"]}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(unmarked)) == nil)
+        #expect(!SchemaForm.showsAll(json(#"{"properties": {"port": {"type": "string", "default": "", "if": {}, "then": {"minLength": 1}}}}"#)))
+        #expect(!SchemaForm.showsAll(json(#"{"properties": {"a": {"type": "string", "oneOf": [{"minLength": 1}]}}}"#)))
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"a": {"type": "string"}}, "allOf": [{"required": ["a"]}]}"#)))
         #expect(!SchemaForm.showsAll(json(##"{"properties": {"a": {"$ref": "#/definitions/a"}}}"##)))
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"group": {"type": "object", "properties": {"a": {"anyOf": [{"type": "string"}]}}}}}"#)))

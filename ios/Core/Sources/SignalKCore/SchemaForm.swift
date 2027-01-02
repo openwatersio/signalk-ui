@@ -184,27 +184,62 @@ extension SchemaForm {
         let unknown = ["$ref", "allOf", "anyOf", "oneOf", "if", "then", "else", "not", "patternProperties", "dependentSchemas", "dependentRequired"]
         if unknown.contains(where: { schema[$0] != nil }) { return false }
         if let more = schema["additionalProperties"], more != .bool(false), more != .bool(true) { return false }
-        var parts = [schema]
-        for (_, rule) in schema["dependencies"]?.object?.entries ?? [] {
+        let own = Set((schema["properties"]?.object?.entries ?? []).map(\.key))
+        var settings = schema["properties"]?.object?.entries ?? []
+        for (choice, rule) in schema["dependencies"]?.object?.entries ?? [] {
             // A choice that brings up more settings, which is the one way the form follows.
-            guard rule.object?.keys == ["oneOf"], let branches = rule["oneOf"]?.array else { return false }
-            parts += branches
-        }
-        return parts.allSatisfy { part in
-            (part["properties"]?.object?.entries ?? []).allSatisfy { name, child in
-                if child["properties"] != nil || child["type"] == "object" { return showsAll(child) }
-                return child["$ref"] == nil && child["anyOf"] == nil && child["allOf"] == nil && kind(of: child, named: name) != nil
+            guard rule.object?.entries.map(\.key) == ["oneOf"], let branches = rule["oneOf"]?.array else { return false }
+            for branch in branches {
+                // The form knows a branch by the choice it is for, and asks only for the settings the branch brings.
+                guard let marker = branch["properties"]?[choice], marker["const"] != nil || marker["enum"] != nil,
+                    (branch.object?.entries ?? []).allSatisfy({ ["properties", "required", "title", "description", "type"].contains($0.key) })
+                else { return false }
+                let brought = (branch["properties"]?.object?.entries ?? []).filter { !own.contains($0.key) }
+                let asked = branch["required"]?.array?.map(\.string) ?? []
+                guard asked.allSatisfy({ name in name == choice || brought.contains { $0.key == name } }) else { return false }
+                settings += brought
             }
+        }
+        return settings.allSatisfy { name, child in
+            if child["properties"] != nil || child["type"] == "object" { return showsAll(child) }
+            if let choices = child["oneOf"]?.array, !choices.allSatisfy({ $0["const"] != nil }) { return false }
+            return !["$ref", "anyOf", "allOf", "if", "then", "else", "not"].contains { child[$0] != nil } && kind(of: child, named: name) != nil
         }
     }
 
-    /// What a plugin starts with the first time it is enabled: its defaults, with a place for each group of settings, as
-    /// the web and the standard admin UI give it. Nothing when it needs a setting that has no default, or when its
-    /// schema is more than this form can fill in.
+    /// What a plugin starts with the first time it is enabled: its defaults, with a place for each group of settings and
+    /// an empty list for each list, as the web and the standard admin UI give it. Nothing when it needs a setting that
+    /// has no default, or when its schema says more than this form can check.
     public static func startingConfiguration(_ schema: JSON?) -> JSON? {
-        let schema = (schema?.object ?? JSON.Object()).merging(["type": "object"])
-        guard showsAll(.object(schema)) else { return nil }
-        let form = SchemaForm(schema: .object(schema))
+        var lists: [[String]] = []
+        var isKnown = true
+        /// The schema without its lists, and without a default of nothing, which the standard admin UI takes as no default.
+        func plain(_ schema: JSON, _ path: [String]) -> JSON {
+            guard var result = schema.object, let settings = schema["properties"]?.object else { return schema }
+            let required = schema["required"]?.array?.compactMap(\.string) ?? []
+            var kept = JSON.Object()
+            for (name, child) in settings.entries {
+                if child["type"] == "array" {
+                    // An empty list is only a start for a list that may be empty.
+                    let isEmpty = (child["minItems"]?.number ?? 0) == 0 && child["contains"] == nil && (child["default"]?.array ?? []).isEmpty
+                    if !isEmpty || (child["default"] != nil && child["default"]?.array == nil) { isKnown = false }
+                    lists.append(path + [name])
+                    continue
+                }
+                var setting = plain(child, path + [name])
+                let canBeNothing = child["type"] == "null" || child["nullable"] == true || child["type"]?.array?.contains("null") == true
+                if child["default"] == .null, !(required.contains(name) && canBeNothing), var without = setting.object {
+                    without["default"] = nil
+                    setting = .object(without)
+                }
+                kept[name] = setting
+            }
+            result["properties"] = .object(kept)
+            return .object(result)
+        }
+        let schema = plain(.object((schema?.object ?? JSON.Object()).merging(["type": "object"])), [])
+        guard isKnown, showsAll(schema) else { return nil }
+        let form = SchemaForm(schema: schema)
         var filled = form.filled(.object(JSON.Object()))
         func addGroups(_ schema: JSON, _ path: [String]) {
             for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
@@ -212,8 +247,10 @@ extension SchemaForm {
                 addGroups(child, path + [name])
             }
         }
-        addGroups(.object(schema), [])
-        return form.errors(in: filled).isEmpty ? filled : nil
+        addGroups(schema, [])
+        guard form.errors(in: filled).isEmpty else { return nil }
+        for path in lists { filled = filled.writing(.array([]), at: path) }
+        return filled
     }
 
     /// The form of a page of settings, for what the server answered.

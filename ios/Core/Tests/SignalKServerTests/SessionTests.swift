@@ -688,21 +688,31 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(listed()?.installed?.plugin?.isEnabled == false)
         #expect(session.pluginsProblem == nil)
 
-        // A first start gets the defaults its settings have.
-        try await session.setEnabled(true, plugin: plugin)
-        #expect(listed()?.installed?.state == .on)
-        #expect(try await saved(plugin)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"events": "nmea0183out", "sendSelf": false}}"#)) == true)
-        try await session.setEnabled(false, plugin: plugin)
-        #expect(listed()?.mark == "Disabled")
-        #expect(try await saved(plugin)?["enabled"] == false)
-        #expect(try await saved(plugin)?["configuration"]?["events"] == "nmea0183out", "What was saved for it stays")
-        _ = try await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
-
-        // One whose settings are a list can't be filled in here, so nothing is sent.
         let sender = "udp-nmea-sender"
-        let unset = try await saved(sender)
-        await #expect(throws: NeedsSettings.self) { try await session.setEnabled(true, plugin: sender) }
-        #expect(try await saved(sender) == unset)
+        let unset = try #require(try await saved(sender))
+        func restore() async { for (id, data) in [(plugin, before), (sender, unset)] { _ = try? await admin.data("\(list)/\(id)/config", method: "POST", body: data) } }
+        do {
+            // A first start gets the defaults its settings have.
+            try await session.setEnabled(true, plugin: plugin)
+            #expect(listed()?.installed?.state == .on)
+            #expect(try await saved(plugin)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"events": "nmea0183out", "sendSelf": false}}"#)) == true)
+            try await session.setEnabled(false, plugin: plugin)
+            #expect(listed()?.mark == "Disabled")
+            #expect(try await saved(plugin)?["enabled"] == false)
+            #expect(try await saved(plugin)?["configuration"]?["events"] == "nmea0183out", "What was saved for it stays")
+
+            // One whose settings are a list starts with an empty one.
+            try await session.setEnabled(true, plugin: sender)
+            #expect(try await saved(sender)?.isSame(as: try JSON.parse(#"{"enabled": true, "configuration": {"destinations": []}}"#)) == true)
+
+            // Nothing is sent for one the server doesn't list.
+            await #expect(throws: ServerError.self) { try await session.setEnabled(true, plugin: "nothing-like-this") }
+            await #expect(throws: ServerError.self) { try await session.setEnabled(false, plugin: "nothing-like-this") }
+        } catch {
+            await restore()
+            throw error
+        }
+        await restore()
         keeping.cancel()
         session.stop()
     }

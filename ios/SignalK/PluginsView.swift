@@ -14,22 +14,15 @@ enum PluginStep: Hashable {
 
 extension Session {
     /// One of the web UI's pages of Plugins. Nothing until it is known whether the boat has the web UI.
-    fileprivate func pluginsPage(_ address: String) -> PluginStep? {
-        hasWebUI.map { .web(.page(address, named: "Plugins", hasWebUI: $0)) }
+    fileprivate func pluginsPage(_ address: String, named name: String = "Plugins") -> PluginStep? {
+        hasWebUI.map { .web(.page(address, named: name, hasWebUI: $0)) }
     }
 }
 
 extension Plugin {
     /// Its address in the web UI, and that of a page under it.
     fileprivate func address(_ page: String? = nil) -> String {
-        "/plugins/\(id.asWebPart)" + (page.map { "/\($0)" } ?? "")
-    }
-}
-
-extension String {
-    /// As the web's `encodeURIComponent` writes it.
-    fileprivate var asWebPart: String {
-        addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")) ?? self
+        "/plugins/\(id.asWebPathPart)" + (page.map { "/\($0)" } ?? "")
     }
 }
 
@@ -64,7 +57,13 @@ struct PluginsView: View {
                 }
         }
         // An open page would go on talking to whoever is at the address now, or show the next boat's plugin.
-        .onChange(of: session.state) { if session.state != .open { path = [] } }
+        .onChange(of: session.state) {
+            switch session.state {
+            case .needsSignIn, .otherBoat, .certificate: path = []
+            default: break
+            }
+        }
+        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path = [] } }
         .onChange(of: session.id) { path = [] }
     }
 
@@ -76,7 +75,11 @@ struct PluginsView: View {
             if let problem = session.pluginsProblem {
                 ContentUnavailableView {
                     MessageLabel("Couldn’t load your plugins", systemImage: "exclamationmark.triangle")
-                } description: { Text(problem) }
+                } description: {
+                    Text(problem)
+                } actions: {
+                    Button("Try again") { Task { await session.reloadHousekeeping() } }
+                }
             }
         } else if !found.isEmpty {
             List {
@@ -102,7 +105,7 @@ struct PluginsView: View {
                 MessageLabel(
                     asked.isEmpty ? "No plugins yet" : "Nothing installed matches “\(asked)”", systemImage: asked.isEmpty ? "puzzlepiece.extension" : "magnifyingglass")
             } actions: {
-                let asking = asked.isEmpty ? "" : "?q=\(asked.asWebPart)"
+                let asking = asked.isEmpty ? "" : "?q=\(asked.asWebPathPart)"
                 if let add = session.pluginsPage("/plugins/add\(asking)") {
                     NavigationLink(asked.isEmpty ? "Install a plugin" : "Search all plugins", value: add)
                 }
@@ -247,8 +250,8 @@ private struct PluginPage: View {
             if installed.cantRun {
                 Section {
                     Text("This plugin can’t run, because WebAssembly is disabled on this server.")
-                    if let features = SettingsFormPage.name(at: "/settings/features") {
-                        NavigationLink("Open Server features", value: PluginStep.form(features))
+                    if let features = session.pluginsPage("/settings/features?setting=plugins_wasm", named: "Settings") {
+                        NavigationLink("Open Server features", value: features)
                     }
                 }
             }
@@ -267,7 +270,7 @@ private struct PluginPage: View {
                 }
                 if let status = installed.status { StatusRow(status: status, isEnabled: installed.plugin?.isEnabled == true) }
                 if let running = installed.plugin {
-                    if let data = session.pluginsPage("/data?source=\(running.id.asWebPart)") { NavigationLink("Data", value: data) }
+                    if let data = session.pluginsPage("/data?source=\(running.id.asWebPathPart)") { NavigationLink("Data", value: data) }
                     if let log = session.pluginsPage(plugin.address("log")) { NavigationLink("Log", value: log) }
                 }
                 if let about = session.pluginsPage(plugin.address("about")) {

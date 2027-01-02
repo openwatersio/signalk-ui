@@ -1116,7 +1116,7 @@ public final class Session: Identifiable {
         return answer
     }
 
-    private static let noAnswer = ServerError(status: nil, message: "It didn’t answer.")
+    static let noAnswer = ServerError(status: nil, message: "It didn’t answer.")
 
     private func readStore(_ link: Connection) async {
         storeReads += 1

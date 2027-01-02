@@ -239,7 +239,7 @@ extension Plugin {
                 // The server only serves a plugin's own files once it has started with it.
                 icon: (installedVersion == nil ? nil : text(entry?["installedIconUrl"])) ?? webapp.flatMap(iconOf) ?? text(entry?["appIcon"]),
                 version: text(entry?["version"]) ?? installedVersion ?? "",
-                author: (text(entry?["author"]) ?? "").replacing(/\s*[<(].*$/, with: ""),
+                author: authorOf(text(entry?["author"]) ?? ""),
                 about: about, keywords: texts(entry?["keywords"]).filter { !$0.hasPrefix("signalk-") }, updated: text(entry?["updated"]),
                 screenshots: texts(entry?["screenshots"]),
                 website: webAddress(entry?["githubUrl"]?.string) ?? webAddress(entry?["npmUrl"]?.string),
@@ -264,7 +264,10 @@ extension Plugin {
                 change: changing[id].map { changeOf($0, isInstalled: installedVersion != nil) })
         }
         // Names that differ only by capitals or accents go by their package, so the order is the same on every device.
-        .sorted { plain($0.name) == plain($1.name) ? inCodeOrder($0.id, $1.id) : inNameOrder($0.name, $1.name) }
+        // The store has hundreds, and a name is compared many times over.
+        .map { (name: plain($0.name), plugin: $0) }
+        .sorted { $0.name == $1.name ? inCodeOrder($0.plugin.id, $1.plugin.id) : $0.name < $1.name }
+        .map(\.plugin)
     }
 
     /// The same packages with what each plugin says now.
@@ -316,14 +319,28 @@ extension Plugin {
 
     /// Addresses come from package authors, so only ones a browser opens as a web page count.
     public static func webAddress(_ address: String?) -> String? {
-        guard let address, address.wholeMatch(of: /(?i)https?:\/\/.*/) != nil, URL(string: address) != nil else { return nil }
+        guard let address, ["http://", "https://"].contains(where: address.lowercased().hasPrefix), !address.contains(where: \.isNewline),
+            URL(string: address) != nil
+        else { return nil }
         return address
     }
 
     /// "Signal K plugin that logs trips" becomes "Logs trips". Anything that wouldn't read as a sentence is left alone.
     static func shorten(_ about: String) -> String {
-        capitalized(
-            withoutPrefix(tidy(about).replacing(/^(?i:(an? |the )?(signal ?k )?(node )?(server )?(plugin|webapp)( (that|to|which))[:\s-]+)/, with: "")))
+        let about = tidy(about)
+        // The store has hundreds of descriptions, and few start by saying that they are one.
+        let start = about.prefix(40).lowercased()
+        guard ["a ", "an ", "the ", "signal", "node ", "server ", "plugin", "webapp"].contains(where: start.hasPrefix),
+            start.contains("plugin") || start.contains("webapp")
+        else { return capitalized(withoutPrefix(about)) }
+        return capitalized(
+            withoutPrefix(about.replacing(/^(?i:(an? |the )?(signal ?k )?(node )?(server )?(plugin|webapp)( (that|to|which))[:\s-]+)/, with: "")))
+    }
+
+    /// The name without an address after it, as "Ada Lovelace <ada@example.com>" has one.
+    private static func authorOf(_ author: String) -> String {
+        guard let end = author.firstIndex(where: { $0 == "<" || $0 == "(" }) else { return author }
+        return String(author[..<end].reversed().drop(while: \.isWhitespace).reversed())
     }
 
     /// What a plugin does, in a line under its name. One that only says the name again says nothing.
