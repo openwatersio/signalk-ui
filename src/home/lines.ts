@@ -7,6 +7,9 @@ import type { Place, Places } from './places'
 /** Left, top, width and height, in any unit. */
 type Box = readonly [left: number, top: number, width: number, height: number]
 
+/** For what is picked up and beside nothing. */
+export const ALL_SIDES = 'left top'
+
 const touches = (start: number, size: number, other: number, its: number) => start < other + its && other < start + size
 
 /**
@@ -47,7 +50,8 @@ export const sheetOn = (places: readonly Place[], rows: number, columns: number)
 /** A side to the pixel, which is at the same place as that of the one it touches, though each was rounded by itself. */
 const meet = (end: number, starts: readonly number[]) => starts.find((start) => Math.abs(start - end) <= 1) ?? end
 
-/** Where the widgets in a list are, which the browser lays out. What is being dragged counts as where it was. */
+/** Where the widgets in a list are, which the browser lays out. Without what a drag does to them, which moves
+ * them only on the screen. */
 export function useLaidOut(shown: readonly Shown[], className: string) {
   const list = useRef<HTMLUListElement>(null)
   const [boxes, setBoxes] = useState<Places>(new Map())

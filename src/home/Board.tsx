@@ -24,7 +24,7 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { AROUND_EACH } from './spacing'
 import { useHold } from './drag'
-import { openSides, sheetOn } from './lines'
+import { ALL_SIDES, openSides, sheetOn } from './lines'
 import {
   moveNear,
   resize,
@@ -220,7 +220,8 @@ export function useSpot(id: string) {
     isDragging,
     place,
     grid: board?.grid,
-    open: !board || !place || isDragging ? undefined : openSides(place, edged(board)),
+    // Picked up, it is beside nothing.
+    open: isDragging ? ALL_SIDES : board && place ? openSides(place, edged(board)) : undefined,
     style:
       board && at
         ? {

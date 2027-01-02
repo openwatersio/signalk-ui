@@ -79,7 +79,7 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
                   <span
                     key={id}
                     style={percent(place, rowsOf(places, WIDE), WIDE.columns)}
-                    data-open={openSides(place, edged)}
+                    data-sides={openSides(place, edged)}
                     className={cn(AROUND_EACH, LINES)}
                   >
                     {item ? <Widget item={{ ...item, size: drawnAt(place, sizesOf(item)) }} context={context} /> : pane}
@@ -92,7 +92,7 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
           <span className={cn('block', EDGE[spacing])}>{listed(cn(GRID[spacing], 'm-0'))}</span>
         ) : arrangement === 'side' ? (
           <span className={cn('flex min-h-0 flex-1', EDGE[spacing])}>
-            <span className={cn('min-w-0 flex-[2]', AROUND_EACH)}>{pane}</span>
+            <span className={cn('relative min-w-0 flex-[2]', AROUND_EACH, LINES)}>{pane}</span>
             {!!widgets.length && (
               <span className="[container-type:size] min-w-0 flex-1">{listed(besideFor('side', spacing))}</span>
             )}

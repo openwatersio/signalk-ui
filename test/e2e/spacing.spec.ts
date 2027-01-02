@@ -250,12 +250,19 @@ const glass = (page: Page) =>
 const expectGlassBehind = (page: Page, count: number) =>
   expect(async () => {
     const { widgets, pieces, filter } = await glass(page)
-    expect(pieces).toHaveLength(count)
+    expect([widgets.length, pieces.length]).toEqual([count, count])
     // Each is rounded by itself on a phone, where a column can end in half a pixel.
     for (const widget of widgets)
       expect(pieces.some((piece) => piece.every((side, at) => Math.abs(side - widget[at]!) <= 1))).toBe(true)
     expect(filter).toContain('blur')
   }).toPass({ timeout: 15_000 })
+type Box = Awaited<ReturnType<typeof box>>
+/** Picks up what is at one place and holds it over another. */
+const drag = async (page: Page, from: Box, to: Box) => {
+  await page.mouse.move((from.left + from.right) / 2, (from.top + from.bottom) / 2)
+  await page.mouse.down()
+  await page.mouse.move((to.left + to.right) / 2, (to.top + to.bottom) / 2, { steps: 8 })
+}
 /** The sides each widget draws a line on. */
 const lines = (page: Page) =>
   page.locator('main [data-widget]').evaluateAll((all) =>
@@ -280,18 +287,29 @@ test('with no space, widgets share one sheet of glass over a photo and one line 
   expect(await lines(page)).toEqual([ONE, ONE, ONE, 'Left Top Right Bottom'])
 
   // The glass goes along with one that is moved, and with one that makes way.
+  const cell = (await box(page.locator('main [data-board]'))).right - (await box(page.locator('main'))).left
+  const columns = async () => {
+    const { widgets, pieces } = await glass(page)
+    const top = Math.min(...pieces.map((piece) => piece[1]!))
+    const inFirstRow = (all: number[][]) =>
+      all
+        .filter((each) => Math.abs(each[1]! - top) <= 1)
+        .map(([left]) => Math.round((left! - to.left) / (cell / 8)))
+        .sort()
+    return { widgets: inFirstRow(widgets), glass: inFirstRow(pieces) }
+  }
   await edit(page)
   const arrange = page.getByRole('button', { name: /^Arrange/ })
   const [from, to] = [await box(arrange.last()), await box(arrange.first())]
-  await page.mouse.move((from.left + from.right) / 2, (from.top + from.bottom) / 2)
-  await page.mouse.down()
-  await page.mouse.move((to.left + to.right) / 2, (to.top + to.bottom) / 2, { steps: 8 })
-  await expect(page.locator('main [data-sheet]')).toHaveAttribute('data-sheet', 'moving')
+  await drag(page, from, to)
+  await expect.poll(async () => (await columns()).glass).toEqual([0, 1, 2])
   await page.mouse.up()
-  await expect(page.locator('main [data-sheet]')).toHaveAttribute('data-sheet', '')
+  await expect.poll(columns).toEqual({ widgets: [0, 1, 2], glass: [0, 1, 2] })
   await expectGlassBehind(page, 4)
-  await expect.poll(async () => (await box(arrange.first())).left).toBe(to.left)
+  // Clicks are ignored for a moment after a drop, sooner than a person could make one.
+  await page.waitForTimeout(100)
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(columns).toEqual({ widgets: [0, 1], glass: [0, 1] })
   await expectGlassBehind(page, 4)
 
   // A phone lays them out in rows of its own.
@@ -299,4 +317,14 @@ test('with no space, widgets share one sheet of glass over a photo and one line 
   await expectGlassBehind(page, 4)
   await page.setViewportSize({ width: 360, height: 760 })
   await expectGlassBehind(page, 4)
+
+  // Those that make way are not where the list has them, so each keeps glass of its own until it is let go of.
+  await edit(page)
+  await drag(page, await box(arrange.last()), await box(arrange.first()))
+  await expect(page.locator('main [data-sheet]')).toHaveCount(0)
+  for (const one of await page.locator('main [data-widget]').all())
+    await expect(one).toHaveCSS('backdrop-filter', /blur/)
+  await page.mouse.up()
+  await expectGlassBehind(page, 4)
+  await expect(page.locator('main [data-widget]').first()).toHaveCSS('backdrop-filter', 'none')
 })

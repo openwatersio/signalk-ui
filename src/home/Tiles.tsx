@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { closestCenter, DndContext } from '@dnd-kit/core'
 import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -86,6 +86,11 @@ export function Grid({
 }: GridProps) {
   const { sensors, pickUp, letGo } = useHold(isEditing, onEdit)
   const { list, boxes, style } = useLaidOut(shown, className)
+  const [isMoving, setIsMoving] = useState(false)
+  const stop = () => {
+    letGo()
+    setIsMoving(false)
+  }
   const items = pages[on]?.items ?? []
   const at = (id: unknown) => items.findIndex((item) => item.id === id)
   const swap = (one: Shown, neighbor?: Shown) =>
@@ -94,15 +99,19 @@ export function Grid({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
-      onDragStart={pickUp}
-      onDragCancel={letGo}
+      onDragStart={() => {
+        pickUp()
+        setIsMoving(true)
+      }}
+      onDragCancel={stop}
       onDragEnd={({ active, over }) => {
-        letGo()
+        stop()
         if (over && active.id !== over.id) onChange(move(pages, at(active.id), at(over.id), on))
       }}
     >
       <SortableContext items={shown.map(({ item }) => item.id)} strategy={rectSortingStrategy}>
-        <ul ref={list} data-sheet style={style} className={cn('relative', className)}>
+        {/* Meanwhile each has glass of its own, since those that make way aren't where they were laid out. */}
+        <ul ref={list} data-sheet={isMoving ? undefined : ''} style={style} className={cn('relative', className)}>
           {shown.map((one, index) => (
             <SortableTile
               key={one.item.id}

@@ -136,7 +136,7 @@ function Frame({
         setNodeRef(element)
       }}
       style={isShown ? style : size}
-      data-open={open}
+      data-sides={open}
       className={cn(
         isPlaced && AROUND_EACH,
         isSetIn && LINES,

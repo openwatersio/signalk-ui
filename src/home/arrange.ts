@@ -57,7 +57,7 @@ interface Arranged {
 export function arrangementOf(page: LayoutPage | undefined, apps: readonly App[], grid: Grid): Arranged {
   const things = thingsOn(page, apps, grid)
   const places = followed(things, page, apps, grid) ?? placesOf(things, grid)
-  const icons = new Set(things.flatMap(({ id, isFixed }) => (isFixed ? [id] : [])))
+  const icons = new Set(page?.items.flatMap(({ id, type }) => (type === 'app' ? [id] : [])))
   return { places, mins: minsOf(things, places), icons }
 }
 

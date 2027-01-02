@@ -13,6 +13,7 @@ import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { AppSizes } from './AppSizes'
 import type { Shown } from './layout'
 import { isFocusTaken } from './menuFocus'
+import { ALL_SIDES } from './lines'
 import { AROUND_EACH, AT_CORNER, LINES } from './spacing'
 import { appPath, type App, type AppItem, type FrameItem, type Size, type WidgetItem } from './model'
 
@@ -161,7 +162,7 @@ export function Tile({
       <div
         style={isEditing ? wiggle(item.id, widget ? 0.4 : 1) : undefined}
         // Picked up, it is beside nothing.
-        data-open={isDragging ? 'left top' : open}
+        data-sides={isDragging ? ALL_SIDES : open}
         className={cn(
           'relative flex w-full motion-reduce:animate-none',
           widget && LINES,
