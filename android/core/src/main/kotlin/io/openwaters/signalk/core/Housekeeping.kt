@@ -31,6 +31,8 @@ data class Housekeeping private constructor(
     /** What admins have dismissed, by the names their notices go by. */
     val dismissed: Set<String>?,
     private val watch: FailureWatch?,
+    /** Settings saved here that only take effect when Signal K restarts, by the name the web has for each. */
+    private val saved: List<String> = emptyList(),
 ) {
     constructor() : this(null, null, null, false, null, null, null, null)
 
@@ -55,8 +57,10 @@ data class Housekeeping private constructor(
         }
     }
 
+    fun needsRestart(name: String) = copy(saved = saved - name + name)
+
     /** Signal K has started again, which finished every change that waited for it. */
-    fun restarted() = copy(store = store?.copy(changing = emptyMap()))
+    fun restarted() = copy(store = store?.copy(changing = emptyMap()), saved = emptyList())
 
     // Failing plugins
 
@@ -156,7 +160,7 @@ data class Housekeeping private constructor(
     /** What a restart would finish. One would cut off a change on its way, so there is nothing until all of them are over. */
     val waitingForRestart: String? by lazy {
         val names = if (isChanging) emptyList()
-        else packages.filter { it.change?.step == Step.DONE }.map { if (it.id == SERVER_PACKAGE) "Signal K" else it.name }
+        else packages.filter { it.change?.step == Step.DONE }.map { if (it.id == SERVER_PACKAGE) "Signal K" else it.name } + saved
         when {
             names.isEmpty() -> null
             names.size > MOST_NAMES -> listNames(names.take(MOST_NAMES - 1) + "${names.size - MOST_NAMES + 1} more")

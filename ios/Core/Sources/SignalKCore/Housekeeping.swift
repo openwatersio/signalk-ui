@@ -73,8 +73,16 @@ public struct Housekeeping: Sendable, Equatable {
         dismissed = names
     }
 
+    /// Settings saved here that only take effect when Signal K restarts, by the name the web has for each.
+    public private(set) var saved: [String] = []
+
+    public mutating func needsRestart(for name: String) {
+        saved = saved.filter { $0 != name } + [name]
+    }
+
     /// Signal K has started again, which finished every change that waited for it.
     public mutating func restarted() {
+        saved = []
         store?.changing = [:]
         build()
     }
@@ -195,6 +203,7 @@ public struct Housekeeping: Sendable, Equatable {
         let changes = packages.compactMap { package in package.change.map { (package, $0.step) } }
         if isChanging { return nil }
         let names = changes.filter { $0.1 == .done }.map { $0.0.id == Self.serverPackage ? "Signal K" : $0.0.name }
+            + saved
         if names.isEmpty { return nil }
         return names.count > Self.mostNames
             ? listNames(names.prefix(Self.mostNames - 1) + ["\(names.count - Self.mostNames + 1) more"]) : listNames(names)

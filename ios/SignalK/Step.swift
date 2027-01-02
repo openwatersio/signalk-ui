@@ -32,10 +32,11 @@ enum Step: Hashable {
         }
     }
 
-    /// Whether it is a page of the web UI, whose changes are only on that page until they are saved.
+    /// Whether its changes are only on that page until they are saved.
     fileprivate var canHoldChanges: Bool {
         switch self {
         case .app(let app), .settings(.web(let app)): app.isWebUI
+        case .settings(.form): true
         default: false
         }
     }

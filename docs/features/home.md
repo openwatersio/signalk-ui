@@ -60,7 +60,7 @@ A phone, or any screen as short as a phone on its side, doesn't have room for th
 
 Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the dashboard follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 
-<img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
+<img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over three quarters of it and speed, depth, wind and course beside it" width="800">
 
 A tablet held upright shows the chart at the top and the readings under it. Move something there, and that arrangement is kept for upright screens alone. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
 

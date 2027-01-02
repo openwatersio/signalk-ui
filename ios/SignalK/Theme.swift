@@ -110,7 +110,7 @@ extension View {
 
     /// Asks before something that can't be undone, or that others notice. At night a sheet of ours asks, because the system's has white text.
     func confirm(
-        _ title: String, isPresented: Binding<Bool>, message: String, action: String, role: ButtonRole? = .destructive,
+        _ title: String, isPresented: Binding<Bool>, message: String = "", action: String, role: ButtonRole? = .destructive,
         cancel: String = "Cancel", perform: @escaping () -> Void
     ) -> some View {
         modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, role: role, cancel: cancel, perform: perform))
@@ -138,11 +138,11 @@ private struct Confirm: ViewModifier {
             .alert(title, isPresented: Binding { isPresented && !isNight } set: { isPresented = $0 }) {
                 if let action { Button(action, role: role, action: perform) }
                 Button(close, role: .cancel) {}
-            } message: { Text(message) }
+            } message: { if !message.isEmpty { Text(message) } }
             .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
                 VStack(spacing: 16) {
                     Text(title).font(.headline)
-                    Text(message).font(.subheadline).foregroundStyle(.secondary)
+                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary) }
                     if let action {
                         Button(action, role: role) {
                             isPresented = false

@@ -23,12 +23,12 @@ public struct DashboardPlace: Sendable, Hashable {
 /// The cells of a dashboard that fills the screen. One with more on it than fits has more rows, and scrolls.
 public enum DashboardGrid: String, Sendable, CaseIterable {
     /// One cell is the smallest widget.
-    case wide = "9x6"
+    case wide = "8x6"
     /// The same cells on a screen taller than it is wide.
-    case upright = "6x9"
+    case upright = "6x8"
 
-    public var columns: Int { self == .wide ? 9 : 6 }
-    public var rows: Int { self == .wide ? 6 : 9 }
+    public var columns: Int { self == .wide ? 8 : 6 }
+    public var rows: Int { self == .wide ? 6 : 8 }
 }
 
 /// Where everything on a dashboard is, by the rules the web UI arranges it with, so a dashboard looks the same in both. The
@@ -234,13 +234,16 @@ public enum Arrangement {
         return made
     }
 
-    /// A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits.
+    /// A wide arrangement on an upright screen: in the order it is read in, each in the first space that fits. An app that
+    /// runs and is wider than half of it takes its whole width, since little fits beside one.
     private static func turned(_ things: [Thing]) -> [String: DashboardPlace] {
         var made: [String: DashboardPlace] = [:]
         var taken: [DashboardPlace] = []
         for thing in inReadingOrder(things) {
-            let width = min(thing.place!.width, DashboardGrid.upright.columns)
-            let found = firstFree(width, thing.place!.height, taken, from: 0, columns: DashboardGrid.upright.columns)
+            let columns = DashboardGrid.upright.columns
+            let isWhole = thing.isFrame && thing.place!.width > columns / 2
+            let width = isWhole ? columns : min(thing.place!.width, columns)
+            let found = firstFree(width, thing.place!.height, taken, from: 0, columns: columns)
             made[thing.id] = found
             taken.append(found)
         }
@@ -281,7 +284,7 @@ public enum Arrangement {
     }
 
     /// Where everything on a dashboard is. What was saved with a place has it, and the rest goes in the first space that
-    /// fits. On a dashboard with no places at all, the apps that run share two thirds of the screen, or all of it with
+    /// fits. On a dashboard with no places at all, the apps that run share three quarters of the screen, or all of it with
     /// nothing else, and widgets are twice their size while everything fits the screen.
     private static func placesOf(_ things: [Thing], _ grid: DashboardGrid) -> [String: DashboardPlace] {
         var places: [String: DashboardPlace] = [:]

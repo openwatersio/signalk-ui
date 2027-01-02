@@ -67,6 +67,7 @@ import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.Dashboard
 import io.openwaters.signalk.core.Home
+import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.pages.AccessDevicePage
 import io.openwaters.signalk.pages.AccessDevicesPage
 import io.openwaters.signalk.pages.AddServerPage
@@ -92,6 +93,7 @@ import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SettingsFormPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.SourcePriorityPage
@@ -359,6 +361,8 @@ private fun Destination(
         is Screen.Web -> AppPage(session, full, leaving, back, navigator::open) { home ->
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
+        // What closes it can come again while it goes, and would close the page behind it.
+        is Screen.Form -> SettingsFile.all[screen.name]?.let { file -> SettingsFormPage(session, file) { if (navigator.current == screen) back() } }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
