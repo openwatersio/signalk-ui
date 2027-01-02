@@ -191,6 +191,7 @@ class NavigatorTest {
             assertFalse(form.saysWhenLost)
         }
         assertEquals(Screen.PluginSettings("@signalk/tides"), Screen.at(Screen.PluginSettings("@signalk/tides").address))
+        assertEquals(Screen.PluginLog("@signalk/tides"), Screen.at(Screen.PluginLog("@signalk/tides").address))
         assertFalse(Screen.Users.saysWhenLost)
         assertTrue(Screen.StandardAdmin.saysWhenLost)
         assertTrue(Screen.AddServer.saysWhenLost)
