@@ -753,18 +753,49 @@ These would help other clients the most:
 ## A notification that ended unanswered can't be found afterwards
 
 - **Where:** in 2.38.2, `src/api/notifications/alarm.ts:112-134`, `syncFromNotificationUpdate()`, and `:266-275`, `clear()`; `src/api/notifications/notificationManager.ts:297-315`, `clean()`; `src/zones.ts:150-185`, `getNotificationDelta()`; and `src/deltacache.ts:281`, which keeps the last value of each path and source.
-- **What happens:** an alarm that ends before anyone acknowledges it leaves nothing that says so. A device that was asleep while the anchor dragged for ten minutes can't learn of it from Signal K.
+- **What happens:** an alarm that ends before anyone acknowledges it leaves nothing that says so. A device that was asleep while the anchor dragged for ten minutes can't learn of it from Signal K, unless a [history plugin](#what-the-history-api-has-of-notifications) recorded it.
   - **Kept in memory:** the path at `state: normal`, with the time it ended, its ID and its `status`. A new subscriber gets it. `status.acknowledged` stays true for one that was acknowledged.
   - **Lost:** its level and when it was raised. Its words go too unless whatever ends it sends them again: a limit's become "Value is within normal range". One raised through the API keeps its words.
   - **In the API:** `GET /signalk/v2/api/notifications` lists it until `clean()` removes it, one to two minutes after it ended.
   - **On disk:** nothing by default, and a restart forgets all of it.
 - **It looks like one that never was.** A value with limits sends the same `state: normal`, not acknowledged, the first time it is read, though it was never past them. So a client that lists every `normal` nobody acknowledged would list values that were fine all along, without a level or a message.
 - **Evidence:** tried on 2.38.2 with an alarm sent in a delta, one from a limit and one raised through the API. After they ended, a new subscriber got each as `normal`, two minutes later the `GET` was empty, and after a restart both were. A speed first read within its limit after that restart gave the same value, but for its ID and time, as the one whose alarm had ended. In 2.28.0 `clean()` is the same, and ending an alarm there keeps `acknowledged` too, from reading the code.
-- **In this UI:** a notification leaves Notifications when it ends, so one that came and went while nobody was looking isn't seen. A client that was connected the whole time could remember what it saw end, for itself alone. A server plugin could keep a record for every device, since it sees each notification as it is raised.
+- **In this UI:** a notification leaves Notifications when it ends, so one that came and went while nobody was looking isn't seen. The record belongs in the server, where every device finds the same one, so this UI keeps none of its own. A server plugin could keep it, since it sees each notification as it is raised.
 - **On a boat today:** the [Alert Center](research/signal-k/signalk-ui-ecosystem.md#alert-center) plugin keeps a history of its own.
 - **What would need to change:** the least is to keep the last level, message and raised time in the value when a notification goes to `normal` without having been acknowledged, and for `clean()` to leave such a one for a day or until someone acknowledges it. Every client could then show the same list, and one acknowledgment would clear it for all. That is in memory, so a restart would still lose it. It hasn't been tried.
 - **Upstream:** the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439), open) has a state for this, `rtn-unacknowledged`, kept until someone acknowledges it and across restarts, and a history. It is for `alerts.*`, and nothing found in it carries `notifications.*` over, which is where limits, NMEA 2000 and today's plugins raise theirs. Its [data model](https://github.com/SignalK/signalk-server/issues/1857) and [plan](https://github.com/SignalK/signalk-server/issues/2993) are open too. [#2856](https://github.com/SignalK/signalk-server/issues/2856) asked for the same of notifications themselves, "retained until acknowledged", and was closed in favor of [#2868](https://github.com/SignalK/signalk-server/issues/2868), under which a notification needs no answer.
 - **Status:** the smaller change isn't reported upstream.
+
+### What the History API has of notifications
+
+`GET /signalk/v2/api/history/values` gives the past values of any path, `notifications.*` included, but only as far as the plugin behind it records them. Signal K itself records nothing.
+
+| Plugin | What it has of a notification, as it comes |
+| --- | --- |
+| **None** | Nothing. The server answers 501 |
+| **KIP** 4.8.5, which comes with Signal K and is the default until another is chosen | Nothing. It records numbers, for its own charts. The answer is an empty list, as for a path that never had a notification |
+| **signalk-to-influxdb2** 2.3.0 | All of it: each change, with its level, words, ID and `status`, as JSON in a string |
+| **signalk-to-influxdb** 1.11.0 | All of it, as an object |
+| **signalk-questdb** 2.7.0 | The level, words and ID, each at a path of its own such as `notifications.mob.state`. It leaves out `status`, so nothing says whether someone acknowledged it |
+| **signalk-parquet** 1.0.1 | Nothing until someone adds the path. `notifications.*` is among those it doesn't record by itself |
+
+- **Where everything is recorded, one that ended can be found.** It is a change from a level to `normal` with the same ID and `acknowledged` false in both. A battery warning that lasted 22 seconds was there two days later, with when it began and ended.
+- **A client can't tell which of these it has.** Only an admin may list the plugins, and an empty answer can mean that nothing happened or that nothing is recorded.
+- **Nothing is asked for by level or by time of change.** A client lists the paths, then asks for each at one value a second, and looks for the changes itself. One that repeats itself all day comes back with every repeat. InfluxDB 2's list has every path it ever recorded, whatever time was asked for.
+- **One raised again within the same second as it ended is missed,** since each second gives one value.
+- **One that was waiting when Signal K stopped has no end.** Nothing is recorded for it.
+- **A path with a colon [can't be asked for](#the-history-api-cant-be-asked-for-a-path-with-a-colon),** which leaves out weather alerts and alarms about one ship.
+- **Nobody can answer one afterwards.** It is a record, so a list made from it can't be cleared for every device.
+- **Evidence:** signalk-to-influxdb2 was tried with a month of a boat's data on 2.37.0, and KIP on a clean 2.38.2. The rest is from reading the server and each plugin's published code. The server's history code is the same in 2.39.0.
+
+## The History API can't be asked for a path with a colon
+
+- **Where:** in 2.38.2, `splitPathExpression()` in `src/api/history/index.ts`. The same in 2.39.0.
+- **What happens:** `paths` takes a path and how to sum it up, parted by a colon, as in `navigation.speedOverGround:max`. A path that has colons of its own is cut at the first. `notifications.noaa.urn:oid:2.49:last` is read as the path `notifications.noaa.urn` summed up by `oid`, and the answer is an empty list and not an error. Every notification whose path ends in a URN is affected, which is how a ship and a weather alert are named.
+- **Evidence:** on a boat with 2.37.0 and signalk-to-influxdb2, 654 of the 701 notification paths in its list have a colon. One of them, asked for over 90 days, gave nothing, and the answer named the path that was cut short.
+- **What would need to change:** take the last part as the way to sum up only when it is one that the API knows, or refuse one it doesn't know. An encoded colon is the same to the server, so a client can't work around it.
+- **In this UI:** a graph of such a path starts empty, and nothing else asks for the past.
+- **Status:** not reported upstream.
 
 ## A notification raised through the API outlives the app that raised it
 
