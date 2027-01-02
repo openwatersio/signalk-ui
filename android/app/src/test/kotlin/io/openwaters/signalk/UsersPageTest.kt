@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import io.openwaters.signalk.core.BoatUser
 import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.core.Permission
 import io.openwaters.signalk.pages.Answer
 import io.openwaters.signalk.pages.NewUserForm
 import io.openwaters.signalk.pages.Unready
@@ -46,7 +48,8 @@ class UsersPageTest {
     private var answer = CompletableDeferred<Unit>()
     private var backs = 0
 
-    private fun show(content: @Composable () -> Unit) = compose.setContent { SignalKTheme(Look.LIGHT, content = content) }
+    private val restoration = StateRestorationTester(compose)
+    private fun show(content: @Composable () -> Unit) = restoration.setContent { SignalKTheme(Look.LIGHT, content = content) }
 
     private fun showUser(id: String, users: List<BoatUser> = this.users) = show {
         UserForm(id, users, "admin", { backs++ }, onSave = { permission, password -> sent += "$permission $password"; answer.await() }, onRemove = { sent += "remove"; answer.await() })
@@ -226,5 +229,50 @@ class UsersPageTest {
     @Test fun aNewPasswordIsReadAsDots() {
         showUser("anna")
         assertReadAsDots("New password")
+    }
+
+    /** What Android keeps of a page while the app is away is written to its storage, so a password isn't in it. */
+    @Test fun aNewUsersPasswordIsNotKeptWhileTheAppIsAway() {
+        showNewUser()
+        field("Username").performTextInput("cleo")
+        field("Password").performTextInput("secret")
+        assertEquals("secret", field("Password").typed())
+        restoration.emulateSavedInstanceStateRestore()
+        assertEquals("cleo", field("Username").typed())
+        assertEquals("", field("Password").typed())
+    }
+
+    @Test fun aNewPasswordIsNotKeptWhileTheAppIsAway() {
+        showUser("anna")
+        field("New password").performTextInput("secret")
+        assertEquals("secret", field("New password").typed())
+        restoration.emulateSavedInstanceStateRestore()
+        assertEquals("", field("New password").typed())
+    }
+
+    /** Admin was chosen for someone along with a new password. Saved without the password, the old one would open an admin's door. */
+    @Test fun aChangeOfPermissionIsNotKeptWithoutThePasswordTypedWithIt() {
+        showUser("anna")
+        field("New password").performTextInput("secret")
+        compose.onNodeWithText(Permission.READ_ONLY.line, substring = true).performClick()
+        touch("Admin")
+        compose.onNodeWithText(Permission.ADMIN.line, substring = true).assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(Permission.ADMIN.line, substring = true).assertDoesNotExist()
+        touch("Save")
+        compose.waitForIdle()
+        // Neither a permission nor a password: nothing goes to the boat.
+        assertEquals(listOf("null null"), sent)
+    }
+
+    /** What was wrong with a password isn't said of one that is gone. */
+    @Test fun aProblemWithAPasswordGoesWithThePassword() {
+        showNewUser()
+        field("Username").performTextInput("cleo")
+        touch("Add user")
+        val problem = BoatUser.problemWithPassword("")!!
+        compose.onNodeWithText(problem).assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(problem).assertDoesNotExist()
     }
 }

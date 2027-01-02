@@ -74,6 +74,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -345,6 +346,21 @@ class PagesTest {
         assertEquals("secret", field.typed())
         compose.onNodeWithContentDescription("Show password").performClick()
         assertEquals("secret", compose.readBy(field).text.toString())
+    }
+
+    /** What Android keeps of a page while the app is away is written to its storage, so the password isn't in it. */
+    @Test fun thePasswordToSignInWithIsNotKeptWhileTheAppIsAway() {
+        val session = boats(1).all.value.single()
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { SignalKTheme(Look.LIGHT) { SignInPage(session, onBack = {}) } }
+        val name = compose.onNode(hasText("User name") and hasSetTextAction())
+        val password = compose.onNode(hasText("Password") and hasSetTextAction())
+        name.performTextInput("admin")
+        password.performTextInput("secret")
+        assertEquals("secret", password.typed())
+        restoration.emulateSavedInstanceStateRestore()
+        assertEquals("admin", name.typed())
+        assertEquals("", password.typed())
     }
 
     private fun assertForm(button: String, title: String) {
