@@ -31,7 +31,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 
 ### Everyone can get in
 
-Home is at `/`, it is what everyone starts on, admins too, and an address that doesn't exist leads there. Plugins and the boat's settings are for admins. On a boat that allows public viewing, Home shows without signing in.
+`/` opens the first dashboard, which is Home until someone changes [the order](#arranging-dashboards). Everyone starts there, admins too, and an address that doesn't exist leads there. Plugins and the boat's settings are for admins. On a boat that allows public viewing, Home shows without signing in.
 
 ### The apps
 
