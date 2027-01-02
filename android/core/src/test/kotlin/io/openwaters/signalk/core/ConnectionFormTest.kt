@@ -140,6 +140,33 @@ class ConnectionFormTest {
         assertFalse("baudrate" in emptied.withoutEmpty())
     }
 
+    @Test fun whatAnotherWayOfConnectingDoesNotShowIsDropped() {
+        fun JsonObject.with(name: String, value: JsonElement) = JsonObject(this + (name to value))
+        val old = connection("""{"id":"x","type":"NMEA0183","options":{"type":"tcp","host":"a","port":10110}}""")
+        val new = connection("""{"id":"x","type":"NMEA0183","options":{"type":"serial","device":"b","baudrate":4800}}""")
+        val edited = ConnectionForm(old).start().with("host", JsonPrimitive("c"))
+        val now = ConnectionForm(new).start()
+        assertEquals(now, ConnectionForm.moved(edited, old, new))
+        assertEquals("A name stays", now.with("id", JsonPrimitive("y")), ConnectionForm.moved(edited.with("id", JsonPrimitive("y")), old, new))
+        // A way that was chosen here stays, with what was entered for it.
+        val chosen = ConnectionForm(old).run { entering(JsonPrimitive("udp"), "kind", start()) }.with("port", JsonPrimitive(2000))
+        val moved = ConnectionForm.moved(chosen, old, new)
+        assertEquals(listOf(JsonPrimitive("udp"), JsonPrimitive(2000)), listOf(moved["kind"], moved["port"]))
+        // Only a way that takes a token shows one.
+        val tcp = connection("""{"id":"other","type":"SignalK","enabled":false,"options":{"type":"tcp","host":"a","port":8375}}""")
+        val typed = ConnectionForm(server).start().with("token", JsonPrimitive("xyz"))
+        assertEquals(ConnectionForm(tcp).start(), ConnectionForm.moved(typed, server, tcp))
+    }
+
+    @Test fun whatSomeoneEnteredStaysWhenTheConnectionChanges() {
+        val new = connection("""{"id":"other","type":"SignalK","enabled":false,"logging":true,"options":{"type":"ws","host":"b","port":3000,"token":"abc"}}""")
+        val start = ConnectionForm(server).start()
+        val now = ConnectionForm(new).start()
+        assertEquals(now, ConnectionForm.moved(start, server, new))
+        val typed = JsonObject(start + mapOf("host" to JsonPrimitive("c"), "port" to JsonNull))
+        assertEquals(JsonObject(now + mapOf("host" to JsonPrimitive("c"), "port" to JsonNull)), ConnectionForm.moved(typed, server, new))
+    }
+
     @Test fun choosingWhatIsChosenChangesNothing() {
         val start = ConnectionForm(server).start()
         for (menu in listOf("type", "kind")) assertEquals(start, ConnectionForm(server).entering(start[menu], menu, start))

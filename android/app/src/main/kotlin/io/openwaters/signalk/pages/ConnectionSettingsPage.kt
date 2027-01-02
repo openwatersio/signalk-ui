@@ -36,13 +36,11 @@ import io.openwaters.signalk.R
 import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.ConnectionForm
 import io.openwaters.signalk.core.holdsSameAs
-import io.openwaters.signalk.core.rebased
 import io.openwaters.signalk.core.withoutEmpty
 import io.openwaters.signalk.covered
 import io.openwaters.signalk.rowOf
 import io.openwaters.signalk.schemaFormRows
 import io.openwaters.signalk.server.Connection
-import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.hasCanboat
 import io.openwaters.signalk.server.loadConnections
@@ -136,25 +134,29 @@ internal fun ConnectionSettingsForm(
         // The first thing that is wrong may be off the screen.
         if (first != null) return scope.launch { list.animateScrollToItem(first) }.let {}
         isSaving = true
+        val entered = values
+        val from = connection
         scope.launch {
             try {
                 onSave { now ->
                     // Only what was changed here goes onto what the connection is by then.
-                    val theirs = ConnectionForm(now, ports, hasCanboat)
-                    val merged = shown.rebased(basis, theirs.start().withoutEmpty())
+                    val moved = ConnectionForm.moved(entered, from, now)
+                    val merged = moved.withoutEmpty()
                     // Another type or way of connecting than the form shows can lack what was entered, which a save would drop.
-                    if (listOf("type", "kind").any { merged[it] != shown[it] }) throw ServerError(200, "The connection has changed.")
+                    if (listOf("type", "kind").any { merged[it] != shown[it] }) throw Refused(moved, now)
                     // With what someone else saved, they can lack something, or not go together.
-                    theirs.form(merged).errors(merged).let { if (it.isNotEmpty()) throw Refused(merged, now, it) }
+                    ConnectionForm(now, ports, hasCanboat).form(merged).errors(merged).let { if (it.isNotEmpty()) throw Refused(moved, now, it) }
                     ConnectionForm.body(merged, now)
                 }
                 onClose()
             } catch (refused: Refused) {
-                // Nothing was saved. The form shows what the settings would have been, and what is wrong with them.
+                // Nothing was saved. The form goes on from what the connection is by now, and shows what is wrong with that.
                 connection = refused.connection
                 values = refused.settings
                 errors = refused.errors
-                ConnectionForm(refused.connection).form(refused.settings).rowOf(refused.errors.keys.first(), refused.settings)?.let { list.animateScrollToItem(it) }
+                val first = refused.errors.keys.firstOrNull()
+                if (first == null) failure.say("Couldn’t save", refused.message.orEmpty())
+                else refused.settings.withoutEmpty().let { ConnectionForm(refused.connection).form(it).rowOf(first, it) }?.let { list.animateScrollToItem(it) }
             } catch (error: IOException) {
                 failure.say("Couldn’t save", wordsFor(error))
             }
@@ -204,5 +206,5 @@ internal fun ConnectionSettingsForm(
     failure.Dialog()
 }
 
-/** The settings as they would be saved onto what the connection is by now, which the form refuses. */
-private class Refused(val settings: JsonObject, val connection: BoatConnection, val errors: Map<String, String>) : IOException()
+/** The settings on top of what the connection is by now, which aren't saved. Without errors, it connects in another way than the form showed. */
+private class Refused(val settings: JsonObject, val connection: BoatConnection, val errors: Map<String, String> = emptyMap()) : IOException("The connection has changed.")

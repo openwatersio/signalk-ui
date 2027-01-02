@@ -196,6 +196,29 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         }
 
         /**
+         * What someone entered for a connection that has changed since, as values for what it is by now. What they left
+         * alone follows the connection.
+         */
+        fun moved(values: JsonObject, from: BoatConnection, to: BoatConnection): JsonObject {
+            val was = ConnectionForm(from).start()
+            val now = ConnectionForm(to).start()
+            fun isLeft(name: String): Boolean {
+                val mine = values[name] ?: JsonNull
+                return mine.holdsSameAs(was[name] ?: JsonNull)
+            }
+            fun JsonObject.put(names: Collection<String>, from: JsonObject) = JsonObject(this - names.toSet() + from.filterKeys { it in names })
+            val moved = now.put((was.keys + values.keys).filterNot(::isLeft), values)
+            if (!isLeft("type") || !isLeft("kind")) return moved
+            // What only the old way of connecting shows can't be saved, so it would be a change that nobody sees.
+            fun shown(form: JsonObject): List<String> {
+                val type = form["type"].string
+                val kind = form["kind"].string
+                return shownBy(type, kind) + listOfNotNull("token".takeIf { takesToken(type, kind) })
+            }
+            return moved.put(shown(was) - shown(moved).toSet(), now)
+        }
+
+        /**
          * What to send to save the form. The server merges the options into what it has, and drops all of them when the way of
          * connecting changes. Lists it keeps whole, such as talker groups, go back as they were.
          */

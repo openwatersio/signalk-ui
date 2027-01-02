@@ -295,18 +295,41 @@ class ConnectionSettingsPageTest {
         assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
     }
 
-    @Test fun whatWasTypedIsNotDroppedWhenSomeoneElseChangedHowItConnects() {
-        open()
-        field("Address").performTextReplacement("10.0.0.6")
-        // It has all it needs, and no address.
-        list = """[{"id":"plotter","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"serial","device":"/dev/ttyUSB0","baudrate":4800}}]"""
+    /** It has all it needs, and no address. */
+    private val serial = """[{"id":"plotter","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"serial","device":"/dev/ttyUSB0","baudrate":4800}}]"""
+
+    /** Saves while someone else has made the connection a serial one. */
+    private fun saveOverSerial() {
+        list = serial
         save()
         see("Couldn’t save")
         see("The connection has changed.")
         compose.onNodeWithText("Close").performClick()
-        field("10.0.0.6").assertExists()
+        see("Serial port or USB")
+        field("/dev/ttyUSB0").assertExists()
+        assertFalse(isThere("Address"))
         assertEquals(emptyList<String>(), saves.toList())
         assertEquals(Screen.ConnectionSettings("plotter"), navigator.current)
+    }
+
+    @Test fun theFormShowsHowItConnectsByNowWhenSomeoneElseChangedThat() {
+        open()
+        field("Address").performTextReplacement("10.0.0.6")
+        saveOverSerial()
+        // The address is no setting of it, so nothing is left to save.
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test fun anotherNameIsSavedOnceTheFormShowsHowItConnectsByNow() {
+        open()
+        field("Address").performTextReplacement("10.0.0.6")
+        field("Name").performTextReplacement("chart")
+        saveOverSerial()
+        field("chart").assertExists()
+        save()
+        isAt(Screen.Connection("chart"))
+        val expected = """{"id":"chart","enabled":true,"logging":false,"type":"NMEA0183","options":{"type":"serial","device":"/dev/ttyUSB0","baudrate":4800},"originalId":"plotter"}"""
+        assertEquals("/skServer/providers/plotter" to Json.parseToJsonElement(expected), sent())
     }
 
     @Test fun aWayOfConnectingChosenHereIsSavedOverSomeoneElses() {
