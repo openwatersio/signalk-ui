@@ -746,9 +746,7 @@ export function useCreateFirstAdmin() {
   return useMutation({
     mutationFn: async ({ userId, password, setupCode }: FirstAdmin) => {
       // With security disabled since the page opened, the same request would enable it for everyone.
-      const login = await readLogin()
-      if (!login.authenticationRequired) throw new Error('Security is disabled')
-      if (!login.noUsers) throw new Error('Security already enabled')
+      if (!(await readLogin()).authenticationRequired) throw new Error('Security is disabled')
       await request('/skServer/enableSecurity', { method: 'POST', body: { userId, password, setupCode } })
       return signIn({ username: userId, password, rememberMe: true })
     },

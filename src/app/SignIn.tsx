@@ -115,7 +115,7 @@ function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
     void create
       .mutateAsync(admin)
       .catch((error: Error) => {
-        onProblem(error.message || 'Couldn’t add them')
+        onProblem(error.message || 'Couldn’t enable security')
         // Nobody signs in then, so this page is gone.
         if (client.getQueryData(queries.login.queryKey)?.authenticationRequired === false)
           toast.error('Security is disabled', { description: NO_SECURITY })
