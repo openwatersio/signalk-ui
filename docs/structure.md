@@ -37,10 +37,10 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: in the main menu, or a bell at the top on a phone, with a count of what is waiting. It is one place for everything on the boat that needs the crew's attention
+- **Notifications**: a bell in the top right corner of every page, with a count of what is waiting. It is one place for everything on the boat that needs the crew's attention
 - **Search**: one search for the whole app. See [Search](#search)
 
-The main menu runs down the left on a tablet or laptop. It holds the dashboards, Home first, then Data, Plugins, Notifications and Settings. A phone has a row along the bottom, with a menu of Data, Plugins and Settings, the dashboard that shows, and search. Its Notifications is a bell in the top right corner of every page. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
+The main menu runs down the left on a tablet or laptop. It holds the dashboards, Home first, then Data, Plugins and Settings. A phone has a row along the bottom, with a menu of Data, Plugins and Settings, the dashboard that shows, and search. Notifications is a bell in the top right corner of every page. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
 
 The bar at the top of each page holds Back, the page's actions, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
@@ -81,7 +81,7 @@ One landing page with what you have and a place to add more. A plugin's settings
 
 ## Notifications
 
-The goal is one place for everything on the boat that needs the crew's attention. It's one page, which Notifications in the main menu opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
+The goal is one place for everything on the boat that needs the crew's attention. It's one page, which the bell opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
 
 | | Examples |
 | --- | --- |

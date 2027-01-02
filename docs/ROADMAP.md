@@ -65,6 +65,7 @@ The design is in [navigation.md](specs/navigation.md).
 | **8. iOS and Android: the layout on a phone** | [The dashboard in the bottom row](specs/navigation.md#on-a-phone), between a menu and search, and the bell at the top | |
 | **9. iOS and Android: editing dashboards** | Adding, naming, ordering and removing them [where they show](specs/navigation.md#editing-the-dashboards), and arranging what is on them | Step 8 |
 | **10. Web: the layout on a phone** | The same layout in a browser on a phone | |
+| **11. Every wide screen: the bell in the corner** | [Notifications](specs/navigation.md#notifications) at the top right in place of its place in the menu, on the web, an iPad and an Android tablet | |
 
 ### Parity
 
