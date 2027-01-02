@@ -118,8 +118,11 @@ private fun boat(scheme: String, service: NsdServiceInfo): NearbyBoat? {
         if (it is Inet6Address) "[$address]" else address
     }
     val urls = urlsOf(scheme, hosts, service.port).ifEmpty { return null }
-    return NearbyBoat(text("vname") ?: service.serviceName, text("self")?.let(::vesselId), urls)
+    return NearbyBoat(text("vname") ?: service.serviceName, announcedSelf(text("self")), urls)
 }
+
+/** The vessel a boat says it is, as the server names it everywhere else. One that names none says nothing. */
+internal fun announcedSelf(text: String?) = text?.let(::vesselId)?.ifBlank { null }
 
 /** By the same rules as an address someone types, so one that can't be used isn't listed. */
 internal fun urlsOf(scheme: String, hosts: List<String>, port: Int) =
