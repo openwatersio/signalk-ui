@@ -367,6 +367,8 @@ struct PluginTests {
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"oneOf": [{"const": null, "title": "None"}, {"const": "auto"}]}}}"#), uiSchema: nil))
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": [null, "auto"]}}}"#), uiSchema: nil))
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"oneOf": [{"const": "a"}, {"const": "a", "title": "A"}]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": [{"a": 1, "b": 2}, {"b": 2, "a": 1}]}}}"#), uiSchema: nil))
+        #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"m": {"enum": ["a", "b"], "oneOf": [{"const": "a"}, {"const": "b"}]}}}"#), uiSchema: nil))
         // A group that may hold more than it names, where the web has a button to add them.
         #expect(!SchemaForm.drawsPlugin(json(#"{"properties": {"g": {"type": "object", "additionalProperties": true, "properties": {"a": {"type": "string"}}}}}"#), uiSchema: nil))
         // What a group says about itself: how many settings it holds, what it starts as, that nothing else may be in it.

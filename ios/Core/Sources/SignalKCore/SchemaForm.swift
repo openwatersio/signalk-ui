@@ -236,9 +236,12 @@ extension SchemaForm {
                 let numbers = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength"]
                 if numbers.contains(where: { child[$0] != nil && child[$0]?.number == nil }) { return false }
                 // The form takes nothing as not filled in, so it can't save a choice of nothing. Two choices with one
-                // value can't be told apart.
+                // value can't be told apart. One with both kinds of list shows one and is checked by both.
+                if child["enum"] != nil, child["oneOf"] != nil { return false }
                 let values = child["enum"]?.array ?? child["oneOf"]?.array?.compactMap { $0["const"] } ?? []
-                if values.contains(.null) || values.enumerated().contains(where: { index, value in values[..<index].contains(value) }) { return false }
+                if values.contains(.null) || values.enumerated().contains(where: { index, value in values[..<index].contains { $0.isSame(as: value) } }) {
+                    return false
+                }
                 // A choice says nothing but its value and its name.
                 guard (child["oneOf"]?.array ?? []).allSatisfy({ ($0.object?.keys ?? []).allSatisfy(["const", "title", "description"].contains) }) else {
                     return false
