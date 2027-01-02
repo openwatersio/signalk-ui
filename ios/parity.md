@@ -59,12 +59,12 @@ Plugins is a place in the main menu for an admin, after Data. What the app has n
 | `plugins/add/all` | All of them | Behind |
 | `plugins/add/category/:index` | A category | Behind |
 | `plugins/updates` | Updates | Behind |
-| `plugins/:id` | One plugin | Behind. An installed plugin's page enables and disables it, says how it is doing and whether it keeps history, and has its settings: text, numbers, switches and choices, in groups, with the web's words for what is wrong. Saving the settings of one that was never set up enables it. Settings with a list, with limits the app doesn't check or with a `uiSchema` open in the web's form, and so does a plugin's own settings screen. A form doesn't close its groups when there are many, has no search, and doesn't show a group's description. Data, Log and About open in the web UI, and so does the page of one that isn't installed. A first start from the switch gets the defaults of its settings and an empty list for each list, where the app can check that those are enough, and otherwise asks for the settings first. Update, Versions, Website, Uninstall and the details of an install are missing |
-| `plugins/:id/about` | About it | Behind |
+| `plugins/:id` | One plugin | Behind. An installed plugin's page enables and disables it, says how it is doing and whether it keeps history, and has its settings: text, numbers, switches and choices, in groups, with the web's words for what is wrong. Saving the settings of one that was never set up enables it. Settings with a list, with limits the app doesn't check or with a `uiSchema` open in the web's form, and so does a plugin's own settings screen. A form doesn't close its groups when there are many, has no search, and doesn't show a group's description. Data opens in the web UI, and so does the page of one that isn't installed. A first start from the switch gets the defaults of its settings and an empty list for each list, where the app can check that those are enough, and otherwise asks for the settings first. Update, Versions, Website, Uninstall and the details of an install are missing |
+| `plugins/:id/about` | About it | Behind. The author's description, the facts, the ways to Checks and What's new, and the plugins it requires and recommends. The README opens in the web UI from the description, and so does What's new. Screenshots are missing |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |
-| `plugins/:id/checks` | Its checks | Behind |
-| `plugins/:id/log` | Its log | Behind |
+| `plugins/:id/checks` | Its checks | Done. The checks, the author's tests and the statistics, without the web's sentences that explain them |
+| `plugins/:id/log` | Its log | Done |
 
 ## Behavior
 

@@ -670,6 +670,53 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.
+    @Test func readsTheLogAndChangesWhatAPluginRecords() async throws {
+        let (plugin, list) = ("set-system-time", "/skServer/plugins")
+        let admin = try await admin()
+        func saved() async throws -> JSON? { try await admin.json(list).array?.first { $0["id"]?.string == plugin }?["data"] }
+        let before = try #require(try await saved())
+        #expect(before["enabled"]?.bool != true)
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears which plugins there are") { !session.plugins.isPending }
+        do {
+            try await session.record(.debug(true), plugin: plugin)
+            #expect(try await saved()?["enableDebug"] == true)
+            #expect(session.plugins.installed.compactMap(\.installed?.plugin).first { $0.id == plugin }?.json["data"]?["enableDebug"] == true)
+            try await session.record(.dataLog(true), plugin: plugin)
+            // The other switch and the rest of what is saved stay.
+            #expect(try await saved()?.isSame(as: .object((before.object ?? JSON.Object()).merging(["enableDebug": true, "enableLogging": true]))) == true)
+            try await session.record(.debug(false), plugin: plugin)
+            #expect(try await saved()?["enableDebug"] == false)
+            #expect(try await saved()?["enabled"]?.bool != true)
+        } catch {
+            _ = try? await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
+            throw error
+        }
+        _ = try await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
+        #expect(try await session.allowsDataLogs())
+
+        // The server sends its recent log to a connection that asks, and the session forgets it when nobody reads.
+        #expect(session.log.isEmpty)
+        let reading = Task { await session.keepLog() }
+        await until("reads the log") { !session.log.isEmpty }
+        #expect(session.log.allSatisfy { !$0.text.contains("\u{1b}") })
+        reading.cancel()
+        await reading.value
+        #expect(session.log.isEmpty)
+
+        // The store has nothing about a plugin nobody published, whether or not the server can reach it.
+        let detail = try? await session.pluginDetail("@signalk/nothing-like-this")
+        #expect(detail?.hasChecks != true)
+        #expect(detail?.readme == nil)
+        keeping.cancel()
+    }
+
     /// Both come with Signal K, and neither has been set up on the test server.
     @Test func turnsAPluginOnAndOff() async throws {
         let (plugin, package, list) = ("signalk-n2kais-to-nmea0183", "signalk-n2kais-to-nmea0183", "/skServer/plugins")

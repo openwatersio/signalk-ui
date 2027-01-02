@@ -6,6 +6,10 @@ import SwiftUI
 enum PluginStep: Hashable {
     /// One installed plugin, by its package name.
     case plugin(String)
+    /// What the store says about a plugin, what checks found about it, and what the server logs about it.
+    case about(String)
+    case checks(String)
+    case log(String)
     /// A page of the boat's settings that is a file, by its name.
     case form(String)
     /// An app to open, or a page of the web UI for what the app has no page of its own for.
@@ -14,14 +18,14 @@ enum PluginStep: Hashable {
 
 extension Session {
     /// One of the web UI's pages of Plugins. Nothing until it is known whether the boat has the web UI.
-    fileprivate func pluginsPage(_ address: String, named name: String = "Plugins") -> PluginStep? {
+    func pluginsPage(_ address: String, named name: String = "Plugins") -> PluginStep? {
         hasWebUI.map { .web(.page(address, named: name, hasWebUI: $0)) }
     }
 }
 
 extension Plugin {
     /// Its address in the web UI, and that of a page under it.
-    fileprivate func address(_ page: String? = nil) -> String {
+    func address(_ page: String? = nil) -> String {
         "/plugins/\(id.asWebPathPart)" + (page.map { "/\($0)" } ?? "")
     }
 }
@@ -51,6 +55,9 @@ struct PluginsView: View {
                 .navigationDestination(for: PluginStep.self) { step in
                     switch step {
                     case .plugin(let id): PluginPage(id: id)
+                    case .about(let id): PluginAboutPage(id: id)
+                    case .checks(let id): PluginChecksPage(id: id)
+                    case .log(let id): PluginLogPage(id: id)
                     case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
                     case .web(let app): WebAppView(app: app)
                     }
@@ -189,7 +196,7 @@ private struct PluginRow: View {
 }
 
 /// One mark for anything wrong with a plugin. Its page says what. Color is kept for what someone can act on.
-private struct ProblemMark: View {
+struct ProblemMark: View {
     let plugin: Plugin
 
     var body: some View {
@@ -378,16 +385,14 @@ private struct PluginPage: View {
                             }
                         }
                     }
-                    if let log = session.pluginsPage(plugin.address("log")) { NavigationLink("Log", value: log) }
+                    NavigationLink("Log", value: PluginStep.log(plugin.id))
                 }
-                if let about = session.pluginsPage(plugin.address("about")) {
-                    NavigationLink(value: about) {
-                        LabeledContent {
-                            Text(installed.version)
-                        } label: {
-                            Text("About")
-                            if installed.blockedUpdate != nil { Text("Updates are disabled on this server") }
-                        }
+                NavigationLink(value: PluginStep.about(plugin.id)) {
+                    LabeledContent {
+                        Text(installed.version)
+                    } label: {
+                        Text("About")
+                        if installed.blockedUpdate != nil { Text("Updates are disabled on this server") }
                     }
                 }
             }

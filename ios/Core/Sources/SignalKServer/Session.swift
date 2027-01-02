@@ -105,6 +105,8 @@ public final class Session: Identifiable {
     public internal(set) var connections = Connections()
     /// The packages on the boat and in its store, while what Signal K needs is kept current.
     public internal(set) var plugins = Plugins()
+    /// The server's recent log, newest last, while something keeps it with ``keepLog()``.
+    public internal(set) var log: [LogLine] = []
     /// Why the list of plugins couldn't be read, when it couldn't.
     public private(set) var pluginsProblem: String?
     /// Counts the times each was asked for, since only the last answer is current.
@@ -168,7 +170,7 @@ public final class Session: Identifiable {
     private static let allNotified = "all-notified"
     /// How long an alert waits to learn how to say what it is about.
     private static let wordsLimit: TimeInterval = 1
-    private static let retry = Duration.seconds(2)
+    static let retry = Duration.seconds(2)
     /// How often to look again at a boat that shows nothing: an admin can open it to everyone at any time.
     private static let retryLocked = Duration.seconds(30)
     /// Live data redraws at most this often, however fast it arrives.

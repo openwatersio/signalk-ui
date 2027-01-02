@@ -36,6 +36,72 @@ extension Session {
         }
     }
 
+    /// What a plugin records beyond what the server logs anyway.
+    public enum Recording: Sendable {
+        /// What it says while it works, for reporting a problem.
+        case debug(Bool)
+        /// Hourly files of its data, which the server only keeps while its settings allow plugins to.
+        case dataLog(Bool)
+    }
+
+    /// Changes what a plugin records, and leaves the rest of what is saved for it as it is by now.
+    public func record(_ recording: Recording, plugin id: String) async throws {
+        try await change(plugin: id) { options, _ in
+            switch recording {
+            case .debug(let isOn): options["enableDebug"] = .bool(isOn)
+            case .dataLog(let isOn): options["enableLogging"] = .bool(isOn)
+            }
+        }
+    }
+
+    /// Whether the server's settings let plugins keep data logs. It keeps none while they don't, whatever a plugin's
+    /// own switch says.
+    public func allowsDataLogs() async throws -> Bool {
+        try await reachable().json("/skServer/settings")["options"]?["enablePluginLogging"] != .bool(false)
+    }
+
+    /// What the plugin store knows about one plugin, by its package name.
+    public func pluginDetail(_ package: String) async throws -> PluginDetail {
+        // A scope keeps its slash in the address.
+        let path = package.split(separator: "/", omittingEmptySubsequences: false).map { String($0).asWebPathPart }.joined(separator: "/")
+        let answer = try await reachable().json("/skServer/appstore/plugin/\(path)")
+        guard answer.object != nil else { throw Self.noAnswer }
+        return PluginDetail(answer)
+    }
+
+    /// How many of the log's lines are kept, as the web keeps.
+    private static let logLines = 1000
+
+    /// Keeps the server's recent log in ``log`` until the task is cancelled. The server sends it, then each new line,
+    /// only to a connection that asks, so it is asked for only while someone looks at it.
+    public func keepLog() async {
+        guard let link, access?.isAdmin == true else { return }
+        defer { log = [] }
+        while !Task.isCancelled, self.link === link {
+            try? await hearLog(link)
+            try? await Task.sleep(for: Self.retry)
+        }
+    }
+
+    private func hearLog(_ link: Connection) async throws {
+        let socket = try link.stream("sendCachedValues=false")
+        socket.resume()
+        defer { socket.cancel(with: .goingAway, reason: nil) }
+        log = []
+        try await socket.send(.string(JSON.object(["context": "vessels.self", "subscribe": .array([.object(["path": "log"])])]).text))
+        try await withTaskCancellationHandler {
+            while self.link === link, !Task.isCancelled {
+                guard let message = try await socket.next() else { continue }
+                if message["type"]?.string == "LOG_CLEARED" {
+                    log = []
+                } else if message["type"]?.string == "LOG", let line = message["data"].flatMap(LogLine.init) {
+                    log.append(line)
+                    if log.count > Self.logLines { log.removeFirst(log.count - Self.logLines) }
+                }
+            }
+        } onCancel: { socket.cancel(with: .goingAway, reason: nil) }
+    }
+
     private func change(plugin id: String, _ change: (inout JSON.Object, JSON) throws -> Void) async throws {
         let link = try reachable()
         // A save replaces everything saved for the plugin, and someone else can have changed it since the list was read.
