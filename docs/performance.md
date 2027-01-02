@@ -123,7 +123,7 @@ Behind a page of words the background photo is blurred with a filter. Chromium b
 ### Not a cause
 
 - **Timers and animation loops.** None runs on. The ones there are tick every second or slower, or end.
-- **The graph.** Three graphs and three numbers cost what a Home with no widgets and the same stream costs. A graph keeps at most a week of 30 second steps for each line.
+- **The graph.** Three graphs and three numbers cost what a Home with no widgets and the same stream costs. A graph keeps at most a week of 30 second steps and an hour of 2.5 second steps for each line. One of five minutes is drawn again every 2.5 seconds when nothing changes, which shows in no figure: measured in turn, graphs of an hour cost 9.4 and 10.0 and graphs of five minutes 9.9 and 10.2.
 - **Growth.** Over five minutes each on 24 widgets, on Data and on the graphs, the memory in use, the number of elements and the number of listeners ended where they began.
 
 ## What costs more than it should
