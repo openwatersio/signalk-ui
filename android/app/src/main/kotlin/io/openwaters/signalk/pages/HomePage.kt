@@ -259,8 +259,8 @@ private fun Pane(pane: Dashboard.Content.Pane, onApp: (BoatApp) -> Unit, icon: @
 private fun AppTile(app: BoatApp, isCentered: Boolean, onApp: (BoatApp) -> Unit, icon: @Composable (Dp) -> Unit) = BoxWithConstraints(
     Modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button) { onApp(app) },
 ) {
-    // Smaller in a short cell, so there is room for the name.
-    val size = (maxHeight - 4.dp - 20.dp * LocalDensity.current.fontScale).coerceIn(32.dp, 56.dp)
+    // Smaller in a short cell, so there is room for two lines of the name.
+    val size = (maxHeight - 4.dp - 32.dp * LocalDensity.current.fontScale).coerceIn(20.dp, 56.dp)
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,

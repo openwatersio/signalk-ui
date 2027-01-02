@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
@@ -1143,19 +1144,22 @@ class AnsweringTest {
 
     /** A chart fits a screen 480 dp tall, as on the web, and what is beside it is still named. */
     @Test @Config(qualifiers = "w960dp-h600dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun appsAreNamedOnAShortScreen() {
         fun app(id: String, name: String) = """{"name":"$id","keywords":["signalk-webapp"],"signalk":{"displayName":"$name"}}"""
-        installed = "[${app("a", "Anemone")},${app("b", "Barnacle")}]"
+        installed = "[${app("a", "Anemone")},${app("b", "Barnacle Data Browser")}]"
         home = """{"home":{"pages":[{"items":[{"type":"frame","id":"x","app":"a","places":{"8x6":[0,0,2,2]}},{"type":"app","id":"b","places":{"8x6":[6,0,1,1]}}]}]}}"""
         arrive()
         compose.runOnIdle { back.onBackPressed() }
-        for (name in listOf("Anemone", "Barnacle")) {
+        for (name in listOf("Anemone", "Barnacle Data Browser")) {
             see(name)
             val text = compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode()
             val whole = mutableListOf<TextLayoutResult>()
             text.config[SemanticsActions.GetTextLayoutResult].action!!(whole)
-            assertFalse("$name is cut short", whole.single().didOverflowHeight)
+            assertFalse("$name is cut short", whole.single().run { didOverflowHeight || isLineEllipsized(lineCount - 1) })
         }
+        val page = compose.onNode(hasAnyDescendant(hasText("Barnacle Data Browser")) and hasScrollAction()).fetchSemanticsNode()
+        assertEquals("It scrolls", 0f, page.config[SemanticsProperties.VerticalScrollAxisRange].maxValue())
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land", fontScale = 1.5f)

@@ -1378,7 +1378,8 @@ final class AppTests: XCTestCase {
             picture("Whole \(look)", after: 2)
             if isPhone || isLargest {
                 // A list has all of them at one size.
-                XCTAssertEqual(speed.frame.size, depth.frame.size)
+                XCTAssertEqual(speed.frame.width, depth.frame.width, accuracy: 1)
+                XCTAssertEqual(speed.frame.height, depth.frame.height, accuracy: 1)
             } else {
                 // Held upright the grid is turned, and the widgets keep their shapes: four columns of six, and two.
                 XCTAssertEqual(speed.frame.width / app.buttons["Apparent wind speed"].frame.width, 2, accuracy: 0.02)

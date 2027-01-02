@@ -200,23 +200,26 @@ struct DashboardPage: View {
         }
     }
 
+    /// How large an icon is at the usual text size, above a name this tall. It grows with the text, as the name does.
+    private func iconSize(in height: CGFloat, name: CGFloat, _ sizes: ClosedRange<CGFloat>) -> CGFloat {
+        min(max(height * 124 / rowHeight - name, sizes.lowerBound), sizes.upperBound)
+    }
+
     @ViewBuilder private func thing(_ content: Dashboard.Placed.Content, isWhole: Bool) -> some View {
         switch content {
         case .item(let item): tile(item, isWhole: isWhole)
         case .pane(let app?, _):
             NavigationLink(value: Step.app(app)) {
-                // Smaller in a short pane, so there is room for the name.
-                ViewThatFits(in: .vertical) {
-                    ForEach([96.0, 48], id: \.self) { size in
-                        VStack(spacing: 12) {
-                            // A new one when the pane is given another app, or the icon would stay.
-                            AppIcon(app: app, size: size).id(app)
-                            Text(app.name).font(.headline).multilineTextAlignment(.center)
-                        }
+                GeometryReader { room in
+                    VStack(spacing: 12) {
+                        // Smaller in a short pane, so there is room for two lines of the name. It is a new one when the pane is
+                        // given another app, or the picture would stay.
+                        AppIcon(app: app, size: iconSize(in: room.size.height - 12, name: 44, 48...96)).id(app)
+                        Text(app.name).font(.headline).multilineTextAlignment(.center)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifier(Tile())
                 .contentShape(.rect)
             }
@@ -230,16 +233,14 @@ struct DashboardPage: View {
         switch item {
         case .app(let app):
             NavigationLink(value: Step.app(app)) {
-                // Smaller in a short cell, so there is room for the name.
-                ViewThatFits(in: .vertical) {
-                    ForEach([60.0, 36], id: \.self) { size in
-                        VStack(spacing: 4) {
-                            AppIcon(app: app, size: size)
-                            Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
-                        }
+                GeometryReader { room in
+                    VStack(spacing: 4) {
+                        // Smaller in a short cell, so there is room for two lines of the name.
+                        AppIcon(app: app, size: iconSize(in: room.size.height - 4, name: 32, 20...60))
+                        Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9).onPhoto()
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWhole ? .center : .top)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWhole ? .center : .top)
                 .contentShape(.rect)
             }
         case .widget(let widget):
