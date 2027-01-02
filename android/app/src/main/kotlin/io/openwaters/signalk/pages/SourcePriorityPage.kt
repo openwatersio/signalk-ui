@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -205,9 +206,11 @@ private fun Courses(ignores: Boolean, onIgnore: suspend (Boolean) -> Unit, onPro
 }
 
 @Composable
-private fun SwitchRow(title: String, isOn: Boolean, index: Int = 0, count: Int = 1, line: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
+internal fun SwitchRow(
+    title: String, isOn: Boolean, index: Int = 0, count: Int = 1, line: String? = null, enabled: Boolean = true, font: FontFamily? = null, onChange: (Boolean) -> Unit,
+) =
     Item(
-        title, index, count, Modifier.clip(ListItemDefaults.segmentedShapes(index, count).shape).toggleable(isOn, enabled, Role.Switch, onValueChange = onChange), line,
+        title, index, count, Modifier.clip(ListItemDefaults.segmentedShapes(index, count).shape).toggleable(isOn, enabled, Role.Switch, onValueChange = onChange), line, font = font,
     ) { Switch(isOn, onCheckedChange = null, enabled = enabled) }
 
 /**
@@ -218,12 +221,13 @@ private fun SwitchRow(title: String, isOn: Boolean, index: Int = 0, count: Int =
  */
 @Composable
 private fun Item(
-    title: String, index: Int, count: Int, modifier: Modifier, line: String?, isLifted: Boolean = false, leading: (@Composable () -> Unit)? = null, end: @Composable () -> Unit,
+    title: String, index: Int, count: Int, modifier: Modifier, line: String?, isLifted: Boolean = false, leading: (@Composable () -> Unit)? = null, font: FontFamily? = null,
+    end: @Composable () -> Unit,
 ) = SegmentedListItem(
     ListItemDefaults.segmentedShapes(index, count), modifier,
     colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.run { if (isLifted) surfaceContainerHighest else surfaceContainer }),
     leadingContent = leading, trailingContent = end, supportingContent = line?.let { { Text(it) } },
-) { Text(title) }
+) { Text(title, fontFamily = font) }
 
 /**
  * Sources that report the same values, first the one to prefer.

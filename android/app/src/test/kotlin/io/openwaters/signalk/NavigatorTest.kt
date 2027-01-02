@@ -180,7 +180,7 @@ class NavigatorTest {
     }
 
     @Test fun theBoatsSettingsComeBackAsTheyWere() {
-        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.ServerLog, Screen.DebugLogging, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
             assertEquals(screen, Screen.at(screen.address))
     }
 

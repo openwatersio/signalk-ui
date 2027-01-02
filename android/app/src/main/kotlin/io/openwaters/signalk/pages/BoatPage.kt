@@ -123,6 +123,7 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
                     "/settings/devices" -> Screen.AccessDevices
                     "/settings/priority" -> Screen.SourcePriority
                     "/settings/units" -> Screen.UnitPresets
+                    "/settings/server-log" -> Screen.ServerLog
                     BoatConnection.LIST_PAGE -> Screen.Connections
                     else -> settingsScreen(page.address)
                 })

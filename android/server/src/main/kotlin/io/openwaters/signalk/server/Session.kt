@@ -1099,7 +1099,7 @@ class Session(
     }
 
     /** Every change is also a look at which plugins fail, and at least one comes every [LOOK_MS]. */
-    private fun keepHouse(change: (Housekeeping) -> Housekeeping) = _housekeeping.update { it.copy(housekeeping = change(it.housekeeping).look(now())) }
+    internal fun keepHouse(change: (Housekeeping) -> Housekeeping) = _housekeeping.update { it.copy(housekeeping = change(it.housekeeping).look(now())) }
 
     /** It only goes forward, whatever someone does to the phone's clock. */
     private fun now() = System.nanoTime() / 1_000_000

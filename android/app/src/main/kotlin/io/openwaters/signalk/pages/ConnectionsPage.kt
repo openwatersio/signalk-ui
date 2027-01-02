@@ -206,11 +206,11 @@ private fun More(onRemove: () -> Unit) = Box {
 }
 
 /** What went wrong with a change, until someone has read it. */
-private class Failure {
-    private var said by mutableStateOf<Pair<String, String>?>(null)
+internal class Failure {
+    private var said by mutableStateOf<Pair<String?, String>?>(null)
 
-    /** Whether it went well. */
-    suspend fun whenFailing(title: String, change: suspend () -> Unit): Boolean {
+    /** @return whether it went well. Without a [title], the reason says it all. */
+    suspend fun whenFailing(title: String?, change: suspend () -> Unit): Boolean {
         try {
             change()
             return true
@@ -223,7 +223,7 @@ private class Failure {
     @Composable
     fun Dialog() = said?.let { (title, why) ->
         AlertDialog(
-            onDismissRequest = { said = null }, title = { Text(title) }, text = { Text(why) },
+            onDismissRequest = { said = null }, title = title?.let { { Text(it) } }, text = { Text(why) },
             confirmButton = { TextButton({ said = null }) { Text("Close") } },
         )
     }
