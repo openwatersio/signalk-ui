@@ -2,7 +2,8 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// What Signal K itself needs an admin for. Each leads to the web UI's page for it.
+/// What Signal K itself needs an admin for. Each leads to the page for it: the app's own for plugins, and the web UI's
+/// for the rest.
 struct HousekeepingRows: View {
     @Environment(Session.self) private var session
 
@@ -22,6 +23,8 @@ private struct NoticeRow: View {
                 .swipeActions(allowsFullSwipe: false) {
                     Button("Dismiss", systemImage: "xmark") { Task { try? await session.dismiss(notice) } }.tint(.gray)
                 }
+        } else if let step = notice.pluginStep {
+            NavigationLink(value: step) { label }
         } else if let hasWebUI = session.hasWebUI {
             NavigationLink(value: notice.webPage(hasWebUI: hasWebUI)) { label }
         } else {
@@ -59,14 +62,11 @@ struct NoticePage: View {
                 PageTitle(now.title)
                 if let line = now.line { Text(line).foregroundStyle(.secondary) }
             }
-            if let hasWebUI = session.hasWebUI {
+            if let step = now.pluginStep {
+                NavigationLink(value: step) { way("Plugins") }
+            } else if let hasWebUI = session.hasWebUI {
                 let page = now.webPage(hasWebUI: hasWebUI)
-                NavigationLink(value: page) {
-                    HStack(spacing: 6) {
-                        Text(page.name)
-                        Image(systemName: "chevron.right").imageScale(.small)
-                    }
-                }
+                NavigationLink(value: page) { way(page.name) }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -92,6 +92,14 @@ struct NoticePage: View {
     }
 
     private var current: Housekeeping.Notice? { session.housekeeping.notices.first { $0.id == notice.id } }
+
+    /// Named as the web's menu names the place it is in.
+    private func way(_ name: String) -> some View {
+        HStack(spacing: 6) {
+            Text(name)
+            Image(systemName: "chevron.right").imageScale(.small)
+        }
+    }
 }
 
 extension Housekeeping.Notice {
@@ -100,6 +108,15 @@ extension Housekeeping.Notice {
         case .installs, .failing: "puzzlepiece.extension"
         case .updates: "arrow.up.circle"
         case .history: "clock.arrow.circlepath"
+        }
+    }
+
+    /// The app's own page for a notice about plugins.
+    fileprivate var pluginStep: PluginStep? {
+        switch plugins {
+        case .updates: .updates
+        case .plugin(let package): .plugin(package)
+        case nil: nil
         }
     }
 

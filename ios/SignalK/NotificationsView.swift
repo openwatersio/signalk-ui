@@ -66,6 +66,8 @@ struct NotificationsView: View {
             .onDisappear { uncleared = nil }
             .navigationDestination(for: DataStep.self, destination: DataPage.init)
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
+            // A notice about plugins leads to the app's own pages for them.
+            .pluginPages()
             .navigationDestination(for: NotificationStep.self) { step in
                 switch step {
                 case .alarm(let id): AlarmPage(id: id)
