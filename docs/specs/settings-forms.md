@@ -60,7 +60,7 @@ The page's `restart` is asked for after every save. A setting's `x-restart` is a
 Each app has two parts, which mirror [binding.ts](../../src/settings/binding.ts) and the web's form:
 
 - `SettingsFile` reads a file: the form for a server's answer, the values it starts with, what a save sends, the restart it waits for and the question to ask first. The cases check it.
-- `SchemaForm` is a form made from any schema: what to draw for the values someone has entered, what its defaults fill in, and what is wrong, in the web's words. It knows nothing about pages of settings, so it can draw other schemas too.
+- `SchemaForm` is a form made from any schema: what to draw for the values someone has entered, what its defaults fill in, and what is wrong, in the web's words. It knows nothing about pages of settings, so both apps draw a plugin's settings with it too. A plugin whose schema asks for something the form doesn't draw or check, such as a list, opens the web UI's form instead, and so does one with a settings screen of its own.
 
 The page around them loads, saves, asks before leaving with changes, and puts what is wrong under its setting. It is [SettingsFormPage.swift](../../ios/SignalK/SettingsFormPage.swift) on iOS, with the rows in [SchemaFormView.swift](../../ios/SignalK/SchemaFormView.swift). On Android it is [SettingsFormPage.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/pages/SettingsFormPage.kt), with the rows in [SchemaFormRows.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/SchemaFormRows.kt).
 
