@@ -714,7 +714,11 @@ class Session(
     // Pages of settings
 
     /** What the server has for a page of settings. Anything else that answers would be an empty form, and saving that would lose what is there. */
-    suspend fun load(file: SettingsFile): JsonObject = reachable().ask(file.load) as? JsonObject ?: throw IOException(UNREACHABLE)
+    suspend fun load(file: SettingsFile): JsonObject {
+        val answer = reachable().ask(file.load) as? JsonObject ?: throw IOException(UNREACHABLE)
+        if (!file.canRead(answer)) throw ServerError(200, "Signal K answered with something else.")
+        return answer
+    }
 
     /** Sends a page of settings, and remembers the restart that it waits for. */
     suspend fun save(body: JsonObject, file: SettingsFile, restart: String?) {

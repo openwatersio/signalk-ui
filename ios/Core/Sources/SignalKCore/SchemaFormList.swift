@@ -10,12 +10,12 @@ extension SchemaForm {
         public let name: String
     }
 
-    /// The form of one thing in a list, for a list that the apps can draw: of things with single settings only, and as
-    /// many as someone likes.
+    /// The form of one thing in a list, for a list that the apps can draw: of things with single settings only. A schema
+    /// that says anything else, such as how many there can be, asks for something the apps don't do.
     func itemForm(of schema: JSON) -> SchemaForm? {
         guard schema["type"] == "array", let items = schema["items"], items["type"] == "object",
-            ["minItems", "maxItems", "uniqueItems"].allSatisfy({ schema[$0] == nil }),
-            ["dependencies", "oneOf", "anyOf", "allOf", "if"].allSatisfy({ items[$0] == nil }),
+            Set(schema.object?.keys ?? []).isSubset(of: ["type", "title", "items"]),
+            Set(items.object?.keys ?? []).isSubset(of: ["type", "title", "required", "properties"]),
             let settings = items["properties"]?.object, !settings.keys.isEmpty,
             settings.entries.allSatisfy({ Self.kind(of: $0.value, named: $0.key) != nil })
         else { return nil }

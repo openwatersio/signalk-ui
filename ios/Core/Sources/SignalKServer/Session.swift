@@ -818,7 +818,7 @@ public final class Session: Identifiable {
     public func load(_ file: SettingsFile) async throws -> JSON {
         let answer = try await reachable().json(file.load)
         // A page from something in between, such as a marina's sign-in, would draw as an empty form and save as one.
-        guard answer.object != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        guard file.isAnswer(answer) else { throw ServerError(status: nil, message: "The server answered with something else.") }
         return answer
     }
 

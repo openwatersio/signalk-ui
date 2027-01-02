@@ -3,6 +3,9 @@ import Foundation
 /// How the form of the GPS antennas maps to what the server keeps, which the page's file leaves to code. The web's is in
 /// src/settings/antennas.ts.
 public enum Antennas {
+    /// Whether an answer is about the antennas. Any other would draw as no antennas, and saving that would remove them all.
+    static func isAnswer(_ loaded: JSON) -> Bool { loaded["correction"]?.string != nil && loaded["sensors"]?.array != nil }
+
     static func form(from loaded: JSON) -> JSON {
         let antennas = (loaded["sensors"]?.array ?? []).map { sensor -> JSON in
             var antenna = JSON.Object()

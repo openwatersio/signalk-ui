@@ -47,6 +47,9 @@ data class SchemaForm(
     ) {
         /** As the web names it in an error, such as ".advanced.wsCompression". */
         val id: String get() = path.joinToString("") { ".$it" }
+
+        /** Whether someone can take a choice back. One with a default would only go back to that, and nobody would see it. */
+        val canBeEmpty: Boolean get() = !isRequired && schema["default"].let { it == null || it is JsonNull }
     }
 
     sealed interface Kind {
@@ -204,10 +207,11 @@ private fun kindOf(schema: JsonObject, name: String): SchemaForm.Kind? {
     }
 }
 
-/** What each item of a list holds, for a list of plain settings. Any other list isn't drawn. */
+/** What each item of a list holds, for a list of things with plain settings. One that says anything more isn't drawn, as the form wouldn't follow it. */
 private fun itemOf(schema: JsonObject): JsonObject? {
     if (schema["type"].string != "array" || schema.keys.any { it !in LIST }) return null
     val item = schema["items"] as? JsonObject ?: return null
+    if (item["type"].string != "object") return null
     val settings = item["properties"].fields
     return item.takeIf { settings.isNotEmpty() && item.keys.all { it in ITEM } && settings.all { (name, setting) -> setting is JsonObject && kindOf(setting, name) != null } }
 }
@@ -240,6 +244,16 @@ fun JsonObject.writing(value: JsonElement?, path: List<String>): JsonObject {
 fun JsonObject.removing(item: List<String>): JsonObject {
     val list = item.dropLast(1)
     return write(list, JsonArray(read(list).array.filterIndexed { index, _ -> "$index" != item.last() }))
+}
+
+/**
+ * Where an item of a list would be with the removed ones still there, which stays the same when one before it goes.
+ *
+ * @param removed the same of each item that is gone.
+ */
+fun lastingPlace(item: List<String>, removed: Set<List<String>>): List<String> {
+    val list = item.dropLast(1)
+    return generateSequence(0) { it + 1 }.map { list + "$it" }.filter { it !in removed }.elementAt(item.last().toInt())
 }
 
 /** What is wrong, by a setting's `id`, once an item of a list is gone and those after it have moved up. */

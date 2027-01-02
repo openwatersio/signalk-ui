@@ -779,6 +779,18 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(after["interfaces"] == before["interfaces"] && after["port"] == before["port"])
     }
 
+    /// An empty form of the antennas would save as none.
+    @Test func refusesAnAnswerThatIsNotTheAntennas() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        way.answer(file.load, with: #"{"error":"upstream unavailable"}"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await #expect(throws: ServerError.self) { try await session.load(file) }
+        way.answer(file.load, with: #"{"correction":"off","sensors":[]}"#)
+        #expect(try await session.load(file)["sensors"] == .array([]))
+    }
+
     /// Whether a save of the antennas waits for a restart is in the server's answer.
     @Test func asksForTheRestartThatTheAnswerNames() async throws {
         let way = try await Way(to: Live.addresses[0])

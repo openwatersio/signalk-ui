@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,12 +68,49 @@ class AntennasTest {
 
     @Test fun drawsNoListOfAnythingElse() {
         fun titles(list: String) = SchemaForm(json("""{"properties":{"a":$list}}""")).groups(json("""{"a":[{}]}""")).map { it.title }
-        assertEquals(listOf("Item 1", "a"), titles("""{"type":"array","items":{"properties":{"b":{"type":"string"}}}}"""))
+        val item = """{"type":"object","properties":{"b":{"type":"string"}}}"""
+        assertEquals(listOf("Item 1", "a"), titles("""{"type":"array","items":$item}"""))
         for (other in listOf(
             """{"type":"array","items":{"type":"string"}}""",
-            """{"type":"array","items":{"properties":{"b":{"type":"array","items":{"type":"string"}}}}}""",
-            """{"type":"array","items":{"properties":{"b":{"properties":{"c":{"type":"string"}}}}}}""",
-            """{"type":"array","maxItems":2,"items":{"properties":{"b":{"type":"string"}}}}""",
+            """{"type":"array","items":{"type":"object","properties":{"b":{"type":"array","items":{"type":"string"}}}}}""",
+            """{"type":"array","items":{"type":"object","properties":{"b":{"properties":{"c":{"type":"string"}}}}}}""",
+            """{"type":"array","description":"Help","items":$item}""",
+            """{"type":"array","default":[],"items":$item}""",
+            """{"type":"array","minItems":1,"items":$item}""",
+            """{"type":"array","items":{"properties":{"b":{"type":"string"}}}}""",
+            """{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"b":{"type":"string"}}}}""",
         )) assertEquals(other, emptyList<String>(), titles(other))
+    }
+
+    @Test fun aChoiceWithADefaultCannotBeTakenBack() {
+        val fields = form.groups(values).flatMap { it.fields }.associateBy { it.id }
+        assertEquals(listOf(false, false, false), listOf(".correction", ".antennas.0.side", ".antennas.0.source").map { fields.getValue(it).canBeEmpty })
+        val choices = json("""{"properties":{"a":{"enum":["x"]},"b":{"enum":["x"],"default":null},"c":{"enum":["x"],"default":"x"}}}""")
+        assertEquals(listOf(true, true, false), SchemaForm(choices).groups(json("{}")).single().fields.map { it.canBeEmpty })
+    }
+
+    @Test fun readsOnlyAnAnswerAboutAntennas() {
+        assertTrue(file.canRead(settings))
+        assertTrue(file.canRead(json("""{"correction":"off","sensors":[]}""")))
+        for (other in listOf("{}", """{"correction":"off"}""", """{"correction":"off","sensors":null}""", """{"correction":"off","sensors":{}}""", """{"sensors":[]}""", """{"correction":null,"sensors":[]}"""))
+            assertFalse(other, file.canRead(json(other)))
+        assertTrue("Another page's answer is its own", SettingsFile.all.getValue("timeouts").canRead(json("{}")))
+    }
+
+    @Test fun writingToAnAntennaThatIsNotThereChangesNothing() {
+        for (item in listOf("2", "-1", "x")) {
+            assertEquals(values, values.writing(Json.parseToJsonElement("1"), list + item + "fromBow"))
+            assertEquals(values, values.writing(null, list + item + "fromBow"))
+        }
+        assertEquals(values, values.writing(Json.parseToJsonElement("1"), list + "0"))
+    }
+
+    @Test fun anAntennaKeepsItsPlaceWhenOneBeforeItGoes() {
+        val first = setOf(lastingPlace(list + "0", emptySet()))
+        assertEquals(list + "1", lastingPlace(list + "0", first))
+        assertEquals(list + "2", lastingPlace(list + "1", first))
+        val both = first + setOf(lastingPlace(list + "1", first))
+        assertEquals(listOf(list + "1", list + "3"), listOf("0", "1").map { lastingPlace(list + it, both) })
+        assertEquals("Another list has its own", listOf("others", "0"), lastingPlace(listOf("others", "0"), both))
     }
 }

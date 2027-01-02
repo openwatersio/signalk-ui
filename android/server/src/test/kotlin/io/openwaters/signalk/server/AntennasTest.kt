@@ -56,6 +56,17 @@ class AntennasTest {
         assertEquals(false, position in boat.asked)
     }
 
+    @Test fun anAnswerThatIsNotAboutAntennasIsAFailedLoad() = runBlocking<Unit> {
+        val session = open()
+        for (other in listOf("""{"error":"upstream unavailable"}""", """{"correction":"off","sensors":null}""", """{"sensors":[]}""")) {
+            boat.instead[file.load] = { boat.json(other) }
+            val error = runCatching { session.load(file) }.exceptionOrNull()
+            assertEquals(other, "Signal K answered with something else.", (error as? ServerError)?.message)
+        }
+        boat.instead[file.load] = { boat.json("""{"correction":"off","sensors":[]}""") }
+        assertEquals("""{"correction":"off","sensors":[]}""", session.load(file).text)
+    }
+
     @Test fun waitsForARestartOnlyWhenTheBoatSaysSo() = runBlocking<Unit> {
         val session = open()
         val looking = launch { session.housekeeping.collect {} }

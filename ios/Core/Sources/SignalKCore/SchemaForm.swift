@@ -38,6 +38,9 @@ public struct SchemaForm: Sendable, Equatable {
             (schema["minimum"]?.number ?? schema["exclusiveMinimum"]?.number ?? -1) < 0
         }
 
+        /// Whether a choice can be taken back. One with a default would be filled in again, as something nobody chose.
+        public var canBeEmpty: Bool { !isRequired && schema["default"] == nil }
+
         public var isList: Bool { if case .list = kind { true } else { false } }
 
         /// As the web names it in an error, such as ".advanced.wsCompression".
@@ -94,7 +97,7 @@ public struct SchemaForm: Sendable, Equatable {
                         flush()
                         let title = child["title"]?.string ?? name
                         let list = Field(
-                            path: path + [name], title: title, help: child["description"]?.string, kind: .list(item),
+                            path: path + [name], title: title, help: nil, kind: .list(item),
                             isRequired: alsoRequired.contains(name), schema: child)
                         groups.append(Group(path: list.path, title: title, fields: [list]))
                     } else if let kind = Self.kind(of: child, named: name) {

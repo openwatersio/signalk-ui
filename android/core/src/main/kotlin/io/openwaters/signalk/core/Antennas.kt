@@ -12,6 +12,9 @@ import kotlin.math.abs
 object Antennas {
     const val NAME = "antennas"
 
+    /** Signal K always answers with both, and with an empty list when there are no antennas. */
+    fun canRead(loaded: JsonElement): Boolean = loaded["correction"].string != null && loaded["sensors"] is JsonArray
+
     /** Asks for a side and a distance, because some phone keyboards have no minus key. */
     fun toForm(loaded: JsonElement): JsonObject = objectOf(
         "correction" to loaded["correction"],

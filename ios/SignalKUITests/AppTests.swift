@@ -204,6 +204,14 @@ final class AppTests: XCTestCase {
     /// Opens the boat's page from Settings, whose first row it is.
     @MainActor private func openBoat() { see(app.collectionViews.buttons.firstMatch).tap() }
 
+    /// Opens the page of a row, which can miss a touch while the list is still settling.
+    @MainActor private func open(_ row: XCUIElement, to page: XCUIElement, _ line: UInt = #line) {
+        see(row, line).tap()
+        // A page that opened covers its row, even where it is slow to show.
+        for _ in 0..<2 where !appears(page, within: 4) && row.exists && row.isHittable { row.tap() }
+        see(page, line)
+    }
+
     @MainActor private func turnOnAlerts() {
         see(app.buttons["Alerts"]).tap()
         see(app.switches.firstMatch).switches.firstMatch.tap()
@@ -304,7 +312,7 @@ final class AppTests: XCTestCase {
             picture("9b More of it", after: 1)
             app.swipeDown()
         }
-        see(app.buttons[hasWebUI ? "Home background" : "Standard admin UI"].firstMatch).tap()
+        open(app.buttons[hasWebUI ? "Home background" : "Standard admin UI"].firstMatch, to: app.webViews.firstMatch)
         see(app.webViews.staticTexts[hasWebUI ? "Background" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
         if hasWebUI {
@@ -321,7 +329,7 @@ final class AppTests: XCTestCase {
             // It may be further down than fits, and a list only has the rows near what shows.
             let connections = labeled("Connections")
             for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
-            connections.tap()
+            open(connections, to: app.navigationBars["Connections"])
             see(app.navigationBars["Connections"].buttons["Add connection"]).tap()
             let name = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Name'")).firstMatch)
             let before = name.value as? String
@@ -677,8 +685,8 @@ final class AppTests: XCTestCase {
         signIn()
         go(to: "Settings")
         openBoat()
-        see(labeled("GPS antennas")).tap()
         let bar = app.navigationBars["GPS antennas"]
+        open(labeled("GPS antennas"), to: bar)
         let save = see(bar.buttons["Save"])
         XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
         see(app.buttons["Add to Antennas"])
@@ -1524,7 +1532,7 @@ final class AppTests: XCTestCase {
         signIn()
         go(to: "Settings")
         openBoat()
-        see(app.buttons["Home background"].firstMatch).tap()
+        open(app.buttons["Home background"].firstMatch, to: app.webViews.firstMatch)
         let delay = see(app.webViews.textFields["Delay"])
         delay.tap()
         delay.typeText("3")

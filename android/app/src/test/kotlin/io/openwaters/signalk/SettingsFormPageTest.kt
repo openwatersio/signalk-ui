@@ -293,6 +293,43 @@ class SettingsFormPageTest {
         see("Antenna 1")
     }
 
+    @Test fun anAnswerThatIsNotAboutAntennasOpensNoForm() {
+        val kept = antennas
+        antennas = """{"error":"upstream unavailable"}"""
+        open("antennas")
+        see("Couldn’t load the antennas")
+        assertEquals(false, isThere("Add to Antennas"))
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        antennas = kept
+        compose.onNodeWithText("Try again").performClick()
+        see("Antenna 1")
+    }
+
+    @Test fun aChoiceWithADefaultOffersNothingElse() {
+        open("antennas")
+        see("Antenna 1")
+        for ((title, other) in listOf("Reported position" to "Both, as separate sources", "Side" to "Starboard")) {
+            row(title).performClick()
+            see(other)
+            assertEquals(title, false, isThere("Not set"))
+            compose.onNodeWithText(other).performClick()
+            compose.waitForIdle()
+        }
+    }
+
+    // Tall enough for both antennas, as a row that scrolls away forgets how its number was typed.
+    @Config(qualifiers = "w411dp-h1600dp-port")
+    @Test fun whatIsTypedStaysWithItsAntenna() {
+        antennas = """{"correction":"off","sensors":[${sensor("gnss1", "n2k.1", "4", "null")},${sensor("gnss2", "n2k.2", "2", "null")}]}"""
+        open("antennas")
+        see("Antenna 1")
+        compose.onNode(hasSetTextAction() and hasText("From the bow (m)") and hasText("2")).performTextReplacement("3.")
+        compose.onNodeWithContentDescription("Remove Antenna 1").performClick()
+        compose.waitUntil(5_000) { !isThere("Antenna 2") }
+        // A number is shown as it was typed only by the row that it was typed in.
+        see("3.")
+    }
+
     @Test fun aSecretAndANumberKeepWhatIsTyped() {
         val schema = """{"properties":{"password":{"type":"string","title":"Password"},"rate":{"type":"number","title":"Rate"}}}"""
         val form = SchemaForm(Json.parseToJsonElement(schema).jsonObject)

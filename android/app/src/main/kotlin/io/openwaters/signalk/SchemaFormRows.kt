@@ -45,6 +45,7 @@ import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.entry
 import io.openwaters.signalk.core.enteredNumber
+import io.openwaters.signalk.core.lastingPlace
 import io.openwaters.signalk.core.read
 import io.openwaters.signalk.core.string
 import io.openwaters.signalk.core.text
@@ -57,12 +58,14 @@ import kotlinx.serialization.json.JsonPrimitive
  * enters. Loading, saving and leaving belong to the page around it.
  *
  * @param errors what is wrong, by the setting's `id`.
+ * @param removed the items that are gone from lists, as [lastingPlace] has them, so that what a row remembers stays with its item.
  * @param onAdd is handed the list that gets another item.
  * @param onRemove is handed where the item to remove is in the form.
  * @param onChange is handed where the setting's value is in the form, and the value, or nothing once it is empty.
  */
 fun LazyListScope.schemaFormRows(
     form: SchemaForm, values: JsonObject, errors: Map<String, String>, isEnabled: Boolean = true, fixed: Set<String> = emptySet(),
+    removed: Set<List<String>> = emptySet(),
     onAdd: (list: List<String>) -> Unit = {}, onRemove: (item: List<String>) -> Unit = {}, onChange: (path: List<String>, value: JsonElement?) -> Unit,
 ) {
     for (group in form.groups(values)) {
@@ -73,7 +76,8 @@ fun LazyListScope.schemaFormRows(
             SchemaForm.Part.SETTINGS -> group(group.fields, group.title, key = { it.id }, row = setting)
             SchemaForm.Part.ITEM -> {
                 item { ItemHeading(group.title.orEmpty(), isEnabled) { onRemove(group.path) } }
-                items(group.fields.size, { group.fields[it].id }) { setting(group.fields[it], it) }
+                val place = lastingPlace(group.path, removed)
+                items(group.fields.size, { (place + group.fields[it].path.last()).joinToString("") { step -> ".$step" } }) { setting(group.fields[it], it) }
             }
             SchemaForm.Part.ADD -> single { Row("Add to ${group.title}", onClick = { if (isEnabled) onAdd(group.path) }, icon = R.drawable.ic_add) }
         }
@@ -181,7 +185,7 @@ private fun Choice(field: SchemaForm.Field, listed: List<SchemaForm.Option>, val
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
         )
         DropdownMenu(isOpen, { isOpen = false }, Modifier.exposedDropdownSize()) {
-            if (!field.isRequired && chosen != null) DropdownMenuItem({ Text("Not set") }, { onChange(null); isOpen = false })
+            if (field.canBeEmpty && chosen != null) DropdownMenuItem({ Text("Not set") }, { onChange(null); isOpen = false })
             for (option in options) DropdownMenuItem({ Text(option.title) }, { onChange(option.value); isOpen = false })
         }
     }

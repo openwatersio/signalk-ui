@@ -41,6 +41,7 @@ import io.openwaters.signalk.core.Antennas
 import io.openwaters.signalk.core.SchemaForm
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.holdsSameAs
+import io.openwaters.signalk.core.lastingPlace
 import io.openwaters.signalk.core.removing
 import io.openwaters.signalk.core.withoutItem
 import io.openwaters.signalk.core.writing
@@ -81,6 +82,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
     var loaded by remember { mutableStateOf<Loaded?>(null) }
     var values by remember { mutableStateOf(JsonObject(emptyMap())) }
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
+    var removed by remember { mutableStateOf(emptySet<List<String>>()) }
     var loadProblem by remember { mutableStateOf<String?>(null) }
     var saveProblem by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
@@ -146,6 +148,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
     fun remove(item: List<String>) {
         values = values.removing(item)
         errors = errors.withoutItem(item)
+        removed = removed + setOf(lastingPlace(item, removed))
     }
 
     // A save that was sent goes on, so leaving waits for it.
@@ -183,7 +186,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onClose: () -> Unit) 
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed, onAdd = ::add, onRemove = ::remove) { path, value -> values = values.writing(value, path) }
+            schemaFormRows(form, values, errors, isEnabled = !isSaving, fixed = file.fixed, removed = removed, onAdd = ::add, onRemove = ::remove) { path, value -> values = values.writing(value, path) }
         }
         else if (problem == null) Loading(Modifier.padding(inside))
         else Message(if (file.convert == Antennas.NAME) "Couldn’t load the antennas" else "Couldn’t load. $problem", problem.takeIf { file.convert == Antennas.NAME }, Modifier.padding(inside)) { TextButton({ scope.launch { load() } }) { Text("Try again") } }

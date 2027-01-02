@@ -86,11 +86,43 @@ struct AntennasTests {
         #expect(form.items(of: list, in: left.values).map(\.id) == Array(ids.dropFirst()))
     }
 
+    /// An empty form would save as no antennas.
+    @Test(arguments: [
+        #"{"error":"upstream unavailable"}"#, #"{"correction":"replace","sensors":null}"#, #"{"correction":"replace","sensors":{}}"#,
+        #"{"correction":"replace"}"#, #"{"sensors":[]}"#, #"{"correction":null,"sensors":[]}"#, "[]"
+    ]) func refusesAnAnswerAboutSomethingElse(_ answer: String) throws {
+        #expect(!file.isAnswer(try JSON.parse(answer)))
+    }
+
+    @Test func takesAnAnswerWithoutAntennas() throws {
+        #expect(file.isAnswer(settings))
+        #expect(file.isAnswer(try JSON.parse(#"{"correction":"off","sensors":[]}"#)))
+    }
+
+    /// An empty Side would save as starboard, and an empty Reported position as off.
+    @Test func aChoiceWithADefaultCannotBeEmptied() throws {
+        let values = form.filled(file.values(from: settings))
+        let correction = try #require(form.groups(for: values).flatMap(\.fields).first { $0.id == ".correction" })
+        #expect(!correction.canBeEmpty)
+        guard case .list(let item) = try list(values).kind else {
+            Issue.record("It isn’t a list")
+            return
+        }
+        #expect(item.groups(for: .object([:])).flatMap(\.fields).filter(\.canBeEmpty).map(\.id) == [".fromBow", ".fromCenter"])
+        let boat = SchemaForm(SettingsFile.all["boat"]!, for: .object([:])).groups(for: .object([:])).flatMap(\.fields)
+        let choices = boat.filter { if case .choice = $0.kind { true } else { false } }
+        #expect(choices.count == 2 && choices.allSatisfy(\.canBeEmpty))
+    }
+
     @Test(arguments: [
         #"{"type":"array","items":{"type":"string"}}"#,
         #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"object","properties":{}}}}}"#,
         #"{"type":"array","items":{"type":"object","properties":{"a":{"type":"array","items":{"type":"string"}}}}}"#,
-        #"{"type":"array","minItems":1,"items":{"type":"object","properties":{"a":{"type":"string"}}}}"#
+        #"{"type":"array","minItems":1,"items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","description":"Some","items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","default":[],"items":{"type":"object","properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","items":{"properties":{"a":{"type":"string"}}}}"#,
+        #"{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"a":{"type":"string"}}}}"#
     ]) func drawsNoOtherList(_ schema: String) throws {
         let form = SchemaForm(schema: .object(["type": "object", "properties": .object(["list": try JSON.parse(schema)])]))
         #expect(form.groups(for: .object([:])).isEmpty)

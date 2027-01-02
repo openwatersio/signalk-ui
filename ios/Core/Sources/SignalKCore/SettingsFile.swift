@@ -28,6 +28,9 @@ public struct SettingsFile: Sendable, Equatable {
     /// What the page says when the server's answer didn't come, as the web's page says it.
     public var loadFailure: String { convert == "antennas" ? "Couldn’t load the antennas" : "Couldn’t load" }
 
+    /// Whether the server's answer is one this page can show and save.
+    public func isAnswer(_ loaded: JSON) -> Bool { loaded.object != nil && (convert != "antennas" || Antennas.isAnswer(loaded)) }
+
     /// What is lost when a setting is turned off.
     public struct Loss: Sendable, Equatable {
         public let title: String

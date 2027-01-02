@@ -96,6 +96,9 @@ class SettingsFile(val json: JsonElement) {
         return all.filter { shows(it.setting, loaded) } + others(schema)
     }
 
+    /** Whether the server's answer is what the form is for. Another one would show as a form with nothing in it, and a save would put that on the boat. */
+    fun canRead(loaded: JsonElement): Boolean = convert != Antennas.NAME || Antennas.canRead(loaded)
+
     /** The server's answer as the form's values. A setting the answer doesn't have is left out, for its default. */
     fun values(loaded: JsonElement): JsonObject = if (convert == Antennas.NAME) Antennas.toForm(loaded) else settings(loaded).fold(EMPTY) { form, found ->
         asField(found.setting, loaded.read(found.at))?.let { form.write(found.path, it) } ?: form
@@ -176,15 +179,14 @@ fun JsonElement.read(pointer: String): JsonElement? = read(steps(pointer))
 fun JsonElement.read(path: List<String>): JsonElement? =
     path.fold(this as JsonElement?) { value, step -> if (value is JsonArray) step.toIntOrNull()?.let(value::getOrNull) else value[step] }
 
-/** With a value where the steps lead, and the groups on the way. Without a value, what is there is taken away. */
+/** With a value where the steps lead, and the groups on the way. Without a value, what is there is taken away. An item that a list doesn't have changes nothing. */
 internal fun JsonObject.write(path: List<String>, value: JsonElement?): JsonObject {
     val first = path.firstOrNull() ?: return this
     val inside = this[first]
     val item = path.getOrNull(1)?.toIntOrNull()
     val child = when {
         path.size == 1 -> value
-        inside is JsonArray && item in inside.indices && path.size > 2 ->
-            JsonArray(inside.mapIndexed { index, it -> if (index == item) (it as? JsonObject ?: EMPTY).write(path.drop(2), value) else it })
+        inside is JsonArray -> JsonArray(inside.mapIndexed { index, it -> if (index == item && it is JsonObject) it.write(path.drop(2), value) else it })
         else -> (inside as? JsonObject ?: EMPTY).write(path.drop(1), value)
     }
     return JsonObject(if (child == null) this - first else this + (first to child))

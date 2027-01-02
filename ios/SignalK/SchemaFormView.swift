@@ -45,7 +45,7 @@ struct SchemaFormRows: View {
                 Picker(field.title, selection: pick) {
                     // Nothing is chosen until someone chooses, and a saved value that isn't listed stays as it is.
                     if let chosen, !choices.contains(where: { $0.value == chosen }) { Text(chosen.entry).tag(chosen.text) }
-                    if chosen == nil { Text("").tag("") } else if !field.isRequired { Text(SchemaForm.notSet).tag("") }
+                    if chosen == nil { Text("").tag("") } else if field.canBeEmpty { Text(SchemaForm.notSet).tag("") }
                     ForEach(choices) { Text($0.title).tag($0.id) }
                 }
                 under(field)

@@ -849,3 +849,21 @@ These would help other clients the most:
 - **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
 - **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.
+
+## A GPS antenna can use a position the server made itself
+
+- **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`. The first checks `PUT /signalk/v2/api/vessels/self/sensors/gnss`, and the second decides which positions are corrected.
+- **What happens:** with `correction` set to `both`, the server publishes each corrected position under a source of its own, such as `gnss1.ccrp`. A save that gives an antenna such a source is accepted, because `$source` can be any text. The corrector then skips every antenna whose source ends in `.ccrp`, since it would be correcting its own output. Nothing says that the antenna does nothing.
+- **Evidence:** read in 2.39.0. Its validator, run alone, accepted such an antenna, and the corrector had nothing to correct with only that one set up.
+- **In this UI:** a corrected position is among the sources to choose from, because it reports a position like any other.
+- **What would need to change:** the save would be refused, with a message that names the source.
+- **Status:** not reported upstream.
+
+## Two names for one GPS receiver are taken as two antennas
+
+- **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`.
+- **What happens:** a save with the same source twice is refused, but the sources are compared as text. An NMEA 2000 receiver has two names: one with its address, such as `n2k.115`, until the server knows the device, and one with its CAN name after that. An antenna for each is accepted. The corrector turns both into the CAN name, so the later one in the list replaces the earlier, and the position is corrected with its distances.
+- **Evidence:** read in 2.39.0. Its validator and corrector, run alone with both names for one receiver, accepted both orders and used the distances of whichever came last.
+- **In this UI:** both names can be among the sources to choose from, when one is already set up and the receiver now reports under the other.
+- **What would need to change:** the save would compare the sources by the name the corrector uses, and refuse two for one receiver.
+- **Status:** not reported upstream.
