@@ -165,8 +165,7 @@ struct PluginOffer: View {
         if plugin.isDeprecated {
             Section { Text(["No longer maintained.", plugin.deprecation].compactMap(\.self).joined(separator: " ")) }
         }
-        // Signal K's own update is listed among the plugins when it fails, and is installed from Settings.
-        if plugin.change?.step != .done, plugin.id != Plugin.serverPackage {
+        if plugin.change?.step != .done {
             MainInstallButton(plugin: plugin, version: plugin.version, isAsking: isAsking, request: $request).installs($request, required: required)
         }
     }

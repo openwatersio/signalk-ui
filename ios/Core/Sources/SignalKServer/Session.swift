@@ -178,8 +178,17 @@ public final class Session: Identifiable {
     @ObservationIgnored private var listsProblem: ServerError?
     var storeProblem: ServerError?
     /// The packages this app asked the server to install and hasn't heard about since: the request is on its way, or
-    /// the store hasn't been read since its answer.
-    public internal(set) var installsAsked: Set<String> = []
+    /// the store hasn't been read since its answer. ``plugins`` says of each that it is being installed.
+    public internal(set) var installsAsked: Set<String> = [] {
+        didSet {
+            guard installsAsked != oldValue else { return }
+            var next = plugins
+            next.hear(held: installsAsked, removing: removalsAsked)
+            plugins = next
+        }
+    }
+    /// Which of them are uninstalls.
+    @ObservationIgnored var removalsAsked: Set<String> = []
     /// Those of them that the server has answered, or whose answer was lost, with the version asked for and the
     /// connection it was asked on. The next reading of the store settles the ones it lists, and npm's log the others.
     @ObservationIgnored var installsAnswered: [String: (version: String?, link: ObjectIdentifier)] = [:]
@@ -371,6 +380,10 @@ public final class Session: Identifiable {
         hasWebUI = nil
         serverVersion = nil
         forgetHousekeeping()
+        // A lost connection keeps the log. Another boat or person doesn't get to read it.
+        logSocket?.cancel(with: .goingAway, reason: nil)
+        logReader += 1
+        (log, logRefusal, logReading, logSocket) = ([], nil, nil, nil)
         requests = .waiting
         conditions = nil
         raised = BoatNotifications()
@@ -1164,10 +1177,7 @@ public final class Session: Identifiable {
         isReadingStore = false
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == nil && heard == storeEvents
-        if problem?.status == 404 {
-            installsAsked.subtract(installsAnswered.keys)
-            installsAnswered = [:]
-        } else if isStoreCurrent, let store {
+        if isStoreCurrent, let store {
             // What it lists as changing includes whatever came of the ones it lists at all. A server that can't reach
             // the store, or was refused part of it, leaves out one that is being installed for the first time.
             let listed = Set(["available", "installed", "installing"].flatMap { store[$0]?.array ?? [] }.compactMap { $0["name"]?.string })
