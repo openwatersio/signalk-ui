@@ -152,7 +152,11 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await end(session)
         #expect(session.state == .open && session.access?.isAdmin == true && session.home.value != nil, "Nothing changed")
         await #expect(throws: ServerError.self) { try await session.signIn(name: "admin", password: "wrong") }
-        #expect(session.signInEndedFor == "admin")
+        // Nobody else signs in over what the first person was changing, and nothing is asked of the boat for them.
+        let asked = way.asked.count
+        await #expect(throws: ServerError(status: nil, message: "Couldn’t sign in.")) { try await session.signIn(name: "someone", password: "else") }
+        #expect(way.asked.count == asked)
+        #expect(session.signInEndedFor == "admin" && session.home.value != nil)
         try await session.signIn(name: "admin", password: "admin")
         #expect(session.signInEndedFor == nil && session.home.value != nil, "The boat wasn't forgotten")
         await until("connects again") { session.state == .open }

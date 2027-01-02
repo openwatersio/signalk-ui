@@ -50,6 +50,8 @@ struct SignInView: View {
                     .focused($focus, equals: .name)
                     .submitLabel(.next)
                     .onSubmit { focus = .password }
+                    // The changes under this are theirs, so only they sign in again.
+                    .disabled(again != nil)
             }
             FieldRow("Password") { focus = .password } field: {
                 SecureField("Password", text: $password)

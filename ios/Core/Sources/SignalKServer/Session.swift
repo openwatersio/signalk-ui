@@ -1289,17 +1289,21 @@ public final class Session: Identifiable {
 
     /// Signs in where the boat is now, and nowhere else: another address could be anyone's.
     public func signIn(name: String, password: String) async throws {
+        // The pages kept for whoever's sign-in ended hold their changes, so nobody else signs in over them. They leave first.
+        if let ended = signInEndedFor, name != ended { throw ServerError(status: nil, message: "Couldn’t sign in.") }
         let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
         let link = try await confirmed(at: address)
         let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
         guard !isDiscarded else { return }
         guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
-        // The same person back after their sign-in ended keeps the pages they were on. Anyone else starts over.
+        // The same person back after their sign-in ended keeps the pages they were on. The boat says whose sign-in this
+        // is, and one that isn't theirs is not used.
         if let ended = signInEndedFor {
             let asWho = Connection(address: link.address, token: token, certificate: server.certificates[link.address])
             let who = try? await asWho.json(Connection.whoPath, within: Connection.patience)
             guard !isDiscarded else { return }
-            if signInEndedFor == ended, let who, Access(who).name == ended { return keep(token, from: link.address) }
+            guard signInEndedFor == ended, let who, Access(who).name == ended else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
+            return keep(token, from: link.address)
         }
         take(token, from: link.address)
     }
