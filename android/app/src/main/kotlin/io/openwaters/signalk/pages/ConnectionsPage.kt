@@ -209,6 +209,10 @@ private fun More(onRemove: () -> Unit) = Box {
 internal class Failure {
     private var said by mutableStateOf<Pair<String?, String>?>(null)
 
+    fun say(title: String, why: String) {
+        said = title to why
+    }
+
     /** @return whether it went well. Without a [title], the reason says it all. */
     suspend fun whenFailing(title: String?, change: suspend () -> Unit): Boolean {
         try {
