@@ -4,7 +4,7 @@ How could a widget be put together from parts? It asks how widgets nest in one a
 
 - **Examined:** this repository, official documentation and source code, on 2026-12-28. Nothing was run.
 - **Versions:** this UI's `main` of that day, and the pull requests named in [section 1](#1-what-exists-here). For other products, the page or file that is linked.
-- **Informs:** [the widget spec's open decisions](../../specs/widgets.md#open-decisions)
+- **Informs:** [the widget spec's layouts](../../specs/widgets.md#layouts)
 
 Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a design that follows from the [decisions](#decisions), and none of it was built on 2026-12-28. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [Widget platforms](widget-platforms.md) and isn't repeated here.
 
@@ -18,7 +18,7 @@ Sections 1 and 2 say what was read, except where a sentence is marked **Inferenc
 - **Two new kinds of field:** `compass`, a scale that turns with the heading, and `pointer`, a mark at an angle. With `gauge` and `number`, which exist, they make a wind instrument, a steering compass and Victron's rings.
 - **The ten built-in widgets don't change.** Their files, their 55 contract cases and how they look stay as they are.
 - **An older host has something to fall back to.** The parts are a list in order of importance, so one that doesn't know a layout can lay out the values in it as `default`.
-- **The compass is the first widget to build with it,** since it needs both new kinds of field and is one of the instruments the spec leaves [open](../../specs/widgets.md#open-decisions).
+- **The compass is the first widget to build with it,** since it needs both new kinds of field and is the base of a wind instrument and a steering compass.
 
 ![The slots of the stacked layout: a number in the center, a compass around it, a pointer outside that, and a place beside the circle](widget-layouts/stacked-slots.svg)
 
