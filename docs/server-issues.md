@@ -783,7 +783,7 @@ These would help other clients the most:
 - **A client can't tell which of these it has.** Only an admin may list the plugins, and an empty answer can mean that nothing happened or that nothing is recorded.
 - **Nothing is asked for by level or by time of change.** A client lists the paths, then asks for each at one value a second, and looks for the changes itself. One that repeats itself all day comes back with every repeat. InfluxDB 2's list has every path it ever recorded, whatever time was asked for.
 - **One raised again within the same second as it ended is missed,** since each second gives one value.
-- **One that was waiting when Signal K stopped has no end.** Nothing is recorded for it.
+- **One that was waiting when Signal K stopped has no end.** That it was raised is recorded, and when it ended isn't.
 - **A path with a colon [can't be asked for](#the-history-api-cant-be-asked-for-a-path-with-a-colon),** which leaves out weather alerts and alarms about one ship.
 - **Nobody can answer one afterwards.** It is a record, so a list made from it can't be cleared for every device.
 - **Evidence:** signalk-to-influxdb2 was tried with a month of a boat's data on 2.37.0, and KIP on a clean 2.38.2. The rest is from reading the server and each plugin's published code. The server's history code is the same in 2.39.0.
