@@ -349,7 +349,7 @@ internal fun PluginDetails(
             pluginId?.let { { index, count -> Row("Log", index, count, { onOpen(Screen.PluginLog(id)) }) } },
             { index, count ->
                 Row(
-                    "About", index, count, { onOpen(Screen.Web(pluginPage(id, "about"))) },
+                    "About", index, count, { onOpen(Screen.PluginAbout(id)) },
                     line = installed.blockedUpdate?.let { { Text("Updates are disabled on this server") } }, value = { Text(installed.version) },
                 )
             },
@@ -365,20 +365,15 @@ internal fun PluginDetails(
     failure.Dialog()
 }
 
-/** The pages about a plugin that few people need: any of its versions, and what tests found. */
+/** Any of a plugin's versions, which few people need. Its checks are a row of About. */
 @Composable
 private fun PluginMenu(plugin: Plugin, onOpen: (Screen) -> Unit) {
-    // One the store doesn't list shares no more than its name with what npm and the registry have.
-    if (!plugin.isListed) return
+    // One the store doesn't list shares no more than its name with what npm has. One the server holds back stays as it is, and so does one that is changing.
+    if (!plugin.isListed || plugin.installed?.blockedUpdate != null || plugin.change?.step.let { it == PluginChange.Step.WORKING || it == PluginChange.Step.WAITING }) return
     var isOpen by remember { mutableStateOf(false) }
     Box {
         IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), "More") }
-        DropdownMenu(isOpen, { isOpen = false }) {
-            // One the server holds back stays as it is, and so does one that is changing.
-            if (plugin.installed?.blockedUpdate == null && plugin.change?.step.let { it != PluginChange.Step.WORKING && it != PluginChange.Step.WAITING })
-                DropdownMenuItem({ Text("Versions") }, { isOpen = false; onOpen(Screen.PluginVersions(plugin.id)) })
-            DropdownMenuItem({ Text("Checks") }, { isOpen = false; onOpen(Screen.PluginChecks(plugin.id)) })
-        }
+        DropdownMenu(isOpen, { isOpen = false }) { DropdownMenuItem({ Text("Versions") }, { isOpen = false; onOpen(Screen.PluginVersions(plugin.id)) }) }
     }
 }
 
@@ -443,7 +438,7 @@ private fun PluginOffer(
         } else if (plugin.change?.step != PluginChange.Step.DONE && plugin.version.isNotEmpty()) item {
             Button({ start(isAsked = false) }, Modifier.fillMaxWidth().padding(top = 16.dp), enabled = !isStarting) { Text("Install") }
         }
-        single { Row("About", onClick = { onOpen(Screen.Web(pluginPage(plugin.id, "about"))) }, value = if (plugin.version.isEmpty()) null else ({ Text(plugin.version) })) }
+        single { Row("About", onClick = { onOpen(Screen.PluginAbout(plugin.id)) }, value = if (plugin.version.isEmpty()) null else ({ Text(plugin.version) })) }
     }
     asking?.let { along ->
         AlertDialog(
