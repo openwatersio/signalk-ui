@@ -254,6 +254,35 @@ class PluginsTest {
         session.checkForUpdates()
         assertEquals(2, reads.get())
         assertTrue(session.plugins.value.plugins.all.any { it.hasUpdate })
+        // When the news overtakes every answer, none was shown, and what one of them said of the internet doesn't count.
+        reads.set(0)
+        boat.instead[STORE] = {
+            val version = "${reads.incrementAndGet() + 2}.0.0"
+            boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[{"name":"signalk-wind","version":"$version"}],"installing":[]}}""")
+            runBlocking { session.until { state -> state.plugins.all.any { it.installed?.update == version } } }
+            boat.json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+        }
+        assertEquals("It didn’t answer.", runCatching { session.checkForUpdates() }.exceptionOrNull()?.message)
+        assertEquals(3, reads.get())
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun theLookAtWhatIsChangingLeavesTheStoreToACheckThatIsReadingIt() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("wind", """{"enabled":true}""")}]")
+        // Something is being installed, which is looked at every few seconds.
+        val busy = """{"available":[],"installed":[],"updates":[],"installing":[{"name":"signalk-depth","version":"1.0.0","isInstalling":true}]}"""
+        answer(STORE, busy)
+        val session = looking()
+        session.until { state -> state.plugins.all.any { it.change != null } }
+        session.reloadHousekeeping()
+        val reads = AtomicInteger()
+        boat.instead[STORE] = {
+            // The store takes longer than the time between two looks.
+            if (reads.incrementAndGet() == 1) Thread.sleep(6_500)
+            boat.json(busy)
+        }
+        session.checkForUpdates()
+        assertEquals(1, reads.get())
         coroutineContext.cancelChildren()
     }
 
@@ -720,10 +749,37 @@ class PluginsTest {
         assertEquals("It didn’t answer.", runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull()?.message)
         assertEquals(3, reads.get())
         assertEquals(emptyList<String>(), sent())
-        // An answer that nothing overtook is gone by.
-        answer(STORE, offer)
-        session.updatePlugin("signalk-wind", newsMs = 200)
+        // News that says the same of this plugin, as news of another one does, leaves the answer standing.
+        reads.set(0)
+        boat.instead[STORE] = {
+            if (reads.incrementAndGet() == 1) news("""{"name":"signalk-wind","version":"2.0.0"},{"name":"signalk-depth","version":"1.1.0"}""") { it.installed?.update == "2.0.0" }
+            boat.json(offer)
+        }
+        session.updatePlugin("signalk-wind", shown = "2.0.0", newsMs = 200)
+        // One read for the version, and the one an install makes once it is answered.
+        assertEquals(2, reads.get())
         assertTrue(sent().toString(), sent().single().contains(""""name":"signalk-wind","version":"2.0.0""""))
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // News that someone else has begun on it says otherwise, though it names the same version.
+        reads.set(0)
+        boat.instead[STORE] = {
+            if (reads.incrementAndGet() == 1) {
+                boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[{"name":"signalk-wind","version":"2.0.0"}],"installing":[{"name":"signalk-wind","version":"2.0.0","isInstalling":true}]}}""")
+                runBlocking { session.until { state -> state.plugins.all.any { it.id == "signalk-wind" && it.change != null } } }
+                boat.json(offer)
+            } else boat.json(gone)
+        }
+        session.updatePlugin("signalk-wind", newsMs = 200)
+        assertEquals(1, sent().size)
+        answer(STORE, offer)
+        session.reloadHousekeeping()
+        session.until { state -> state.plugins.all.any { it.hasUpdate } }
+        // Someone who was shown another version than the store has by now agreed to that one, so nothing is sent.
+        session.updatePlugin("signalk-wind", shown = "1.9.0", newsMs = 200)
+        assertEquals(1, sent().size)
+        // What an install was decided on is asked once more right before it is sent.
+        assertEquals("It didn’t answer.", runCatching { session.installPlugin("signalk-tides", "1.0.0", ifStill = { false }) }.exceptionOrNull()?.message)
+        assertEquals(1, sent().size)
         coroutineContext.cancelChildren()
     }
 

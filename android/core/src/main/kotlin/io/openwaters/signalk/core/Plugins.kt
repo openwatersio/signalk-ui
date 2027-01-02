@@ -201,6 +201,16 @@ data class Plugins private constructor(private val packages: Packages, private v
     /** The answer to /skServer/appstore/available. */
     fun withStore(store: JsonElement) = copy(packages = Packages(packages.plugins, packages.webapps, Store.from(store, before = packages.store, isAnswer = true)))
 
+    /**
+     * The version the store last said a package can be updated to, by its word alone and whatever else is known of the
+     * package. Nothing for one it is changing, one it offers nothing for, or when it hasn't said.
+     */
+    fun offered(id: String): String? {
+        val store = packages.store ?: return null
+        if (store.changing[id]?.let { !isFailedInstall(it) } == true) return null
+        return store.failedUpdates[id] ?: store.updates[id]?.takeIf { it["updateDisabled"].bool != true }?.get("version").string
+    }
+
     /** A plugin's options once they are saved, until the server lists its plugins again. */
     fun withOptions(pluginId: String, options: JsonObject) = copy(packages = Packages(
         packages.plugins?.map { if (it["id"].string == pluginId && it is JsonObject) JsonObject(it + ("data" to options)) else it },

@@ -18,6 +18,7 @@ import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.pages.PluginUpdates
 import io.openwaters.signalk.server.ServerError
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -46,6 +47,8 @@ class PluginUpdatesPageTest {
     private var answer = CompletableDeferred<Unit>()
     /** The server's answer for one package, where a test gives each its own. */
     private val answers = mutableMapOf<String, CompletableDeferred<Unit>>()
+    /** What goes wrong with the update of a package, where a test has one fail. */
+    private val failing = mutableMapOf<String, IOException>()
     private var error by mutableStateOf<String?>(null)
     private var storeError by mutableStateOf<String?>(null)
     /** What the session has been asked to install and the store doesn't list yet. */
@@ -53,8 +56,9 @@ class PluginUpdatesPageTest {
 
     private fun show() = compose.setContent {
         SignalKTheme(Look.LIGHT) {
-            PluginUpdates(plugins, error, storeError, installs, {}, { did += "back" }, { did += "$it" }, comesAlong = { alongAnswers[it.id]?.await(); along[it.id].orEmpty() }, onCheck = { did += if (it) "check" else "pull"; answer.await() }, onUpdate = {
-                did += "update ${it.id} ${it.installed?.update}"
+            PluginUpdates(plugins, error, storeError, installs, {}, { did += "back" }, { did += "$it" }, comesAlong = { alongAnswers[it.id]?.await(); along[it.id].orEmpty() }, onCheck = { did += if (it) "check" else "pull"; answer.await() }, onUpdate = { it, shown ->
+                did += "update ${it.id} ${shown ?: "newest"}"
+                failing[it.id]?.let { throw it }
                 answers[it.id]?.await() ?: answer.await()
             })
         }
@@ -81,7 +85,7 @@ class PluginUpdatesPageTest {
         show()
         compose.onNodeWithContentDescription("Update depth").performClick()
         compose.onNodeWithText("Update all").performClick()
-        assertEquals(listOf("update signalk-depth 1.5.0", "update signalk-wind 2.0.0"), did)
+        assertEquals(listOf("update signalk-depth 1.5.0", "update signalk-wind newest"), did)
         compose.onAllNodesWithText("Update all").assertCountEquals(0)
     }
 
@@ -107,7 +111,7 @@ class PluginUpdatesPageTest {
         show()
         compose.onNodeWithContentDescription("Update wind").assertIsNotEnabled()
         compose.onNodeWithText("Update all").performClick()
-        assertEquals(listOf("update signalk-depth 1.5.0"), did)
+        assertEquals(listOf("update signalk-depth newest"), did)
     }
 
     @Test fun waitsForTheStoreAndSaysWhenThePluginsCannotBeRead() {
@@ -173,6 +177,15 @@ class PluginUpdatesPageTest {
         compose.onNodeWithContentDescription("Update depth").performClick()
         assertEquals(listOf("update signalk-wind 2.0.0", "update signalk-depth 1.5.0"), did)
         compose.onAllNodesWithText("Install depth?").assertCountEquals(0)
+    }
+
+    @Test fun anUpdateThatWasOvertakenSaysSoInSignalKsWords() {
+        // What the session says when the store's answers kept being overtaken.
+        failing["signalk-wind"] = ServerError(503, "It didn’t answer.")
+        show()
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("Couldn’t update wind").assertIsDisplayed()
+        compose.onNodeWithText("It didn’t answer.").assertIsDisplayed()
     }
 
     @Test fun twoThatBringOthersAreAskedAboutOneAfterTheOtherAndEachAnswerIsForItsOwn() {
@@ -264,7 +277,7 @@ class PluginUpdatesPageTest {
         along["signalk-wind"] = listOf("signalk-charts")
         show()
         compose.onNodeWithText("Update all").performClick()
-        assertEquals(listOf("update signalk-depth 1.5.0", "update signalk-wind 2.0.0"), did)
+        assertEquals(listOf("update signalk-depth newest", "update signalk-wind newest"), did)
         compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
         answer.complete(Unit)
         // What Signal K 2.39.0 says after a failure: the package is in `installing` and `available` only.

@@ -115,11 +115,16 @@ const val CATALOG_AGE_MS = 10 * 60_000L
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
  * @param backMs how long a connection that was lost meanwhile has to come back.
+ * @param ifStill whether what the install was decided on still holds, asked right before it is sent.
  * @throws IOException when the server refused, or when it didn't answer and the store doesn't list the change either.
  */
-suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS, backMs: Long = INSTALL_LIMIT_MS) {
+suspend fun Session.installPlugin(
+    id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS, backMs: Long = INSTALL_LIMIT_MS, ifStill: () -> Boolean = { true },
+) {
     scope.async(line) {
         if (id in installsNow.value) return@async
+        // What it was decided on can have been overtaken on the way here.
+        if (!ifStill()) throw ServerError(503, Session.NO_ANSWER)
         // A restart that is on its way would cut it off.
         if (housekeeping.value.restart in listOf(Restart.Asking, Restart.Waiting, Restart.Slow)) throw IOException(Session.UNREACHABLE)
         val http = reachable()
@@ -159,35 +164,46 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
  * someone else has installed since, so the store is asked again, once for all the updates asked for at the same time.
  * One the store no longer offers isn't sent, and the page is told what the store says now.
  *
+ * The answer is gone by only when the app has heard nothing newer of the plugin meanwhile that says otherwise, such as
+ * that someone else removed it or began on it. When it has, the store is asked again.
+ *
+ * @param shown the version someone was shown and agreed to, with the plugins that come along with it. When the store
+ * offers another by now, nothing is sent either. Without one, as for all the updates at once, the newest goes.
  * @param limitMs how long the server may take to say what the store has. It may ask npm first, which is slow on a boat.
- * @throws IOException when the store can't say, or its news keeps overtaking what it says, since an older version could go over a newer one.
+ * @throws IOException when the store can't say, or what the app hears keeps overtaking what it says, since an older version could go over a newer one.
  */
-suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
+suspend fun Session.updatePlugin(id: String, shown: String? = null, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
     // Someone who leaves the page has still asked for the update.
     scope.async(line) {
         val before = era
-        val http = reachable()
-        // A read that is on its way for the same person on the same boat is shared. Anyone else's says nothing here.
-        val offers = (updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url }?.read ?: scope.async(line) {
-            var store: JsonElement?
-            var reads = 0
-            while (true) {
-                val heard = storeEvents
-                store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
-                checkStill(before, http)
-                // What the server said of its store meanwhile can be newer than this answer, as when someone else installed or removed the plugin.
-                if (heard == storeEvents) break
-                if (++reads == STORE_READS) throw IOException(NO_ANSWER)
+        var reads = 0
+        while (true) {
+            val http = reachable()
+            // A read that is on its way for the same person on the same boat is shared. Anyone else's says nothing here.
+            val offers = updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url } ?: Session.Offers(
+                before, http.url, storeNews,
+                scope.async(line) {
+                    val store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
+                    checkStill(before, http)
+                    // Something else answering at the address, such as a proxy, isn't the store, however much of its answer fits.
+                    if (store["updates"] !is JsonArray || store["installing"] !is JsonArray) throw IOException(Session.UNREACHABLE)
+                    if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
+                    // One whose last try failed is offered again, though the server no longer lists it as an update.
+                    failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }
+                },
+            ).also { updateOffers = it }
+            val version = offers.read.await()[id]?.ifEmpty { null }
+            // One the store no longer offers, or offers another version of than was agreed to, is shown as what it is now.
+            if (version == null || shown != null && version != shown) return@async readStore(reachable()).let {}
+            /** Whether the answer is still what the app knows: nothing newer came in, or what did says the same of this plugin. */
+            fun stands(): Boolean {
+                if (era != before) return false
+                if (storeNews == offers.news) return true
+                return pluginsNow.value.plugins.offered(id) == version
             }
-            // Something else answering at the address, such as a proxy, isn't the store, however much of its answer fits.
-            if (store["updates"] !is JsonArray || store["installing"] !is JsonArray) throw IOException(Session.UNREACHABLE)
-            if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
-            // One whose last try failed is offered again, though the server no longer lists it as an update.
-            failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }
-        }.also { updateOffers = Session.Offers(before, http.url, it) }).await()
-        val version = offers[id]?.ifEmpty { null }
-        // One the store no longer offers is shown as what it is now.
-        if (version == null) readStore(reachable()) else installPlugin(id, version, newsMs = newsMs)
+            if (stands()) return@async installPlugin(id, version, newsMs = newsMs, ifStill = ::stands)
+            if (++reads == STORE_READS) throw ServerError(503, Session.NO_ANSWER)
+        }
     }.await()
 }
 
@@ -282,21 +298,21 @@ suspend fun Session.checkForUpdates(saysOffline: Boolean = true) {
         catalogChecks++
         if (!isStill(before, http)) return@async
         var isOffline: Boolean? = null
-        var isCurrent = false
         var reads = 0
-        // A read that a later one overtook says nothing of the store, and one that the server's news overtook isn't shown, so the
-        // check reads again to answer for itself.
-        while (!isCurrent && reads++ < STORE_READS && isStill(before, http)) {
-            val heard = storeEvents
-            var isAnswered = false
-            readStore(http) {
-                isOffline = it?.get("storeAvailable").bool == false
-                isAnswered = true
-            }?.let { throw it }
-            isCurrent = isAnswered && heard == storeEvents
+        storeChecks++
+        try {
+            // A read that a later one overtook says nothing of the store, and one that the server's news overtook isn't shown,
+            // so the check reads again for an answer that is.
+            while (isOffline == null && reads++ < STORE_READS && isStill(before, http)) {
+                var said: Boolean? = null
+                readStore(http) { said = it?.get("storeAvailable").bool == false }?.let { throw it }
+                if (isStoreCurrent) isOffline = said
+            }
+        } finally {
+            storeChecks--
         }
-        // A check that never had an answer of its own has found nothing out, whatever the page still shows.
-        if (isOffline == null && isStill(before, http)) throw IOException(NO_ANSWER)
+        // A check that never had an answer to show has found nothing out, whatever the page still shows.
+        if (isOffline == null && isStill(before, http)) throw ServerError(503, Session.NO_ANSWER)
         // A server that couldn't reach the store has checked nothing. One with its store turned off has nothing to check.
         if (isOffline == true && saysOffline && isStill(before, http)) throw ServerError(503, STORE_OFFLINE)
     }.await()
@@ -304,9 +320,6 @@ suspend fun Session.checkForUpdates(saysOffline: Boolean = true) {
 
 /** How often the store is read before giving up on an answer that nothing overtook. */
 private const val STORE_READS = 3
-
-/** What a restart says of a store whose answers keep being overtaken, in Session. */
-private const val NO_ANSWER = "It didn’t answer."
 
 /** The web's words for a store that can't be reached, in src/pages/UpdatesPage.tsx. */
 const val STORE_OFFLINE = "This needs the internet."
