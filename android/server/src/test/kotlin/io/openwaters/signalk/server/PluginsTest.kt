@@ -505,4 +505,26 @@ class PluginsTest {
         release.countDown()
         coroutineContext.cancelChildren()
     }
+
+    @Test fun anUpdateGoesToWhatTheStoreHasWhenItIsAskedForAndNotAtAllWhenTheStoreCannotSay() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("wind", """{"enabled":true}""")},${plugin("depth", """{"enabled":true}""")}]")
+        fun offers(updates: String, more: String = "") = answer(STORE, """{"available":[],"installed":[],"updates":[$updates],"installing":[]$more}""")
+        offers("""{"name":"signalk-wind","version":"2.0.0"},{"name":"signalk-depth","version":"1.5.0"}""")
+        val session = looking()
+        session.until { state -> state.plugins.all.count { it.hasUpdate } == 2 }
+        fun sent() = boat.answers.filter { "install-with-deps" in it }
+        // Someone else moved on since the app last heard, and it still shows 2.0.0.
+        offers("""{"name":"signalk-wind","version":"3.0.0"},{"name":"signalk-depth","version":"1.5.0","updateDisabled":true}""")
+        val reads = boat.asked.count { it == STORE }
+        listOf(async { session.updatePlugin("signalk-wind", newsMs = 200) }, async { session.updatePlugin("signalk-depth", newsMs = 200) }).forEach { it.await() }
+        // The one the server no longer offers isn't sent, and both went by one read of the store.
+        assertTrue(sent().toString(), sent().single().contains(""""name":"signalk-wind","version":"3.0.0""""))
+        assertTrue(boat.asked.count { it == STORE } - reads <= 3)
+        answer(STORE, """{"message":"No"}""", 503)
+        assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
+        offers("", ""","storeAvailable":false""")
+        assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
+        assertEquals(1, sent().size)
+        coroutineContext.cancelChildren()
+    }
 }

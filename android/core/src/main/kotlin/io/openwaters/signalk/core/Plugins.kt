@@ -129,6 +129,17 @@ data class Plugin(
             null -> if (installed?.state == State.OFF) Words("Disabled") else null
         }
 
+    /** The version it has and the one it goes to, as the web's versionsOf in src/plugins/PluginList.tsx. */
+    val versions: String?
+        get() {
+            val has = installed ?: return null
+            // Trying again after a failure goes to the newest.
+            val to = if (change?.step == PluginChange.Step.FAILED) has.update ?: change.version else change?.version ?: has.update
+            if (to != null) return "${has.version} to $to"
+            // Only the server knows what it installed, and an old one doesn't say.
+            return if (change?.step == PluginChange.Step.DONE) null else has.version
+        }
+
     /** What ends its row among what the store offers: how a change to it is going, or that the boat has it. */
     val storeMark: Words? get() = if (change != null) mark else if (installed != null) Words("Installed") else null
 }
@@ -161,8 +172,17 @@ data class Plugins private constructor(private val packages: Packages, private v
     /** The answers to /skServer/plugins and /skServer/webapps. */
     fun withLists(plugins: JsonElement, webapps: JsonElement) = copy(packages = Packages(plugins.array, webapps.array, packages.store))
 
+    /** The installed ones with a newer version, and the ones being updated or waiting for a restart after it. */
+    val updates: List<Plugin> get() = installed.filter { it.hasUpdate || it.change?.kind == PluginChange.Kind.UPDATE }
+
+    /** Whether the server could ask the store what is new. It can't without the internet. */
+    val knowsUpdates: Boolean get() = packages.store?.isOffline == false
+
+    /** The server hasn't answered yet what the store has. Its news of a change doesn't say. */
+    val isStorePending: Boolean get() = packages.store?.isOffline == null
+
     /** The answer to /skServer/appstore/available. */
-    fun withStore(store: JsonElement) = copy(packages = Packages(packages.plugins, packages.webapps, Store.from(store, before = null)))
+    fun withStore(store: JsonElement) = copy(packages = Packages(packages.plugins, packages.webapps, Store.from(store, before = null, isAnswer = true)))
 
     /** A plugin's options once they are saved, until the server lists its plugins again. */
     fun withOptions(pluginId: String, options: JsonObject) = copy(packages = Packages(
@@ -315,16 +335,19 @@ data class Plugins private constructor(private val packages: Packages, private v
         val installed: Map<String, String?>,
         val updates: Map<String, JsonObject>,
         val changing: Map<String, JsonObject>,
+        /** The server couldn't reach the store. Its news of a change doesn't say, so the last answer stands, and without one it isn't known. */
+        val isOffline: Boolean?,
     ) {
         companion object {
-            fun from(store: JsonElement, before: Store?): Store {
+            fun from(store: JsonElement, before: Store?, isAnswer: Boolean = false): Store {
                 fun list(name: String) = store[name].array.mapNotNull { one -> (one as? JsonObject)?.let { entry -> entry["name"].string?.let { it to entry } } }
                 val installed = list("installed")
                 val changing = list("installing")
                 val kept = (installed + changing).mapTo(mutableSetOf()) { it.first }
                 val entries = before?.entries.orEmpty().filterKeys { it in kept }.toMutableMap()
                 for ((id, entry) in list("available").filter { it.first in kept } + installed + changing) entries[id] = JsonObject(entries[id].orEmpty() + entry)
-                return Store(entries, installed.associate { (id, entry) -> id to entry["installedVersion"].string }, list("updates").toMap(), changing.toMap())
+                val isOffline = store["storeAvailable"].bool?.let { !it } ?: before?.isOffline ?: if (isAnswer) false else null
+                return Store(entries, installed.associate { (id, entry) -> id to entry["installedVersion"].string }, list("updates").toMap(), changing.toMap(), isOffline)
             }
         }
     }

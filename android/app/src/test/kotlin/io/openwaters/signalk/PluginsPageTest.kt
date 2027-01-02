@@ -79,7 +79,7 @@ class PluginsPageTest {
         compose.onNodeWithText("Chart").performClick()
         compose.onNodeWithContentDescription("Install a plugin").performClick()
         compose.onNodeWithContentDescription("1 update available").performClick()
-        assertEquals(listOf("Plugin(id=chart)", "AddPlugin(query=)", "Web(page=/plugins/updates)"), did)
+        assertEquals(listOf("Plugin(id=chart)", "AddPlugin(query=)", "PluginUpdates"), did)
     }
 
     @Test fun aSearchNarrowsTheListAndOffersTheWholeStoreWhenNothingMatches() {

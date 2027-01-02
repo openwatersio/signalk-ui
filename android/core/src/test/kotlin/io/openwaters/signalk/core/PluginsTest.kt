@@ -163,4 +163,31 @@ class PluginsTest {
         assertEquals(emptyList<Any>(), shown("wind", PluginFilter.OFF))
         assertEquals(emptyList<Any>(), shown("nothing like it", PluginFilter.ALL))
     }
+
+    @Test fun saysWhichVersionsAnUpdateGoesBetweenAndWhichPluginsHaveOne() {
+        val lists = plugins(plugin("wind") + "," + plugin("depth") + "," + plugin("tides") + "," + plugin("same"))
+        val found = lists.withStore(store(
+            updates = entry("wind", """"version":"2.0.0"""") + "," + entry("depth", """"version":"1.5.0""""),
+            installing = entry("depth", """"pendingVersion":"1.4.0","isInstalling":false,"installFailed":true""") + "," + entry("tides", """"pendingVersion":"3.0.0","isInstalling":true"""),
+        ))
+        fun versions(id: String) = found.all.first { it.id == id }.versions
+        assertEquals("1.0.0 to 2.0.0", versions("wind"))
+        // Trying again after a failure goes to the newest.
+        assertEquals("1.0.0 to 1.5.0", versions("depth"))
+        assertEquals("1.0.0 to 3.0.0", versions("tides"))
+        assertEquals("1.0.0", versions("same"))
+        assertEquals(listOf("depth", "tides", "wind"), found.updates.map { it.id })
+        assertTrue(found.knowsUpdates)
+        // Without the internet the server says so, and its news of a change leaves that as it was.
+        val offline = lists.withStore(json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}"""))
+        assertFalse(offline.knowsUpdates)
+        assertFalse(offline.hear(json("""{"type":"APP_STORE_CHANGED","data":{"installing":[],"installed":[],"updates":[]}}""")).knowsUpdates)
+        assertFalse(lists.knowsUpdates)
+        // Before the store has answered nothing is known, and news of a change doesn't say.
+        assertTrue(lists.isStorePending)
+        val event = json("""{"type":"APP_STORE_CHANGED","data":{"installing":[],"installed":[],"updates":[]}}""")
+        assertTrue(lists.hear(event).hear(event).isStorePending)
+        assertFalse(offline.isStorePending)
+        assertFalse(found.isStorePending)
+    }
 }
