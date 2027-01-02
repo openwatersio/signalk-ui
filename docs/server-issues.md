@@ -407,6 +407,26 @@ These would help other clients the most:
 - **What would need to change:** the list and the details would say when the installed copy didn't come from npm, and such a plugin wouldn't be in `updates`. Saved details would be marked `fromCache`, as they are when npm can't be reached.
 - **Status:** not reported upstream.
 
+## Checking for updates without the internet loses what was saved of the store
+
+- **Where:** [`src/interfaces/appstore.js`, lines 477 to 495](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L477-L495), `POST /skServer/appstore/refresh`. It deletes the saved list, the details of every plugin and the store's icons, and answers `ok` without asking npm for anything.
+- **What happens:** the saved details are what `GET /skServer/appstore/plugin/:name` [answers with when npm can't be reached](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L424-L449). After a refresh on a boat without the internet it answers 503 until the boat is online again, for installed plugins too, whose details are otherwise kept for as long as they are installed. `GET /skServer/appstore/icon/:name` has no icons to give either.
+- **The saved list** makes little difference. When npm's search can't be reached, `GET /skServer/appstore/available/` [answers with what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and doesn't read it.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** "Check for updates" asks for this refresh. Without the internet, a plugin's description, pictures and checks are gone afterwards.
+- **What would need to change:** keep what is saved until npm has answered, and replace it then.
+- **Status:** not reported upstream.
+
+## A removal that waits its turn isn't listed as one
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1656 to 1662](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1656-L1662), `getModulesInfo`. `isRemove` is set only once npm [has begun with the package](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1663-L1684).
+- **What happens:** a removal asked for while npm is busy is in `installing` with `isWaiting` and nothing that says it is a removal. An update that waits looks almost the same.
+- **How a client can tell:** an update that waits has `pendingVersion`, and a removal doesn't. So an installed plugin with `isWaiting` and no `pendingVersion` is waiting to be removed.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** the web takes it for an update, so the plugin is on the Updates page as "Waiting", and its menu still offers Uninstall.
+- **What would need to change:** `isRemove` on the entry from when the removal is asked for.
+- **Status:** not reported upstream.
+
 ## A device can choose its own permission, whatever the approver picks
 
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
