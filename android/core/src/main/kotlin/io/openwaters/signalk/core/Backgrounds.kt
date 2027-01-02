@@ -56,20 +56,20 @@ data class Scene(val parts: Map<String, String> = emptyMap()) {
             fun value(vararg path: String) = path.fold(environment) { at, part -> at[part] }["value"]
             val sun = value("sun").string
             val light = if (sun != null) LIGHTS[sun] else value("mode").string?.takeIf { it == "day" || it == "night" }
-            // A forecast among the boat's own data is for where it is now.
+            // A forecast among the boat's own data is the weather now, where it is.
             val published = environment["forecast"]?.let { outlook ->
                 fun part(vararg path: String) = path.fold<String, JsonElement?>(outlook) { at, part -> at[part] }["value"]
-                Forecast(now, sky(
+                sky(
                     "${part("weather").string.orEmpty()} ${part("description").string.orEmpty()}", part("pressure").number,
                     part("wind", "speed").number, part("wind", "gust").number, cover = null,
-                ))
+                )
             }
             val waves = value("water", "waveSignificantHeight").number
             val wind = value("wind", "speedTrue").number ?: value("wind", "speedOverGround").number ?: value("wind", "speedApparent").number
             val water = value("water", "temperature").number
             val moon = value("moon", "fraction").number
             val parts = mapOf(
-                "sky" to sky(listOfNotNull(published) + forecast.array.mapNotNull(::step), warnings.array, value("outside", "pressure").number, now),
+                "sky" to sky(published, forecast.array.mapNotNull(::step), warnings.array, value("outside", "pressure").number, now),
                 "light" to light,
                 "sea" to when {
                     waves != null -> if (waves < 0.1) "glassy" else if (waves < 0.5) "calm" else if (waves < 2) "breezy" else "heavy"
@@ -85,11 +85,15 @@ data class Scene(val parts: Map<String, String> = emptyMap()) {
             return Scene(parts.mapNotNull { (part, known) -> known?.let { part to it } }.toMap())
         }
 
-        /** One hour of a forecast. */
-        private class Forecast(val at: Long, val sky: String?)
+        /** One step of a forecast. It applies from its time until the next step's. */
+        private class Forecast(val from: Long, val sky: String?)
 
-        /** The worst weather wins: a clear hour now doesn't hide the squall due this afternoon. */
-        private fun sky(forecast: List<Forecast>, warnings: List<JsonElement>, pressure: Double?, now: Long): String? {
+        /**
+         * The worst weather wins: a clear hour now doesn't hide the squall due this afternoon.
+         *
+         * @param published the sky now, as the boat publishes it.
+         */
+        private fun sky(published: String?, forecast: List<Forecast>, warnings: List<JsonElement>, pressure: Double?, now: Long): String? {
             fun isSoon(from: Long, to: Long) = from <= now + AHEAD_MS && to >= now
             // A warning that doesn't say when it ends counts for the moment it starts. A time that can't be read is never soon.
             if (warnings.any {
@@ -97,11 +101,19 @@ data class Scene(val parts: Map<String, String> = emptyMap()) {
                     val to = timeOf((it["endTime"].takeUnless { end -> end is JsonNull } ?: it["startTime"]).string)
                     from != null && to != null && isSoon(from, to)
                 }) return "storm"
-            val coming = forecast.filter { isSoon(it.at, it.at + HOUR_MS) }.map { it.sky }
+            // The last step lasts as long as the steps are apart, by the narrowest gap between them, or an hour when it is the only one.
+            val times = forecast.map { it.from }.distinct().sorted()
+            val gap = times.zipWithNext { one, next -> next - one }.minOrNull() ?: HOUR_MS
+            fun isOver(step: Forecast) = (times.find { it > step.from } ?: (step.from + gap)) <= now
+            val coming = forecast.filter { it.from <= now + AHEAD_MS && !isOver(it) }.map { it.sky } + published
             listOf("storm", "rain", "fog").find { it in coming }?.let { return it }
             if (pressure != null && pressure < LOW_PA) return "storm"
-            // Fair weather is taken from the first step alone, which is the sky now.
-            return forecast.firstNotNullOfOrNull { it.sky }
+            // Fair weather is the sky now: what the boat publishes, then a step that applies now, then the next step when it
+            // starts within a step from now. A forecast that ended, or has yet to start, says nothing of it.
+            if (published != null) return published
+            val current = forecast.filter { it.from <= now && !isOver(it) }
+            val next = forecast.filter { it.from > now && it.from <= now + minOf(gap, AHEAD_MS) }.minByOrNull { it.from }
+            return (current + listOfNotNull(next)).firstNotNullOfOrNull { it.sky }
         }
 
         private fun step(json: JsonElement): Forecast? {

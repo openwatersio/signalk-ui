@@ -197,16 +197,15 @@ extension PhotoScene {
         }
         let wind = value("wind", "speedTrue")?.number ?? value("wind", "speedOverGround")?.number ?? value("wind", "speedApparent")?.number
         self[.light] = light
-        // A forecast among the boat's own data is for where it is now.
-        let published = environment?["forecast"].map { outlook in
+        // A forecast among the boat's own data is the weather now, where it is.
+        let published = environment?["forecast"].flatMap { outlook in
             func part(_ path: String...) -> JSON? { path.reduce(outlook) { $0?[$1] }?["value"] }
-            return Forecast(at: now, sky: Self.sky(
+            return Self.sky(
                 words: "\(part("weather")?.string ?? "") \(part("description")?.string ?? "")", pressure: part("pressure")?.number,
-                wind: part("wind", "speed")?.number, gust: part("wind", "gust")?.number, cover: nil))
+                wind: part("wind", "speed")?.number, gust: part("wind", "gust")?.number, cover: nil)
         }
         self[.sky] = Self.sky(
-            [published].compactMap(\.self) + (forecast?.array ?? []).compactMap(Self.step), warnings: warnings?.array ?? [],
-            pressure: value("outside", "pressure")?.number, now: now)
+            published, (forecast?.array ?? []).compactMap(Self.step), warnings: warnings?.array ?? [], pressure: value("outside", "pressure")?.number, now: now)
         self[.sea] = if let waves = value("water", "waveSignificantHeight")?.number {
             waves < 0.1 ? "glassy" : waves < 0.5 ? "calm" : waves < 2 ? "breezy" : "heavy"
         } else {
@@ -219,14 +218,16 @@ extension PhotoScene {
         self[.moon] = light == "night" ? value("moon", "fraction")?.number.map { $0 >= 0.9 ? "full" : $0 <= 0.15 ? "stars" : "none" } : nil
     }
 
-    /// One hour of a forecast.
+    /// One step of a forecast. It applies from its time until the next step's.
     private struct Forecast {
-        let at: Date
+        let from: Date
         let sky: String?
     }
 
     /// The worst weather wins: a clear hour now doesn't hide the squall due this afternoon.
-    private static func sky(_ forecast: [Forecast], warnings: [JSON], pressure: Double?, now: Date) -> String? {
+    ///
+    /// - Parameter published: The sky now, as the boat publishes it.
+    private static func sky(_ published: String?, _ forecast: [Forecast], warnings: [JSON], pressure: Double?, now: Date) -> String? {
         func isSoon(_ from: Date, _ to: Date) -> Bool { from <= now + ahead && to >= now }
         // A warning that doesn't say when it ends counts for the moment it starts. A time that can't be read is never soon.
         func time(_ text: JSON?) -> Date? { text?.string.flatMap(date) }
@@ -234,17 +235,25 @@ extension PhotoScene {
             guard let from = time(warning["startTime"]), let to = time(warning["endTime"].flatMap { $0 == .null ? nil : $0 } ?? warning["startTime"]) else { return false }
             return isSoon(from, to)
         }) { return "storm" }
-        let coming = forecast.filter { isSoon($0.at, $0.at + 3600) }.map(\.sky)
+        // The last step lasts as long as the steps are apart, by the narrowest gap between them, or an hour when it is the only one.
+        let times = Set(forecast.map(\.from)).sorted()
+        let gap = zip(times.dropFirst(), times).map { $0.timeIntervalSince($1) }.min() ?? 3600
+        func isOver(_ step: Forecast) -> Bool { (times.first { $0 > step.from } ?? step.from + gap) <= now }
+        let coming = [published] + forecast.filter { $0.from <= now + ahead && !isOver($0) }.map(\.sky)
         if let foul = ["storm", "rain", "fog"].first(where: coming.contains) { return foul }
         if let pressure, pressure < low { return "storm" }
-        // Fair weather is taken from the first step alone, which is the sky now.
-        return forecast.lazy.compactMap(\.sky).first
+        // Fair weather is the sky now: what the boat publishes, then a step that applies now, then the next step when it
+        // starts within a step from now. A forecast that ended, or has yet to start, says nothing of it.
+        if let published { return published }
+        let current = forecast.filter { $0.from <= now && !isOver($0) }
+        let next = forecast.filter { $0.from > now && $0.from <= now + min(gap, ahead) }.min { $0.from < $1.from }
+        return (current + [next].compactMap(\.self)).lazy.compactMap(\.sky).first
     }
 
     private static func step(_ json: JSON) -> Forecast? {
         let outside = json["outside"], wind = json["wind"]
         return json["date"]?.string.flatMap(date).map {
-            Forecast(at: $0, sky: sky(
+            Forecast(from: $0, sky: sky(
                 words: "\(json["description"]?.string ?? "") \(outside?["precipitationType"]?.string ?? "")", pressure: outside?["pressure"]?.number,
                 wind: wind?["speedTrue"]?.number, gust: wind?["gust"]?.number, cover: outside?["cloudCover"]?.number))
         }
