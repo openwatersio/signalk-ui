@@ -13,10 +13,17 @@ const run = promisify(execFile)
 
 /** Ends the whole run, where going on would start a server with a package nobody pinned. */
 class Stop extends Error {}
-const work = path.resolve(process.argv[2] ?? '')
-if (!process.argv[2]) throw new Error('usage: node scripts/plugin-report/schemas.mjs <work dir>')
-if (!process.env.CI && !process.argv.includes('--here'))
-  throw new Error('This installs and runs plugins. Run it in CI, or pass --here on a machine that may be thrown away.')
+const [folder] = process.argv.slice(2).filter((each) => each !== '--here')
+if (!folder) throw new Error('usage: node scripts/plugin-report/schemas.mjs <work dir>')
+const work = path.resolve(folder)
+// The plugins are other people's code. A runner of our own is in CI too, so that alone doesn't say where this is. The
+// workflow passes on what its runner says, and stops on a runner of our own before it gets here.
+const isOnGithubsRunner = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
+if (!isOnGithubsRunner && !process.argv.includes('--here'))
+  throw new Error(
+    'This installs and runs published plugins, which is other people’s code. It runs only in CI on a GitHub-hosted ' +
+      'runner. Pass --here on a machine that may be thrown away.'
+  )
 
 const lock = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'plugins.json'), 'utf8'))
 const serverDir = path.join(work, 'server')

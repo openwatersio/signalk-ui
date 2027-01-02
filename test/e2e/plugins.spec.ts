@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '../fixtures'
 import { askToRestart } from '../account'
+import { IS_ON_GITHUBS_RUNNER, ONLY_ON_GITHUBS_RUNNER } from '../hosted'
 
 /** Small, has a few settings, and needs nothing else. */
 const PLUGIN = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
@@ -18,6 +19,7 @@ const restart = async (page: Page, name: string) => {
 }
 
 test('finds, installs, sets up and removes a plugin', async ({ page }) => {
+  test.skip(!IS_ON_GITHUBS_RUNNER, ONLY_ON_GITHUBS_RUNNER)
   test.setTimeout(240_000)
   await page.goto('#/plugins')
   // What it shows is part of its name, for someone who says what they see.
@@ -82,6 +84,7 @@ test('explains what to do when the server will not restart itself', async ({ pag
 })
 
 test('updates a plugin from Notifications', async ({ page }) => {
+  test.skip(!IS_ON_GITHUBS_RUNNER, ONLY_ON_GITHUBS_RUNNER)
   test.setTimeout(240_000)
   const { id, name, from } = UPDATED
   const address = `#/plugins/${encodeURIComponent(id)}`
