@@ -1230,17 +1230,33 @@ public final class Session: Identifiable {
 
     // MARK: - Signing in
 
-    /// The boat, checked again just before it is told anything.
+    /// The boat, checked again just before it is told anything. When it isn't there, the connection to that address ends, since
+    /// any page would go on sending the sign-in's token to whatever answers.
     func confirmed(at address: String) async throws -> Connection {
+        let checked = link
         do {
             let found = try await reach([address], vessel: server.vessel, certificates: server.certificates)
             return Connection(address: found.address, certificate: server.certificates[found.address])
-        } catch .otherBoat {
-            throw ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
-        } catch .changedCertificate {
-            throw ServerError(status: nil, message: "The certificate changed, so your sign-in wasn’t sent.")
         } catch {
-            throw ServerError(status: nil, message: "Can’t reach the server.")
+            leave(checked, at: address)
+            throw Self.refusal(for: error)
+        }
+    }
+
+    private func leave(_ checked: Connection?, at address: String) {
+        // Without a sign-in there is no token to send, and whoever is signing in has to see why it failed.
+        guard !Task.isCancelled, let checked, link === checked, checked.address == address, state != .needsSignIn else { return }
+        restart()
+    }
+
+    private static func refusal(for error: ReachError) -> ServerError {
+        switch error {
+        case .otherBoat:
+            ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
+        case .changedCertificate:
+            ServerError(status: nil, message: "The certificate changed, so your sign-in wasn’t sent.")
+        default:
+            ServerError(status: nil, message: "Can’t reach the server.")
         }
     }
 

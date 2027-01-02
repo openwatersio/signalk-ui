@@ -255,15 +255,39 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer("/skServer/security/users", with: #"[{"userId":"admin","type":"admin"}]"#)
         await #expect(throws: other) { try await session.disableSecurity(password: "x") }
         #expect(!way.asked.contains("GET /skServer/security/users"), "The admin's token would go with it")
-        await #expect(throws: other) { try await session.enableSecurity(with: .earlier(name: "admin", password: "x")) }
+        await #expect(throws: ServerError.self) { try await session.enableSecurity(with: .earlier(name: "admin", password: "x")) }
         await #expect(throws: other) { try await session.signIn(name: "admin", password: "x") }
         #expect(sent() == before)
         #expect(session.housekeeping.waitingForRestart == nil)
 
         try way.lead(to: Live.addresses[0])
+        await until("connects again") { session.state == .open }
         try await session.disableSecurity(password: "x")
         #expect(sent() == before + ["POST /skServer/disableSecurity"])
         #expect(session.housekeeping.waitingForRestart == "Security")
+        session.stop()
+    }
+
+    /// The page asks how security stands after an error, and every other page asks for its own things.
+    @Test func sendsNoTokenOnceAnotherBoatWasFound() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/enableSecurity", with: "OK")
+        let session = try await signedInAdmin(at: way.address)
+        // What is read as it connects is on its way already.
+        var before: Int
+        repeat {
+            before = way.signed.count
+            try await Task.sleep(for: .milliseconds(500))
+        } while way.signed.count != before
+        try way.lead(to: Live.addresses[1])
+        await #expect(throws: ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")) {
+            try await session.enableSecurity(with: .earlier(name: "admin", password: "x"))
+        }
+        await #expect(throws: ServerError.self) { try await session.security() }
+        await until("notices") { session.state == .otherBoat }
+        await #expect(throws: ServerError.self) { try await session.security() }
+        #expect(way.signed.dropFirst(before) == [])
+        #expect(!way.asked.contains("POST /skServer/enableSecurity"))
         session.stop()
     }
 
@@ -953,8 +977,11 @@ private final class Way: @unchecked Sendable {
     private var lets = true
     private var pages: [String: (body: String, status: Int, delay: Double)] = [:]
     private var heard: [String] = []
+    private var heardSigned: [String] = []
     /// What was asked since something was first answered in the server's place, as "GET /path".
     var asked: [String] { queue.sync { heard } }
+    /// Those of them that carried a sign-in's token.
+    var signed: [String] { queue.sync { heardSigned } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
     var isOpen: Bool {
         get { queue.sync { lets } }
@@ -976,6 +1003,7 @@ private final class Way: @unchecked Sendable {
                 let words = head.split(separator: " ", maxSplits: 2)
                 guard words.count > 1 else { return near.cancel() }
                 heard.append("\(words[0]) \(words[1])")
+                if head.localizedCaseInsensitiveContains("\r\nAuthorization:") { heardSigned.append("\(words[0]) \(words[1])") }
                 guard let page = pages[String(words[1])] else {
                     // With one request on each connection, none gets past.
                     return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))

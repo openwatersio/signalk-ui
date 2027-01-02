@@ -59,9 +59,10 @@ import SignalKCore
     }
 
     func disable(as name: String, password: String) async throws {
-        // First, because the look at the users already carries the admin's token.
+        // Twice, because the look at the users already carries the admin's token, and takes time.
         try await confirm()
         try await checkStillOn()
+        try await confirm()
         _ = try await ask("/skServer/disableSecurity", "POST", .object(["username": .string(name), "password": .string(password)]))
     }
 }

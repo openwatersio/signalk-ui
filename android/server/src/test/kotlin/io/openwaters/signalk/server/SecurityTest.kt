@@ -171,6 +171,27 @@ class SecurityTest {
         assertFalse("The admin’s token would go with it", "/skServer/security/users" in boat.asked)
     }
 
+    @Test fun sendsNoPasswordOnceAnotherBoatComesAfterTheCheck() = runBlocking<Unit> {
+        val session = admin()
+        boat.instead["/skServer/security/users"] = {
+            anotherBoatAnswers()
+            boat.json("""[{"userId":"skipper","type":"admin"}]""")
+        }
+        refusedByAnotherBoat(session) { session.disableSecurity("skipper", "right") }
+    }
+
+    /** The page asks how security stands after an error, and every other page asks for its own things. */
+    @Test fun sendsNoTokenOnceAnotherBoatWasFound() = runBlocking<Unit> {
+        val session = admin()
+        anotherBoatAnswers()
+        refusedByAnotherBoat(session) { session.enableSecurity(Security.earlierAdmin("skipper", "right")) }
+        boat.secrets.clear()
+        assertThrows(IOException::class.java) { runBlocking { session.security() } }
+        withTimeout(20.seconds) { session.state.first { it.trouble == Trouble.AnotherBoat } }
+        assertThrows(IOException::class.java) { runBlocking { session.security() } }
+        assertEquals(emptyList<String>(), boat.secrets.toList())
+    }
+
     /** The page was opened before someone else disabled it. A change would stop Signal K from answering anyone. */
     @Test fun changesNothingWhileItIsBeingDisabled() = runBlocking<Unit> {
         val session = admin()

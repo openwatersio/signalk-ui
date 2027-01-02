@@ -19,6 +19,8 @@ import Testing
         var failingNext: [String: ServerError] = [:]
         /// Why a password can't be sent.
         var refusal: ServerError?
+        /// Why not, once something was asked.
+        var refusalNext: ServerError?
         var asked: [String] = []
 
         var requests: SecurityRequests {
@@ -29,6 +31,7 @@ import Testing
                 asked.append([method, path, body?.text].compactMap { $0 }.joined(separator: " "))
                 if let error = failing[path] { throw error }
                 failing[path] = failingNext[path]
+                refusal = refusal ?? refusalNext
                 return answers[path] ?? "OK"
             }
         }
@@ -101,7 +104,7 @@ import Testing
     @Test func disablesAfterConfirmingTheBoatAndLookingAtTheUsers() async throws {
         let boat = Boat()
         try await boat.requests.disable(as: "admin", password: "x")
-        #expect(boat.asked == ["confirm", "GET /skServer/security/users", #"POST /skServer/disableSecurity {"username":"admin","password":"x"}"#])
+        #expect(boat.asked == ["confirm", "GET /skServer/security/users", "confirm", #"POST /skServer/disableSecurity {"username":"admin","password":"x"}"#])
     }
 
     @Test func sendsNothingToAnotherBoat() async {
@@ -111,6 +114,14 @@ import Testing
         await #expect(throws: refusal) { try await boat.requests.disable(as: "admin", password: "x") }
         await #expect(throws: refusal) { try await boat.requests.enable(with: .earlier(name: "anna", password: "x")) }
         #expect(boat.asked == ["confirm", "confirm"])
+    }
+
+    @Test func sendsNoPasswordOnceAnotherBoatComesAfterTheLookAtTheUsers() async {
+        let boat = Boat()
+        let refusal = ServerError(status: nil, message: "Another boat")
+        boat.refusalNext = refusal
+        await #expect(throws: refusal) { try await boat.requests.disable(as: "admin", password: "x") }
+        #expect(boat.asked == ["confirm", "GET /skServer/security/users", "confirm"])
     }
 
     /// A second look at the backup that fails would show a form, and saving it would stop Signal K.

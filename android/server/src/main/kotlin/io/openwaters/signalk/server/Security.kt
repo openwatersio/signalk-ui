@@ -30,14 +30,17 @@ suspend fun Session.security(): Security = ask { ask ->
 suspend fun Session.enableSecurity(admin: JsonObject) = switchSecurity("enableSecurity", admin) {}
 
 suspend fun Session.disableSecurity(name: String, password: String) =
-    switchSecurity("disableSecurity", Security.signIn(name, password)) { checkSecurityIsOn(it) }
+    switchSecurity("disableSecurity", Security.signIn(name, password)) {
+        // The check already carries the admin's token.
+        verified(reachable().url)
+        checkSecurityIsOn(it)
+    }
 
 /** Either takes effect when Signal K restarts. */
 private suspend fun Session.switchSecurity(path: String, body: JsonObject, check: suspend (Ask) -> Unit) = ask { ask ->
     val before = era
-    // First, because the check already carries the admin's token.
-    verified(reachable().url)
     check(ask)
+    verified(reachable().url)
     ask("/skServer/$path", body, "POST")
     needsRestart(Security.RESTART, since = before)
 }
