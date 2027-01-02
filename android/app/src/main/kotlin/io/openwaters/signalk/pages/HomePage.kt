@@ -58,6 +58,7 @@ import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.draw
 import io.openwaters.signalk.pictureFilter
+import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
@@ -124,6 +125,7 @@ fun HomePage(
                             is Home.Item.Tile -> WidgetTile(
                                 (data?.data ?: BoatData()).draw(item.widget, definitions), item.size, onValue,
                                 onSwitch = if (state.access?.canWrite != true) null else { path, isOn -> session.put(path, JsonPrimitive(isOn)) },
+                                past = Past(session.history, isCurrent = state.connection == Connection.OPEN && data?.isOld == false),
                             )
                         }
                     }

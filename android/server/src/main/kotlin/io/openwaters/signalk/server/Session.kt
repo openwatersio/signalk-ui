@@ -249,6 +249,8 @@ class Session(
     private val _unitDefinitions = MutableStateFlow<JsonElement?>(null)
     /** The server's units, with a formula for each. Read along with the data. */
     val unitDefinitions: StateFlow<JsonElement?> = _unitDefinitions.asStateFlow()
+    /** The past of the values that graphs show. */
+    val history = History { path -> ask { ask -> ask(path, null, "GET") } }
     private val _units = MutableStateFlow(UnitsState())
     val units: StateFlow<UnitsState> = _units.asStateFlow()
     private val _home = MutableStateFlow(HomeState())
@@ -1411,6 +1413,7 @@ class Session(
         feed = Feed()
         heard = BoatNotifications()
         _data.value = DataState()
+        history.forget()
         _unitDefinitions.value = null
         unitReads++
         sampleReads++

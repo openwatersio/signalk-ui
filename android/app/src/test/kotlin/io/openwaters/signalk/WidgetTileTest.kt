@@ -70,7 +70,7 @@ class WidgetTileTest {
     }
 
     @Test fun drawsEveryKindInTheRoomItHas() {
-        val tiles = listOf("number" to "level", "bar" to "level", "gauge" to "level", "gauge" to "angle", "number" to "quiet", "gauge" to "quiet", "switch" to "on", "switch" to "quiet")
+        val tiles = listOf("number" to "level", "bar" to "level", "gauge" to "level", "gauge" to "angle", "number" to "quiet", "gauge" to "quiet", "switch" to "on", "switch" to "quiet", "graph" to "level", "graph" to "angle", "graph" to "quiet")
             .flatMap { (kind, path) -> listOf("1x1", "2x1", "1x2", "2x2").map { widget(kind, it, "a.$path") } }
         var at by mutableStateOf(tiles[0] to 1f)
         compose.setContent {

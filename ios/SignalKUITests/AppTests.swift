@@ -1215,6 +1215,7 @@ final class AppTests: XCTestCase {
             widget("tank", "1x2", ["root": "tanks.fuel.0"]), widget("tank", "1x2", ["root": "tanks.freshWater.0"]),
             widget("number", "2x1", ["paths": ["value": ["path": "environment.outside.pressure"]]]),
             number("navigation.speedOverGround"), number("steering.rudderAngle"), number("navigation.courseOverGroundTrue"),
+            widget("graph", "2x1", ["paths": ["value": ["path": "propulsion.port.coolantTemperature"]]]),
             number("environment.nothing"), ["type": "app", "id": "@signalk/freeboard-sk"], widget("rose", "1x1", [:])
         ]
         _ = try await admin("POST", home, ["pages": [["items": items]]])

@@ -71,6 +71,38 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(!way.asked.contains("GET /signalk/v1/requests/2"))
     }
 
+    @Test func readsThePastOfAGraph() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let question = HistoryQuestion([GraphLine(path: "a")], span: 3600)
+        let past = ISO8601DateFormatter().string(from: .now - 1800)
+        way.answer(question.path, with: #"{"values": [{"path": "a", "method": "average"}], "data": [["\#(past)", 5]]}"#)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+
+        func values() -> [Double] { session.past(question, newest: [nil], now: .now).lines[0].average.compactMap(\.self) }
+        #expect(values().isEmpty)
+        let following = Task { await session.followHistory(question) }
+        await until("draws what the server kept") { values() == [5] }
+        // It asks again only in a minute, and a graph that is gone asks no more.
+        following.cancel()
+        await following.value
+        session.note(7, of: question.lines[0])
+        #expect(values() == [5, 7])
+        #expect(way.asked.filter { $0 == "GET \(question.path)" }.count == 1)
+
+        // A server without a History API is left alone after it has said so.
+        let other = HistoryQuestion([GraphLine(path: "b")], span: 3600)
+        way.answer(other.path, with: #"{"message": "Not found"}"#, status: 404)
+        await session.followHistory(other)
+        #expect(way.asked.filter { $0 == "GET \(other.path)" }.count == 1)
+        session.signOut()
+        #expect(values().isEmpty)
+        session.stop()
+    }
+
     @Test func signsInAndReadsTheBoat() async throws {
         let session = try await session()
         session.start()

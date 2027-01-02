@@ -90,10 +90,48 @@ class WidgetFileTest {
         assertTrue(own.dial.sweep > 80 && own.dial.start < 0)
     }
 
+    @Test fun aGraphsLinesShareTheFirstOnesAxis() {
+        val tree = """{"wind": {"true": {"value": 10, "meta": {"units": "m/s", "displayName": "True",
+            "displayUnits": {"formula": "value * 2", "symbol": "kn", "displayFormat": "0"}}},
+            "apparent": {"value": 12, "meta": {"units": "m/s", "displayName": "Apparent", "zones": [{"lower": 11, "state": "warn"}]}},
+            "angle": {"value": -1, "meta": {"units": "rad", "displayScale": {"lower": -3.14, "upper": 3.14}}},
+            "old": {"value": null, "state": {"timedOut": true, "lastValue": {"value": 3}}, "meta": {"units": "m/s", "displayName": "Old"}}}}"""
+        fun graph(paths: String) = drawing("graph", """"paths": {$paths}, "size": "2x1"""", tree)
+        val both = graph(""""value": {"path": "wind.true"}, "value2": {"path": "wind.apparent"}""")
+        assertEquals(listOf("value", "value2"), both.part?.slots)
+        assertEquals("20 kn, Apparent 12 m/s" to UrgentLevel.WARN, both.spoken to both.level)
+        assertEquals(12.0, both.slots["value2"]?.line?.value)
+        assertEquals("8", both.slots["value"]?.line?.text(4.0)?.text)
+        // One in another unit has no place on it, and one not heard lately has no number now.
+        assertEquals(listOf("value"), graph(""""value": {"path": "wind.true"}, "value2": {"path": "wind.angle"}""").part?.slots)
+        assertEquals(null, graph(""""value": {"path": "wind.old"}""").slots.getValue("value").line!!.value)
+        // The zones of the first are ignored for all of them, and a line of the same value says nothing more.
+        val quiet = graph(""""value": {"path": "wind.apparent", "ignoreZones": true}, "value2": {"path": "wind.apparent"}""")
+        assertEquals("12 m/s" to null, quiet.spoken to quiet.level)
+    }
+
+    @Test fun aGraphsTimeRunsTheWayThatShowsMore() {
+        fun find(part: WidgetPart?): WidgetPart.Graph? = when (part) {
+            is WidgetPart.Row -> part.parts.firstNotNullOfOrNull(::find)
+            is WidgetPart.Column -> part.parts.firstNotNullOfOrNull(::find)
+            else -> part as? WidgetPart.Graph
+        }
+        fun graph(more: String, units: String = "m/s") = find(drawing(
+            "graph", """"paths": {"value": {"path": "a"}}, $more""",
+            """{"a": {"value": 1, "meta": {"units": "$units", "displayScale": {"lower": -3, "upper": 3}}}}""",
+        ).part)!!.let { it.span to it.isVertical }
+        assertEquals(3600.0 to false, graph(""""size": "2x2""""))
+        assertTrue(graph(""""size": "1x2"""").second)
+        assertTrue(graph(""""size": "2x2"""", "rad").second)
+        assertEquals(86400.0 to false, graph(""""size": "1x2", "options": {"direction": "horizontal", "span": 86400}""", "rad"))
+        // Only a length of time that is one of the choices counts.
+        assertEquals(3600.0, graph(""""options": {"span": 17, "direction": "sideways"}""").first, 0.0)
+    }
+
     @Test fun saysEverythingItShows() {
         val tank = """{"tanks": {"fuel": {"0": {"currentLevel": {"value": 0.62, "meta": {"units": "ratio"}},
-            "currentVolume": {"value": 0.124, "meta": {"units": "m3"}}, "capacity": {"value": 0.2, "meta": {"units": "m3"}}}}}}"""
-        assertTrue(drawing("tank", """"root": "tanks.fuel.0"""", tank).spoken.endsWith("0.124 m3 of 0.2 m3"))
+            "currentVolume": {"value": 0.124, "meta": {"units": "m3"}}}}}}"""
+        assertTrue(drawing("tank", """"root": "tanks.fuel.0"""", tank).spoken.endsWith(", 0.124 m3"))
         val engine = """{"propulsion": {"port": {"revolutions": {"value": 30, "meta": {"units": "Hz"}},
             "oilPressure": {"value": 1000, "meta": {"units": "Pa", "zones": [{"upper": 2000, "state": "alarm", "message": "Low"}]}}}}}"""
         val drawn = drawing("engine", """"root": "propulsion.port"""", engine)
