@@ -30,8 +30,10 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import io.openwaters.signalk.R
@@ -49,6 +51,16 @@ internal fun WordsField(
     label = { Text(label) }, singleLine = true, isError = problem != null, supportingText = under(problem, hint), keyboardOptions = keyboard,
 )
 
+/**
+ * Compose hands a secret field's text itself to screen readers and other accessibility services, where Android's own
+ * fields hand dots. Text someone chose to show is read as it is.
+ *
+ * A password manager hears of what is typed from the field's input text, which this leaves alone.
+ */
+internal fun Modifier.readAsDots(typed: TextFieldState, isShown: Boolean) =
+    // One dot for each character, as on the screen, and not two for one that takes two chars.
+    if (isShown) this else semantics { editableText = AnnotatedString("•".repeat(typed.text.toString().let { it.codePointCount(0, it.length) })) }
+
 /** @param onEdit hears of every change, also one a password manager makes. */
 @Composable
 internal fun SecretField(label: String, value: TextFieldState, problem: String? = null, holds: ContentType = ContentType.NewPassword, onEdit: () -> Unit = {}) {
@@ -56,7 +68,7 @@ internal fun SecretField(label: String, value: TextFieldState, problem: String? 
     val edited by rememberUpdatedState(onEdit)
     LaunchedEffect(value) { snapshotFlow { value.text.toString() }.drop(1).collect { edited() } }
     OutlinedSecureTextField(
-        value, Modifier.fillMaxWidth().semantics { contentType = holds },
+        value, Modifier.fillMaxWidth().semantics { contentType = holds }.readAsDots(value, isShown),
         label = { Text(label) }, isError = problem != null, supportingText = under(problem),
         textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
         trailingIcon = {

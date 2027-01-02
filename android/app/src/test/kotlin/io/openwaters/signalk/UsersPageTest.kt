@@ -199,4 +199,30 @@ class UsersPageTest {
         showUser("cleo")
         compose.onNodeWithText("There’s no such user").assertIsDisplayed()
     }
+
+    /** A password is dots to a screen reader as it is on the screen, until someone shows it. */
+    private fun assertReadAsDots(label: String) {
+        field(label).performTextInput("secret")
+        val masked = compose.readBy(field(label))
+        assertEquals("••••••", masked.text.toString())
+        assertEquals(true, masked.isPassword)
+        assertEquals("secret", field(label).typed())
+        compose.onNodeWithContentDescription("Show password").performClick()
+        assertEquals("secret", compose.readBy(field(label)).text.toString())
+        compose.onNodeWithContentDescription("Hide password").performClick()
+        assertEquals("••••••", compose.readBy(field(label)).text.toString())
+        // One dot for a character that takes two chars, as on the screen.
+        field(label).performTextInput("😀")
+        assertEquals("•••••••", compose.readBy(field(label)).text.toString())
+    }
+
+    @Test fun aNewUsersPasswordIsReadAsDots() {
+        showNewUser()
+        assertReadAsDots("Password")
+    }
+
+    @Test fun aNewPasswordIsReadAsDots() {
+        showUser("anna")
+        assertReadAsDots("New password")
+    }
 }
