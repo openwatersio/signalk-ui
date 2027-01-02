@@ -58,6 +58,20 @@ test('places a GPS antenna', async ({ page }) => {
   expect(saved.sensors[0].$source).not.toBe('')
 })
 
+test('keeps the antennas that were typed when something else answers the save', async ({ page }) => {
+  await page.route('**/sensors/gnss', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ json: { signedIn: false } }) : route.fallback()
+  )
+  await page.goto('#/settings/antennas')
+  const reported = page.getByRole('combobox', { name: 'Reported position' })
+  await reported.click()
+  await page.getByRole('option', { name: 'Both, as separate sources' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Signal K answered with something else.')).toBeVisible()
+  await expect(reported).toContainText('Both, as separate sources')
+  await expect(saveButton(page)).toBeVisible()
+})
+
 test('adds a user, changes them and removes them, but never the only admin', async ({ page }) => {
   await page.goto('#/settings/users')
   await page.getByRole('link', { name: 'Add user' }).click()

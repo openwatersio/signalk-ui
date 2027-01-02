@@ -313,10 +313,10 @@ These would help other clients the most:
 
 ## Some saves are answered in text that is labeled as a web page
 
-- **Where:** handlers that answer with a bare `res.send('…')`: "Connection added", "Connection updated" and "Connection deleted" in `src/interfaces/providers.ts`, and "Security enabled", "Security disabled, please restart the server" and "Security restored, please restart the server" in `src/serverroutes.ts`. Others in the same file say what they send: "User added", "Settings changed" and "Vessel changed" are `text/plain`.
+- **Where:** handlers that answer with a bare `res.send('…')`: "Security enabled", "Security disabled, please restart the server" and "Security restored, please restart the server" in `src/serverroutes.ts`. Others say what they send: "User added", "Settings changed" and "Vessel changed" in the same file, and "Connection added", "Connection updated" and "Connection deleted" in `src/interfaces/providers.ts`, are `text/plain`.
 - **What happens:** Express labels a bare string `text/html`, so these answers have the `Content-Type` of a web page. Reads are answered in JSON. A client can't tell such an answer from a page that something between it and Signal K sent in its place, such as a proxy's sign-in page, without reading the text.
-- **Evidence:** the handlers were read in 2.38.2. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
-- **In this UI:** a read that isn't labeled JSON is a failed read. A save isn't checked, and the read that follows it is.
+- **Evidence:** the handlers were read in 2.38.2 and 2.39.0. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
+- **In this UI:** a read that isn't labeled JSON is a failed read. Saving, adding, switching and removing a connection count only with the line that Signal K answers them with, and saving the GPS antennas only with its `"result": "ok"`. Most other saves aren't checked, and the read that follows them is.
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 

@@ -38,6 +38,17 @@ describe('request', () => {
     expect((failed as ServerError).status).toBe(200)
   })
 
+  it('fails a save whose answer isn’t what Signal K says when it is done', async () => {
+    const save = () =>
+      request('/skServer/providers/a', { method: 'PUT', isAnswer: (data) => data === 'Connection updated' })
+    answers('<!DOCTYPE html><html><body>Sign in</body></html>', { headers: HTML_TYPE })
+    await expect(save()).rejects.toMatchObject({ status: 200, message: NOT_AN_ANSWER })
+    answers('Connection updated', { headers: { 'Content-Type': 'text/plain' } })
+    expect(await save()).toBe('Connection updated')
+    answers('Unable to save to settings file', { status: 500 })
+    await expect(save()).rejects.toMatchObject({ status: 500, message: 'Unable to save to settings file' })
+  })
+
   it('says what Signal K said when it refuses', async () => {
     answers('<!DOCTYPE html><html><body><pre>Cannot GET /x</pre></body></html>', {
       status: 404,

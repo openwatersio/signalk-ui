@@ -7,7 +7,7 @@ export class ServerError extends Error {
   }
 }
 
-/** What a read says when the answer is something other than what was asked for. */
+/** What a request says when the answer is something other than what Signal K gives to it. */
 export const NOT_AN_ANSWER = 'Signal K answered with something else.'
 
 interface Options {
@@ -16,12 +16,14 @@ interface Options {
   signal?: AbortSignal
   /** Signal K answers this one with JSON, as it does every read. */
   answersJson?: boolean
+  /** Whether this is what Signal K says when it did what was asked. */
+  isAnswer?: (data: unknown) => boolean
 }
 
 /** Every request to the server goes through here. `path` is absolute, such as `/skServer/plugins`. */
 export async function request<T>(
   path: string,
-  { method = 'GET', body, signal, answersJson = method === 'GET' }: Options = {}
+  { method = 'GET', body, signal, answersJson = method === 'GET', isAnswer }: Options = {}
 ): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -42,8 +44,9 @@ export async function request<T>(
   }
   if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
   // Signal K answers every read with JSON. Anything else came from something in between, such as a proxy with its
-  // sign-in page. Not every save can be told apart this way: Signal K answers some in plain text (docs/server-issues.md).
-  if (answersJson && !response.headers.get('Content-Type')?.includes('json'))
+  // sign-in page. Not every save can be told apart by its label: Signal K answers some in plain text
+  // (docs/server-issues.md), so those are known by what they say.
+  if ((answersJson && !response.headers.get('Content-Type')?.includes('json')) || isAnswer?.(data) === false)
     throw new ServerError(response.status, NOT_AN_ANSWER)
   return data as T
 }
