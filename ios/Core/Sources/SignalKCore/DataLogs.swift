@@ -12,10 +12,6 @@ public enum DataLogs {
         answer.array.map { $0.compactMap(\.string).sorted(by: >) }
     }
 
-    /// Where the server has one file. Everything but letters, digits and `-_.!~*'()` is escaped, as the web escapes it.
-    public static func path(of name: String) -> String {
-        var plain = CharacterSet.alphanumerics
-        plain.insert(charactersIn: "-_.!~*'()")
-        return listPath + (name.addingPercentEncoding(withAllowedCharacters: plain) ?? name)
-    }
+    /// Where the server has one file. It lists only names of letters, digits, `.`, `_` and `-`, which go in an address as they are.
+    public static func path(of name: String) -> String { listPath + name }
 }

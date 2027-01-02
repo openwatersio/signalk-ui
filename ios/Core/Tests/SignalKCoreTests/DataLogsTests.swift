@@ -10,8 +10,7 @@ import Testing
         #expect(DataLogs.listed(try JSON.parse(#""Error reading logfiles list""#)) == nil)
     }
 
-    @Test func escapesAFilesNameAsTheWebDoes() {
-        #expect(DataLogs.path(of: "skserver-raw_2027-01-01T10.log") == "/skServer/logfiles/skserver-raw_2027-01-01T10.log")
-        #expect(DataLogs.path(of: "my log #1/é.log") == "/skServer/logfiles/my%20log%20%231%2F%C3%A9.log")
+    @Test func findsAFileByItsName() {
+        #expect(DataLogs.path(of: "skserver-raw_2027-01-01T10.log.gz") == "/skServer/logfiles/skserver-raw_2027-01-01T10.log.gz")
     }
 }

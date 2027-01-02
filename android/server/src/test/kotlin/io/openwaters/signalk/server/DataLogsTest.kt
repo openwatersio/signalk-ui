@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import kotlin.time.Duration.Companion.seconds
 
 /** The files that connections and plugins record. */
@@ -40,12 +41,6 @@ class DataLogsTest {
         return session
     }
 
-    private fun Session.textAt(path: String) = runBlocking {
-        var text = ""
-        download(path) { text = it.reader().readText() }
-        text
-    }
-
     @Test fun listsTheNewestFirst() = runBlocking<Unit> {
         boat.instead["/skServer/logfiles/"] = { boat.json("""["raw_1.log","raw_3.log","raw_2.log"]""") }
         val session = admin()
@@ -58,23 +53,28 @@ class DataLogsTest {
         val path = "/skServer/logfiles/a%20b%23.log"
         boat.instead[path] = { MockResponse(200, headersOf("Content-Type", "text/plain"), "recorded") }
         val session = admin()
-        assertEquals("recorded", session.textAt(session.dataLog("a b#.log")))
+        val into = ByteArrayOutputStream()
+        assertEquals("", session.download(session.dataLog("a b#.log"), into))
+        assertEquals("recorded", into.toString())
         assertTrue("token $path" in boat.secrets)
     }
 
-    @Test fun readsTheNameOfTheZipFromTheServer() = runBlocking<Unit> {
+    @Test fun givesTheZipAndItsNameFromOneRequest() = runBlocking<Unit> {
         val disposition = "attachment; filename=\"sk-logs-Aurora.zip\""
         boat.instead[ALL_DATA_LOGS] = { MockResponse(200, headersOf("Content-Disposition", disposition), "a zip") }
         val session = admin()
-        assertEquals(disposition, session.dispositionOf(ALL_DATA_LOGS))
-        assertEquals("a zip", session.textAt(ALL_DATA_LOGS))
+        val into = ByteArrayOutputStream()
+        assertEquals(disposition, session.download(ALL_DATA_LOGS, into))
+        assertEquals("a zip", into.toString())
+        assertEquals(1, boat.asked.count { it == ALL_DATA_LOGS })
         assertTrue("token $ALL_DATA_LOGS" in boat.secrets)
     }
 
     @Test fun aRefusalIsNotTakenForTheFile() = runBlocking<Unit> {
         val session = admin()
         boat.instead[ALL_DATA_LOGS] = { MockResponse(400, headersOf("Content-Type", "text/plain"), "Invalid filename") }
-        for (ask in listOf<suspend () -> Any>({ session.dispositionOf(ALL_DATA_LOGS) }, { session.download(ALL_DATA_LOGS) { throw AssertionError("It was read") } }))
-            assertEquals("Invalid filename", assertThrows(ServerError::class.java) { runBlocking { ask() } }.message)
+        val into = ByteArrayOutputStream()
+        assertEquals("Invalid filename", assertThrows(ServerError::class.java) { runBlocking { session.download(ALL_DATA_LOGS, into) } }.message)
+        assertEquals("", into.toString())
     }
 }

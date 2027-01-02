@@ -320,15 +320,15 @@ final class AppTests: XCTestCase {
             // What isn't saved yet isn't lost by going back.
             // It is further down than fits, and a list only has the rows near what shows.
             app.swipeUp()
-            see(app.buttons["Data logs"].firstMatch).tap()
-            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
-            let before = folder.value as? String
-            folder.tap()
-            folder.typeText("3")
+            see(app.buttons["Security"].firstMatch).tap()
+            let field = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Allowed websites'")).firstMatch)
+            let before = field.value as? String
+            field.tap()
+            field.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && field.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
@@ -337,7 +337,7 @@ final class AppTests: XCTestCase {
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
-            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
+            XCTAssertTrue(appears(field, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -349,7 +349,7 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
+            XCTAssertTrue(appears(field, within: 5) && field.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
@@ -692,10 +692,17 @@ final class AppTests: XCTestCase {
             XCTAssertTrue(app.buttons["Download all"].exists)
             picture("1 Data logs", after: 1)
             app.buttons["Download \(newest)"].tap()
-            // The system's screen for where a file goes.
+            // The system's screen for where a file goes, under the file's own name.
             see(app.buttons["DOCPicker.actionButton"])
+            // It shows the name without what kind of file it is.
+            let offered = app.textFields["DOCPicker.filenameTextField"].value as? String ?? ""
+            XCTAssertTrue(!offered.isEmpty && newest.hasPrefix(offered), "It offers \(offered)")
             picture("2 Saving a file", after: 1)
-            app.buttons["Cancel"].firstMatch.tap()
+            app.buttons["DOCPicker.actionButton"].tap()
+            // One of that name is there from an earlier run.
+            if appears(app.buttons["Replace"], within: 3) { app.buttons["Replace"].tap() }
+            XCTAssertTrue(app.buttons["DOCPicker.actionButton"].waitForNonExistence(timeout: 5 * patience), "It never saved the file")
+            XCTAssertFalse(appears(app.alerts.firstMatch, within: 2), "Saving the file failed")
         } else {
             see(says("No data logs"))
             XCTAssertFalse(app.buttons["Download all"].exists)

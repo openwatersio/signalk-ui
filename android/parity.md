@@ -36,7 +36,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |
 | `settings/server-log/detail` | Debugging | Behind |
-| `settings/data-logs` | Data logs | Done. The form is a full screen with Close and Save. A file is saved where someone chooses, on the system’s own screen |
+| `settings/data-logs` | Data logs | Done. The form is a full screen with Close and Save. Download all is the first row of the files, since a list’s header has no button here. A file is saved where someone chooses, on the system’s own screen |
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Done. The form is a full screen with Close and Save. A source is put in order by the handle at the end of its row, as on the web, and TalkBack moves it with the row’s Move up and Move down actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |

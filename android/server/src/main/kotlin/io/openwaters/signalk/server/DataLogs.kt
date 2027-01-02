@@ -2,7 +2,7 @@ package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.string
 import kotlinx.serialization.json.JsonArray
-import java.io.InputStream
+import java.io.OutputStream
 
 // The files that connections and plugins record. Nothing is kept: a page reads the list, and hands each file on as it arrives.
 
@@ -17,8 +17,12 @@ suspend fun Session.dataLogs(): List<String> = ask { ask ->
     (ask("/skServer/logfiles/", null, "GET") as? JsonArray ?: throw ServerError(200, "Signal K answered with something else.")).mapNotNull { it.string }
 }.sortedDescending()
 
-/** What the server says about a download, which can have a name for it. None of it is read. */
-suspend fun Session.dispositionOf(path: String): String = reachable().receive(path) { it.header("Content-Disposition").orEmpty() }
-
-/** Ends when whoever asked has left the page. [read] is called away from the main thread, and may block. */
-suspend fun Session.download(path: String, read: (InputStream) -> Unit) = reachable().receive(path) { read(it.body.byteStream()) }
+/**
+ * Writes a download as it arrives, and ends when whoever asked has left the page.
+ *
+ * @return what the server says about it, which can have a name for it.
+ */
+suspend fun Session.download(path: String, into: OutputStream): String = reachable().receive(path) {
+    it.body.byteStream().copyTo(into)
+    it.header("Content-Disposition").orEmpty()
+}

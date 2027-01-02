@@ -36,7 +36,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |
 | `settings/server-log/detail` | Debugging | Behind |
-| `settings/data-logs` | Data logs | Done. The settings are drawn from the same file as the web's page, with the files under them. A file, or all of them in one, is saved through the system's own screen for where it goes. Download all is the last row of the files |
+| `settings/data-logs` | Data logs | Done. The settings are drawn from the same file as the web's page, with the files under them. A file, or all of them in one, is saved through the system's own screen for where it goes. Download all is the first row of the files, since a list has no button in a section's header |
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Done. The form is a sheet with Cancel and Save. A source is put in order by the handle at the end of its row, as on the web, and VoiceOver moves it with the handle’s own actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
