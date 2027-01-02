@@ -77,6 +77,8 @@ class PluginChecksTest {
         val saved = detail("""{"fromCache":true,"storeAvailable":false,"fetchedAt":"2026-06-01T10:00:00Z"}""")
         assertTrue(saved.isSaved)
         assertEquals("2026-06-01T10:00:00Z", saved.savedAt)
+        // Signal K 2.39.0 writes the moment as milliseconds.
+        assertEquals("2026-06-01T10:00:00Z", detail("""{"fromCache":true,"storeAvailable":false,"fetchedAt":1780308000000}""").savedAt)
         // What the store just answered, and what was saved while the store can be reached, are as good as new.
         assertTrue(!detail("""{"fromCache":true,"storeAvailable":true}""").isSaved)
         assertTrue(!detail("""{"storeAvailable":false}""").isSaved)

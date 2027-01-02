@@ -155,23 +155,22 @@ class PluginsPageTest {
         compose.onNodeWithContentDescription("wind enabled").assertIsOff().assertIsNotEnabled()
         answer.complete(Unit)
         for (row in listOf("Data", "Log", "About")) compose.onNodeWithText(row).performClick()
-        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "Web(page=/plugins/signalk-wind/about)"), did)
+        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "PluginAbout(id=signalk-wind)"), did)
         // It has no settings.
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
     }
 
-    @Test fun aPluginsMenuOpensItsVersionsWhenTheStoreListsItAndItsChecks() {
+    @Test fun aPluginsMenuOpensItsVersionsWhenTheStoreListsIt() {
         val store = """{"available":[],"installed":[{"name":"signalk-wind","version":"1.0.0","installedVersion":"1.0.0"}],"updates":[],"installing":[]}"""
         showOne("signalk-wind", listed.withStore(Json.parseToJsonElement(store)))
         compose.onNodeWithContentDescription("More").performClick()
+        // Its checks are a row of About.
+        compose.onAllNodesWithText("Checks").assertCountEquals(0)
         compose.onNodeWithText("Versions").performClick()
-        compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Checks").performClick()
-        assertTrue(did.toString(), did.size == 2 && did[0].startsWith("PluginVersions(id=") && did[1].startsWith("PluginChecks(id="))
+        assertEquals(listOf("PluginVersions(id=signalk-wind)"), did)
     }
 
     @Test fun aPluginTheStoreDoesNotListHasNoVersionsToChoose() {
-        // Nor checks: the registry's are of the package by that name, which may be another.
         showOne("signalk-wind")
         compose.onAllNodesWithContentDescription("More").assertCountEquals(0)
     }
