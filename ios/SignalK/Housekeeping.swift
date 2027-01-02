@@ -148,7 +148,6 @@ struct RestartRow: View {
             label("Restart Signal K yourself to finish") { icon }
         } else {
             Button { isAsking = true } label: { label("Restart Signal K to finish") { icon } }
-                .disabled(!session.installsAsked.isEmpty)
                 .askingToRestart($isAsking, session)
         }
     }

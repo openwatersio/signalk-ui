@@ -221,8 +221,12 @@ public struct Housekeeping: Sendable, Equatable {
 
     private static let mostNames = 4
 
-    /// Whether something is being installed or removed, or waits its turn.
-    public var isChanging: Bool { packages.contains { $0.change?.step == .working || $0.change?.step == .waiting } }
+    /// Whether something is being installed or removed, or waits its turn, or this app asked for one and Signal K
+    /// hasn't said what came of it.
+    public var isChanging: Bool { isHolding || packages.contains { $0.change?.step == .working || $0.change?.step == .waiting } }
+
+    /// This app asked for an install that Signal K may not list yet. A restart would cut it off, so none is asked for.
+    public var isHolding = false
 
     private var hasPlugins: Bool { listed != nil && webapps != nil }
 
