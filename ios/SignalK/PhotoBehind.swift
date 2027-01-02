@@ -129,7 +129,7 @@ struct PhotoCredit: View {
         if hasPhoto, let shown = session.photo(.dark, skipped: skipped)?.shown {
             HStack(spacing: 0) {
                 let words = Text("Photo by \(shown.photo.by)")
-                if let page = URL(string: shown.photo.page) { Link(destination: page) { words.frame(minHeight: 44).contentShape(.rect) } } else { words }
+                if let page = shown.photo.page { Link(destination: page) { words.frame(minHeight: 44).contentShape(.rect) } } else { words }
                 // One someone picked stays until they pick another.
                 if !shown.isChosen {
                     Button("Next photo", systemImage: "forward.end.fill") { skipped += 1 }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).contentShape(.rect)

@@ -18,6 +18,12 @@ import Testing
         #expect(Photos("<html>").all.isEmpty)
     }
 
+    @Test func onlyABrowserIsSentToAPhotosPage() {
+        func page(_ url: String) -> URL? { Photo(.object(["id": .number(1), "brightness": .number(0.5), "url": .string(url)]))?.page }
+        #expect(page("https://www.pexels.com/photo/1/")?.host() == "www.pexels.com")
+        #expect(page("tel:112") == nil && page("") == nil)
+    }
+
     @Test func aPhotoThatIsGoneIsLeftOut() {
         var photos = photos(photo(1), photo(2, sky: "storm"))
         #expect(photos.shown(choice, scene: scene, now: now)?.photo.id == 2)

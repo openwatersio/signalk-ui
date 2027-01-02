@@ -47,8 +47,8 @@ public struct Photo: Sendable, Equatable, Identifiable {
     /// Its average color, such as "#5C5045", for until it has come.
     public let color: String
     public let by: String
-    /// Its page on Pexels.
-    public let page: String
+    /// Its page on Pexels, where it has one a browser can be sent to. The boat says where, and another kind of address could open an app.
+    public let page: URL?
     /// The boat already has it, so it shows without the internet.
     public let isKept: Bool
 
@@ -59,7 +59,7 @@ public struct Photo: Sendable, Equatable, Identifiable {
         scene = PhotoScene(json)
         color = json["color"]?.string ?? "#000000"
         by = json["by"]?.string ?? ""
-        page = json["url"]?.string ?? ""
+        page = json["url"]?.string.flatMap { URL(string: $0) }.flatMap { $0.scheme == "https" ? $0 : nil }
         isKept = json["kept"]?.bool == true
     }
 

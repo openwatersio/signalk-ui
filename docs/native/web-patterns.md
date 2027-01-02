@@ -59,6 +59,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | The MMSI can be changed | Shown, and can't be changed. A new one makes the boat another one to the app, which then refuses it | The same |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
+| The time beside what the boat is doing | Without the time, which the system shows at the top of the screen | The same |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
 | More on a phone opens upward from its button, with what comes next in the menu nearest to the button | An iPhone has [no More](../specs/navigation.md#on-a-phone). In a narrow window of an iPad it is the system's own page, from the top down | A phone has no More either. Its list of dashboards is a sheet, from the top down in the menu's order, since a sheet doesn't grow out of the button |
 | A dashboard's icon is one of sixteen drawings | The system's symbol with the same meaning, and the web's drawing for the anchor, which it lacks | Material's symbol with the same meaning, and the web's drawing for the engine and the fish, which it lacks |
