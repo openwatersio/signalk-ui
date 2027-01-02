@@ -21,6 +21,10 @@ sealed class Screen(val address: String) {
     data class App(val id: String) : Screen("app $id")
     /** A level of the boat's data, or a value. An empty path is the top. */
     data class Data(val path: String) : Screen("data $path")
+    /** What is installed on the boat, for an admin. */
+    data object Plugins : Screen("plugins")
+    /** One plugin or web app, by its package name. */
+    data class Plugin(val id: String) : Screen("plugin $id")
     data object Notifications : Screen("notifications")
     /** One of the boat's notifications, by its key. */
     data class Alarm(val key: String) : Screen("alarm $key")
@@ -101,11 +105,12 @@ sealed class Screen(val address: String) {
             "access-device" -> AccessDevice(address.substringAfter(' '))
             "unit-preset" -> UnitPreset(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
+            "plugin" -> Plugin(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
         }
     }
 }
@@ -114,6 +119,8 @@ sealed class Screen(val address: String) {
 enum class Place(val label: String, @param:DrawableRes val icon: Int, val start: Screen) {
     HOME("Home", R.drawable.ic_home, Screen.Home),
     DATA("Data", R.drawable.ic_data, Screen.Data("")),
+    /** For admins. */
+    PLUGINS("Plugins", R.drawable.ic_plugin, Screen.Plugins),
     NOTIFICATIONS("Notifications", R.drawable.ic_notifications, Screen.Notifications),
     SETTINGS("Settings", R.drawable.ic_settings, Screen.Settings),
 }

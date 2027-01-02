@@ -771,6 +771,13 @@ class AnsweringTest {
         shows("Home")
         // Every dashboard is headed by the boat's name.
         for (place in listOf("Sailing", "Data", "Settings")) assertEquals(place, false, isThere(place))
+        compose.onNodeWithContentDescription("Menu").performClick()
+        val inMenu = listOf("Data", "Plugins", "Settings")
+        assertEquals("From the top down in the menu's order", inMenu, inMenu.sortedBy { button(it).getBoundsInRoot().top })
+        button("Plugins").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Plugins }
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Home")
         swipe("Home", (-90).dp)
         shows("Sailing")
         assertEquals(Screen.Dashboard("page-2"), navigator.current)
