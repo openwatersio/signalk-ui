@@ -129,6 +129,10 @@ class Home private constructor(
     /** The same apps with other dashboards, such as the ones someone is changing. */
     fun showing(saved: SavedDashboards) = Home(installed, saved, lastUsed)
 
+    /** The same apps with other dashboards for this person, or the boat's when they have none. When they opened each app stays. */
+    fun replacing(own: JsonArray?, boat: JsonElement?) =
+        of(installed, JsonObject(listOfNotNull(own?.let { "pages" to it }, lastUsed?.let { "lastUsed" to it }).toMap()), boat)
+
     /** One thing on a dashboard. */
     sealed interface Item {
         val id: String

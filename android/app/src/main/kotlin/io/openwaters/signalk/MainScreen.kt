@@ -161,7 +161,7 @@ fun MainScreen(
     val isOnPhoto = photo != null && navigator.current.isDashboard
     LaunchedEffect(isOnPhoto) { onPhoto(isOnPhoto) }
     // What the boat has decides which dashboards there are until someone arranges them, and the menu is on every page.
-    if (home.isMissingDashboards) open.data.collectAsStateWithLifecycle()
+    if (home.needsData) open.data.collectAsStateWithLifecycle()
     // What is on them doesn't matter to the menu.
     val dashboards = if (editor.now == null) home.dashboards else editor.shown(home.home)?.dashboards(null).orEmpty()
     val places = placesOf(dashboards, isWhole = !home.isPartial && !home.isMissingDashboards && editor.now == null, isAdmin = state.access?.isAdmin == true, navigator, editor.now) { go ->

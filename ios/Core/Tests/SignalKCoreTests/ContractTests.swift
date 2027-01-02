@@ -546,3 +546,12 @@ private func reporting(_ values: [(String, JSON)]) -> BoatData {
     #expect(found.map { $0.items.map(\.id) } == [["one:engines:propulsion.port"], []])
     #expect(found.map(\.isWaiting) == [false, false])
 }
+
+/// Underway opens the chart this person opened last, also right after they take their dashboards away.
+@Test func takingDashboardsAwayKeepsTheChart() {
+    let apps = WebApp.all(.array(["@signalk/freeboard-sk", "signalk-binnacle"].map { object(["name": .string($0)]) }))
+    let own = object(["pages": .array([]), "lastUsed": object(["@signalk/freeboard-sk": .number(100), "signalk-binnacle": .number(200)])])
+    let home = Home(installed: apps, own: own, boat: nil).replacing(own: nil, boat: nil)
+    #expect(!home.isArranged)
+    #expect(home.chart?.id == "signalk-binnacle")
+}

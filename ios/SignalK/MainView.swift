@@ -188,7 +188,7 @@ struct MainView: View {
                     if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
                 }
                 // What the boat has decides which dashboards there are until someone arranges them, and the menu is on every page.
-                .task(id: "\(session.id) \(session.isMissingDashboards)") { if session.isMissingDashboards { await session.readData() } }
+                .task(id: "\(session.id) \(session.needsDataForDashboards)") { if session.needsDataForDashboards { await session.readData() } }
                 .restartDialogs(session)
                 .environment(session)
                 .sheet(item: joining, onDismiss: session.forgetRefusal) { way in

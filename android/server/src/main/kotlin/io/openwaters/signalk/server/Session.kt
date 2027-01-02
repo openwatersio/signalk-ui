@@ -184,7 +184,12 @@ data class DataState(
     val error: String? = null,
     /** Nothing has followed it since it was read, so what it says can be from long ago. */
     val isOld: Boolean = false,
-)
+    /** Whether all of it has been read once. Until then [data] can be a part of it. */
+    val isWhole: Boolean = false,
+) {
+    /** What the boat has, once that is known. */
+    val known get() = data.takeIf { isWhole }
+}
 
 /** The units someone sees and may choose. */
 data class UnitsState(
@@ -258,6 +263,8 @@ data class HomeState(
     val dashboards: List<Dashboard> = emptyList(),
     /** Whether there may be more of them, which only the boat's data can tell. Nobody has arranged Home, and it hasn't been read yet. */
     val isMissingDashboards: Boolean = false,
+    /** Whether the boat's data couldn't be read since the connection opened. */
+    private val hasReadInVain: Boolean = false,
     /** Whether the web UI is on. Missing until it is known. */
     val hasWebUI: Boolean? = null,
     /** Which Signal K the boat runs, once an admin's phone has asked. */
@@ -274,6 +281,14 @@ data class HomeState(
     val background: ChosenBackground? = null,
 ) {
     val installed get() = home?.installed.orEmpty()
+
+    /**
+     * Whether to read the boat's data for the dashboards, whatever page shows. Once it has failed, a busy boat would send
+     * everything for nothing, so that waits for a page that reads the data, or the next connection.
+     */
+    val needsData get() = isMissingDashboards && !hasReadInVain
+
+    internal fun afterReading(isInVain: Boolean) = copy(hasReadInVain = isInVain)
 
     /** With another Home or other [data], which is missing until it has been read. */
     internal fun finding(home: Home?, data: BoatData?) =
@@ -470,6 +485,7 @@ class Session(
             asked.clear()
             followsConditions = false
             following = Following.NOTHING
+            _home.update { it.afterReading(isInVain = false) }
             heard = heard.startOver()
             hasHeardAll = false
             hasRestarted()
@@ -572,8 +588,7 @@ class Session(
             feed.apply(System.currentTimeMillis())
             _doing.value = feed.data.doing
             // Of what the boat is doing alone there is only part of the boat to show.
-            if (following != Following.DOING) _data.update { it.copy(data = feed.data) }
-            findDashboards()
+            if (following != Following.DOING) show(_data.value.copy(data = feed.data))
         }
     }
 
@@ -1032,24 +1047,29 @@ class Session(
         loading = listening?.launch {
             try {
                 val tree = http(url).ask("$SELF_API?displayUnitsOverride=true")
+                // Anything else says nothing of what the boat has, and would read as a boat without anything.
+                if (tree !is JsonObject) throw notSignalK()
                 feed.load(tree, System.currentTimeMillis())
-                _data.value = DataState(feed.data, isLoading = false)
-                hasReadData = true
-                findDashboards()
+                show(DataState(feed.data, isLoading = false, isWhole = true))
                 _doing.value = feed.data.doing
             } catch (error: IOException) {
                 feed.stopLoading()
                 _data.update { it.copy(isLoading = false, error = wordsFor(error)) }
+                _home.update { it.afterReading(isInVain = true) }
             }
         }
     }
 
-    /** Whether all the boat's data has been read once. Until then there can be a part of it. */
-    private var hasReadData = false
-    private val known get() = _data.value.data.takeIf { hasReadData }
+    private val known get() = _data.value.known
 
-    /** Most of what comes from the boat changes nothing about which dashboards there are or what is on them. */
-    private fun findDashboards() = _home.update { if (it.home?.followsBoat == true) it.finding(it.home, known) else it }
+    /**
+     * The dashboards come first. A page that had the data before them would show Home without its numbers, and then jump. Most of
+     * what comes from the boat changes nothing about which dashboards there are or what is on them.
+     */
+    private fun show(data: DataState) {
+        _home.update { if (it.home?.followsBoat == true) it.finding(it.home, data.known) else it }
+        _data.value = data
+    }
 
     private fun stopLoading() {
         loading?.cancel()
@@ -1115,7 +1135,7 @@ class Session(
     suspend fun save(dashboards: SavedDashboards) = changeHome { http, before ->
         val pages = JsonArray(dashboards.pages)
         saveOwn(http, before, pages)
-        show(JsonObject(mapOf("pages" to pages)))
+        show(pages)
     }
 
     /** Back to the boat's dashboards. */
@@ -1165,9 +1185,9 @@ class Session(
         change(reachable(), era)
     }.await()
 
-    private fun show(own: JsonElement?) {
+    private fun show(own: JsonArray?) {
         homeReads++
-        val home = Home.of(_home.value.installed, own, boatHome?.value)
+        val home = _home.value.home?.replacing(own, boatHome?.value) ?: return
         _home.update { it.finding(home, known).copy(isLoading = false, error = null, canEdit = home.isArranged && (boatHome?.isCurrent == true || own != null), hasOwn = own != null, isPartial = boatHome == null) }
     }
 
@@ -1618,7 +1638,6 @@ class Session(
         feed = Feed()
         heard = BoatNotifications()
         _data.value = DataState()
-        hasReadData = false
         _doing.value = null
         _unitDefinitions.value = null
         unitReads++

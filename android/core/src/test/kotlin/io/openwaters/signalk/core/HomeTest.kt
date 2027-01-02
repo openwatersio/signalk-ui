@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,5 +59,14 @@ class HomeTest {
         val found = home.dashboards(reporting(mapOf("propulsion.port.revolutions" to JsonPrimitive(1))))
         assertEquals(listOf(listOf("one:engines:propulsion.port"), emptyList()), found.map { each -> each.items.map { it.id } })
         assertEquals(listOf(false, false), found.map { it.isWaiting })
+    }
+
+    /** Underway opens the chart this person opened last, also right after they take their dashboards away. */
+    @Test fun takingDashboardsAwayKeepsTheChart() {
+        val apps = listOf("@signalk/freeboard-sk", "signalk-binnacle").map { BoatApp(it, it, null, "/") }
+        val own = Json.parseToJsonElement("""{"pages":[],"lastUsed":{"@signalk/freeboard-sk":100,"signalk-binnacle":200}}""")
+        val home = Home.of(apps, own, null).replacing(null, null)
+        assertFalse(home.isArranged)
+        assertEquals("signalk-binnacle", home.chart?.id)
     }
 }

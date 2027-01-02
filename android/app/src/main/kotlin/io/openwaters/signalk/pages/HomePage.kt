@@ -110,7 +110,7 @@ fun HomePage(
         }
     }
     val editing = editor?.now
-    val all = if (editing == null) home.dashboards else remember(now, data.data) { now?.dashboards(data.data).orEmpty() }
+    val all = if (editing == null) home.dashboards else remember(now, data.known) { now?.dashboards(data.known).orEmpty() }
     // One that is gone, or another boat's, shows the first.
     val shown = all.find { it.id == (editing?.shown ?: dashboard) }?.takeIf { it != all.first() }
     val items = (shown ?: all.firstOrNull())?.items.orEmpty()

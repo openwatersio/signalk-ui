@@ -151,6 +151,11 @@ public final class Session: Identifiable {
     public private(set) var dashboards: [Dashboard] = []
     /// Whether there may be more of them, which only the boat's data can tell. Nobody has arranged Home, and it hasn't been read yet.
     public private(set) var isMissingDashboards = false
+    /// Whether the boat's data couldn't be read since the connection opened.
+    private var hasReadInVain = false
+    /// Whether to read the boat's data for them, whatever page shows. Once it has failed, a busy boat would send everything for
+    /// nothing, so that waits for a page that reads the data, or the next connection.
+    public var needsDataForDashboards: Bool { isMissingDashboards && !hasReadInVain }
     /// Whether this person has dashboards of their own in place of the boat's.
     public private(set) var hasOwnDashboards = false
     /// What this person and the boat chose to have behind Home. Missing until Home has loaded.
@@ -354,6 +359,7 @@ public final class Session: Identifiable {
         // Another boat may be at the address by the time it is used again.
         link = nil
         following = .nothing
+        hasReadInVain = false
         isDataOld = true
         loading?.cancel()
         loading = nil
@@ -966,7 +972,7 @@ public final class Session: Identifiable {
     /// Saves the dashboards for this person, on the server or, when it keeps none for them, here.
     public func save(_ dashboards: SavedDashboards) async throws {
         try await saveOwn(.array(dashboards.pages))
-        show(own: .object(["pages": .array(dashboards.pages)]))
+        show(own: .array(dashboards.pages))
     }
 
     /// Back to the boat's dashboards.
@@ -1030,10 +1036,9 @@ public final class Session: Identifiable {
         return try reachable()
     }
 
-    private func show(own: JSON?) {
-        guard let installed = home.value?.installed else { return }
-        let found = Home(installed: installed, own: own, boat: boatHome)
-        hasOwnDashboards = own != nil
+    private func show(own pages: JSON?) {
+        guard let found = home.value?.replacing(own: pages, boat: boatHome) else { return }
+        hasOwnDashboards = pages != nil
         canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
         home = .loaded(found)
         findDashboards()
@@ -1194,6 +1199,8 @@ public final class Session: Identifiable {
             do {
                 let tree = try await link.json("/signalk/v1/api/vessels/self?displayUnitsOverride=true")
                 if Task.isCancelled { return }
+                // Anything else says nothing of what the boat has, and would read as a boat without anything.
+                guard case .object = tree else { throw Self.notSignalK }
                 feed.load(tree: tree)
                 showData()
                 showDoing()
@@ -1201,6 +1208,7 @@ public final class Session: Identifiable {
             } catch is CancellationError {
             } catch {
                 feed.stopLoading()
+                hasReadInVain = true
                 if data.value == nil { data = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
             }
         }

@@ -134,6 +134,14 @@ public struct Home: Sendable, Equatable {
     /// The same apps with other dashboards, such as the ones someone is changing.
     public func showing(_ saved: SavedDashboards) -> Home { Home(installed: installed, saved: saved, lastUsed: lastUsed) }
 
+    /// The same apps with other dashboards for this person, or the boat's when they have none. When they opened each app stays.
+    public func replacing(own pages: JSON?, boat: JSON?) -> Home {
+        var own = JSON.Object()
+        own["pages"] = pages
+        own["lastUsed"] = lastUsed
+        return Home(installed: installed, own: .object(own), boat: boat)
+    }
+
     private init(installed: [WebApp], saved: SavedDashboards?, lastUsed: JSON?) {
         self.installed = installed
         self.saved = saved

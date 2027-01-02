@@ -1342,7 +1342,7 @@ final class AppTests: XCTestCase {
     /// A boat nobody has arranged has a dashboard for each kind of thing it reports.
     @MainActor func testDashboardsABoatStartsWith() async throws {
         let way = try await Way(to: servers[0])
-        for whose in ["user", "global"] { way.answer("/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0", with: "{}") }
+        for whose in ["user", "global"] { way.pages["/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0"] = ("application/json", "{}") }
         func value(_ value: Double, _ units: String) -> [String: Any] {
             ["value": value, "$source": "a", "timestamp": "2026-01-01T00:00:00Z", "meta": ["units": units]]
         }
@@ -1364,7 +1364,7 @@ final class AppTests: XCTestCase {
             "propulsion": ["port": engine(28), "starboard": engine(27.5)]
         ]
         let whole = String(data: try JSONSerialization.data(withJSONObject: tree), encoding: .utf8)!
-        way.answer("/signalk/v1/api/vessels/self?displayUnitsOverride=true", with: whole)
+        way.pages["/signalk/v1/api/vessels/self?displayUnitsOverride=true"] = ("application/json", whole)
 
         for (index, look) in (isForPictures ? ["light", "dark", "night"] : ["light"]).enumerated() {
             if index > 0 { app.terminate() }

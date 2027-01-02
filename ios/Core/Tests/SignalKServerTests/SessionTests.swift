@@ -781,6 +781,32 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.dashboards.contains { $0.name == "Engines" })
     }
 
+    @Test func keepsTheDashboardsWhenTheDataCannotBeRead() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        for path in [Self.ownHome, Self.boatHome] { way.answer(path, with: "{}") }
+        let tree = "/signalk/v1/api/vessels/self?displayUnitsOverride=true"
+        way.answer(tree, with: #"{"message":"Busy"}"#, status: 503)
+        let session = try await busySession(way)
+        await until("wants to know what the boat has") { session.needsDataForDashboards }
+        let reading = Task { await session.readData() }
+        // Any page would ask, so it asks only once.
+        await until("gives up") { !session.needsDataForDashboards }
+        #expect(session.isMissingDashboards)
+        way.answer(tree, with: #"{"propulsion":{"port":{"revolutions":{"value":30,"$source":"a","timestamp":"2026-01-01T00:00:00Z"}}}}"#)
+        session.reloadData()
+        await until("finds the engine") { session.dashboards.contains { $0.name == "Engines" } }
+        // A proxy's page says nothing of what the boat has.
+        let asked = way.asked.count { $0 == "GET \(tree)" }
+        for page in [#""<!doctype html>""#, "null", "[]"] {
+            way.answer(tree, with: page)
+            session.reloadData()
+        }
+        await until("asks again") { way.asked.count { $0 == "GET \(tree)" } > asked }
+        try await Task.sleep(for: .seconds(1))
+        #expect(session.dashboards.contains { $0.name == "Engines" })
+        reading.cancel()
+    }
+
     /// The dashboards on a boat where only they are made up.
     private func arranged(_ way: Way, login: String? = nil) async throws -> Session {
         way.answer(Self.ownHome, with: "{}")
