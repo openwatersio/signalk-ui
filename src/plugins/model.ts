@@ -138,7 +138,7 @@ export function listPlugins({ plugins = [], webapps = [], store }: Omit<Sources,
       // Without the internet the store offers nothing, and what failed still names the version it was putting in.
       // With the internet only what the store offers is an update: the version that failed may be one someone chose.
       // A test version is only ever someone's choice, so it isn't offered again as an update either way.
-      const failedAt = changed?.pendingVersion?.includes('-') ? undefined : changed?.pendingVersion
+      const failedAt = changed?.pendingVersion?.split('+')[0]!.includes('-') ? undefined : changed?.pendingVersion
       const again = store?.storeAvailable === false ? failedAt : entry?.version
       const offered = isFailedUpdate && isNewer(again, installedVersion) ? again : undefined
       const update = listed?.version ?? offered
