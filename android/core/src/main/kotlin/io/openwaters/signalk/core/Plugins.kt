@@ -53,11 +53,27 @@ data class Plugin(
     val requires: List<String> = emptyList(),
     /** Packages its author suggests to go with it. */
     val recommends: List<String> = emptyList(),
+    /** Whether the store offers it. One that came from elsewhere shares no more than a name with what npm has. */
+    val isListed: Boolean = false,
     val downloadsPerWeek: Double = 0.0,
     val stars: Double = 0.0,
     /** Whether the registry saw it start. Nothing when it hasn't tried, or couldn't tell. */
     val starts: Boolean? = null,
+    /** Its home on the web: its code where the store knows of it, else its page on npm. */
+    val website: String? = null,
+    /** Its page on npm. */
+    val npm: String? = null,
+    /** The store's own categories, which are not the ones the app browses by. */
+    val categories: List<String> = emptyList(),
+    val kind: Kind? = null,
+    /** Built as WebAssembly, which runs apart from the server. */
+    val isWasm: Boolean = false,
+    /** Pictures of it, by address. */
+    val screenshots: List<String> = emptyList(),
 ) {
+    /** Whether it works in the server, shows a screen of its own, or both. */
+    enum class Kind(val words: String) { PLUGIN("Plugin"), APP("App"), BOTH("Plugin with an app") }
+
     data class Installed(
         val version: String,
         /** Whether it comes with Signal K. */
@@ -296,6 +312,7 @@ data class Plugins private constructor(private val packages: Packages, private v
                 line = starter?.line ?: lineOf(about, name),
                 category = starter?.category ?: entry["categories"].array.firstNotNullOfOrNull { CATALOG_CATEGORIES[it.string] },
                 inStarterSet = starter != null,
+                isListed = entry != null,
                 // The server only serves a plugin's own files once it has started with it.
                 icon = entry["installedIconUrl"].words?.takeIf { version != null } ?: iconOf(webapp) ?: entry["appIcon"].words,
                 author = entry["author"].string.orEmpty().replace(Regex("\\s*[<(].*$"), ""),
@@ -325,6 +342,15 @@ data class Plugins private constructor(private val packages: Packages, private v
                 starts = START_CHECKS.map { check -> entry["indicators"]["checks"].array.find { it["id"].string == check }["status"].string }.let { checks ->
                     if (checks.all { it == "ok" }) true else if ("fail" in checks) false else null
                 },
+                website = PluginChecks.webAddress(entry["githubUrl"].string) ?: PluginChecks.webAddress(entry["npmUrl"].string),
+                npm = PluginChecks.webAddress(entry["npmUrl"].string),
+                categories = entry["categories"].array.mapNotNull { it.string },
+                kind = (plugin != null || entry["isPlugin"].bool == true).let { isPlugin ->
+                    val isApp = webapp != null || entry["isWebapp"].bool == true
+                    if (isPlugin && isApp) Plugin.Kind.BOTH else if (isPlugin) Plugin.Kind.PLUGIN else if (isApp) Plugin.Kind.APP else null
+                },
+                isWasm = plugin["type"].string == "wasm" || entry["isWasm"].bool == true,
+                screenshots = (entry["installedScreenshotUrls"].array.takeIf { version != null && !it.isNullOrEmpty() } ?: entry["screenshots"].array).mapNotNull { it.string },
             )
         }
     }

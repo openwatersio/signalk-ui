@@ -1157,6 +1157,22 @@ class ServersTest {
         assertEquals("km/h · m", session.units.value.samples["metric"])
     }
 
+    @Test fun aPresetThatIsRefusedIsNotSentAndLeavesWhatTheOthersLookLike() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        session.loadUnitSamples()
+        val asked = boat.asked.size
+        val preset = Json.parseToJsonElement("""{"version":"1.0.0","name":"Ours","categories":{"depth":{"baseUnit":"m","targetUnit":"ft"}}}""") as JsonObject
+        val error = assertThrows(ServerError::class.java) { runBlocking { session.saveChangedUnitPreset("ours", preset) } }
+        assertEquals("There’s no such preset", error.message)
+        val since = boat.asked.drop(asked)
+        // Once to check, and once more for the pages that list them.
+        assertEquals(2, since.count { it == "$unitsApi/presets" })
+        assertEquals(emptyList<String>(), since.filter { it.startsWith("$unitsApi/presets/") })
+    }
+
     private suspend fun Session.seesSamples() = withTimeout(10.seconds) { units.first { it.samples == mapOf("metric" to "km/h · m") } }
 
     @Test fun readsWhatThePresetsLookLikeWhenABoatThatLeftIsBack() = runBlocking<Unit> {

@@ -30,8 +30,8 @@ import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.UnitPresetRead
 import io.openwaters.signalk.server.defaultUnits
 import io.openwaters.signalk.server.deleteUnitPreset
+import io.openwaters.signalk.server.saveChangedUnitPreset
 import io.openwaters.signalk.server.saveNewUnitPreset
-import io.openwaters.signalk.server.saveUnitPreset
 import io.openwaters.signalk.server.unitPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,7 +89,7 @@ fun UnitPresetPage(session: Session, id: String, onBack: () -> Unit) {
     }
     when {
         read != null -> UnitPresetForm(
-            id, read, onBack, onSave = { saveAs, preset -> if (saveAs == null) session.saveNewUnitPreset(preset) else session.saveUnitPreset(saveAs, preset) },
+            id, read, onBack, onSave = { saveAs, preset -> if (saveAs == null) session.saveNewUnitPreset(preset) else session.saveChangedUnitPreset(saveAs, preset) },
             onDelete = { session.deleteUnitPreset(id) }, onDefault = session::defaultUnits,
             onExport = { exportProblem = null; saver.launch("$id.json") }, exportProblem = exportProblem,
         )
@@ -131,8 +131,13 @@ internal fun UnitPresetForm(
             else if (isChanged) onSave(id, UnitPresets.changed(preset, named, categories))
         },
         isValid = {
-            problem = if (name.isBlank()) "Give it a name" else if (UnitPresets.isTaken(name, id.takeIf { isCustom }, page.list)) "Another preset has this name" else null
+            // Whether another preset has the name is the boat's to say when it saves: the list here is as old as the form.
+            problem = if (name.isBlank()) "Give it a name" else null
             problem == null
+        },
+        isSaidByField = { error ->
+            problem = error.message.takeIf { it == UnitPresets.NAME_TAKEN }
+            problem != null
         },
         otherProblem = exportProblem, more = onExport?.let { "Export" to it },
         removal = if (!isCustom) null else Removal(

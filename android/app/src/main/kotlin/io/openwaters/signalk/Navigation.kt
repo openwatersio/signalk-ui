@@ -35,6 +35,11 @@ sealed class Screen(val address: String) {
     data class PluginCategory(val index: Int) : Screen("plugin-category $index")
     /** Everything the store offers. */
     data object AllPlugins : Screen("plugin-all")
+    /** Any version of a plugin, to install in place of the one it has. */
+    data class PluginVersions(val id: String) : Screen("plugin-versions $id")
+    /** What automatic tests found out about a plugin. */
+    data class PluginChecks(val id: String) : Screen("plugin-checks $id")
+    data class PluginAbout(val id: String) : Screen("plugin-about $id")
     /** The installed plugins that have a newer version. */
     data object PluginUpdates : Screen("plugin-updates")
     data object Notifications : Screen("notifications")
@@ -124,6 +129,9 @@ sealed class Screen(val address: String) {
             "plugin-category" -> PluginCategory(address.substringAfter(' ').toIntOrNull() ?: 0)
             "plugin-all" -> AllPlugins
             "plugin-updates" -> PluginUpdates
+            "plugin-versions" -> PluginVersions(address.substringAfter(' '))
+            "plugin-checks" -> PluginChecks(address.substringAfter(' '))
+            "plugin-about" -> PluginAbout(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
