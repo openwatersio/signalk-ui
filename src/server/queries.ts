@@ -981,10 +981,24 @@ export function useUninstall() {
 export function useCheckForUpdates() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () => request('/skServer/appstore/refresh', { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: queries.store.queryKey })
+    // Signal K agrees to look again before it has. What it then says of the store tells whether it could reach it. The
+    // store is asked here, apart from what the pages have asked, so that another check can't end this one's request.
+    mutationFn: async () => {
+      await request('/skServer/appstore/refresh', { method: 'POST' })
+      const store = await request<Store>('/skServer/appstore/available/')
+      // A page's own request that is still on its way may have been asked before the refresh, and would put its answer back.
+      await client.cancelQueries({ queryKey: queries.store.queryKey, exact: true })
+      client.setQueryData(queries.store.queryKey, store)
+      if (store.storeAvailable === false) throw new StoreUnreachable()
+    },
+    // What was known of each plugin is as old as the list was.
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: queries.store.queryKey, predicate: (query) => query.queryKey.length > 1 })
   })
 }
+
+/** Signal K answered, but couldn't reach the plugin store, which needs the internet. */
+export class StoreUnreachable extends Error {}
 
 /** The server answers with an event, which is what updates the page. */
 export const useChooseHistoryProvider = () =>
