@@ -29,6 +29,7 @@
 ## Proposals
 
 - [UI host](proposals/ui-host.md): what an app that shows plugins does for them, and how a plugin says what it has. Whether widgets are declared in `plotterExtensions` is open and undecided
+- [Editing a dashboard's widgets in the apps](proposals/native-widget-editing.md): how the iOS and Android apps would add, move, resize and set up widgets, with four choices to make
 
 ## Native apps
 
