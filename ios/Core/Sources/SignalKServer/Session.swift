@@ -1058,7 +1058,7 @@ public final class Session: Identifiable {
             if undismissed.keys.contains(where: { !ids.contains($0) }) { undismissed = undismissed.filter { ids.contains($0.key) } }
             if listsProblem != nil { await readLists(link) }
             // An event that was missed would leave a change on its way forever.
-            if housekeeping.isChanging || !isStoreCurrent, !isReadingStore { await readStore(link) }
+            if isInstalling || !isStoreCurrent, !isReadingStore { await readStore(link) }
             // The server doesn't tell anyone that another admin dismissed one.
             if looks.isMultiple(of: Self.looksPerReread), housekeeping.hasFailures { await readDismissed(link) }
             // A plugin missing from an old list, or from one that couldn't be read, hasn't been uninstalled.
@@ -1163,7 +1163,10 @@ public final class Session: Identifiable {
         isReadingStore = false
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == nil && heard == storeEvents
-        if isStoreCurrent || problem?.status == 404 {
+        // A server that can't reach the store lists only what is installed, so what it lists as changing leaves out one
+        // that is being installed for the first time.
+        let listsInstalledOnly = store?["storeAvailable"] == .bool(false)
+        if (isStoreCurrent && !listsInstalledOnly) || problem?.status == 404 {
             // What it lists as changing now includes whatever came of them.
             installsAsked.subtract(installsAnswered)
             installsAnswered = []
@@ -1181,6 +1184,17 @@ public final class Session: Identifiable {
         }
         storeProblem = problem
         housekeepingError = (listsProblem ?? storeProblem)?.message
+        guard isStoreCurrent, listsInstalledOnly else { return }
+        // npm's own log says when it has finished with one.
+        let forgotten = installsForgotten
+        for package in installsAnswered {
+            let code = (try? await installLog(package))?.code
+            guard self.link === link, forgotten == installsForgotten else { return }
+            if code != nil {
+                installsAsked.remove(package)
+                installsAnswered.remove(package)
+            }
+        }
     }
 
     /// On the server they count for every admin on every device. With security off it keeps nothing for apps, so this device does.

@@ -739,6 +739,18 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(said.log == "npm error code E404" && said.code == 1)
         way.answer("/skServer/appstore/installLog/\(package)", with: #"{"log": "added 1 package"}"#)
         #expect(try await session.installLog(package).code == nil)
+
+        // A server that can't reach the store lists only what is installed, so one being installed for the first time
+        // isn't in what it lists as changing. It stays asked for, and Signal K isn't restarted, until npm's log says
+        // that it finished.
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [], "storeAvailable": false}"#)
+        way.answer(ask, with: #"{"queued": ["\#(package)"]}"#)
+        try await session.install(package, version: offered.version)
+        #expect(session.installsAsked == [package] && session.isInstalling)
+        await session.restartServer()
+        #expect(session.installsAsked == [package] && asked("PUT /skServer/restart") == 0)
+        way.answer("/skServer/appstore/installLog/\(package)", with: #"{"log": "added 1 package", "code": 0}"#)
+        await until("hears from npm's log that it finished", within: 20) { session.installsAsked.isEmpty }
     }
 
     /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.

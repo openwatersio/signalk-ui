@@ -142,7 +142,8 @@ private struct StoreState<Content: View>: View {
 struct PluginOffer: View {
     @Environment(Session.self) private var session
     let plugin: Plugin
-    /// What the store's details say it requires, which is what the server installs by. Nothing when they didn't answer.
+    /// What the store's details say it requires, which is what the server installs by, or what the list says when the
+    /// details leave it out, as the server does. Nothing when the details didn't answer.
     let required: [String]?
     /// The details are being asked for, so what comes along isn't known yet.
     let isAsking: Bool
@@ -198,11 +199,11 @@ struct PluginOffer: View {
     /// requires, so without them nobody can be asked, and nothing is sent.
     private func begin() {
         Task {
-            var needed = required ?? learned
+            var needed = required
             if needed == nil {
                 isLearning = true
                 defer { isLearning = false }
-                do { needed = try await session.pluginDetail(plugin.id).requires ?? [] } catch {
+                do { needed = try await session.pluginDetail(plugin.id).requires ?? plugin.requires } catch {
                     problem = (error as? ServerError)?.message ?? "Can’t reach the server."
                     return
                 }
