@@ -87,7 +87,7 @@ export interface StoreEntry {
     rawMetrics?: { stars?: number; downloadsPerWeek?: number }
   }
   updateDisabled?: boolean
-  /** Present while something is being installed or removed, and after it until the server restarts. */
+  /** The version an install or update puts in: present while it waits or runs, and after it until the server restarts. A removal has none. Signal K names it since 2.31. */
   pendingVersion?: string
   isWaiting?: boolean
   isInstalling?: boolean
@@ -118,6 +118,12 @@ export interface StoreDetail {
   /** The author's release notes. `synthesized` is only a list of version numbers. */
   changelog?: string
   changelogFormat?: 'markdown' | 'synthesized'
+  /**
+   * Other plugins this one names. Always there, and what an install goes by: the list of all plugins has them only now
+   * and then. Empty too when the server couldn't ask npm, and then the install brings nothing along either.
+   */
+  requires?: Named[]
+  recommends?: Named[]
   indicators?: {
     checks?: Check[]
     rawMetrics?: { stars?: number; downloadsPerWeek?: number; openIssues?: number; contributors?: number }
@@ -128,6 +134,9 @@ export interface StoreDetail {
   storeAvailable?: boolean
   fetchedAt?: number
 }
+
+/** A plugin that another names: by its package in the list of all plugins, and with more in one plugin's details. */
+export type Named = string | { name: string; installed?: boolean }
 
 /** One automatic check of a plugin, by the plugin registry or by the server itself. */
 export interface Check {

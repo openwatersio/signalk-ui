@@ -112,6 +112,30 @@ describe('buildPlugins', () => {
     expect(hasUpdate(e)).toBe(true)
   })
 
+  // Without the internet Signal K's lists come from what is installed: the failed one has the installed version as
+  // its own, or is among what is changing alone, and still names the version that failed.
+  it('offers the version that failed when the store offers nothing', () => {
+    const offline = (more: Partial<StoreEntry>) => {
+      const failed = entry('a', { version: '1.0.0', installedVersion: '1.0.0', installFailed: true, ...more })
+      return only({ plugins: [plugin('a')], store: store({ storeAvailable: false, installing: [failed] }) })
+    }
+    const e = offline({ pendingVersion: '2.0.0' })
+    expect(e.installed).toMatchObject({ version: '1.0.0', update: '2.0.0' })
+    expect(hasUpdate(e)).toBe(true)
+    // A version that is no newer is no update, nor is one Signal K doesn't name or a removal.
+    expect(offline({ pendingVersion: '1.0.0' }).installed?.update).toBeUndefined()
+    expect(offline({}).installed?.update).toBeUndefined()
+    expect(offline({ pendingVersion: '2.0.0', isRemove: true }).installed?.update).toBeUndefined()
+    // A test version was someone's choice from Versions, and isn't an update for Update all to put in.
+    expect(offline({ pendingVersion: '2.0.0-beta.1' }).installed?.update).toBeUndefined()
+    // What follows a + says how a release was built, and a - there doesn't make it a test version.
+    expect(offline({ pendingVersion: '2.0.0+build-7' }).installed?.update).toBe('2.0.0+build-7')
+    expect(offline({ pendingVersion: '2.0.0-beta.1+build-7' }).installed?.update).toBeUndefined()
+    // With the internet only what the store offers is: the version that failed may be one someone chose from Versions.
+    expect(afterFailing({ version: '1.0.0', pendingVersion: '2.0.0-beta.1' }).installed?.update).toBeUndefined()
+    expect(afterFailing({ version: '3.0.0', pendingVersion: '2.0.0' }).installed?.update).toBe('3.0.0')
+  })
+
   // Signal K says that updates of a plugin are disabled only among the updates, where a failed one isn't. Nothing in
   // this UI updates such a plugin, but it can be removed, so a removal that failed says nothing of its update.
   it('offers no update after a removal failed', () => {
@@ -157,6 +181,44 @@ describe('buildPlugins', () => {
     const e = only({ store: store({ available: [failed], installing: [failed] }) })
     expect(e.installed).toBeUndefined()
     expect(e.change).toMatchObject({ step: 'failed', kind: 'install' })
+  })
+
+  // What Signal K sends of a change that waits its turn: `isWaiting`, with the version only when one is installed.
+  it('tells a removal that waits from an update that waits by the version', () => {
+    const waiting = (more: Partial<StoreEntry>, plugins = [plugin('a')], server: string | undefined = '2.39.0') => {
+      const queued = entry('a', { isWaiting: true, ...more })
+      return only({ plugins, store: store({ available: [queued], installing: [queued] }), server })
+    }
+    const removal = waiting({ installedVersion: '1.0.0' })
+    expect(removal.change).toEqual({ step: 'waiting', kind: 'uninstall' })
+    expect(hasUpdate(removal)).toBe(false)
+    expect(waiting({ installedVersion: '1.0.0', pendingVersion: '2.0.0' }).change).toEqual({
+      step: 'waiting',
+      kind: 'update',
+      version: '2.0.0'
+    })
+    expect(waiting({ pendingVersion: '2.0.0' }, []).change).toEqual({
+      step: 'waiting',
+      kind: 'install',
+      version: '2.0.0'
+    })
+    // Signal K before 2.31 names no version for an update that waits, so there, and until the version is known, it
+    // goes as an update.
+    for (const server of ['2.30.0', '2.28.0', ''])
+      expect(waiting({ installedVersion: '1.0.0' }, [plugin('a')], server).change).toEqual({
+        step: 'waiting',
+        kind: 'update'
+      })
+    expect(waiting({ installedVersion: '1.0.0' }, [plugin('a')], '2.31.0-beta.1').change?.kind).toBe('uninstall')
+    const queued = entry('a', { isWaiting: true, installedVersion: '1.0.0' })
+    const unknown = only({ plugins: [plugin('a')], store: store({ available: [queued], installing: [queued] }) })
+    expect(unknown.change?.kind).toBe('update')
+    // Signal K's own update waits without a version too, and isn't installed as a plugin is.
+    const itself = entry('signalk-server', { isWaiting: true })
+    expect(only({ store: store({ installing: [itself] }), server: '2.39.0' }).change).toEqual({
+      step: 'waiting',
+      kind: 'install'
+    })
   })
 
   it('calls installing over an installed version an update', () => {
