@@ -54,6 +54,11 @@ struct PluginTests {
         let plugins = Plugin.all(plugins: .array([plugin("c")]), webapps: .array([]), store: store(available: available))
         let names = plugins.first { $0.id == "a" }!.comesAlong(among: plugins)
         #expect(names == ["Bee", "unknown"])
+        // The store's details say what the server installs by, when its list of everything leaves that out.
+        let quiet = plugins.first { $0.id == "b" }!
+        #expect(quiet.comesAlong(among: plugins).isEmpty)
+        #expect(quiet.comesAlong(among: plugins, required: ["c", "a"]) == ["A"])
+        #expect(plugins.first { $0.id == "a" }!.comesAlong(among: plugins, required: []).isEmpty)
         #expect(Plugin.alongWith(names) == "It needs Bee and unknown, which are installed with it.")
         #expect(Plugin.alongWith(["Bee"]) == "It needs Bee, which is installed with it.")
         #expect(Plugin.alongWith(["a", "b", "c"]) == "It needs a, b, and c, which are installed with it.")

@@ -61,7 +61,7 @@ struct PluginAboutPage: View {
     var body: some View {
         PluginFinder(id: id) { plugin in
             List {
-                if plugin.installed == nil { PluginOffer(plugin: plugin) }
+                if plugin.installed == nil { PluginOffer(plugin: plugin, required: detail?.requires, isAsking: isAsking) }
                 if let saved = detail?.saved { SavedNotice(saved: saved) }
                 Section("About") {
                     let words = Text(plugin.about.isEmpty ? "No description" : plugin.about)

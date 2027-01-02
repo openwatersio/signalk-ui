@@ -69,13 +69,33 @@ extension Session {
     }
 
     /// The store can't say what there is to install: the server has no internet, or didn't answer.
-    public var isStoreOffline: Bool { plugins.isOffline || (plugins.isStorePending && housekeepingError != nil && storeProblem != nil) }
+    public var isStoreOffline: Bool { plugins.isOffline || storeProblem != nil }
 
-    /// Asks the server to install a version of a package, with the plugins it requires. It answers before npm starts,
-    /// and says how that goes in what it lists as changing.
+    /// Asks the server to install a version of a package, with the plugins it requires. It looks the package up, which
+    /// can take a while, starts npm and answers. How that goes is in what it lists as changing.
+    ///
+    /// Nothing is asked while the package is in ``installsAsked`` or Signal K is restarting, which would cut it off.
     public func install(_ package: String, version: String) async throws {
         let link = try reachable()
-        _ = try await link.json("/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]))
+        guard serverRestart?.isUnderWay != true, !installsAsked.contains(package) else { return }
+        installsAsked.insert(package)
+        do {
+            let answer = try await link.json(
+                "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]))
+            // Something else can answer in the server's place, such as a proxy with a page about an error.
+            guard answer.object != nil else { throw Self.noAnswer }
+        } catch {
+            if (error as? ServerError)?.status != nil {
+                // The server refused, and that is the end of it.
+                installsAsked.remove(package)
+            } else {
+                // Without its answer the install can be on its way all the same, which the store says.
+                installsAnswered.insert(package)
+                await reloadStore(link)
+            }
+            throw error
+        }
+        installsAnswered.insert(package)
         await reloadStore(link)
     }
 

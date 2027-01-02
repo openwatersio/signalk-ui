@@ -172,7 +172,12 @@ public final class Session: Identifiable {
     @ObservationIgnored private var isStoreCurrent = false
     @ObservationIgnored private var isReadingStore = false
     @ObservationIgnored private var listsProblem: ServerError?
-    @ObservationIgnored var storeProblem: ServerError?
+    var storeProblem: ServerError?
+    /// The packages this app asked the server to install and hasn't heard about since: the request is on its way, or
+    /// the store hasn't been read since its answer.
+    public internal(set) var installsAsked: Set<String> = []
+    /// Those of them that the server has answered, or whose answer was lost. The next reading of the store settles them.
+    @ObservationIgnored var installsAnswered: Set<String> = []
     @ObservationIgnored private var waitingForReturn: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
@@ -1130,6 +1135,8 @@ public final class Session: Identifiable {
 
     /// Reads the store again after asking it for a change, which it says nothing about by itself when the event is missed.
     func reloadStore(_ link: Connection) async {
+        // An answer can come after the connection it was asked on is gone, and must not stop the next one's reading.
+        guard self.link === link else { return }
         isStoreCurrent = false
         await readStore(link)
     }
@@ -1148,6 +1155,11 @@ public final class Session: Identifiable {
         isReadingStore = false
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == nil && heard == storeEvents
+        if isStoreCurrent || problem?.status == 404 {
+            // What it lists as changing now includes whatever came of them.
+            installsAsked.subtract(installsAnswered)
+            installsAnswered = []
+        }
         if problem?.status == 404 {
             // One with its store turned off has nothing to say, and what it said before no longer counts.
             (isStoreCurrent, problem) = (true, nil)
@@ -1209,6 +1221,10 @@ public final class Session: Identifiable {
 
     // MARK: - Restarting Signal K
 
+    /// A restart would cut off something on its way: a package being installed, updated or removed, or one this app
+    /// has asked for.
+    public var isInstalling: Bool { housekeeping.isChanging || !installsAsked.isEmpty }
+
     /// Asks Signal K to restart, and says how that goes until it is back.
     public func restartServer() async {
         guard serverRestart?.isUnderWay != true else { return }
@@ -1227,7 +1243,8 @@ public final class Session: Identifiable {
             }
             // Without an answer, that install could be under way.
             if !isStoreCurrent { return serverRestart = .failed(storeProblem?.message ?? "It didn’t answer.") }
-            if housekeeping.isChanging || (isWaiting && housekeeping.waitingForRestart == nil) { return serverRestart = nil }
+            // The server looks a package up before it lists it as changing, so an install this app asked for counts too.
+            if isInstalling || (isWaiting && housekeeping.waitingForRestart == nil) { return serverRestart = nil }
             _ = try await link.json("/skServer/restart", method: "PUT", within: 10)
         } catch {
             guard serverRestart == .asking else { return }

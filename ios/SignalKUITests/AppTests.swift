@@ -883,7 +883,6 @@ final class AppTests: XCTestCase {
         picture("5 Settings on the web", after: 1)
     }
 
-    /// An admin reads what a plugin is and what the server logs about it, and changes what it records.
     /// The server is answered for when it is asked to install, so that nothing a stranger published runs on this computer.
     @MainActor func testFindingAndInstallingAPlugin() async throws {
         let (package, name, ask) = ("signalk-anchoralarm-plugin", "Anchor Alarm", "POST /skServer/appstore/install-with-deps")
@@ -895,7 +894,7 @@ final class AppTests: XCTestCase {
         }
         let way = try await Way(to: servers[1])
         // From the start, so that no connection to the server stays open for the request to go through.
-        way.pages[ask] = ("application/json", "{}")
+        way.pages[ask] = ("application/json", #"{"queued": ["\#(package)"]}"#)
         way.pages["/skServer/appstore/installLog/\(package)"] = ("application/json", #"{"log": "added 1 package in 2s", "code": 0}"#)
         launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
         connect(to: way.address)
@@ -957,6 +956,7 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(way.count(ask), 1)
     }
 
+    /// An admin reads what a plugin is and what the server logs about it, and changes what it records.
     @MainActor func testPluginAboutAndLog() async throws {
         let list = "/skServer/plugins", id = "set-system-time"
         func saved() async throws -> [String: Any]? {
@@ -2726,6 +2726,10 @@ private final class Way: @unchecked Sendable {
             if data.count < 8192, data.firstIndex(of: 10) == nil { return ask(connection, after: data) }
             let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
             guard words.count > 1, let (type, text) = pages["\(words[0]) \(words[1])"] ?? pages[String(words[1])] else {
+                // Changes to the server's packages never go through to it: they would run npm on this computer.
+                if words.count > 1, ["/skServer/appstore/install", "/skServer/appstore/remove"].contains(where: { words[1].hasPrefix($0) }) {
+                    return connection.cancel()
+                }
                 // With one request on each connection, none gets past.
                 let head = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Connection: keep-alive", with: "Connection: close")
                 return join(connection, after: Data(head.utf8))

@@ -670,7 +670,6 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
-    /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.
     /// The server is answered for, so that nothing is installed: what a stranger published doesn't run on this computer.
     @Test func asksForAnInstallAndSaysHowItGoes() async throws {
         let (package, ask) = ("signalk-anchoralarm-plugin", "/skServer/appstore/install-with-deps")
@@ -695,13 +694,39 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let refusal = await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
         #expect(refusal?.message == "No such plugin: \(package)")
 
-        way.answer(ask, with: "{}")
-        way.answer("/skServer/appstore/available/", with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isInstalling": true}]}"#)
+        #expect(session.installsAsked.isEmpty)
+        func asked(_ request: String) -> Int { way.asked.filter { $0 == request }.count }
+
+        // A page from something in between is no answer, and the store couldn't be read after it either, so whether
+        // it is on its way isn't known. Nothing is asked twice meanwhile, and Signal K isn't restarted.
+        let store = "/skServer/appstore/available/"
+        way.answer(ask, with: #""<html>Bad gateway</html>""#)
+        way.answer(store, with: "{}", status: 503)
+        way.answer("/skServer/restart", with: "{}")
+        await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
+        #expect(session.installsAsked == [package] && session.isInstalling && session.isStoreOffline)
         try await session.install(package, version: offered.version)
-        #expect(way.asked.filter { $0 == "POST \(ask)" }.count == 2)
+        #expect(asked("POST \(ask)") == 2)
+        await session.restartServer()
+        #expect(asked("PUT /skServer/restart") == 0)
+
+        // The next reading of the store settles it: nothing came of it.
+        way.answer(store, with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": []}"#)
+        await until("reads the store again", within: 20) { session.installsAsked.isEmpty }
+        #expect(!session.isStoreOffline)
+
+        // The server looks a package up before it lists it as changing. A restart meanwhile would cut the install off.
+        way.answer(ask, with: #"{"queued": ["\#(package)"]}"#, after: 2)
+        let asking = Task { try await session.install(package, version: offered.version) }
+        await until("asks for it") { session.installsAsked == [package] }
+        await session.restartServer()
+        #expect(session.serverRestart == nil && asked("PUT /skServer/restart") == 0)
+        way.answer(store, with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isInstalling": true}]}"#)
+        try await asking.value
+        #expect(asked("POST \(ask)") == 3)
         // It is read again at once, without waiting for an event.
         #expect(session.plugins.all.first { $0.id == package }?.change == Plugin.Change(step: .working, kind: .install))
-        #expect(session.housekeeping.isChanging)
+        #expect(session.installsAsked.isEmpty && session.isInstalling)
 
         way.answer("/skServer/appstore/available/", with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "installFailed": true}]}"#)
         await until("hears that it failed", within: 20) { session.plugins.all.first { $0.id == package }?.change?.step == .failed }
@@ -712,6 +737,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(try await session.installLog(package).code == nil)
     }
 
+    /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.
     @Test func readsTheLogAndChangesWhatAPluginRecords() async throws {
         let (plugin, list) = ("set-system-time", "/skServer/plugins")
         let admin = try await admin()
@@ -1093,21 +1119,7 @@ private final class Way: @unchecked Sendable {
             guard let self else { return near.cancel() }
             near.start(queue: queue)
             if pages.isEmpty { return join(near) }
-            near.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
-                guard let self, let data else { return near.cancel() }
-                let head = String(decoding: data, as: UTF8.self)
-                let words = head.split(separator: " ", maxSplits: 2)
-                guard words.count > 1 else { return near.cancel() }
-                heard.append("\(words[0]) \(words[1])")
-                guard let page = pages[String(words[1])] else {
-                    // With one request on each connection, none gets past.
-                    return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
-                }
-                let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
-                queue.asyncAfter(deadline: .now() + page.delay) {
-                    near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
-                }
-            }
+            ask(near, after: Data())
         }
         let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
         listener.start(queue: queue)
@@ -1121,6 +1133,32 @@ private final class Way: @unchecked Sendable {
     }
 
     deinit { listener.cancel() }
+
+    /// Changes to the server's packages never go through to it, whatever a test forgot to answer for: they would run
+    /// npm on this computer.
+    private static let kept = ["/skServer/appstore/install", "/skServer/appstore/remove"]
+
+    private func ask(_ near: NWConnection, after first: Data) {
+        near.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] more, _, _, _ in
+            guard let self, let more else { return near.cancel() }
+            let data = first + more
+            // The first line can come in pieces, and half an address is another address.
+            guard let end = data.firstIndex(of: 10) else { return data.count < 8192 ? ask(near, after: data) : near.cancel() }
+            let head = String(decoding: data, as: UTF8.self)
+            let words = String(decoding: data[..<end], as: UTF8.self).split(separator: " ")
+            guard words.count > 1 else { return near.cancel() }
+            heard.append("\(words[0]) \(words[1])")
+            guard let page = pages[String(words[1])] else {
+                if Self.kept.contains(where: { words[1].hasPrefix($0) }) { return near.cancel() }
+                // With one request on each connection, none gets past.
+                return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
+            }
+            let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
+            queue.asyncAfter(deadline: .now() + page.delay) {
+                near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            }
+        }
+    }
 
     /// Answers in the server's place, for a boat in a state that the test servers aren't in.
     func answer(_ path: String, with body: String, status: Int = 200, after delay: Double = 0) {

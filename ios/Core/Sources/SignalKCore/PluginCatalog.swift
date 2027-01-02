@@ -54,8 +54,11 @@ extension Plugin {
     public var storeMark: String? { change?.words ?? (installed == nil ? nil : "Installed") }
 
     /// What the server installs first, without asking, by name. One the store doesn't know goes by its package name.
-    public func comesAlong(among plugins: [Plugin]) -> [String] {
-        requires.compactMap { id in
+    ///
+    /// - Parameter required: What the store's details say it requires. The list of the whole store can leave that out
+    ///   until the server has looked each package up, and the server installs by the details.
+    public func comesAlong(among plugins: [Plugin], required: [String]? = nil) -> [String] {
+        (required ?? requires).compactMap { id in
             let other = plugins.first { $0.id == id }
             return other?.installed == nil ? other?.name ?? id : nil
         }

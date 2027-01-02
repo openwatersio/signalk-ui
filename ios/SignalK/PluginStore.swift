@@ -142,8 +142,11 @@ private struct StoreState<Content: View>: View {
 struct PluginOffer: View {
     @Environment(Session.self) private var session
     let plugin: Plugin
-    @State private var isAsking = false
-    @State private var isStarting = false
+    /// What the store's details say it requires, which is what the server installs by.
+    let required: [String]?
+    /// The details are being asked for, so what comes along isn't known yet.
+    let isAsking: Bool
+    @State private var isConfirming = false
     @State private var problem: String?
 
     var body: some View {
@@ -162,16 +165,20 @@ struct PluginOffer: View {
         if plugin.isDeprecated {
             Section { Text(["No longer maintained.", plugin.deprecation].compactMap(\.self).joined(separator: " ")) }
         }
-        if plugin.change?.step != .done {
-            let comesAlong = plugin.comesAlong(among: session.plugins.all)
+        // Signal K's own update is listed among the plugins when it fails, and is installed from Settings.
+        if plugin.change?.step != .done, plugin.id != Plugin.serverPackage {
+            let comesAlong = plugin.comesAlong(among: session.plugins.all, required: required)
+            // Asked, and not yet in what the server lists as changing.
+            let isStarting = session.installsAsked.contains(plugin.id)
             Section {
                 Group {
                     // While it's happening, the button stays where it was pressed and says so.
                     if let words = plugin.changeInProgress {
                         Button {} label: { WideLabel(words, isBusy: true) }.disabled(true)
                     } else if !plugin.version.isEmpty {
-                        Button { if comesAlong.isEmpty { install() } else { isAsking = true } } label: { WideLabel("Install", isBusy: isStarting) }
-                            .disabled(isStarting)
+                        Button { if comesAlong.isEmpty { install() } else { isConfirming = true } } label: { WideLabel("Install", isBusy: isStarting) }
+                            // A restart would cut it off.
+                            .disabled(isStarting || isAsking || session.serverRestart?.isUnderWay == true)
                     }
                 }
                 .mainButton()
@@ -179,18 +186,16 @@ struct PluginOffer: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
-            .confirm("Install \(plugin.name)?", isPresented: $isAsking, message: Plugin.alongWith(comesAlong), action: "Install", role: nil) { install() }
+            .confirm("Install \(plugin.name)?", isPresented: $isConfirming, message: Plugin.alongWith(comesAlong), action: "Install", role: nil) { install() }
             .notice("Couldn’t install \(plugin.name)", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")
         }
     }
 
     private func install() {
-        isStarting = true
         Task {
             do { try await session.install(plugin.id, version: plugin.version) } catch {
                 problem = (error as? ServerError)?.message ?? "Can’t reach the server."
             }
-            isStarting = false
         }
     }
 }
@@ -217,7 +222,11 @@ struct ChangeNotice: View {
                 }
                 if change.step == .done, let names = session.housekeeping.waitingForRestart { RestartRow(names: names) }
             }
-            .task(id: "\(plugin.id) \(change.step)") { log = try? await session.installLog(plugin.id) }
+            .task(id: "\(plugin.id) \(change.step)") {
+                // What npm said the time before isn't about this one.
+                log = nil
+                log = try? await session.installLog(plugin.id)
+            }
         }
     }
 }
