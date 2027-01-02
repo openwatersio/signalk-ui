@@ -976,7 +976,7 @@ export const useCheckBackup = () =>
         credentials: 'same-origin'
       })
       const text = await response.text()
-      if (!response.ok) throw new ServerError(response.status, plainly(text || response.statusText))
+      if (!response.ok) throw new ServerError(response.status, plainly(response.status, text || response.statusText))
       // Sent as plain text, but it's JSON.
       return JSON.parse(text) as string[]
     }
