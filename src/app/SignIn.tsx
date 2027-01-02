@@ -17,8 +17,7 @@ export function SignIn() {
   // Kept while they are back here, since an admin can still answer it.
   const [asked, setAsked] = useState<Asked>()
   // Here, because Signal K can refuse an admin and have one all the same. What it said then shows where they sign in.
-  const create = useCreateFirstAdmin()
-  const problem = create.isError ? create.error.message || 'Couldn’t enable security' : undefined
+  const [problem, setProblem] = useState<string>()
   const look = login?.readOnlyAccess && (
     <a className="font-medium text-primary" href="#/">
       Continue without signing in
@@ -26,7 +25,7 @@ export function SignIn() {
   )
   if (login?.noUsers)
     return (
-      <FirstAdmin create={create} problem={problem}>
+      <FirstAdmin problem={problem} onProblem={setProblem}>
         {look}
       </FirstAdmin>
     )
@@ -37,7 +36,7 @@ export function SignIn() {
         <Button
           variant="link"
           onClick={() => {
-            create.reset()
+            setProblem(undefined)
             setIsAsking(true)
           }}
         >
@@ -82,29 +81,40 @@ export function SignInAgain({ username, onLeave }: SignInAgainProps) {
 }
 
 interface FirstAdminProps {
-  create: ReturnType<typeof useCreateFirstAdmin>
   problem?: string
+  onProblem: (problem?: string) => void
   children?: ReactNode
 }
 
-/** For a server with security on and nobody to sign in, so there is no admin to ask for an account either. */
-function FirstAdmin({ create, problem, children }: FirstAdminProps) {
+/**
+ * For a server with security on and nobody to sign in, so there is no admin to ask for an account either. Single sign-on
+ * isn't offered, because it could make someone who isn't an admin the first user, and then nobody can become one. See
+ * docs/server-issues.md.
+ */
+function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
   const { data: login } = useLogin()
+  const create = useCreateFirstAdmin()
   const [refused, setRefused] = useState<string>()
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     // A phone's keyboard adds a space after a word it suggests.
     const userId = String(form.get('username')).trim()
-    create.reset()
+    onProblem(undefined)
     if (!new RegExp(USERNAME).test(userId)) return setRefused(USERNAME_RULE)
     setRefused(undefined)
     const setupCode = form.get('setupCode')
-    create.mutate({
+    const admin = {
       userId,
       password: String(form.get('password')),
       setupCode: setupCode === null ? undefined : String(setupCode)
-    })
+    }
+    // Awaited, because the callbacks of mutate are dropped when the sign-in page takes this one's place.
+    void create
+      .mutateAsync(admin)
+      .catch((error: Error) => onProblem(error.message || 'Couldn’t enable security'))
+      // Lets go of the password and the code.
+      .finally(create.reset)
   }
   return (
     <Entry title="Create an admin account">
@@ -130,21 +140,11 @@ function FirstAdmin({ create, problem, children }: FirstAdminProps) {
           <Button type="submit" className="w-full" disabled={create.isPending}>
             {create.isPending && <Spinner className="text-current" />} Enable security
           </Button>
-          <SingleSignOn />
         </form>
       </Card>
       {children && <div className="mt-5 flex flex-col items-center gap-3">{children}</div>}
     </Entry>
   )
-}
-
-function SingleSignOn({ target }: { target?: string }) {
-  const { data: login } = useLogin()
-  return login?.oidcEnabled && login.oidcLoginUrl ? (
-    <ButtonLink variant="secondary" className="w-full" href={login.oidcLoginUrl} target={target}>
-      Sign in with {login.oidcProviderName ?? 'single sign-on'}
-    </ButtonLink>
-  ) : null
 }
 
 interface SignInFormProps {
@@ -156,6 +156,7 @@ interface SignInFormProps {
 }
 
 function SignInForm({ title, username, problem, children }: SignInFormProps) {
+  const { data: login } = useLogin()
   const signIn = useSignIn()
   const client = useQueryClient()
   // Another tab may have signed them in, as single sign-on does.
@@ -200,10 +201,17 @@ function SignInForm({ title, username, problem, children }: SignInFormProps) {
           <Button type="submit" className="w-full" disabled={signIn.isPending}>
             {signIn.isPending && <Spinner className="text-current" />} Sign in
           </Button>
-          <SingleSignOn
-            // Leaving this tab would lose the changes.
-            target={username && '_blank'}
-          />
+          {login?.oidcEnabled && login.oidcLoginUrl && (
+            <ButtonLink
+              variant="secondary"
+              className="w-full"
+              href={login.oidcLoginUrl}
+              // Leaving this tab would lose the changes.
+              target={username && '_blank'}
+            >
+              Sign in with {login.oidcProviderName ?? 'single sign-on'}
+            </ButtonLink>
+          )}
         </form>
       </Card>
       {children && <div className="mt-5 flex flex-col items-center gap-3">{children}</div>}

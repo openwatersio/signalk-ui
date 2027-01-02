@@ -628,6 +628,15 @@ These would help other clients the most:
 - **What would need to change:** use the new configuration only once it is saved.
 - **Status:** not reported upstream.
 
+## Single sign-on can leave a new server without an admin
+
+- **Where:** `src/oidc/oidc-auth.ts`, `findOrCreateOIDCUser`, and `POST /skServer/enableSecurity` in `src/serverroutes.ts`.
+- **What happens:** on a server with security enabled, single sign-on set up and no users, the first person to sign in that way gets an account. With the defaults it is read-only, unless a group or `defaultPermission` says otherwise. `enableSecurity` then answers 403 "Security already enabled", so nobody can become an admin without changing the server's settings or files.
+- **Evidence:** read in the code of 2.39.0, not reproduced.
+- **In this UI:** the form for the first admin has no single sign-on button, and neither has the standard admin UI's. The address `/signalk/v1/auth/oidc/login` still works for anyone who opens it.
+- **What would need to change:** refuse to make a user who isn't an admin while there is no admin, or let `enableSecurity` make one for as long as there is none.
+- **Status:** not reported upstream.
+
 ## The server won't restart itself with security disabled
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.

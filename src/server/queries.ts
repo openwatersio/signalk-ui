@@ -748,6 +748,8 @@ export function useCreateFirstAdmin() {
       await request('/skServer/enableSecurity', { method: 'POST', body: { userId, password, setupCode } })
       return signIn({ username: userId, password, rememberMe: true })
     },
+    // What was sent holds a password, which isn't to be kept around.
+    gcTime: 0,
     // Also after an error. The account may be there by now, and then they can sign in themselves.
     onSettled: () => client.invalidateQueries()
   })

@@ -40,6 +40,8 @@ test.describe('a boat with security on and no users', () => {
               readOnlyAccess: isPublic,
               authenticationRequired: true,
               allowNewUserRegistration: true,
+              oidcEnabled: true,
+              oidcLoginUrl: '/signalk/v1/auth/oidc/login',
               noUsers: true,
               ...(code && { securitySetupCodeRequired: true })
             }
@@ -61,6 +63,8 @@ test.describe('a boat with security on and no users', () => {
     await expect(page.getByRole('heading', { name: 'Create an admin account' })).toBeVisible()
     // Nobody is there to answer one.
     await expect(page.getByRole('button', { name: 'Request an account' })).toHaveCount(0)
+    // It could take the place of the first admin.
+    await expect(page.getByRole('link', { name: 'Sign in with' })).toHaveCount(0)
     await expect(page.getByLabel('Setup code')).toHaveCount(0)
     await page.getByLabel('Username').fill('New')
     await page.getByLabel('Password').fill('admin')
@@ -83,20 +87,41 @@ test.describe('a boat with security on and no users', () => {
     await expect(page.getByRole('heading', { name: 'Create an admin account' })).toHaveCount(0)
   })
 
-  test('says on the sign-in page why it failed when there is an admin all the same', async ({ page }) => {
-    await startWithoutUsers(page)
-    await page.goto('./')
-    await expect(page.getByRole('heading', { name: 'Create an admin account' })).toBeVisible()
-    const why = 'Unable to save security configuration change'
-    await page.route('**/skServer/enableSecurity', async (route) => {
-      await page.unroute('**/skServer/loginStatus')
-      await route.fulfill({ status: 500, body: why })
+  // The last is made in another tab.
+  for (const [what, status, why] of [
+    ['couldn’t be saved', 500, 'Unable to save security configuration change'],
+    ['was made in the meantime', 403, 'Security already enabled']
+  ] as const)
+    test(`says on the sign-in page what went wrong when an admin ${what}`, async ({ page }) => {
+      await startWithoutUsers(page)
+      await page.goto('./')
+      await expect(page.getByRole('heading', { name: 'Create an admin account' })).toBeVisible()
+      await page.route('**/skServer/enableSecurity', async (route) => {
+        await page.unroute('**/skServer/loginStatus')
+        await route.fulfill({ status, body: why })
+      })
+      await page.getByLabel('Username').fill('admin')
+      await page.getByLabel('Password').fill('admin')
+      await create(page).click()
+      await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveText(why)
     })
+
+  test('leaves it to the admin to sign in when that fails after the account is made', async ({ page }) => {
+    await startWithoutUsers(page)
+    await page.goto('./#/settings/users')
+    await page.route('**/signalk/v1/auth/login', (route) => route.fulfill({ status: 429, body: 'Too many attempts' }))
     await page.getByLabel('Username').fill('admin')
     await page.getByLabel('Password').fill('admin')
     await create(page).click()
     await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
-    await expect(page.getByRole('alert')).toHaveText(why)
+    await expect(page.getByRole('alert')).toHaveText('Too many attempts')
+    await page.unroute('**/signalk/v1/auth/login')
+    await page.getByLabel('Username').fill('admin')
+    await page.getByLabel('Password').fill('admin')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('link', { name: /^admin \(you\)/ })).toBeVisible()
+    await expect(page).toHaveURL(/#\/settings\/users$/)
   })
 
   test('asks for the setup code when Signal K does, and keeps its refusal on the form', async ({ page }) => {
