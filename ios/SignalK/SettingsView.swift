@@ -14,6 +14,8 @@ enum SettingsStep: Hashable {
     case web(WebApp)
     /// A page of the boat's settings that is a file, by its name.
     case form(String)
+    /// What Signal K logs, for an admin.
+    case serverLog
 
     /// One of the web UI's pages of Settings.
     static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
@@ -21,7 +23,7 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form, .serverLog: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -29,7 +31,7 @@ enum SettingsStep: Hashable {
     /// Whether Settings closes it for someone who is no admin. The boat's sets of units, users and devices close themselves.
     fileprivate var isForAdmins: Bool {
         switch self {
-        case .connections, .web: true
+        case .connections, .web, .serverLog: true
         case .boat, .units, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
         }
     }
@@ -78,6 +80,7 @@ struct SettingsView: View {
                 case .accessDevices: AccessDevicesView()
                 case .web(let app): WebAppView(app: app)
                 case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
+                case .serverLog: ServerLogView()
                 }
             }
         }
@@ -194,7 +197,7 @@ private struct BoatView: View {
     }
 
     /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
+    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list), "/settings/server-log": .serverLog]
 }
 
 struct AppearanceView: View {

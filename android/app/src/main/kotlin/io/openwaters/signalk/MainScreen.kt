@@ -90,6 +90,7 @@ import io.openwaters.signalk.pages.ConnectionPage
 import io.openwaters.signalk.pages.ConnectionsPage
 import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.DataPage
+import io.openwaters.signalk.pages.DebugLoggingPage
 import io.openwaters.signalk.pages.DeviceDataPage
 import io.openwaters.signalk.pages.DevicePage
 import io.openwaters.signalk.pages.FullScreen
@@ -111,6 +112,7 @@ import io.openwaters.signalk.pages.PluginVersionsPage
 import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
+import io.openwaters.signalk.pages.ServerLogPage
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SettingsFormPage
 import io.openwaters.signalk.pages.SettingsPage
@@ -462,6 +464,8 @@ private fun Destination(
         Screen.AccessDevices -> AccessDevicesPage(session, leave, navigator::open)
         is Screen.AccessDevice -> AccessDevicePage(session, screen.id, leave, navigator::open)
         Screen.SourcePriority -> SourcePriorityPage(session, leave, navigator::open)
+        Screen.ServerLog -> ServerLogPage(session, leave, navigator::open)
+        Screen.DebugLogging -> DebugLoggingPage(session, leave)
         Screen.Connections -> ConnectionsPage(session, back, navigator::open)
         is Screen.Connection -> ConnectionPage(session, screen.id, back, navigator::open)
         is Screen.Device -> DevicePage(session, screen.source, back) { navigator.open(Screen.DeviceData(screen.source)) }

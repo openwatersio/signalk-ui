@@ -808,6 +808,82 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
     }
 
+    /// An admin reads what Signal K logs, has a part of it log more, and clears the log.
+    @MainActor func testServerLog() async throws {
+        let server = Boat(address: servers[1])
+        addTeardownBlock {
+            _ = try? await server.admin("POST", "/skServer/debug", ["value": ""])
+            _ = try? await server.admin("POST", "/skServer/rememberDebug", ["value": false])
+        }
+        let parts = try await admin("GET", "/skServer/debugKeys") as? [String] ?? []
+        let part = try XCTUnwrap(parts.first { $0.hasPrefix("signalk-server") } ?? parts.first, "The server has no parts to log more of")
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func open(as look: String, isFresh: Bool) {
+            launch(["appearance": look], isFresh: isFresh)
+            if isFresh {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+                declineToSave()
+            }
+            go(to: "Settings")
+            openBoat()
+            let row = app.buttons["Server log"]
+            for _ in 0..<15 where !row.isHittable { app.swipeUp() }
+            see(row).tap()
+            see(app.navigationBars["Server log"])
+        }
+        open(as: "light", isFresh: true)
+        let menu = app.navigationBars["Server log"].buttons["More"]
+        picture("1 Server log", after: 2)
+        see(menu).tap()
+        see(says("Useful when reporting a problem"))
+        see(says("Log each request"))
+        picture("2 Menu", after: 1)
+        see(says("Debug logging")).tap()
+
+        see(app.navigationBars["Debug logging"])
+        let remember = see(app.switches["Keep logging after a restart"])
+        XCTAssertTrue(wait(within: 15) { remember.isEnabled }, "The server never said which parts log more")
+        XCTAssertEqual(remember.value as? String, "0")
+        picture("3 Debug logging", after: 1)
+        let search = see(app.searchFields.firstMatch)
+        search.tap()
+        search.typeText(part)
+        let logsMore = see(app.switches[part])
+        logsMore.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { logsMore.value as? String == "1" }, "The switch stayed off")
+        picture("4 A part that logs more", after: 1)
+        // The server tells everyone who listens, and nothing reads it back.
+        see(app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel'}")).firstMatch).tap()
+        goBack()
+        see(menu).tap()
+        see(says("For 1 part of Signal K"))
+        see(says("Debug logging")).tap()
+        for _ in 0..<30 where !app.switches[part].isHittable { app.swipeUp() }
+        see(app.switches[part]).switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { app.switches[part].value as? String == "0" }, "The switch stayed on")
+        goBack()
+
+        // The app's own requests are logged, so the log is never empty for long.
+        let old = see(app.scrollViews.staticTexts.firstMatch).label
+        see(menu).tap()
+        see(app.buttons["Clear the log"]).tap()
+        XCTAssertTrue(app.scrollViews.staticTexts[old].waitForNonExistence(timeout: 15 * patience), "A line from before is still there")
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            open(as: look, isFresh: false)
+            picture("Server log, \(look)", after: 2)
+            see(app.navigationBars["Server log"].buttons["More"]).tap()
+            see(says("Debug logging")).tap()
+            see(app.switches["Keep logging after a restart"])
+            picture("Debug logging, \(look)", after: 1)
+        }
+    }
+
     /// An admin finds a plugin that comes with Signal K among the installed ones, and disables and enables it.
     @MainActor func testPlugins() async throws {
         let list = "/skServer/plugins", id = "sk-ais-status", name = "AIS Status Manager"

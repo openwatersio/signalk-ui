@@ -828,6 +828,46 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(try await saveAsItIs().text == first.text)
     }
 
+    /// The server tells which parts log more only on its stream, and sends its log only to a connection that asks.
+    @Test func hearsTheLogAndWhichPartsLogMore() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let part = try #require(try await session.debugParts().first { $0.hasPrefix("signalk-server:") })
+        var debug: ServerLog.Debug?
+        var lines = 0, clears = 0
+        let hearing = Task {
+            try await session.hearServerLog(lines: true) { event in
+                switch event {
+                case .line: lines += 1
+                case .cleared: clears += 1
+                case .debug(let settings): debug = settings
+                }
+            }
+        }
+        defer { hearing.cancel() }
+        await until("hears which parts log more") { debug != nil }
+        #expect(clears == 1, "The lines from before go once, when the server first speaks")
+        let before = try #require(debug)
+        try await session.setDebug(before.body(setting: part, true))
+        await until("hears that it logs more") { debug?.enabled.contains(part) == true }
+        try await session.setDebug(try #require(debug).body(setting: part, false))
+        await until("hears that it is off again") { debug?.enabled.contains(part) == false }
+        // Its own requests are logged.
+        _ = try await session.logsRequests()
+        await until("hears a line") { lines > 0 }
+        try await session.clearServerLog()
+        await until("hears that the log was cleared") { clears == 2 }
+    }
+
+    @Test func asksForARestartOnceLoggingOfRequestsIsSaved() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let logs = try await session.logsRequests()
+        try await session.logRequests(logs)
+        #expect(session.housekeeping.saved == ["Server log"])
+        #expect(try await session.logsRequests() == logs)
+    }
+
     @Test func savesWhatSomeoneEnteredAndAsksForARestart() async throws {
         let file = try #require(SettingsFile.all["timeouts"])
         let session = try await adminSession()

@@ -429,7 +429,7 @@ public final class Session: Identifiable {
     }
 
     /// A phone that changes networks can keep a dead connection open for minutes. An unanswered ping ends it.
-    private func keepAlive(_ socket: URLSessionWebSocketTask) async throws {
+    func keepAlive(_ socket: URLSessionWebSocketTask) async throws {
         while true {
             try await Task.sleep(for: .seconds(10))
             let limit = Task {
@@ -1053,7 +1053,7 @@ public final class Session: Identifiable {
     private static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     /// Every change is also a look at which plugins fail.
-    private func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
+    func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
         guard self.link === link else { return }
         var next = housekeeping
         change(&next)

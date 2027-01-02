@@ -207,15 +207,15 @@ private fun More(onRemove: () -> Unit) = Box {
 
 /** What went wrong with a change, until someone has read it. Several are read one after another. */
 internal class Failure {
-    private var all by mutableStateOf(emptyList<Pair<String, String>>())
+    private var all by mutableStateOf(emptyList<Pair<String?, String>>())
 
-    fun say(title: String, why: String) {
+    fun say(title: String?, why: String) {
         // The same thing said twice is closed once.
         if (title to why !in all) all = all + (title to why)
     }
 
-    /** Whether it went well. */
-    suspend fun whenFailing(title: String, change: suspend () -> Unit): Boolean {
+    /** @return whether it went well. Without a [title], the reason says it all. */
+    suspend fun whenFailing(title: String?, change: suspend () -> Unit): Boolean {
         try {
             change()
             return true
@@ -228,7 +228,7 @@ internal class Failure {
     @Composable
     fun Dialog() = all.firstOrNull()?.let { (title, why) ->
         AlertDialog(
-            onDismissRequest = { all = all.drop(1) }, title = { Text(title) }, text = { Text(why) },
+            onDismissRequest = { all = all.drop(1) }, title = title?.let { { Text(it) } }, text = { Text(why) },
             confirmButton = { TextButton({ all = all.drop(1) }) { Text("Close") } },
         )
     }
