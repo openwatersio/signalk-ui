@@ -106,7 +106,8 @@ fun DataLogsPage(session: Session, file: SettingsFile, onClose: () -> Unit) {
     }
 
     val saver = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
-        val place = result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK }
+        // Only a document the system's screen gave: another app could answer with a file of this app's own.
+        val place = result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK && it.scheme == "content" }
         val path = asked
         asked = null
         if (place != null && path != null) save(path, place)
