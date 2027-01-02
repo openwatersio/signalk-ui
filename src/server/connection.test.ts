@@ -77,7 +77,7 @@ it('keeps each vessel’s data to itself, and your own under either of its names
   expect(speedOf(OTHER)).toBe(9)
 })
 
-it('forgets a restore that a restart cut off, and keeps how one ended', () => {
+it('ends a restore that a restart cut off, and keeps how one ended', () => {
   const statusAfter = (state: string) => {
     socket.receive({ type: 'RESTORESTATUS', data: { state } })
     socket.onclose!()
@@ -86,7 +86,7 @@ it('forgets a restore that a restart cut off, and keeps how one ended', () => {
     socket.onopen!()
     return client.getQueryData(['restore'])
   }
-  expect(statusAfter('Installing Plugins')).toBeNull()
+  expect(statusAfter('Installing Plugins')).toEqual({ state: 'error' })
   expect(statusAfter('Complete')).toEqual({ state: 'Complete' })
   localStorage.clear()
 })

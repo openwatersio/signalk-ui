@@ -316,7 +316,14 @@ test('follows a restore that goes on without an answer', async ({ page }) => {
   await choose.setInputFiles({ name: 'signalk-1.backup', mimeType: 'application/zip', buffer: Buffer.from('PK') })
   await restore.click()
   await expect(restore).toBeEnabled()
-  say({ state: 'Complete', message: 'Please restart', percentComplete: 100 })
+  // Signal K tells how the last one ended again when it is connected to again.
+  const done = { state: 'Complete', message: 'Please restart', percentComplete: 100 }
+  say(done)
+  await expect(page.getByText(/^Restart Signal K to finish/)).toBeVisible()
+  await expect(restore).toBeEnabled()
+  say({ state: 'Installing Plugins', message: '', percentComplete: 100 })
+  await expect(restore).toBeDisabled()
+  say(done)
   await expect(page.getByText('Restored. Restart Signal K to use it.')).toBeVisible()
 })
 
@@ -324,14 +331,7 @@ test('shows what Signal K did when its answer was lost', async ({ page }) => {
   const cook = '/skServer/security/users/cook'
   await page.route(`**${cook}`, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
-    const r = await route.fetch()
-    console.log(
-      'DBG',
-      r.status(),
-      await r.text(),
-      route.request().postData()?.length,
-      await (await page.request.get('/skServer/security/users')).text()
-    )
+    await route.fetch()
     return route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Sign in</title>' })
   })
   try {

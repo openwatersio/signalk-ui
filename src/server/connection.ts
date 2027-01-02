@@ -417,7 +417,9 @@ class Connection {
       if (wasLost) void this.refresh(() => this.socket === socket && this.state === 'open')
       void this.askForConditions(socket)
       // One that a restart cut off never ends. The server sends the status of one that goes on.
-      this.client!.setQueryData(queries.restore.queryKey, (status) => (isRestoring(status) ? null : status))
+      this.client!.setQueryData(queries.restore.queryKey, (status) =>
+        isRestoring(status) ? { state: 'error' } : status
+      )
       this.setNotified(new Map())
       this.subscribeToNotifications()
       // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.

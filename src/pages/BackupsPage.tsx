@@ -10,7 +10,7 @@ import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
-import { isRestoring, mayBeDone, queries, useCheckBackup, useRestore } from '@/server/queries'
+import { isRestoring, queries, useCheckBackup, useRestore } from '@/server/queries'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
 const describe = (name: string) => CONTENTS[name.replace(/\/$/, '')]
@@ -64,10 +64,11 @@ function Restore() {
   const status = useQuery(queries.restore).data
   const [chosen, setChosen] = useState<string[]>([])
   const contents = check.data
-  // The status it ends with can also be from an earlier restore.
-  const isStarted = restore.isSuccess || mayBeDone(restore.error)
+  // One can go on though its answer was lost. Its end alone doesn't say so, since that can be an earlier one's.
+  const [hasRun, setHasRun] = useState(false)
+  if (isRestoring(status) && !hasRun) setHasRun(true)
+  const isStarted = restore.isSuccess || hasRun
   const isDone = isStarted && status?.state === 'Complete'
-  // It can go on without an answer, and from another page.
   const isWorking = restore.isPending || isRestoring(status) || (restore.isSuccess && !status)
   const progress = isWorking && (
     <span className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
@@ -90,6 +91,7 @@ function Restore() {
             event.target.value = ''
             if (!file) return
             restore.reset()
+            setHasRun(false)
             check.mutate(file, {
               onSuccess: (names) => setChosen(names),
               onError: (problem) => toast.error('Couldn’t read that backup', { description: problem.message })
@@ -118,7 +120,7 @@ function Restore() {
                 </li>
               ))}
             </ul>
-            {isStarted && status?.state === 'error' && (
+            {isStarted && status?.state === 'error' && status.message && (
               <p className="mt-2 text-sm text-destructive">{status.message}</p>
             )}
             <div className="mt-4 flex items-center justify-end gap-2">
@@ -128,11 +130,12 @@ function Restore() {
               </Button>
               <Button
                 disabled={!chosen.length || isWorking}
-                onClick={() =>
+                onClick={() => {
+                  setHasRun(false)
                   restore.mutate(chosen, {
                     onError: (problem) => toast.error('Couldn’t restore it', { description: problem.message })
                   })
-                }
+                }}
               >
                 Restore
               </Button>

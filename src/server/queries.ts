@@ -82,9 +82,6 @@ export function createQueryClient() {
   })
 }
 
-/** Whether a change that failed can have reached Signal K, which would have refused it with a status. */
-export const mayBeDone = (error: unknown) => error instanceof ServerError && error.status < 400
-
 /* Reading */
 
 const readLogin = () => request<LoginStatus>('/skServer/loginStatus')
