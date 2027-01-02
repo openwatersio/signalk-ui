@@ -26,8 +26,11 @@ describe('request', () => {
       'You don’t have permission.'
     ],
     [401, '{"message":"Invalid username/password"}', JSON_TYPE, 'Invalid username/password'],
-    // Someone who may not write: what Signal K's Bluetooth API answers.
-    [403, '{"message":"Unauthorized"}', JSON_TYPE, 'Unauthorized']
+    // What the newer APIs answer a change with, to someone signed in who may not make it and to someone who isn't.
+    [403, '{"state":"FAILED","statusCode":403,"message":"Unauthorised"}', JSON_TYPE, 'You don’t have permission.'],
+    [403, '{"message":"Unauthorized"}', JSON_TYPE, 'You don’t have permission.'],
+    [403, 'Security already enabled', {}, 'Security already enabled'],
+    [500, '{"message":"Unauthorized"}', JSON_TYPE, 'Unauthorized']
   ])('says a refusal with status %i and %s in words for a person', async (status, body, headers, said) => {
     answers(body, { status, headers })
     const failed = await request('/skServer/plugins').catch((error: unknown) => error)
