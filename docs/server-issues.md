@@ -359,10 +359,12 @@ These would help other clients the most:
 ## An install that npm's search doesn't return isn't reported
 
 - **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.
-- **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused.
-- **Evidence:** read in 2.38.2. Not reproduced on a running server.
+- **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused, and the answer still says `storeAvailable: true`.
+- **When npm's search can't be reached,** the same is true of every first install. The server [goes through only what is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L337-L366) and answers 200 with `storeAvailable: false`. It also [sends no `APP_STORE_CHANGED` event](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1786-L1817), so a client isn't told when an install begins or ends.
+- **An install that waits its turn can't be found at all.** `GET /skServer/appstore/installLog/<name>` [answers 404](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L305-L309) until npm begins with the package, which is also what it answers for an install that never arrived. If npm already worked on the package since Signal K started, it answers with that earlier log and `code`.
+- **Evidence:** read in 2.39.0. Not reproduced on a running server.
 - **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. A client can't put this right by remembering what it saw: it would have to guess when an install it can no longer see is over, and a wrong guess withholds the restart.
-- **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart.
+- **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart. It would also say that an install is waiting.
 - **Status:** not reported upstream.
 
 ## The store leaves out what a plugin needs, and installs it anyway
@@ -392,6 +394,17 @@ These would help other clients the most:
 - **Evidence:** read in 2.39.0, not reproduced.
 - **In this UI:** a plugin marked `updateDisabled` has no Update button and no versions to choose from. Without the mark, its versions can be installed.
 - **What would need to change:** both routes would refuse another version of a plugin named there that is installed, and the mark would be on the plugin's entry in every list.
+- **Status:** not reported upstream.
+
+## The store takes another package with the same name for the installed one
+
+- **Where:** [`src/interfaces/appstore.js`, lines 1648 to 1653](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1648-L1653), `getModulesInfo`, and [lines 584 to 593](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L584-L593), `loadPluginDetail`. Both match what is installed to what npm has by name alone. Where the installed copy came from isn't looked at or reported.
+- **What happens:** a plugin installed from git or a local link, such as a fork, gets the entry of the published package with its name. When npm's version is higher it is listed in `updates`, and that update replaces the local copy with npm's. `GET /skServer/appstore/plugin/:name` takes its details, such as what it requires, from the published package.
+- **A WebAssembly plugin** gets this even when npm's search doesn't return the package. The server [keeps an installed one in the list](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L1249-L1281), offers [npm's latest version of that name](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/appstore/published-version.ts#L25-L43) when it is higher, and fills in its details from npm. The same goes for any plugin whose name npm marks as deprecated. Another Node.js plugin that the search doesn't return is left out of the list.
+- **A name that is no longer listed** [gets its saved details](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/interfaces/appstore.js#L588-L591), with nothing to say that they are old. They are kept [for as long as the plugin is installed](https://github.com/SignalK/signalk-server/blob/v2.39.0/src/appstore/cache.ts#L74-L84), and for a limited time otherwise. A name that isn't listed and has no saved details is answered 404.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** the web can't tell either, so it offers the update and shows details of the published package as the plugin's own.
+- **What would need to change:** the list and the details would say when the installed copy didn't come from npm, and such a plugin wouldn't be in `updates`. Saved details would be marked `fromCache`, as they are when npm can't be reached.
 - **Status:** not reported upstream.
 
 ## A device can choose its own permission, whatever the approver picks
