@@ -263,7 +263,7 @@ The kinds have no headings, because each row says what it is. One about the boat
 
 An access request is Shown until someone answers it, and Signal K's own are Shown once when they arrive. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
-A device also lists the notifications that ended since it opened the page, so one that came and went isn't missed. A lasting history needs the server.
+One that ends leaves the list, acknowledged or not. Listing those that ended unanswered waits for Signal K to [keep them](../server-issues.md#a-notification-that-ended-unanswered-cant-be-found-afterwards), since a list on each device would differ from the next, and couldn't be cleared for everyone. Its History API isn't used for it, because [the default history plugin records no notifications](../server-issues.md#what-the-history-api-has-of-notifications).
 
 ## Asleep and away
 
@@ -339,7 +339,7 @@ For a plugin to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the menu showing how many wait and how urgent they are, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
-| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. [Taking over the screen](#taking-over-the-screen) is built on the web. Next is what ended since the page opened | Started |
+| **2. The ladder** | [The banner and toasts](#the-banner-and-toasts) are built. The ladder and its clock are written. The web and the native apps sound by them. [Taking over the screen](#taking-over-the-screen) is built on the web | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |
 
