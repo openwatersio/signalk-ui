@@ -8,7 +8,7 @@ import { between, type Scene } from './between'
 import { bandOf, pathOf, shapeOf, type Axis, type Drawn, type Place } from './curve'
 import { POINTS, useGraph } from './history'
 import { optionsOf, type SlotData, type State } from './slots'
-import { SPANS } from './types'
+import { DEFAULT_SPAN } from './fields'
 
 /**
  * How each line is drawn, the first one first. The first is the one that matters, and the others are quiet beside it.
@@ -124,7 +124,8 @@ interface GraphProps {
  */
 export function Graph({ slots, span: own, isVertical, options, size, style }: GraphProps) {
   const span =
-    optionsOf({ options } as Parameters<typeof optionsOf>[0]).span ?? (Number.isFinite(own) && own > 0 ? own : SPANS[0])
+    optionsOf({ options } as Parameters<typeof optionsOf>[0]).span ??
+    (Number.isFinite(own) && own > 0 ? own : DEFAULT_SPAN)
   const drawn = slots.filter(({ path }) => path)
   const [first] = drawn
   const isAngle = first?.zero !== undefined

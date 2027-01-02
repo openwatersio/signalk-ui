@@ -88,6 +88,7 @@ import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.ConnectionPage
 import io.openwaters.signalk.pages.ConnectionsPage
+import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.DeviceDataPage
 import io.openwaters.signalk.pages.DevicePage
@@ -99,6 +100,15 @@ import io.openwaters.signalk.pages.Leaving
 import io.openwaters.signalk.pages.NewUserPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.PluginPage
+import io.openwaters.signalk.pages.PluginLogPage
+import io.openwaters.signalk.pages.PluginSettingsPage
+import io.openwaters.signalk.pages.PluginStorePage
+import io.openwaters.signalk.pages.PluginAboutPage
+import io.openwaters.signalk.pages.PluginChecksPage
+import io.openwaters.signalk.pages.PluginUpdatesPage
+import io.openwaters.signalk.pages.PluginVersionsPage
+import io.openwaters.signalk.pages.PluginsPage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
@@ -150,7 +160,7 @@ fun MainScreen(
     LaunchedEffect(navigator.current) { leaving.forget() }
     val isRail = menu in RAILS
     val home by open.home.collectAsStateWithLifecycle()
-    val places = placesOf(home.home, isWhole = !home.isPartial, navigator) { go -> leaving.leave(go) }
+    val places = placesOf(home.home, isWhole = !home.isPartial, isAdmin = state.access?.isAdmin == true, navigator) { go -> leaving.leave(go) }
     val placesNow by rememberUpdatedState(places)
     // On a phone the bar has room for five, and More has the rest.
     val inBar = MainMenu.countInBar(places.before.size).takeIf { !isRail } ?: places.before.size
@@ -221,18 +231,18 @@ fun MainScreen(
  */
 private class MenuPlace(val key: String, val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
-/** The main menu in order: the dashboards and Data, then Notifications and Settings. */
-private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, val notifications: MenuPlace, val settings: MenuPlace) {
+/** The main menu in order: the dashboards, Data and an admin's Plugins, then Notifications and Settings. */
+private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, plugins: MenuPlace?, val notifications: MenuPlace, val settings: MenuPlace) {
     /** Before Notifications, which a phone's bar always has. */
-    val before = dashboards + data
+    val before = dashboards + data + listOfNotNull(plugins)
     val all = before + notifications + settings
     /** The names that are ours, which the menu shows whole. A dashboard's is as long as someone made it. */
-    val fixed = listOf(data, notifications, settings).map { it.label }
+    val fixed = listOfNotNull(data, plugins, notifications, settings).map { it.label }
 }
 
 /** Until Home is known there is one dashboard. */
 @Composable
-private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
+private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
     val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
     val shown = dashboards.find { it.id == navigator.dashboard } ?: dashboards.first()
@@ -248,7 +258,7 @@ private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave:
                 leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
             }
         },
-        place(Place.DATA), place(Place.NOTIFICATIONS), place(Place.SETTINGS),
+        place(Place.DATA), place(Place.PLUGINS).takeIf { isAdmin }, place(Place.NOTIFICATIONS), place(Place.SETTINGS),
     )
 }
 
@@ -405,7 +415,9 @@ private fun Destination(
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         // What closes it can come again while it goes, and would close the page behind it.
-        is Screen.Form -> SettingsFile.all[screen.name]?.let { file -> SettingsFormPage(session, file) { if (navigator.current == screen) back() } }
+        is Screen.Form -> SettingsFile.all[screen.name]?.let { file ->
+            if (screen.name == "data-logs") DataLogsPage(session, file, leave) else SettingsFormPage(session, file, onClose = leave)
+        }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
@@ -415,6 +427,15 @@ private fun Destination(
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
         is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
+        Screen.Plugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginsPage(session, pictures, back, navigator::open) }
+        is Screen.PluginSettings -> PluginSettingsPage(session, screen.id) { if (navigator.current == screen) back() }
+        is Screen.AddPlugin, is Screen.PluginCategory, Screen.AllPlugins -> WhileClosed(session, title = { Text("Plugins") }) { PluginStorePage(session, screen, pictures, back, navigator::open) }
+        Screen.PluginUpdates -> WhileClosed(session, title = { Text("Plugins") }) { PluginUpdatesPage(session, pictures, back, navigator::open) }
+        is Screen.PluginVersions -> WhileClosed(session, title = { Text("Plugins") }) { PluginVersionsPage(session, screen.id, leave) }
+        is Screen.PluginChecks -> WhileClosed(session, title = { Text("Plugins") }) { PluginChecksPage(session, screen.id, back) }
+        is Screen.PluginAbout -> WhileClosed(session, title = { Text("Plugins") }) { PluginAboutPage(session, screen.id, pictures, back, navigator::open) }
+        is Screen.PluginLog -> WhileClosed(session, title = { Text("Plugins") }) { PluginLogPage(session, screen.id, back) }
+        is Screen.Plugin -> WhileClosed(session, title = { Text("Plugins") }) { PluginPage(session, screen.id, pictures, back, navigator::open) }
         Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)
         Screen.Boat -> BoatPage(session, back, navigator::open)
         Screen.Appearance -> AppearancePage(appearance, onAppearance, back)

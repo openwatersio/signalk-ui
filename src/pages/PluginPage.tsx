@@ -14,7 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { About } from '@/plugins/About'
 import { PluginIcon } from '@/plugins/PluginIcon'
 import { addressOf } from '@/plugins/PluginList'
-import type { Change, Plugin } from '@/plugins/model'
+import { hasUpdate, type Change, type Plugin } from '@/plugins/model'
 import { usePlugin } from '@/plugins/usePlugins'
 import { alongWith, useInstallOf } from '@/plugins/useInstallOf'
 import { appPath } from '@/home/model'
@@ -225,7 +225,8 @@ function Installed({ plugin: e }: { plugin: Plugin }) {
     <>
       <Overview plugin={e} />
       <div className="mt-6">
-        {plugin ? (
+        {/* Nor a screen of its own, which would save them too. */}
+        {plugin && !e.installed!.cantRun ? (
           <PluginSettings key={plugin.id} plugin={plugin} />
         ) : (
           <p className="px-1 text-muted-foreground">No settings</p>
@@ -236,14 +237,15 @@ function Installed({ plugin: e }: { plugin: Plugin }) {
 }
 
 function Overview({ plugin: e }: { plugin: Plugin }) {
-  const { plugin, status, version, blockedUpdate } = e.installed!
+  const { plugin, status, version, blockedUpdate, cantRun } = e.installed!
   const history = useQuery(queries.history).data
   const lastError = status?.lastError !== status?.message && status?.lastError
   // "Started" says nothing the switch doesn't. The last problem is worth knowing even once it has passed.
   const hasNews = !!status?.message && status.message !== 'Started' && !!plugin?.data?.enabled
   return (
     <Card>
-      {plugin && <Enabled plugin={plugin} />}
+      {/* The server takes no options for one that can't run, so the switch could only fail. */}
+      {plugin && !cantRun && <Enabled plugin={plugin} />}
       {status && (hasNews || lastError) && (
         <div className="relative px-4 py-3 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border">
           <p className="font-medium">Status</p>
@@ -304,7 +306,7 @@ function Enabled({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed
 /** Null when there are none, so that the page has no menu. */
 function useMenuItems(e: Plugin, onUninstall: () => void) {
   const install = useInstallOf(e)
-  const update = !e.change && e.installed?.update
+  const update = hasUpdate(e) && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
   // Not while the server holds this one where it is.
   const canChoose = e.isListed && !e.installed?.blockedUpdate && e.change?.step !== 'working'
