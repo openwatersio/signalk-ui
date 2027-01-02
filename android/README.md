@@ -26,6 +26,6 @@ CI runs these checks on a pull request that can affect the app:
 
 While you work, run only what covers your change. To run one test class, name it: `./gradlew :core:test --tests '*ContractTest'`.
 
-Each checkout has its own Gradle daemon, in `android/.gradle/daemon`, so `./gradlew --stop` ends only the builds of the checkout you run it in. A daemon keeps its memory for ten minutes after a build, so stop it when you're done. The setting is a line in [gradlew](gradlew), which `./gradlew wrapper` writes anew: put the line back after you update Gradle.
+`./gradlew` gives each checkout its own Gradle daemon, in `android/.gradle/daemon`, so `./gradlew --stop` ends only the builds of the checkout you run it in. Android Studio and `gradlew.bat` use the folder all checkouts share. A daemon keeps its memory for ten minutes after a build, so stop it when you're done. `./gradlew wrapper` writes [gradlew](gradlew) anew: put the lines that set `org.gradle.daemon.registry.base` back after you update Gradle.
 
 `app/src/main/assets/third-party-notices.txt` credits the software the app includes. Add to it with a new dependency.
