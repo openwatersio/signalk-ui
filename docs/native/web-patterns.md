@@ -65,6 +65,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | A dashboard's icon is one of sixteen drawings | The system's symbol with the same meaning, and the web's drawing for the anchor, which it lacks | Material's symbol with the same meaning, and the web's drawing for the engine and the fish, which it lacks |
 | A dashboard is dragged to its place in the menu while editing | On an iPhone in the list of dashboards, by a handle. On an iPad "Move earlier" and "Move later" do it, since the system keeps an order dragged in its bar for itself | On a phone in the list of dashboards, by a handle. Beside the rail, "Move earlier" and "Move later" do it |
 | "Done" and the name are in the page's top bar while editing | On an iPad they are in the heading's row, since the bar with the places has room for one button | In the top bar, as on the web |
+| The boat's default background has all the photos under its choices | "Select photo…" opens them on a page of their own, as it does for someone's own background | The same |
 | Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
 
 ## Where iOS and Android differ from each other

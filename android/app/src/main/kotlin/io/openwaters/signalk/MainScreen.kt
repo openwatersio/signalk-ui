@@ -98,6 +98,7 @@ import io.openwaters.signalk.pages.PluginPage
 import io.openwaters.signalk.pages.PluginLogPage
 import io.openwaters.signalk.pages.PluginSettingsPage
 import io.openwaters.signalk.pages.PluginStorePage
+import io.openwaters.signalk.pages.PhotosPage
 import io.openwaters.signalk.pages.PluginAboutPage
 import io.openwaters.signalk.pages.PluginChecksPage
 import io.openwaters.signalk.pages.PluginUpdatesPage
@@ -469,7 +470,10 @@ private fun Destination(
         }.takeIf { screen.how == Joining.ADDED })
         Screen.Alerts -> AlertsPage(alerts, back)
         Screen.Units -> UnitsPage(session, back, navigator::open)
-        Screen.Background -> BackgroundPage(session, back)
+        Screen.Background -> BackgroundPage(session, isDefault = false, leave) { navigator.open(Screen.Photos) }
+        Screen.DefaultBackground -> BackgroundPage(session, isDefault = true, leave) { navigator.open(Screen.DefaultPhotos) }
+        Screen.Photos -> PhotosPage(session, isDefault = false, pictures, leave)
+        Screen.DefaultPhotos -> PhotosPage(session, isDefault = true, pictures, leave)
         Screen.UnitPresets -> UnitPresetsPage(session, leave, navigator::open)
         is Screen.UnitPreset -> UnitPresetPage(session, screen.id, leave)
         Screen.Users -> UsersPage(session, leave, navigator::open)

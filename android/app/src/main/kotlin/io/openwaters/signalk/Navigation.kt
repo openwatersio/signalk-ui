@@ -63,6 +63,11 @@ sealed class Screen(val address: String) {
     data object Units : Screen("units")
     /** What is behind Home. */
     data object Background : Screen("background")
+    /** What is behind it for everyone who hasn't chosen their own, for an admin. */
+    data object DefaultBackground : Screen("default-background")
+    /** All the photos to choose one from. */
+    data object Photos : Screen("photos")
+    data object DefaultPhotos : Screen("default-photos")
     /** The ways instruments reach Signal K. */
     data object Connections : Screen("connections")
     /** One of them, by its ID. */
@@ -140,7 +145,7 @@ sealed class Screen(val address: String) {
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, Background, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, Background, DefaultBackground, Photos, DefaultPhotos, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
         }
     }
 }

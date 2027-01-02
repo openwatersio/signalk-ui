@@ -12,7 +12,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `apps/:id` | An open web app | Behind. Apps open signed in, under a bar with Back, the app's name and a menu with the other places and Reload. An alarm on any boat shows in a line at the foot of a phone, or a bar above on a tablet. One can save a file, be given one or a picture someone takes for it, and fill the screen with a video or anything else. None can have the device's location or print |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
-| `preferences` | Preferences | Behind. Choosing one photo from all of them is missing. The boat's page has the choice of units and of the background, each with the boat's default, and Settings has the colors. A choice that isn't saved says why under it. Sound is different on purpose: the phone's own volume sets how loud an alert is, and a second volume could leave an alarm silent |
+| `preferences` | Preferences | Done. The boat's page has the choice of units and of the background, each with the boat's default, and Settings has the colors. A choice that isn't saved says why under it. Sound is different on purpose: the phone's own volume sets how loud an alert is, and a second volume could leave an alarm silent |
 | `notifications` | Notifications | Behind. Silences, acknowledges and clears alarms and answers requests for access. Shows what Signal K itself needs, and opens the web UI's page for it, or the app's Updates page for updates. A plugin's problem can be dismissed on a page of its own. Everything is one list without headings: the boat's, then access requests, then Signal K's own, with a restart that is waiting first of those. This device's own request for access comes after it, in a group of its own |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
@@ -21,10 +21,10 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | Address | Page | State |
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
-| `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units and Connections are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/photos` | The boat's photos | Done. They are reached from Background, for someone's own and for the boat's default. A choice that isn't saved says why in a message over the page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units, Connections and the default background are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
-| `settings/background` | Home background | Behind. Opens in the web UI, and Home in the app follows what is chosen there |
+| `settings/background` | Home background | Done. The photos are on a page of their own, which the web has under the choices. The row in the list says "The default" under it, since someone's own is a row on the same page |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Done |
 | `settings/users/new` | A new user | Done. The form is a full screen with Close and Save, and a mistake shows under its field |

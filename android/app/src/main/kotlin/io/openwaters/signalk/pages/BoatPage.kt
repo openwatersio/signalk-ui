@@ -90,7 +90,7 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             single { Row("Background", onClick = { onOpen(Screen.Background) }, icon = R.drawable.ic_background, line = { Text(name) }) }
         }
         if (state.access?.isAdmin == true) when (home.hasWebUI) {
-            true -> settings(session, state, home.serverVersion, house, onOpen)
+            true -> settings(session, state, home.serverVersion, house, hasPhotos = photos.all.isNotEmpty(), onOpen)
             false -> {
                 // The pages the app draws itself need nothing installed on the boat.
                 val drawn = BoatSettings.groups(isSecure = state.access?.isOpen != true, home.serverVersion).flatMap { it.pages }
@@ -118,14 +118,16 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     }
 }
 
-private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, house: HousekeepingState, onOpen: (Screen) -> Unit) {
+private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, house: HousekeepingState, hasPhotos: Boolean, onOpen: (Screen) -> Unit) {
     val isSecure = state.access?.isOpen != true
     for (settings in BoatSettings.groups(isSecure, version)) {
         val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
-        val rows = first + settings.pages
+        // Without the plugin's photos there is no background to choose.
+        val rows = first + settings.pages.filter { it.address != BACKGROUND || hasPhotos }
         group(rows, settings.title) { page, index ->
             val open = {
                 onOpen(when (page.address) {
+                    BACKGROUND -> Screen.DefaultBackground
                     "/settings/users" -> Screen.Users
                     "/settings/devices" -> Screen.AccessDevices
                     "/settings/priority" -> Screen.SourcePriority
@@ -137,12 +139,14 @@ private fun LazyListScope.settings(session: Session, state: SessionState, versio
             when (page) {
                 VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
                 RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)
-                else -> Row(page.title, index, rows.size, open)
+                // Someone's own has a row on this page too.
+                else -> Row(page.title, index, rows.size, open, line = if (page.address == BACKGROUND) ({ Text("The default") }) else null)
             }
         }
     }
 }
 
+private const val BACKGROUND = "/settings/background"
 private val VERSION = BoatSettings.Page("Signal K", BoatSettings.VERSION_PAGE)
 /** Has no page. */
 private val RESTART = BoatSettings.Page("Restart Signal K", "")

@@ -155,6 +155,8 @@ data class Photo(
 ) {
     /** Where the boat has the photo itself. */
     val path get() = "$LIST/$id.jpg"
+    /** Where it has a small copy, for a list of them. */
+    val smallPath get() = "$LIST/$id.small.jpg"
 
     /**
      * How much black to lay over it, from 0 to 1. After dark a photo of a bright day would light up the cabin. A boat that
@@ -182,6 +184,22 @@ data class Photo(
 }
 
 private val JsonElement?.whole get() = number?.takeIf { it % 1 == 0.0 }?.toLong()
+
+/** A kind of scene that the photos can be narrowed down to. */
+enum class PhotoKind(val label: String, private val isShownIn: (Map<String, String>) -> Boolean) {
+    ALL("All", { true }),
+    FAIR("Fair", { it["light"] == "day" && it["sky"] in setOf("clear", "cloud") }),
+    LOW("Sunrise and sunset", { it["light"] in setOf("golden", "dawn") }),
+    NIGHT("Night", { it["light"] in setOf("night", "dusk") }),
+    FOUL("Foul weather", { it["sky"] in setOf("storm", "rain") || it["sea"] == "heavy" }),
+    FOG("Fog", { it["sky"] == "fog" }),
+    TROPICS("Tropics", { it["setting"] == "tropical" }),
+    HIGH_LATITUDES("High latitudes", { it["setting"] == "highlatitude" }),
+    UNDER_WAY("Under way", { it["activity"] in setOf("sailing", "motoring") }),
+    AT_ANCHOR("At anchor", { it["activity"] in setOf("anchored", "docked") });
+
+    fun has(photo: Photo) = isShownIn(photo.scene.parts)
+}
 
 /** What someone chose to have behind Home. */
 sealed interface Background {

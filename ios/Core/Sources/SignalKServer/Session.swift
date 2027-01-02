@@ -39,11 +39,23 @@ public enum Restart: Sendable, Equatable {
 /// What is behind Home: what someone chose, else what an admin chose for everyone, else a photo to suit the weather and the light.
 public struct ChosenBackground: Sendable, Equatable {
     public internal(set) var own: Background?
-    public let boat: Background?
+    public internal(set) var boat: Background?
     /// Whether the boat's has been read, so nothing there means that no admin chose.
     public let isBoatKnown: Bool
+    /// Whether no read of the boat's has failed since, so nothing newer is known to be there.
+    public internal(set) var isBoatCurrent = true
     /// Missing while it may be to have nothing.
     public var current: Background? { own ?? (isBoatKnown ? boat ?? .automatic : nil) }
+}
+
+/// What is being saved to have behind Home, or what couldn't be.
+public struct BackgroundSave: Sendable, Equatable {
+    public let choice: Background?
+    /// For everyone who hasn't chosen their own.
+    public let isDefault: Bool
+    /// Why it couldn't be saved.
+    public internal(set) var problem: String?
+    public var isUnderWay: Bool { problem == nil }
 }
 
 /// Everything about one server: the connection, who is signed in, and what the boat says. Screens read it and never
@@ -151,6 +163,8 @@ public final class Session: Identifiable {
     public private(set) var hasOwnDashboards = false
     /// What this person and the boat chose to have behind Home. Missing until Home has loaded.
     public private(set) var background: ChosenBackground?
+    /// It outlives the page it started on, since another page shows the same choice.
+    public private(set) var backgroundSave: BackgroundSave?
     /// The photos there are for it, once something shows one.
     public private(set) var photos = Photos()
     /// What it is like around the boat, and when that was read.
@@ -946,11 +960,12 @@ public final class Session: Identifiable {
             home = .loaded(found)
             background = ChosenBackground(
                 own: Background(ownHome?["background"]), boat: Background(boatHome?["background"]),
-                isBoatKnown: read != nil || background?.isBoatKnown == true)
+                isBoatKnown: read != nil || background?.isBoatKnown == true, isBoatCurrent: read != nil)
         } catch is CancellationError {
         } catch {
             guard self.link === link, current == homeReads else { return }
             canEditDashboards = false
+            background?.isBoatCurrent = false
             // What is there still opens, and says more than an error would.
             if home.value == nil { home = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
         }
@@ -1060,6 +1075,34 @@ public final class Session: Identifiable {
         background?.own = choice
     }
 
+    /// For admins: makes this what is behind Home for everyone who hasn't chosen their own.
+    public func setDefaultBackground(_ choice: Background) async throws {
+        // One that may be old could replace something newer.
+        guard canSaveForEveryone, background?.isBoatKnown == true, background?.isBoatCurrent == true else { throw Self.notLoaded }
+        // An answer already on its way would put back what this replaces.
+        homeReads += 1
+        try await write(choice.json, as: "background", for: "global", on: reachable())
+        // Only the background changed, and the dashboards for everyone stay.
+        boatHome = .object((boatHome?.object ?? [:]).merging(["background": choice.json]))
+        background?.boat = choice
+    }
+
+    /// Saves a choice as what is behind Home, for this person or as the default. One at a time, whichever page asks, or an
+    /// earlier one could arrive last. Everyone starts from something, so the default is never nothing.
+    public func chooseBackground(_ choice: Background?, asDefault: Bool) async {
+        guard backgroundSave?.isUnderWay != true else { return }
+        backgroundSave = BackgroundSave(choice: choice, isDefault: asDefault)
+        do {
+            if asDefault { try await setDefaultBackground(choice ?? .automatic) } else { try await setBackground(choice) }
+            backgroundSave = nil
+        } catch {
+            backgroundSave?.problem = (error as? ServerError)?.message ?? "Can’t reach the server."
+        }
+    }
+
+    /// Someone has read why it couldn't be saved.
+    public func forgetBackgroundProblem() { if backgroundSave?.isUnderWay == false { backgroundSave = nil } }
+
     /// Keeps up with what decides which photo is behind Home, until the task is cancelled.
     public func followScene() async {
         while !Task.isCancelled {
@@ -1111,8 +1154,11 @@ public final class Session: Identifiable {
     /// How much black to lay over a photo, from 0 to 1.
     public func dim(_ photo: Photo, _ look: Look) -> Double { photo.dim(light: scene?.around[.light], look: look) }
 
-    /// The photo itself. The boat fetches one it doesn't have yet, which can take as long as it gives Pexels.
-    public func data(of photo: Photo) async throws -> Data { try await reachable().data(photo.path, within: 70) }
+    /// The photo itself. The boat fetches one it doesn't have yet, and gives Pexels a minute, after another that can take as long.
+    public func data(of photo: Photo) async throws -> Data { try await reachable().data(photo.path, within: 130) }
+
+    /// A small copy of it, for a list of them.
+    public func smallData(of photo: Photo) async throws -> Data { try await reachable().data(photo.smallPath, within: 70, isSlow: true) }
 
     /// Another takes the place of one that wouldn't come, or that came and can't be drawn.
     public func failed(_ photo: Photo, status: Int?) async {

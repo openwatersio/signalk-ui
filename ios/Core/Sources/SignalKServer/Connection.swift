@@ -20,6 +20,9 @@ public final class Connection: Sendable {
     public let trust: Trust
     private let token: String?
     private let session: URLSession
+    /// Only a few requests go to one address at once. A list of photos the boat has to fetch first can take a minute for each, and
+    /// nothing else waits behind it here.
+    private let slow: URLSession
 
     static let patience: TimeInterval = 5
 
@@ -36,9 +39,13 @@ public final class Connection: Sendable {
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = 30
         session = URLSession(configuration: configuration, delegate: trust, delegateQueue: nil)
+        slow = URLSession(configuration: configuration, delegate: trust, delegateQueue: nil)
     }
 
-    deinit { session.finishTasksAndInvalidate() }
+    deinit {
+        session.finishTasksAndInvalidate()
+        slow.finishTasksAndInvalidate()
+    }
 
     private func request(_ path: String) throws -> URLRequest {
         guard let url = URL(string: address + path) else { throw ServerError(status: nil, message: "That address can’t be used.") }
@@ -49,7 +56,7 @@ public final class Connection: Sendable {
     }
 
     /// The answer as it came, whatever its status.
-    func fetch(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil) async throws
+    func fetch(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil, isSlow: Bool = false) async throws
         -> (data: Data, response: HTTPURLResponse) {
         var request = try request(path)
         request.httpMethod = method
@@ -58,7 +65,7 @@ public final class Connection: Sendable {
             request.httpBody = Data(body.text.utf8)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await (isSlow ? slow : session).data(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, response)
     }
@@ -70,10 +77,10 @@ public final class Connection: Sendable {
         return (try? JSON.parse(data)) ?? .string(String(decoding: data, as: UTF8.self))
     }
 
-    public func data(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil) async throws -> Data {
+    public func data(_ path: String, method: String = "GET", body: JSON? = nil, within limit: TimeInterval? = nil, isSlow: Bool = false) async throws -> Data {
         let data: Data, response: HTTPURLResponse
         do {
-            (data, response) = try await fetch(path, method: method, body: body, within: limit)
+            (data, response) = try await fetch(path, method: method, body: body, within: limit, isSlow: isSlow)
         } catch let error as ServerError {
             throw error
         } catch {

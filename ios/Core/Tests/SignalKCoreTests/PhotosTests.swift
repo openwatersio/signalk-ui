@@ -47,6 +47,20 @@ import Testing
         #expect(photos.shown(choice, scene: scene, now: now + 3600)?.photo.id != 1)
     }
 
+    @Test(arguments: [
+        (#"{"light":"day","sky":"cloud","sea":"calm","setting":"tropical","activity":"anchored"}"#, [.all, .fair, .tropics, .atAnchor]),
+        (#"{"light":"day","sky":"overcast","sea":"heavy","setting":"highlatitude","activity":"sailing"}"#, [.all, .foul, .highLatitudes, .underWay]),
+        (#"{"light":"dawn","sky":"fog","activity":"docked"}"#, [.all, .low, .fog, .atAnchor]),
+        (#"{"light":"golden","sky":"rain","activity":"motoring"}"#, [.all, .low, .foul, .underWay]),
+        (#"{"light":"dusk","sky":"clear"}"#, [.all, .night]),
+        ("{}", [.all])
+    ] as [(String, [PhotoKind])])
+    func narrowsThemDownToAKindOfScene(_ scene: String, _ kinds: [PhotoKind]) throws {
+        let photo = try #require(try Photo(.object(JSON.parse(scene).object!.merging(["id": .number(1), "brightness": .number(0.5)]))))
+        #expect(PhotoKind.allCases.filter { $0.has(photo) } == kinds)
+        #expect(photo.smallPath == "/signalk-ui/backgrounds/1.small.jpg")
+    }
+
     @Test(arguments: [Background.automatic, .none, .photo(66107)]) func aChoiceReadsBackAsItWasSaved(_ choice: Background) {
         #expect(Background(choice.json) == choice)
     }

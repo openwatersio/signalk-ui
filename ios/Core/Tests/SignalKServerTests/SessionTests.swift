@@ -923,6 +923,62 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.background?.current == Background.none)
     }
 
+    @Test func anAdminChoosesWhatIsBehindHomeForEveryone() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way)
+        let path = Self.boatHome + "/home/background"
+        way.answer(path, with: #""ApplicationData saved""#)
+        way.answer(Self.boatHome, with: #"{"home":{"pages":[{"items":[]}]}}"#)
+        await session.loadHome()
+        try await session.setDefaultBackground(.photo(7))
+        #expect(way.asked.filter { $0.hasPrefix("POST /signalk/v1/applicationData") } == ["POST \(path)"])
+        #expect(session.background == ChosenBackground(own: nil, boat: .photo(7), isBoatKnown: true))
+        // One's own still comes first, and saving dashboards for everyone leaves the default as it is.
+        try await session.setBackground(Background.none)
+        #expect(session.background?.current == Background.none && session.background?.boat == .photo(7))
+        way.answer(Self.boatHome + "/home/pages", with: #""ApplicationData saved""#)
+        try await session.saveForEveryone(session.home.value!.saved!)
+        // A page from a proxy saved nothing.
+        way.answer(path, with: "<html></html>")
+        await session.chooseBackground(.automatic, asDefault: true)
+        #expect(session.backgroundSave == BackgroundSave(choice: .automatic, isDefault: true, problem: "The server answered with something else."))
+        session.forgetBackgroundProblem()
+        #expect(session.backgroundSave == nil && session.background?.boat == .photo(7))
+        // Without the boat's part, what it last had for everyone still counts, and may have changed since.
+        way.answer(Self.boatHome, with: "{}", status: 500)
+        way.answer(path, with: #""ApplicationData saved""#)
+        await session.loadHome()
+        #expect(session.background?.boat == .photo(7) && session.background?.isBoatCurrent == false)
+        let asked = way.asked.count
+        await #expect(throws: ServerError.self) { try await session.setDefaultBackground(.automatic) }
+        #expect(way.asked.count == asked)
+        way.answer(Self.boatHome, with: #"{"home":{"background":{"kind":"none"}}}"#)
+        await session.loadHome()
+        #expect(session.background?.boat == Background.none && session.background?.isBoatCurrent == true)
+    }
+
+    @Test func onlyAnAdminChangesTheDefaultBackground() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way, login: #"{"status":"loggedIn","authenticationRequired":true,"userLevel":"readwrite","username":"crew"}"#)
+        #expect(session.background?.isBoatKnown == true)
+        await #expect(throws: ServerError.self) { try await session.setDefaultBackground(Background.none) }
+        #expect(!way.asked.contains { $0.hasPrefix("POST /signalk/v1/applicationData") })
+    }
+
+    @Test func savesOneBackgroundAtATime() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await arranged(way)
+        way.answer(Self.ownHome + "/home/background", with: #""ApplicationData saved""#, after: 1)
+        async let first: Void = session.chooseBackground(.photo(7), asDefault: false)
+        await until("saves the first") { session.backgroundSave?.isUnderWay == true }
+        await session.chooseBackground(Background.none, asDefault: false)
+        session.forgetBackgroundProblem()
+        #expect(session.backgroundSave?.choice == .photo(7))
+        await first
+        #expect(session.backgroundSave == nil && session.background?.own == .photo(7))
+        #expect(way.asked.filter { $0 == "POST \(Self.ownHome)/home/background" }.count == 1)
+    }
+
     @Test func keepsWhatIsBehindHomeHereForSomeoneWhoCannotSaveIt() async throws {
         let way = try await Way(to: Live.addresses[0])
         let session = try await arranged(way, login: #"{"status":"loggedIn","authenticationRequired":true,"userLevel":"readonly","username":"crew"}"#)
@@ -992,6 +1048,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("loads Home") { session.home.value != nil && session.background != nil }
         // An admin may have chosen to have none for everyone.
         #expect(session.background?.current == nil)
+        await #expect(throws: ServerError.self) { try await session.setDefaultBackground(.automatic) }
         try await session.setBackground(.automatic)
         #expect(session.background?.current == .automatic)
     }

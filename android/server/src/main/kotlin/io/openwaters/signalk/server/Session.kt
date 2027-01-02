@@ -227,9 +227,21 @@ data class ChosenBackground(
     val boat: Background?,
     /** Whether the boat's has been read, so nothing there means that no admin chose. */
     val isBoatKnown: Boolean,
+    /** Whether no read of the boat's has failed since, so nothing newer is known to be there. */
+    val isBoatCurrent: Boolean = true,
 ) {
     /** Missing while it may be to have nothing. */
     val current get() = own ?: if (isBoatKnown) boat ?: Background.Automatic else null
+}
+
+/**
+ * What is being saved to have behind Home, or what couldn't be.
+ *
+ * @property isDefault for everyone who hasn't chosen their own.
+ * @property problem why it couldn't be saved.
+ */
+data class BackgroundSave(val choice: Background?, val isDefault: Boolean, val problem: String? = null) {
+    val isUnderWay get() = problem == null
 }
 
 /** The photos there are for behind Home, once something shows one, and what it is like around the boat. */
@@ -271,6 +283,9 @@ data class HomeState(
     val background: ChosenBackground? = null,
 ) {
     val installed get() = home?.installed.orEmpty()
+
+    /** What shows stays, and may be old. */
+    internal fun failed(why: String) = copy(isLoading = false, error = why, canEdit = false, background = background?.copy(isBoatCurrent = false))
 }
 
 /**
@@ -1112,13 +1127,13 @@ class Session(
                         canEdit = home.isArranged && (read.isSuccess || hasOwn), hasOwn = hasOwn,
                         background = ChosenBackground(
                             Background.from(ownHome["background"]), Background.from(boatHome?.value["background"]),
-                            isBoatKnown = read.isSuccess || it.background?.isBoatKnown == true,
+                            isBoatKnown = read.isSuccess || it.background?.isBoatKnown == true, isBoatCurrent = read.isSuccess,
                         ),
                     )
                 }
             }
         } catch (error: IOException) {
-            if (current == homeReads) _home.update { it.copy(isLoading = false, error = wordsFor(error), canEdit = false) }
+            if (current == homeReads) _home.update { it.failed(wordsFor(error)) }
         }
     }
 
@@ -1201,6 +1216,42 @@ class Session(
         homeReads++
         _home.update { it.copy(isLoading = false, background = it.background?.copy(own = choice)) }
     }.await()
+
+    /** For admins: makes this what is behind Home for everyone who hasn't chosen their own. */
+    suspend fun setDefaultBackground(choice: Background) = scope.async(line) {
+        // One that may be old could replace something newer.
+        if (state.value.access?.keepsEveryones != true || _home.value.background?.run { isBoatKnown && isBoatCurrent } != true) throw IOException(NOT_LOADED)
+        // An answer already on its way would put back what this replaces.
+        homeReads++
+        write(reachable(), era, "global", choice.json, "background")
+        homeReads++
+        // Only the background changed, and the dashboards for everyone stay.
+        boatHome = Kept(JsonObject(boatHome?.value.fields + ("background" to choice.json)), isCurrent = boatHome?.isCurrent == true)
+        _home.update { it.copy(isLoading = false, background = it.background?.copy(boat = choice)) }
+    }.await()
+
+    private val _backgroundSave = MutableStateFlow<BackgroundSave?>(null)
+    /** It outlives the page it started on, since another page shows the same choice. */
+    val backgroundSave: StateFlow<BackgroundSave?> = _backgroundSave.asStateFlow()
+
+    /**
+     * Saves a choice as what is behind Home, for this person or as the default. One at a time, whichever page asks, or an earlier
+     * one could arrive last. Everyone starts from something, so the default is never nothing.
+     */
+    fun chooseBackground(choice: Background?, isDefault: Boolean) {
+        val save = BackgroundSave(choice, isDefault)
+        val before = _backgroundSave.value
+        if (before?.isUnderWay == true || !_backgroundSave.compareAndSet(before, save)) return
+        scope.launch(line) {
+            _backgroundSave.value = try {
+                if (isDefault) setDefaultBackground(choice ?: Background.Automatic) else setBackground(choice)
+                null
+            } catch (error: IOException) { save.copy(problem = (error as? ServerError)?.message ?: if (error.message == NOT_LOADED) NOT_LOADED else UNREACHABLE) }
+        }
+    }
+
+    /** Someone has read why it couldn't be saved. */
+    fun forgetBackgroundProblem() = _backgroundSave.update { it?.takeIf(BackgroundSave::isUnderWay) }
 
     /** Keeps up with what decides which photo is behind Home, until it is cancelled. */
     suspend fun followScene(): Unit = withContext(line) {
@@ -1297,10 +1348,12 @@ class Session(
         // It ends with the connection, so what the last person could see doesn't come after they signed out.
         listening?.launch {
             val http = http(url)
+            val current = homeReads
             try {
                 loadHome(http, http.loginStatus())
             } catch (error: IOException) {
-                _home.update { it.copy(isLoading = false, error = wordsFor(error), canEdit = false) }
+                // A newer read knows better.
+                if (current == homeReads) _home.update { it.failed(wordsFor(error)) }
             }
         }?.join()
     }
@@ -1796,8 +1849,8 @@ class Session(
         private const val READ_SCENE_EVERY_MS = 10 * 60_000L
         /** The weather is a nicety, and no photo shows before it is asked for. */
         private const val SCENE_LIMIT_MS = 10_000L
-        /** The boat fetches a photo it doesn't have yet, and gives Pexels a minute. */
-        private const val PHOTO_LIMIT_S = 70L
+        /** The boat fetches a photo it doesn't have yet, and gives Pexels a minute, after another that can take as long. */
+        private const val PHOTO_LIMIT_S = 130L
         private const val WEATHER_API = "/signalk/v2/api/weather"
         private const val SELF_API = "/signalk/v1/api/vessels/self"
         private const val NOTIFICATIONS = "notifications.*"

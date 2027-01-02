@@ -341,6 +341,8 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Input`, `Textarea` | One row: the name at the leading end in `LabeledContent` and a plain `TextField` at the trailing end, as in the system's Settings. An empty field shows its name again as its placeholder. Help goes under the name, and what is wrong goes under both, in the same row. `axis: .vertical` for long text | `OutlinedTextField` |
 | `SearchField` | `.searchable` | `SearchBar` |
 | The source filter, shown as a chip | A search token | `InputChip` |
+| The kinds of scene that photos can be narrowed to, as chips that wrap | Capsule buttons in one line that scrolls sideways, the chosen one filled. A menu would be white at night | `FilterChip` in one line that scrolls sideways |
+| Photos to pick one from | `LazyVGrid` of buttons. The chosen one has an edge and a check mark | `LazyVerticalGrid`, marked the same way |
 | `DropdownMenu` | `Menu`, `.contextMenu` | `DropdownMenu` |
 | `Confirm` | `.confirmationDialog` with a message, on the control that was touched. `.alert` is for what someone didn't start | `AlertDialog` |
 | `Disclosure` | `DisclosureGroup` | A `ListItem` that expands |
