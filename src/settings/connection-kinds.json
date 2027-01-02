@@ -367,7 +367,7 @@
     }
   },
   "required": ["device", "host", "interface", "gpio", "dataType", "filename"],
-  "requiredWithoutDefault": ["baudrate"],
+  "requiredWithoutDefault": ["baudrate", "port"],
   "canboatFile": {
     "const": "NMEA2000",
     "title": "NMEA 2000, read by canboat"
@@ -386,6 +386,7 @@
       "device": "Enter a port",
       "baudrate": "Enter a baud rate",
       "host": "Enter an address",
+      "port": "Enter a network port",
       "interface": "Enter an interface",
       "gpio": "Enter a pin",
       "filename": "Enter the path of a file"

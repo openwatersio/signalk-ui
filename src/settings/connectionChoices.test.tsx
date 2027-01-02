@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import contract from '../../test/contract/connection-settings.json'
 import type { Connection } from '@/server/types'
 import { filled, noted } from '@/test/emptied'
-import { connectionSchema } from './connections'
+import { choose, connectionSchema } from './connections'
 import kinds from './connection-kinds.json'
 import SettingsForm from './SettingsForm'
 
@@ -29,6 +29,7 @@ it.each(contract.choose as Case[])('$name', async ({ connection, values, change,
       isSaving={false}
       isFirstTime={false}
       onSave={() => {}}
+      adjust={choose}
       above={(data) => {
         form = data
         return null

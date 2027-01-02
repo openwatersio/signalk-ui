@@ -148,14 +148,20 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
     ...Object.entries(known).map(([value, t]): RJSFSchema => ({ const: value, title: t.title })),
     { const: PLAYBACK.type, title: PLAYBACK.title }
   ]
-  const { pattern, ...anyName } = COMMON.id
+  // Execute, which runs a command. Signal K only takes one from here when it was started to, and has no title for it.
+  const other = current?.type && !types.some((t) => t.const === current.type) ? current.type : undefined
+  if (other) types.push({ const: other, title: other })
+  const pattern = COMMON.id.pattern!
   return {
     type: 'object',
     required: ['id', 'type'],
     properties: {
-      // Dots would split its data's source, and "new" is the address of the page that adds one. One made elsewhere keeps
-      // its name.
-      id: current && !new RegExp(pattern!).test(current.id) ? anyName : COMMON.id,
+      // Dots would split its data's source, and "new" is the address of the page that adds one. One made elsewhere can
+      // keep its name.
+      id:
+        current && !new RegExp(pattern, 'u').test(current.id)
+          ? { ...COMMON.id, pattern: `^${escaped(current.id)}$|${pattern}` }
+          : COMMON.id,
       enabled: COMMON.enabled,
       logging: COMMON.logging,
       // A new connection starts as the first type, and each type as its first method, which the menus show.
@@ -201,12 +207,16 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
               ...Object.fromEntries(PLAYBACK.fields.map((f) => [f, fields[f]!]))
             },
             required: PLAYBACK.fields.filter((f) => RULES.required.includes(f))
-          }
+          },
+          ...(other ? [{ properties: { type: { const: other } } }] : [])
         ]
       }
     }
   }
 }
+
+/** Text for a pattern that matches only that. */
+const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
 
 export type ConnectionForm = {
   id?: string
@@ -244,6 +254,38 @@ function shownFields(type?: string, kind?: string): string[] {
   return TYPES[type ?? '']?.kinds[kind ?? '']?.fields ?? []
 }
 
+const defaultOf = (name: string, type?: string, kind?: string) =>
+  TYPES[type ?? '']?.kinds[kind ?? '']?.defaults?.[name] ?? FIELDS[name]?.default
+
+/**
+ * The form once another type or way of connecting is chosen in it, which is all that `after` is read for. What shows both
+ * before and after stays, except that a default goes with what it was for. The form's library would empty all of it when
+ * the way of connecting changes along with the type.
+ */
+export function choose(before: ConnectionForm, after: ConnectionForm): ConnectionForm {
+  const { type } = after
+  if (type === before.type && after.kind === before.kind) return after
+  const kinds = Object.keys(TYPES[type ?? '']?.kinds ?? {})
+  const isKept = type === before.type || kinds.includes(before.kind ?? '')
+  const kind = !isKept ? kinds[0] : type === before.type ? after.kind : before.kind
+  const shown = shownFields(before.type, before.kind)
+  const shows = shownFields(type, kind)
+  const form: ConnectionForm = { ...before, type, ...((kind || 'kind' in before) && { kind }) }
+  for (const name of shown) if (name in form && !shows.includes(name)) form[name] = undefined
+  for (const name of shows) {
+    const wasShown = shown.includes(name)
+    // Someone emptied it.
+    if (wasShown && name in before && before[name] === undefined) continue
+    const old = wasShown ? defaultOf(name, before.type, before.kind) : undefined
+    if (before[name] !== undefined && before[name] !== old) continue
+    const value = defaultOf(name, type, kind)
+    if (value !== undefined) form[name] = value
+    // Left out, and not empty, so that it gets a default again where there is one.
+    else if (wasShown) delete form[name]
+  }
+  return form
+}
+
 /**
  * What to save besides the fields. A connection that only changes how it connects still has the same devices, so it
  * keeps what it has, set or not. What its old way of connecting never had starts as it does for a new connection.
@@ -267,7 +309,8 @@ function hiddenOptions(type: string, kind?: string, original?: Connection): Reco
  */
 export function toServer(form: ConnectionForm, original?: Connection): Connection {
   const { id = '', enabled = true, logging = false, type = '', kind } = form
-  const sameKind = original && original.type === type && original.options?.type === kind
+  // Without ways of connecting, all that it has stays.
+  const sameKind = original && original.type === type && (!TYPES[type] || original.options?.type === kind)
   const defaults = TYPES[type]?.kinds[kind ?? '']?.defaults ?? {}
   const shown = Object.fromEntries(shownFields(type, kind).map((f) => [f, form[f] ?? defaults[f]]))
   // The server keeps what it has for anything left out.
