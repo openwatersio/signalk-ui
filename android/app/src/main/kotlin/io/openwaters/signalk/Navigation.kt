@@ -70,6 +70,9 @@ sealed class Screen(val address: String) {
     /** A page of the web UI, by its address there, for what the app has no page of its own for. */
     data class Web(val page: String) : Screen("web $page")
 
+    /** A page of the boat's settings that is a file, by its name. */
+    data class Form(val name: String) : Screen("form $name")
+
     /** Whether it is a page from the boat. */
     val isWeb get() = this is App || this is Web || this == StandardAdmin || this == Help
 
@@ -83,7 +86,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
+    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -93,6 +96,7 @@ sealed class Screen(val address: String) {
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
             "notice" -> Notice(address.substringAfter(' '))
+            "form" -> Form(address.substringAfter(' '))
             "user" -> User(address.substringAfter(' '))
             "access-device" -> AccessDevice(address.substringAfter(' '))
             "unit-preset" -> UnitPreset(address.substringAfter(' '))

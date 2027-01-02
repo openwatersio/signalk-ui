@@ -11,7 +11,7 @@ Runs the settings of published plugins through the settings form and says which 
 
 It runs in the [Plugin report](../../.github/workflows/plugin-report.yml) workflow, when a pull request changes the form in `src/settings` or the report, once a week on `main`, and when started by hand. A change to what the form is built from, such as a new version of RJSF, is checked by the weekly run and not on its pull request. The table is the run's summary, and the results are its artifact. The schemas are not kept: they belong to the plugins' authors.
 
-Nothing waits on the result and nobody is told of it. A run succeeds whatever the table says, so a plugin that comes out wrong in the weekly run is seen only by whoever opens that run in the Actions tab.
+The weekly run fails when a plugin is wrong, not checked, not loaded or not installed, so it shows as a failed run on `main`. Its summary starts with those plugins and what was found, unless the run failed before any schema was read. A plugin checked in part doesn't fail it. A weekly run that reports on no plugin fails too. On a pull request, and when started by hand, the run succeeds whatever the table says and only reports.
 
 Loading a plugin runs its code. The workflow does it in a container that has the work folder and nothing else of the runner, and `schemas.mjs` refuses to start outside CI unless it is passed `--here`. The job stops on any runner that isn't GitHub-hosted. Don't run it on your own machine.
 
@@ -19,15 +19,15 @@ The server and each plugin are checked against their pinned hash before they are
 
 What a row can say:
 
-| Result          | What it means                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| fine            | Every set of settings opened, and the filled-in and older ones were saved with nothing dropped or altered. A new plugin's settings may be refused where its defaults aren't enough to save, and the row says so |
-| wrong           | The form did something it shouldn't, named in the row                                                                                                                                                           |
-| checked in part | Nothing was wrong, but the form refused the filled-in or the older settings, so what saving does to them wasn't seen. The made-up settings can be ones the schema rejects                                       |
-| not checked     | The plugin failed to give its schema, no settings could be made up for it, or a set didn't run to its end                                                                                                       |
-| no settings     | The plugin describes none                                                                                                                                                                                       |
-| not loaded      | The server didn't list the plugin, or loaded another version of it. A plugin that needs its install scripts looks like this                                                                                     |
-| not installed   | npm couldn't install it, or offers another hash than the pinned one                                                                                                                                             |
+| Result          | What it means                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| fine            | Every set of settings opened, and the filled-in and older ones were saved with nothing dropped or altered. A new plugin's settings may be refused where its defaults aren't enough to save, and the row says so                             |
+| wrong           | The form did something it shouldn't, named in the row. Refusing settings that the schema accepts with the plugin's defaults filled in is one such thing                                                                                     |
+| checked in part | Nothing was wrong, but the form refused the filled-in or the older settings, so what saving does to them wasn't seen. The schema doesn't accept those settings either, once the plugin's defaults are filled in, or it can't be read at all |
+| not checked     | The plugin failed to give its schema, no settings could be made up for it, or a set didn't run to its end                                                                                                                                   |
+| no settings     | The plugin describes none                                                                                                                                                                                                                   |
+| not loaded      | The server didn't list the plugin, or loaded another version of it. A plugin that needs its install scripts looks like this                                                                                                                 |
+| not installed   | npm couldn't install it, or offers another hash than the pinned one                                                                                                                                                                         |
 
 The report sees less than a person would. It looks for titles and a chosen item's name only at the top of a form, it opens no menu, and its made-up settings fill in no setting that only an `if`/`then` describes.
 

@@ -601,6 +601,83 @@ final class AppTests: XCTestCase {
         see(says("Metric System"))
     }
 
+    /// Boat and Data timeouts are drawn from their files, and save to the boat.
+    @MainActor func testSavingSettingsFromAForm() async throws {
+        let answer = try await admin("GET", "/skServer/vessel") as? [String: Any]
+        nonisolated(unsafe) let vessel = try XCTUnwrap(answer)
+        let server = Boat(address: servers[1])
+        addTeardownBlock { try await server.admin("PUT", "/skServer/vessel", vessel) }
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func open(as look: String) {
+            launch(["appearance": look])
+            connect(to: servers[1])
+            see(app.buttons["Sign in with a password"]).tap()
+            signIn(password: "admin")
+            declineToSave()
+            go(to: "Settings")
+            openBoat()
+        }
+        open(as: "light")
+        see(says("Boat")).tap()
+        let save = see(app.navigationBars["Boat"].buttons["Save"])
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        see(says("Hull"))
+        picture("1 Boat", after: 1)
+
+        let callsign = see(app.textFields["Call sign"])
+        callsign.tap()
+        callsign.typeText("WDX1")
+        XCTAssertTrue(save.isEnabled)
+        see(app.navigationBars["Boat"].buttons["Cancel"]).tap()
+        see(app.buttons["Keep editing"])
+        picture("2 Leaving")
+        app.buttons["Keep editing"].tap()
+
+        // A new one would make the boat another one to the app.
+        XCTAssertFalse(see(app.textFields["MMSI"]).isEnabled)
+        app.swipeUp()
+        let length = see(app.textFields["Length overall (m)"])
+        let had = length.value as? String ?? ""
+        length.tap()
+        length.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: had.count) + "0")
+        save.tap()
+        see(says("Must be > 0"))
+        picture("3 Wrong")
+        length.typeText(XCUIKeyboardKey.delete.rawValue + had)
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let now = try await admin("GET", "/skServer/vessel") as? [String: Any]
+        XCTAssertEqual(now?["callsignVhf"] as? String, (vessel["callsignVhf"] as? String ?? "") + "WDX1")
+        XCTAssertEqual(now?["name"] as? String, vessel["name"] as? String)
+        goBack()
+
+        app.swipeUp()
+        see(says("Data timeouts")).tap()
+        let seconds = see(app.textFields["Timeout (seconds)"])
+        picture("4 Data timeouts", after: 1)
+        seconds.tap()
+        seconds.typeText("99999")
+        app.navigationBars["Data timeouts"].buttons["Save"].tap()
+        see(says("Must be <= 86400"))
+        picture("5 Too long")
+
+        guard isForPictures else { return }
+        for look in ["dark", "night"] {
+            open(as: look)
+            see(says("Boat")).tap()
+            see(says("Hull"))
+            picture("6 Boat, \(look)", after: 1)
+            goBack()
+            app.swipeUp()
+            see(says("Data timeouts")).tap()
+            see(app.textFields["Timeout (seconds)"])
+            picture("7 Data timeouts, \(look)", after: 1)
+        }
+    }
+
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
     @MainActor func testConnections() async throws {
         let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"

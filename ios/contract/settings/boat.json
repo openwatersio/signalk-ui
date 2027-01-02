@@ -1,0 +1,177 @@
+{
+  "address": "/settings/boat",
+  "title": "Boat",
+  "load": "/skServer/vessel",
+  "save": {
+    "method": "PUT",
+    "to": "/skServer/vessel",
+    "keep": [""],
+    "dropEmpty": {
+      "except": ["/gpsFromBow", "/gpsFromCenter"]
+    }
+  },
+  "errors": {
+    "pattern": {
+      ".mmsi": "Use nine digits"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "title": "Name",
+        "x-at": "/name"
+      },
+      "mmsi": {
+        "type": "string",
+        "title": "MMSI",
+        "description": "The nine digits that identify the boat on AIS and DSC radio. Leave it empty if it has none.",
+        "pattern": "^[0-9]{9}$",
+        "x-at": "/mmsi"
+      },
+      "callsignVhf": {
+        "type": "string",
+        "title": "Call sign",
+        "x-at": "/callsignVhf"
+      },
+      "aisShipType": {
+        "type": "integer",
+        "title": "Ship type",
+        "description": "What AIS tells other boats about this one.",
+        "oneOf": [
+          {
+            "const": 36,
+            "title": "Sailing"
+          },
+          {
+            "const": 37,
+            "title": "Pleasure craft"
+          },
+          {
+            "const": 30,
+            "title": "Fishing"
+          },
+          {
+            "const": 31,
+            "title": "Towing"
+          },
+          {
+            "const": 32,
+            "title": "Towing, longer than 200 m or wider than 25 m"
+          },
+          {
+            "const": 33,
+            "title": "Dredging or underwater operations"
+          },
+          {
+            "const": 34,
+            "title": "Diving operations"
+          },
+          {
+            "const": 35,
+            "title": "Military operations"
+          },
+          {
+            "const": 40,
+            "title": "High-speed craft"
+          },
+          {
+            "const": 50,
+            "title": "Pilot vessel"
+          },
+          {
+            "const": 51,
+            "title": "Search and rescue"
+          },
+          {
+            "const": 52,
+            "title": "Tug"
+          },
+          {
+            "const": 53,
+            "title": "Port tender"
+          },
+          {
+            "const": 54,
+            "title": "Anti-pollution"
+          },
+          {
+            "const": 55,
+            "title": "Law enforcement"
+          },
+          {
+            "const": 58,
+            "title": "Medical transport"
+          },
+          {
+            "const": 60,
+            "title": "Passenger"
+          },
+          {
+            "const": 70,
+            "title": "Cargo"
+          },
+          {
+            "const": 80,
+            "title": "Tanker"
+          },
+          {
+            "const": 20,
+            "title": "Wing in ground"
+          },
+          {
+            "const": 90,
+            "title": "Other"
+          }
+        ],
+        "x-at": "/aisShipType"
+      },
+      "hullType": {
+        "type": "string",
+        "title": "Hull",
+        "oneOf": [
+          {
+            "const": "monohull",
+            "title": "Monohull"
+          },
+          {
+            "const": "catamaran",
+            "title": "Catamaran"
+          },
+          {
+            "const": "trimaran",
+            "title": "Trimaran"
+          }
+        ],
+        "x-at": "/hullType"
+      },
+      "length": {
+        "type": "number",
+        "title": "Length overall (m)",
+        "exclusiveMinimum": 0,
+        "x-at": "/length"
+      },
+      "beam": {
+        "type": "number",
+        "title": "Beam (m)",
+        "exclusiveMinimum": 0,
+        "x-at": "/beam"
+      },
+      "draft": {
+        "type": "number",
+        "title": "Draft (m)",
+        "exclusiveMinimum": 0,
+        "description": "The deepest point of the boat below the water.",
+        "x-at": "/draft"
+      },
+      "height": {
+        "type": "number",
+        "title": "Height (m)",
+        "exclusiveMinimum": 0,
+        "description": "From the water to the top of the mast or highest point, for bridges.",
+        "x-at": "/height"
+      }
+    }
+  }
+}
