@@ -566,6 +566,56 @@ class ServersTest {
         assertEquals(boat.url, session.until { it.url != null }.url)
     }
 
+    /** A boat that said it is there has addresses on one network. Another boat can have one of them on another. */
+    @Test fun findsOnlyTheBoatThatSaidItIsThere() = runBlocking<Unit> {
+        val aurora = boat()
+        val wren = boat("urn:mrn:signalk:uuid:wren")
+        assertEquals(Reached.Boat(aurora.url, AURORA), servers.reach(listOf(wren.url, aurora.url), self = AURORA))
+        assertEquals(Reached.AnotherBoat, servers.reach(listOf(wren.url), self = AURORA))
+        assertEquals(Reached.Nobody, servers.reach(listOf("http://127.0.0.1:1"), self = AURORA))
+        // One that named no vessel is whoever answers.
+        assertEquals(Reached.Boat(wren.url, "urn:mrn:signalk:uuid:wren"), servers.reach(listOf(wren.url, aurora.url)))
+    }
+
+    /** The name's address can be another boat on this network while the number's is the wanted one, not yet believed. */
+    @Test fun asksAboutACertificateBehindAnotherBoat() = runBlocking<Unit> {
+        val wren = boat("urn:mrn:signalk:uuid:wren")
+        val aurora = boat(certificate = HeldCertificate.Builder().build())
+        for (urls in listOf(listOf(wren.url, aurora.url), listOf(aurora.url, wren.url))) {
+            val asked = servers.reach(urls, self = AURORA) as Reached.NewCertificate
+            assertEquals(aurora.url, asked.url)
+            assertEquals(Reached.Boat(aurora.url, AURORA, asked.sha256), servers.reach(urls, mapOf(aurora.url to asked.sha256), AURORA))
+        }
+    }
+
+    /** Both addresses of the boat that was chosen are another boat's. Each agreed certificate is kept, so it ends. */
+    @Test fun endsWhenEveryCertificateIsAnotherBoats() = runBlocking<Unit> {
+        val wrens = List(2) { boat("urn:mrn:signalk:uuid:wren", certificate = HeldCertificate.Builder().build()) }
+        val urls = wrens.map { it.url }
+        val first = servers.reach(urls, self = AURORA) as Reached.NewCertificate
+        val second = servers.reach(urls, mapOf(first.url to first.sha256), AURORA) as Reached.NewCertificate
+        assertEquals(urls.toSet(), setOf(first.url, second.url))
+        assertEquals(Reached.AnotherBoat, servers.reach(urls, mapOf(first.url to first.sha256, second.url to second.sha256), AURORA))
+    }
+
+    /** At a saved boat's address an unknown certificate is more likely another boat's, and agreeing drops the sign-in there. */
+    @Test fun aSavedBoatIsNotAskedAboutACertificateBehindAnotherBoat() = runBlocking<Unit> {
+        val wren = boat("urn:mrn:signalk:uuid:wren")
+        val secure = boat("urn:mrn:signalk:uuid:wren", certificate = HeldCertificate.Builder().build())
+        assertEquals(Reached.AnotherBoat, Clients().reach(listOf(wren.url, secure.url), emptyMap(), AURORA))
+        assertEquals(secure.url, (Clients().reach(listOf(wren.url, secure.url), emptyMap(), AURORA, isNew = true) as Reached.NewCertificate).url)
+    }
+
+    @Test fun findsOnlyThatBoatBehindACertificateToo() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder().build()
+        val wren = boat("urn:mrn:signalk:uuid:wren", certificate = certificate)
+        val asked = servers.reach(listOf(wren.url), self = AURORA) as Reached.NewCertificate
+        assertEquals(Reached.AnotherBoat, servers.reach(listOf(wren.url), mapOf(wren.url to asked.sha256), AURORA))
+        // A certificate the app already took for a saved boat is tried without asking, and the answer is still checked.
+        servers.add(servers.reach(listOf(wren.url), mapOf(wren.url to asked.sha256)) as Reached.Boat, "Wren")
+        assertEquals(Reached.AnotherBoat, servers.reach(listOf(wren.url), self = AURORA))
+    }
+
     @Test fun refusesAnotherCertificate() = runBlocking<Unit> {
         val first = boat(certificate = HeldCertificate.Builder().build())
         val reached = servers.reach(listOf(first.url)) as Reached.NewCertificate
