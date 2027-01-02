@@ -2,7 +2,7 @@
 
 **Status: built on the web, except for [the layout on a phone](#on-a-phone). The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Until the layout is built, a phone has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
-The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
+The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. Where there is room for it at the side or along the top, it is the same on the web, iPad and Android, and it stays in sight. [A phone](#on-a-phone) has the dashboards under their name in the bottom row, Notifications as a bell, and the rest behind a button. The phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
 What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
 
@@ -16,7 +16,7 @@ What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), 
 
 A line parts the dashboards from the rest where there is room for one. In a menu down the side of the web, Notifications and Settings are at the foot.
 
-A dashboard has one way in on every screen, which is its place in the menu. On [a phone](#on-a-phone) that place is the dashboard's name in the bottom row. On the web, Back returns to the page before, as it does from any place in the menu. The phone apps follow each system: on [Android](../design/android.md#moving-around) Back leads to Home, and on an iPhone it closes what is open over a dashboard.
+A dashboard has one way in on every screen, which is its place in the menu. On [a phone](#on-a-phone) that place is the dashboard's name in the bottom row. On the web, Back returns to the page before, as it does from any place in the menu. In the phone apps Back from a place that opened over a dashboard leads to that dashboard. On [Android](../design/android.md#moving-around), from a place beside the menu and from any dashboard but the first, it leads to Home.
 
 On a screen wider than a phone, the first dashboard is headed by the boat's name, unless an app is shown on it, and every other one by its own name. A dashboard without an icon has a plain one in the menu, and nothing is saved for it.
 
