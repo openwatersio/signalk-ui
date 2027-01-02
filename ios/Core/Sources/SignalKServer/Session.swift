@@ -59,6 +59,12 @@ public final class Session: Identifiable {
     public private(set) var access: Access?
     /// The server no longer takes the sign-in this device had.
     public private(set) var isSignedOut = false
+    @ObservationIgnored private var isCheckingSignIn = false
+    /// Who was signed in when the boat stopped knowing the sign-in, while they had changes they hadn't saved. Until they
+    /// sign in again or leave, everything stays as it was, so that what they entered is still there.
+    public private(set) var signInEndedFor: String?
+    /// How many pages hold changes that aren't saved.
+    @ObservationIgnored private var unsaved = 0
     /// Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing
     /// out still counts on this device, and hears alarms as before.
     public var isVisitor: Bool { access?.canSignIn == true && !server.hasSignedIn }
@@ -265,17 +271,28 @@ public final class Session: Identifiable {
         isConfirmed = true
         if server.addresses.first != found.address { server.add(found.address) }
         let token = token(at: found.address)
-        let link = Connection(address: found.address, token: token, certificate: server.certificates[found.address])
+        let link = Connection(address: found.address, token: token, certificate: server.certificates[found.address]) { [weak self] in
+            Task { await self?.checkSignIn() }
+        }
         self.link = link
         do {
-            let answer = try await link.json("/skServer/loginStatus", within: Connection.patience)
+            let answer = try await link.json(Connection.whoPath, within: Connection.patience)
             if Task.isCancelled { return nil }
             guard Access.isAnswer(answer) else { throw ServerError(status: nil, message: "Can’t reach the server.") }
             let access = Access(answer)
-            self.access = access
             // The server answers as if to a stranger when it doesn't know the token.
-            if token != nil, !access.isOpen, !access.isSignedIn {
+            let isStranger = token != nil && !access.isOpen && !access.isSignedIn
+            // The connection dropped while someone is asked to sign in again. Their pages stay until they answer, and
+            // so does who they were, which the pages go by.
+            if isStranger, signInEndedFor != nil, unsaved > 0 {
+                close()
+                lose()
+                return Self.retry
+            }
+            self.access = access
+            if isStranger {
                 secrets.setToken(nil, for: id, at: found.address)
+                signInEndedFor = nil
                 forgetBoat()
                 onSignOut(false)
                 isSignedOut = true
@@ -294,6 +311,41 @@ public final class Session: Identifiable {
         close()
         lose()
         return Self.retry
+    }
+
+    /// A sign-in can end at any time, and the connection for the boat's data stays open when it does. So once a request
+    /// is turned away the boat is asked who is signed in, and if it's no one, connecting again ends the sign-in here.
+    private func checkSignIn() async {
+        // A late answer to a request from before a sign-in ended has nothing more to end.
+        guard let link, state == .open, signInEndedFor == nil, token(at: link.address) != nil, !isCheckingSignIn else { return }
+        isCheckingSignIn = true
+        defer { isCheckingSignIn = false }
+        // Only the server's own word for no one ends a sign-in. Anything else may be from something in between.
+        guard let answer = try? await link.json(Connection.whoPath, within: Connection.patience), answer["status"]?.string == "notLoggedIn",
+            self.link === link
+        else { return }
+        guard !Access(answer).isOpen else { return }
+        // Connecting again would close the page someone is changing, and throw away what they entered.
+        if unsaved > 0, let name = access?.name { signInEndedFor = name } else { restart() }
+    }
+
+    /// A page has changes that aren't saved, or no longer has.
+    public func hold(unsaved has: Bool) {
+        unsaved = max(0, unsaved + (has ? 1 : -1))
+        // With nothing left to save there is nothing to keep the pages for.
+        if unsaved == 0 { leaveEndedSignIn() }
+    }
+
+    /// Gives up what wasn't saved when the sign-in ended. Connecting again ends the sign-in here.
+    public func leaveEndedSignIn() {
+        guard signInEndedFor != nil else { return }
+        signInEndedFor = nil
+        // Their pages close now, whether or not the boat can be reached to say that the sign-in ended.
+        forgetBoat()
+        onSignOut(false)
+        access = nil
+        isSignedOut = true
+        restart()
     }
 
     private func fail(_ error: ReachError) -> Bool {
@@ -722,7 +774,7 @@ public final class Session: Identifiable {
             throw ServerError(status: nil, message: "The server answered with something else.")
         }
         // Whatever took the write doesn't always say why it failed.
-        if status >= 400 { throw ServerError(status: status, message: reply["message"]?.string ?? "") }
+        if status >= 400 { throw ServerError(status: status, message: ServerError.plainly(reply["message"]?.string ?? "", status: status)) }
     }
 
     /// Whether this device hears of requests for access at all.
@@ -1244,12 +1296,32 @@ public final class Session: Identifiable {
 
     /// Signs in where the boat is now, and nowhere else: another address could be anyone's.
     public func signIn(name: String, password: String) async throws {
+        // The pages kept for whoever's sign-in ended hold their changes, so nobody else signs in over them. They leave first.
+        if let ended = signInEndedFor, name != ended { throw ServerError(status: nil, message: "Couldn’t sign in.") }
         let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
         let link = try await confirmed(at: address)
         let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
         guard !isDiscarded else { return }
         guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
+        // The same person back after their sign-in ended keeps the pages they were on. The boat says whose sign-in this
+        // is, and one that isn't theirs is not used.
+        if let ended = signInEndedFor {
+            let asWho = Connection(address: link.address, token: token, certificate: server.certificates[link.address])
+            let who = try? await asWho.json(Connection.whoPath, within: Connection.patience)
+            guard !isDiscarded else { return }
+            guard signInEndedFor == ended, let who, Access(who).name == ended else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
+            return keep(token, from: link.address)
+        }
         take(token, from: link.address)
+    }
+
+    /// A new sign-in for whoever was signed in already. Nothing of the boat is forgotten.
+    private func keep(_ token: String, from address: String) {
+        secrets.setToken(token, for: id, at: address)
+        refusal = nil
+        isSignedOut = false
+        signInEndedFor = nil
+        restart()
     }
 
     private func take(_ token: String, from address: String) {
@@ -1259,6 +1331,7 @@ public final class Session: Identifiable {
         server.hasSignedIn = true
         refusal = nil
         isSignedOut = false
+        signInEndedFor = nil
         forgetBoat()
         restart()
     }
@@ -1272,6 +1345,7 @@ public final class Session: Identifiable {
         onSignOut(true)
         access = nil
         isSignedOut = false
+        signInEndedFor = nil
         restart()
     }
 

@@ -7,6 +7,8 @@ struct SignInView: View {
     /// What to do once someone is signed in, when this follows another page.
     var onDone: (() -> Void)?
     var canClose = true
+    /// Who is signing in again after their sign-in ended while they had changes to save.
+    var again: String?
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var password = ""
@@ -20,16 +22,22 @@ struct SignInView: View {
         Form {
             fields
         }
-        .navigationTitle("Sign in to \(session.server.name)")
+        .navigationTitle(again == nil ? "Sign in to \(session.server.name)" : "Sign in to save your changes")
+        .onAppear { if let again, name.isEmpty { name = again } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // One that asks again closes only by leaving what wasn't saved.
             if let onDone {
-                if canClose { ToolbarItem(placement: .topBarTrailing) { Button("Close", action: onDone) } }
-            } else {
+                if canClose, again == nil { ToolbarItem(placement: .topBarTrailing) { Button("Close", action: onDone) } }
+            } else if again == nil {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
         }
-        .onChange(of: session.state) { if session.state == .open, session.access?.isSignedIn == true { if let onDone { onDone() } else { dismiss() } } }
+        .onChange(of: session.state) {
+            // One that asks again closes when the boat says the sign-in is back.
+            guard again == nil, session.state == .open, session.access?.isSignedIn == true else { return }
+            if let onDone { onDone() } else { dismiss() }
+        }
     }
 
     @ViewBuilder private var fields: some View {
@@ -42,6 +50,8 @@ struct SignInView: View {
                     .focused($focus, equals: .name)
                     .submitLabel(.next)
                     .onSubmit { focus = .password }
+                    // The changes under this are theirs, so only they sign in again.
+                    .disabled(again != nil)
             }
             FieldRow("Password") { focus = .password } field: {
                 SecureField("Password", text: $password)
@@ -66,6 +76,9 @@ struct SignInView: View {
                 }
             }
             .disabled(name.isEmpty || password.isEmpty || isWorking)
+        }
+        if again != nil {
+            Section { Button("Leave without saving", role: .destructive) { session.leaveEndedSignIn() } }
         }
     }
 

@@ -6,6 +6,16 @@ public struct ServerError: Error, Sendable, Equatable {
     /// The HTTP status, or nothing when the server didn't answer.
     public let status: Int?
     public let message: String
+
+    /// The server's words for turning a request away are for programs, and one of them is part of a web page. Only a 401
+    /// is about who is signed in: Signal K says "Unauthorized" with a 403 to someone who is signed in, too.
+    public static func plainly(_ message: String, status: Int?) -> String {
+        guard status == 401 else { return message }
+        if message == "Unauthorized" || message == "bad auth token" { return "You’re signed out." }
+        // The second is what it says to whoever asks for JSON alone, as this app does.
+        if message.hasPrefix("You do not have permission") || message == "Permission Denied" { return "You don’t have permission." }
+        return message
+    }
 }
 
 /// Requests to one server at one address.
@@ -15,15 +25,20 @@ public final class Connection: Sendable {
     public let trust: Trust
     private let token: String?
     private let session: URLSession
+    /// Hears that the server turned away a request that had a token, which it does once it no longer knows the token.
+    private let onRefusal: (@Sendable () -> Void)?
 
     static let patience: TimeInterval = 5
+    /// Where the server says who is signed in.
+    static let whoPath = "/skServer/loginStatus"
 
     /// - Parameters:
     ///   - token: Only for an address where the right boat has answered.
     ///   - certificate: The fingerprint remembered for this address.
-    public init(address: String, token: String? = nil, certificate: String? = nil) {
+    public init(address: String, token: String? = nil, certificate: String? = nil, onRefusal: (@Sendable () -> Void)? = nil) {
         self.address = address
         self.token = token
+        self.onRefusal = onRefusal
         trust = Trust(remembered: certificate)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -76,6 +91,8 @@ public final class Connection: Sendable {
             throw ServerError(status: nil, message: "Can’t reach the server.")
         }
         guard (200..<300).contains(response.statusCode) else {
+            // Asking who is signed in is what hearing of a refusal leads to.
+            if response.statusCode == 401, token != nil, !path.hasPrefix(Self.whoPath) { onRefusal?() }
             throw ServerError(status: response.statusCode, message: Self.message(in: data, status: response.statusCode))
         }
         return data
@@ -83,9 +100,10 @@ public final class Connection: Sendable {
 
     private static func message(in data: Data, status: Int) -> String {
         let json = try? JSON.parse(data)
-        if let message = json?["message"]?.string ?? json?["error"]?.string { return message }
+        if let message = json?["message"]?.string ?? json?["error"]?.string { return ServerError.plainly(message, status: status) }
         let text = String(decoding: data.prefix(200), as: UTF8.self)
-        return json == nil && !text.isEmpty && !text.hasPrefix("<") ? text : HTTPURLResponse.localizedString(forStatusCode: status)
+        return ServerError.plainly(
+            json == nil && !text.isEmpty && !text.hasPrefix("<") ? text : HTTPURLResponse.localizedString(forStatusCode: status), status: status)
     }
 
     /// The live connection for the boat's data. The caller resumes and closes it.

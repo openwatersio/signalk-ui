@@ -521,6 +521,85 @@ final class AppTests: XCTestCase {
         see(labeled("Restart Signal K to finish"))
     }
 
+    /// The boat stops knowing the sign-in while the app is open, as when it runs out.
+    @MainActor func testLosingASignIn() async throws {
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("application/json", "{}")
+        let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        let units = see(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Preferred units'")).firstMatch)
+        way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
+        way.pages["/signalk/v1/unitpreferences/presets"] = ("401 text/plain", "bad auth token")
+        // The page asks the boat for its presets, and is turned away. It closes, since no one is signed in.
+        units.tap()
+        see(app.buttons["Sign in with a password"])
+        go(to: "Home")
+        see(app.staticTexts["Your access ended"])
+    }
+
+    /// The sign-in ends while someone saves a form. The form stays under a sign-in, with what they entered.
+    @MainActor func testSigningInAgainKeepsAForm() async throws {
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("application/json", "{}")
+        let presets = "/signalk/v1/unitpreferences/presets"
+        let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
+        let number = Int.random(in: 1000...9999)
+        let (named, id) = ("Winter \(number)", "winter-\(number)")
+        let server = Boat(address: servers[1])
+        addTeardownBlock { _ = try? await server.admin("DELETE", "\(presets)/custom/\(id)") }
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(says("Preferred units")).tap()
+        // Large text puts it under the choices.
+        let manage = app.buttons["Manage units…"]
+        for _ in 0..<5 where !manage.isHittable { app.swipeUp() }
+        see(manage).tap()
+        see(labeled("Nautical (Metric)")).tap()
+        let name = see(app.textFields["Name"])
+        name.tap()
+        name.typeText(named)
+        let save = app.navigationBars.buttons["Save"]
+
+        // The boat stops knowing the sign-in, and turns the save away.
+        way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
+        way.pages[presets] = ("401 text/plain", "bad auth token")
+        save.tap()
+        see(app.staticTexts["Sign in to save your changes"])
+        picture("1 Signing in again", after: 1)
+        XCTAssertEqual(app.textFields["User name"].value as? String, "admin")
+        way.pages["/skServer/loginStatus"] = nil
+        way.pages[presets] = nil
+        let password = see(app.secureTextFields["Password"])
+        password.tap()
+        password.typeText("admin\n")
+        declineToSave()
+
+        // The form is as it was, and now it saves.
+        XCTAssertTrue(wait(within: 20) { !app.staticTexts["Sign in to save your changes"].exists }, "The sign-in stayed")
+        XCTAssertEqual(see(app.textFields["Name"]).value as? String, named)
+        XCTAssertTrue(wait(within: 20) { save.isHittable })
+        save.tap()
+        see(labeled(named))
+        let made = try await admin("GET", "\(presets)/\(id)") as? [String: Any]
+        XCTAssertEqual(made?["name"] as? String, named)
+    }
+
     @MainActor func testChoosingUnits() async throws {
         let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
         let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
@@ -578,6 +657,49 @@ final class AppTests: XCTestCase {
     }
 
     /// Boat and Data timeouts are drawn from their files, and save to the boat.
+    /// A page of settings keeps what was entered when the boat stops knowing the sign-in, as a form in a sheet does.
+    @MainActor func testSigningInAgainKeepsASettingsPage() async throws {
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("application/json", "{}")
+        let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(says("Boat")).tap()
+        let save = see(app.navigationBars["Boat"].buttons["Save"])
+        let callsign = see(app.textFields["Call sign"])
+        callsign.tap()
+        callsign.typeText("WDX1")
+        let entered = try XCTUnwrap(callsign.value as? String)
+
+        // The boat stops knowing the sign-in, and turns the save away. The question says why, with no alert in its way.
+        way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
+        way.pages["PUT /skServer/vessel"] = ("401 text/plain", "bad auth token")
+        XCTAssertTrue(wait(within: 10) { save.isEnabled }, "Save stayed off after a change")
+        save.tap()
+        see(app.staticTexts["Sign in to save your changes"])
+        way.pages["/skServer/loginStatus"] = nil
+        way.pages["PUT /skServer/vessel"] = nil
+        let password = see(app.secureTextFields["Password"])
+        password.tap()
+        password.typeText("admin\n")
+        declineToSave()
+
+        // The page is as it was and can be saved. Nothing is, so the boat stays as it is.
+        XCTAssertTrue(wait(within: 20) { !app.staticTexts["Sign in to save your changes"].exists }, "The sign-in stayed")
+        XCTAssertEqual(see(app.textFields["Call sign"]).value as? String, entered)
+        XCTAssertTrue(wait(within: 20) { save.isHittable && save.isEnabled })
+        XCTAssertFalse(app.staticTexts["Couldn’t save"].exists)
+    }
+
     @MainActor func testSavingSettingsFromAForm() async throws {
         let answer = try await admin("GET", "/skServer/vessel") as? [String: Any]
         nonisolated(unsafe) let vessel = try XCTUnwrap(answer)
@@ -2378,7 +2500,7 @@ private final class Way: @unchecked Sendable {
     private var connections: [NWConnection] = []
     private var lets = true
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
-    /// type it hangs up, and with "never" it says nothing.
+    /// type it hangs up, and with "never" it says nothing. A status before the type, as in "401 text/plain", is the answer's.
     var pages: [String: (String, String)] = [:]
     /// The addresses whose answers stop just before their end, until `finish` sends it.
     var held: Set<String> = []
@@ -2460,7 +2582,10 @@ private final class Way: @unchecked Sendable {
             if words[2].contains("JAUTHENTICATION=") { knew.append("\(words[0]) \(words[1])") }
             if type.isEmpty { return connection.cancel() }
             if type == "never" { return }
-            let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
+            // "401 text/plain" turns the request away.
+            let parts = type.split(separator: " ", maxSplits: 1)
+            let (status, kind) = parts.count == 2 && Int(parts[0]) != nil ? ("\(parts[0]) Refused", String(parts[1])) : ("200 OK", type)
+            let answer = "HTTP/1.1 \(status)\r\nContent-Type: \(kind)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             let end = Data(answer.utf8.suffix(1))
             connection.send(content: Data(answer.utf8.dropLast()), completion: .idempotent)
             let finish = { connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent) }

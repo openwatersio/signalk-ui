@@ -1,3 +1,4 @@
+import SignalKServer
 import SwiftUI
 
 /// One row for something typed: its label at the leading end and the field at the trailing end, as the system's own
@@ -61,6 +62,38 @@ struct Problem: View {
     var body: some View { Label(words, systemImage: "exclamationmark.circle").foregroundStyle(.wrong) }
 }
 
+extension View {
+    /// Says whether this page holds changes that aren't saved, so that a sign-in that ends doesn't close it.
+    func unsaved(_ has: Bool) -> some View { modifier(Unsaved(has: has)) }
+}
+
+private struct Unsaved: ViewModifier {
+    let has: Bool
+    @Environment(Session.self) private var session: Session?
+    @State private var holding = Holding()
+
+    func body(content: Content) -> some View {
+        content.onChange(of: has, initial: true) { holding.set(has, for: session) }
+    }
+
+    /// Lets go when the page is gone for good. A page behind another tab or under another page still has its changes, and
+    /// only disappears.
+    @MainActor private final class Holding {
+        private var held: Session?
+
+        func set(_ has: Bool, for session: Session?) {
+            guard has != (held != nil) else { return }
+            (has ? session : held)?.hold(unsaved: has)
+            held = has ? session : nil
+        }
+
+        deinit {
+            guard let held else { return }
+            Task { @MainActor in held.hold(unsaved: false) }
+        }
+    }
+}
+
 /// A sheet for something new, or an edit with something to save: Cancel at the leading end, and what saves at the trailing end.
 /// Leaving it with changes asks first.
 struct FormSheet<Fields: View>: View {
@@ -90,6 +123,7 @@ struct FormSheet<Fields: View>: View {
                 }
         }
         .interactiveDismissDisabled(hasChanges || isBusy)
+        .unsaved(hasChanges)
         .background { SwipedAway { if hasChanges, !isBusy { isLeaving = true } } }
         .confirm(
             "Leave without saving?", isPresented: $isLeaving, message: "Your changes to these settings will be lost.", action: "Leave",

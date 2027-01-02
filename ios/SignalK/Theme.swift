@@ -64,6 +64,13 @@ private struct Themed: ViewModifier {
     @AppStorage("lastAutomatic") private var last = ""
     @Environment(Servers.self) private var servers
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isSigningInAgain) private var isSigningInAgain
+    @State private var layer = UUID()
+
+    /// The boat whose sign-in ended while someone was changing it, when this is the layer they see.
+    private var signingInAgain: Binding<Bool> {
+        Binding { !isSigningInAgain && servers.layers.last == layer && servers.open?.signInEndedFor != nil } set: { _ in }
+    }
 
     func body(content: Content) -> some View {
         let conditions = servers.open?.conditions
@@ -75,6 +82,18 @@ private struct Themed: ViewModifier {
             .tint(Color(rgb: look.palette.primary, through: filter))
             .colorMultiply(Color(rgb: filter))
             .preferredColorScheme(chosen.map { $0 == .light ? .light : .dark })
+            .onAppear { if !isSigningInAgain, !servers.layers.contains(layer) { servers.layers.append(layer) } }
+            .onDisappear { servers.layers.removeAll { $0 == layer } }
+            // Over whatever is open, a form's sheet included, which stays as it was underneath.
+            .sheet(isPresented: signingInAgain) {
+                if let session = servers.open {
+                    NavigationStack { SignInView(session: session, again: session.signInEndedFor) }
+                        .interactiveDismissDisabled()
+                        .themed()
+                        // Outside its colors, which would otherwise count it as a layer and close it.
+                        .environment(\.isSigningInAgain, true)
+                }
+            }
             .onChange(of: conditions, initial: true) {
                 guard appearance == .automatic, conditions != nil else { return }
                 last = chosen?.rawValue ?? ""
@@ -95,6 +114,11 @@ nonisolated struct Wrong: ShapeStyle {
 
 nonisolated extension ShapeStyle where Self == Wrong {
     static var wrong: Wrong { Wrong() }
+}
+
+extension EnvironmentValues {
+    /// Inside the sheet that asks for a sign-in again, which is no layer to open another over.
+    @Entry var isSigningInAgain = false
 }
 
 nonisolated extension EnvironmentValues {
