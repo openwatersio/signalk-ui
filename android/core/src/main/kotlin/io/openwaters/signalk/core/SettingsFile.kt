@@ -189,6 +189,7 @@ internal fun isSame(one: JsonElement?, other: JsonElement?) = one?.text == other
 /** Whether two values hold the same, in whatever order their fields are and however a number was written. */
 fun JsonElement.holdsSameAs(other: JsonElement): Boolean = when {
     this is JsonObject && other is JsonObject -> keys == other.keys && all { (key, value) -> value.holdsSameAs(other.getValue(key)) }
+    this is JsonArray && other is JsonArray -> size == other.size && indices.all { this[it].holdsSameAs(other[it]) }
     else -> isSame(this, other)
 }
 
