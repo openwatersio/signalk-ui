@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { request, ServerError } from '@/server/http'
+import { NOT_AN_ANSWER, request, ServerError } from '@/server/http'
 import type { PreferredUnits } from './model'
 import type { DisplayUnits } from './units'
 import { queries, useAdminQuery, useIsAdmin, useLogin } from '@/server/queries'
@@ -109,7 +109,12 @@ const OWN = '/signalk/v1/applicationData/user/unitpreferences/1.0.0'
 export const unitQueries = {
   presets: queryOptions({
     queryKey: ['unitPresets'],
-    queryFn: () => request<PresetList>(`${BASE}/presets`)
+    queryFn: async () => {
+      const list = await request<PresetList>(`${BASE}/presets`)
+      // The server sends both even when there are none. Without them every ID and name would look free.
+      if (!Array.isArray(list?.builtIn) || !Array.isArray(list?.custom)) throw new ServerError(0, NOT_AN_ANSWER)
+      return list
+    }
   }),
   preset: (name: string) =>
     queryOptions({
@@ -295,6 +300,9 @@ export function importTarget(fileName: string, preset: Preset & { name: string }
   }
 }
 
+/** What a name that another preset has is refused with, while it is typed and when it is saved. */
+export const NAME_TAKEN = 'Another preset has this name'
+
 /** Another preset's name, which a preset can't share. */
 export const isNameTaken = (name: string, id: string, list: PresetList) => namesIn(list, id).includes(name.trim())
 
@@ -310,7 +318,7 @@ export const hasDecimals = (preference: UnitPreference) =>
   !preference.displayFormat || DECIMALS.includes(preference.displayFormat)
 
 /** A custom preset with a new name and units. Whatever else it holds stays. */
-export const changedPreset = (preset: Preset, name: string, categories: Record<string, UnitPreference>): Preset => ({
+export const changedPreset = (preset: Preset, name: string, categories: Record<string, UnitPreference>) => ({
   ...preset,
   version: preset.version ?? '1.0.0',
   name,
@@ -323,7 +331,7 @@ export const copiedPreset = (
   title: string,
   name: string,
   categories: Record<string, UnitPreference>
-): Preset => ({ ...changedPreset(preset, name, categories), description: `Started from ${title}.` })
+) => ({ ...changedPreset(preset, name, categories), description: `Started from ${title}.` })
 
 /** What deleting a preset does to the people who use it, for the question that asks first. */
 export const whatDeletingDoes = (id: string, boat: string | undefined, list?: PresetList) =>
@@ -420,23 +428,59 @@ const setUnfinished = (warning: string | undefined) => {
 }
 export const useUnitsWarning = () => useSyncExternalStore(watchUnfinished, () => unfinished)
 
-/** Saves a custom preset, new or changed. Answers with a warning if open pages weren't told. Admins only. */
-export function useSavePreset() {
+/** A preset and the ID to save it under. */
+interface Placed {
+  id: string
+  preset: Preset
+}
+
+/** Where a change to a custom preset goes. One that was deleted isn't made again. */
+export function changedPlace(id: string, preset: Preset & { name: string }, list: PresetList): Placed {
+  if (!list.custom?.some((p) => p.name === id)) throw new ServerError(404, 'There’s no such preset')
+  if (isNameTaken(preset.name, id, list)) throw new ServerError(409, NAME_TAKEN)
+  return { id, preset }
+}
+
+/** Where a new preset goes: under an ID that nothing has. */
+export function newPlace(preset: Preset & { name: string }, list: PresetList): Placed {
+  if (isNameTaken(preset.name, '', list)) throw new ServerError(409, NAME_TAKEN)
+  const taken = [...(list.builtIn ?? []), ...(list.custom ?? [])].map((p) => p.name)
+  return { id: presetId(preset.name, taken), preset }
+}
+
+/**
+ * Saves a custom preset where `place` says, given the presets there are right before, since another admin may have made,
+ * renamed or deleted one since the page opened. Nothing is saved when it throws or gives no place. The server can't be
+ * told to save only if nothing changed (docs/server-issues.md), so the moment between isn't covered. Answers with the
+ * ID, and a warning if open pages weren't told. Admins only.
+ *
+ * `onError` is called even when the page has changed to say that the preset is gone.
+ */
+export function useSavePreset(onError: (error: Error) => void) {
   const client = useQueryClient()
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async ({ id, preset }: { id: string; preset: Preset }) => {
-      await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'PUT', body: preset })
-      return resendUnits(client)
+    mutationFn: async (place: (list: PresetList) => Placed | undefined) => {
+      // A read that is already on its way would be joined, and may be older than the save.
+      await client.cancelQueries({ queryKey: unitQueries.presets.queryKey })
+      const placed = place(await client.fetchQuery({ ...unitQueries.presets, staleTime: 0 }))
+      if (!placed) return undefined
+      const { id, preset } = placed
+      try {
+        await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'PUT', body: preset })
+        const warning = await resendUnits(client)
+        setUnfinished(warning)
+        return { id, warning }
+      } finally {
+        // Even a failed save may have been stored, if only its answer was lost.
+        await Promise.all([
+          refresh(),
+          client.invalidateQueries({ queryKey: unitQueries.presets.queryKey }),
+          client.invalidateQueries({ queryKey: unitQueries.preset(id).queryKey })
+        ])
+      }
     },
-    onSuccess: setUnfinished,
-    // Even a failed save may have been stored, if only its answer was lost.
-    onSettled: (_, __, { id }) =>
-      Promise.all([
-        refresh(),
-        client.invalidateQueries({ queryKey: unitQueries.presets.queryKey }),
-        client.invalidateQueries({ queryKey: unitQueries.preset(id).queryKey })
-      ])
+    onError
   })
 }
 

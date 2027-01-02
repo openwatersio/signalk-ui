@@ -123,7 +123,7 @@ Until someone chooses, the photo suits what the boat reports:
 | Setting | Water temperature: warm is the tropics and cold the high latitudes |
 | Moon | `environment.moon.fraction`, at night |
 
-Foul weather on its way wins over a fair sky now. The photos that fit best take turns, one a day, and a button beside the credit moves on to the next. At night only dim photos are chosen. From dusk to dawn any photo is dimmed to the same limit, and so is one on a boat that doesn't say how light it is, when the colors are Dark.
+Foul weather on its way wins over a fair sky now. A forecast step applies from its time until the next step's, and the last for as long as the narrowest gap between the steps, or an hour when it is the only one. The fair sky is what the boat publishes as the weather now, then the step that applies now, then the next one when it starts within a step from now and within 12 hours; a forecast that ended or has yet to start says nothing of the sky. The photos that fit best take turns, one a day, and a button beside the credit moves on to the next. At night only dim photos are chosen. From dusk to dawn any photo is dimmed to the same limit, and so is one on a boat that doesn't say how light it is, when the colors are Dark.
 
 ### Choosing
 
@@ -307,7 +307,7 @@ Each dashboard has its own spacing, chosen in its "…" menu while editing. The 
 
 | Spacing | What it does |
 | --- | --- |
-| **None** | Panes and widgets touch each other and the edges of the page, with a thin line between them. They have no rounded corners, and widgets no surface of their own, except over a photo, where their glass keeps them readable |
+| **None** | Panes and widgets touch each other and the edges of the page, with one thin line between two, fainter over a photo and on the dark page. They have no rounded corners, and widgets no surface of their own. Over a photo one sheet of glass behind all the widgets keeps them readable, and an empty space shows the photo |
 | **Tight** | 8 px between panes and widgets, and between them and the edges of the page. A new dashboard starts with it |
 | **Loose** | The same with 16 px. A dashboard saved by version 0.1 or 0.2 has it until someone chooses, since those had more space than tight |
 
@@ -346,7 +346,7 @@ A drawing is the dashboard's own widgets with what the boat reports, laid out as
 
 What is built differs in three ways. Home comes with the first dashboard and isn't offered again. Electrical has nothing for an inverter, which has no widget. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
-Versions 0.1 and 0.2 saved a dashboard made from a template by the template's id in a field called `preset`, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens, and is packed in the order someone gave it, without places. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
+Versions 0.1 and 0.2 saved a dashboard made from a template by the template's id in a field called `preset`, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens, and is packed in the order someone gave it, without places. The devices that order doesn't name follow by name, as on a new dashboard: those of the kind a template names first come first, then by name, with the numbers in a name counted as numbers. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
 ## Later
 

@@ -1,5 +1,6 @@
 import type { ServerPlugin, Status, Store, StoreEntry, Webapp } from '@/server/types'
 import { STARTER_ENTRIES } from './starterSet'
+import { compareVersions } from './versions'
 
 /** What is happening to a plugin's package. Everything after `done` needs a restart to take effect. */
 export interface Change {
@@ -65,10 +66,15 @@ interface Sources {
   webapps?: Webapp[]
   store?: Store
   statuses?: Status[]
+  /** Signal K's own version, once it is known. */
+  server?: string
 }
 
 /** The store lists Signal K's own update among the plugins while it installs, and when that failed. */
 export const SERVER_PACKAGE = 'signalk-server'
+
+/** Signal K's own update is a change to restart for and to say failed, but not a plugin to list. */
+export const isPlugin = (e: Plugin) => e.id !== SERVER_PACKAGE
 
 const HIDDEN = new Set(['@signalk/server-admin-ui'])
 // The server reports which plugins it comes with, but not webapps.
@@ -99,7 +105,7 @@ export const buildPlugins = ({ statuses, ...sources }: Sources): Plugin[] =>
  * Every package, with what each plugin said when it was fetched. The store has thousands, so this is kept apart from the
  * statuses, which can change every second.
  */
-export function listPlugins({ plugins = [], webapps = [], store }: Omit<Sources, 'statuses'>): Plugin[] {
+export function listPlugins({ plugins = [], webapps = [], store, server }: Omit<Sources, 'statuses'>): Plugin[] {
   const entries = new Map<string, StoreEntry>()
   for (const list of [store?.available, store?.installed, store?.installing]) {
     for (const entry of list ?? []) entries.set(entry.name, { ...entries.get(entry.name), ...entry })
@@ -123,8 +129,24 @@ export function listPlugins({ plugins = [], webapps = [], store }: Omit<Sources,
       const checks = ['compatible', 'loads', 'activates'].map(
         (check) => entry?.indicators?.checks?.find((c) => c.id === check)?.status
       )
-      const installedVersion = plugin?.version ?? webapp?.version ?? onServer.get(id)?.installedVersion
+      const changed = changing.get(id)
+      // One that is being changed is no longer listed as installed, and says itself which version is.
+      const installedVersion =
+        plugin?.version ?? webapp?.version ?? onServer.get(id)?.installedVersion ?? changed?.installedVersion
       const isOpenable = webapp && id !== THIS_UI && (!plugin || plugin.data?.enabled)
+      const listed = updates.get(id)
+      // Signal K lists one whose update failed as being changed, and no longer among the updates, until another try
+      // works or it restarts. The update is then the version still on offer, when it is the newer of two plain versions.
+      // Not after a removal failed: whether updates of it are disabled is said only among the updates, so the update
+      // can't be told to be allowed.
+      const isFailedUpdate = !!changed?.installFailed && !changed.isRemove && id !== SERVER_PACKAGE
+      // Without the internet the store offers nothing, and what failed still names the version it was putting in.
+      // With the internet only what the store offers is an update: the version that failed may be one someone chose.
+      // A test version is only ever someone's choice, so it isn't offered again as an update either way.
+      const failedAt = changed?.pendingVersion?.split('+')[0]!.includes('-') ? undefined : changed?.pendingVersion
+      const again = store?.storeAvailable === false ? failedAt : entry?.version
+      const offered = isFailedUpdate && isNewer(again, installedVersion) ? again : undefined
+      const update = listed?.version ?? offered
       return {
         id,
         name: nameOf(id, given, plugin?.name),
@@ -161,15 +183,21 @@ export function listPlugins({ plugins = [], webapps = [], store }: Omit<Sources,
               state: plugin && stateOf(plugin),
               cantRun: plugin?.type === 'wasm' && plugin.state === 'disabled',
               status: plugin?.statusMessage ? { message: plugin.statusMessage } : undefined,
-              update: updates.get(id)?.updateDisabled ? undefined : updates.get(id)?.version,
-              blockedUpdate: updates.get(id)?.updateDisabled ? updates.get(id)?.version : undefined
+              update: listed?.updateDisabled ? undefined : update,
+              blockedUpdate: listed?.updateDisabled ? listed.version : undefined
             }
           : undefined,
-        change: changeOf(changing.get(id), !!installedVersion)
+        change: changeOf(changed, !!installedVersion, namesWhatWaits(server))
       }
     })
     .sort((a, b) => byName.compare(a.name, b.name))
 }
+
+const VERSION = /^\d+\.\d+\.\d+(?:[-+]|$)/
+
+/** Whether both are versions and the first is the newer. One that isn't a version can't be compared. */
+const isNewer = (version?: string, than?: string) =>
+  !!version && !!than && VERSION.test(version) && VERSION.test(than) && compareVersions(version, than) > 0
 
 /** The same packages with what each plugin says now. One that has said nothing is the same object as before. */
 export function withStatuses(all: Plugin[], statuses: Status[] = []): Plugin[] {
@@ -221,9 +249,19 @@ function stateOf(plugin: ServerPlugin) {
   return hasSettings && !plugin.bundled && plugin.data?.configuration == null ? 'setup' : 'off'
 }
 
-function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | undefined {
+/** The first Signal K that names the version an install or update waits to put in, test versions of it included. */
+const NAMES_SINCE = '2.31.0-0'
+
+/** False for a server too old to name it, and until its version is known. */
+const namesWhatWaits = (server?: string) => !!server && compareVersions(server, NAMES_SINCE) >= 0
+
+function changeOf(entry: StoreEntry | undefined, installed: boolean, namesVersion: boolean): Change | undefined {
   if (!entry) return undefined
-  const kind = entry.isRemove || entry.isRemoving ? 'uninstall' : installed ? 'update' : 'install'
+  // Signal K doesn't say what a change that waits its turn is. One that installs a version names it, and a removal
+  // names none, so what is installed and waits for no version waits to be removed. An older Signal K names no version
+  // for either, and there it goes as an update.
+  const waitsToGo = namesVersion && !!entry.isWaiting && installed && !entry.pendingVersion
+  const kind = entry.isRemove || entry.isRemoving || waitsToGo ? 'uninstall' : installed ? 'update' : 'install'
   const version = entry.pendingVersion
   if (entry.isWaiting) return { step: 'waiting', kind, version }
   if (entry.isInstalling || entry.isRemoving) return { step: 'working', kind, version }
