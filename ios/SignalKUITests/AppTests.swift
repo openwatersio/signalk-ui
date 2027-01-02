@@ -1044,6 +1044,123 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(way.count(ask), 1)
     }
 
+    /// An admin sees what has an update, updates one, looks at its versions and uninstalls it. The server and npm are
+    /// answered for, so that nothing is installed or removed.
+    @MainActor func testUpdatingAndUninstallingAPlugin() async throws {
+        let (package, name) = ("signalk-test-sun", "Sun")
+        let (ask, remove, available) = ("POST /skServer/appstore/install-with-deps", "POST /skServer/appstore/remove/\(package)", "/skServer/appstore/available/")
+        let answer = try await admin("GET", available) as? [String: Any]
+        nonisolated(unsafe) var store = try XCTUnwrap(answer)
+        store["installed"] = [["name": package, "version": "1.2.0", "installedVersion": "1.0.0"]]
+        store["available"] = [
+            ["name": package, "version": "1.2.0", "description": "Sunrise and sunset", "isPlugin": true],
+            ["name": "signalk-test-moon", "version": "1.0.0", "description": "Moonrise and moonset", "isPlugin": true],
+        ]
+        // Signal K lists one that is changing among what it installs, and no longer among its updates.
+        func storeSaying(_ flags: [String: Any]?) throws -> (String, String) {
+            store["installing"] = flags.map { [["name": package].merging($0) { $1 }] } ?? []
+            store["updates"] = flags == nil ? [["name": package, "version": "1.2.0"]] : []
+            return ("application/json", String(decoding: try JSONSerialization.data(withJSONObject: store), as: UTF8.self))
+        }
+        let way = try await Way(to: servers[1])
+        way.pages["/skServer/plugins"] = (
+            "application/json",
+            #"[{"id":"sun","packageName":"\#(package)","name":"\#(name)","version":"1.0.0","bundled":false,"data":{"enabled":false},"schema":{"properties":{}}}]"#
+        )
+        way.pages[available] = try storeSaying(nil)
+        way.pages[ask] = ("application/json", #"{"queued": ["\#(package)"]}"#)
+        way.pages[remove] = ("application/json", #""Removing \#(package)...""#)
+        way.pages["/skServer/appstore/plugin/\(package)"] = ("application/json", #"{"name": "\#(package)", "version": "1.2.0", "requires": ["signalk-test-moon"]}"#)
+        way.pages["/skServer/appstore/datasize/\(package)"] = ("application/json", #"{"totalBytes": 12345, "fileCount": 2, "hasData": true}"#)
+        way.pages["/skServer/appstore/installLog/\(package)"] = ("application/json", #"{"log": "changed 1 package in 2s", "code": 0}"#)
+        way.pages["/npm/\(package)"] = (
+            "application/json", #"{"versions": {"0.9.0": {}, "1.0.0": {}, "1.1.0": {}, "1.2.0": {}, "2.0.0-beta.1": {}}, "dist-tags": {"latest": "1.2.0", "beta": "2.0.0-beta.1"}}"#
+        )
+        var arguments = ["npmRegistry": "\(way.address)/npm"]
+        if let look = ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"] { arguments["appearance"] = look }
+        launch(arguments)
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Plugins")
+        // Large text puts it below the screen.
+        func reach(_ element: XCUIElement) -> XCUIElement {
+            for _ in 0..<4 where !element.waitForExistence(timeout: 2) { app.swipeUp() }
+            return see(element)
+        }
+
+        // The versions there are, and the question about one that is older than what is installed. At large text the
+        // plugin is below the screen, under the boat's web apps.
+        let search = see(app.searchFields["Search installed plugins"])
+        search.tap()
+        search.typeText(name)
+        see(labeled(name)).tap()
+        see(app.buttons["Update"])
+        picture("1 Plugin", after: 1)
+        reach(app.buttons["Versions"]).tap()
+        see(app.navigationBars["Versions"])
+        see(app.staticTexts["Newest"])
+        see(app.staticTexts["Installed"])
+        picture("2 Versions", after: 1)
+        reach(app.buttons["Install 0.9.0"]).tap()
+        see(app.staticTexts["Install \(name) 0.9.0?"])
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "This version is older than the one installed")).firstMatch.exists)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(way.count(ask), 0)
+        goBack()
+        goBack()
+
+        // What has an update, and updating it from there.
+        see(labeled("1 update available")).tap()
+        see(app.navigationBars["Updates"])
+        see(app.staticTexts["1 available"])
+        see(app.staticTexts["1.0.0 to 1.2.0"])
+        XCTAssertTrue(app.buttons["Update all"].exists)
+        picture("3 Updates", after: 1)
+        // The new version needs a plugin that isn't installed, which the server installs with it.
+        see(app.buttons["Update \(name)"]).tap()
+        see(app.staticTexts["Update \(name)?"])
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "moon")).firstMatch.exists)
+        XCTAssertEqual(way.count(ask), 0)
+        way.pages[available] = try storeSaying(["isInstalling": true, "pendingVersion": "1.2.0"])
+        see(app.buttons["Update"].firstMatch).tap()
+        see(app.staticTexts["Updating"])
+        XCTAssertEqual(way.count(ask), 1)
+        // One that failed can be tried again, for the version it was going to.
+        way.pages[available] = try storeSaying(["installFailed": true, "pendingVersion": "1.2.0"])
+        XCTAssertTrue(appears(app.staticTexts["Update failed"], within: 30))
+        see(app.staticTexts["1 available"])
+        way.pages[available] = try storeSaying(["isInstalling": true, "pendingVersion": "1.2.0"])
+        see(app.buttons["Update \(name)"]).tap()
+        see(app.buttons["Update"].firstMatch).tap()
+        see(app.staticTexts["Updating"])
+        XCTAssertEqual(way.count(ask), 2)
+        way.pages[available] = try storeSaying([:])
+        XCTAssertTrue(appears(app.staticTexts["Updated"], within: 30))
+        see(app.staticTexts["Needs restart"])
+        XCTAssertFalse(app.buttons["Update all"].exists)
+        XCTAssertEqual(way.count(ask), 2)
+        picture("4 Updated", after: 1)
+
+        // Its own page says how it ended, and uninstalls it with or without what it saved.
+        see(labeled(name)).tap()
+        see(app.staticTexts["Updated. Restart Signal K to use the new version."])
+        reach(app.buttons["Uninstall"]).tap()
+        see(app.staticTexts["Its settings are kept, in case you install it again."])
+        let data = see(app.switches.containing(NSPredicate(format: "label CONTAINS %@", "Also delete its settings and data")).firstMatch)
+        data.switches.firstMatch.tap()
+        see(app.staticTexts["Its settings and data are deleted for good."])
+        picture("5 Uninstall", after: 1)
+        way.pages[available] = try storeSaying(["isRemove": true, "isRemoving": true])
+        app.buttons["Uninstall"].firstMatch.tap()
+        XCTAssertTrue(appears(app.buttons["Uninstalling…"], within: 30))
+        XCTAssertEqual(way.count(remove), 1)
+        way.pages[available] = try storeSaying(["isRemove": true])
+        XCTAssertTrue(appears(app.staticTexts["Uninstalled. Restart Signal K to finish."], within: 30))
+        XCTAssertFalse(app.buttons["Uninstall"].exists)
+        picture("6 Uninstalled", after: 1)
+    }
+
     /// An admin reads what a plugin is and what the server logs about it, and changes what it records.
     @MainActor func testPluginAboutAndLog() async throws {
         let list = "/skServer/plugins", id = "set-system-time"

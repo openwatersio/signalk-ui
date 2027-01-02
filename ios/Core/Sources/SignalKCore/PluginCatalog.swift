@@ -69,6 +69,15 @@ extension Plugin {
         "It needs \(names.formatted(.list(type: .and).locale(Locale(identifier: "en")))), which \(names.count > 1 ? "are" : "is") installed with it."
     }
 
+    /// The version an update installs: the newer one the store lists, or after a change that failed the newest one,
+    /// when that is newer than what is installed. Signal K leaves a plugin out of its updates while it lists it as
+    /// changing, a failed change included. An older version is never an update: it is chosen among the versions.
+    public var updateVersion: String? {
+        if let update = installed?.update { return change.map { $0.step == .failed } ?? true ? update : nil }
+        guard let installed, installed.blockedUpdate == nil, let change, change.kind == .update, change.step == .failed else { return nil }
+        return PluginVersions.compare(version, installed.version) > 0 ? version : nil
+    }
+
     /// What the button that began a change says while it happens.
     public var changeInProgress: String? {
         guard let change, change.isBusy else { return nil }

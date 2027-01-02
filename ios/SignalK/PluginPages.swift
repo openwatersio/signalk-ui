@@ -3,7 +3,7 @@ import SignalKServer
 import SwiftUI
 
 /// A page about one plugin, or that nothing is called that.
-private struct PluginFinder<Content: View>: View {
+struct PluginFinder<Content: View>: View {
     @Environment(Session.self) private var session
     let id: String
     @ViewBuilder let content: (Plugin) -> Content
@@ -75,6 +75,10 @@ struct PluginAboutPage: View {
                     }
                 }
                 Section("Details") { facts(plugin) }
+                // An installed one has this on its own page. Not while the server is busy with it.
+                if plugin.installed == nil, plugin.isListed, plugin.change?.step != .working {
+                    Section { NavigationLink("Versions", value: PluginStep.versions(plugin.id)) }
+                }
                 let showsChecks = detail?.hasChecks == true
                 if showsChecks || detail?.hasChanges == true {
                     Section {

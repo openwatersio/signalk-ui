@@ -64,6 +64,27 @@ struct PluginTests {
         #expect(Plugin.alongWith(["a", "b", "c"]) == "It needs a, b, and c, which are installed with it.")
     }
 
+    @Test func saysWhichVersionAnUpdateGoesTo() {
+        let plugins = json(#"[{"id": "a", "packageName": "a", "name": "A", "version": "1.0.0", "data": {}}]"#)
+        func one(_ store: String) -> Plugin { Plugin.all(plugins: plugins, store: json(store))[0] }
+        #expect(one(#"{"installed": [{"name": "a"}], "updates": [{"name": "a", "version": "1.2.0"}], "installing": []}"#).updateVersion == "1.2.0")
+        #expect(one(#"{"installed": [{"name": "a"}], "updates": [], "installing": []}"#).updateVersion == nil)
+        // Signal K lists one whose update failed as changing, and no longer among its updates.
+        let failed = one(#"{"installed": [{"name": "a", "version": "1.2.0"}], "updates": [], "installing": [{"name": "a", "installFailed": true, "pendingVersion": "1.2.0"}]}"#)
+        #expect(failed.updateVersion == "1.2.0" && failed.versions == "1.0.0 to 1.2.0")
+        // Not while it is on its way or done, and not one the server holds back.
+        #expect(one(#"{"installed": [{"name": "a"}], "updates": [], "installing": [{"name": "a", "isInstalling": true, "pendingVersion": "1.2.0"}]}"#).updateVersion == nil)
+        #expect(one(#"{"installed": [{"name": "a"}], "updates": [{"name": "a", "version": "1.2.0"}], "installing": [{"name": "a", "pendingVersion": "1.2.0"}]}"#).updateVersion == nil)
+        #expect(one(#"{"installed": [{"name": "a"}], "updates": [{"name": "a", "version": "1.2.0", "updateDisabled": true}], "installing": []}"#).updateVersion == nil)
+        // Whatever version failed, trying again goes to the newest.
+        #expect(one(#"{"installed": [{"name": "a", "version": "1.2.0"}], "updates": [], "installing": [{"name": "a", "installFailed": true, "pendingVersion": "1.1.0"}]}"#).updateVersion == "1.2.0")
+        // The newest is no update of something newer, such as a beta someone chose.
+        #expect(one(#"{"installed": [{"name": "a", "version": "0.9.0"}], "updates": [], "installing": [{"name": "a", "installFailed": true, "pendingVersion": "0.9.0"}]}"#).updateVersion == nil)
+        #expect(one(#"{"installed": [{"name": "a", "version": "1.0.0"}], "updates": [], "installing": [{"name": "a", "installFailed": true, "pendingVersion": "0.9.0"}]}"#).updateVersion == nil)
+        // An uninstall that failed isn't an update to try again.
+        #expect(one(#"{"installed": [{"name": "a"}], "updates": [], "installing": [{"name": "a", "isRemove": true, "installFailed": true}]}"#).updateVersion == nil)
+    }
+
     /// Signal K lists its own update among what it installs, and nowhere else.
     @Test func leavesSignalKItselfOutOfThePlugins() {
         for flags in [#""isWaiting": true"#, #""isInstalling": true"#, #""installFailed": true"#] {
@@ -101,8 +122,10 @@ struct PluginTests {
         // A server that lost the internet leaves out what isn't installed. The one asked for stays, as it was known.
         plugins.hear(store: json(#"{"available": [], "installed": [{"name": "a"}], "updates": [], "installing": [], "storeAvailable": false}"#))
         #expect(one("b")?.changeInProgress == "Installing…" && one("b")?.version == "1.0.0")
+        plugins.hear(held: ["a"], removing: ["a"])
+        #expect(one("a")?.change == Plugin.Change(step: .working, kind: .uninstall) && one("b") == nil)
         plugins.hear(held: [])
-        #expect(one("a")?.change == nil && one("b") == nil)
+        #expect(one("a")?.change == nil)
     }
 
     @Test func saysWhatHappensToOneInTheStore() {

@@ -152,7 +152,7 @@ public struct Plugin: Sendable, Equatable, Identifiable {
     public var versions: String? {
         guard let installed else { return nil }
         // Trying again after a failure goes to the newest.
-        let to = change?.step == .failed ? installed.update ?? change?.version : change?.version ?? installed.update
+        let to = change?.step == .failed ? updateVersion : change?.version ?? installed.update
         if let to { return "\(installed.version) to \(to)" }
         // Only the server knows what it installed, and an old one doesn't say.
         return change?.step == .done ? nil : installed.version
@@ -442,6 +442,7 @@ public struct Plugins: Sendable {
     private var statuses: JSON?
     /// What was known of each package someone asked to install, when they asked.
     private var held: [String: Plugin?] = [:]
+    private var removing: Set<String> = []
     /// Every package, before what each says now. The store has hundreds, and a status can change every second.
     private var listed: [Plugin] = []
 
@@ -493,8 +494,11 @@ public struct Plugins: Sendable {
     /// The packages someone asked to install here, of which the server hasn't said yet what became. Each counts as
     /// being installed until the store lists it as changing, so that a restart that waits for it has its reason on
     /// screen. One that the store leaves out meanwhile, as a server without the internet does, stays as it was known.
-    public mutating func hear(held: Set<String>) {
-        if held == Set(self.held.keys) { return }
+    ///
+    /// - Parameter removing: Those of them that are being uninstalled.
+    public mutating func hear(held: Set<String>, removing: Set<String> = []) {
+        if held == Set(self.held.keys), removing == self.removing { return }
+        self.removing = removing
         self.held = Dictionary(uniqueKeysWithValues: held.map { id in (id, self.held[id].flatMap(\.self) ?? listed.first { $0.id == id }) })
         say()
     }
@@ -540,7 +544,7 @@ public struct Plugins: Sendable {
             func underWay(_ plugin: Plugin) -> Plugin {
                 guard held[plugin.id] != nil, plugin.change?.step != .working, plugin.change?.step != .waiting else { return plugin }
                 var plugin = plugin
-                plugin.change = Plugin.Change(step: .working, kind: plugin.installed == nil ? .install : .update)
+                plugin.change = Plugin.Change(step: .working, kind: removing.contains(plugin.id) ? .uninstall : plugin.installed == nil ? .install : .update)
                 return plugin
             }
             let known = Set(all.map(\.id))

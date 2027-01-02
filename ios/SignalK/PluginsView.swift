@@ -10,6 +10,9 @@ enum PluginStep: Hashable {
     case store(String)
     case allPlugins
     case category(Int)
+    /// The plugins with a newer version, and the versions there are of one.
+    case updates
+    case versions(String)
     /// What the store says about a plugin, what checks found about it, and what the server logs about it.
     case about(String)
     case checks(String)
@@ -60,6 +63,8 @@ struct PluginsView: View {
                     case .store(let query): PluginStorePage(query: query)
                     case .allPlugins: AllPluginsPage()
                     case .category(let index): PluginCategoryPage(index: index)
+                    case .updates: PluginUpdatesPage()
+                    case .versions(let id): PluginVersionsPage(id: id)
                     case .about(let id): PluginAboutPage(id: id)
                     case .checks(let id): PluginChecksPage(id: id)
                     case .log(let id): PluginLogPage(id: id)
@@ -95,10 +100,10 @@ struct PluginsView: View {
             }
         } else if !found.isEmpty {
             List {
-                let updates = plugins.installed.filter(\.hasUpdate).count
-                if updates > 0, let page = session.pluginsPage("/plugins/updates") {
+                let updates = plugins.installed.filter { $0.updateVersion != nil }.count
+                if updates > 0 {
                     Section {
-                        NavigationLink(value: page) {
+                        NavigationLink(value: PluginStep.updates) {
                             Label(updates == 1 ? "1 update available" : "\(updates) updates available", systemImage: "arrow.up.circle")
                         }
                     }
@@ -107,7 +112,11 @@ struct PluginsView: View {
                     Section(group.title) { ForEach(group.plugins) { PluginRow(plugin: $0) } }
                 }
             }
-            .refreshable { await session.reloadHousekeeping() }
+            // Pulling down also has the server ask npm again what there is.
+            .refreshable {
+                try? await session.checkForUpdates()
+                await session.reloadHousekeeping()
+            }
         } else if filter != .all {
             ContentUnavailableView {
                 MessageLabel(asked.isEmpty ? filter.empty : "Nothing here matches “\(asked)”", systemImage: "line.3.horizontal.decrease")
@@ -221,6 +230,9 @@ private struct PluginPage: View {
     /// How many times Save found something wrong.
     @State private var checks = 0
     @State private var isLeaving = false
+    @State private var request: InstallRequest?
+    @State private var isUninstalling = false
+    @State private var uninstallProblem: String?
 
     var body: some View {
         Group {
@@ -349,6 +361,9 @@ private struct PluginPage: View {
                 }
             }
             ChangeNotice(plugin: plugin)
+            if plugin.change?.step != .done {
+                MainInstallButton(plugin: plugin, version: plugin.updateVersion, request: $request).installs($request)
+            }
             if installed.cantRun {
                 Section {
                     Text("This plugin can’t run, because WebAssembly is disabled on this server.")
@@ -393,6 +408,10 @@ private struct PluginPage: View {
                         if installed.blockedUpdate != nil { Text("Updates are disabled on this server") }
                     }
                 }
+                // Not while the server holds this one where it is.
+                if plugin.isListed, installed.blockedUpdate == nil, plugin.change?.step != .working {
+                    NavigationLink("Versions", value: PluginStep.versions(plugin.id))
+                }
             }
             if let running = installed.plugin {
                 if let settings {
@@ -412,7 +431,18 @@ private struct PluginPage: View {
                     Section { NavigationLink("Settings", value: web) }
                 }
             }
+            // One that comes with Signal K stays.
+            if !installed.isBundled, plugin.change?.kind != .uninstall, plugin.change?.isBusy != true {
+                Section {
+                    Button("Uninstall", role: .destructive) { isUninstalling = true }
+                        .disabled(session.installsAsked.contains(plugin.id) || session.serverRestart?.isUnderWay == true)
+                }
+            }
         }
+        .sheet(isPresented: $isUninstalling) { UninstallSheet(plugin: plugin) { uninstallProblem = $0 } }
+        .notice(
+            "Couldn’t uninstall \(plugin.name)", isPresented: Binding { uninstallProblem != nil } set: { if !$0 { uninstallProblem = nil } },
+            message: uninstallProblem ?? "")
     }
 
     private func enable(_ isEnabled: Bool, _ running: Plugin.Running) {

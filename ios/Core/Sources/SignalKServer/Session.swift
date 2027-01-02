@@ -185,17 +185,21 @@ public final class Session: Identifiable {
             guard installsAsked != oldValue else { return }
             housekeeping.isHolding = !installsAsked.isEmpty
             var next = plugins
-            next.hear(held: installsAsked)
+            next.hear(held: installsAsked, removing: removalsAsked)
             plugins = next
         }
     }
+    /// Which of them are uninstalls.
+    @ObservationIgnored var removalsAsked: Set<String> = []
     /// What is known of each of them from when its request is sent. Once the server has answered, or its answer was
     /// lost, a reading of the store settles the ones it lists as over, and npm's log the others.
     @ObservationIgnored var installsHeld: [String: Install] = [:]
 
-    /// One request to install a version of a package, from when it is sent until Signal K has said what came of it.
+    /// One request to install a version of a package, or to remove one, from when it is sent until Signal K has said what
+    /// came of it.
     struct Install: Equatable {
-        let version: String
+        /// The version asked for. Nothing for a removal.
+        let version: String?
         /// The connection it was asked on.
         let link: Connection
         /// Which start of Signal K it was asked of, by the id it sends when a connection opens. It forgets its queue
@@ -238,9 +242,10 @@ public final class Session: Identifiable {
         /// Signal K gives the version of an install, and marks a removal once it is its turn. One that waits its turn
         /// without a version is a removal.
         func isListed(by entry: JSON) -> Bool {
-            if entry["isRemove"]?.bool == true || entry["isRemoving"]?.bool == true { return false }
+            let isRemoval = entry["isRemove"]?.bool == true || entry["isRemoving"]?.bool == true
             if let version = entry["pendingVersion"]?.string { return version == self.version }
-            return entry["isWaiting"]?.bool != true
+            if version == nil { return isRemoval || entry["isWaiting"]?.bool == true }
+            return !isRemoval && entry["isWaiting"]?.bool != true
         }
 
         mutating func begin() { (earlier, isEarlierUnknown) = (nil, false) }
@@ -1262,7 +1267,7 @@ public final class Session: Identifiable {
         for entry in changing {
             guard let package = entry["name"]?.string else { continue }
             let isWaiting = entry["isWaiting"]?.bool == true
-            guard isWaiting || entry["isInstalling"]?.bool == true else { continue }
+            guard isWaiting || entry["isInstalling"]?.bool == true || entry["isRemoving"]?.bool == true else { continue }
             atWork.insert(package)
             guard var held = installsHeld[package] else { continue }
             // A reading begun before the request is of something else.
@@ -1363,7 +1368,11 @@ public final class Session: Identifiable {
                 continue
             }
             guard self.link === link, forgotten == installsForgotten else { return }
-            let log = said.flatMap { $0["version"]?.string == asked.version && $0 != asked.earlier ? $0.object : nil }
+            let log = said.flatMap { said in
+                // A removal's log has no version.
+                let isSame = said["version"]?.string == asked.version && (said["isRemove"]?.bool == true) == (asked.version == nil)
+                return isSame && said != asked.earlier ? said.object : nil
+            }
             let isOver = log?.keys.contains("code") == true && !asked.isEarlierUnknown
             let isAtWork = log?.keys.contains("code") == false
             guard installsHeld[package].map({ $0 == asked }) == true else { continue }
