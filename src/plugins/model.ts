@@ -71,6 +71,9 @@ interface Sources {
 /** The store lists Signal K's own update among the plugins while it installs, and when that failed. */
 export const SERVER_PACKAGE = 'signalk-server'
 
+/** Signal K's own update is a change to restart for and to say failed, but not a plugin to list. */
+export const isPlugin = (e: Plugin) => e.id !== SERVER_PACKAGE
+
 const HIDDEN = new Set(['@signalk/server-admin-ui'])
 // The server reports which plugins it comes with, but not webapps.
 const BUNDLED_WEBAPPS = new Set(['@signalk/instrumentpanel'])

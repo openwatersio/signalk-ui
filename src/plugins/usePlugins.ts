@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ServerError } from '@/server/http'
 import { queries } from '@/server/queries'
 import { browse } from './catalog'
-import { listPlugins, withStatuses, type Plugin } from './model'
+import { SERVER_PACKAGE, isPlugin, listPlugins, withStatuses, type Plugin } from './model'
 import type { ServerPlugin, Status, Store, Webapp } from '@/server/types'
 
 // While npm is working the server sends events, but a missed one would leave "Installing…" up forever.
@@ -58,10 +58,14 @@ export function usePlugins({ kept = false } = {}) {
 
 export function usePlugin(id: string) {
   const { all, ...rest } = usePlugins()
-  return { plugin: all.find((e) => e.id === id), ...rest }
+  return { plugin: all.find((e) => e.id === id && isPlugin(e)), ...rest }
 }
+
+/** How far Signal K's own update is, which the store lists among the plugins being changed. */
+export const useServerChange = () => usePlugins().all.find((e) => e.id === SERVER_PACKAGE)?.change
 
 export function useCatalog() {
   const plugins = usePlugins()
-  return { ...plugins, ...useMemo(() => browse(plugins.all), [plugins.all]) }
+  const all = useMemo(() => plugins.all.filter(isPlugin), [plugins.all])
+  return { ...plugins, all, ...useMemo(() => browse(all), [all]) }
 }

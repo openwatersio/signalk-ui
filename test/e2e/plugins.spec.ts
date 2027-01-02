@@ -530,6 +530,40 @@ test('says when the versions can’t be loaded, or the server won’t change the
   await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
 })
 
+test('leaves Signal K’s own update out of the plugins', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // What Signal K lists of itself while it installs its own update: one entry among what is changing.
+  const itself = { name: 'signalk-server', version: '99.0.0', isPlugin: false, isWebapp: false, npmUrl: null }
+  let more: object = { isInstalling: true }
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    await route.fulfill({ response, json: { ...store, serverUpdate: '99.0.0', installing: [{ ...itself, ...more }] } })
+  })
+  await page.goto('#/plugins')
+  await expect(page.getByRole('heading', { name: 'Installed' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'New' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Server', { exact: true })).toHaveCount(0)
+
+  // Nor when it failed, which is no plugin's problem.
+  more = { installFailed: true }
+  await page.goto('#/plugins?show=problems')
+  await page.reload()
+  await page.getByRole('link', { name: /Notifications/ }).click()
+  await expect(page.getByText('Couldn’t update Signal K')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('No problems')).toBeVisible()
+
+  // It has no plugin's page either.
+  await page.goto('#/plugins/signalk-server')
+  await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
+  await expect(page.getByText('There’s nothing called signalk-server.')).toBeVisible()
+
+  await page.goto('#/plugins/add?q=server')
+  await expect(page.getByRole('main').getByRole('link').first()).toBeVisible()
+  await expect(page.getByRole('main').getByText('Server', { exact: true })).toHaveCount(0)
+})
+
 /**
  * The store as Signal K sends it after an update failed: the plugin is among what is changing and what is on offer, and
  * no longer among the updates or what is installed.
