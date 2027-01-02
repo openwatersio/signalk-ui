@@ -658,7 +658,8 @@ final class AppTests: XCTestCase {
     /// have no data logs, so there it sees that there are none.
     @MainActor func testDataLogs() async throws {
         let server = Boat(address: servers[1])
-        let before = try XCTUnwrap(try await admin("GET", "/skServer/settings") as? [String: Any])
+        let answer = try await admin("GET", "/skServer/settings") as? [String: Any]
+        let before = try XCTUnwrap(answer)
         let allowed = (before["options"] as? [String: Any])?["enablePluginLogging"] as? Bool ?? false
         addTeardownBlock { try await server.admin("PUT", "/skServer/settings", ["options": ["enablePluginLogging": allowed]]) }
         let files = (try await admin("GET", "/skServer/logfiles/") as? [String] ?? []).sorted(by: >)
@@ -692,7 +693,7 @@ final class AppTests: XCTestCase {
             picture("1 Data logs", after: 1)
             app.buttons["Download \(newest)"].tap()
             // The system's screen for where a file goes.
-            see(app.buttons["Move"])
+            see(app.buttons["DOCPicker.actionButton"])
             picture("2 Saving a file", after: 1)
             app.buttons["Cancel"].firstMatch.tap()
         } else {
