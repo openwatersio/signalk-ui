@@ -182,7 +182,7 @@ struct MainInstallButton: View {
     @Binding var request: InstallRequest?
 
     var body: some View {
-        // Asked, and not yet in what the server lists as changing.
+        // Asked, and the server hasn't said what came of it.
         let isStarting = session.installsAsked.contains(plugin.id) || request != nil
         let words = plugin.changeInProgress
         if words != nil || version?.isEmpty == false {
