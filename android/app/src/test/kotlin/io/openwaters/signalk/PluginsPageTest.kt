@@ -29,6 +29,7 @@ import io.openwaters.signalk.server.ServerError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,7 +81,7 @@ class PluginsPageTest {
         compose.onNodeWithText("Chart").performClick()
         compose.onNodeWithContentDescription("Install a plugin").performClick()
         compose.onNodeWithContentDescription("1 update available").performClick()
-        assertEquals(listOf("Plugin(id=chart)", "AddPlugin(query=)", "Web(page=/plugins/updates)"), did)
+        assertEquals(listOf("Plugin(id=chart)", "AddPlugin(query=)", "PluginUpdates"), did)
     }
 
     @Test fun aSearchNarrowsTheListAndOffersTheWholeStoreWhenNothingMatches() {
@@ -161,9 +162,24 @@ class PluginsPageTest {
         compose.onNodeWithContentDescription("wind enabled").assertIsOff().assertIsNotEnabled()
         answer.complete(Unit)
         for (row in listOf("Data", "Log", "About")) compose.onNodeWithText(row).performClick()
-        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "Web(page=/plugins/signalk-wind/about)"), did)
+        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "PluginAbout(id=signalk-wind)"), did)
         // It has no settings.
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
+    }
+
+    @Test fun aPluginsMenuOpensItsVersionsWhenTheStoreListsIt() {
+        val store = """{"available":[],"installed":[{"name":"signalk-wind","version":"1.0.0","installedVersion":"1.0.0"}],"updates":[],"installing":[]}"""
+        showOne("signalk-wind", listed.withStore(Json.parseToJsonElement(store)))
+        compose.onNodeWithContentDescription("More").performClick()
+        // Its checks are a row of About.
+        compose.onAllNodesWithText("Checks").assertCountEquals(0)
+        compose.onNodeWithText("Versions").performClick()
+        assertEquals(listOf("PluginVersions(id=signalk-wind)"), did)
+    }
+
+    @Test fun aPluginTheStoreDoesNotListHasNoVersionsToChoose() {
+        showOne("signalk-wind")
+        compose.onAllNodesWithContentDescription("More").assertCountEquals(0)
     }
 
     @Test fun aPluginThatNeedsSettingsSaysSoAndStaysOff() {
@@ -232,7 +248,7 @@ class PluginsPageTest {
     }
 
     @Test fun settingsTheAppCannotDrawOpenTheWebUIsPage() {
-        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"}}}}"""
+        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","minItems":1,"items":{"type":"string"}}}}"""
         showOne("signalk-lists", Plugins().withLists(Json.parseToJsonElement("[${plugin("lists", more = lists)}]"), Json.parseToJsonElement("[]")))
         compose.onNodeWithText("Settings").performClick()
         assertEquals(listOf("Web(page=/plugins/signalk-lists)"), did)

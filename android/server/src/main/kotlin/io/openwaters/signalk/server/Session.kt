@@ -271,6 +271,13 @@ class Session(
     internal var catalogReadAt: Long? = null
     /** How often Check for updates has made the store's offer old. */
     internal var catalogChecks = 0
+    /** Where npm is, which a test puts elsewhere. */
+    internal var npmUrl = "https://registry.npmjs.org"
+    /** The read of what the store offers as updates that is under way, which every update asked for meanwhile goes by. */
+    internal var updateOffers: Offers? = null
+
+    /** What the store offers as updates, while it is being read, for whoever was signed in to the boat at that address then. */
+    internal class Offers(val era: Int, val url: String, val read: Deferred<Map<String, String>>)
     internal val installsNow = MutableStateFlow(emptySet<String>())
     /** Which request holds each of them, so that one from before a change of boat or of who is signed in lets go of nothing. */
     internal val installHolders = java.util.concurrent.ConcurrentHashMap<String, Any>()

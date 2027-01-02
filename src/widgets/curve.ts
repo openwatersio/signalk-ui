@@ -5,7 +5,8 @@ import type { Range } from '@/data/angles'
 const TURN = 2 * Math.PI
 /**
  * How long a time with nothing known in it a line is still drawn across, in milliseconds, since a tank may report only
- * every few minutes. One too short to see at the size of the graph is crossed too, however long it is.
+ * every few minutes. No more than a quarter of the graph, or one of a few minutes would never show a gap. One too short
+ * to see at the size of the graph is crossed too, however long it is.
  */
 const BRIDGE = 300_000
 
@@ -57,12 +58,13 @@ export function untwisted({ average, min, max }: Past): Past {
 export function pointsOf({ average, min, max }: Past, from: number, step: number, per: number): Drawn {
   const parts: Drawn = []
   const first = Math.round(from / step)
+  const bridge = Math.max(Math.min(BRIDGE, (average.length * step) / 4), per * step)
   let last = -Infinity
   let group: number | undefined
   let count = 0
   average.forEach((value, index) => {
     if (value === undefined) return
-    const isApart = (index - last - 1) * step > Math.max(BRIDGE, per * step)
+    const isApart = (index - last - 1) * step > bridge
     if (isApart) parts.push([])
     const part = parts.at(-1)!
     const own = Math.floor((first + index) / per)

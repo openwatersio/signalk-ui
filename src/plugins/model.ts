@@ -126,8 +126,19 @@ export function listPlugins({ plugins = [], webapps = [], store, server }: Omit<
       const checks = ['compatible', 'loads', 'activates'].map(
         (check) => entry?.indicators?.checks?.find((c) => c.id === check)?.status
       )
-      const installedVersion = plugin?.version ?? webapp?.version ?? onServer.get(id)?.installedVersion
+      const changed = changing.get(id)
+      // One that is being changed is no longer listed as installed, and says itself which version is.
+      const installedVersion =
+        plugin?.version ?? webapp?.version ?? onServer.get(id)?.installedVersion ?? changed?.installedVersion
       const isOpenable = webapp && id !== THIS_UI && (!plugin || plugin.data?.enabled)
+      const listed = updates.get(id)
+      // Signal K lists one whose update failed as being changed, and no longer among the updates, until another try
+      // works or it restarts. The update is then the version still on offer, when it is the newer of two plain versions.
+      // Not after a removal failed: whether updates of it are disabled is said only among the updates, so the update
+      // can't be told to be allowed.
+      const isFailedUpdate = !!changed?.installFailed && !changed.isRemove && id !== SERVER_PACKAGE
+      const offered = isFailedUpdate && isNewer(entry?.version, installedVersion) ? entry!.version : undefined
+      const update = listed?.version ?? offered
       return {
         id,
         name: nameOf(id, given, plugin?.name),
@@ -164,15 +175,21 @@ export function listPlugins({ plugins = [], webapps = [], store, server }: Omit<
               state: plugin && stateOf(plugin),
               cantRun: plugin?.type === 'wasm' && plugin.state === 'disabled',
               status: plugin?.statusMessage ? { message: plugin.statusMessage } : undefined,
-              update: updates.get(id)?.updateDisabled ? undefined : updates.get(id)?.version,
-              blockedUpdate: updates.get(id)?.updateDisabled ? updates.get(id)?.version : undefined
+              update: listed?.updateDisabled ? undefined : update,
+              blockedUpdate: listed?.updateDisabled ? listed.version : undefined
             }
           : undefined,
-        change: changeOf(changing.get(id), !!installedVersion, namesWhatWaits(server))
+        change: changeOf(changed, !!installedVersion, namesWhatWaits(server))
       }
     })
     .sort((a, b) => byName.compare(a.name, b.name))
 }
+
+const VERSION = /^\d+\.\d+\.\d+(?:[-+]|$)/
+
+/** Whether both are versions and the first is the newer. One that isn't a version can't be compared. */
+const isNewer = (version?: string, than?: string) =>
+  !!version && !!than && VERSION.test(version) && VERSION.test(than) && compareVersions(version, than) > 0
 
 /** The same packages with what each plugin says now. One that has said nothing is the same object as before. */
 export function withStatuses(all: Plugin[], statuses: Status[] = []): Plugin[] {

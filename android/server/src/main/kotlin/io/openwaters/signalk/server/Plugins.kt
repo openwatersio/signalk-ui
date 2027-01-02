@@ -1,5 +1,7 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.PluginVersions
+import io.openwaters.signalk.core.failedUpdates
 import io.openwaters.signalk.core.PluginStart
 import io.openwaters.signalk.core.Catalog
 import io.openwaters.signalk.core.bool
@@ -8,6 +10,16 @@ import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
@@ -88,7 +100,8 @@ suspend fun Session.pluginDetail(id: String, limitMs: Long = INSTALL_LIMIT_MS): 
     val before = era
     val http = reachable()
     val detail = http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) }, limitMs = limitMs)
-    if (detail !is JsonObject || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
+    // Something on the way can answer in the server's place, and its answer would read as a plugin that requires nothing.
+    if (detail !is JsonObject || detail["name"].string != id || !isStill(before, http)) throw IOException(Session.UNREACHABLE)
     detail
 }.await()
 
@@ -138,6 +151,35 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
             // Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now.
             if (installHolders.remove(id, holder)) installsNow.update { it - id }
         }
+    }.await()
+}
+
+/**
+ * Updates a plugin to the newest version the store has when this is asked. What the app last heard can be behind what
+ * someone else has installed since, so the store is asked again, once for all the updates asked for at the same time.
+ * One the store no longer offers isn't sent, and the page is told what the store says now.
+ *
+ * @param limitMs how long the server may take to say what the store has. It may ask npm first, which is slow on a boat.
+ * @throws IOException when the store can't say, since an older version could go over a newer one.
+ */
+suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
+    // Someone who leaves the page has still asked for the update.
+    scope.async(line) {
+        val before = era
+        val http = reachable()
+        // A read that is on its way for the same person on the same boat is shared. Anyone else's says nothing here.
+        val offers = (updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url }?.read ?: scope.async(line) {
+            val store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
+            checkStill(before, http)
+            // Something else answering at the address, such as a proxy, isn't the store, however much of its answer fits.
+            if (store["updates"] !is JsonArray || store["installing"] !is JsonArray) throw IOException(Session.UNREACHABLE)
+            if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
+            // One whose last try failed is offered again, though the server no longer lists it as an update.
+            failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }
+        }.also { updateOffers = Session.Offers(before, http.url, it) }).await()
+        val version = offers[id]?.ifEmpty { null }
+        // One the store no longer offers is shown as what it is now.
+        if (version == null) readStore(reachable()) else installPlugin(id, version, newsMs = newsMs)
     }.await()
 }
 
@@ -248,3 +290,55 @@ const val STORE_OFFLINE = "This needs the internet."
 
 private const val PLUGINS = "/skServer/plugins"
 private const val ELSE = "Signal K answered with something else."
+
+/**
+ * The versions of a package, from npm itself, as the web UI asks it. Signal K only says which is newest.
+ *
+ * @param limit the most that is read of the answer, in bytes.
+ * @throws IOException when npm can't be reached or doesn't answer with a package.
+ */
+suspend fun Session.pluginVersions(id: String, limit: Long = NPM_LIMIT): PluginVersions {
+    // The short form leaves out each version's readme and files.
+    val request = Request.Builder().url("$npmUrl/${id.replace("/", "%2f")}").header("Accept", "application/vnd.npm.install-v1+json").build()
+    // Leaving the page gives the request up.
+    val (status, body) = suspendCancellableCoroutine { waiting ->
+        val call = npm.newCall(request)
+        waiting.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { waiting.resumeWith(Result.failure(e)) }
+            override fun onResponse(call: Call, response: Response) {
+                waiting.resumeWith(runCatching {
+                    response.use {
+                        // A package with every version it ever had is a few megabytes. More than that isn't one.
+                        val source = it.body.source()
+                        if (source.request(limit + 1)) throw IOException(Session.UNREACHABLE)
+                        it.code to source.readUtf8()
+                    }
+                })
+            }
+        })
+    }
+    // One that npm doesn't have has no versions to choose from.
+    if (status == 404) return PluginVersions.from(null)
+    if (status !in 200..299) throw ServerError(status, "npm answered $status")
+    // A package with hundreds of versions is a lot to read and sort.
+    return withContext(Dispatchers.Default) {
+        val packument = try {
+            Json.parseToJsonElement(body)
+        } catch (_: SerializationException) {
+            throw IOException(Session.UNREACHABLE)
+        }
+        // Something on the way can answer in npm's place.
+        if (packument["versions"] !is JsonObject) throw IOException(Session.UNREACHABLE)
+        PluginVersions.from(packument)
+    }
+}
+
+/** A boat with no way out can leave the request hanging for minutes. */
+private val npm by lazy {
+    // npm answers for a package where it is asked. An answer that sends the app on elsewhere isn't followed.
+    OkHttpClient.Builder().callTimeout(java.time.Duration.ofSeconds(15)).followRedirects(false).followSslRedirects(false).build()
+}
+
+/** The most that is read of npm's answer about one package, in bytes. */
+const val NPM_LIMIT = 32L * 1024 * 1024

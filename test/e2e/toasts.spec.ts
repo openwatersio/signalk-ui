@@ -110,6 +110,22 @@ test('an alarm stays until someone answers it on any screen', async ({ page, con
   await expect(toast).toHaveCount(0)
 })
 
+test('a README alone on the page has the boat’s alarms, except in a phone app, which has its own', async ({ page }) => {
+  await says({ [FAST]: DRAGGING })
+  const alarm = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await page.goto('./#/plugins/signalk-ui/readme')
+  await expect(alarm).toBeVisible()
+  await page.addInitScript(() => {
+    const mark = () => document.documentElement && (document.documentElement.dataset.inApp = '')
+    new MutationObserver((_, watching) => mark() === '' && watching.disconnect()).observe(document, { childList: true })
+    mark()
+  })
+  await page.reload()
+  await expect(page.getByRole('main')).toHaveText(/\w/)
+  await settle(page)
+  await expect(alarm).toHaveCount(0)
+})
+
 test('one that ends takes its toast along, and touching one opens what it is about', async ({ page }) => {
   await open(page)
   await says({ [FAST]: DRAGGING })
