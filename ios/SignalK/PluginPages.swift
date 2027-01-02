@@ -61,11 +61,12 @@ struct PluginAboutPage: View {
     var body: some View {
         PluginFinder(id: id) { plugin in
             List {
+                if plugin.installed == nil { PluginOffer(plugin: plugin, required: detail.map { $0.requires ?? plugin.requires }, isAsking: isAsking) }
                 if let saved = detail?.saved { SavedNotice(saved: saved) }
                 Section("About") {
                     let words = Text(plugin.about.isEmpty ? "No description" : plugin.about)
                     // The author's own page about it is a web page, with pictures and links this can't draw.
-                    if detail?.readme != nil, let page = session.pluginsPage(plugin.address(plugin.installed == nil ? nil : "about")) {
+                    if detail?.readme != nil, let page = session.pluginsPage(plugin.address("about")) {
                         NavigationLink(value: page) { words }
                     } else if isAsking {
                         ProgressView()
@@ -154,11 +155,7 @@ struct PluginAboutPage: View {
                             if other.hasProblem { ProblemMark(plugin: other) }
                             if other.installed != nil { Text("Installed").foregroundStyle(.secondary) }
                         }
-                        if let step = other.installed == nil ? session.pluginsPage(other.address()) : .plugin(other.id) {
-                            NavigationLink(value: step) { label }
-                        } else {
-                            label
-                        }
+                        NavigationLink(value: PluginStep.plugin(other.id)) { label }
                     } else {
                         Text(id)
                     }

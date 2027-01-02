@@ -59,6 +59,8 @@ public struct PluginDetail: Sendable, Equatable {
     public let tests: Tests?
     public let numbers: Numbers
     public let saved: Saved?
+    /// The packages it can't work without, as the server reads them when it installs. Nothing from a server that doesn't say.
+    public let requires: [String]?
     /// The checks come from the registry's tests. Without them the server judges the package by its description alone.
     public let isTested: Bool
 
@@ -71,6 +73,7 @@ public struct PluginDetail: Sendable, Equatable {
         hasChanges = json["changelogFormat"] == "markdown" && json["changelog"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         let listed = json["indicators"]?["checks"]?.array ?? []
         checks = listed.map(Self.describe)
+        requires = json["requires"]?.array.map { $0.compactMap { $0.string ?? $0["name"]?.string } }
         isTested = listed.contains { $0["id"] == "compatible" }
         tests = json["pluginCi"].flatMap { $0.object == nil ? nil : Self.tests($0) }
         let numbers = json["indicators"]?["rawMetrics"]

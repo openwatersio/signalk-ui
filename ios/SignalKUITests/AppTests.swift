@@ -963,6 +963,87 @@ final class AppTests: XCTestCase {
         picture("5 Settings on the web", after: 1)
     }
 
+    /// The server is answered for when it is asked to install, so that nothing a stranger published runs on this computer.
+    @MainActor func testFindingAndInstallingAPlugin() async throws {
+        let (package, name, ask) = ("signalk-anchoralarm-plugin", "Anchor Alarm", "POST /skServer/appstore/install-with-deps")
+        let answer = try await admin("GET", "/skServer/appstore/available/") as? [String: Any]
+        nonisolated(unsafe) var store = try XCTUnwrap(answer)
+        func storeSaying(_ flags: [String: Any]) throws -> (String, String) {
+            store["installing"] = [["name": package].merging(flags) { $1 }]
+            return ("application/json", String(decoding: try JSONSerialization.data(withJSONObject: store), as: UTF8.self))
+        }
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection to the server stays open for the request to go through.
+        way.pages[ask] = ("application/json", #"{"queued": ["\#(package)"]}"#)
+        way.pages["/skServer/appstore/installLog/\(package)"] = ("application/json", #"{"log": "added 1 package in 2s", "code": 0}"#)
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Plugins")
+        see(app.buttons["Install a plugin"]).tap()
+        see(app.navigationBars["Install a plugin"])
+        see(app.staticTexts["Popular"])
+        picture("1 Store", after: 2)
+
+        // A category has its own search, which leads to a search of everything when it finds nothing.
+        let category = "Anchoring and safety"
+        // Large text puts it below the screen.
+        func reach(_ element: XCUIElement) -> XCUIElement {
+            for _ in 0..<4 where !element.waitForExistence(timeout: 2) { app.swipeUp() }
+            return see(element)
+        }
+        reach(labeled(category)).tap()
+        see(app.navigationBars[category])
+        see(labeled(name))
+        picture("2 Category", after: 2)
+        var search = see(app.searchFields["Search \(category)"])
+        search.tap()
+        search.typeText("zzzz")
+        see(app.staticTexts["Nothing in \(category) matches “zzzz”"])
+        see(app.buttons["Search all plugins"]).tap()
+        see(app.staticTexts["Nothing found for “zzzz”"])
+        see(app.buttons["Show categories"]).tap()
+        see(app.staticTexts["Popular"])
+
+        // Spelled wrong, as someone types it.
+        search = see(app.searchFields["Search all plugins"])
+        search.tap()
+        search.typeText("ancor alarm")
+        // The server installs what the store's details say a plugin requires. Without them nothing is asked for.
+        let details = "/skServer/appstore/plugin/\(package)"
+        way.pages[details] = ("text/plain", "Bad Gateway")
+        see(labeled(name)).tap()
+        let install = see(app.buttons["Install"])
+        reach(app.staticTexts["Details"])
+        install.tap()
+        see(app.staticTexts["Couldn’t install \(name)"])
+        XCTAssertEqual(way.count(ask), 0)
+        app.buttons["Close"].firstMatch.tap()
+        way.pages[details] = nil
+        picture("3 Plugin", after: 2)
+
+        way.pages["/skServer/appstore/available/"] = try storeSaying(["isInstalling": true])
+        install.tap()
+        see(app.buttons["Installing…"])
+        XCTAssertEqual(way.count(ask), 1)
+        picture("4 Installing")
+
+        way.pages["/skServer/appstore/available/"] = try storeSaying([:])
+        XCTAssertTrue(appears(app.staticTexts["Installed. Restart Signal K to start using it."], within: 30))
+        XCTAssertFalse(app.buttons["Install"].exists)
+        // What npm said is there for someone who wants it.
+        see(app.buttons["Details"]).tap()
+        see(app.staticTexts["npm finished with code 0"])
+        reach(app.staticTexts["added 1 package in 2s"])
+        picture("5 Installed")
+        reach(labeled("Restart Signal K to finish")).tap()
+        // An alert, or at Night a sheet of the app's own.
+        see(app.staticTexts["Restart Signal K?"])
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(way.count(ask), 1)
+    }
+
     /// An admin reads what a plugin is and what the server logs about it, and changes what it records.
     @MainActor func testPluginAboutAndLog() async throws {
         let list = "/skServer/plugins", id = "set-system-time"
@@ -2743,6 +2824,10 @@ private final class Way: @unchecked Sendable {
             if data.count < 8192, data.firstIndex(of: 10) == nil { return ask(connection, after: data) }
             let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
             guard words.count > 1, let (type, text) = pages["\(words[0]) \(words[1])"] ?? pages[String(words[1])] else {
+                // Changes to the server's packages never go through to it: they would run npm on this computer.
+                if words.count > 1, ["/skServer/appstore/install-with-deps", "/skServer/appstore/install/", "/skServer/appstore/remove"].contains(where: { words[1].hasPrefix($0) }) {
+                    return connection.cancel()
+                }
                 // With one request on each connection, none gets past.
                 let head = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Connection: keep-alive", with: "Connection: close")
                 return join(connection, after: Data(head.utf8))

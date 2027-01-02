@@ -24,6 +24,96 @@ private func only(plugins: [JSON] = [], webapps: [JSON] = [], store: JSON? = nil
 
 /// The web's cases for the same rules are in src/plugins/model.test.ts.
 struct PluginTests {
+    // The web's cases are in src/plugins/catalog.test.ts.
+    @Test func ranksByRecommendationsAsWellAsDownloads() {
+        func metrics(_ downloads: Int) -> String { #"{"indicators": {"rawMetrics": {"downloadsPerWeek": \#(downloads), "stars": 0}}}"# }
+        let available =
+            [
+                entry("mine", metrics(9000)), entry("downloaded", metrics(100)), entry("recommended", metrics(90)),
+                with(entry("abandoned", metrics(100)).object!, #"{"deprecated": true}"#)
+            ] + ["x", "y", "z"].map { entry($0, #"{"recommends": ["recommended"]}"#) }
+        let plugins = Plugin.all(plugins: .array([plugin("mine")]), webapps: .array([]), store: store(available: available))
+        let popular = Plugin.offered(plugins, rank: Plugin.rank(plugins)).popular.map(\.id)
+        #expect(Array(popular.prefix(2)) == ["recommended", "downloaded"])
+        #expect(!popular.contains("abandoned"))
+        #expect(!popular.contains("mine"))
+    }
+
+    @Test func listsACategoryWithTheStarterSetFirst() {
+        let starters = StarterSet("## Charts\n| Plugin | Name | Short line |\n| --- | --- | --- |\n| [ours](https://example.com) | Ours | Draws |\n")
+        func charts(_ downloads: Int) -> String {
+            #"{"categories": ["Chart Plotters"], "indicators": {"rawMetrics": {"downloadsPerWeek": \#(downloads)}}}"#
+        }
+        let available = [entry("small", charts(10)), entry("ours"), entry("big", charts(1000)), entry("elsewhere")]
+        let plugins = Plugin.all(plugins: .array([]), webapps: .array([]), store: store(available: available), starters: starters)
+        #expect(Plugin.inCategory(0, of: plugins, rank: Plugin.rank(plugins)).map(\.id) == ["ours", "big", "small"])
+    }
+
+    @Test func saysWhatIsInstalledAlongWithAPlugin() {
+        let available = [entry("a", #"{"requires": ["b", "c", "unknown"]}"#), entry("b", #"{"displayName": "Bee"}"#), entry("c")]
+        let plugins = Plugin.all(plugins: .array([plugin("c")]), webapps: .array([]), store: store(available: available))
+        let names = plugins.first { $0.id == "a" }!.comesAlong(among: plugins)
+        #expect(names == ["Bee", "unknown"])
+        // The store's details say what the server installs by, when its list of everything leaves that out.
+        let quiet = plugins.first { $0.id == "b" }!
+        #expect(quiet.comesAlong(among: plugins).isEmpty)
+        #expect(quiet.comesAlong(among: plugins, required: ["c", "a"]) == ["A"])
+        #expect(plugins.first { $0.id == "a" }!.comesAlong(among: plugins, required: []).isEmpty)
+        #expect(Plugin.alongWith(names) == "It needs Bee and unknown, which are installed with it.")
+        #expect(Plugin.alongWith(["Bee"]) == "It needs Bee, which is installed with it.")
+        #expect(Plugin.alongWith(["a", "b", "c"]) == "It needs a, b, and c, which are installed with it.")
+    }
+
+    /// Signal K lists its own update among what it installs, and nowhere else.
+    @Test func leavesSignalKItselfOutOfThePlugins() {
+        for flags in [#""isWaiting": true"#, #""isInstalling": true"#, #""installFailed": true"#] {
+            let store = json(#"{"available": [], "installed": [], "updates": [], "installing": [{"name": "signalk-server", "version": "2.40.0", "isPlugin": false, "isWebapp": false, "npmUrl": null, \#(flags)}]}"#)
+            #expect(Plugin.all(plugins: json("[]"), webapps: json("[]"), store: store).isEmpty)
+            var plugins = Plugins()
+            plugins.hear(plugins: json("[]"), webapps: json("[]"))
+            plugins.hear(store: store)
+            #expect(plugins.all.isEmpty && plugins.changed.isEmpty && Plugin.search(plugins.all)("server").isEmpty)
+        }
+    }
+
+    /// An install someone asked for here counts as under way until the store says what became of it.
+    @Test func saysThatAnInstallAskedForIsUnderWay() {
+        var plugins = Plugins()
+        plugins.hear(plugins: json(#"[{"id": "a", "packageName": "a", "name": "A", "version": "1.0.0", "data": {}}]"#), webapps: json("[]"))
+        plugins.hear(store: json(#"{"available": [{"name": "b", "version": "1.0.0", "isPlugin": true}], "installed": [{"name": "a"}], "updates": [], "installing": []}"#))
+        func one(_ id: String) -> Plugin? { plugins.all.first { $0.id == id } }
+        #expect(one("b")?.change == nil && plugins.changed.isEmpty)
+        plugins.hear(held: ["a", "b"])
+        #expect(one("b")?.change == Plugin.Change(step: .working, kind: .install) && one("b")?.changeInProgress == "Installing…")
+        #expect(one("a")?.change == Plugin.Change(step: .working, kind: .update))
+        #expect(plugins.popular.first { $0.id == "b" }?.change?.step == .working)
+        #expect(plugins.changed.map(\.id).sorted() == ["a", "b"])
+        // What the store says of one that waits its turn stays.
+        plugins.hear(store: json(#"{"available": [{"name": "b", "version": "1.0.0", "isPlugin": true}], "installed": [{"name": "a"}], "updates": [], "installing": [{"name": "b", "isWaiting": true}]}"#))
+        #expect(one("b")?.changeInProgress == "Waiting…")
+        // While it is held, how a try ended is an earlier one's: this one is on its way.
+        plugins.hear(store: json(#"{"available": [{"name": "b", "version": "1.0.0", "isPlugin": true}], "installed": [{"name": "a"}], "updates": [], "installing": [{"name": "b", "installFailed": true}]}"#))
+        #expect(one("b")?.changeInProgress == "Installing…")
+        // Let go of, it shows how it ended.
+        plugins.hear(held: ["a"])
+        #expect(one("b")?.change?.step == .failed)
+        plugins.hear(held: ["a", "b"])
+        // A server that lost the internet leaves out what isn't installed. The one asked for stays, as it was known.
+        plugins.hear(store: json(#"{"available": [], "installed": [{"name": "a"}], "updates": [], "installing": [], "storeAvailable": false}"#))
+        #expect(one("b")?.changeInProgress == "Installing…" && one("b")?.version == "1.0.0")
+        plugins.hear(held: [])
+        #expect(one("a")?.change == nil && one("b") == nil)
+    }
+
+    @Test func saysWhatHappensToOneInTheStore() {
+        let one = only(store: store(available: [entry("a")], installing: [entry("a", #"{"isInstalling": true}"#)]))
+        #expect(one.storeMark == "Installing")
+        #expect(one.changeInProgress == "Installing…")
+        #expect(only(store: store(available: [entry("a")], installing: [entry("a", #"{"isWaiting": true}"#)])).changeInProgress == "Waiting…")
+        #expect(only(plugins: [plugin("a")]).storeMark == "Installed")
+        #expect(only(store: store(available: [entry("a")])).storeMark == nil)
+    }
+
     @Test func worksFromTheInstalledPluginsAlone() {
         let one = only(plugins: [plugin("signalk-tides")])
         #expect(one.id == "signalk-tides")

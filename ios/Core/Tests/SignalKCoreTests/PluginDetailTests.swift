@@ -7,6 +7,13 @@ private func json(_ text: String) -> JSON { try! JSON.parse(text) }
 
 /// The web's cases for the same rules are in src/plugins/checks.test.ts and src/plugins/log.test.ts.
 struct PluginDetailTests {
+    @Test func readsWhatAPluginRequires() throws {
+        let detail = PluginDetail(try JSON.parse(#"{"requires": [{"name": "b", "installed": false}, "c", {"displayName": "No name"}]}"#))
+        #expect(detail.requires == ["b", "c"])
+        #expect(PluginDetail(try JSON.parse(#"{"requires": []}"#)).requires == [])
+        #expect(PluginDetail(try JSON.parse("{}")).requires == nil)
+    }
+
     @Test func saysWhatARegistryCheckFoundInPlainWords() {
         let check = PluginDetail.describe(json(#"{"id": "activates", "status": "fail", "title": "Activates", "subtitle": "start() did not complete"}"#))
         #expect(check == PluginDetail.Check(id: "activates", result: .failed, title: "Starts", line: "It didn’t start with its default settings"))

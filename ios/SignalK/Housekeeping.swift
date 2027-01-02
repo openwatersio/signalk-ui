@@ -110,7 +110,7 @@ extension Housekeeping.Notice {
 }
 
 /// One restart finishes any number of changes. It says how that goes, until Signal K is back.
-private struct RestartRow: View {
+struct RestartRow: View {
     @Environment(Session.self) private var session
     let names: String
     @State private var isAsking = false
@@ -122,7 +122,8 @@ private struct RestartRow: View {
             // Signal K refuses everyone while security is off.
             label("Restart Signal K yourself to finish") { icon }
         } else {
-            Button { isAsking = true } label: { label("Restart Signal K to finish") { icon } }.askingToRestart($isAsking, session)
+            Button { isAsking = true } label: { label("Restart Signal K to finish") { icon } }
+                .askingToRestart($isAsking, session)
         }
     }
 
@@ -152,7 +153,7 @@ struct RestartButton: View {
             }
         } else {
             Button("Restart Signal K") { isAsking = true }
-                .disabled(session.link == nil || session.housekeeping.isChanging)
+                .disabled(session.link == nil || session.isInstalling)
                 .askingToRestart($isAsking, session)
         }
     }

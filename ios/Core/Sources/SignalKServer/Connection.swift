@@ -6,6 +6,13 @@ public struct ServerError: Error, Sendable, Equatable {
     /// The HTTP status, or nothing when the server didn't answer.
     public let status: Int?
     public let message: String
+    /// The answer, when it was JSON. Each of Signal K's routes has its own shape for turning a request away, which a
+    /// page or plain text from something in between doesn't have.
+    public var answer: JSON?
+
+    public init(status: Int?, message: String) { (self.status, self.message) = (status, message) }
+
+    public static func == (one: ServerError, other: ServerError) -> Bool { one.status == other.status && one.message == other.message }
 }
 
 /// Requests to one server at one address.
@@ -76,9 +83,16 @@ public final class Connection: Sendable {
             throw ServerError(status: nil, message: "Can’t reach the server.")
         }
         guard (200..<300).contains(response.statusCode) else {
-            throw ServerError(status: response.statusCode, message: Self.message(in: data, status: response.statusCode))
+            var error = ServerError(status: response.statusCode, message: Self.message(in: data, status: response.statusCode))
+            error.answer = try? JSON.parse(data)
+            throw error
         }
         return data
+    }
+
+    /// What an answer in JSON says went wrong. Signal K says it in a field, or as nothing but the words.
+    private static func words(in json: JSON?) -> String? {
+        json?["message"]?.string ?? json?["error"]?.string ?? json?.string.flatMap { $0.isEmpty || $0.hasPrefix("<") ? nil : $0 }
     }
 
     /// Saves a file the server has where the system keeps what is temporary, under the name the server gives it. The caller
@@ -111,7 +125,7 @@ public final class Connection: Sendable {
 
     private static func message(in data: Data, status: Int) -> String {
         let json = try? JSON.parse(data)
-        if let message = json?["message"]?.string ?? json?["error"]?.string { return message }
+        if let message = words(in: json) { return message }
         let text = String(decoding: data.prefix(200), as: UTF8.self)
         return json == nil && !text.isEmpty && !text.hasPrefix("<") ? text : HTTPURLResponse.localizedString(forStatusCode: status)
     }
