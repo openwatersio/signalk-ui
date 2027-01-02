@@ -16,6 +16,26 @@ describe('request', () => {
     expect(await request('/signalk/v1/api/vessels/self/name')).toBe('<html> Bay')
   })
 
+  it.each([
+    [401, 'Unauthorized', {}, 'You’re signed out.'],
+    [401, 'bad auth token', {}, 'You’re signed out.'],
+    [
+      401,
+      "You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>",
+      {},
+      'You don’t have permission.'
+    ],
+    [401, '{"message":"Invalid username/password"}', JSON_TYPE, 'Invalid username/password'],
+    // Someone who may not write: what Signal K's Bluetooth API answers.
+    [403, '{"message":"Unauthorized"}', JSON_TYPE, 'Unauthorized']
+  ])('says a refusal with status %i and %s in words for a person', async (status, body, headers, said) => {
+    answers(body, { status, headers })
+    const failed = await request('/skServer/plugins').catch((error: unknown) => error)
+    expect(failed).toBeInstanceOf(ServerError)
+    expect((failed as ServerError).status).toBe(status)
+    expect((failed as ServerError).message).toBe(said)
+  })
+
   it('gives the line of text that Signal K answers some saves with', async () => {
     answers('Connection updated', { headers: HTML_TYPE })
     expect(await request('/skServer/providers/a', { method: 'PUT', body: {} })).toBe('Connection updated')
