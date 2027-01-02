@@ -148,20 +148,23 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
  * someone else has installed since, so the store is asked again, once for all the updates asked for at the same time.
  * One the store no longer offers isn't sent, and the page is told what the store says now.
  *
+ * @param limitMs how long the server may take to say what the store has. It may ask npm first, which is slow on a boat.
  * @throws IOException when the store can't say, since an older version could go over a newer one.
  */
-suspend fun Session.updatePlugin(id: String, newsMs: Long = NEWS_LIMIT_MS) {
+suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
     // Someone who leaves the page has still asked for the update.
     scope.async(line) {
-        val offers = (updateOffers?.takeIf { it.isActive } ?: scope.async(line) {
-            val before = era
-            val http = reachable()
-            val store = http.ask("/skServer/appstore/available/")
+        val before = era
+        val http = reachable()
+        // A read that is on its way for the same person on the same boat is shared. Anyone else's says nothing here.
+        val offers = (updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url }?.read ?: scope.async(line) {
+            val store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
             checkStill(before, http)
-            if (store["updates"] !is JsonArray || store["storeAvailable"].bool == false) throw IOException(Session.UNREACHABLE)
+            if (store["updates"] !is JsonArray) throw IOException(Session.UNREACHABLE)
+            if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
             // One whose last try failed is offered again, though the server no longer lists it as an update.
             failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }
-        }.also { updateOffers = it }).await()
+        }.also { updateOffers = Session.Offers(before, http.url, it) }).await()
         val version = offers[id]?.ifEmpty { null }
         // One the store no longer offers is shown as what it is now.
         if (version == null) readStore(reachable()) else installPlugin(id, version, newsMs = newsMs)

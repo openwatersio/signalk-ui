@@ -629,12 +629,52 @@ class PluginsTest {
         answer(STORE, """{"message":"No"}""", 503)
         assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
         offers("", ""","storeAvailable":false""")
-        assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
+        assertEquals("This needs the internet.", runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull()?.message)
         assertEquals(2, sent().size)
         // After a failure Signal K lists the package in `installing` and `available` only, and trying again goes to what `available` has.
         answer(STORE, """{"available":[{"name":"signalk-wind","version":"3.0.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"3.0.0","installFailed":true}]}""")
         session.updatePlugin("signalk-wind", newsMs = 200)
         assertTrue(sent().toString(), sent().size == 3 && sent().last().contains(""""name":"signalk-wind","version":"3.0.0""""))
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anUpdateWaitsForAStoreThatAsksNpmFirstAndDoesNotGoByTheReadOfWhoeverWasHereBefore() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("wind", """{"enabled":true}""")}]")
+        val offer = """{"available":[],"installed":[],"updates":[{"name":"signalk-wind","version":"2.0.0"}],"installing":[]}"""
+        answer(STORE, offer)
+        val session = looking()
+        session.until { state -> state.plugins.all.any { it.hasUpdate } }
+        fun sent() = boat.answers.filter { "install-with-deps" in it }
+        // The server asks npm before it answers, which takes longer than other answers may.
+        boat.instead[STORE] = {
+            Thread.sleep(600)
+            boat.json(offer)
+        }
+        assertTrue(runCatching { session.updatePlugin("signalk-wind", limitMs = 300, newsMs = 200) }.exceptionOrNull() is IOException)
+        assertEquals(0, sent().size)
+        session.updatePlugin("signalk-wind", newsMs = 200)
+        assertEquals(1, sent().size)
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // A read that is still on its way when someone else signs in says nothing to them.
+        val held = CountDownLatch(1)
+        val isHeld = AtomicBoolean(true)
+        boat.instead[STORE] = {
+            if (isHeld.get()) held.await(10, TimeUnit.SECONDS)
+            boat.json(offer)
+        }
+        val reads = boat.asked.count { it == STORE }
+        val old = async { runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() }
+        withTimeout(10.seconds) { while (boat.asked.count { it == STORE } == reads) delay(20) }
+        isHeld.set(false)
+        session.signOut()
+        withTimeout(20.seconds) { session.state.first { it.connection == Connection.LOCKED } }
+        session.signIn(session.state.value.url!!, "skipper", "right")
+        withTimeout(20.seconds) { session.state.first { it.connection == Connection.OPEN } }
+        withTimeout(5.seconds) { session.updatePlugin("signalk-wind", newsMs = 200) }
+        assertEquals(2, sent().size)
+        held.countDown()
+        assertTrue(old.await() is IOException)
+        assertEquals(2, sent().size)
         coroutineContext.cancelChildren()
     }
 }

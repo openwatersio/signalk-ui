@@ -272,7 +272,10 @@ class Session(
     /** How often Check for updates has made the store's offer old. */
     internal var catalogChecks = 0
     /** The read of what the store offers as updates that is under way, which every update asked for meanwhile goes by. */
-    internal var updateOffers: Deferred<Map<String, String>>? = null
+    internal var updateOffers: Offers? = null
+
+    /** What the store offers as updates, while it is being read, for whoever was signed in to the boat at that address then. */
+    internal class Offers(val era: Int, val url: String, val read: Deferred<Map<String, String>>)
     internal val installsNow = MutableStateFlow(emptySet<String>())
     /** Which request holds each of them, so that one from before a change of boat or of who is signed in lets go of nothing. */
     internal val installHolders = java.util.concurrent.ConcurrentHashMap<String, Any>()
@@ -457,7 +460,6 @@ class Session(
                     pluginsNow.value = PluginsState()
                     catalogNow.value = CatalogState()
         installHolders.clear()
-        updateOffers = null
         installsNow.value = emptySet()
                 }
                 launch {
@@ -1421,7 +1423,6 @@ class Session(
         pluginsNow.value = PluginsState()
         catalogNow.value = CatalogState()
         installHolders.clear()
-        updateOffers = null
         installsNow.value = emptySet()
         connectionReads++
         sourceNameReads++
