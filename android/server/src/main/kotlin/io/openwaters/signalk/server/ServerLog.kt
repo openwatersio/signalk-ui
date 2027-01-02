@@ -25,17 +25,20 @@ private fun other() = ServerError(200, "Signal K answered with something else.")
  * What the server logs and which parts log more, until nobody collects it or the connection ends. The server says both only on
  * a stream of its own kind, which is open meanwhile.
  *
- * @param lines whether to hear the log itself. It starts as cleared, since the server sends the lines it still has again.
+ * @param lines whether to hear the log itself. It is cleared once the server speaks, since it sends the lines it still has again.
  */
 fun Session.serverLog(lines: Boolean): Flow<ServerLog.Event> = flow {
     val http = reachable()
     val opened = withTimeoutOrNull(ATTEMPT_LIMIT_MS) { http.stream("subscribe=none&sendCachedValues=false&serverevents=all") } ?: throw IOException("Can’t reach Signal K.")
     opened.use { stream ->
-        if (lines) {
-            emit(ServerLog.Event.Cleared)
-            stream.send(ASK_FOR_LOG)
+        if (lines) stream.send(ASK_FOR_LOG)
+        // What a page has stays until then, through a slow connection or a refusal.
+        var isFresh = lines
+        for (message in stream.messages) {
+            if (isFresh) emit(ServerLog.Event.Cleared)
+            isFresh = false
+            ServerLog.Event.from(message)?.let { emit(it) }
         }
-        for (message in stream.messages) ServerLog.Event.from(message)?.let { emit(it) }
     }
 }
 
