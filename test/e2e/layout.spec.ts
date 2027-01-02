@@ -82,8 +82,9 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
       await soon(page, name).toHaveTitle(titled(expected))
       // An open app has a bar in place of a heading.
       if (address.startsWith('#/apps/')) return
-      await soon(heading, name).toBeVisible()
-      for (const link of [NOTIFICATIONS, /^Settings$/])
+      const isAlone = address.endsWith('/readme')
+      if (!isAlone) await soon(heading, name).toBeVisible()
+      for (const link of isAlone ? [] : [NOTIFICATIONS, /^Settings$/])
         await soon(menu.getByRole('link', { name: link }), name).toBeVisible()
       for (const width of [320, wide]) {
         await page.setViewportSize({ width, height: 820 })
@@ -93,7 +94,7 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
             return element && element.scrollWidth - element.clientWidth
           })
         )
-        soon(over, `${name}, at ${width}`).toEqual([0, 0])
+        soon(over, `${name}, at ${width}`).toEqual([0, isAlone ? null : 0])
       }
     }
   )

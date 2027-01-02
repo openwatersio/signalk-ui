@@ -875,13 +875,13 @@ class ServersTest {
         boat.hasNobody()
         val session = add(boat.url)
         session.until { it.connection == Connection.LOCKED }
+        // A locked boat keeps no connection open, so nothing says that it is gone.
         boat.close()
-        session.until { it.connection == Connection.LOST }
         val other = boat("urn:mrn:signalk:uuid:other", port = boat.port)
         other.hasNobody()
-        session.until { it.trouble != null }
         assertTrue(runCatching { session.createFirstAdmin(boat.url, "skipper", "right", "a1b2") }.isFailure)
         assertFalse("/skServer/enableSecurity" in other.asked)
+        assertEquals(Trouble.AnotherBoat, session.until { it.trouble != null }.trouble)
     }
 
     /** The same request would enable security for everyone there. */
