@@ -8,6 +8,7 @@ struct HomeView: View {
     let dashboard: String?
     let isFirst: Bool
     @Environment(Session.self) private var session
+    @Environment(\.editing) @Binding private var editing: DashboardEditing?
     @State private var path: [Step] = []
     @State private var search = ""
     @State private var isSearching = false
@@ -15,7 +16,8 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             DashboardPage(dashboard: dashboard, isFirst: isFirst, path: $path, search: isSearching ? search : nil)
-                .modifier(BoatTitle(name: isFirst ? nil : session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name))
+                .modifier(BoatTitle(name: isFirst ? nil : session.home.value?.dashboards(nil).first { $0.id == dashboard }?.name, isNaming: editing != nil))
+                .modifier(DashboardTools(dashboard: dashboard))
                 // Home can leave apps out, and this is how to reach those.
                 .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
                 .steps()
@@ -35,6 +37,7 @@ struct DashboardPage: View {
     var dashboards: [MenuPlace] = []
     var open: (MenuPlace) -> Void = { _ in }
     @Environment(Session.self) private var session
+    @Environment(\.editing) @Binding private var editing: DashboardEditing?
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .caption) private var rowHeight = 124
     @State private var width: CGFloat = 0
@@ -49,13 +52,20 @@ struct DashboardPage: View {
                 }
             } else if let search {
                 found(search.trimmingCharacters(in: .whitespaces))
-            } else if let items, !items.isEmpty || !isFirst {
-                // A dashboard someone left empty is theirs to fill on the web, and pulling down reads it again.
+            } else if let items, !items.isEmpty {
                 grid(items)
+                    // Nothing opens while the dashboards are changed.
+                    .allowsHitTesting(editing == nil)
+                    .onLongPressGesture { if editing == nil { withAnimation { editing = DashboardEditing(session, on: dashboard) } } }
             } else {
-                ContentUnavailableView(
-                    "Nothing on Home", systemImage: "square.grid.2x2",
-                    description: Text("Every app is still a search away."))
+                // Pulling down reads it again, as on one that has something.
+                ScrollView {
+                    ContentUnavailableView(
+                        isOnlyHome ? "Nothing on Home" : "Nothing on this dashboard", systemImage: "square.grid.2x2",
+                        description: Text("Every app is still a search away."))
+                        .containerRelativeFrame(.vertical)
+                }
+                .refreshable { await session.loadHome() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,10 +79,15 @@ struct DashboardPage: View {
     /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
     /// apps before that is known would make them jump.
     private var items: [Home.Item]? {
-        guard let home = session.home.value else { return nil }
+        guard let home = editing?.home ?? session.home.value else { return nil }
         if case .waiting = session.data, !home.isArranged { return nil }
         let all = home.dashboards(session.data.value)
         return (all.first { $0.id == dashboard } ?? all.first)?.items
+    }
+
+    private var isOnlyHome: Bool {
+        let all = (editing?.home ?? session.home.value)?.dashboards(nil) ?? []
+        return all.count < 2 && all.first?.name ?? "Home" == "Home"
     }
 
     @ViewBuilder private func found(_ words: String) -> some View {
@@ -161,12 +176,14 @@ private struct BoatTitle: ViewModifier {
     @State private var isEditing = false
     /// A dashboard's own name, for every one but the first.
     let name: String?
+    /// The name's field is there then, which a title would repeat.
+    let isNaming: Bool
 
     func body(content: Content) -> some View {
         content
-            .navigationTitle(name ?? session.server.name)
+            .navigationTitle(isNaming ? "" : name ?? session.server.name)
             .toolbar {
-                if servers.sessions.count > 1 {
+                if servers.sessions.count > 1, !isNaming {
                     ToolbarItem(placement: .primaryAction) {
                         // A menu is drawn outside the Night colors, in white, so at night a sheet of ours does its job.
                         if isNight {

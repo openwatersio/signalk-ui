@@ -1372,6 +1372,129 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// Someone names, orders, adds and removes dashboards, and the boat keeps them as the web UI would.
+    @MainActor func testEditingDashboards() async throws {
+        let mine = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", everyones = "/signalk/v1/applicationData/global/signalk-ui/1.0.0"
+        let boat = Boat(address: servers[1])
+        for kept in [mine, everyones] {
+            let answer = try await admin("GET", kept) as? [String: Any]
+            nonisolated(unsafe) let before = answer?["home"] as? [String: Any] ?? [:]
+            addTeardownBlock { try await boat.admin("POST", kept + "/home", before) }
+        }
+        let number: [String: Any] = ["type": "widget", "id": "sog", "widget": "number", "size": "1x1", "paths": ["value": ["path": "navigation.speedOverGround"]]]
+        _ = try await admin("POST", everyones + "/home", ["pages": [["items": [number]], ["name": "Sailing", "icon": "sailboat", "items": [number.merging(["id": "sog-2"]) { $1 }], "later": 1]]])
+        _ = try await admin("POST", mine + "/home", [String: Any]())
+        func pages(_ kept: String) async throws -> [[String: Any]]? {
+            ((try await admin("GET", kept) as? [String: Any])?["home"] as? [String: Any])?["pages"] as? [[String: Any]]
+        }
+        func saves(_ names: [String], to kept: String) async throws {
+            var saved: [String] = []
+            for _ in 0..<20 {
+                saved = try await pages(kept)?.map { $0["name"] as? String ?? "-" } ?? []
+                if saved == names { return }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            XCTFail("Saved \(saved)")
+        }
+        func choose(_ choice: String) {
+            see(app.buttons["More"].firstMatch).tap()
+            see(app.buttons[choice].firstMatch).tap()
+        }
+        var field: XCUIElement { app.textFields["Dashboard name"].firstMatch }
+        func add() {
+            if isPhone { see(dashboard).tap() } else { see(app.buttons["More"].firstMatch).tap() }
+            see(app.buttons["Add a dashboard"].firstMatch).tap()
+        }
+
+        for look in isForPictures ? ["light", "dark", "night"] : ["light"] {
+            _ = try await admin("POST", mine + "/home", [String: Any]())
+            if look != "light" { app.terminate() }
+            launch(["appearance": look], isFresh: look == "light")
+            if look == "light" {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+            }
+            go(to: "Home")
+            see(app.buttons["Speed over ground"])
+            see(app.buttons["More"].firstMatch).tap()
+            see(app.buttons["Edit"])
+            XCTAssertFalse(app.buttons["Undo my changes"].exists, "Nothing is their own yet")
+            picture("Edit \(look)", after: 1)
+            app.buttons["Edit"].firstMatch.tap()
+
+            see(field).tap()
+            field.typeText("Helm\n")
+            see(app.buttons["Icon"]).tap()
+            see(app.buttons["Compass"])
+            picture("Icons \(look)", after: 1)
+            app.buttons["Compass"].tap()
+            picture("Editing \(look)", after: 1)
+            add()
+            // Its name is there to be typed over.
+            XCTAssertTrue(wait(within: 5) { field.value as? String == "Dashboard 3" }, "Its name is \(field.value ?? "")")
+            picture("Added \(look)", after: 1)
+            app.typeText("Anchor watch\n")
+            XCTAssertTrue(wait(within: 5) { field.value as? String == "Anchor watch" }, "Its name is \(field.value ?? "")")
+            see(app.staticTexts["Nothing on this dashboard"])
+            if isPhone {
+                XCTAssertFalse(app.buttons["Menu"].isEnabled || app.buttons["Search"].isEnabled, "Something leads away from the changes")
+                see(dashboard).tap()
+                let row = see(app.collectionViews.buttons["Anchor watch"])
+                picture("List \(look)", after: 1)
+                XCTAssertTrue(row.isSelected)
+                // Dragged by its handle, above the first.
+                see(app.buttons["Reorder Anchor watch"]).press(forDuration: 0.6, thenDragTo: see(app.buttons["Reorder Helm"]))
+                XCTAssertTrue(wait(within: 5) { app.collectionViews.buttons["Anchor watch"].frame.minY < app.collectionViews.buttons["Helm"].frame.minY }, "It wasn’t moved")
+                picture("Moved \(look)", after: 1)
+                app.collectionViews.buttons["Sailing"].tap()
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+            } else {
+                choose("Move earlier")
+                choose("Move earlier")
+                go(to: "Sailing")
+            }
+            XCTAssertTrue(wait(within: 5) { field.value as? String == "Sailing" }, "It shows \(field.value ?? "")")
+            choose("Remove dashboard")
+            see(app.buttons["Remove"])
+            picture("Remove \(look)", after: 1)
+            app.buttons["Remove"].firstMatch.tap()
+            XCTAssertTrue(wait(within: 5) { field.value as? String == "Helm" }, "It shows \(field.value ?? "")")
+            let unsaved = try await pages(mine)
+            XCTAssertNil(unsaved, "It was saved before Done")
+
+            see(app.buttons["Done"].firstMatch).tap()
+            see(app.buttons["Save for me"])
+            picture("Done \(look)", after: 1)
+            app.buttons["Save for me"].firstMatch.tap()
+            try await saves(["Anchor watch", "Helm"], to: mine)
+            try await saves(["-", "Sailing"], to: everyones)
+            let helm = try await pages(mine)?.last
+            XCTAssertEqual(helm?["icon"] as? String, "compass")
+            XCTAssertEqual(helm?["id"] as? String, "home")
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5 * patience))
+            see(app.buttons["Speed over ground"])
+        }
+
+        // Cancel leaves them as they were.
+        choose("Edit")
+        see(field).tap()
+        field.typeText(" two\n")
+        choose("Cancel")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5 * patience))
+        try await saves(["Anchor watch", "Helm"], to: mine)
+        choose("Undo my changes")
+        try await saves([], to: mine)
+        go(to: "Sailing")
+        choose("Edit")
+        choose("Move earlier")
+        see(app.buttons["Done"].firstMatch).tap()
+        see(app.buttons["Save for everyone"].firstMatch).tap()
+        try await saves(["Sailing", "Home"], to: everyones)
+        let first = try await pages(everyones)?.first
+        XCTAssertEqual(first?["later"] as? Int, 1, "What this version doesn’t know is gone")
+    }
+
     /// A switch on Home writes to the boat, and shows what the boat says came of it.
     @MainActor func testSwitchOnHome() async throws {
         let home = "/signalk/v1/applicationData/user/signalk-ui/1.0.0/home", light = "electrical.switches.anchorLight.state"

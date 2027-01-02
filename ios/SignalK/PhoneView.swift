@@ -11,6 +11,7 @@ struct PhoneView: View {
     @Binding var place: Place
     @Environment(Servers.self) private var servers
     @Environment(\.accessibilityReduceMotion) private var isStill
+    @Environment(\.editing) @Binding private var editing: DashboardEditing?
     @State private var path: [Step] = []
     @State private var search = ""
     @State private var isSearching = false
@@ -19,7 +20,7 @@ struct PhoneView: View {
 
     private static let places = [MenuPlace.data, .settings]
 
-    private var index: Int { dashboards.firstIndex { $0.place == place } ?? 0 }
+    private var index: Int { editing?.index ?? dashboards.firstIndex { $0.place == place } ?? 0 }
     private var shown: MenuPlace { dashboards[index] }
 
     var body: some View {
@@ -27,30 +28,36 @@ struct PhoneView: View {
             ZStack {
                 DashboardPage(dashboard: shown.dashboard, isFirst: index == 0, path: $path, search: isSearching ? search : nil, dashboards: dashboards) { show($0) }
                     // The first keeps its page while the boat's dashboards are read again, as after a sign-in.
-                    .id("\(session.id) \(shown.place.id)")
+                    .id("\(session.id) \(editing?.shown ?? shown.place.id)")
                     .transition(isStill ? .opacity : .push(from: isForward ? .trailing : .leading))
             }
-            .modifier(PhonePage())
+            .modifier(DashboardTools(dashboard: shown.dashboard, canAddHere: false))
+            // The name takes the room of the bell while it is changed.
+            .modifier(PhonePage(hasBell: editing == nil))
             // What Back says on the next page.
             .navigationTitle(shown.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { BoatName() }.sharedBackgroundVisibility(.hidden)
+                if editing == nil { ToolbarItem(placement: .topBarLeading) { BoatName() }.sharedBackgroundVisibility(.hidden) }
                 // The dashboard's name is in the row at the bottom.
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                ToolbarItem(placement: .bottomBar) { OtherPlaces(places: Self.places) { path.go(to: $0) }.tint(.primary) }
+                ToolbarItem(placement: .bottomBar) { OtherPlaces(places: Self.places) { path.go(to: $0) }.tint(.primary).disabled(editing != nil) }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
                 ToolbarItem(placement: .bottomBar) { Switcher(dashboards: dashboards, index: index, show: show) }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
-                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                if editing == nil {
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                } else {
+                    // The system's own can't be turned off, and goes to the top without a place here.
+                    ToolbarItem(placement: .bottomBar) { Button("Search", systemImage: "magnifyingglass") {}.disabled(true) }
+                }
             }
-            .searchable(text: $search, isPresented: $isSearching)
-            .searchToolbarBehavior(.minimize)
+            .modifier(Searching(isOn: editing == nil, text: $search, isPresented: $isSearching))
             .steps()
         }
         .environment(\.isPhone, true)
         .environment(\.places, Self.places)
-        .environment(\.place, Binding { path.lazy.compactMap { if case .place(let place) = $0 { place } else { nil } }.last ?? shown.place } set: { path.go(to: $0) })
+        .environment(\.place, Binding { path.lazy.compactMap { if case .place(let place) = $0 { place } else { nil } }.last ?? shown.place } set: { go(to: $0) })
         .onChange(of: session.state) { path.close(for: session.state) }
         .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path.removeAll(where: \.isForAdmins) } }
         .onChange(of: Arrival(boat: session.id, destination: servers.destination), initial: true) { before, now in
@@ -75,25 +82,40 @@ struct PhoneView: View {
         guard let destination = servers.destination else { return }
         servers.destination = nil
         isSearching = false
+        go(to: destination)
+        // The one someone touched, wherever they were.
+        if destination == .notifications, let touched = servers.touched, touched.boat == session.id {
+            path.append(.notification(.alarm(touched.id)))
+            servers.touched = nil
+        }
+    }
+
+    /// A dashboard is under every other place, which opens over it.
+    private func go(to destination: Place) {
         switch destination {
         case .home, .dashboard:
             path = []
             place = destination
-        case .data, .settings: path.go(to: destination)
-        case .notifications:
-            path.go(to: .notifications)
-            // The one someone touched, wherever they were.
-            if let touched = servers.touched, touched.boat == session.id {
-                path.append(.notification(.alarm(touched.id)))
-                servers.touched = nil
-            }
+        case .data, .notifications, .settings: path.go(to: destination)
         }
     }
 
     private func show(_ next: MenuPlace) {
         isForward = (dashboards.firstIndex { $0.id == next.id } ?? 0) >= index
         isSearching = false
-        withAnimation(.snappy) { place = next.place }
+        withAnimation(.snappy) {
+            if let editing, let dashboard = next.dashboard { editing.shown = dashboard } else { place = next.place }
+        }
+    }
+}
+
+private struct Searching: ViewModifier {
+    let isOn: Bool
+    @Binding var text: String
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        if isOn { content.searchable(text: $text, isPresented: $isPresented).searchToolbarBehavior(.minimize) } else { content }
     }
 }
 
@@ -218,12 +240,14 @@ private struct Switcher: View {
     let index: Int
     let show: (MenuPlace) -> Void
     @Environment(Servers.self) private var servers
+    @Environment(\.editing) @Binding private var editing: DashboardEditing?
     @State private var isListed = false
     /// How far it has been pulled. It falls back by itself when the system takes the touch away.
     @GestureState private var pull = CGFloat.zero
 
     var body: some View {
-        let shown = dashboards[index], isAlone = dashboards.count == 1
+        // While editing, the list is where another is added.
+        let shown = dashboards[index], isAlone = dashboards.count == 1 && editing == nil
         HStack(spacing: 8) {
             shown.label.labelStyle(.titleAndIcon).lineLimit(1)
             if !isAlone { Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary) }
@@ -258,14 +282,18 @@ private struct Switcher: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityShowsLargeContentViewer { shown.label }
         .onChange(of: servers.timesTouched) { isListed = false }
+        .onChange(of: editing == nil) { isListed = false }
         .accessibilityLabel(shown.title)
         .accessibilityIdentifier("Dashboard")
         .accessibilityAdjustableAction { way in if let next = next(way == .increment ? -1 : 1) { show(next) } }
         .sensoryFeedback(.selection, trigger: shown.id)
         .popover(isPresented: $isListed) {
-            PlaceList(places: dashboards, shown: shown) { place in
-                isListed = false
+            PlaceList(places: dashboards, shown: shown, editing: editing) { place in
+                isListed = editing != nil
                 show(place)
+            } add: {
+                isListed = false
+                withAnimation(.snappy) { editing?.add() }
             }
         }
     }
@@ -282,32 +310,46 @@ private struct Switcher: View {
 private struct PlaceList: View {
     let places: [MenuPlace]
     var shown: MenuPlace?
+    /// The dashboards while they are changed, when each has a handle and another can be added.
+    var editing: DashboardEditing?
     let choose: (MenuPlace) -> Void
+    var add: () -> Void = {}
     @ScaledMetric private var rowHeight = 48
 
     var body: some View {
         ScrollViewReader { scroll in
-            List(places) { place in
-                Button { choose(place) } label: {
-                    HStack {
-                        place.label
-                        Spacer()
-                        if place.id == shown?.id { Image(systemName: "checkmark").fontWeight(.semibold) }
+            List {
+                // The first one's place is its own whichever it is, so what moves is known by its id.
+                ForEach(places, id: \.key) { place in
+                    Button { choose(place) } label: {
+                        HStack {
+                            place.label
+                            Spacer()
+                            if place.id == shown?.id { Image(systemName: "checkmark").fontWeight(.semibold) }
+                        }
+                        .contentShape(.rect)
                     }
-                    .contentShape(.rect)
+                    .accessibilityAddTraits(place.id == shown?.id ? .isSelected : [])
+                    .deleteDisabled(true)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(place.id == places.last?.id && editing == nil ? .hidden : .automatic, edges: .bottom)
                 }
-                .accessibilityAddTraits(place.id == shown?.id ? .isSelected : [])
-                .listRowBackground(Color.clear)
-                .listRowSeparator(place.id == places.last?.id ? .hidden : .automatic, edges: .bottom)
+                .onMove(perform: editing.map { editing in { from, to in if let from = from.first { editing.move(from: from, before: to) } } })
+                if editing != nil {
+                    Button("Add a dashboard", systemImage: "plus", action: add)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden, edges: .bottom)
+                }
             }
-            .onAppear { if let shown { scroll.scrollTo(shown.id) } }
+            .environment(\.editMode, .constant(editing == nil ? .inactive : .active))
+            .onAppear { if let shown { scroll.scrollTo(shown.key) } }
         }
         .tint(.primary)
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .environment(\.defaultMinListRowHeight, rowHeight)
-        .frame(width: 290, height: min(CGFloat(places.count) * (rowHeight + 4) + 8, 480))
+        .frame(width: 290, height: min(CGFloat(places.count + (editing == nil ? 0 : 1)) * (rowHeight + 4) + 8, 480))
         .themed()
         .presentationCompactAdaptation(.popover)
     }

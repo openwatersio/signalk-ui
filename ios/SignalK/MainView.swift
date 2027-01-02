@@ -42,11 +42,20 @@ struct MenuPlace: Identifiable {
     var dashboard: String?
 
     var id: String { place.id }
+    /// The same for a dashboard wherever it is moved.
+    var key: String { dashboard ?? place.id }
 
     enum Icon {
         case system(String)
         /// One of ours, where the system has no symbol.
         case drawn(String)
+
+        var image: Image {
+            switch self {
+            case .system(let name): Image(systemName: name)
+            case .drawn(let name): Image(name)
+            }
+        }
     }
 
     @ViewBuilder var label: some View {
@@ -67,13 +76,13 @@ struct MenuPlace: Identifiable {
     }
 
     init(_ dashboard: Dashboard, isFirst: Bool) {
-        self.init(place: isFirst ? .home : .dashboard(dashboard.id), title: dashboard.name, icon: Self.icon(of: dashboard))
+        self.init(place: isFirst ? .home : .dashboard(dashboard.id), title: dashboard.name, icon: Self.icon(dashboard.icon))
         self.dashboard = dashboard.id
     }
 
     /// The system's symbol for each icon a dashboard can have on the web, by meaning. It has no anchor.
-    private static func icon(of dashboard: Dashboard) -> Icon {
-        switch dashboard.icon {
+    static func icon(_ name: String?) -> Icon {
+        switch name {
         case "home": .system("house")
         case "sailboat": .system("sailboat")
         case "wind": .system("wind")
@@ -93,6 +102,13 @@ struct MenuPlace: Identifiable {
         default: .system("square.grid.2x2")
         }
     }
+
+    /// What each icon is called where it is chosen.
+    static let iconNames = [
+        "home": "House", "sailboat": "Sailboat", "wind": "Wind", "compass": "Compass", "map": "Map", "anchor": "Anchor", "gauge": "Gauge",
+        "battery": "Battery", "droplet": "Drop", "engine": "Engine", "thermometer": "Thermometer", "cloud": "Cloud", "lightbulb": "Light",
+        "fish": "Fish", "wrench": "Wrench", "star": "Star",
+    ]
 
     /// The menu in order: the dashboards, then Data, Notifications and Settings. Until Home is known there is one dashboard.
     static func all(_ home: Home?) -> [MenuPlace] {
@@ -146,6 +162,9 @@ struct MainView: View {
     @State private var joiningBoat: UUID?
     /// The web apps on the screen. Each has a line for alarms of its own.
     @State private var openApps: Set<UUID> = []
+    @State private var editing: DashboardEditing?
+    /// Where someone was going when they were asked about the changes they would lose.
+    @State private var leaving: Place?
 
     var body: some View {
         if let session = servers.open {
@@ -157,7 +176,7 @@ struct MainView: View {
             }
             Group {
                 if UIDevice.current.userInterfaceIdiom == .phone {
-                    PhoneView(session: session, dashboards: MenuPlace.dashboards(session.home.value), place: $place)
+                    PhoneView(session: session, dashboards: MenuPlace.dashboards(editing?.home ?? session.home.value), place: $place)
                 } else {
                     menu(session)
                 }
@@ -181,8 +200,14 @@ struct MainView: View {
                 }
                 .environment(\.joining, joining)
                 .environment(\.openApps, $openApps)
+                .environment(\.editing, $editing)
                 // Coming back to the first boat later would open it again, and ask again.
-                .onChange(of: session.id) { self.joining = nil }
+                .onChange(of: session.id) {
+                    self.joining = nil
+                    editing = nil
+                }
+                // What one person was changing isn't the next one's.
+                .onChange(of: session.access?.name) { editing = nil }
                 .onChange(of: servers.timesTouched) { self.joining = nil }
         } else {
             AddServerView(isFirst: true)
@@ -190,12 +215,18 @@ struct MainView: View {
     }
 
     private func menu(_ session: Session) -> some View {
-        let places = MenuPlace.all(session.home.value)
+        let places = MenuPlace.all(editing?.home ?? session.home.value)
         // A dashboard that is gone, another boat's, or the first one now, opens the first one.
         let shown = Binding {
-            places.contains { $0.place == place } ? place : .home
-        } set: {
-            place = $0
+            if let editing { return places[editing.index].place }
+            return places.contains { $0.place == place } ? place : .home
+        } set: { next in
+            guard let editing else { return place = next }
+            // Another dashboard takes the changes along.
+            if let dashboard = places.first(where: { $0.place == next })?.dashboard { return editing.shown = dashboard }
+            if editing.isChanged { return leaving = next }
+            self.editing = nil
+            place = next
         }
         return TabView(selection: shown) {
             // A narrow window has the bar a phone would.
@@ -222,8 +253,17 @@ struct MainView: View {
         .modifier(StatusAccessory(session: session, isAppOpen: !openApps.isEmpty))
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }
+            editing = nil
             place = destination
             servers.destination = nil
+        }
+        .confirm(
+            "Leave without saving?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } },
+            message: "Your changes to the dashboards will be lost.", action: "Leave", cancel: "Keep editing"
+        ) {
+            editing = nil
+            if let leaving { place = leaving }
+            leaving = nil
         }
     }
 }
