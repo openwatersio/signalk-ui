@@ -99,6 +99,43 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The boat stops knowing a sign-in while the connection for its data stays open, as when the sign-in runs out.
+    @Test func endsASignInTheBoatNoLongerKnows() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/nothing", with: "{}")
+        let stranger = String(decoding: try await Connection(address: Live.addresses[0]).data("/skServer/loginStatus"), as: UTF8.self)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        #expect(!session.isSignedOut)
+
+        // A request turned away for another reason ends nothing: the boat still knows who this is.
+        func asks() -> Int { way.asked.filter { $0 == "GET /skServer/loginStatus" }.count }
+        let before = asks()
+        way.answer("/signalk/v1/unitpreferences/presets", with: #"{"error":"Permission Denied"}"#, status: 401)
+        await #expect(throws: ServerError(status: 401, message: "You don’t have permission.")) { try await session.unitPresetList() }
+        await until("asks who is signed in") { asks() > before }
+        try await Task.sleep(for: .seconds(1))
+        // Connecting again would ask once more.
+        #expect(session.state == .open && !session.isSignedOut && asks() == before + 1, "It stayed connected")
+
+        way.answer("/skServer/loginStatus", with: stranger)
+        way.answer("/signalk/v1/unitpreferences/presets", with: "bad auth token", status: 401)
+        await #expect(throws: ServerError(status: 401, message: "You’re signed out.")) { try await session.unitPresetList() }
+        await until("asks for a sign-in again") { session.state == .needsSignIn && session.isSignedOut }
+        session.stop()
+    }
+
+    @Test func saysARefusalInPlainWords() {
+        #expect(ServerError.plainly("Unauthorized") == "You’re signed out.")
+        #expect(ServerError.plainly("bad auth token") == "You’re signed out.")
+        #expect(ServerError.plainly("You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>") == "You don’t have permission.")
+        #expect(ServerError.plainly("Permission Denied") == "You don’t have permission.")
+        #expect(ServerError.plainly("Another preset has this name") == "Another preset has this name")
+    }
+
     /// While the app is away someone else may answer, so nothing gets louder until the boat is heard again.
     @Test func isBehindOnceItStops() async throws {
         let session = try await session()

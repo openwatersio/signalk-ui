@@ -521,6 +521,26 @@ final class AppTests: XCTestCase {
         see(labeled("Restart Signal K to finish"))
     }
 
+    /// The boat stops knowing the sign-in while the app is open, as when it runs out.
+    @MainActor func testLosingASignIn() async throws {
+        let way = try await Way(to: servers[1])
+        let (stranger, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: servers[1] + "/skServer/loginStatus")))
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        let units = see(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Preferred units'")).firstMatch)
+        way.pages["/skServer/loginStatus"] = ("application/json", String(decoding: stranger, as: UTF8.self))
+        way.pages["/signalk/v1/unitpreferences/presets"] = ("401 text/plain", "bad auth token")
+        // The page asks the boat for its presets, and is turned away. It closes, since no one is signed in.
+        units.tap()
+        see(app.buttons["Sign in with a password"])
+        go(to: "Home")
+        see(app.staticTexts["Your access ended"])
+    }
+
     @MainActor func testChoosingUnits() async throws {
         let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
         let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
@@ -2378,7 +2398,7 @@ private final class Way: @unchecked Sendable {
     private var connections: [NWConnection] = []
     private var lets = true
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
-    /// type it hangs up, and with "never" it says nothing.
+    /// type it hangs up, and with "never" it says nothing. A status before the type, as in "401 text/plain", is the answer's.
     var pages: [String: (String, String)] = [:]
     /// The addresses whose answers stop just before their end, until `finish` sends it.
     var held: Set<String> = []
@@ -2460,7 +2480,10 @@ private final class Way: @unchecked Sendable {
             if words[2].contains("JAUTHENTICATION=") { knew.append("\(words[0]) \(words[1])") }
             if type.isEmpty { return connection.cancel() }
             if type == "never" { return }
-            let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
+            // "401 text/plain" turns the request away.
+            let parts = type.split(separator: " ", maxSplits: 1)
+            let (status, kind) = parts.count == 2 && Int(parts[0]) != nil ? ("\(parts[0]) Refused", String(parts[1])) : ("200 OK", type)
+            let answer = "HTTP/1.1 \(status)\r\nContent-Type: \(kind)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             let end = Data(answer.utf8.suffix(1))
             connection.send(content: Data(answer.utf8.dropLast()), completion: .idempotent)
             let finish = { connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent) }
