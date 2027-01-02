@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,7 +72,8 @@ private fun SignInForm(session: Session, modifier: Modifier) {
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var user by rememberSaveable { mutableStateOf("") }
-    val password = rememberTextFieldState()
+    // Android takes what rememberTextFieldState keeps out of the app when it puts the app away, to bring the page back with.
+    val password = remember { TextFieldState() }
     var isShown by remember { mutableStateOf(false) }
     var isBusy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

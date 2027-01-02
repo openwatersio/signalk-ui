@@ -2,7 +2,7 @@ package io.openwaters.signalk.pages
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -133,10 +133,12 @@ fun NewUserPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) 
 @Composable
 internal fun NewUserForm(onBack: () -> Unit, onAdd: suspend (name: String, password: String, permission: Permission) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    val password = rememberTextFieldState()
+    // Android takes what rememberTextFieldState keeps out of the app when it puts the app away, to bring the page back with.
+    val password = remember { TextFieldState() }
     var permission by rememberSaveable { mutableStateOf(Permission.READ_ONLY) }
     var nameProblem by rememberSaveable { mutableStateOf<String?>(null) }
-    var passwordProblem by rememberSaveable { mutableStateOf<String?>(null) }
+    // What was wrong with a password goes with the password.
+    var passwordProblem by remember { mutableStateOf<String?>(null) }
     FormPage(
         "Add user", "Add user", "Couldn’t add them.", isChanged = name.isNotEmpty() || password.text.isNotEmpty() || permission != Permission.READ_ONLY, onBack,
         // The server takes the spaces off both ends, so the name it would keep is the one to check.
@@ -181,8 +183,10 @@ internal fun UserForm(
     val keep = user.whyKeep(users, me)
     // As it was when the form opened, and kept with the field: against a later read, an untouched field would pass for a change.
     val before = rememberSaveable { permissionOf(user.type) ?: Permission.READ_ONLY }
-    var permission by rememberSaveable { mutableStateOf(before) }
-    val password = rememberTextFieldState()
+    // A change of permission isn't kept either: it would come back without the password typed with it, and be saved alone.
+    var permission by remember { mutableStateOf(before) }
+    // Android takes what rememberTextFieldState keeps out of the app when it puts the app away, to bring the page back with.
+    val password = remember { TextFieldState() }
     FormPage(
         id, "Save", "Couldn’t save.", isChanged = permission != before || password.text.isNotEmpty(), onBack,
         onSend = { onSave(permission.takeIf { it != before }, password.text.toString().ifEmpty { null }) },
