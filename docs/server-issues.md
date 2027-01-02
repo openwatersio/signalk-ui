@@ -313,10 +313,10 @@ These would help other clients the most:
 
 ## A refresh of the store can answer from a search made before it
 
-- **Where:** `src/interfaces/appstore.js`, `POST /skServer/appstore/refresh`, and `src/modules.ts`, `modulesByKeyword` and `searchInFlight`.
-- **What happens:** the refresh clears the saved catalog and details, but not the searches of npm that the server keeps in memory for a minute, nor one that is still under way. The next `GET /skServer/appstore/available/` can answer from a search made before the refresh, so `storeAvailable` can say that the store was reached after the internet went, or that it wasn't after the internet came back.
+- **Where:** `src/interfaces/appstore.js`, `POST /skServer/appstore/refresh`, and `src/modules.ts`, `modulesByKeyword`, `searchInFlight` and `distTagsCache`.
+- **What happens:** the refresh clears the saved catalog and details, but not the searches of npm that the server keeps in memory for a minute, nor one that is still under way. The next `GET /skServer/appstore/available/` can answer from a search made before the refresh, so `storeAvailable` can say that the store was reached after the internet went, or that it wasn't after the internet came back. The newest version of each package, from npm's dist-tags, is kept for a minute in the same way (`distTagsCache`), so a check right after a release can still return the old version.
 - **Evidence:** read in 2.39.0. `resetModuleCaches` clears both, and only the server's tests call it.
-- **In this UI:** "Check for updates" goes by `storeAvailable` in the answer after the refresh, so within a minute of an earlier search it can say "Checked for updates" without the internet, or "This needs the internet." with it.
+- **In this UI:** "Check for updates" goes by `storeAvailable` in the answer after the refresh, so within a minute of an earlier search it can say "Checked for updates" without the internet, or "This needs the internet." with it, or say "Checked for updates" and not list an update released in that minute.
 - **Status:** not reported upstream.
 
 ## Some saves are answered in text that is labeled as a web page
