@@ -1,8 +1,12 @@
 # Charts and map plugins: what they offer and what they use
 
-Snapshot date: 2026-12-25. This covers Freeboard-SK, the other chart apps for Signal K, the plugins that extend them, the plugins that carry a map of their own, and the links to charting apps outside Signal K. [Signal K UI ecosystem](02-signalk-ui-ecosystem.md) covers how the extension mechanisms work and how they compare.
+What do the chart apps for Signal K offer, what do plugins use from them, and how do charting apps outside Signal K connect?
 
-**Nothing here was installed or run.** Features are as each project documents them. Sources are 778 npm packages that carry a Signal K plugin or webapp keyword (their published code and READMEs), the Freeboard-SK 3.6.1 repository, and GitHub issues. Statements marked **Inference** are judgments. [How it was counted](#how-it-was-counted) gives the limits of each figure.
+- **Examined:** the published code and READMEs of 778 npm packages that carry a Signal K plugin or webapp keyword, the Freeboard-SK repository and its open issues, and the files that say which links open an app, on 2026-12-25. Nothing was installed or run, so features are as each project documents them.
+- **Versions:** Freeboard-SK 3.6.1 (`97b0b37`), and the version of each package that was latest on npm that day
+- **Informs:** [the Home spec](../../specs/home.md)
+
+Statements marked **Inference** are judgments. [How it was counted](#how-it-was-counted) gives the limits of each figure. How the extension mechanisms work and compare is in [Signal K UI ecosystem](signalk-ui-ecosystem.md), and what Freeboard-SK's widgets do is in [What the dashboards in KIP, Skip and Freeboard-SK do](../widgets-and-dashboards/signal-k-dashboards.md).
 
 ## Summary
 
@@ -74,7 +78,7 @@ Winga's author gives a reason for starting another one: on their tablet, Freeboa
 
 ## Plugins that extend a chart app
 
-44 packages publish a manifest for the [Plotter Extensions API](https://github.com/SignalK/signalk-server/pull/2773), which is still an open proposal to the server. Two chart apps host them: Freeboard-SK, and Winga for widgets only. Binnacle [hosted them and then stopped](02-signalk-ui-ecosystem.md#winga-and-binnacle-the-two-other-hosts-to-learn-from).
+44 packages publish a manifest for the [Plotter Extensions API](https://github.com/SignalK/signalk-server/pull/2773), which is still an open proposal to the server. Two chart apps host them: Freeboard-SK, and Winga for widgets only. Binnacle [hosted them and then stopped](signalk-ui-ecosystem.md#winga-and-binnacle-the-two-other-hosts-to-learn-from).
 
 ### What they ask for
 
@@ -203,12 +207,12 @@ An app's maker can register web addresses that open the app when it is installed
 ## How it was counted
 
 - **Packages.** The npm registry's search by Signal K keyword returned 778. The latest published version of each was read, so code that is in a repository and not yet released is missing. Crowd Depth's map layer is one example.
-- **Extensions.** A package counts when its published code has a Plotter Extensions manifest. Chart apps that host extensions are left out. The count is higher than the 33 in [Signal K UI ecosystem](02-signalk-ui-ecosystem.md), which searched 51 packages.
+- **Extensions.** A package counts when its published code has a Plotter Extensions manifest. Chart apps that host extensions are left out. The count is higher than the 33 in [Signal K UI ecosystem](signalk-ui-ecosystem.md), which searched 51 packages.
 - **What extensions ask for.** This comes from the `requires` and `optional` lists in each manifest. A plugin can list something it doesn't use yet.
 - **Resource providers.** 83 is the number of packages whose code refers to registering one. Which kinds each supplies was read for the examples only.
 - **Map libraries.** Packages were matched on names that each library leaves in published code. OnaPlotter and Ocearo draw with their own WebGL or 3D code and don't match, so 61 is a minimum.
 
-## Not covered
+## Not checked
 
 - How people use any of this on a boat. Downloads don't show it, and nobody was asked.
 - How the apps feel, how fast they are, or whether features work as documented.
