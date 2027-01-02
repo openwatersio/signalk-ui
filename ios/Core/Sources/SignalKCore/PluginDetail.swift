@@ -135,7 +135,9 @@ public struct PluginDetail: Sendable, Equatable {
         let sorted = jobs.enumerated().sorted { a, b in
             let (one, other) = (rank(a.element["platform"]?.string ?? ""), rank(b.element["platform"]?.string ?? ""))
             if one != other { return one < other }
-            let (node, otherNode) = (a.element["node"]?.number ?? 0, b.element["node"]?.number ?? 0)
+            // A version written as text counts as its number, as it does on the web.
+            func node(_ job: JSON) -> Double { job["node"]?.number ?? job["node"]?.string.flatMap(Double.init) ?? 0 }
+            let (node, otherNode) = (node(a.element), node(b.element))
             return node != otherNode ? node < otherNode : a.offset < b.offset
         }
         var found: [(String, [Job])] = []

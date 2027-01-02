@@ -56,8 +56,11 @@ extension Session {
 
     /// Whether the server's settings let plugins keep data logs. It keeps none while they don't, whatever a plugin's
     /// own switch says.
+    ///
+    /// - Throws: When the answer isn't the server's settings, which says nothing about what it allows.
     public func allowsDataLogs() async throws -> Bool {
-        try await reachable().json("/skServer/settings")["options"]?["enablePluginLogging"] != .bool(false)
+        guard let options = try await reachable().json("/skServer/settings")["options"], options.object != nil else { throw Self.noAnswer }
+        return options["enablePluginLogging"] != .bool(false)
     }
 
     /// What the plugin store knows about one plugin, by its package name.
@@ -72,37 +75,68 @@ extension Session {
     /// How many of the log's lines are kept, as the web keeps.
     private static let logLines = 1000
 
-    /// Keeps the server's recent log in ``log`` until the task is cancelled. The server sends it, then each new line,
-    /// only to a connection that asks, so it is asked for only while someone looks at it.
+    /// Keeps the server's recent log in ``log`` until the task is cancelled or the connection is another. The server
+    /// sends it, then each new line, only to a connection that asks, so it is asked for only while someone looks at it.
     public func keepLog() async {
         guard let link, access?.isAdmin == true else { return }
-        defer { log = [] }
-        while !Task.isCancelled, self.link === link {
-            try? await hearLog(link)
+        logReader += 1
+        let reader = logReader
+        defer { if logReader == reader { (log, logRefusal) = ([], nil) } }
+        while !Task.isCancelled, self.link === link, logRefusal == nil {
+            try? await hearLog(link, reader)
             try? await Task.sleep(for: Self.retry)
         }
     }
 
-    private func hearLog(_ link: Connection) async throws {
+    private func hearLog(_ link: Connection, _ reader: Int) async throws {
         let socket = try link.stream("sendCachedValues=false")
         socket.resume()
-        defer { socket.cancel(with: .goingAway, reason: nil) }
-        log = []
+        let checking = Task { try await keepAlive(socket) }
+        // The server sends what it has a line at a time, and a page would draw a thousand times.
+        var waiting: [LogLine] = []
+        var showing: Task<Void, Never>?
+        defer {
+            checking.cancel()
+            showing?.cancel()
+            socket.cancel(with: .goingAway, reason: nil)
+        }
         try await socket.send(.string(JSON.object(["context": "vessels.self", "subscribe": .array([.object(["path": "log"])])]).text))
+        var isFirst = true
         try await withTaskCancellationHandler {
-            while self.link === link, !Task.isCancelled {
+            while self.link === link, logReader == reader, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
-                if message["type"]?.string == "LOG_CLEARED" {
-                    log = []
-                } else if message["type"]?.string == "LOG", let line = message["data"].flatMap(LogLine.init) {
-                    log.append(line)
-                    if log.count > Self.logLines { log.removeFirst(log.count - Self.logLines) }
+                if let refusal = message["errorMessage"]?.string {
+                    // It says so once and sends nothing more, and asking again gets the same answer.
+                    logRefusal = refusal
+                    return
+                }
+                guard let type = message["type"]?.string, ["LOG", "LOG_CLEARED"].contains(type) else { continue }
+                // What was read before a lost connection stays until the server sends its log again.
+                if isFirst || type == "LOG_CLEARED" {
+                    (log, waiting, isFirst) = ([], [], false)
+                }
+                guard type == "LOG", let line = message["data"].flatMap(LogLine.init) else { continue }
+                waiting.append(line)
+                if showing == nil {
+                    showing = Task {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        showing = nil
+                        guard !Task.isCancelled, logReader == reader else { return }
+                        log = Array((log + waiting).suffix(Self.logLines))
+                        waiting = []
+                    }
                 }
             }
         } onCancel: { socket.cancel(with: .goingAway, reason: nil) }
     }
 
     private func change(plugin id: String, _ change: (inout JSON.Object, JSON) throws -> Void) async throws {
+        // One at a time, from its read to its save: two that read the same copy would each undo the other's change.
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let earlier = pluginChange
+        pluginChange = gate
+        defer { open.finish() }
+        if let earlier { for await _ in earlier {} }
         let link = try reachable()
         // A save replaces everything saved for the plugin, and someone else can have changed it since the list was read.
         // Something else can answer in the server's place, and a save made from that would leave the plugin without its settings.

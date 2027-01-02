@@ -221,7 +221,7 @@ struct PluginChecksPage: View {
         }
         .task(id: asked) {
             problem = nil
-            do { detail = try await session.pluginDetail(id) } catch { problem = error.localizedDescription }
+            do { detail = try await session.pluginDetail(id) } catch { problem = (error as? ServerError)?.message ?? "Can’t reach the server." }
         }
     }
 }
@@ -315,8 +315,9 @@ struct PluginLogPage: View {
     @Environment(Session.self) private var session
     let id: String
     @State private var showsEverything = false
-    /// Whether the server's settings let plugins keep data logs. Allowed until it says otherwise, as on the web.
-    @State private var allowsDataLogs = true
+    /// Whether the server's settings let plugins keep data logs. Nothing until it says, and a switch waits for that.
+    @State private var allowsDataLogs: Bool?
+    @Environment(\.scenePhase) private var scenePhase
     /// What is being changed.
     @State private var isSaving = false
     @State private var problem: String?
@@ -333,15 +334,17 @@ struct PluginLogPage: View {
                             Text("Useful when reporting a problem")
                         }
                         .disabled(isSaving)
-                        Toggle(isOn: Binding { allowsDataLogs && running.json["data"]?["enableLogging"] == true } set: { record(.dataLog($0), running) }) {
+                        Toggle(isOn: Binding { allowsDataLogs != false && running.json["data"]?["enableLogging"] == true } set: { record(.dataLog($0), running) }) {
                             Text("Keep a data log")
-                            Text(allowsDataLogs ? "Hourly files that can fill the disk" : "Disabled in Settings › Data logs")
+                            Text(allowsDataLogs != false ? "Hourly files that can fill the disk" : "Disabled in Settings › Data logs")
                         }
-                        .disabled(isSaving || !allowsDataLogs)
+                        .disabled(isSaving || allowsDataLogs != true)
                     }
                 }
                 Section {
-                    if lines.isEmpty {
+                    if let refusal = session.logRefusal {
+                        Text(refusal).foregroundStyle(.secondary)
+                    } else if lines.isEmpty {
                         ContentUnavailableView {
                             Text("Nothing logged lately")
                         } description: {
@@ -355,14 +358,20 @@ struct PluginLogPage: View {
             .navigationTitle("\(plugin.name) log")
             .notice("Couldn’t save", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")
         }
-        .task(id: id) { await session.keepLog() }
-        .task(id: id) { allowsDataLogs = (try? await session.allowsDataLogs()) ?? true }
+        // The boat's own connection says when to begin again, as it does for the rest of what an admin sees.
+        .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
+            guard session.state == .open, scenePhase != .background else { return }
+            async let allowed = try? session.allowsDataLogs()
+            async let reading: Void = session.keepLog()
+            allowsDataLogs = await allowed
+            await reading
+        }
     }
 
     private func record(_ recording: Session.Recording, _ running: Plugin.Running) {
         isSaving = true
         Task {
-            do { try await session.record(recording, plugin: running.id) } catch { problem = error.localizedDescription }
+            do { try await session.record(recording, plugin: running.id) } catch { problem = (error as? ServerError)?.message ?? "Can’t reach the server." }
             isSaving = false
         }
     }

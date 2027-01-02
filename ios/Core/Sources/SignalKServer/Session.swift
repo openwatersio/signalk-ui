@@ -107,6 +107,12 @@ public final class Session: Identifiable {
     public internal(set) var plugins = Plugins()
     /// The server's recent log, newest last, while something keeps it with ``keepLog()``.
     public internal(set) var log: [LogLine] = []
+    /// Why the server won't send its log, in its own words.
+    public internal(set) var logRefusal: String?
+    /// Counts the readers of the log, so one that ends late doesn't empty what a newer one reads.
+    @ObservationIgnored var logReader = 0
+    /// Ends when the change to a plugin that is under way is over. Each change sends everything saved for its plugin.
+    @ObservationIgnored var pluginChange: AsyncStream<Void>?
     /// Why the list of plugins couldn't be read, when it couldn't.
     public private(set) var pluginsProblem: String?
     /// Counts the times each was asked for, since only the last answer is current.
@@ -431,7 +437,7 @@ public final class Session: Identifiable {
     }
 
     /// A phone that changes networks can keep a dead connection open for minutes. An unanswered ping ends it.
-    private func keepAlive(_ socket: URLSessionWebSocketTask) async throws {
+    func keepAlive(_ socket: URLSessionWebSocketTask) async throws {
         while true {
             try await Task.sleep(for: .seconds(10))
             let limit = Task {

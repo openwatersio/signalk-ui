@@ -860,11 +860,11 @@ final class AppTests: XCTestCase {
 
         // What someone else saves while the form is being changed stays: only the setting changed here is sent.
         let events = see(app.textFields["NMEA 0183 Out Events"])
-        // One tap: a second one on a word chooses it, and typing would take its place. The cursor is wherever it landed.
+        // What is typed goes where the tap left the cursor, or takes the place of the word when the tap chose it.
         events.tap()
         events.typeText("2")
         let changed = try XCTUnwrap(events.value as? String)
-        XCTAssertEqual(changed.count, "nmea0183out2".count)
+        XCTAssertNotEqual(changed, "nmea0183out")
         try await admin("POST", "\(list)/\(fresh)/config", ["enabled": true, "configuration": ["events": "nmea0183out", "sendSelf": true]])
         // The app hears that the plugins changed and reads the list again, as it would from another admin's save.
         try await Task.sleep(for: .seconds(3))
@@ -926,6 +926,8 @@ final class AppTests: XCTestCase {
         // The log is the app's own page too. The plugin is disabled, so what it records starts nothing.
         see(app.collectionViews.buttons["Log"]).tap()
         see(app.switches["Show the whole server log"]).switches.firstMatch.tap()
+        // The server logs every request, the app's own among them.
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "GET /")).firstMatch.waitForExistence(timeout: 15), "No line of the log came")
         let debug = see(app.switches.containing(NSPredicate(format: "label CONTAINS %@", "Debug logging")).firstMatch)
         XCTAssertEqual(debug.value as? String, "0")
         picture("3 Log", after: 2)

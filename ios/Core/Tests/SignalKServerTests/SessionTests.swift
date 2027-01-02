@@ -694,6 +694,12 @@ private func admin(_ index: Int = 0) async throws -> Connection {
             try await session.record(.debug(false), plugin: plugin)
             #expect(try await saved()?["enableDebug"] == false)
             #expect(try await saved()?["enabled"]?.bool != true)
+            // Two changes begun together each send everything saved, so the second waits for the first and keeps its change.
+            async let one: Void = session.record(.debug(true), plugin: plugin)
+            async let other: Void = session.record(.dataLog(false), plugin: plugin)
+            _ = try await (one, other)
+            #expect(try await saved()?["enableDebug"] == true)
+            #expect(try await saved()?["enableLogging"] == false)
         } catch {
             _ = try? await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
             throw error

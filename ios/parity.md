@@ -63,7 +63,7 @@ Plugins is a place in the main menu for an admin, after Data. What the app has n
 | `plugins/:id/about` | About it | Behind. The author's description, the facts, the ways to Checks and What's new, and the plugins it requires and recommends. The README opens in the web UI from the description, and so does What's new. Screenshots are missing |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |
-| `plugins/:id/checks` | Its checks | Done. The checks, the author's tests and the statistics, without the web's sentences that explain them |
+| `plugins/:id/checks` | Its checks | Different on purpose. The checks, the author's tests and the statistics. The web's sentences that explain what the registry is and how far to trust the numbers are left out, because the app's screens carry no explanations |
 | `plugins/:id/log` | Its log | Done |
 
 ## Behavior
