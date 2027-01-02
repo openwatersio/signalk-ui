@@ -216,6 +216,47 @@ class PluginsTest {
         coroutineContext.cancelChildren()
     }
 
+    @Test fun aCheckThatNeverHasAnAnswerOfItsOwnSaysSoAndOneTheStoresNewsOvertookReadsAgain() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("wind", """{"enabled":true}""")}]")
+        val quiet = """{"available":[],"installed":[],"updates":[],"installing":[]}"""
+        answer(STORE, quiet)
+        val session = looking()
+        session.until { !it.plugins.isPending && !it.plugins.isStorePending }
+        // Every read from opening the page is over.
+        session.reloadHousekeeping()
+        // Each read the check makes waits until another read has overtaken it.
+        val gate = AtomicReference<CountDownLatch?>()
+        boat.instead[STORE] = {
+            gate.getAndSet(null)?.await(10, TimeUnit.SECONDS)
+            boat.json(quiet)
+        }
+        var held = CountDownLatch(1).also(gate::set)
+        val check = async { runCatching { session.checkForUpdates() }.exceptionOrNull()?.message }
+        repeat(3) { read ->
+            withTimeout(10.seconds) { while (gate.get() != null) delay(20) }
+            session.reloadHousekeeping()
+            val next = CountDownLatch(1)
+            if (read < 2) gate.set(next)
+            held.countDown()
+            held = next
+        }
+        assertEquals("It didn’t answer.", check.await())
+        // An answer from before Signal K said that its store changed isn't shown, so the check reads for another.
+        val offer = """{"available":[],"installed":[],"updates":[{"name":"signalk-wind","version":"2.0.0"}],"installing":[]}"""
+        val reads = AtomicInteger()
+        boat.instead[STORE] = {
+            if (reads.incrementAndGet() > 1) boat.json(offer) else {
+                boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"2.0.0","isInstalling":true}]}}""")
+                runBlocking { session.until { state -> state.plugins.all.any { it.change != null } } }
+                boat.json(quiet)
+            }
+        }
+        session.checkForUpdates()
+        assertEquals(2, reads.get())
+        assertTrue(session.plugins.value.plugins.all.any { it.hasUpdate })
+        coroutineContext.cancelChildren()
+    }
+
     @Test fun checkingForUpdatesSaysWhenWhatWasFoundCannotBeRead() = runBlocking<Unit> {
         answer(LIST, "[${plugin("tides", """{"enabled":true}""")}]")
         answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
@@ -640,6 +681,49 @@ class PluginsTest {
         answer(STORE, """{"available":[{"name":"signalk-wind","version":"3.0.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"signalk-wind","version":"3.0.0","installFailed":true}]}""")
         session.updatePlugin("signalk-wind", newsMs = 200)
         assertTrue(sent().toString(), sent().size == 3 && sent().last().contains(""""name":"signalk-wind","version":"3.0.0""""))
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anUpdateReadsTheStoreAgainWhenItsNewsOvertookTheAnswerAndSendsNothingWhenItKeepsDoingSo() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("wind", """{"enabled":true}""")}]")
+        val offer = """{"available":[],"installed":[],"updates":[{"name":"signalk-wind","version":"2.0.0"}],"installing":[]}"""
+        val gone = """{"available":[],"installed":[],"updates":[],"installing":[]}"""
+        answer(STORE, offer)
+        val session = looking()
+        session.until { state -> state.plugins.all.any { it.hasUpdate } }
+        session.reloadHousekeeping()
+        fun sent() = boat.answers.filter { "install-with-deps" in it }
+        /** Signal K says on its own what its store has, and the answer on its way is from before that. */
+        fun news(updates: String, seen: (Plugin) -> Boolean) {
+            boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[$updates],"installing":[]}}""")
+            runBlocking { session.until { state -> state.plugins.all.any(seen) } }
+        }
+        // Someone else takes the update away while the answer that still offers it is on its way.
+        val reads = AtomicInteger()
+        boat.instead[STORE] = {
+            if (reads.incrementAndGet() > 1) boat.json(gone) else {
+                news("") { !it.hasUpdate }
+                boat.json(offer)
+            }
+        }
+        session.updatePlugin("signalk-wind", newsMs = 200)
+        // The second answer is the one gone by, and the third shows the page what the store has.
+        assertEquals(3, reads.get())
+        assertEquals(emptyList<String>(), sent())
+        // News that overtakes every answer leaves nothing to go by.
+        reads.set(0)
+        boat.instead[STORE] = {
+            val version = "${reads.incrementAndGet() + 2}.0.0"
+            news("""{"name":"signalk-wind","version":"$version"}""") { it.installed?.update == version }
+            boat.json(offer)
+        }
+        assertEquals("It didn’t answer.", runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull()?.message)
+        assertEquals(3, reads.get())
+        assertEquals(emptyList<String>(), sent())
+        // An answer that nothing overtook is gone by.
+        answer(STORE, offer)
+        session.updatePlugin("signalk-wind", newsMs = 200)
+        assertTrue(sent().toString(), sent().single().contains(""""name":"signalk-wind","version":"2.0.0""""))
         coroutineContext.cancelChildren()
     }
 

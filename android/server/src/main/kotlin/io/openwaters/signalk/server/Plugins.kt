@@ -160,7 +160,7 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
  * One the store no longer offers isn't sent, and the page is told what the store says now.
  *
  * @param limitMs how long the server may take to say what the store has. It may ask npm first, which is slow on a boat.
- * @throws IOException when the store can't say, since an older version could go over a newer one.
+ * @throws IOException when the store can't say, or its news keeps overtaking what it says, since an older version could go over a newer one.
  */
 suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS) {
     // Someone who leaves the page has still asked for the update.
@@ -169,8 +169,16 @@ suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, n
         val http = reachable()
         // A read that is on its way for the same person on the same boat is shared. Anyone else's says nothing here.
         val offers = (updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url }?.read ?: scope.async(line) {
-            val store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
-            checkStill(before, http)
+            var store: JsonElement?
+            var reads = 0
+            while (true) {
+                val heard = storeEvents
+                store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
+                checkStill(before, http)
+                // What the server said of its store meanwhile can be newer than this answer, as when someone else installed or removed the plugin.
+                if (heard == storeEvents) break
+                if (++reads == STORE_READS) throw IOException(NO_ANSWER)
+            }
             // Something else answering at the address, such as a proxy, isn't the store, however much of its answer fits.
             if (store["updates"] !is JsonArray || store["installing"] !is JsonArray) throw IOException(Session.UNREACHABLE)
             if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
@@ -274,16 +282,31 @@ suspend fun Session.checkForUpdates(saysOffline: Boolean = true) {
         catalogChecks++
         if (!isStill(before, http)) return@async
         var isOffline: Boolean? = null
+        var isCurrent = false
         var reads = 0
-        // A read that a later one overtook says nothing of the store, so the check reads again to answer for itself.
-        while (isOffline == null && reads++ < STORE_READS && isStill(before, http)) readStore(http) { isOffline = it?.get("storeAvailable").bool == false }?.let { throw it }
+        // A read that a later one overtook says nothing of the store, and one that the server's news overtook isn't shown, so the
+        // check reads again to answer for itself.
+        while (!isCurrent && reads++ < STORE_READS && isStill(before, http)) {
+            val heard = storeEvents
+            var isAnswered = false
+            readStore(http) {
+                isOffline = it?.get("storeAvailable").bool == false
+                isAnswered = true
+            }?.let { throw it }
+            isCurrent = isAnswered && heard == storeEvents
+        }
+        // A check that never had an answer of its own has found nothing out, whatever the page still shows.
+        if (isOffline == null && isStill(before, http)) throw IOException(NO_ANSWER)
         // A server that couldn't reach the store has checked nothing. One with its store turned off has nothing to check.
         if (isOffline == true && saysOffline && isStill(before, http)) throw ServerError(503, STORE_OFFLINE)
     }.await()
 }
 
-/** How often a check reads the store before it gives up on an answer of its own, which other reads keep overtaking. */
+/** How often the store is read before giving up on an answer that nothing overtook. */
 private const val STORE_READS = 3
+
+/** What a restart says of a store whose answers keep being overtaken, in Session. */
+private const val NO_ANSWER = "It didn’t answer."
 
 /** The web's words for a store that can't be reached, in src/pages/UpdatesPage.tsx. */
 const val STORE_OFFLINE = "This needs the internet."

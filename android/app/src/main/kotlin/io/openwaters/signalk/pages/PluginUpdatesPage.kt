@@ -118,7 +118,8 @@ internal fun PluginUpdates(
         }
     }
     // A question about one that has begun since, from here or elsewhere, or that has no update left, is no longer one to answer.
-    val open = questions.filter { (plugin) -> plugin.id !in starting && available.any { it.id == plugin.id } }
+    // Nor is one about another version than the store has now, which can bring other plugins along.
+    val open = questions.filter { (plugin) -> plugin.id !in starting && available.any { it.id == plugin.id && it.installed?.update == plugin.installed?.update } }
     LaunchedEffect(open.size == questions.size) { if (open.size != questions.size) questions = open }
     open.firstOrNull()?.let { (plugin, along) ->
         // The answer is for the plugin the question names, whichever is asked about next.

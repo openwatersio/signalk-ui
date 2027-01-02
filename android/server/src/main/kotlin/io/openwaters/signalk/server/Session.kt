@@ -1152,7 +1152,8 @@ class Session(
     private var listReads = 0
     private var storeReads = 0
     /** What the server said about its store on its own, which can overtake an answer. */
-    private var storeEvents = 0
+    internal var storeEvents = 0
+        private set
     /** Whether what is installed has been read since the connection opened, and since the server last said it changed. */
     private var areListsCurrent = false
     /** Whether the store has been read since the connection opened, with nothing newer said meanwhile. */

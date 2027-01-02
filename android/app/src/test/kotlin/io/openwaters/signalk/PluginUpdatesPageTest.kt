@@ -216,7 +216,18 @@ class PluginUpdatesPageTest {
         compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
         plugins = lists.withStore(store(two))
         compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
+        // The store has another version by the time someone answers, which can bring other plugins along than the question named.
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("Install wind?").assertIsDisplayed()
+        plugins = lists.withStore(store("""{"name":"signalk-wind","version":"3.0.0"},{"name":"signalk-depth","version":"1.5.0"}"""))
+        compose.onAllNodesWithText("Install wind?").assertCountEquals(0)
         assertEquals(emptyList<String>(), did)
+        // Asking again asks about that one.
+        along["signalk-wind"] = listOf("signalk-charts", "signalk-weather")
+        compose.onNodeWithContentDescription("Update wind").performClick()
+        compose.onNodeWithText("It needs signalk-charts and signalk-weather, which are installed with it.").assertIsDisplayed()
+        compose.onNodeWithText("Install").performClick()
+        assertEquals(listOf("update signalk-wind 3.0.0"), did)
     }
 
     @Test fun anUpdateThatFailedWithoutTheInternetCanBeTriedAgainAndIsNotUpdated() {
