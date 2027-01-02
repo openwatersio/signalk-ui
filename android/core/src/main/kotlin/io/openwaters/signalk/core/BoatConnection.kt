@@ -38,7 +38,6 @@ data class BoatConnection(val id: String, val fields: JsonObject) {
 
     companion object {
         const val LIST_PAGE = "/settings/connections"
-        const val ADD_PAGE = "$LIST_PAGE/new"
 
         fun from(json: JsonElement): BoatConnection? = BoatConnection(json["id"].string ?: return null, json as JsonObject)
     }

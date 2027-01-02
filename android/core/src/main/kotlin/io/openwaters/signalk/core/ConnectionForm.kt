@@ -107,15 +107,12 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         return JsonObject(mapOf("type" to JsonPrimitive("object"), "required" to JsonArray(required.map(::JsonPrimitive)), "properties" to JsonObject(properties)))
     }
 
-    /** What a page draws and checks. A saved connection's own page enables it, and has its access to another server here. */
+    /** What a page draws and checks, with what lets it in to another server. A saved connection's own page enables it. */
     fun form(values: JsonObject): SchemaForm {
         val schema = schema(values)
         val properties = schema["properties"].fields
-        val shown = when {
-            connection == null -> properties
-            takesToken(values["type"].string, values["kind"].string) -> properties - "enabled" + ("token" to TOKEN)
-            else -> properties - "enabled"
-        }
+        val shown = LinkedHashMap(if (connection == null) properties else properties - "enabled")
+        if (takesToken(values["type"].string, values["kind"].string)) shown["token"] = TOKEN
         return SchemaForm(JsonObject(schema + ("properties" to JsonObject(shown))), PATTERN_WORDS, REQUIRED_WORDS)
     }
 
@@ -219,15 +216,28 @@ class ConnectionForm(private val connection: BoatConnection? = null, private val
         }
 
         /**
-         * Whether saving would send a token to another server than it was entered or saved for, when one of the two was
-         * changed here and the other elsewhere.
+         * Whether saving would send a token or a password to another server than it was entered or saved for, when one of the
+         * two was changed here and the other elsewhere.
          *
          * @param entered the values in the form, and [moved] the same once they are moved [to] what the connection is by now.
          */
-        fun givesTokenAway(entered: JsonObject, moved: JsonObject, to: BoatConnection): Boolean {
+        fun givesSecretAway(entered: JsonObject, moved: JsonObject, to: BoatConnection): Boolean {
             val now = ConnectionForm(to).start()
-            fun isSame(other: JsonObject) = listOf("host", "port", "token").all { (moved[it] ?: JsonNull).holdsSameAs(other[it] ?: JsonNull) }
-            return takesToken(moved["type"].string, moved["kind"].string) && !moved["token"].isBlank && !isSame(entered) && !isSame(now)
+            val address = shownBy(moved["type"].string, moved["kind"].string).filter { it == "host" || it == "port" }
+            return secretsOf(moved).any { secret ->
+                fun isSame(other: JsonObject) = (address + secret).all { (moved[it] ?: JsonNull).holdsSameAs(other[it] ?: JsonNull) }
+                !moved[secret].isBlank && !isSame(entered) && !isSame(now)
+            }
+        }
+
+        /** The values with the token or password emptied, which then has to be entered again. */
+        fun withoutSecrets(values: JsonObject) = JsonObject(values + secretsOf(values).associateWith { JsonNull })
+
+        /** The settings that let it in where it connects to. */
+        private fun secretsOf(values: JsonObject): List<String> {
+            val type = values["type"].string
+            val kind = values["kind"].string
+            return shownBy(type, kind).filter { FIELDS[it]["format"].string == "password" } + listOfNotNull("token".takeIf { takesToken(type, kind) })
         }
 
         /**

@@ -58,6 +58,8 @@ struct LoadedConnections<Content: View>: View {
 }
 
 private struct ConnectionList: View {
+    @State private var isAdding = false
+
     var body: some View {
         LoadedConnections { list in
             if list.isEmpty {
@@ -71,10 +73,9 @@ private struct ConnectionList: View {
         }
         .navigationTitle("Connections")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                NavigationLink(value: SettingsStep.settings(BoatConnection.addPage)) { Label("Add connection", systemImage: "plus") }
-            }
+            ToolbarItem(placement: .primaryAction) { Button("Add connection", systemImage: "plus") { isAdding = true } }
         }
+        .sheet(isPresented: $isAdding) { NewConnection().themed() }
     }
 }
 

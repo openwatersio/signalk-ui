@@ -345,7 +345,8 @@ private fun Secret(field: SchemaForm.Field, text: String, error: String?, isEnab
     val typed = remember { TextFieldState(text) }
     LaunchedEffect(text) { if (typed.text.toString() != text) typed.setTextAndPlaceCursorAtEnd(text) }
     OutlinedSecureTextField(
-        // Compose hands the text itself to screen readers and other accessibility services, where Android's own fields hand dots.
+        // Compose foundation 1.13.1 hands the text itself to accessibility services, where Android's own fields hand dots.
+        // This can go once Compose's secure field hands dots itself.
         typed, fieldSize.wrong(error).semantics { editableText = AnnotatedString("•".repeat(typed.text.length)) }, enabled = isEnabled, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
         inputTransformation = { onChange(asCharSequence().toString()) },
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),

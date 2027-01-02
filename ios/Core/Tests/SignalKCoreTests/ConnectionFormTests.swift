@@ -94,6 +94,16 @@ struct ConnectionFormTests {
         #expect(start["type"] == "NMEA2000" && start["kind"] == "ngt-1-canboatjs" && start["baudrate"] == .number(115200) && start["enabled"] == true)
     }
 
+    /// It is sent as a new one, without what only says where it was found.
+    @Test func oneThatWasFoundIsAddedAsTheFormHasIt() throws {
+        let found = try connection(#"{"id":"ws-boat.local.:3000 (10.0.0.5)","type":"SignalK","enabled":false,"isNew":true,"wasDiscovered":true,"options":{"type":"ws","host":"boat.local.","port":3000,"address":"10.0.0.5","providerId":"x"}}"#)
+        let form = ConnectionForm(), start = form.filled(ConnectionForm.values(ofFound: found, beside: ["boat"]))
+        #expect(form.schemaForm(for: start).errors(in: start).isEmpty)
+        let body = form.body(for: start)
+        #expect(body["id"] == "boat-2" && body["enabled"] == false && body["originalId"] == nil && body["wasDiscovered"] == nil)
+        #expect(body["options"]?["host"] == "boat.local." && body["options"]?["address"] == nil && body["options"]?["providerId"] == nil)
+    }
+
     @Test func leavesTheSwitchToTheConnectionsPage() throws {
         let form = ConnectionForm(try connection(Self.server))
         #expect(!form.schemaForm(for: form.start, hasEnabled: false).groups(for: form.start).flatMap(\.fields).map(\.id).contains(".enabled"))
@@ -202,20 +212,68 @@ struct ConnectionFormTests {
         #expect(cleared["host"] == "b" && form.body(for: cleared)["options"]?["token"] == "")
     }
 
-    /// A token and an address that two people changed don't belong together.
-    @Test func aTokenDoesNotGoToAServerItWasNotSeenWith() throws {
-        func server(_ host: String, _ token: String) throws -> BoatConnection {
-            try connection(#"{"id":"x","type":"SignalK","options":{"type":"ws","host":"\#(host)","port":3000,"token":"\#(token)"}}"#)
-        }
+    /// Another Signal K server and its token, and a gateway and its password.
+    private static let withSecrets = [("SignalK", "ws", "token"), ("SignalK", "wss", "token"), ("NMEA2000", "maretron-ipg-canboatjs", "password")]
+
+    private func server(_ about: (type: String, way: String, secret: String), _ host: String, _ port: Int, _ secret: String) throws -> BoatConnection {
+        try connection(#"{"id":"x","type":"\#(about.type)","options":{"type":"\#(about.way)","host":"\#(host)","port":\#(port),"\#(about.secret)":"\#(secret)"}}"#)
+    }
+
+    /// A secret and an address that two people changed don't belong together.
+    @Test(arguments: withSecrets) func aSecretDoesNotGoToAServerItWasNotSeenWith(_ type: String, _ way: String, _ secret: String) throws {
+        func has(_ host: String, _ port: Int, _ value: String) throws -> BoatConnection { try server((type, way, secret), host, port, value) }
         func gives(_ name: String, _ value: JSON, from old: BoatConnection, to new: BoatConnection) -> Bool {
             let entered = ConnectionForm(old).start.writing(value, at: [name])
-            return ConnectionForm.givesTokenAway(entered, moved: ConnectionForm.moved(entered, from: old, to: new), to: new)
+            return ConnectionForm.givesSecretAway(entered, moved: ConnectionForm.moved(entered, from: old, to: new), to: new)
         }
-        #expect(try gives("host", "b", from: server("a", ""), to: server("a", "abc")))
-        #expect(try gives("token", "abc", from: server("a", ""), to: server("b", "")))
-        #expect(try !gives("host", "b", from: server("a", "abc"), to: server("a", "abc")))
-        #expect(try !gives("token", .null, from: server("a", "abc"), to: server("b", "abc")))
-        #expect(try !gives("id", "y", from: server("a", ""), to: server("b", "abc")))
+        #expect(try gives("host", "b", from: has("a", 1, ""), to: has("a", 1, "abc")))
+        #expect(try gives("host", "b", from: has("a", 1, "abc"), to: has("a", 1, "xyz")), "One that was replaced")
+        #expect(try gives("port", .number(2), from: has("a", 1, "abc"), to: has("a", 1, "xyz")))
+        #expect(try gives(secret, "abc", from: has("a", 1, ""), to: has("b", 1, "")))
+        #expect(try gives(secret, "abc", from: has("a", 1, ""), to: has("a", 2, "")), "Only the port is another")
+        #expect(try !gives("host", "b", from: has("a", 1, "abc"), to: has("a", 1, "abc")))
+        #expect(try !gives(secret, .null, from: has("a", 1, "abc"), to: has("b", 1, "abc")))
+        #expect(try !gives(secret, "", from: has("a", 1, "abc"), to: has("b", 1, "abc")), "Empty text is none")
+        #expect(try !gives("id", "y", from: has("a", 1, ""), to: has("b", 1, "abc")))
+    }
+
+    /// Dots look the same whatever they hide, so after a refusal it has to be entered again.
+    @Test(arguments: withSecrets) func aSecretIsEmptiedAfterARefusal(_ type: String, _ way: String, _ secret: String) throws {
+        func has(_ host: String, _ port: Int, _ value: String) throws -> BoatConnection { try server((type, way, secret), host, port, value) }
+        func sent(_ entry: ConnectionEntry) -> JSON? { entry.form.body(for: entry.values)["options"] }
+        var replaced = ConnectionEntry()
+        replaced.follow(try has("a", 1, "abc"))
+        replaced.values = replaced.values.writing("b", at: ["host"])
+        replaced.move(to: try has("a", 1, "xyz"))
+        #expect(replaced.values["host"] == "b" && sent(replaced)?["host"] == "b" && sent(replaced)?[secret] == "")
+
+        var typed = ConnectionEntry()
+        typed.follow(try has("a", 1, ""))
+        typed.values = typed.values.writing("abc", at: [secret])
+        typed.move(to: try has("a", 2, ""))
+        #expect(sent(typed)?["port"] == .number(2) && sent(typed)?[secret] ?? "" == "")
+        #expect(!typed.isChanged)
+
+        // One that goes where it was seen to go stays.
+        var renamed = ConnectionEntry()
+        renamed.follow(try has("a", 1, "abc"))
+        renamed.values = renamed.values.writing("y", at: ["id"])
+        renamed.move(to: try has("b", 1, "xyz"))
+        #expect(renamed.values["id"] == "y" && sent(renamed)?["host"] == "b" && sent(renamed)?[secret] == "xyz")
+    }
+
+    /// What it started from is what a save checks against.
+    @Test func aFormWithChangesDoesNotFollowTheServer() throws {
+        let about = ("SignalK", "ws", "token")
+        let old = try server(about, "a", 1, "abc"), new = try server(about, "b", 1, "abc")
+        var entry = ConnectionEntry()
+        entry.follow(old)
+        entry.values = entry.values.writing("y", at: ["id"])
+        entry.follow(new)
+        #expect(entry.connection == old && entry.values["host"] == "a")
+        entry.values = entry.start
+        entry.follow(new)
+        #expect(entry.connection == new && entry.values["host"] == "b" && !entry.isChanged)
     }
 
     @Test func aTokenIsASecretWithoutTheSpacesAroundIt() throws {

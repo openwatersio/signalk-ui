@@ -1071,16 +1071,20 @@ public final class Session: Identifiable {
             for task in [reading, recalling] { task.cancel() }
             for task in [checking, looking] { task.cancel() }
             socket.cancel(with: .goingAway, reason: nil)
-            // Nobody says how many there are now.
+            // Nobody says how many there are now, or what a search finds.
             connections.rates = [:]
+            connections.hearsSearches = false
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
+                if self.link === link, !connections.hearsSearches { connections.hearsSearches = true }
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
                     if self.link === link { connections.hear(statistics: message["data"]) }
+                } else if message["type"]?.string == "DISCOVERY_CHANGED" {
+                    if self.link === link { connections.found = (message["data"]?.array ?? []).compactMap(BoatConnection.init) }
                 } else {
                     if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
                     keepHouse(link) { $0.hear(event: message) }

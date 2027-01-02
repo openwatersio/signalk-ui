@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,7 +12,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -26,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.array
+import io.openwaters.signalk.core.entry
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
@@ -60,8 +65,9 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
-/** A connection's settings and the way back to its own page, against a boat that keeps what is saved. */
+/** A connection's settings and the way back to its own page, and a new connection, against a boat that keeps what is saved. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [36], qualifiers = "w411dp-h891dp-port")
 class ConnectionSettingsPageTest {
@@ -74,6 +80,10 @@ class ConnectionSettingsPageTest {
     /** What answers a save in place of Signal K. */
     @Volatile private var page: String? = null
     private val ports = CountDownLatch(1)
+    /** What the boat says it found, once it is asked to search. None is a request that fails. */
+    @Volatile private var found: String? = "[]"
+    private val searches = AtomicInteger()
+    @Volatile private var events: WebSocket? = null
     /** Holds back the answer to a save. */
     @Volatile private var hold: CountDownLatch? = null
     private lateinit var back: OnBackPressedDispatcher
@@ -93,11 +103,17 @@ class ConnectionSettingsPageTest {
         "/signalk/v1/stream" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 webSocket.send("""{"name":"signalk-server","self":"vessels.urn:wren"}""")
+                if (request.url.queryParameter("serverevents") == "all") events = webSocket
             }
         }).build()
         "/skServer/loginStatus" -> json("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}""")
         "/ui/" -> json("<!doctype html>")
-        "/skServer/providers" -> json(list)
+        "/skServer/providers" -> if (request.method == "POST") save(path, request.body!!.utf8()) else json(list)
+        "/skServer/runDiscovery" -> {
+            searches.incrementAndGet()
+            found?.takeIf { it != "[]" }?.let { events!!.send("""{"type":"DISCOVERY_CHANGED","from":"discovery","data":$it}""") }
+            if (found == null) json("{}", 500) else json("\"Discovery started\"")
+        }
         "/skServer/serialports" -> {
             ports.await(20, TimeUnit.SECONDS)
             json("""{"byId":["/dev/serial/by-id/gps"],"serialports":[{"path":"/dev/ttyUSB0"}]}""")
@@ -109,10 +125,14 @@ class ConnectionSettingsPageTest {
     private fun save(path: String, body: String): MockResponse {
         val text = headersOf("Content-Type", "text/plain")
         hold?.await(20, TimeUnit.SECONDS)
-        refusal?.let { return MockResponse(500, text, it) }
+        refusal?.let { return MockResponse(401, text, it) }
         page?.let { return MockResponse(200, headersOf("Content-Type", "text/html"), it) }
         saves += "$path $body"
         val saved = Json.parseToJsonElement(body)
+        if (path == "/skServer/providers") {
+            list = JsonArray(Json.parseToJsonElement(list).array + saved).toString()
+            return MockResponse(200, text, "Connection added")
+        }
         val (before, others) = Json.parseToJsonElement(list).array.partition { it["id"].string == path.substringAfterLast('/') }
         // As the server does: what is left out stays while the way of connecting does, apart from two lists.
         val kept = before.single()["options"].fields.takeIf { it["type"] == saved["options"]["type"] }.orEmpty() - setOf("talkerGroups", "nmea0183eventSentences")
@@ -122,6 +142,23 @@ class ConnectionSettingsPageTest {
 
     /** Opens a connection's settings, with its own page behind them. */
     private fun open(id: String = "plotter", shows: String = "Connection method") {
+        start()
+        compose.runOnIdle { navigator.open(Screen.Connection(id)) }
+        see("Enabled")
+        compose.runOnIdle { navigator.open(Screen.ConnectionSettings(id)) }
+        see(shows)
+    }
+
+    /** Opens the form for a new connection from the list. */
+    private fun add() {
+        start()
+        see("plotter")
+        compose.onNodeWithContentDescription("Add connection").performClick()
+        see("Connection method")
+    }
+
+    /** Opens the list of connections. */
+    private fun start() {
         boat.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
         }
@@ -140,10 +177,7 @@ class ConnectionSettingsPageTest {
                 MainScreen(servers, alerts, navigator, Appearance.LIGHT) {}
             }
         }
-        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections); navigator.open(Screen.Connection(id)) }
-        see("Enabled")
-        compose.runOnIdle { navigator.open(Screen.ConnectionSettings(id)) }
-        see(shows)
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Connections) }
     }
 
     private fun isThere(words: String) = compose.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()
@@ -371,10 +405,10 @@ class ConnectionSettingsPageTest {
     private val buddy = """[{"id":"buddy","type":"SignalK","enabled":true,"logging":false,"options":{"type":"ws","host":"a","port":3000,"selfHandling":"useRemoteSelf","token":"abc"}}]"""
     private fun stored() = Json.parseToJsonElement(list).array.single()["options"]
 
-    /** What the token's field has for the screen, and for a screen reader. */
-    private fun assertTokenIsMasked(length: Int) {
-        scrollTo("Authentication token")
-        val node = field("Authentication token").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).fetchSemanticsNode()
+    /** What a secret's field has for the screen, and for a screen reader. */
+    private fun assertIsMasked(length: Int, title: String = "Authentication token") {
+        scrollTo(title)
+        val node = field(title).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).fetchSemanticsNode()
         val drawn = mutableListOf<TextLayoutResult>()
         compose.runOnIdle { node.config[SemanticsActions.GetTextLayoutResult].action!!(drawn) }
         assertEquals("•".repeat(length), drawn.single().layoutInput.text.text)
@@ -386,47 +420,80 @@ class ConnectionSettingsPageTest {
     @Test fun aStoredTokenIsMaskedAndStaysWithAnotherAddress() {
         list = buddy
         open("buddy")
-        assertTokenIsMasked(3)
+        assertIsMasked(3)
         scrollTo("Address")
         field("Address").performTextReplacement("b")
-        assertTokenIsMasked(3)
+        assertIsMasked(3)
         save()
         isAt(Screen.Connection("buddy"))
         assertEquals(listOf("b", "abc"), listOf("host", "token").map { stored()[it].string })
     }
 
-    @Test fun aTokenSavedElsewhereIsSeenBeforeItGoesToAnotherAddress() {
-        list = buddy.replace(""","token":"abc"""", "")
-        open("buddy")
-        field("Address").performTextReplacement("b")
-        list = buddy
+    /** Saves what no longer goes together, which empties the secret. */
+    private fun saveRefused(secret: String = "Authentication token") {
         save()
         see("The connection has changed.")
         compose.onNodeWithText("Close").performClick()
         assertEquals(emptyList<String>(), saves.toList())
-        assertTokenIsMasked(3)
-        field("Authentication token").performTextReplacement("")
+        assertIsMasked(0, secret)
+    }
+
+    @Test fun aTokenSavedElsewhereDoesNotGoToAnAddressTypedHere() {
+        list = buddy.replace(""","token":"abc"""", "")
+        open("buddy")
+        field("Address").performTextReplacement("b")
+        list = buddy
+        saveRefused()
+        // Nothing on the screen would say which token it is.
         save()
         isAt(Screen.Connection("buddy"))
         assertEquals(listOf("b", ""), listOf("host", "token").map { stored()[it].string })
     }
 
-    @Test fun aTokenTypedHereIsNotSentToAnAddressSavedElsewhere() {
+    @Test fun aTokenReplacedElsewhereDoesNotGoToAnAddressTypedHere() {
+        list = buddy
+        open("buddy")
+        field("Address").performTextReplacement("b")
+        list = buddy.replace("abc", "xyz")
+        saveRefused()
+        save()
+        isAt(Screen.Connection("buddy"))
+        assertEquals(listOf("b", ""), listOf("host", "token").map { sent().second["options"][it].string })
+    }
+
+    @Test fun aTokenTypedHereIsNotSentToAnAddressOrPortSavedElsewhere() {
         list = buddy.replace(""","token":"abc"""", "")
         open("buddy")
         scrollTo("Authentication token")
         field("Authentication token").performTextReplacement("mine")
         list = list.replace("\"host\":\"a\"", "\"host\":\"b\"")
-        save()
-        see("The connection has changed.")
-        compose.onNodeWithText("Close").performClick()
-        assertEquals(emptyList<String>(), saves.toList())
+        saveRefused()
+        // The token was all that was typed.
+        compose.onNodeWithText("Save").assertIsNotEnabled()
         scrollTo("Address")
         field("Address").assert(hasText("b"))
-        assertTokenIsMasked(4)
+        scrollTo("Authentication token")
+        field("Authentication token").performTextReplacement("mine")
+        list = list.replace("3000", "3001")
+        saveRefused()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        field("Authentication token").performTextReplacement("mine")
         save()
         isAt(Screen.Connection("buddy"))
-        assertEquals(listOf("b", "mine"), listOf("host", "token").map { stored()[it].string })
+        assertEquals(listOf("b", "3001", "mine"), listOf("host", "port", "token").map { stored()[it]!!.entry })
+    }
+
+    @Test fun aGatewaysPasswordIsMaskedAndDoesNotGoToAnAddressTypedHere() {
+        list = """[{"id":"ipg","type":"NMEA2000","enabled":true,"logging":false,"options":{"type":"maretron-ipg-canboatjs","host":"a","port":6543,"password":"abc"}}]"""
+        open("ipg")
+        assertIsMasked(3, "Password")
+        scrollTo("Address")
+        field("Address").performTextReplacement("b")
+        list = list.replace("abc", "xyz")
+        saveRefused("Password")
+        save()
+        isAt(Screen.Connection("ipg"))
+        assertEquals(listOf("b", ""), listOf("host", "password").map { sent().second["options"][it].string })
     }
 
     @Test fun anotherNameIsSavedAfterSomeoneElseAddedAToken() {
@@ -452,6 +519,147 @@ class ConnectionSettingsPageTest {
         scrollTo("Request access")
         row("Request access").performClick()
         assertEquals(Screen.Web("/settings/connections/buddy"), navigator.current)
+    }
+
+    private val isSearching = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
+    private val zeus = """{"id":"Zeus (12345)","type":"NMEA0183","enabled":true,"options":{"type":"tcp","host":"10.0.0.7","port":10110},"isNew":true}"""
+    private val openplotter = """{"id":"ws-openplotter.local:3000 (10.0.0.9)","type":"SignalK","enabled":false,"options":{"type":"ws","host":"openplotter.local","port":3000,"address":"10.0.0.9"},"isNew":true}"""
+    private fun goBack() {
+        // What was just typed decides where it leads.
+        compose.waitForIdle()
+        compose.runOnUiThread { back.onBackPressed() }
+    }
+
+    @Test fun aNewConnectionIsInTheListOnceItIsAdded() {
+        found = null
+        add()
+        assertTrue(isThere("Enabled"))
+        save()
+        see("Enter a name")
+        choose("Type", "NMEA 0183")
+        choose("Connection method", "TCP, from another device")
+        scrollTo("Name")
+        field("Name").performTextReplacement("mast")
+        scrollTo("Address")
+        field("Address").performTextReplacement("10.0.0.6")
+        save()
+        isAt(Screen.Connections)
+        see("mast")
+        val expected = """{"id":"mast","enabled":true,"logging":false,"type":"NMEA0183","options":{"mxpgnBusOrder":false,"type":"tcp","host":"10.0.0.6","port":10110}}"""
+        assertEquals("/skServer/providers" to Json.parseToJsonElement(expected), sent())
+    }
+
+    @Test fun whatIsFoundFillsInTheFormAndBackLeadsToTheEmptyOne() {
+        // The one that is a connection already isn't offered.
+        found = "[$zeus,$openplotter,${zeus.replace("Zeus (12345)", "Triton").replace("10.0.0.7", "10.0.0.5")}]"
+        add()
+        see("Discovered connections")
+        see("Zeus (12345)")
+        assertTrue(isThere("openplotter.local"))
+        assertFalse(isThere("Triton"))
+        row("openplotter.local").performClick()
+        isAt(Screen.FoundConnection("ws-openplotter.local:3000 (10.0.0.9)"))
+        see("Connection method")
+        assertFalse(isThere("Discovered connections"))
+        field("openplotter").assertExists()
+        row("Enabled").assertIsOff()
+        goBack()
+        isAt(Screen.NewConnection)
+        see("Zeus (12345)")
+        compose.onNode(hasSetTextAction() and hasText("openplotter")).assertDoesNotExist()
+        assertEquals("Coming back starts no other search", 1, searches.get())
+        row("Zeus (12345)").performClick()
+        see("Zeus-12345")
+        row("Enabled").assertIsOn()
+        compose.onNodeWithContentDescription("Back").assertExists()
+        save()
+        isAt(Screen.Connections)
+        see("Zeus-12345")
+        assertFalse(Screen.NewConnection in navigator.behind)
+        assertEquals("10.0.0.7", sent().second["options"]["host"].string)
+    }
+
+    @Test fun theSectionLeavesWhenTheSearchIsOverWithNothing() {
+        add()
+        see("Discovered connections")
+        compose.onNode(isSearching).assertExists()
+        compose.waitUntil(10_000) { searches.get() == 1 }
+        compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(1_000); !isThere("Discovered connections") }
+        compose.onNode(isSearching).assertDoesNotExist()
+        assertTrue(isThere("Connection method"))
+    }
+
+    @Test fun theSectionLeavesWhenTheSearchFails() {
+        found = null
+        add()
+        compose.waitUntil(5_000) { !isThere("Discovered connections") }
+        assertEquals(1, searches.get())
+    }
+
+    @Test fun anAddThatIsRefusedSaysWhyAndKeepsWhatWasTyped() {
+        found = "[$zeus]"
+        add()
+        see("Zeus (12345)")
+        row("Zeus (12345)").performClick()
+        see("Zeus-12345")
+        refusal = "Connection with ID 'Zeus-12345' already exists"
+        field("Address").performTextReplacement("10.0.0.8")
+        save()
+        see("Couldn’t save")
+        see(refusal!!)
+        compose.onNodeWithText("Close").performClick()
+        refusal = null
+        page = "<html>Sign in</html>"
+        save()
+        see("Signal K answered with something else.")
+        compose.onNodeWithText("Close").performClick()
+        field("10.0.0.8").assertExists()
+        assertEquals(Screen.FoundConnection("Zeus (12345)"), navigator.current)
+        assertEquals(emptyList<String>(), saves.toList())
+    }
+
+    @Test fun aNewConnectionAsksBeforeItLosesWhatWasTyped() {
+        found = "[$zeus]"
+        add()
+        see("Zeus (12345)")
+        scrollTo("Name")
+        field("Name").performTextReplacement("mast")
+        // Choosing one that was found leaves the form too.
+        fun stays() {
+            see("Leave without saving?")
+            compose.onNodeWithText("Keep editing").performClick()
+            assertEquals(Screen.NewConnection, navigator.current)
+        }
+        goBack()
+        stays()
+        compose.onNodeWithContentDescription("Close").performClick()
+        stays()
+        scrollTo("Zeus (12345)")
+        row("Zeus (12345)").performClick()
+        stays()
+        scrollTo("Zeus (12345)")
+        row("Zeus (12345)").performClick()
+        compose.onNodeWithText("Leave").performClick()
+        isAt(Screen.FoundConnection("Zeus (12345)"))
+        // Nothing was typed in this one.
+        goBack()
+        isAt(Screen.NewConnection)
+        goBack()
+        isAt(Screen.Connections)
+    }
+
+    @Test fun anAddThatAnAlarmCoversLeavesNoFormBehind() {
+        found = "[$zeus]"
+        add()
+        see("Zeus (12345)")
+        row("Zeus (12345)").performClick()
+        see("Zeus-12345")
+        val answer = CountDownLatch(1).also { hold = it }
+        save()
+        compose.runOnIdle { navigator.showNotifications("0") }
+        compose.waitUntil(10_000) { !isThere("Connection method") }
+        answer.countDown()
+        compose.waitUntil(10_000) { saves.isNotEmpty() && settingsPages().last() == Screen.Connections }
     }
 
     @Test fun aConnectionThatIsGoneSaysSo() {

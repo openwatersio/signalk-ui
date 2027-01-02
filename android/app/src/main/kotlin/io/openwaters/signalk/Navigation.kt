@@ -66,6 +66,9 @@ sealed class Screen(val address: String) {
     /** One of them, by its ID. */
     data class Connection(val id: String) : Screen("connection $id")
     data class ConnectionSettings(val id: String) : Screen("connection-settings $id")
+    data object NewConnection : Screen("new-connection")
+    /** A new connection to what Signal K found on the network, by the ID it has there. */
+    data class FoundConnection(val id: String) : Screen("found-connection $id")
     /** A device on a connection, by the source its data has. */
     data class Device(val source: String) : Screen("device $source")
     /** What a device sends. */
@@ -108,7 +111,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings || this is ConnectionSettings
+    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings || this is ConnectionSettings || this == NewConnection || this is FoundConnection
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -135,10 +138,11 @@ sealed class Screen(val address: String) {
             "plugin-about" -> PluginAbout(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
             "connection-settings" -> ConnectionSettings(address.substringAfter(' '))
+            "found-connection" -> FoundConnection(address.substringAfter(' '))
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, NewConnection, StandardAdmin, Help).first { it.address == address }
         }
     }
 }
@@ -209,6 +213,9 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     fun move(from: Screen, to: Screen) {
         for (stack in stacks.values) for (index in stack.indices) if (stack[index] == from) stack[index] = to
     }
+
+    /** Takes pages away wherever they are, such as a form that was sent, which something else can have opened over. */
+    fun close(vararg pages: Screen) = stacks.values.forEach { it.removeAll(pages.toSet()) }
 
     /** Forgets a dashboard that is gone, or is the first now, so Back doesn't lead from the first to the first. */
     fun leaveDashboard() = stacks.getValue(Place.HOME).removeAll { it is Screen.Dashboard }.let { }

@@ -138,7 +138,12 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 request.method != "GET" -> {
                     answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
                     if (request.method == "PUT") requests = "[]"
-                    if (path.startsWith("/skServer/providers/")) text(if (request.method == "PUT") "Connection updated" else "Connection deleted") else json("\"Request updated\"")
+                    when {
+                        path == "/skServer/providers" -> text("Connection added")
+                        path.startsWith("/skServer/providers/") -> text(if (request.method == "PUT") "Connection updated" else "Connection deleted")
+                        path == "/skServer/runDiscovery" -> json("\"Discovery started\"")
+                        else -> json("\"Request updated\"")
+                    }
                 }
                 path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")

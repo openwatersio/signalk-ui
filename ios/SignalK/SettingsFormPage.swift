@@ -116,16 +116,21 @@ struct SettingsFormPage: View {
 }
 
 extension View {
-    /// Save in the bar of a page with a form, and Cancel in place of Back while there are changes, which asks first.
-    func savedByHand(isChanged: Bool, isSaving: Bool, problem: Binding<String?>, save: @escaping () -> Void) -> some View {
-        modifier(SavedByHand(isChanged: isChanged, isSaving: isSaving, problem: problem, save: save))
+    /// Save in the bar of a page with a form, and Cancel in place of Back while there are changes, which asks first. `canSave` is
+    /// for a form that is filled in already.
+    func savedByHand(
+        isChanged: Bool, canSave: Bool = false, isSaving: Bool, label: String = "Save", problem: Binding<String?>, save: @escaping () -> Void
+    ) -> some View {
+        modifier(SavedByHand(isChanged: isChanged, canSave: canSave || isChanged, isSaving: isSaving, label: label, problem: problem, save: save))
     }
 }
 
 private struct SavedByHand: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     let isChanged: Bool
+    let canSave: Bool
     let isSaving: Bool
+    let label: String
     /// Why it couldn’t be saved.
     @Binding var problem: String?
     let save: () -> Void
@@ -136,7 +141,7 @@ private struct SavedByHand: ViewModifier {
             .navigationBarBackButtonHidden(isChanged)
             .toolbar {
                 if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!isChanged || isSaving) }
+                ToolbarItem(placement: .confirmationAction) { Button(label, action: save).disabled(!canSave || isSaving) }
             }
             .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
             .notice("Couldn’t save", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")

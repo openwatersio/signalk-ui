@@ -95,6 +95,15 @@ class ConnectionFormTest {
         assertEquals(listOf("id", "enabled", "logging", "type", "kind", "device", "baudrate"), form.ids(form.start()))
     }
 
+    @Test fun aNewOneToAnotherServerTakesItsToken() {
+        val form = ConnectionForm()
+        val values = form.entering(JsonPrimitive("SignalK"), "type", form.start())
+        assertEquals(listOf("id", "enabled", "logging", "type", "kind", "host", "port", "selfHandling", "token"), form.ids(values))
+        assertFalse("token" in ConnectionForm.body(values)["options"].fields)
+        assertEquals("abc", ConnectionForm.body(form.entering(JsonPrimitive(" abc "), "token", values))["options"]["token"].string)
+        assertFalse("token" in form.ids(form.entering(JsonPrimitive("tcp"), "kind", values)))
+    }
+
     @Test fun aSavedOneIsEnabledElsewhereAndHasItsTokenHere() {
         val form = ConnectionForm(server)
         assertEquals(listOf("id", "logging", "type", "kind", "host", "port", "selfHandling", "token"), form.ids(form.start()))
@@ -176,19 +185,49 @@ class ConnectionFormTest {
         }
     }
 
-    /** A token and an address that two people changed don't belong together. */
-    @Test fun aTokenDoesNotGoToAServerItWasNotSeenWith() {
-        fun server(host: String, token: String) = connection("""{"id":"x","type":"SignalK","options":{"type":"ws","host":"$host","port":3000,"token":"$token"}}""")
-        fun gives(name: String, value: JsonElement, from: BoatConnection, to: BoatConnection): Boolean {
-            val entered = JsonObject(ConnectionForm(from).start() + (name to value))
-            return ConnectionForm.givesTokenAway(entered, ConnectionForm.moved(entered, from, to), to)
+    /** Another Signal K server and its token, and a gateway and its password. */
+    private val withSecrets = listOf(Triple("SignalK", "ws", "token"), Triple("SignalK", "wss", "token"), Triple("NMEA2000", "maretron-ipg-canboatjs", "password"))
+
+    private fun Triple<String, String, String>.at(host: String, port: Int, value: String) =
+        connection("""{"id":"x","type":"$first","options":{"type":"$second","host":"$host","port":$port,"$third":"$value"}}""")
+
+    /** What is entered in the form for [from], and the same once the connection is [to]. */
+    private fun moved(name: String, value: JsonElement, from: BoatConnection, to: BoatConnection): Pair<JsonObject, JsonObject> {
+        val entered = JsonObject(ConnectionForm(from).start() + (name to value))
+        return entered to ConnectionForm.moved(entered, from, to)
+    }
+
+    /** A secret and an address that two people changed don't belong together. */
+    @Test fun aSecretDoesNotGoToAServerItWasNotSeenWith() {
+        for (way in withSecrets) {
+            val secret = way.third
+            fun gives(name: String, value: JsonElement, from: BoatConnection, to: BoatConnection) =
+                moved(name, value, from, to).let { (entered, moved) -> ConnectionForm.givesSecretAway(entered, moved, to) }
+            val b = JsonPrimitive("b")
+            val abc = JsonPrimitive("abc")
+            assertTrue("$way", gives("host", b, way.at("a", 1, ""), way.at("a", 1, "abc")))
+            assertTrue("$way, one that was replaced", gives("host", b, way.at("a", 1, "abc"), way.at("a", 1, "xyz")))
+            assertTrue("$way", gives("port", JsonPrimitive(2), way.at("a", 1, "abc"), way.at("a", 1, "xyz")))
+            assertTrue("$way", gives(secret, abc, way.at("a", 1, ""), way.at("b", 1, "")))
+            assertTrue("$way, only the port is another", gives(secret, abc, way.at("a", 1, ""), way.at("a", 2, "")))
+            assertFalse("$way", gives("host", b, way.at("a", 1, "abc"), way.at("a", 1, "abc")))
+            assertFalse("$way", gives(secret, JsonNull, way.at("a", 1, "abc"), way.at("b", 1, "abc")))
+            assertFalse("$way, empty text is none", gives(secret, JsonPrimitive(""), way.at("a", 1, "abc"), way.at("b", 1, "abc")))
+            assertFalse("$way", gives("id", JsonPrimitive("y"), way.at("a", 1, ""), way.at("b", 1, "abc")))
         }
-        assertTrue(gives("host", JsonPrimitive("b"), server("a", ""), server("a", "abc")))
-        assertTrue("One that was replaced", gives("host", JsonPrimitive("b"), server("a", "abc"), server("a", "xyz")))
-        assertTrue(gives("token", JsonPrimitive("abc"), server("a", ""), server("b", "")))
-        assertFalse(gives("host", JsonPrimitive("b"), server("a", "abc"), server("a", "abc")))
-        assertFalse(gives("token", JsonNull, server("a", "abc"), server("b", "abc")))
-        assertFalse(gives("id", JsonPrimitive("y"), server("a", ""), server("b", "abc")))
+    }
+
+    /** Dots look the same whatever they hide, so after a refusal it has to be entered again. */
+    @Test fun aSecretThatIsEmptiedIsNotSent() {
+        for (way in withSecrets) {
+            fun sent(name: String, value: JsonElement, from: BoatConnection, to: BoatConnection) =
+                ConnectionForm.body(ConnectionForm.withoutSecrets(moved(name, value, from, to).second), to)["options"]
+            val replaced = sent("host", JsonPrimitive("b"), way.at("a", 1, "abc"), way.at("a", 1, "xyz"))
+            assertEquals("$way", listOf("b", ""), listOf("host", way.third).map { replaced[it].string })
+            val typed = sent(way.third, JsonPrimitive("abc"), way.at("a", 1, ""), way.at("a", 2, ""))
+            assertEquals("$way", JsonPrimitive(2), typed["port"])
+            assertEquals("$way", "", typed[way.third].string.orEmpty())
+        }
     }
 
     @Test fun whatSomeoneEnteredStaysWhenTheConnectionChanges() {

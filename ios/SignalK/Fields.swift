@@ -89,12 +89,31 @@ struct FormSheet<Fields: View>: View {
                     }
                 }
         }
-        .interactiveDismissDisabled(hasChanges || isBusy)
-        .background { SwipedAway { if hasChanges, !isBusy { isLeaving = true } } }
-        .confirm(
-            "Leave without saving?", isPresented: $isLeaving, message: "Your changes to these settings will be lost.", action: "Leave",
-            cancel: "Keep editing"
-        ) { dismiss() }
+        .asksBeforeLeaving(hasChanges: hasChanges, isBusy: isBusy, isLeaving: $isLeaving)
+    }
+}
+
+extension View {
+    /// Keeps a sheet with something to save from being swiped away, and asks first. `isLeaving` has it ask, such as for Cancel.
+    func asksBeforeLeaving(hasChanges: Bool, isBusy: Bool, isLeaving: Binding<Bool>) -> some View {
+        modifier(AsksBeforeLeaving(hasChanges: hasChanges, isBusy: isBusy, isLeaving: isLeaving))
+    }
+}
+
+private struct AsksBeforeLeaving: ViewModifier {
+    let hasChanges: Bool
+    let isBusy: Bool
+    @Binding var isLeaving: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content
+            .interactiveDismissDisabled(hasChanges || isBusy)
+            .background { SwipedAway { if hasChanges, !isBusy { isLeaving = true } } }
+            .confirm(
+                "Leave without saving?", isPresented: $isLeaving, message: "Your changes to these settings will be lost.", action: "Leave",
+                cancel: "Keep editing"
+            ) { dismiss() }
     }
 }
 

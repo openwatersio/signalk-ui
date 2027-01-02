@@ -202,13 +202,23 @@ public struct ConnectionForm: Sendable, Equatable {
         return .object(moved)
     }
 
-    /// Whether saving the values would send a token to another server than it was entered or saved for, when one of the two was
-    /// changed here and the other elsewhere. The values are the ones in the form, and the same once they are moved.
-    public static func givesTokenAway(_ entered: JSON, moved: JSON, to new: BoatConnection) -> Bool {
+    /// Whether saving the values would send a token or a password to another server than it was entered or saved for, when one of
+    /// the two was changed here and the other elsewhere. The values are the ones in the form, and the same once they are moved.
+    public static func givesSecretAway(_ entered: JSON, moved: JSON, to new: BoatConnection) -> Bool {
         let now = ConnectionForm(new).start
-        func isSame(_ other: JSON) -> Bool { ["host", "port", "token"].allSatisfy { moved[$0] ?? .null == other[$0] ?? .null } }
-        return sendsToken(moved) && isSet(moved["token"]) && !isSame(entered) && !isSame(now)
+        let address = table.fields(moved["type"]?.string, moved["kind"]?.string).filter { ["host", "port"].contains($0) }
+        return secrets(moved).contains { secret in
+            func isSame(_ other: JSON) -> Bool { (address + [secret]).allSatisfy { moved[$0] ?? .null == other[$0] ?? .null } }
+            return !isBlank(moved[secret]) && !isSame(entered) && !isSame(now)
+        }
     }
+
+    /// The settings that let it in where it connects to.
+    static func secrets(_ values: JSON) -> [String] {
+        table.fields(values["type"]?.string, values["kind"]?.string).filter { table.fields[$0]?["format"] == "password" } + (sendsToken(values) ? ["token"] : [])
+    }
+
+    private static func isBlank(_ value: JSON?) -> Bool { value == nil || value == .null || value == "" }
 
     // MARK: - Saving
 

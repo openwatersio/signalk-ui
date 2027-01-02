@@ -731,6 +731,89 @@ final class AppTests: XCTestCase {
         see(app.switches["Enabled"].firstMatch)
     }
 
+    /// An admin adds a connection in a sheet, which asks before it loses what was typed and keeps it when Signal K refuses.
+    @MainActor func testNewConnection() async throws {
+        let list = "/skServer/providers", id = "mizzen", taken = "mizzen-taken"
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            let left = try await boat.admin("GET", list) as? [[String: Any]] ?? []
+            for name in [id, taken] where left.contains(where: { $0["id"] as? String == name }) { try await boat.admin("DELETE", "\(list)/\(name)") }
+        }
+        // Nothing sends to this one, or to the one that is added.
+        try await admin("POST", list, ["id": taken, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": 41995]])
+        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
+        let way = try await Way(to: servers[1])
+        way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        declineToSave()
+        go(to: "Settings")
+        openBoat()
+        let connections = labeled("Connections")
+        see(app.staticTexts["Signed in as admin"])
+        for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+        connections.tap()
+        see(labeled(taken))
+
+        let bar = app.navigationBars["Add connection"]
+        func openSheet() {
+            see(app.navigationBars["Connections"].buttons["Add connection"]).tap()
+            see(bar)
+        }
+        openSheet()
+        let add = see(bar.buttons["Add"])
+        XCTAssertFalse(add.isEnabled, "Nothing has been entered yet")
+        picture("1 While it searches", after: 1)
+        // What is found, and when the search is over, would move the form while it is used.
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 15 * patience)
+        picture("2 The form", after: 1)
+        let name = see(app.textFields["Name"])
+        name.tap()
+        name.typeText(taken)
+        bar.buttons["Cancel"].tap()
+        see(app.staticTexts["Leave without saving?"])
+        app.buttons["Keep editing"].tap()
+        XCTAssertEqual(name.value as? String, taken)
+
+        see(labeled("Type")).tap()
+        see(app.buttons["NMEA 0183"]).tap()
+        see(labeled("Connection method")).tap()
+        see(app.buttons["UDP"]).tap()
+        let port = see(app.textFields["Network port"])
+        port.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        if let old = port.value as? String, old != "Network port" { port.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        port.typeText("41994")
+        add.tap()
+        see(app.staticTexts["Couldn’t save"])
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'already exists'")).firstMatch)
+        picture("3 A name that is taken", after: 1)
+        app.buttons["Close"].tap()
+        XCTAssertEqual(name.value as? String, taken, "What was entered stays")
+
+        for _ in 0..<3 where !name.isHittable { app.swipeDown() }
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: taken.count) + id)
+        add.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 15 * patience), "The sheet is still there")
+        let row = see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", id, taken)).firstMatch)
+        picture("4 In the list", after: 1)
+        let saved = (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }
+        XCTAssertEqual(saved?["type"] as? String, "NMEA0183")
+        XCTAssertEqual((saved?["options"] as? [String: Any])?["port"] as? Int, 41994)
+
+        row.tap()
+        see(app.buttons["Remove connection"]).tap()
+        see(app.staticTexts["Remove \(id)?"])
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15 * patience))
+        // Nothing was entered, so nothing is asked.
+        openSheet()
+        bar.buttons["Cancel"].tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5 * patience))
+    }
+
     /// An antenna is added on a page of its own and saved with the rest, then removed again.
     @MainActor func testAntennas() async throws {
         let address = "/signalk/v2/api/vessels/self/sensors/gnss"

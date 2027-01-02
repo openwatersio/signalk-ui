@@ -3,6 +3,7 @@ package io.openwaters.signalk.server
 import io.openwaters.signalk.core.Access
 import io.openwaters.signalk.core.AccessRequest
 import io.openwaters.signalk.core.BoatApp
+import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.BoatNotifications
@@ -292,6 +293,8 @@ class Session(
     val catalog: StateFlow<CatalogState> = catalogNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
     internal var connectionReads = 0
+    /** When the network was last searched for connections, by [now]. */
+    internal var lastSearch: Long? = null
     internal var sourceNameReads = 0
 
     /** Everything below is only touched here, one step at a time. */
@@ -1098,7 +1101,7 @@ class Session(
                     // It is tried again soon, and the boat's own connection says whether Signal K is there.
                 } finally {
                     // Nobody says how many there are now.
-                    connectionsNow.update { it.copy(rates = emptyMap()) }
+                    connectionsNow.update { it.copy(rates = emptyMap(), canSearch = false) }
                 }
                 delay(RETRY_MS.milliseconds)
             }
@@ -1113,6 +1116,7 @@ class Session(
             listsProblem = null
             storeProblem = null
             keepHouse { it.resume(now()) }
+            connectionsNow.update { it.copy(canSearch = true) }
             var listing = launch { readLists(http) }
             var storing = launch { readStore(http) }
             launch { readDismissed(http) }
@@ -1139,6 +1143,7 @@ class Session(
             for (message in stream.messages) {
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
+                else if (message["type"].string == "DISCOVERY_CHANGED") connectionsNow.update { it.copy(found = message["data"].array.mapNotNull(BoatConnection::from)) }
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
                     if (message["type"].string == "HISTORYPROVIDERS") history.hear(message["data"])

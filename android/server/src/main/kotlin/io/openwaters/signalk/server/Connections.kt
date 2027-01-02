@@ -28,6 +28,10 @@ data class ConnectionsState(
     val sources: Sources = Sources(),
     /** How many updates come in over each connection every second, by its ID. Said while someone can see it. */
     val rates: Map<String, Double> = emptyMap(),
+    /** What Signal K found on the network in the last search. */
+    val found: List<BoatConnection> = emptyList(),
+    /** Whether what a search finds is heard. */
+    val canSearch: Boolean = false,
 ) {
     internal fun hear(statistics: JsonElement?): ConnectionsState {
         val all = statistics["providerStatistics"] as? JsonObject ?: return this
@@ -37,6 +41,8 @@ data class ConnectionsState(
 
 private const val CONNECTIONS = "/skServer/providers"
 private const val NAMES = "/skServer/sourceAliases"
+/** How long Signal K listens for most of what it can find. A slower one still joins the list. */
+private const val SEARCH_MS = 10_000L
 
 private fun somethingElse() = ServerError(200, "Signal K answered with something else.")
 private fun wordsFor(error: IOException) = (error as? ServerError)?.message ?: "Can’t reach Signal K."
@@ -118,6 +124,28 @@ suspend fun Session.saveConnection(id: String, settings: (now: BoatConnection) -
     }
     return saved
 }
+
+/** Adds a connection, with all that it has. As for a save, only Signal K's own answer says that it did. */
+suspend fun Session.addConnection(settings: JsonObject) = changeConnections { http, _ ->
+    if (http.ask(CONNECTIONS, settings, method = "POST").string != "Connection added") throw somethingElse();
+    { list -> list + listOfNotNull(BoatConnection.from(settings)) }
+}
+
+/**
+ * Has Signal K search the network, which it says the results of one by one. A second search during the first would miss
+ * what the first has heard, so this starts none then.
+ *
+ * @return how many milliseconds the search still takes.
+ */
+suspend fun Session.searchForConnections(): Long = scope.async(line) {
+    val http = reachable()
+    if (lastSearch.let { it == null || now() - it >= SEARCH_MS }) {
+        lastSearch = now()
+        connectionsNow.update { it.copy(found = emptyList()) }
+        if (http.ask("/skServer/runDiscovery", method = "PUT").string != "Discovery started") throw somethingElse()
+    }
+    lastSearch!! + SEARCH_MS - now()
+}.await()
 
 /** The serial ports of the computer Signal K runs on. The names that stay the same after a restart come first. */
 suspend fun Session.serialPorts(): List<String> = askAboutConnections("/skServer/serialports").let { found ->

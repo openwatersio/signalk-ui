@@ -143,6 +143,74 @@ class ConnectionsTest {
         }
     }
 
+    @Test fun anAddCountsOnlyOnSignalKsOwnAnswer() = runBlocking<Unit> {
+        val session = signedIn()
+        val added = json("""{"id":"mast","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"udp","port":2000}}""")
+        fun text(body: String, type: String = "text/plain", status: Int = 200) = MockResponse(status, headersOf("Content-Type", type), body)
+        /** The list is read before the add and can't be read afterwards, so what is applied here shows. */
+        suspend fun add(answer: MockResponse?): String? {
+            boat.instead[LIST] = { boat.json("[$gps]") }
+            session.loadConnections()
+            val before = boat.answers.size
+            var requests = 0
+            // Without an answer of its own, the boat gives the real one.
+            boat.instead[LIST] = { if (++requests == 1) (answer ?: text("Connection added")) else boat.json("""{"message":"Disk full"}""", 500) }
+            return runCatching { session.addConnection(added) }.exceptionOrNull()?.message.also { assertEquals(before, boat.answers.size) }
+        }
+        for (answer in listOf(text("<html>Sign in</html>", "text/html"), text("Connection updated"), text(""), text("{}", "application/json"))) {
+            assertEquals("Signal K answered with something else.", add(answer))
+            assertEquals(listOf("gps" to true), session.shown())
+        }
+        assertEquals("Connection with ID 'mast' already exists", add(text("Connection with ID 'mast' already exists", "text/html", 401)))
+        assertEquals(listOf("gps" to true), session.shown())
+        assertNull(add(null))
+        assertEquals(listOf("gps" to true, "mast" to true), session.shown())
+        assertEquals(added, session.connections.value.list!!.last().fields)
+    }
+
+    @Test fun anAddSendsTheWholeConnectionAndReadsTheListAgain() = runBlocking<Unit> {
+        val session = signedIn()
+        val added = json("""{"id":"mast","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"udp","port":2000}}""")
+        session.addConnection(added)
+        val (method, path, body) = boat.answers.single().split(" ", limit = 3)
+        assertEquals("POST" to LIST, method to path)
+        assertEquals(added, json(body))
+        assertEquals("It is read once more", 2, boat.asked.count { it == LIST })
+    }
+
+    @Test fun aSearchSaysWhatItFoundAndLosesWhatTheLastOneDid() = runBlocking<Unit> {
+        val session = signedIn()
+        var time = 1_000L
+        session.uptime = { time }
+        assertFalse("Nobody hears what it finds", session.connections.value.canSearch)
+        val looking = launch { session.housekeeping.collect {} }
+        withTimeout(20.seconds) { session.connections.first { it.canSearch } }
+        fun searches() = boat.answers.count { it == "PUT /skServer/runDiscovery" }
+        suspend fun find(vararg ids: String) {
+            withTimeout(20.seconds) { while (boat.eventSocket == null) kotlinx.coroutines.delay(10) }
+            val found = ids.joinToString { """{"id":"$it","type":"NMEA0183","enabled":true,"options":{"type":"udp","port":"2000"},"isNew":true,"wasDiscovered":true}""" }
+            boat.eventSocket!!.send("""{"type":"DISCOVERY_CHANGED","from":"discovery","data":[$found]}""")
+            withTimeout(20.seconds) { session.connections.first { state -> state.found.map { it.id } == ids.toList() } }
+        }
+        assertEquals(10_000L, session.searchForConnections())
+        find("WLN10")
+        find("WLN10", "Zeus (1)")
+        // It would miss what the first one has heard.
+        time += 4_000
+        assertEquals(6_000L, session.searchForConnections())
+        assertEquals(1, searches())
+        assertEquals(2, session.connections.value.found.size)
+        time += 6_000
+        assertEquals(10_000L, session.searchForConnections())
+        assertEquals(2, searches())
+        assertEquals(emptyList<Any>(), session.connections.value.found)
+        time += 10_000
+        answer("/skServer/runDiscovery", "\"<html>\"")
+        assertEquals("Signal K answered with something else.", runCatching { session.searchForConnections() }.exceptionOrNull()?.message)
+        looking.cancel()
+        withTimeout(20.seconds) { session.connections.first { !it.canSearch } }
+    }
+
     @Test fun listsThePortsThatKeepTheirNamesFirst() = runBlocking<Unit> {
         answer("/skServer/serialports", """{"byId":["/dev/serial/by-id/gps"],"byPath":["/dev/serial/by-path/1"],"byOpenPlotter":["/dev/ttyOP_gps"],
             "serialports":[{"path":"/dev/ttyUSB0"},{"path":"/dev/ttyOP_gps"}]}""")

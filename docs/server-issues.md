@@ -861,9 +861,9 @@ These would help other clients the most:
 
 ## A connection's setting that was saved can't be removed
 
-- **Where:** `src/interfaces/providers.ts`, the handler for `PUT /skServer/providers/:id`. It copies the settings in the request onto the stored ones with `Object.assign`, and clears only `talkerGroups` and `nmea0183eventSentences` when they are absent. A changed type drops all the stored settings.
+- **Where:** `src/interfaces/providers.ts`, the handler for `PUT /skServer/providers/:id`. It copies the settings in the request onto the stored ones with `Object.assign`, and clears only `talkerGroups` and `nmea0183eventSentences` when they are absent. A changed way of connecting (`options.type`) drops all the stored settings.
 - **What happens:** a save that leaves out a setting keeps the value the server had. A setting sent as `""` or `null` is stored as sent, so it can be emptied and not removed. A NavLink 2 connection saved with network port 1457, then saved again with no `port`, answers "Connection updated" and still has `port: 1457`.
-- **Evidence:** reproduced on a running 2.39.0 server.
+- **Evidence:** reproduced on a running 2.39.0 server for the setting that is left out and for a token sent as `""`. That `null` is stored as sent is from reading the handler.
 - **In this UI:** a password or a token that is emptied is sent as `""`, and a setting with a default is sent as its default. One setting is left out when emptied, the address of a Yacht Devices gateway over UDP, which is optional and has no default: it stays as it was, on the web and in both apps, and the form shows the old value again.
 - **What would need to change:** the handler would replace the stored settings with the ones in the request.
 - **Status:** not reported upstream.

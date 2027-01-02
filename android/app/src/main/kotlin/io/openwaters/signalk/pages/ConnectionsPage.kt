@@ -64,7 +64,7 @@ fun ConnectionsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
     val house by session.housekeeping.collectAsStateWithLifecycle()
     val list = state.list ?: return Unread(session, "Connections", state.error, onBack)
     ConnectionList(
-        list, { house.housekeeping.healthOf(it, state.rates[it.id]) }, onBack, onAdd = { onOpen(Screen.Web(BoatConnection.ADD_PAGE)) },
+        list, { house.housekeeping.healthOf(it, state.rates[it.id]) }, onBack, onAdd = { onOpen(Screen.NewConnection) },
         onOpen = { onOpen(Screen.Connection(it.id)) }, onEnable = { connection, isEnabled -> session.setEnabled(connection.id, isEnabled) },
     )
 }

@@ -42,7 +42,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/priority` | Source priority | Done. The form is a full screen with Close and Save. A source is put in order by the handle at the end of its row, as on the web, and TalkBack moves it with the row’s Move up and Move down actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
 | `settings/connections` | Connections | Done |
-| `settings/connections/new` | A new connection | Behind. Opens in the web UI, already signed in |
+| `settings/connections/new` | A new connection | Done. What was found opens the filled form as a page of its own, and Back leads to the empty one |
 | `settings/connections/:id` | One connection | Behind. Shows how it is doing and its devices, and enables, disables or removes it. Its settings are the app's own form, with the other server's authentication token in it. Asking another Signal K server for access opens in the web UI, from a row that shows while the connection has no token. The app doesn't say which permission a token has, or that the other server refuses it |
 | `settings/connections/:id/devices/:device` | A device on a connection | Done. What it sends is on a page of its own. A name given here doesn't show in Data yet |
 | `settings/history` | History | Behind |
