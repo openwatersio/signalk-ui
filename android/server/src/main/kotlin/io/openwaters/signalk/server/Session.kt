@@ -276,8 +276,12 @@ class Session(
     /** The read of what the store offers as updates that is under way, which every update asked for meanwhile goes by. */
     internal var updateOffers: Offers? = null
 
-    /** What the store offers as updates, while it is being read, for whoever was signed in to the boat at that address then. */
-    internal class Offers(val era: Int, val url: String, val read: Deferred<Map<String, String>>)
+    /**
+     * What the store offers as updates, while it is being read, for whoever was signed in to the boat at that address then.
+     *
+     * @param news what [storeNews] was when the read began.
+     */
+    internal class Offers(val era: Int, val url: String, val news: Int, val read: Deferred<Map<String, String>>)
     internal val installsNow = MutableStateFlow(emptySet<String>())
     /** Which request holds each of them, so that one from before a change of boat or of who is signed in lets go of nothing. */
     internal val installHolders = java.util.concurrent.ConcurrentHashMap<String, Any>()
@@ -1121,7 +1125,8 @@ class Session(
                     // An event that was missed would leave a change on its way forever. A restart reads for itself, and this
                     // would make its answer an old one.
                     val isRestarting = _housekeeping.value.restart == Restart.Asking
-                    if ((state.isChanging || !isStoreCurrent) && !storing.isActive && !isRestarting) storing = launch { readStore(http) }
+                    // Nor does it overtake a check for updates, whose own read answers for both.
+                    if ((state.isChanging || !isStoreCurrent) && !storing.isActive && !isRestarting && storeChecks == 0) storing = launch { readStore(http) }
                     // The server doesn't tell anyone that another admin dismissed one.
                     if (state.hasFailures && looks % LOOKS_PER_REREAD == 0) launch { readDismissed(http) }
                     forgetWhatIsOver(http)
@@ -1131,7 +1136,10 @@ class Session(
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
-                    if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    if (message["type"].string == "APP_STORE_CHANGED") {
+                        storeEvents++
+                        storeNews++
+                    }
                     keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
@@ -1153,10 +1161,16 @@ class Session(
     private var storeReads = 0
     /** What the server said about its store on its own, which can overtake an answer. */
     private var storeEvents = 0
+    /** How often what the app knows of the store has changed, by an answer it showed or by the server's own news. */
+    internal var storeNews = 0
+        private set
+    /** The checks for updates that are reading the store, which the look at what is changing leaves to it. */
+    internal var storeChecks = 0
     /** Whether what is installed has been read since the connection opened, and since the server last said it changed. */
     private var areListsCurrent = false
     /** Whether the store has been read since the connection opened, with nothing newer said meanwhile. */
-    private var isStoreCurrent = false
+    internal var isStoreCurrent = false
+        private set
     private var listsProblem: String? = null
     private var storeProblem: String? = null
 
@@ -1218,7 +1232,10 @@ class Session(
         }
         if (problem == null) onAnswer(answer)
         if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
-        if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
+        if (isStoreCurrent) store?.let { read ->
+            storeNews++
+            pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) }
+        }
         storeProblem = problem?.let(::wordsFor)
         sayWhatIsWrong()
         return problem
@@ -1326,7 +1343,7 @@ class Session(
                     if (isStoreCurrent || storeProblem != null) break
                 }
                 // Without an answer, that install could be under way.
-                if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
+                if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: NO_ANSWER))
                 val now = _housekeeping.value
                 if (now.housekeeping.isChanging || installsNow.value.isNotEmpty() || (isWaiting && now.waitingForRestart == null)) return@async say(null)
                 val boat = reachable()
@@ -1339,7 +1356,7 @@ class Session(
                     error is ServerError -> Restart.Failed(error.message!!)
                     // Losing the connection is what a restart looks like, whether or not the answer got here first.
                     isSent && isGone() && stream != null -> null
-                    else -> Restart.Failed("It didn’t answer.")
+                    else -> Restart.Failed(NO_ANSWER)
                 }
             }
             if (_housekeeping.value.restart != Restart.Asking) return@async
@@ -1563,6 +1580,8 @@ class Session(
         private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private val NO_STORE = JsonObject(mapOf("installing" to JsonArray(emptyList()), "storeAvailable" to JsonPrimitive(false)))
         internal const val UNREACHABLE = "Can’t reach Signal K."
+        /** For a store whose answers were all overtaken before one could be gone by. */
+        internal const val NO_ANSWER = "It didn’t answer."
         internal const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */
         private const val LOCKED_RETRY_MS = 30_000L

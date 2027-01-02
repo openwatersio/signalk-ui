@@ -55,6 +55,20 @@ class PluginsTest {
 
     @Test fun leavesOutTheStandardAdminUI() = assertEquals(emptyList<Plugin>(), plugins(webapps = """{"name":"@signalk/server-admin-ui","version":"1.0.0"}""").all)
 
+    @Test fun saysWhatTheStoreOffersAPackageByTheStoresWordAlone() {
+        fun store(updates: String = "", installing: String = "") = """{"available":[],"installed":[],"updates":[$updates],"installing":[$installing]}"""
+        val offer = """{"name":"wind","version":"2.0.0"}"""
+        // The package needn't be known in any other way.
+        assertEquals("2.0.0", plugins(store = store(offer)).offered("wind"))
+        assertNull(plugins(store = store(offer)).offered("depth"))
+        assertNull(plugins().offered("wind"))
+        assertNull(plugins(store = store("""{"name":"wind","version":"2.0.0","updateDisabled":true}""")).offered("wind"))
+        // One that is being changed isn't offered, and one whose change failed is.
+        assertNull(plugins(store = store(offer, """{"name":"wind","version":"2.0.0","isInstalling":true}""")).offered("wind"))
+        val failed = """{"available":[{"name":"wind","version":"2.0.0","installedVersion":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"wind","version":"2.0.0","installFailed":true}]}"""
+        assertEquals("2.0.0", plugins(store = failed).offered("wind"))
+    }
+
     @Test fun readsHowAChangeIsGoing() {
         fun change(flags: String) = only(store = store(installing = entry("a", flags)).toString()).change
         assertEquals(PluginChange(PluginChange.Step.WAITING, PluginChange.Kind.INSTALL), change(""""isWaiting":true"""))

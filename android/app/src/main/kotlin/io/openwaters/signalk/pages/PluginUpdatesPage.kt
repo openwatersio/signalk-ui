@@ -56,13 +56,13 @@ fun PluginUpdatesPage(session: Session, pictures: ImageLoader, onBack: () -> Uni
             session.checkForUpdates(saysOffline = isAsked)
         },
         comesAlong = { (store.catalog ?: Catalog(emptyList())).comesAlong(it, session.pluginDetail(it.id), session.plugins.value.plugins) },
-        onUpdate = { session.updatePlugin(it.id) },
+        onUpdate = { plugin, shown -> session.updatePlugin(plugin.id, shown) },
     )
 }
 
 @Composable
 internal fun PluginUpdates(
-    plugins: Plugins, error: String?, storeError: String?, installs: Set<String>, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit, comesAlong: suspend (Plugin) -> List<String>, onCheck: suspend (isAsked: Boolean) -> Unit, onUpdate: suspend (Plugin) -> Unit,
+    plugins: Plugins, error: String?, storeError: String?, installs: Set<String>, icon: @Composable (Plugin) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit, comesAlong: suspend (Plugin) -> List<String>, onCheck: suspend (isAsked: Boolean) -> Unit, onUpdate: suspend (Plugin, shown: String?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
@@ -73,8 +73,12 @@ internal fun PluginUpdates(
     val available = all.filter { it.hasUpdate }
     // The plugins someone asked to update that bring others along, each with what comes along. They are asked about one at a time.
     var questions by remember { mutableStateOf(emptyList<Pair<Plugin, List<String>>>()) }
-    /** @param isAsked whether what comes along is already agreed to, or isn't asked about as for "Update all". */
-    fun update(plugin: Plugin, isAsked: Boolean) {
+    /**
+     * @param isAsked whether what comes along is already agreed to, or isn't asked about as for "Update all".
+     * @param isAll whether it is one of all the updates at once, which go to the newest there is by then. One asked for by
+     * itself goes to the version that was shown, which is the one its question was about.
+     */
+    fun update(plugin: Plugin, isAsked: Boolean, isAll: Boolean = false) {
         asking += plugin.id
         scope.launch {
             try {
@@ -85,7 +89,7 @@ internal fun PluginUpdates(
                         return@launch
                     }
                 }
-                onUpdate(plugin)
+                onUpdate(plugin, plugin.installed?.update.takeUnless { isAll })
             } catch (error: IOException) {
                 failure.say("Couldn’t update ${plugin.name}", wordsFor(error))
             } finally {
@@ -97,7 +101,7 @@ internal fun PluginUpdates(
     ListPage(
         "Updates", onBack,
         floatingButton = if (available.none { it.id !in starting }) null else ({
-            ExtendedFloatingActionButton({ available.filter { it.id !in starting }.forEach { update(it, isAsked = true) } }) { Text("Update all") }
+            ExtendedFloatingActionButton({ available.filter { it.id !in starting }.forEach { update(it, isAsked = true, isAll = true) } }) { Text("Update all") }
         }),
         actions = { UpdatesMenu { scope.launch { check(true) } } },
         onRefresh = { check(false) },
@@ -118,7 +122,8 @@ internal fun PluginUpdates(
         }
     }
     // A question about one that has begun since, from here or elsewhere, or that has no update left, is no longer one to answer.
-    val open = questions.filter { (plugin) -> plugin.id !in starting && available.any { it.id == plugin.id } }
+    // Nor is one about another version than the store has now, which can bring other plugins along.
+    val open = questions.filter { (plugin) -> plugin.id !in starting && available.any { it.id == plugin.id && it.installed?.update == plugin.installed?.update } }
     LaunchedEffect(open.size == questions.size) { if (open.size != questions.size) questions = open }
     open.firstOrNull()?.let { (plugin, along) ->
         // The answer is for the plugin the question names, whichever is asked about next.
