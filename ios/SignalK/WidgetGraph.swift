@@ -15,7 +15,8 @@ private func stroke(_ index: Int) -> StrokeStyle {
 
 private extension WidgetSlot {
     var called: String { line?.short ?? name }
-    func color(_ index: Int) -> AnyShapeStyle { index == 0 ? fill : AnyShapeStyle(.secondary) }
+    /// In a chart, a secondary style is a lighter tint and not gray.
+    func color(_ index: Int) -> AnyShapeStyle { index == 0 ? fill : AnyShapeStyle(Color(.secondaryLabel)) }
 }
 
 /// Lines over time on one axis, with now at the right or at the top. The first has the least and the most it went to shaded around it.
@@ -122,7 +123,9 @@ struct WidgetGraph: View {
 
     private func clock(_ at: Double) -> String {
         let date = Date(timeIntervalSince1970: at / 1000)
-        return span > 86_400 ? date.formatted(.dateTime.month(.abbreviated).day()) : date.formatted(.dateTime.hour().minute())
+        if span > 86_400 { return date.formatted(.dateTime.month(.abbreviated).day()) }
+        // The widgets' typeface has no narrow space, which the system puts before AM.
+        return date.formatted(.dateTime.hour().minute()).replacing("\u{202F}", with: " ")
     }
 
     /// The lines themselves.
@@ -135,18 +138,18 @@ struct WidgetGraph: View {
             let axis = shape.axis
             Chart {
                 if let middle = axis.middle {
-                    rule(middle).foregroundStyle(.secondary.opacity(0.4)).lineStyle(.init(lineWidth: 1))
+                    rule(middle).foregroundStyle(Color(.secondaryLabel).opacity(0.4)).lineStyle(.init(lineWidth: 1))
                 }
                 if let slot = slots.first, let first = shape.lines.first {
                     ForEach(Array(first.enumerated()), id: \.offset) { part in
-                        if part.element.count > 1 { range(part.element.smooth()).foregroundStyle(slot.color(0)).opacity(0.16) }
+                        if part.element.count > 1 { range(drawn(part.element, "range \(part.offset)")).foregroundStyle(slot.color(0)).opacity(0.16) }
                     }
                 }
                 // The first one last, so it is over the others.
                 ForEach(Array(zip(slots, shape.lines).enumerated()).reversed(), id: \.offset) { index, each in
                     ForEach(Array(each.1.enumerated()), id: \.offset) { part in
                         if part.element.count > 1 {
-                            line(part.element.smooth()).foregroundStyle(each.0.color(index)).lineStyle(stroke(index))
+                            line(drawn(part.element, "\(index) \(part.offset)")).foregroundStyle(each.0.color(index)).lineStyle(stroke(index))
                         } else {
                             // A point alone between two gaps is a dot.
                             dot(part.element[0]).symbolSize(area(stroke(index).lineWidth)).foregroundStyle(each.0.color(index))
@@ -162,6 +165,14 @@ struct WidgetGraph: View {
             .chartYScale(domain: isVertical ? [0, WidgetGraph.last] : [axis.lower, axis.upper], range: .plotDimension(padding: WidgetGraph.edge))
         }
 
+        /// A point of one part of one line. Charts joins whatever has no name of its own to tell it apart.
+        private struct Drawn {
+            let point: GraphShape.Point
+            let part: String
+        }
+
+        private func drawn(_ points: [GraphShape.Point], _ part: String) -> [Drawn] { points.smooth().map { Drawn(point: $0, part: part) } }
+
         /// How much room a dot this wide takes, which is how Charts sizes them.
         private func area(_ width: CGFloat) -> CGFloat { .pi * width * width / 4 }
 
@@ -175,19 +186,19 @@ struct WidgetGraph: View {
                 : PointMark(x: .value("Time", point.at), y: .value("Value", point.value))
         }
 
-        @ChartContentBuilder private func line(_ points: [GraphShape.Point]) -> some ChartContent {
+        @ChartContentBuilder private func line(_ points: [Drawn]) -> some ChartContent {
             if isVertical {
-                LinePlot(points, x: .value("Value", \.value), y: .value("Time", \.at))
+                LinePlot(points, x: .value("Value", \.point.value), y: .value("Time", \.point.at), series: .value("Part", \.part))
             } else {
-                LinePlot(points, x: .value("Time", \.at), y: .value("Value", \.value))
+                LinePlot(points, x: .value("Time", \.point.at), y: .value("Value", \.point.value), series: .value("Part", \.part))
             }
         }
 
-        @ChartContentBuilder private func range(_ points: [GraphShape.Point]) -> some ChartContent {
+        @ChartContentBuilder private func range(_ points: [Drawn]) -> some ChartContent {
             if isVertical {
-                AreaPlot(points, xStart: .value("Least", \.low), xEnd: .value("Most", \.high), y: .value("Time", \.at))
+                AreaPlot(points, xStart: .value("Least", \.point.low), xEnd: .value("Most", \.point.high), y: .value("Time", \.point.at), series: .value("Part", \.part))
             } else {
-                AreaPlot(points, x: .value("Time", \.at), yStart: .value("Least", \.low), yEnd: .value("Most", \.high))
+                AreaPlot(points, x: .value("Time", \.point.at), yStart: .value("Least", \.point.low), yEnd: .value("Most", \.point.high), series: .value("Part", \.part))
             }
         }
     }
