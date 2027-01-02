@@ -39,6 +39,8 @@ class PluginSettingsTest {
             // Rules the form doesn't check for a choice, choices that can't be told apart, and none to choose from.
             """{"type":"integer","enum":[0,80],"minimum":1}""", """{"type":"string","enum":["a","bb"],"minLength":2}""", """{"type":"string","enum":[]}""",
             """{"type":"string","oneOf":[{"const":"a"},{"const":"a"}]}""", """{"type":"number","minimum":0,"exclusiveMinimum":true}""",
+            // A choice of null, which the form takes for a setting nobody filled in.
+            """{"enum":[null,"auto"]}""", """{"oneOf":[{"const":null,"title":"None"},{"const":"auto","title":"Auto"}]}""",
             // A group that must be there, that needs something once it is, or that says what it is for.
             """{"type":"object","properties":{"a":{"type":"string"}},"required":["a"]}""", """{"type":"object","description":"Why","properties":{"a":{"type":"string"}}}""",
             """{"type":"object","additionalProperties":true,"properties":{"a":{"type":"string"}}}""",
