@@ -24,7 +24,14 @@ import {
   useLogin,
   useSaveSecurity
 } from '@/server/queries'
-import { explainErrors, securityRestart, securitySchema, securityToForm, securityToServer } from '@/settings/security'
+import {
+  explainErrors,
+  securityRestart,
+  securitySchema,
+  securityToForm,
+  securityToServer,
+  username
+} from '@/settings/security'
 import { TurningOff } from './UsersPage'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
@@ -68,7 +75,8 @@ function SecurityOff() {
     setIsStartingOver(startOver)
   }
   return (
-    <Page title={backup.data ? 'Security is disabled' : 'Security'} back={BOAT_ADDRESS}>
+    // The form for a first admin says that it's disabled.
+    <Page title={backup.data && !isStartingOver ? 'Security is disabled' : 'Security'} back={BOAT_ADDRESS}>
       <Loaded query={backup} what="the security settings">
         {(hasBackup) =>
           hasBackup && !isStartingOver ? (
@@ -145,7 +153,7 @@ const firstAdminSchema: RJSFSchema = {
   type: 'object',
   required: ['userId', 'password'],
   properties: {
-    userId: { type: 'string', title: 'Username', pattern: '^(?!new$)[^/\\\\]+$' },
+    userId: username,
     password: { type: 'string', title: 'Password' },
     allow_readonly: {
       type: 'boolean',

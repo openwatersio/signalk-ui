@@ -231,6 +231,31 @@ test('starts with a first admin on a boat that never had security', async ({ pag
   await expect(page.getByRole('button', { name: 'Start over with a new admin' })).toHaveCount(0)
 })
 
+test('says once that security is disabled, and refuses a first admin called New', async ({ page }) => {
+  await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ json: { hasBackup: true } }))
+  await page.route('**/skServer/loginStatus', (route) =>
+    route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
+  )
+  let isSent = false
+  await page.route('**/skServer/enableSecurity', (route) => {
+    isSent = true
+    return route.fulfill({ status: 500, body: 'Not in a test' })
+  })
+  await page.goto('#/settings/security')
+  await expect(heading(page, 'Security is disabled')).toBeVisible()
+  await page.getByRole('button', { name: 'Start over with a new admin' }).click()
+  await expect(page.getByText('You’ll be the first admin.')).toBeVisible()
+  await expect(page.locator('main').getByText('Security is disabled')).toHaveCount(1)
+
+  await page.getByLabel('Username').fill('New')
+  await page.getByLabel('Password').fill('secret')
+  await page.getByRole('button', { name: 'Enable security' }).click()
+  await expect(page.getByText('Use a name other than “new”, without slashes')).toBeVisible()
+  expect(isSent).toBe(false)
+  await page.getByRole('button', { name: 'Use an earlier admin' }).click()
+  await expect(heading(page, 'Security is disabled')).toBeVisible()
+})
+
 test('is turning off as soon as the server says so, before the users are read again', async ({ page }) => {
   let isOff = false
   await page.route('**/skServer/disableSecurity', (route) => {
