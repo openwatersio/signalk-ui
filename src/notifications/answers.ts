@@ -22,9 +22,12 @@ async function clearNotification({ id, acknowledgedAt }: Answered) {
   const { state, status } = now.value ?? {}
   // It has ended, which is what was asked for.
   if (state === 'normal') return
-  // The connection can have said so while that answer was on its way.
-  const shown = connection.notifications.find((n) => n.id === id)
-  if (status?.acknowledged !== true || [status, shown].some((it) => it?.acknowledgedAt !== acknowledgedAt))
+  // The connection can have said otherwise while that answer was on its way, and the server keeps the time of the last
+  // acknowledgement on one that got worse.
+  // What was heard last says nothing of now while the connection is down.
+  const shown = connection.state === 'open' ? connection.notifications.find((n) => n.id === id) : undefined
+  const isSame = status?.acknowledged === true && shown?.canClear === true
+  if (!isSame || [status, shown].some((it) => it?.acknowledgedAt !== acknowledgedAt))
     throw new ServerError(400, 'It has changed since it was acknowledged')
   await request(path, { method: 'DELETE', answersJson: true })
 }
