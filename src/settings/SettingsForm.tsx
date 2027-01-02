@@ -52,6 +52,8 @@ interface SettingsFormProps {
   saveStatus?: string
   /** What goes above the form and changes a setting it doesn't show, which is saved along with the rest. */
   above?: (data: Record<string, unknown>, change: (more: Record<string, unknown>) => void) => ReactNode
+  /** What the form becomes when one choice in it changes others, in place of what its library makes of that. */
+  adjust?: (before: Record<string, unknown>, after: Record<string, unknown>) => Record<string, unknown>
   /** Gives a long form its own search box, which narrows the form where it is. */
   canSearch?: boolean
   /** For a plugin's settings, which fill in as they do in the standard admin UI: a menu of titled choices starts at its first. */
@@ -77,6 +79,7 @@ function PageForm({
   saveLabel,
   saveStatus = 'Not added yet',
   above,
+  adjust = (_before, after) => after,
   canSearch,
   isPlugin = false
 }: SettingsFormProps) {
@@ -164,7 +167,7 @@ function PageForm({
                   const rest = explainRest(errors, ui)
                   return transformErrors?.(rest, ui) ?? rest
                 }}
-                onChange={(event) => setData(event.formData as Record<string, unknown>)}
+                onChange={({ formData }) => setData((now) => adjust(now, formData as Record<string, unknown>))}
                 onError={([first]) => {
                   setFind('')
                   setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))

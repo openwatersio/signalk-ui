@@ -24,6 +24,7 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { AROUND_EACH } from './spacing'
 import { useHold } from './drag'
+import { ALL_SIDES, openSides, sheetOn } from './lines'
 import {
   moveNear,
   resize,
@@ -44,6 +45,8 @@ export interface Arranging {
   places: Places
   grid: Grid
   mins: ReadonlyMap<string, readonly [number, number]>
+  /** What has no edge of its own, so no line. */
+  icons: ReadonlySet<string>
   isEditing: boolean
   /** Starts editing, when something held is picked up. Missing while Home can't be changed. */
   onEdit?: () => void
@@ -187,6 +190,17 @@ export function Board({ arranging, box: given, least, className, children }: Boa
   )
 }
 
+const edged = ({ places, icons }: Pick<Arranging, 'places' | 'icons'>) =>
+  [...places].flatMap(([id, place]) => (icons.has(id) ? [] : [place]))
+
+/** One sheet of glass behind widgets on a board, for the list they are in. It goes along when they make way. */
+export function useSheet(ids: readonly string[]) {
+  const board = useContext(BoardContext)
+  if (!board) return {}
+  const places = ids.flatMap((id) => (board.places.has(id) ? [board.places.get(id)!] : []))
+  return { style: sheetOn(places, board.rows, board.grid.columns), 'data-sheet': board.doing ? 'moving' : '' }
+}
+
 const isSame = (a: Places, b: Places) =>
   [...a].every(([id, place]) => b.get(id)?.every((each, index) => each === place[index]))
 
@@ -206,6 +220,8 @@ export function useSpot(id: string) {
     isDragging,
     place,
     grid: board?.grid,
+    // Picked up, it is beside nothing.
+    open: isDragging ? ALL_SIDES : board && place ? openSides(place, edged(board)) : undefined,
     style:
       board && at
         ? {

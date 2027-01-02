@@ -15,6 +15,7 @@ import { useConnectionState } from '@/server/connection'
 import { queries, useDeleteConnection, useDiscover, useEnableConnection, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import {
+  choose,
   connectionSchema,
   describeFound,
   explainErrors,
@@ -106,6 +107,8 @@ export function ConnectionPage() {
   const ports = useQuery(queries.serialPorts).data ?? []
   const hasCanboat = useQuery(queries.hasCanboat).data
   const save = useSaveConnection()
+  /** What was last sent is called this. */
+  const [saved, setSaved] = useState<string>()
   const remove = useDeleteConnection()
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
@@ -117,6 +120,7 @@ export function ConnectionPage() {
 
   const onSave = (form: Record<string, unknown>) => {
     const next = toServer(form, connection)
+    setSaved(next.id)
     save.mutate(next, {
       onSuccess: () => {
         // Drawn at once. Otherwise the old form can be typed in for a moment on a slow device, and that is lost.
@@ -150,7 +154,7 @@ export function ConnectionPage() {
               )}
               {isNew && !found && <Discovered existing={list} />}
               {/* A new page takes this one's place once it's saved under another name, and wouldn't have what is typed meanwhile. */}
-              <div inert={save.isPending && save.variables.id !== id}>
+              <div inert={save.isPending && saved !== id}>
                 <SettingsForm
                   key={found?.id}
                   schema={connectionSchema(ports, connection, hasCanboat)}
@@ -159,6 +163,7 @@ export function ConnectionPage() {
                   isFirstTime={false}
                   saveLabel={isNew ? 'Add connection' : undefined}
                   transformErrors={explainErrors}
+                  adjust={choose}
                   above={
                     connection &&
                     ((form, change) =>

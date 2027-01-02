@@ -692,11 +692,77 @@ test('says nothing yet about an address that has only just become required', asy
     await page.getByRole('option', { name }).click()
   }
   await choose(/^Yacht Devices YDWG-02.*UDP/)
+  await page.getByLabel('Network port').fill('1457')
   await page.getByLabel('Address').click()
   await page.keyboard.press('Tab')
   await choose(/^Digital Yacht NavLink 2/)
   await expect(page.getByLabel('Address')).toHaveAttribute('required', '')
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('keeps what both types have while the type changes, and asks for a network port', async ({ page }) => {
+  let added = 0
+  page.on(
+    'request',
+    (request) => (added += Number(request.method() === 'POST' && request.url().endsWith('/providers')))
+  )
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await page.goto('#/settings/connections/new')
+  const choose = async (menu: string, name: string) => {
+    await page.getByRole('combobox', { name: menu }).click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  const baudRate = page.getByLabel('Baud rate')
+  await choose('Type', 'NMEA 0183')
+  await expect(baudRate).toHaveValue('4800')
+  await choose('Type', 'Playback from a file')
+  await expect(baudRate).toHaveCount(0)
+  await choose('Type', 'NMEA 2000')
+  await expect(baudRate).toHaveValue('115200')
+
+  await choose('Connection method', 'Digital Yacht NavLink 2, over TCP')
+  await page.getByLabel('Name', { exact: true }).fill('navlink')
+  await page.getByLabel('Address').fill('10.0.0.7')
+  await page.getByRole('button', { name: 'Add connection' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Enter a network port')
+  expect(added).toBe(0)
+
+  // A port that was filled in goes with what it was for, and comes back with it.
+  const port = page.getByLabel('Network port')
+  await choose('Connection method', 'Maretron IPG100, over TCP')
+  await expect(port).toHaveValue('6543')
+  await choose('Connection method', 'Digital Yacht NavLink 2, over TCP')
+  await expect(port).toHaveValue('')
+  await page.getByLabel('Address').fill('10.0.0.8')
+  await choose('Connection method', 'Maretron IPG100, over TCP')
+  await expect(port).toHaveValue('6543')
+
+  await port.fill('1457')
+  await choose('Type', 'Signal K')
+  await expect(page.getByRole('combobox', { name: 'Connection method' })).toContainText('WebSocket')
+  await expect(page.getByLabel('Address')).toHaveValue('10.0.0.8')
+  await expect(port).toHaveValue('1457')
+})
+
+test('keeps the type of a connection that runs a command', async ({ page }) => {
+  const options = { command: 'cat /tmp/nmea', dataType: 'NMEA0183' }
+  const saved = { id: 'shell', type: 'Execute', enabled: false, logging: false, options, editable: true }
+  // Signal K refuses a change to one, unless it is started to allow it.
+  const refusal = 'Execute connections run a shell command on the server.'
+  let sent: unknown
+  await page.route('**/skServer/providers', (route) => route.fulfill({ json: [saved] }))
+  await page.route('**/skServer/providers/shell', (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 400, contentType: 'text/plain', body: refusal })
+  })
+  await page.goto('#/settings/connections/shell')
+  const type = page.getByRole('combobox', { name: 'Type' })
+  await expect(type).toContainText('Execute')
+  await page.getByRole('switch', { name: 'Keep a data log' }).click()
+  await expect(type).toContainText('Execute')
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(page.getByText(refusal)).toBeVisible()
+  expect(sent).toMatchObject({ id: 'shell', type: 'Execute', logging: true, options })
 })
 
 test('says what to enter in an address that was saved empty', async ({ page }) => {

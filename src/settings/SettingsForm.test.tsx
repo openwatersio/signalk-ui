@@ -277,6 +277,7 @@ it.each([
   [newUserSchema, explainUser, { userId: 'new', password: 'x', type: 'admin' }, /other than “new”/],
   [newUserSchema, explainUser, { userId: 'New', password: 'x', type: 'admin' }, /other than “new”/],
   [newUserSchema, explainUser, { userId: 'NEW', password: 'x', type: 'admin' }, /other than “new”/],
+  [newUserSchema, explainUser, { userId: ' New ', password: 'x', type: 'admin' }, /other than “new”/],
   [connectionSchema([]), explainConnection, { id: 'my gps', type: 'SignalK' }, /without spaces or dots/]
 ])('says what a name can’t have in words, not as a rule', async (form, transformErrors, entered, says) => {
   const { onSave, user } = show(form, entered, { transformErrors, saveLabel: 'Save' })

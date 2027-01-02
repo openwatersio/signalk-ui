@@ -488,7 +488,14 @@ function Choice({ id, value, options, onChange }: ChoiceProps) {
 const SPAN = 'Time range'
 const DIRECTION = 'Orientation'
 const DIRECTION_NAMES: Record<Direction, string> = { horizontal: 'Horizontal', vertical: 'Vertical' }
-const SPAN_NAMES: Record<(typeof SPANS)[number], string> = { 3600: '1 h', 21600: '6 h', 86400: '24 h', 604800: '7 d' }
+const SPAN_NAMES: Record<(typeof SPANS)[number], string> = {
+  300: '5 min',
+  900: '15 min',
+  3600: '1 h',
+  28800: '8 h',
+  86400: '24 h',
+  604800: '7 d'
+}
 
 // A select can't hold an empty value, so this stands for "whatever it would be anyway".
 const SAME = '-'

@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { listVersions, type Packument } from '@/plugins/versions'
 import { SELF } from '@/data/vessels'
@@ -9,6 +10,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type MutateOptions,
   type QueryKey,
   type UseQueryOptions
 } from '@tanstack/react-query'
@@ -411,11 +413,45 @@ export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T,
 
 /* Changing */
 
+interface SecretChange<Input, Output> {
+  mutationFn: (input: Input) => Promise<Output>
+  onSuccess?: () => unknown
+  onSettled?: () => unknown
+}
+
+/**
+ * For a change that is given a password, a token or a code. What a change is given is kept for as long as its page is open
+ * and for minutes after, so this one lets go of it as it is sent. It can't be tried again by itself, with nothing left
+ * to send. What it answers is kept, so that can't hold a secret either.
+ */
+function useSecretMutation<Input, Output>({ mutationFn, ...rest }: SecretChange<Input, Output>) {
+  type Given = { input?: Input }
+  const { variables: _, ...mutation } = useMutation({
+    mutationFn: (given: Given) => {
+      const input = given.input!
+      delete given.input
+      return mutationFn(input)
+    },
+    ...rest
+  })
+  const { mutate, mutateAsync } = mutation
+  type Options = MutateOptions<Output, Error, Given>
+  return {
+    ...mutation,
+    mutate: useCallback((input: Input, options?: Options) => mutate({ input }, options), [mutate]),
+    mutateAsync: useCallback((input: Input, options?: Options) => mutateAsync({ input }, options), [mutateAsync])
+  }
+}
+
+/** The answer holds the session's token, which a change would keep. The cookie that comes with it is all that's needed. */
+async function signIn(body: { username: string; password: string; rememberMe: boolean }) {
+  await request('/signalk/v1/auth/login', { method: 'POST', body })
+}
+
 export function useSignIn() {
   const client = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { username: string; password: string; rememberMe: boolean }) =>
-      request('/signalk/v1/auth/login', { method: 'POST', body }),
+  return useSecretMutation({
+    mutationFn: signIn,
     onSuccess: () => client.invalidateQueries()
   })
 }
@@ -448,7 +484,7 @@ export const accountRequest = (id: string) =>
 /** Asks the admins for an account. Whoever answers picks its permission. */
 export function useRequestAccount() {
   const client = useQueryClient()
-  return useMutation({
+  return useSecretMutation({
     /** `before` is an earlier request for the same username. */
     mutationFn: async ({ before, ...body }: { userId: string; password: string; before?: string }) => {
       // A second one would wait forever, since the server answers the first.
@@ -622,7 +658,7 @@ async function checkStillOn(client: QueryClient) {
 /** Every change to security comes back as plain text, and the lists are read again. */
 function useSecurityChange<T>(key: readonly unknown[], change: (input: T) => Promise<unknown>) {
   const client = useQueryClient()
-  return useMutation({
+  return useSecretMutation({
     mutationFn: async (input: T) => {
       await checkStillOn(client)
       return change(input)
@@ -741,28 +777,48 @@ export const useSaveSecurity = () =>
     request('/skServer/security/config', { method: 'PUT', body: config, isAnswer: says('security config saved') })
   )
 
-type FirstAdmin = { userId: string; password: string; allow_readonly: boolean }
+type FirstAdmin = { userId: string; password: string; allow_readonly?: boolean; setupCode?: string }
 /** Brings back everyone there was before security was turned off, for one of the admins among them. */
 type EarlierAdmin = { restore: true; username: string; password: string }
 
 /** Only offered while there are no users. It takes effect when Signal K next starts. */
 export function useEnableSecurity() {
   const client = useQueryClient()
-  return useMutation({
+  return useSecretMutation({
     mutationFn: (body: FirstAdmin | EarlierAdmin) =>
       request('/skServer/enableSecurity', {
         method: 'POST',
         body,
         isAnswer: says('restore' in body ? 'Security restored, please restart the server' : 'Security enabled')
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
+    // Also after an error, which can be about a setup code it didn't ask for before.
+    onSettled: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
+  })
+}
+
+/** Makes the first admin on a server that already has security on, which takes effect right away, and signs them in. */
+export function useCreateFirstAdmin() {
+  const client = useQueryClient()
+  return useSecretMutation({
+    mutationFn: async ({ userId, password, setupCode }: FirstAdmin) => {
+      // With security disabled since the page opened, the same request would enable it for everyone.
+      if (!(await readLogin()).authenticationRequired) throw new Error('Security is disabled')
+      await request('/skServer/enableSecurity', {
+        method: 'POST',
+        body: { userId, password, setupCode },
+        isAnswer: says('Security enabled')
+      })
+      return signIn({ username: userId, password, rememberMe: true })
+    },
+    // Also after an error. The account may be there by now, and then they can sign in themselves.
+    onSettled: () => client.invalidateQueries()
   })
 }
 
 /** For an admin with a password. It takes effect when Signal K restarts, and until then nobody can turn it back on. */
 export function useDisableSecurity() {
   const client = useQueryClient()
-  return useMutation({
+  return useSecretMutation({
     mutationFn: async (body: { username: string; password: string }) => {
       await checkStillOn(client)
       return request('/skServer/disableSecurity', {
@@ -851,7 +907,7 @@ const putConnection = (id: string, body: Connection) =>
 /** The server restarts just that connection. A new one is added; one with `originalId` replaces it. */
 export function useSaveConnection() {
   const client = useQueryClient()
-  return useMutation({
+  return useSecretMutation({
     mutationFn: async (c: Connection) => {
       const { id, originalId } = c
       if (!originalId)
@@ -888,7 +944,7 @@ export function useEnableConnection() {
 /** Adds the token another server gave to what the connection is by now, since that can be long after it was asked for. */
 export function useSaveToken() {
   const client = useQueryClient()
-  return useMutation({
+  return useSecretMutation({
     mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
       // A read that was already on its way could be older than the approval, so it is dropped and asked again. The
       // list is read through its query, since the page shows what this finds.
@@ -1040,10 +1096,24 @@ export function useUninstall() {
 export function useCheckForUpdates() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () => request('/skServer/appstore/refresh', { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: queries.store.queryKey })
+    // Signal K agrees to look again before it has. What it then says of the store tells whether it could reach it. The
+    // store is asked here, apart from what the pages have asked, so that another check can't end this one's request.
+    mutationFn: async () => {
+      await request('/skServer/appstore/refresh', { method: 'POST' })
+      const store = await request<Store>('/skServer/appstore/available/')
+      // A page's own request that is still on its way may have been asked before the refresh, and would put its answer back.
+      await client.cancelQueries({ queryKey: queries.store.queryKey, exact: true })
+      client.setQueryData(queries.store.queryKey, store)
+      if (store.storeAvailable === false) throw new StoreUnreachable()
+    },
+    // What was known of each plugin is as old as the list was.
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: queries.store.queryKey, predicate: (query) => query.queryKey.length > 1 })
   })
 }
+
+/** Signal K answered, but couldn't reach the plugin store, which needs the internet. */
+export class StoreUnreachable extends Error {}
 
 /** The server answers with an event, which is what updates the page. */
 export const useChooseHistoryProvider = () =>

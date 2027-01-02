@@ -303,6 +303,32 @@ describe('where the past comes from', () => {
     await waitFor(() => expect(asked[0]).toContain('duration=86400&resolution=720'))
   })
 
+  it('draws five minutes of what the page has seen as finely as it was seen', () => {
+    for (let secondsAgo = 290; secondsAgo > 0; secondsAgo -= 5)
+      remember(WIND, undefined, 8 + (secondsAgo % 3), NOW - secondsAgo * 1000)
+    const boat = contextOf(item(WIND, 9.5))
+    const { lines } = draw(graph({ value: { path: WIND } }, '2x2', { span: 300 }), boat)
+    expect(points(lines()[0])).toBeGreaterThan(50)
+    cleanup()
+    // A graph of an hour has them in the stretches of 30 seconds it is made of.
+    expect(points(draw(graph({ value: { path: WIND } }), boat).lines()[0])).toBeLessThan(12)
+  })
+
+  it('moves along with the time at the pace of its own stretches', () => {
+    remember(WIND, undefined, 8, NOW - 200_000)
+    const boat = contextOf(item(WIND, 9.5))
+    const { lines } = draw(graph({ value: { path: WIND } }, '2x2', { span: 300 }), boat)
+    const start = () =>
+      Number(
+        lines()[0]!
+          .getAttribute('d')!
+          .match(/M([\d.]+)/)![1]
+      )
+    const before = start()
+    act(() => vi.advanceTimersByTime(5_000))
+    expect(start()).toBeLessThan(before)
+  })
+
   it('has a stretch for every point of the longest span', () => {
     remember(WIND, undefined, 8, NOW - 6 * 86_400_000)
     const { lines } = draw(graph({ value: { path: WIND } }, '2x2', { span: 604_800 }), contextOf(item(WIND, 9.5)))
