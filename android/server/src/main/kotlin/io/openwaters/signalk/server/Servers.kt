@@ -56,11 +56,13 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
      * very same one at the same address.
      *
      * @param trusted the certificate someone just agreed to, by address.
+     * @param self the boat that said it is at these addresses, where one did. Another boat can have an address on another
+     *   network, so no other will do.
      */
-    suspend fun reach(urls: List<String>, trusted: Map<String, String> = emptyMap()): Reached {
-        val reached = clients.reach(urls, trusted)
+    suspend fun reach(urls: List<String>, trusted: Map<String, String> = emptyMap(), self: String? = null): Reached {
+        val reached = clients.reach(urls, trusted, self)
         val isKnown = reached is Reached.NewCertificate && _all.value.any { it.saved.value.certificates[reached.url] == reached.sha256 }
-        return if (isKnown) reach(urls, trusted + (reached.url to reached.sha256)) else reached
+        return if (isKnown) reach(urls, trusted + (reached.url to reached.sha256), self) else reached
     }
 
     /** The boat in the list that is the one that answered. */

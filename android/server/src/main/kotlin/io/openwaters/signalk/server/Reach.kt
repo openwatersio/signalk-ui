@@ -57,8 +57,8 @@ suspend fun Clients.reach(urls: List<String>, certificates: Map<String, String>,
             if (isWanted(reached)) return@coroutineScope reached
             heard += reached
         }
-        val other = heard.firstOrNull { it != Reached.Nobody } ?: Reached.Nobody
-        if (other is Reached.Boat) Reached.AnotherBoat else other
+        // A certificate to ask about can be the wanted boat's, which another boat at an earlier address says nothing about.
+        heard.firstOrNull { it != Reached.Nobody && it !is Reached.Boat } ?: if (heard.any { it is Reached.Boat }) Reached.AnotherBoat else Reached.Nobody
     } finally {
         coroutineContext.cancelChildren()
     }
