@@ -108,7 +108,7 @@ const val CATALOG_AGE_MS = 10 * 60_000L
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
  * @param newsMs how long the store has to list the change after an answer that was lost, before that is said.
  * @param backMs how long a connection that was lost meanwhile has to come back.
- * @throws IOException when the server refused, or when it didn't answer and the store doesn't list the change either.
+ * @throws IOException when the server refused, when npm's log for the package couldn't be read first, or when it didn't answer and the store doesn't list the change either.
  */
 suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = INSTALL_LIMIT_MS, newsMs: Long = NEWS_LIMIT_MS, backMs: Long = INSTALL_LIMIT_MS) {
     scope.async(line) {
@@ -126,8 +126,11 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         install.earlier = try {
             http.ask(installLog(id)).takeIf { (it as? JsonObject)?.containsKey("code") == true }
         } catch (error: IOException) {
-            // Signal K answers 404 when it has none. Anything else leaves it unknown.
-            install.isEarlierKnown = error is ServerError && error.status == 404
+            // Signal K answers 404 when it has none. A boat that can't say isn't asked to install, since nothing could then tell this try from the earlier one.
+            if (error !is ServerError || error.status != 404) {
+                letGo(id, install)
+                throw error
+            }
             null
         }
         // Without the server's own answer it can have taken it all the same.

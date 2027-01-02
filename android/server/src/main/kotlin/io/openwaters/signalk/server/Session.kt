@@ -300,10 +300,6 @@ class Session(
         var isLost = false
         /** The finished log Signal K had for the package before this was asked. It keeps that one until npm begins again, so it says nothing of this try. */
         var earlier: JsonElement? = null
-        /** Whether that log could be read. When it couldn't, a finished log can be the earlier try's until npm has been seen at work. */
-        var isEarlierKnown = true
-        /** npm was seen at work on this version since it was asked. */
-        var wasAtWork = false
     }
 
     /** Counts a package as being installed from here on, listed as it was last known. */
@@ -317,9 +313,9 @@ class Session(
         return install
     }
 
-    /** Signal K answered for the install on the connection there is now. */
+    /** Signal K answered for the install on the connection there is now. Without one, the one it was asked on stands. */
     internal fun answeredHere(install: Install) {
-        install.stream = stream
+        stream?.let { install.stream = it }
     }
 
     /** Ends a request's hold on its package. Another boat, or someone else signed in, starts with nothing held, and may hold the same package by now. */
@@ -392,9 +388,8 @@ class Session(
             val isGivenUp = install.isLost && isNeverBegun && store["fromCache"].bool != true && now() - install.askedAt > lookupLimitMs
             val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version && it != install.earlier }
             // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
+            val isOver = log?.containsKey("code") == true
             val isAtWork = log?.containsKey("code") == false
-            if (isAtWork) install.wasAtWork = true
-            val isOver = log?.containsKey("code") == true && (install.isEarlierKnown || install.wasAtWork)
             if (isOver || isGivenUp || install.stream !== stream && !isAtWork) letGo(id, install)
         }
     }

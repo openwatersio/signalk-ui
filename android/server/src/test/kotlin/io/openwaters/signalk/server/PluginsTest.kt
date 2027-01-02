@@ -572,21 +572,11 @@ class PluginsTest {
         read()
         assertEquals(emptySet<String>(), session.installs.value)
         assertTrue(session.plugins.value.plugins.all.none { it.id == "wind" })
-        // When the log from before can't be read, a finished one can be the earlier try's until npm is seen at work.
-        val depth = "/skServer/appstore/installLog/depth"
-        answer(depth, """{"message":"No"}""", 503)
-        session.installPlugin("depth", "1.0.0")
-        answer(depth, """{"log":"npm error","code":1,"version":"1.0.0"}""")
-        session.reloadHousekeeping()
-        delay(500)
-        assertEquals(setOf("depth"), session.installs.value)
-        assertTrue(session.housekeeping.value.isHolding)
-        answer(depth, """{"log":"npm","version":"1.0.0"}""")
-        session.reloadHousekeeping()
-        delay(500)
-        answer(depth, """{"log":"added 1 package","code":0,"version":"1.0.0"}""")
-        session.reloadHousekeeping()
-        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // When the log from before can't be read, nothing could tell this try from an earlier one, so nothing is asked.
+        answer("/skServer/appstore/installLog/depth", """{"message":"No"}""", 503)
+        assertEquals("No", runCatching { session.installPlugin("depth", "1.0.0") }.exceptionOrNull()?.message)
+        assertEquals(1, asks.get())
+        assertEquals(emptySet<String>(), session.installs.value)
         assertFalse(session.housekeeping.value.isHolding)
         coroutineContext.cancelChildren()
     }
