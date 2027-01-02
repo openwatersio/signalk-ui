@@ -443,7 +443,7 @@ func listNames(_ names: some Collection<String>) -> String {
 
 extension String {
     /// As `encodeURIComponent` writes it.
-    var asWebPathPart: String {
+    public var asWebPathPart: String {
         addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")) ?? self
     }
 }

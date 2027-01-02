@@ -82,9 +82,9 @@ fun SecurityPage(session: Session, onClose: () -> Unit) {
         null -> ClosablePage(TITLE, onClose) { Unready(shown, "the security settings", onRetry = { answer = null; tries++ }, onEnable = {}, it) }
         is Security.Enabled -> {
             var isAsking by remember { mutableStateOf(false) }
-            SettingsFormPage(session, SettingsFile.security, below = { isEnabled ->
+            SettingsFormPage(session, SettingsFile.security, under = { isEnabled ->
                 if (security.admin != null) item { DisableButton(isEnabled) { isAsking = true } }
-            }, onRefused = { (it is SecurityIsTurningOff).also { isOff -> if (isOff) answer = Answer.Known(Security.TurningOff) } }, onClose)
+            }, onRefused = { (it is SecurityIsTurningOff).also { isOff -> if (isOff) answer = Answer.Known(Security.TurningOff) } }, onClose = onClose)
             if (isAsking && security.admin != null) DisableDialog(
                 onDisable = { password -> session.disableSecurity(security.admin!!, password) },
                 onDisabled = { answer = Answer.Known(Security.TurningOff) }, onClose = { isAsking = false },

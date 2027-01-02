@@ -35,10 +35,11 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), inData.behind)
     }
 
-    @Test fun theAppDrawsTwoPagesOfTheBoatsSettings() {
+    @Test fun theAppDrawsSomePagesOfTheBoatsSettings() {
         assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
         assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
         assertEquals(Screen.Form("security"), settingsScreen("/settings/security"))
+        assertEquals(Screen.Form("data-logs"), settingsScreen("/settings/data-logs"))
         assertEquals(Screen.Web("/settings/network"), settingsScreen("/settings/network"))
         assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
     }
