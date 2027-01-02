@@ -63,6 +63,8 @@ describe('what a run needs', () => {
     expect(isAsking([{ name: 'Find a Mac', status: 'in_progress' }])).toBe(true)
     expect(isAsking([{ name: 'Test iOS / Find a Mac', status: 'queued' }])).toBe(true)
     expect(isAsking([{ name: 'Find a Mac', status: 'completed' }])).toBe(false)
+    // It waits for its turn to ask, and would not hear an answer.
+    expect(isAsking([{ name: 'Find a Mac', status: 'pending' }])).toBe(false)
     expect(isAsking([{ name: 'Check pins', status: 'in_progress' }])).toBe(false)
   })
 
@@ -457,6 +459,12 @@ it('agrees with the workflows on names', () => {
       labelFor(push, work)
     )
   }
+})
+
+it('lets test runs wait for their turn without a runner, and cancels none', () => {
+  const workflow = readFileSync('.github/workflows/native.yml', 'utf8')
+  const job = workflow.split(/^ {2}(?=[\w-]+:$)/m).find((each) => each.startsWith('find-mac:'))
+  expect(job).toMatch(/ {4}concurrency:\n {6}group: find-mac-\$\{\{ inputs\.app \|\| 'tests' \}\}\n {6}queue: max\n/)
 })
 
 describe('a run whose tests lost our Mac', () => {

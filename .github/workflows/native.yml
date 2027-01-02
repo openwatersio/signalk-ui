@@ -116,6 +116,11 @@ jobs:
       && github.event.sender.type == 'User')
     runs-on: ubuntu-latest
     timeout-minutes: 190
+    # One run at a time asks for a Mac. The others wait for their turn without a runner, because all our repositories
+    # share the 20 jobs that GitHub runs for us at once. The nightly has a line of its own, so that it isn't behind them.
+    concurrency:
+      group: find-mac-${{ inputs.app || 'tests' }}
+      queue: max
     permissions:
       contents: read
       statuses: read
