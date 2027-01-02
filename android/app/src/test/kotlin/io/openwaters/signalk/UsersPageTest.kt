@@ -211,9 +211,11 @@ class UsersPageTest {
         assertEquals("secret", compose.readBy(field(label)).text.toString())
         compose.onNodeWithContentDescription("Hide password").performClick()
         assertEquals("••••••", compose.readBy(field(label)).text.toString())
-        // One dot for a character that takes two chars, as on the screen.
+        // A character of two chars is two dots, so the end of the text is where the cursor is said to be.
         field(label).performTextInput("😀")
-        assertEquals("•••••••", compose.readBy(field(label)).text.toString())
+        val longer = compose.readBy(field(label))
+        assertEquals("••••••••", longer.text.toString())
+        assertEquals(8, longer.textSelectionEnd)
     }
 
     @Test fun aNewUsersPasswordIsReadAsDots() {

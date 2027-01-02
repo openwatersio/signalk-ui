@@ -55,11 +55,11 @@ internal fun WordsField(
  * Compose hands a secret field's text itself to screen readers and other accessibility services, where Android's own
  * fields hand dots. Text someone chose to show is read as it is.
  *
- * A password manager hears of what is typed from the field's input text, which this leaves alone.
+ * A password manager is still handed the password itself, which PasswordManagerTest asks Android on an emulator.
  */
 internal fun Modifier.readAsDots(typed: TextFieldState, isShown: Boolean) =
-    // One dot for each character, as on the screen, and not two for one that takes two chars.
-    if (isShown) this else semantics { editableText = AnnotatedString("•".repeat(typed.text.toString().let { it.codePointCount(0, it.length) })) }
+    // A dot for each char, as Android's own fields give: where the cursor is said to be counts chars too.
+    if (isShown) this else semantics { editableText = AnnotatedString("•".repeat(typed.text.length)) }
 
 /** @param onEdit hears of every change, also one a password manager makes. */
 @Composable
