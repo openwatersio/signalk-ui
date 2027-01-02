@@ -764,9 +764,16 @@ final class AppTests: XCTestCase {
         picture("2 Disabled ones", after: 1)
         app.buttons["Filter"].tap()
         see(app.buttons["With problems"]).tap()
-        see(app.staticTexts["No problems"])
-        picture("3 No problems", after: 1)
-        app.buttons["Show all"].tap()
+        XCTAssertTrue(wait(within: 15) { !self.labeled("N2K AIS to NMEA0183").exists }, "It still shows one without a problem")
+        // Signal K can blame a plugin for an error of its own, as when another test removes a UDP connection (see
+        // docs/server-issues.md), so the test server may have one with a problem.
+        if app.staticTexts["No problems"].waitForExistence(timeout: 5) {
+            picture("3 No problems", after: 1)
+            app.buttons["Show all"].tap()
+        } else {
+            app.buttons["Filter"].tap()
+            see(app.buttons["All plugins"]).tap()
+        }
 
         let search = see(app.searchFields["Search installed plugins"])
         search.tap()
