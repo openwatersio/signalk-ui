@@ -776,6 +776,8 @@ class AnsweringTest {
         arrive()
         see("Sailing")
         compose.runOnIdle { navigator.goToDashboard("gone") }
+        // Waiting for the navigator alone doesn't draw the change, which is what makes the app leave.
+        compose.waitForIdle()
         compose.waitUntil(10_000) { navigator.dashboard == null }
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
