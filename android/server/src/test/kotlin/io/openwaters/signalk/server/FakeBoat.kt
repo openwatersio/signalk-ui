@@ -13,9 +13,11 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.ServerSocketFactory
 
 /** Answers as signalk-server does with security on, for one boat. */
 class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0, private val isLocked: Boolean = true) : AutoCloseable {
@@ -68,8 +70,16 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
         }
-        // MockWebServer lets a later boat take over an address only when this one named its port.
-        server.start(if (port == 0) ServerSocket(0).use { it.localPort } else port)
+        // A later boat can take over an address only when this one allows it, and MockWebServer doesn't for a port it picks.
+        server.serverSocketFactory = object : ServerSocketFactory() {
+            override fun createServerSocket() = object : ServerSocket() {
+                override fun setReuseAddress(on: Boolean) = super.setReuseAddress(true)
+            }
+            override fun createServerSocket(port: Int) = throw UnsupportedOperationException()
+            override fun createServerSocket(port: Int, backlog: Int) = throw UnsupportedOperationException()
+            override fun createServerSocket(port: Int, backlog: Int, address: InetAddress?) = throw UnsupportedOperationException()
+        }
+        server.start(port)
     }
 
     fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
