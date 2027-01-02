@@ -2,6 +2,27 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
+extension View {
+    /// The pages about plugins, for any list that leads to one: Plugins, and the notices about them.
+    func pluginPages() -> some View {
+        navigationDestination(for: PluginStep.self) { step in
+            switch step {
+            case .plugin(let id): PluginPage(id: id)
+            case .store(let query): PluginStorePage(query: query)
+            case .allPlugins: AllPluginsPage()
+            case .category(let index): PluginCategoryPage(index: index)
+            case .updates: PluginUpdatesPage()
+            case .versions(let id): PluginVersionsPage(id: id)
+            case .about(let id): PluginAboutPage(id: id)
+            case .checks(let id): PluginChecksPage(id: id)
+            case .log(let id): PluginLogPage(id: id)
+            case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
+            case .web(let app): WebAppView(app: app)
+            }
+        }
+    }
+}
+
 /// Where a row of Plugins leads.
 enum PluginStep: Hashable {
     /// One plugin, by its package name: its settings once it is installed, and before that what it offers.
@@ -57,21 +78,7 @@ struct PluginsView: View {
                         NavigationLink(value: PluginStep.store("")) { Label("Install", systemImage: "plus") }.accessibilityLabel("Install a plugin")
                     }
                 }
-                .navigationDestination(for: PluginStep.self) { step in
-                    switch step {
-                    case .plugin(let id): PluginPage(id: id)
-                    case .store(let query): PluginStorePage(query: query)
-                    case .allPlugins: AllPluginsPage()
-                    case .category(let index): PluginCategoryPage(index: index)
-                    case .updates: PluginUpdatesPage()
-                    case .versions(let id): PluginVersionsPage(id: id)
-                    case .about(let id): PluginAboutPage(id: id)
-                    case .checks(let id): PluginChecksPage(id: id)
-                    case .log(let id): PluginLogPage(id: id)
-                    case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
-                    case .web(let app): WebAppView(app: app)
-                    }
-                }
+                .pluginPages()
         }
         // An open page would go on talking to whoever is at the address now, or show the next boat's plugin.
         .onChange(of: session.state) {

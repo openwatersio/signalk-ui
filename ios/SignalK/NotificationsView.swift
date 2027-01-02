@@ -66,6 +66,8 @@ struct NotificationsView: View {
             .onDisappear { uncleared = nil }
             .navigationDestination(for: DataStep.self, destination: DataPage.init)
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
+            // A notice about plugins leads to the app's own pages for them.
+            .pluginPages()
             .navigationDestination(for: NotificationStep.self) { step in
                 switch step {
                 case .alarm(let id): AlarmPage(id: id)
@@ -81,6 +83,8 @@ struct NotificationsView: View {
             default: break
             }
         }
+        // A notice leads to pages that are an admin's, and those would wait for what is no longer read.
+        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path = NavigationPath() } }
         // The one someone touched, wherever they were.
         .onChange(of: servers.touched, initial: true) {
             guard let touched = servers.touched, touched.boat == session.id else { return }

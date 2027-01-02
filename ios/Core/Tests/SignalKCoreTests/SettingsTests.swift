@@ -35,4 +35,17 @@ import Testing
         #expect(WebApp.page("/plugins/updates", named: "Plugins", hasWebUI: true).open == "/ui/#/addons/updates")
         #expect(WebApp.page("/plugins/%40a%2Fb", named: "Plugins", hasWebUI: true).open == "/ui/#/addons/%40a%2Fb")
     }
+
+    /// The apps have pages of their own for plugins, and the web UI has the rest.
+    @Test func saysWhichPluginANoticeIsAbout() {
+        func notice(_ page: String) -> Housekeeping.Notice { Housekeeping.Notice(id: "a", kind: .failing, title: "A", line: nil, page: page) }
+        #expect(notice("/plugins/updates").plugins == .updates)
+        #expect(notice("/plugins/\("@signalk/set-system-time".asWebPathPart)").plugins == .plugin("@signalk/set-system-time"))
+        #expect(notice("/plugins/signalk-to-nmea0183").plugins == .plugin("signalk-to-nmea0183"))
+        #expect(notice("/settings/history").plugins == nil)
+        #expect(notice("/plugins/").plugins == nil)
+        #expect(notice("/plugins").plugins == nil)
+        // An address that can't be read stays the web UI's.
+        #expect(notice("/plugins/%zz").plugins == nil)
+    }
 }

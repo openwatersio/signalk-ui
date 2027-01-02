@@ -15,6 +15,16 @@ public struct Housekeeping: Sendable, Equatable {
 
         /// Whether an admin can take it out of sight. The others go once they are dealt with.
         public var canDismiss: Bool { kind == .installs || kind == .failing }
+
+        /// What a notice about plugins leads to: the updates, or one plugin by its package. The apps have pages of
+        /// their own for both. Nothing for a notice about anything else.
+        public enum Plugins: Sendable, Equatable { case updates, plugin(String) }
+        public var plugins: Plugins? {
+            let place = "/plugins/"
+            guard page.hasPrefix(place), let package = String(page.dropFirst(place.count)).removingPercentEncoding, !package.isEmpty else { return nil }
+            // A package can't be named so on the web either, where this is the address of the updates.
+            return package == "updates" ? .updates : .plugin(package)
+        }
     }
 
     /// Each is missing until the server has said.

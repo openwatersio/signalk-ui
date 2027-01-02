@@ -1082,12 +1082,20 @@ final class AppTests: XCTestCase {
         connect(to: way.address)
         see(app.buttons["Sign in with a password"]).tap()
         signIn()
-        go(to: "Plugins")
         // Large text puts it below the screen.
         func reach(_ element: XCUIElement) -> XCUIElement {
             for _ in 0..<4 where !element.waitForExistence(timeout: 2) { app.swipeUp() }
             return see(element)
         }
+
+        // The notice about it leads to the app's own page, and back to the notices.
+        go(to: "Notifications")
+        reach(labeled("1 plugin has an update")).tap()
+        see(app.navigationBars["Updates"])
+        see(app.staticTexts["1 available"])
+        goBack()
+        see(labeled("1 plugin has an update"))
+        go(to: "Plugins")
 
         // The versions there are, and the question about one that is older than what is installed. At large text the
         // plugin is below the screen, under the boat's web apps.
