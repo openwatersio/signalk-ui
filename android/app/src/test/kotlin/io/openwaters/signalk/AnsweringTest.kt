@@ -66,6 +66,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -132,6 +133,7 @@ class AnsweringTest {
     private lateinit var back: OnBackPressedDispatcher
     private var size by mutableStateOf(DpSize(411.dp, 891.dp))
     private lateinit var navigator: Navigator
+    private lateinit var servers: Servers
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -225,7 +227,7 @@ class AnsweringTest {
         }
         boat.start()
         val url = boat.url("/").toString().removeSuffix("/")
-        val servers = Servers(object : ServerStore {
+        servers = Servers(object : ServerStore {
             override fun load() = listOf(SavedServer(id = "0", self = "urn:wren", name = "Wren", addresses = listOf(url)))
             override fun save(servers: List<SavedServer>) = Unit
             override var openId: String? = "0"
@@ -721,6 +723,54 @@ class AnsweringTest {
 
     private fun dashboards(vararg names: String) {
         home = """{"home":{"pages":[{"items":[]},${names.joinToString(",") { """{"name":"$it","items":[]}""" }}]}}"""
+    }
+
+    /** A dashboard takes the place in the menu that this one had, under a finger that is already down. */
+    private fun touchWhileADashboardArrives(place: String, vararg names: String) {
+        // Or what it read first could still come after what is read below.
+        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
+        assertFalse(isThere("Passage"))
+        button(place).performTouchInput { down(center) }
+        dashboards(*names)
+        runBlocking { servers.open.value!!.reloadHome() }
+        see("Passage")
+        button(place).performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    @Test @Config(qualifiers = "w900dp-h411dp-land")
+    fun aTouchOnTheRailStaysWithItsPlace() {
+        arrive()
+        touchWhileADashboardArrives("Data", "Passage")
+        assertEquals(Place.DATA, navigator.place)
+    }
+
+    @Test fun aTouchInTheListOfDashboardsStaysWithItsOwn() {
+        home = """{"home":{"pages":[{"items":[]},{"id":"tanks","name":"Tanks","items":[]}]}}"""
+        arrive()
+        compose.runOnIdle { back.onBackPressed() }
+        shows("Home")
+        button("Home").performClick()
+        see("Tanks")
+        compose.waitUntil(10_000) { !servers.open.value!!.home.value.isLoading }
+        button("Tanks").performTouchInput { down(center) }
+        home = """{"home":{"pages":[{"items":[]},{"id":"passage","name":"Passage","items":[]},{"id":"tanks","name":"Tanks","items":[]}]}}"""
+        runBlocking { servers.open.value!!.reloadHome() }
+        see("Passage")
+        button("Tanks").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(Screen.Dashboard("tanks"), navigator.current)
+    }
+
+    @Test @Config(qualifiers = "w900dp-h411dp-land")
+    fun aTouchInAnAppsMenuStaysWithItsPlace() {
+        arrive()
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.Help) }
+        see("Wren: Man overboard")
+        compose.onNodeWithContentDescription("More").performClick()
+        see("Reload")
+        touchWhileADashboardArrives("Data", "Passage")
+        assertEquals(Place.DATA, navigator.place)
     }
 
     private fun shows(name: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().size == 1 && isThere("Wren") }

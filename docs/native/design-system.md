@@ -206,7 +206,7 @@ Its title is the boat's name. It holds what belongs to the boat, in the order of
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
-An open web app has the screen under a bar with Back, its name and a "…" menu, on a phone and a tablet. The main menu makes room, and its other places are in that menu. A page of the web UI keeps the main menu. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. Such a page ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line, at the bottom on iOS and at the top on Android. An app that fills the screen covers the bar until it leaves.
+An open web app has the screen under a bar with Back, its name and a "…" menu, on a phone and a tablet. The main menu makes room, and its other places are in that menu. A page of the web UI keeps the main menu. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. Such a page ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line at the foot of a phone’s screen, and at the top where Android has the menu at the side. An app that fills the screen covers the bar until it leaves, and never the alarm.
 
 **Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
 

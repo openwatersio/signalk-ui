@@ -156,7 +156,7 @@ private fun Switcher(dashboards: List<MenuPlace>, shown: Int, editing: Dashboard
 @Composable
 private fun DashboardList(dashboards: List<MenuPlace>, shown: Int, onClose: () -> Unit) = ModalBottomSheet(onClose) {
     Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-        dashboards.forEachIndexed { index, each -> Listed(each, index == shown, onClose = onClose) }
+        dashboards.forEachIndexed { index, each -> key(each.key) { Listed(each, index == shown, onClose = onClose) } }
     }
 }
 
