@@ -88,6 +88,7 @@ import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.ConnectionPage
 import io.openwaters.signalk.pages.ConnectionsPage
+import io.openwaters.signalk.pages.DataLogsPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.DebugLoggingPage
 import io.openwaters.signalk.pages.DeviceDataPage
@@ -416,7 +417,9 @@ private fun Destination(
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         // What closes it can come again while it goes, and would close the page behind it.
-        is Screen.Form -> SettingsFile.all[screen.name]?.let { file -> SettingsFormPage(session, file) { if (navigator.current == screen) back() } }
+        is Screen.Form -> SettingsFile.all[screen.name]?.let { file ->
+            if (screen.name == "data-logs") DataLogsPage(session, file, leave) else SettingsFormPage(session, file, onClose = leave)
+        }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }

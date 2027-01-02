@@ -17,6 +17,7 @@ export const TITLES: Record<string, { address: string; name?: string; title?: st
     'plugins/updates': { address: '#/plugins/updates', name: 'Updates' },
     'plugins/:id': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin', name: 'UDP NMEA0183 Sender' },
     'plugins/:id/about': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/about', name: 'UDP NMEA0183 Sender' },
+    'plugins/:id/readme': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/readme', name: 'UDP NMEA0183 Sender' },
     'plugins/:id/versions': {
       address: '#/plugins/%40signalk%2Fudp-nmea-plugin/versions',
       name: 'Versions · UDP NMEA0183 Sender'

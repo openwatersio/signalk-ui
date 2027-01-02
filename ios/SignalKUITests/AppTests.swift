@@ -320,15 +320,15 @@ final class AppTests: XCTestCase {
             // What isn't saved yet isn't lost by going back.
             // It is further down than fits, and a list only has the rows near what shows.
             app.swipeUp()
-            see(app.buttons["Data logs"].firstMatch).tap()
-            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
-            let before = folder.value as? String
-            folder.tap()
-            folder.typeText("3")
+            see(app.buttons["Security"].firstMatch).tap()
+            let field = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Allowed websites'")).firstMatch)
+            let before = field.value as? String
+            field.tap()
+            field.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && field.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
@@ -337,7 +337,7 @@ final class AppTests: XCTestCase {
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
-            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
+            XCTAssertTrue(appears(field, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -349,7 +349,7 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
+            XCTAssertTrue(appears(field, within: 5) && field.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
@@ -655,6 +655,78 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// An admin changes how data logs are kept, and saves one of the files through the system's screen. The servers CI starts
+    /// have no data logs, so there it sees that there are none.
+    @MainActor func testDataLogs() async throws {
+        let server = Boat(address: servers[1])
+        let answer = try await admin("GET", "/skServer/settings") as? [String: Any]
+        let before = try XCTUnwrap(answer)
+        let allowed = (before["options"] as? [String: Any])?["enablePluginLogging"] as? Bool ?? false
+        addTeardownBlock { try await server.admin("PUT", "/skServer/settings", ["options": ["enablePluginLogging": allowed]]) }
+        let files = (try await admin("GET", "/skServer/logfiles/") as? [String] ?? []).sorted(by: >)
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func open(as look: String, isFresh: Bool) {
+            launch(["appearance": look], isFresh: isFresh)
+            if isFresh {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+                declineToSave()
+            }
+            go(to: "Settings")
+            openBoat()
+            let row = app.buttons["Data logs"]
+            for _ in 0..<15 where !row.isHittable { app.swipeUp() }
+            see(row).tap()
+            see(app.navigationBars["Data logs"])
+            see(says("Files"))
+        }
+
+        open(as: "light", isFresh: true)
+        let allow = see(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Allow plugins to keep data logs'")).firstMatch)
+        XCTAssertEqual(allow.value as? String, allowed ? "1" : "0")
+        if let newest = files.first {
+            see(app.buttons["Download \(newest)"])
+            XCTAssertTrue(app.buttons["Download all"].exists)
+            picture("1 Data logs", after: 1)
+            app.buttons["Download \(newest)"].tap()
+            // The system's screen for where a file goes, under the file's own name.
+            see(app.buttons["DOCPicker.actionButton"])
+            // It shows the name without what kind of file it is.
+            let offered = app.textFields["DOCPicker.filenameTextField"].value as? String ?? ""
+            XCTAssertTrue(!offered.isEmpty && newest.hasPrefix(offered), "It offers \(offered)")
+            picture("2 Saving a file", after: 1)
+            app.buttons["DOCPicker.actionButton"].tap()
+            // One of that name is there from an earlier run.
+            if appears(app.buttons["Replace"], within: 3) { app.buttons["Replace"].tap() }
+            XCTAssertTrue(app.buttons["DOCPicker.actionButton"].waitForNonExistence(timeout: 5 * patience), "It never saved the file")
+            XCTAssertFalse(appears(app.alerts.firstMatch, within: 2), "Saving the file failed")
+        } else {
+            see(says("No data logs"))
+            XCTAssertFalse(app.buttons["Download all"].exists)
+            picture("1 No data logs", after: 1)
+        }
+
+        let save = app.navigationBars["Data logs"].buttons["Save"]
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        allow.switches.firstMatch.tap()
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let after = try await admin("GET", "/skServer/settings") as? [String: Any]
+        XCTAssertEqual((after?["options"] as? [String: Any])?["enablePluginLogging"] as? Bool, !allowed)
+        // The files are read again, since the folder may be another one.
+        see(says(files.first ?? "No data logs"))
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            open(as: look, isFresh: false)
+            see(says(files.first ?? "No data logs"))
+            picture("Data logs, \(look)", after: 1)
+        }
+    }
+
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
     @MainActor func testConnections() async throws {
         let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"
@@ -810,6 +882,70 @@ final class AppTests: XCTestCase {
             see(app.switches["Keep logging after a restart"])
             picture("Debug logging, \(look)", after: 1)
         }
+    }
+
+    /// An admin finds a plugin that comes with Signal K among the installed ones, and disables and enables it.
+    @MainActor func testPlugins() async throws {
+        let list = "/skServer/plugins", id = "sk-ais-status", name = "AIS Status Manager"
+        func saved() async throws -> [String: Any]? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["data"] as? [String: Any]
+        }
+        let answer = try await saved()
+        nonisolated(unsafe) let before = try XCTUnwrap(answer)
+        XCTAssertEqual(before["enabled"] as? Bool, true)
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", "\(list)/\(id)/config", before) }
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Plugins")
+        let row = see(labeled(name))
+        see(app.staticTexts["Installed"])
+        picture("1 Plugins", after: 2)
+
+        see(app.buttons["Filter"]).tap()
+        see(app.buttons["Disabled"]).tap()
+        // One that comes with Signal K and that nobody enabled.
+        XCTAssertTrue(wait(within: 15) { self.labeled("N2K AIS to NMEA0183").exists && !row.exists }, "It still shows the enabled ones")
+        picture("2 Disabled ones", after: 1)
+        app.buttons["Filter"].tap()
+        see(app.buttons["With problems"]).tap()
+        XCTAssertTrue(wait(within: 15) { !self.labeled("N2K AIS to NMEA0183").exists }, "It still shows one without a problem")
+        // Signal K can blame a plugin for an error of its own, as when another test removes a UDP connection (see
+        // docs/server-issues.md), so the test server may have one with a problem.
+        if app.staticTexts["No problems"].waitForExistence(timeout: 5) {
+            picture("3 No problems", after: 1)
+            app.buttons["Show all"].tap()
+        } else {
+            app.buttons["Filter"].tap()
+            see(app.buttons["All plugins"]).tap()
+        }
+
+        let search = see(app.searchFields["Search installed plugins"])
+        search.tap()
+        search.typeText("status ais")
+        XCTAssertTrue(wait(within: 15) { row.exists && !self.labeled("App Dock").exists }, "It doesn’t find it")
+        picture("4 Searching", after: 1)
+        row.tap()
+        let toggle = see(app.switches["\(name) enabled"].firstMatch)
+        XCTAssertEqual(toggle.value as? String, "1")
+        picture("5 One plugin", after: 2)
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { toggle.value as? String == "0" && toggle.isEnabled })
+        var isOn = try await saved()?["enabled"] as? Bool
+        XCTAssertEqual(isOn, false)
+        goBack()
+        XCTAssertTrue(wait(within: 15) { row.label.contains("Disabled") }, row.label)
+        picture("6 Disabled", after: 1)
+        row.tap()
+        see(toggle).switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { toggle.value as? String == "1" && toggle.isEnabled })
+        isOn = try await saved()?["enabled"] as? Bool
+        XCTAssertEqual(isOn, true)
+        let kept = try await saved()?["configuration"] as? [String: Any]
+        XCTAssertEqual(kept?.count, (before["configuration"] as? [String: Any])?.count, "What was saved for it stays")
     }
 
     /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.
@@ -1356,7 +1492,7 @@ final class AppTests: XCTestCase {
                     XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar")
                 }
                 app.tabBars.buttons["More"].tap()
-                for place in ["Tanks", "Engines", "Anchor", "Passage", "Data", "Settings"] { see(app.staticTexts[place]) }
+                for place in ["Tanks", "Engines", "Anchor", "Passage", "Data", "Plugins", "Settings"] { see(app.staticTexts[place]) }
                 picture("7 dashboards, More \(look)", after: 1)
                 app.staticTexts["Engines"].tap()
             } else {
@@ -1382,7 +1518,7 @@ final class AppTests: XCTestCase {
         for look in looks {
             try await open(1, look: look)
             if isPhone {
-                for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar") }
+                for tab in ["Home", "Data", "Plugins", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) is not in the bar") }
                 XCTAssertFalse(app.tabBars.buttons["More"].exists)
             }
             picture("1 dashboard \(look)", after: 1)

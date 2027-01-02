@@ -22,7 +22,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | --- | --- | --- |
 | `settings` | Settings | Behind. The boat, the list of boats, and appearance and alerts for this device. No search |
 | `settings/photos` | The boat's photos | Behind |
-| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units, Connections and Server log are the app's own pages. The app draws Boat and Data timeouts itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
+| `settings/server` | The boat's page | Behind. Who is signed in, units, and an admin's list of settings. Users, Devices, Source priority, Units, Connections and Server log are the app's own pages. The app draws Boat, Data timeouts and Data logs itself, also on a boat without the web UI. The rest open in the web UI, already signed in. Signal K restarts from here, and its update is on the web UI's page |
 | `settings/boat` | The boat | Done. Drawn from the same file as the web's page. A choice nobody made stays empty, where the web picks the first. The MMSI can be read and not changed: a new one makes the boat another one to the app, which then refuses it |
 | `settings/background` | Home background | Behind. Opens in the web UI, and Home shows none in the app |
 | `settings/antennas` | Antennas | Behind |
@@ -36,7 +36,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Done. The log is the page, and follows the newest line unless someone scrolled up. Debug logging, Log each request and Clear the log are in the menu of its bar. |
 | `settings/server-log/detail` | Debugging | Done. Search is the system's own, in the bar |
-| `settings/data-logs` | Data logs | Behind |
+| `settings/data-logs` | Data logs | Done. The settings are drawn from the same file as the web's page, with the files under them. A file, or all of them in one, is saved through the system's own screen for where it goes. Download all is the first row of the files, since a list has no button in a section's header |
 | `settings/backups` | Backups | Behind |
 | `settings/priority` | Source priority | Done. The form is a sheet with Cancel and Save. A source is put in order by the handle at the end of its row, as on the web, and VoiceOver moves it with the handle’s own actions. Saving differs from the web on purpose: the priorities are read again right before they are saved, and a saved group nobody touched goes back as it was saved, so a source that turned up since isn’t put in its order |
 | `settings/timeouts` | Timeouts | Done. Drawn from the same file as the web's page. The restart it waits for is on Notifications until this app restarts Signal K or is closed, also when Signal K restarted some other way |
@@ -50,16 +50,16 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 ## Plugins
 
-Built last, after the web's own redesign.
+Plugins is a place in the main menu for an admin, after Data. What the app has no page for yet opens in the web UI, already signed in.
 
 | Address | Page | State |
 | --- | --- | --- |
-| `plugins` | Plugins | Behind |
+| `plugins` | Plugins | Behind. The installed ones under the web's headings, with search, the filter, and what each row says about a plugin that is off, changing or has a problem. The filter is a button in the bar, and how many have an update is the first row. Install and the updates open in the web UI, and Update all and Check for updates are missing |
 | `plugins/add` | Finding one | Behind |
 | `plugins/add/all` | All of them | Behind |
 | `plugins/add/category/:index` | A category | Behind |
 | `plugins/updates` | Updates | Behind |
-| `plugins/:id` | One plugin | Behind |
+| `plugins/:id` | One plugin | Behind. An installed plugin's page enables and disables it and says how it is doing. Its settings, data, log and About open in the web UI, and so does the page of one that isn't installed. A first start gets the defaults of its settings and an empty list for each list, where the app can check that those are enough, and otherwise asks for the settings first. Update, Versions, Website, Uninstall, History and the details of an install are missing |
 | `plugins/:id/about` | About it | Behind |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |
