@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { cn } from 'cn'
 import { ChevronRight, UserPlus, X } from 'lucide-react'
 import { Link } from 'react-router'
@@ -134,8 +135,16 @@ function BoatRow({ notification, now }: { notification: BoatNotification; now: n
   const canSwipe = useCanWrite() && canClear && id !== undefined
   const { send, isPending } = useSend('clear')
   // No wait here, unlike the x: a swipe can't be a press that was meant for something else.
-  const clear = () => !isPending && send({ id: id!, acknowledgedAt }, () => swipe.close())
-  const swipe = useSwipe({ isOff: !canSwipe, onWhole: clear })
+  const sent = useRef<string>(undefined)
+  const clear = () => {
+    // An earlier one can still be on its way, for what this was before it was acknowledged again.
+    if (isPending) return sent.current === acknowledgedAt
+    sent.current = acknowledgedAt
+    send({ id: id!, acknowledgedAt }, () => swipe.close())
+    return true
+  }
+  // One acknowledged again is another to clear, which this device can hear of in one step after its connection was down.
+  const swipe = useSwipe({ isOff: !canSwipe, of: acknowledgedAt, onWhole: clear })
   return (
     <div
       role="listitem"
