@@ -205,12 +205,13 @@ private fun More(onRemove: () -> Unit) = Box {
     DropdownMenu(isOpen, { isOpen = false }) { DropdownMenuItem({ Text("Remove connection") }, { isOpen = false; onRemove() }) }
 }
 
-/** What went wrong with a change, until someone has read it. */
+/** What went wrong with a change, until someone has read it. Several are read one after another. */
 internal class Failure {
-    private var said by mutableStateOf<Pair<String?, String>?>(null)
+    private var all by mutableStateOf(emptyList<Pair<String?, String>>())
 
-    fun say(title: String, why: String) {
-        said = title to why
+    fun say(title: String?, why: String) {
+        // The same thing said twice is closed once.
+        if (title to why !in all) all = all + (title to why)
     }
 
     /** @return whether it went well. Without a [title], the reason says it all. */
@@ -219,16 +220,16 @@ internal class Failure {
             change()
             return true
         } catch (error: IOException) {
-            said = title to wordsFor(error)
+            say(title, wordsFor(error))
             return false
         }
     }
 
     @Composable
-    fun Dialog() = said?.let { (title, why) ->
+    fun Dialog() = all.firstOrNull()?.let { (title, why) ->
         AlertDialog(
-            onDismissRequest = { said = null }, title = title?.let { { Text(it) } }, text = { Text(why) },
-            confirmButton = { TextButton({ said = null }) { Text("Close") } },
+            onDismissRequest = { all = all.drop(1) }, title = title?.let { { Text(it) } }, text = { Text(why) },
+            confirmButton = { TextButton({ all = all.drop(1) }) { Text("Close") } },
         )
     }
 }

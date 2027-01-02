@@ -1,6 +1,5 @@
 package io.openwaters.signalk.pages
 
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +9,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -22,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,26 +29,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Heading
 import io.openwaters.signalk.Message
-import io.openwaters.signalk.R
+import io.openwaters.signalk.MoveHandle
 import io.openwaters.signalk.Row
-import io.openwaters.signalk.RowIcon
 import io.openwaters.signalk.Screen
 import io.openwaters.signalk.core.Priorities
 import io.openwaters.signalk.core.SourceGroup
@@ -65,11 +53,11 @@ import io.openwaters.signalk.server.priorities
 import io.openwaters.signalk.server.savePriorities
 import io.openwaters.signalk.server.sourceGroups
 import io.openwaters.signalk.server.sourceNames
+import io.openwaters.signalk.rememberRowOrder
 import io.openwaters.signalk.steady
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
-import kotlin.math.abs
 
 private const val TITLE = "Source priority"
 
@@ -239,25 +227,8 @@ private fun Group(names: Map<String, String>, now: () -> SourceGroup, onChange: 
     val group = now()
     val latest by rememberUpdatedState(now)
     val change by rememberUpdatedState(onChange)
-    val gap = with(LocalDensity.current) { ListItemDefaults.SegmentedGap.toPx() }
-    val heights = remember { mutableMapOf<String, Int>() }
-    var dragged by remember { mutableStateOf<String?>(null) }
-    /** How far the finger has the dragged row from its place in the list. */
-    var offset by remember { mutableFloatStateOf(0f) }
-
-    fun move(source: String, by: Int) = latest().let { change(it.copy(sources = Priorities.move(it.sources, it.sources.indexOf(source), by))) }
-
-    fun drag(source: String, distance: Float) {
-        if (dragged != source) return
-        offset += distance
-        while (true) {
-            val by = if (offset > 0) 1 else -1
-            val sources = latest().sources
-            val height = sources.getOrNull(sources.indexOf(source) + by)?.let(heights::get) ?: return
-            if (abs(offset) <= gap + height / 2f) return
-            move(source, by)
-            offset -= by * (height + gap)
-        }
+    val order = rememberRowOrder({ latest().sources }) { source, by ->
+        latest().let { change(it.copy(sources = Priorities.move(it.sources, it.sources.indexOf(source), by))) }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -266,40 +237,15 @@ private fun Group(names: Map<String, String>, now: () -> SourceGroup, onChange: 
         SwitchRow("Enabled", !group.isInactive, 0, count) { change(latest().copy(isInactive = !it)) }
         group.sources.forEachIndexed { index, source ->
             key(source) {
-                val moves = listOfNotNull(
-                    if (index > 0) "Move up" to { move(source, -1) } else null,
-                    if (index < group.sources.lastIndex) "Move down" to { move(source, 1) } else null,
-                )
-                val isDragged = dragged == source
+                val moves = order.moves(source)
                 Item(
                     names[source] ?: source, index + 1, count,
-                    Modifier.zIndex(if (isDragged) 1f else 0f).onSizeChanged { heights[source] = it.height }
-                        .graphicsLayer { translationY = if (isDragged) offset else 0f }
-                        .alpha(if (group.isInactive) 0.6f else 1f)
+                    with(order) { Modifier.movedAs(source) }.alpha(if (group.isInactive) 0.6f else 1f)
                         .semantics { customActions = moves.map { (label, move) -> CustomAccessibilityAction(label) { move(); true } } },
-                    line = source.takeIf { it in names }, isLifted = isDragged,
+                    line = source.takeIf { it in names }, isLifted = order.dragged == source,
                     leading = { Text("${index + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium.steady) },
-                ) {
-                    Handle(moves, Modifier.pointerInput(source) {
-                        detectVerticalDragGestures(
-                            onDragStart = { dragged = source; offset = 0f }, onDragEnd = { dragged = null }, onDragCancel = { dragged = null },
-                        ) { touch, distance ->
-                            touch.consume()
-                            drag(source, distance)
-                        }
-                    })
-                }
+                ) { MoveHandle(order, source) }
             }
         }
-    }
-}
-
-/** Moves a row by dragging it, or from a menu for someone who can't. A screen reader has the row's own actions, so it passes this by. */
-@Composable
-private fun Handle(moves: List<Pair<String, () -> Unit>>, modifier: Modifier) = Box {
-    var isOpen by remember { mutableStateOf(false) }
-    Box(Modifier.clearAndSetSemantics {}) { IconButton({ isOpen = true }, modifier) { RowIcon(R.drawable.ic_drag_handle) } }
-    DropdownMenu(isOpen, { isOpen = false }) {
-        for ((label, move) in moves) DropdownMenuItem({ Text(label) }, { isOpen = false; move() })
     }
 }

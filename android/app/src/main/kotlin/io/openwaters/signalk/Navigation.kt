@@ -29,6 +29,19 @@ sealed class Screen(val address: String) {
     data class PluginSettings(val id: String) : Screen("plugin-settings $id")
     /** What the server logs about a plugin, by its package name. */
     data class PluginLog(val id: String) : Screen("plugin-log $id")
+    /** Where a plugin is found to install, with what is searched for when it opens. */
+    data class AddPlugin(val query: String = "") : Screen("plugin-add $query".trim())
+    /** The plugins of one of the store's categories, by its place among them. */
+    data class PluginCategory(val index: Int) : Screen("plugin-category $index")
+    /** Everything the store offers. */
+    data object AllPlugins : Screen("plugin-all")
+    /** Any version of a plugin, to install in place of the one it has. */
+    data class PluginVersions(val id: String) : Screen("plugin-versions $id")
+    /** What automatic tests found out about a plugin. */
+    data class PluginChecks(val id: String) : Screen("plugin-checks $id")
+    data class PluginAbout(val id: String) : Screen("plugin-about $id")
+    /** The installed plugins that have a newer version. */
+    data object PluginUpdates : Screen("plugin-updates")
     data object Notifications : Screen("notifications")
     /** One of the boat's notifications, by its key. */
     data class Alarm(val key: String) : Screen("alarm $key")
@@ -116,6 +129,13 @@ sealed class Screen(val address: String) {
             "plugin" -> Plugin(address.substringAfter(' '))
             "plugin-settings" -> PluginSettings(address.substringAfter(' '))
             "plugin-log" -> PluginLog(address.substringAfter(' '))
+            "plugin-add" -> AddPlugin(address.substringAfter(' ', ""))
+            "plugin-category" -> PluginCategory(address.substringAfter(' ').toIntOrNull() ?: 0)
+            "plugin-all" -> AllPlugins
+            "plugin-updates" -> PluginUpdates
+            "plugin-versions" -> PluginVersions(address.substringAfter(' '))
+            "plugin-checks" -> PluginChecks(address.substringAfter(' '))
+            "plugin-about" -> PluginAbout(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
