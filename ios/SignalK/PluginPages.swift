@@ -315,6 +315,8 @@ struct PluginLogPage: View {
     @Environment(Session.self) private var session
     let id: String
     @State private var showsEverything = false
+    /// Names this page to the session, which another window's log page shares.
+    @State private var page = UUID()
     /// Whether the server's settings let plugins keep data logs. Nothing until it says, and a switch waits for that.
     @State private var allowsDataLogs: Bool?
     @Environment(\.scenePhase) private var scenePhase
@@ -362,11 +364,11 @@ struct PluginLogPage: View {
         .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
             guard session.state == .open, scenePhase != .background else { return }
             async let allowed = try? session.allowsDataLogs()
-            async let reading: Void = session.keepLog()
+            async let reading: Void = session.keepLog(for: page)
             allowsDataLogs = await allowed
             await reading
         }
-        .onDisappear { session.forgetLog() }
+        .onDisappear { session.forgetLog(for: page) }
     }
 
     private func record(_ recording: Session.Recording, _ running: Plugin.Running) {

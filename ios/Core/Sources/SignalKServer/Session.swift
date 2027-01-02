@@ -111,6 +111,8 @@ public final class Session: Identifiable {
     public internal(set) var logRefusal: String?
     /// Counts the readers of the log, so one that ends late doesn't empty what a newer one reads.
     @ObservationIgnored var logReader = 0
+    /// The page the log is read for. Another window can have begun reading it since.
+    @ObservationIgnored var logPage: UUID?
     /// Ends when the change to a plugin that is under way is over. Each change sends everything saved for its plugin.
     @ObservationIgnored var pluginChange: AsyncStream<Void>?
     /// Why the list of plugins couldn't be read, when it couldn't.

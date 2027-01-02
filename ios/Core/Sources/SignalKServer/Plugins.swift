@@ -78,21 +78,24 @@ extension Session {
     /// Keeps the server's recent log in ``log`` until the task is cancelled, the connection is another, or the server
     /// refuses. The server sends it, then each new line, only to a connection that asks, so it is asked for only while
     /// someone looks at it. What was read stays, through a lost connection too, until ``forgetLog()``.
-    public func keepLog() async {
+    ///
+    /// - Parameter page: Who reads it, for ``forgetLog(for:)``.
+    public func keepLog(for page: UUID) async {
         guard let link, access?.isAdmin == true else { return }
         logReader += 1
         let reader = logReader
-        logRefusal = nil
+        (logPage, logRefusal) = (page, nil)
         while !Task.isCancelled, self.link === link, logReader == reader, logRefusal == nil {
             try? await hearLog(link, reader)
             try? await Task.sleep(for: Self.retry)
         }
     }
 
-    /// Forgets the log, once nobody looks at it.
-    public func forgetLog() {
+    /// Forgets the log once the page it was read for is gone, unless another has begun reading it since.
+    public func forgetLog(for page: UUID) {
+        guard logPage == page else { return }
         logReader += 1
-        (log, logRefusal) = ([], nil)
+        (log, logRefusal, logPage) = ([], nil, nil)
     }
 
     private func hearLog(_ link: Connection, _ reader: Int) async throws {
@@ -112,7 +115,7 @@ extension Session {
         try await withTaskCancellationHandler {
             while self.link === link, logReader == reader, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
-                if let refusal = message["errorMessage"]?.string {
+                if let refusal = message["errorMessage"]?.string, logReader == reader {
                     // It says so once and sends nothing more, and asking again gets the same answer.
                     logRefusal = refusal
                     return

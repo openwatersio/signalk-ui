@@ -709,14 +709,18 @@ private func admin(_ index: Int = 0) async throws -> Connection {
 
         // The server sends its recent log to a connection that asks, and the session forgets it when nobody reads.
         #expect(session.log.isEmpty)
-        let reading = Task { await session.keepLog() }
+        let page = UUID()
+        let reading = Task { await session.keepLog(for: page) }
         await until("reads the log") { !session.log.isEmpty }
         #expect(session.log.allSatisfy { !$0.text.contains("\u{1b}") })
         reading.cancel()
         await reading.value
         // What was read stays for a page that is still open, and goes when the page does.
         #expect(!session.log.isEmpty)
-        session.forgetLog()
+        // Another page that leaves later doesn't take it away.
+        session.forgetLog(for: UUID())
+        #expect(!session.log.isEmpty)
+        session.forgetLog(for: page)
         #expect(session.log.isEmpty)
 
         // The store has nothing about a plugin nobody published, whether or not the server can reach it.
