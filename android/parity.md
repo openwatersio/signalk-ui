@@ -59,7 +59,7 @@ Built last, after the web's own redesign.
 | `plugins/add/all` | All of them | Behind |
 | `plugins/add/category/:index` | A category | Behind |
 | `plugins/updates` | Updates | Behind |
-| `plugins/:id` | One plugin | Behind. The switch, the status with the last problem, and what a change or a missing server feature needs are the app's. A plugin with settings nobody filled in starts with its defaults when they are enough, and says to fill in the settings when the app can't tell. Settings, Data, Log and About open the web UI's pages. No History, and no Update, Versions, Website or Uninstall |
+| `plugins/:id` | One plugin | Behind. The switch, the status with the last problem, and what a change or a missing server feature needs are the app's. A plugin with settings nobody filled in starts with its defaults when they are enough, and says to fill in the settings when the app can't tell. Its settings are a full screen with Close and Save, drawn from the plugin's schema when that has only text, numbers, switches, choices and groups of them, and no search. A plugin with its own settings screen, lists or any other rule opens the web UI's page. Saving closes the form. Data, Log and About open the web UI's pages. No History, and no Update, Versions, Website or Uninstall |
 | `plugins/:id/about` | About it | Behind |
 | `plugins/:id/versions` | Its versions | Behind |
 | `plugins/:id/changes` | What changed | Behind |
