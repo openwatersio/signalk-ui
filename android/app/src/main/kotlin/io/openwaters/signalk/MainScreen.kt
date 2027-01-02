@@ -222,8 +222,13 @@ private fun PhonePage(
     if (places != null && isDashboard) FindOnBoat(finding, session, pictures, places.dashboards) { navigator.open(Screen.App(it.id)) }
 }
 
-/** A place in the main menu. */
-class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
+/**
+ * A place in the main menu.
+ *
+ * @param key keeps a touch with the place it began on when the boat's dashboards arrive and move the others along. Every list
+ * of places needs it, right in its loop: inside what the loop calls, it does nothing.
+ */
+class MenuPlace(val key: String, val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
 /** The main menu in order: the dashboards and Data, then Notifications and Settings. */
 private class MenuPlaces(
@@ -243,10 +248,11 @@ private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave:
     LaunchedEffect(home, isWhole, navigator.dashboard) {
         if (home != null && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
     }
-    fun place(to: Place) = MenuPlace(to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
+    fun place(to: Place) = MenuPlace(to.name, to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
     return MenuPlaces(
         dashboards.mapIndexed { index, each ->
-            MenuPlace(each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
+            // The first can get another id when the boat's arrive, and stays the first.
+            MenuPlace(if (index == 0) Place.HOME.name else "dashboard ${each.id}", each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
                 leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
             }
         },
@@ -305,7 +311,7 @@ private fun Rail(isNarrow: Boolean, places: MenuPlaces, waiting: Int) =
             spaced, Alignment.CenterHorizontally,
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
-                places.dashboards.forEach { place(it) }
+                places.dashboards.forEach { key(it.key) { place(it) } }
                 if (places.dashboards.size > 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 place(places.data)
             }
@@ -360,10 +366,12 @@ private fun Destination(
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     // Back leads to the place an app was opened from.
     val places: @Composable (() -> Unit) -> Unit = { close ->
-        for (place in menu()) DropdownMenuItem(
-            { Text(place.label) }, { close(); place.go() },
-            trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
-        )
+        for (place in menu()) key(place.key) {
+            DropdownMenuItem(
+                { Text(place.label) }, { close(); place.go() },
+                trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
+            )
+        }
     }
     when (screen) {
         Screen.Home, is Screen.Dashboard -> HomePage(

@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,12 +151,14 @@ private fun Switcher(dashboards: List<MenuPlace>, shown: Int) {
 private fun DashboardList(dashboards: List<MenuPlace>, shown: Int, onClose: () -> Unit) = ModalBottomSheet(onClose) {
     Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
         dashboards.forEachIndexed { index, each ->
-            ListItem(
-                Modifier.selectable(index == shown, role = Role.RadioButton) { onClose(); if (index != shown) each.go() },
-                leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
-                trailingContent = if (index == shown) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null) }) else null,
-                colors = ListItemDefaults.colors(containerColor = BottomSheetDefaults.ContainerColor),
-            ) { Text(each.label) }
+            key(each.key) {
+                ListItem(
+                    Modifier.selectable(index == shown, role = Role.RadioButton) { onClose(); if (index != shown) each.go() },
+                    leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
+                    trailingContent = if (index == shown) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null) }) else null,
+                    colors = ListItemDefaults.colors(containerColor = BottomSheetDefaults.ContainerColor),
+                ) { Text(each.label) }
+            }
         }
     }
 }
