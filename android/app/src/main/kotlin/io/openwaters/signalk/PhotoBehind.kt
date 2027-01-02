@@ -122,7 +122,13 @@ fun Backdrop(session: Session, behind: PhotoBehind, pictures: ImageLoader) {
         ImageRequest.Builder(context).data(address + photo.path).memoryCacheKey(key).placeholderMemoryCacheKey(behind.drawn?.let(::keyOf))
             .crossfade(if (isStill) 0 else 1000).build()
     }
+    val before = behind.drawn?.takeIf { it.id != photo.id }
     Box(Modifier.fillMaxSize().background(remember(photo) { colorOf(photo.color) })) {
+        // One that fails leaves nothing of its own to see, and the last one stays on.
+        if (before != null) key(before.id) { AsyncImage(
+            remember(address) { ImageRequest.Builder(context).data(address + before.path).memoryCacheKey(keyOf(before)).build() },
+            contentDescription = null, pictures, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+        ) }
         key(isWaiting && state.url != null) { AsyncImage(
             request, contentDescription = null, pictures, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
             onSuccess = { behind.onDrawn(photo) },
