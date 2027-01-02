@@ -189,7 +189,7 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
                 {/* Glass takes its color from a photo behind it. Here there is only the panel, so a widget is a lighter part of it. */}
                 <div
                   ref={body}
-                  className="p-2 in-data-photo:[--card:rgb(255_255_255/0.08)] in-data-[spacing=none]:p-0 in-data-[spacing=none]:pt-px in-data-[spacing=tight]:p-1"
+                  className="p-2 in-data-photo:[--card:rgb(255_255_255/0.08)] in-data-[spacing=none]:p-0 in-data-[spacing=tight]:p-1"
                 >
                   {children}
                 </div>

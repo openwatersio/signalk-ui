@@ -163,6 +163,9 @@ export interface Readings {
   water?: number
   /** How much of the moon is lit, from 0 to 1. */
   moon?: number
+  /** The weather now, as the boat publishes it. */
+  outlook?: Omit<Forecast, 'date'>
+  /** The steps of a weather provider's forecast. */
   forecast?: Forecast[]
   warnings?: Warning[]
 }
@@ -174,7 +177,7 @@ const STRONG_WIND = 13.9
 // How far ahead foul weather already sets the scene.
 const AHEAD_MS = 12 * 3_600_000
 
-const skyOf = ({ description = '', outside, wind }: Forecast): Scene['sky'] | undefined => {
+const skyOf = ({ description = '', outside, wind }: Omit<Forecast, 'date'>): Scene['sky'] | undefined => {
   const words = `${description} ${outside?.precipitationType ?? ''}`.toLowerCase()
   if (/\b(thunder|squall|tornado)/.test(words)) return 'storm'
   if ((wind?.speedTrue ?? 0) >= STRONG_WIND || (wind?.gust ?? 0) >= STRONG_WIND) return 'storm'
@@ -191,23 +194,45 @@ const skyOf = ({ description = '', outside, wind }: Forecast): Scene['sky'] | un
 // The worst weather wins: a clear hour now doesn't hide the squall due this afternoon.
 const WORST: Scene['sky'][] = ['storm', 'rain', 'fog', 'overcast', 'cloud', 'clear']
 
-function skyFor({ pressure, forecast = [], warnings = [] }: Readings, now: number): Scene['sky'] | undefined {
+const HOUR_MS = 3_600_000
+
+/**
+ * When each step that has a time applies: from its time until the next step's. The last lasts as long as the steps are
+ * apart, by the narrowest gap between them, or an hour when it is the only one.
+ */
+function spansOf(forecast: Forecast[]) {
+  const steps = forecast
+    .map((step) => ({ step, from: Date.parse(step.date) }))
+    .filter(({ from }) => !Number.isNaN(from))
+  const times = [...new Set(steps.map(({ from }) => from))].sort((a, b) => a - b)
+  const gap = times.length > 1 ? Math.min(...times.slice(1).map((time, i) => time - times[i]!)) : HOUR_MS
+  return {
+    gap,
+    steps: steps.map(({ step, from }) => ({ step, from, to: times.find((time) => time > from) ?? from + gap }))
+  }
+}
+
+function skyFor({ pressure, outlook, forecast = [], warnings = [] }: Readings, now: number): Scene['sky'] | undefined {
   // A time that can't be read is never soon.
   const isSoon = (from: number, to: number) => from <= now + AHEAD_MS && to >= now
   // A warning that doesn't say when it ends counts for the moment it starts.
   const span = ({ startTime, endTime }: Warning) => [Date.parse(startTime), Date.parse(endTime ?? startTime)] as const
   if (warnings.some((warning) => isSoon(...span(warning)))) return 'storm'
-  // A step stands for the hour that follows it.
-  const at = (step: Forecast) => Date.parse(step.date)
-  const coming = new Set(forecast.filter((step) => isSoon(at(step), at(step) + 3_600_000)).map(skyOf))
+  const { steps, gap } = spansOf(forecast)
+  const published = outlook && skyOf(outlook)
+  const coming = new Set([
+    published,
+    ...steps.filter(({ from, to }) => from <= now + AHEAD_MS && to > now).map(({ step }) => skyOf(step))
+  ])
   const foul = WORST.slice(0, 3).find((sky) => coming.has(sky))
   if (foul) return foul
   if (pressure !== undefined && pressure < LOW_PA) return 'storm'
-  // Fair weather is taken from the first step alone, which is the sky now.
-  return forecast
-    .filter((step) => !Number.isNaN(at(step)))
-    .map(skyOf)
-    .find((sky) => sky !== undefined)
+  // Fair weather is the sky now: what the boat publishes, then a step that applies now, then the next step when it
+  // starts within a step from now. A forecast that ended, or has yet to start, says nothing of it.
+  const current = steps.filter(({ from, to }) => from <= now && to > now)
+  const next = steps.filter(({ from }) => from > now).sort((a, b) => a.from - b.from)[0]
+  const isNear = next && next.from <= now + Math.min(gap, AHEAD_MS)
+  return published ?? [...current, ...(isNear ? [next] : [])].map(({ step }) => skyOf(step)).find((sky) => sky)
 }
 
 const LIGHTS: Record<string, Scene['light']> = {
@@ -305,10 +330,9 @@ export interface Answers {
   warnings?: unknown
 }
 
-export function readingsFrom({ environment, state, forecast, warnings }: Answers, now: number): Readings {
+export function readingsFrom({ environment, state, forecast, warnings }: Answers): Readings {
   const outlook = environment?.forecast
-  const published: Forecast | undefined = outlook && {
-    date: new Date(now).toISOString(),
+  const published: Readings['outlook'] = outlook && {
     description: `${text(outlook.weather)} ${text(outlook.description)}`,
     outside: { pressure: number(outlook.pressure) },
     wind: { speedTrue: number(outlook.wind?.speed), gust: number(outlook.wind?.gust) }
@@ -323,7 +347,8 @@ export function readingsFrom({ environment, state, forecast, warnings }: Answers
     waves: number(environment?.water?.waveSignificantHeight),
     water: number(environment?.water?.temperature),
     moon: number(environment?.moon?.fraction),
-    forecast: [...(published ? [published] : []), ...(Array.isArray(forecast) ? (forecast as Forecast[]) : [])],
+    outlook: published,
+    forecast: Array.isArray(forecast) ? (forecast as Forecast[]) : undefined,
     warnings: Array.isArray(warnings) ? (warnings as Warning[]) : undefined
   }
 }
@@ -332,7 +357,7 @@ export function readingsFrom({ environment, state, forecast, warnings }: Answers
  * Everything the boat knows that sets the photo. The forecast and warnings from the server's weather API need a weather
  * plugin, and a boat without one answers with an error, read as nothing.
  */
-const readings = async (now = Date.now()): Promise<Readings> => {
+const readings = async (): Promise<Readings> => {
   const [environment, state, at] = await Promise.all([
     ask<Environment>(`${SELF}/environment`),
     ask<unknown>(`${SELF}/navigation/state/value`),
@@ -343,7 +368,7 @@ const readings = async (now = Date.now()): Promise<Readings> => {
     where ? ask(`/signalk/v2/api/weather/forecasts/point?${where}&count=12`) : null,
     where ? ask(`/signalk/v2/api/weather/warnings?${where}`) : null
   ])
-  return readingsFrom({ environment, state, forecast, warnings }, now)
+  return readingsFrom({ environment, state, forecast, warnings })
 }
 
 // How many photos this browser has skipped past, kept so the choice holds after a reload.

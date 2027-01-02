@@ -20,8 +20,7 @@ const timeOf = (now: string) => Date.parse(now) + new Date(now).getTimezoneOffse
 
 describe('conditionsFor', () => {
   it.each(contract.conditions)('$name', ({ now, expected, ...answers }) => {
-    const at = Date.parse(now)
-    expect(conditionsFor(readingsFrom(answers as Answers, at), at)).toEqual(expected)
+    expect(conditionsFor(readingsFrom(answers as Answers), Date.parse(now))).toEqual(expected)
   })
 })
 

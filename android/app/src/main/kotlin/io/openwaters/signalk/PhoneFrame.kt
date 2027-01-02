@@ -106,9 +106,11 @@ private fun BottomRow(row: PhoneRow) = Surface(color = NavigationBarDefaults.con
             var isOpen by remember { mutableStateOf(false) }
             IconButton({ isOpen = true }, enabled = row.editing == null) { Icon(painterResource(R.drawable.ic_menu), "Menu") }
             DropdownMenu(isOpen, { isOpen = false }) {
-                for (place in row.others) DropdownMenuItem(
-                    { Text(place.label) }, { isOpen = false; place.go() }, leadingIcon = { Icon(painterResource(place.icon), contentDescription = null) },
-                )
+                for (place in row.others) key(place.key) {
+                    DropdownMenuItem(
+                        { Text(place.label) }, { isOpen = false; place.go() }, leadingIcon = { Icon(painterResource(place.icon), contentDescription = null) },
+                    )
+                }
             }
         }
         Box(Modifier.weight(1f), Alignment.Center) { Switcher(row.dashboards, row.shown, row.editing) }
