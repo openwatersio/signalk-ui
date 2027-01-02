@@ -9,9 +9,15 @@ import kotlinx.serialization.json.JsonObject
 
 /** How security is set now. It asks who is signed in too: what the connection was told can be from before security was enabled. */
 suspend fun Session.security(): Security = ask { ask ->
+    val before = era
     val login = ask("/skServer/loginStatus", null, "GET")
     if (login["status"].string == null) throw ServerError(200, "Signal K answered with something else.")
-    if (Access.of(login).isOpen) return@ask if (Security.isTurningOn(login)) Security.TurningOn else Security.Disabled(hasBackup(ask) == true)
+    if (Access.of(login).isOpen) {
+        if (!Security.isTurningOn(login)) return@ask Security.Disabled(hasBackup(ask) == true)
+        // The reply to enabling it can get lost, and then only this tells that a restart is waited for.
+        needsRestart(Security.RESTART, since = before)
+        return@ask Security.TurningOn
+    }
     val people = people(ask)
     if (people.isTurningOff) return@ask Security.TurningOff
     val config = ask(SettingsFile.security.load, null, "GET") as? JsonObject ?: throw ServerError(200, "Signal K answered with something else.")
@@ -29,8 +35,9 @@ suspend fun Session.disableSecurity(name: String, password: String) =
 /** Either takes effect when Signal K restarts. */
 private suspend fun Session.switchSecurity(path: String, body: JsonObject, check: suspend (Ask) -> Unit) = ask { ask ->
     val before = era
-    check(ask)
+    // First, because the check already carries the admin's token.
     verified(reachable().url)
+    check(ask)
     ask("/skServer/$path", body, "POST")
     needsRestart(Security.RESTART, since = before)
 }

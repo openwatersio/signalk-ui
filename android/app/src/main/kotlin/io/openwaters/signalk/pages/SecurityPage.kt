@@ -90,7 +90,13 @@ fun SecurityPage(session: Session, onClose: () -> Unit) {
                 onDisabled = { answer = Answer.Known(Security.TurningOff) }, onClose = { isAsking = false },
             )
         }
-        is Security.Disabled -> EnablePage(security.hasBackup, onClose, onEnable = session::enableSecurity) { name ->
+        is Security.Disabled -> EnablePage(
+            security.hasBackup, onClose, onEnable = session::enableSecurity,
+            reload = {
+                try { answer = Answer.Known(session.security()) } catch (_: IOException) { /* The form stays. */ }
+                (answer as? Answer.Known)?.value is Security.Disabled
+            },
+        ) { name ->
             enabledAs = name
             answer = Answer.Known(Security.TurningOn)
         }
@@ -155,10 +161,13 @@ internal fun DisableDialog(onDisable: suspend (password: String) -> Unit, onDisa
 /**
  * Someone who had security on turns it back on as one of its admins. Anyone else becomes the first.
  *
+ * @param reload asks the server again, and says whether the form is still what there is to show.
  * @param onEnabled is handed the name to sign in with.
  */
 @Composable
-internal fun EnablePage(hasBackup: Boolean, onClose: () -> Unit, onEnable: suspend (JsonObject) -> Unit, onEnabled: (name: String) -> Unit) {
+internal fun EnablePage(
+    hasBackup: Boolean, onClose: () -> Unit, onEnable: suspend (JsonObject) -> Unit, reload: suspend () -> Boolean, onEnabled: (name: String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var isStartingOver by rememberSaveable { mutableStateOf(false) }
     val isEarlier = hasBackup && !isStartingOver
@@ -174,7 +183,8 @@ internal fun EnablePage(hasBackup: Boolean, onClose: () -> Unit, onEnable: suspe
                 onEnable(admin)
                 onEnabled(name)
             } catch (error: IOException) {
-                problem = if (isEarlier) error.words else "Couldn’t enable security. ${error.words}"
+                // The reply can get lost after security was enabled, and trying again is then refused.
+                if (reload()) problem = if (isEarlier) error.words else "Couldn’t enable security. ${error.words}"
             } finally {
                 isBusy = false
             }

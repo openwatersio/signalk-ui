@@ -32,6 +32,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -60,6 +61,8 @@ class SecurityPageTest {
     /** What refuses a change, in the server's words. */
     @Volatile private var refusal: String? = null
     @Volatile private var refusalStatus = 401
+    /** Whether the reply to enabling security gets lost on the way. */
+    @Volatile private var losesReply = false
     private lateinit var servers: Servers
     private lateinit var navigator: Navigator
     private val session: Session get() = servers.all.value.single()
@@ -74,7 +77,13 @@ class SecurityPageTest {
     private fun answer(request: RecordedRequest): MockResponse {
         if (request.method != "GET") {
             refusal?.let { return json(it, refusalStatus) }
+            // A request that is sent again finds it enabled.
+            if (login == ENABLED) return json("Security already enabled", 403)
             sent += "${request.method} ${request.url.encodedPath} ${request.body!!.utf8()}"
+            if (losesReply) {
+                login = ENABLED
+                return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+            }
             if (request.url.encodedPath == "/skServer/disableSecurity") {
                 users = "[]"
                 hasBackup = true
@@ -240,7 +249,7 @@ class SecurityPageTest {
     }
 
     @Test fun saysThatSecurityWasEnabled() {
-        login = """{"status":"notLoggedIn","authenticationRequired":false,"securityWasEnabled":true}"""
+        login = ENABLED
         open()
         see("Security will be enabled when Signal K restarts")
         see("Signal K can’t restart itself until security is enabled, so restart it the way you normally do. Then sign in.")
@@ -293,6 +302,37 @@ class SecurityPageTest {
         waitsForARestart()
     }
 
+    private fun isEnabledAllTheSame() {
+        see("Security will be enabled when Signal K restarts")
+        assertEquals(false, isThere("Couldn’t enable security"))
+        assertEquals(false, isThere("already enabled"))
+        assertEquals(1, sent.size)
+        waitsForARestart()
+    }
+
+    @Test fun theFirstAdminsLostReplyIsNoFailure() {
+        login = OFF
+        losesReply = true
+        open()
+        see("You’ll be the first admin.")
+        field("Username").performTextInput("anna")
+        field("Password").performTextInput("secret")
+        control("Enable security").performScrollTo().performClick()
+        isEnabledAllTheSame()
+    }
+
+    @Test fun anEarlierAdminsLostReplyIsNoFailure() {
+        login = OFF
+        hasBackup = true
+        losesReply = true
+        open()
+        see("Security is disabled")
+        field("Username").performTextInput("skipper")
+        field("Password").performTextInput("secret")
+        control("Enable security").performClick()
+        isEnabledAllTheSame()
+    }
+
     @Test fun triesAgainWhenTheServerCouldNotSay() {
         login = OFF
         backupStatus = 500
@@ -315,6 +355,7 @@ class SecurityPageTest {
 
     private companion object {
         const val ON = """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}"""
+        const val ENABLED = """{"status":"notLoggedIn","authenticationRequired":false,"securityWasEnabled":true}"""
         const val OFF = """{"status":"notLoggedIn","authenticationRequired":false}"""
     }
 }

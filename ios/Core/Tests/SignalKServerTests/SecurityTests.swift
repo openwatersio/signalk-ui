@@ -98,19 +98,19 @@ import Testing
         ])
     }
 
-    @Test func disablesAfterLookingAtTheUsers() async throws {
+    @Test func disablesAfterConfirmingTheBoatAndLookingAtTheUsers() async throws {
         let boat = Boat()
         try await boat.requests.disable(as: "admin", password: "x")
-        #expect(boat.asked == ["GET /skServer/security/users", "confirm", #"POST /skServer/disableSecurity {"username":"admin","password":"x"}"#])
+        #expect(boat.asked == ["confirm", "GET /skServer/security/users", #"POST /skServer/disableSecurity {"username":"admin","password":"x"}"#])
     }
 
-    @Test func sendsNoPasswordToAnotherBoat() async {
+    @Test func sendsNothingToAnotherBoat() async {
         let boat = Boat()
         let refusal = ServerError(status: nil, message: "Another boat")
         boat.refusal = refusal
         await #expect(throws: refusal) { try await boat.requests.disable(as: "admin", password: "x") }
         await #expect(throws: refusal) { try await boat.requests.enable(with: .earlier(name: "anna", password: "x")) }
-        #expect(boat.sent.isEmpty)
+        #expect(boat.asked == ["confirm", "confirm"])
     }
 
     /// A second look at the backup that fails would show a form, and saving it would stop Signal K.

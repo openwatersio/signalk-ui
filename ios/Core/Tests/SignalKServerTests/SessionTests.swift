@@ -254,6 +254,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let other = ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
         way.answer("/skServer/security/users", with: #"[{"userId":"admin","type":"admin"}]"#)
         await #expect(throws: other) { try await session.disableSecurity(password: "x") }
+        #expect(!way.asked.contains("GET /skServer/security/users"), "The admin's token would go with it")
         await #expect(throws: other) { try await session.enableSecurity(with: .earlier(name: "admin", password: "x")) }
         await #expect(throws: other) { try await session.signIn(name: "admin", password: "x") }
         #expect(sent() == before)
@@ -262,6 +263,23 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try way.lead(to: Live.addresses[0])
         try await session.disableSecurity(password: "x")
         #expect(sent() == before + ["POST /skServer/disableSecurity"])
+        #expect(session.housekeeping.waitingForRestart == "Security")
+        session.stop()
+    }
+
+    @Test func waitsForARestartOnceSecurityWasEnabledWithoutAReply() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/loginStatus", with: #"{"status":"notLoggedIn","authenticationRequired":false}"#)
+        way.answer("/skServer/security/hasBackup", with: #"{"hasBackup":false}"#)
+        way.answer("/skServer/enableSecurity", with: "Security already enabled", status: 403)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("connects") { session.access?.isOpen == true && session.link != nil }
+        await #expect(throws: ServerError.self) { try await session.enableSecurity(with: .new(name: "anna", password: "x", anyoneCanRead: true)) }
+        #expect(try await session.security() == .off(hasBackup: false))
+        #expect(session.housekeeping.waitingForRestart == nil)
+        way.answer("/skServer/loginStatus", with: #"{"status":"notLoggedIn","authenticationRequired":false,"securityWasEnabled":true}"#)
+        #expect(try await session.security() == .turningOn)
         #expect(session.housekeeping.waitingForRestart == "Security")
         session.stop()
     }

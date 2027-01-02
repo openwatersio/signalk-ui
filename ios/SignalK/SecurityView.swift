@@ -20,6 +20,7 @@ struct SecurityView: View {
     @State private var newAdmin: String?
 
     private var isForm: Bool { if case .on = read.value { true } else { false } }
+    private var isOff: Bool { if case .off = read.value { true } else { false } }
 
     var body: some View {
         Group {
@@ -32,7 +33,7 @@ struct SecurityView: View {
                     } description: { Text(why) } actions: { Button("Try again") { Task { await load() } } }
                 }
             case .loaded(.off(let hasBackup)):
-                EnableSecurityForm(hasBackup: hasBackup) { name in
+                EnableSecurityForm(hasBackup: hasBackup, reload: { await load(); return isOff }) { name in
                     newAdmin = name
                     read = .loaded(.turningOn)
                 }
@@ -151,9 +152,10 @@ private struct DisableQuestion: ViewModifier {
             .alert(Self.title, isPresented: Binding { isPresented && !isNight } set: { isPresented = $0 }) {
                 SecureField("Password", text: $password).textContentType(.password)
                 Button("Disable", role: .destructive, action: perform).disabled(password.isEmpty)
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { password = "" }
             } message: { if let problem { Text(problem) } }
-            .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
+            // Swiping it away cancels too.
+            .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }, onDismiss: { password = "" }) {
                 NavigationStack {
                     Form {
                         Section {
@@ -185,6 +187,8 @@ private struct DisableQuestion: ViewModifier {
 private struct EnableSecurityForm: View {
     @Environment(Session.self) private var session
     let hasBackup: Bool
+    /// Asks the server again, and says whether the form is still what there is to show.
+    let reload: () async -> Bool
     /// Called with the admin's name.
     let onEnabled: (String) -> Void
     @State private var isStartingOver = false
@@ -263,6 +267,8 @@ private struct EnableSecurityForm: View {
         .navigationTitle(isEarlier ? "Security is disabled" : "Security")
         .onChange(of: name) { nameProblem = nil }
         .onChange(of: password) { passwordProblem = nil }
+        // An earlier admin's password is no start for a new one's.
+        .onChange(of: isEarlier) { password = "" }
     }
 
     @ViewBuilder private func wrong(_ words: String?) -> some View {
@@ -295,6 +301,8 @@ private struct EnableSecurityForm: View {
                 try await session.enableSecurity(with: admin)
                 onEnabled(admin.name)
             } catch {
+                // The reply can get lost after security was enabled, and trying again is then refused.
+                guard await reload() else { return }
                 let why = isEarlier ? reason(error) : "Couldn’t enable security. \(reason(error))"
                 problem = why
                 AccessibilityNotification.Announcement(why).post()

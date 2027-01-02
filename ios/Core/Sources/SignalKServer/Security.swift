@@ -7,7 +7,7 @@ import SignalKCore
     /// One request to the boat: its path, how, and what goes with it.
     typealias Ask = @MainActor (_ path: String, _ method: String, _ body: JSON?) async throws -> JSON
     let ask: Ask
-    /// Makes sure that the right boat is still at the address, right before a password is sent there.
+    /// Makes sure that the right boat is still at the address, before a password or the admin's token is sent there.
     let confirm: @MainActor () async throws -> Void
 
     private static let otherAnswer = ServerError(status: nil, message: "The server answered with something else.")
@@ -59,8 +59,9 @@ import SignalKCore
     }
 
     func disable(as name: String, password: String) async throws {
-        try await checkStillOn()
+        // First, because the look at the users already carries the admin's token.
         try await confirm()
+        try await checkStillOn()
         _ = try await ask("/skServer/disableSecurity", "POST", .object(["username": .string(name), "password": .string(password)]))
     }
 }
@@ -82,7 +83,11 @@ extension Session {
     }
 
     public func security() async throws -> BoatSecurity {
-        try await securityRequests().0.security(isOpen: access?.isOpen == true, me: access?.name)
+        let (requests, link) = try securityRequests()
+        let now = try await requests.security(isOpen: access?.isOpen == true, me: access?.name)
+        // The reply to enabling it can get lost, and then only this tells that a restart is waited for.
+        if now == .turningOn { keepHouse(link) { $0.needsRestart(for: Self.securityRestart) } }
+        return now
     }
 
     /// Takes effect when Signal K next starts, which it can't do by itself until then.

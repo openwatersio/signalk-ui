@@ -10,11 +10,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
+import mockwebserver3.MockResponse
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 /** Turning a boat's security on and off. */
@@ -79,7 +86,9 @@ class SecurityTest {
         assertEquals("Disk unreadable", refusal { session.security() })
         // The connection was told that it's off, and isn't told of this.
         has("loginStatus", """{"status":"notLoggedIn","authenticationRequired":false,"securityWasEnabled":true}""")
+        assertNull(session.housekeeping.value.waitingForRestart)
         assertEquals(Security.TurningOn, session.security())
+        assertEquals("Security", session.housekeeping.value.waitingForRestart)
     }
 
     @Test fun aPageFromSomethingInBetweenIsNoAnswer() = runBlocking<Unit> {
@@ -125,6 +134,41 @@ class SecurityTest {
         session.disableSecurity("skipper", "right")
         assertEquals(listOf("""POST /skServer/disableSecurity {"username":"skipper","password":"right"}"""), boat.answers.toList())
         assertEquals("Security", session.housekeeping.value.waitingForRestart)
+    }
+
+    /** The network can lead to another boat at the same address before the connection is noticed to be gone. */
+    private fun anotherBoatAnswers() {
+        boat.instead["/signalk/v1/stream"] = {
+            MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    webSocket.send("""{"name":"signalk-server","self":"vessels.urn:mrn:signalk:uuid:other"}""")
+                }
+            }).build()
+        }
+        boat.asked.clear()
+        boat.secrets.clear()
+    }
+
+    /** The connection is still open, so only asking who is there can refuse it. */
+    private fun refusedByAnotherBoat(session: Session, what: suspend () -> Unit) {
+        assertEquals(Connection.OPEN, session.state.value.connection)
+        assertThrows(IOException::class.java) { runBlocking { what() } }
+        assertTrue("It asked who is there", "/signalk/v1/stream" in boat.asked)
+        assertEquals("No password was sent", emptyList<String>(), boat.answers.toList())
+        assertNull(session.housekeeping.value.waitingForRestart)
+    }
+
+    @Test fun enablingSendsNoPasswordToAnotherBoat() = runBlocking<Unit> {
+        val session = open(isLocked = false)
+        anotherBoatAnswers()
+        refusedByAnotherBoat(session) { session.enableSecurity(Security.earlierAdmin("skipper", "right")) }
+    }
+
+    @Test fun disablingSendsNoPasswordOrTokenToAnotherBoat() = runBlocking<Unit> {
+        val session = admin()
+        anotherBoatAnswers()
+        refusedByAnotherBoat(session) { session.disableSecurity("skipper", "right") }
+        assertFalse("The admin’s token would go with it", "/skServer/security/users" in boat.asked)
     }
 
     /** The page was opened before someone else disabled it. A change would stop Signal K from answering anyone. */
