@@ -25,6 +25,33 @@ import Testing
         #expect(housekeeping.serverLine == line)
     }
 
+    @Test func listsThePluginsByNameWithoutTheWebApps() throws {
+        var housekeeping = Housekeeping()
+        housekeeping.hear(plugins: try JSON.parse(Data(#"[{"id":"b","packageName":"@x/b","name":"Zebra","version":"1.0.0"},{"id":"a","packageName":"a","name":"Apple","version":"1.0.0"}]"#.utf8)))
+        housekeeping.hear(webapps: try JSON.parse(Data(#"[{"name":"an-app","version":"1.0.0"}]"#.utf8)))
+        #expect(housekeeping.plugins == [.init(id: "a", name: "Apple"), .init(id: "@x/b", name: "Zebra")])
+    }
+
+    /// The app's own pages need nothing installed on the boat, and the web's can't open without the web UI.
+    /// A boat that gave no answer about it still has the app's.
+    @Test(arguments: [BoatSettings.WebUI.missing, .unanswered]) func listsTheAppsOwnPagesWithoutTheWebUI(webUI: BoatSettings.WebUI) {
+        func groups(isSecure: Bool) -> [BoatSettings.Group] {
+            BoatSettings.groups(isSecure: isSecure, version: "2.39.0", plugins: [.init(id: "a", name: "Apple")], webUI: webUI)
+        }
+        let secure = groups(isSecure: true)
+        let drawn = BoatSettings.OwnPage.allCases.map(\.rawValue) + SettingsFile.drawn.compactMap { SettingsFile.all[$0]?.address }
+        #expect(Set(secure.flatMap(\.pages).map(\.address)) == Set(drawn))
+        #expect(secure.flatMap(\.pages).map(\.title) == ["Boat", "GPS antennas", "Users", "Devices", "Connections", "Source priority", "Data timeouts", "Units"])
+        #expect(secure.allSatisfy { !$0.hasVersion && !$0.pages.isEmpty })
+        #expect(groups(isSecure: false).flatMap(\.pages).map(\.title) == ["Boat", "GPS antennas", "Connections", "Source priority", "Data timeouts", "Units"])
+    }
+
+    /// Rows that came later would move the ones that someone is about to touch.
+    @Test func listsNothingWhileTheWebUIIsAskedAbout() {
+        #expect(BoatSettings.groups(isSecure: true, version: nil, webUI: .waiting).isEmpty)
+        #expect(BoatSettings.groups(isSecure: true, version: nil, webUI: .there).flatMap(\.pages).contains { $0.title == "Background" })
+    }
+
     @Test func opensOnePageOfTheWebUI() {
         #expect(WebApp.page("/settings/history", named: "Settings", hasWebUI: true).open == "/ui/#/settings/history")
         #expect(WebApp.page("/settings/history", named: "Settings", hasWebUI: false).open == "/admin/")

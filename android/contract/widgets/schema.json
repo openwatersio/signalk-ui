@@ -80,7 +80,7 @@
       }
     },
     "preview": {
-      "description": "A sample value for each field, and for the whole a field is part of, for the picture in the list.",
+      "description": "A sample value for each field, for the picture in the list.",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/sample"
@@ -125,17 +125,12 @@
           "minLength": 1
         },
         "show": {
-          "description": "How it is shown. A new kind raises the format's version.",
+          "description": "How it is shown. Version 1 has `number`, `level`, `gauge`, `switch` and `graph`.",
           "type": "string",
           "minLength": 1
         },
         "path": {
           "description": "Where its value is. Under the device, when the widget has one. Left out, the person picks it.",
-          "type": "string",
-          "minLength": 1
-        },
-        "of": {
-          "description": "For a number that is part of something, the path of the whole.",
           "type": "string",
           "minLength": 1
         },
@@ -145,7 +140,7 @@
           "minLength": 1
         },
         "label": {
-          "description": "A word shown beside the value.",
+          "description": "What the value is, shown with it where the unit doesn't say.",
           "type": "string",
           "minLength": 1
         },
@@ -176,6 +171,12 @@
         "required": {
           "description": "Without it the widget shows as not set up.",
           "type": "boolean"
+        },
+        "span": {
+          "description": "For a graph, how far back it goes, in seconds. An hour when left out."
+        },
+        "lines": {
+          "description": "For a graph, the lines it draws besides its own, on the same axis and in the same unit. Two at most, so a graph has three lines."
         }
       }
     },
@@ -213,6 +214,45 @@
         "meta": {
           "description": "The metadata a boat would give it.",
           "type": "object"
+        },
+        "history": {
+          "description": "Made-up readings for a graph, oldest first and ending at the value, in the unit it is stored in. Built-in types only."
+        }
+      }
+    },
+    "line": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "Unique among the widget's fields and lines.",
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "description": "Where its value is, under the device. Left out, the person picks it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "description": "Its name in the settings. The graph's own when left out.",
+          "type": "string",
+          "minLength": 1
+        },
+        "suggest": {
+          "description": "Paths offered first.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/paths"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/paths"
+              }
+            }
+          ]
         }
       }
     }
@@ -230,7 +270,18 @@
         "items": {
           "properties": {
             "show": {
-              "enum": ["number", "level", "gauge", "switch"]
+              "enum": ["number", "level", "gauge", "switch", "graph"]
+            },
+            "span": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "lines": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/line"
+              }
             }
           }
         }
@@ -253,6 +304,12 @@
           "properties": {
             "value": {
               "type": ["number", "boolean"]
+            },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
             }
           }
         }

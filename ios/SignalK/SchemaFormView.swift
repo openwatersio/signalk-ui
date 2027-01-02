@@ -7,14 +7,25 @@ struct SchemaFormRows: View {
     let form: SchemaForm
     @Binding var values: JSON
     /// What is wrong, by the setting's `id`.
-    let errors: [String: String]
+    @Binding var errors: [String: String]
     /// The settings that can be read and not changed, by `id`.
     var fixed: Set<String> = []
+    /// The choices that are too many or too long for a menu, by `id`. Each opens a list of its own.
+    var pushed: Set<String> = []
+    /// What is open of a list. A form without one needs none.
+    var open: Binding<SchemaFormPlace?> = .constant(nil)
 
     var body: some View {
         ForEach(form.groups(for: values)) { group in
             Section {
-                ForEach(group.fields) { field in row(field).id(field.id).disabled(fixed.contains(field.id)) }
+                ForEach(group.fields) { field in
+                    if field.isList {
+                        SchemaFormList(form: form, field: field, values: $values, errors: $errors, open: open)
+                    } else {
+                        row(field).id(field.id).disabled(fixed.contains(field.id))
+                        ForEach(field.suggestions, id: \.self) { suggestion($0, field) }
+                    }
+                }
             } header: {
                 if let title = group.title { Text(title) }
             }
@@ -26,19 +37,14 @@ struct SchemaFormRows: View {
 
     @ViewBuilder private func row(_ field: SchemaForm.Field) -> some View {
         switch field.kind {
+        case .list: EmptyView()
         case .toggle:
             Toggle(isOn: Binding { value(of: field)?.bool ?? false } set: { set(.bool($0), field) }) { label(field) }
+        case .choice(let choices) where pushed.contains(field.id):
+            picker(field, choices) { label(field) }.pickerStyle(.navigationLink)
         case .choice(let choices):
             VStack(alignment: .leading, spacing: 2) {
-                let chosen = value(of: field)
-                // Each choice goes by its value as text, and nothing chosen by none.
-                let pick = Binding { chosen?.text ?? "" } set: { id in if id != chosen?.text { set(choices.first { $0.id == id }?.value, field) } }
-                Picker(field.title, selection: pick) {
-                    // Nothing is chosen until someone chooses, and a saved value that isn't listed stays as it is.
-                    if let chosen, !choices.contains(where: { $0.value == chosen }) { Text(chosen.entry).tag(chosen.text) }
-                    if chosen == nil { Text("").tag("") } else if !field.isRequired { Text(SchemaForm.notSet).tag("") }
-                    ForEach(choices) { Text($0.title).tag($0.id) }
-                }
+                picker(field, choices) { Text(field.title) }
                 under(field)
             }
         case .text(let isSecret):
@@ -63,6 +69,35 @@ struct SchemaFormRows: View {
                 under(field)
             }
         }
+    }
+
+    private func picker(_ field: SchemaForm.Field, _ choices: [SchemaForm.Choice], label: () -> some View) -> some View {
+        let chosen = value(of: field)
+        // Each choice goes by its value as text, and nothing chosen by none.
+        let pick = Binding { chosen?.text ?? "" } set: { id in if id != chosen?.text { set(choices.first { $0.id == id }?.value, field) } }
+        return Picker(selection: pick) {
+            // Nothing is chosen until someone chooses, and a saved value that isn't listed stays as it is.
+            if let chosen, !choices.contains(where: { $0.value == chosen }) { Text(chosen.entry).tag(chosen.text) }
+            if chosen == nil { Text("").tag("") } else if field.canBeEmpty { Text(SchemaForm.notSet).tag("") }
+            ForEach(choices) { Text($0.title).tag($0.id) }
+        } label: {
+            label()
+        }
+    }
+
+    /// Something that could be entered in the field above it, which takes anything else too.
+    private func suggestion(_ text: String, _ field: SchemaForm.Field) -> some View {
+        let isChosen = value(of: field) == .string(text)
+        return Button { set(.string(text), field) } label: {
+            HStack {
+                Text(text).foregroundStyle(.primary)
+                Spacer()
+                if isChosen { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
     /// What is wrong takes the place of the help, so the row keeps its height.

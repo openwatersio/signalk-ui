@@ -87,6 +87,7 @@ import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.AppearancePage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.ConnectionPage
+import io.openwaters.signalk.pages.ConnectionSettingsPage
 import io.openwaters.signalk.pages.ConnectionsPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.DeviceDataPage
@@ -96,6 +97,7 @@ import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.Leaving
+import io.openwaters.signalk.pages.NewConnectionPage
 import io.openwaters.signalk.pages.NewUserPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.NotificationsPage
@@ -461,6 +463,14 @@ private fun Destination(
         Screen.SourcePriority -> SourcePriorityPage(session, leave, navigator::open)
         Screen.Connections -> ConnectionsPage(session, back, navigator::open)
         is Screen.Connection -> ConnectionPage(session, screen.id, back, navigator::open)
+        is Screen.ConnectionSettings -> ConnectionSettingsPage(session, screen.id, leave) {
+            // The answer can come once another boat is open, whose connection of that name keeps its page.
+            if (servers.open.value?.id == session.id) navigator.move(Screen.Connection(screen.id), Screen.Connection(it))
+            // The open one closes. One that an alarm covers is still there on the way back.
+            if (navigator.current != screen) navigator.move(screen, screen.copy(id = it))
+        }
+        is Screen.NewConnection -> NewConnectionPage(session, null, leave, onFound = { navigator.open(Screen.FoundConnection(screen.form, it)) }) { navigator.closeNewConnection(screen.form) }
+        is Screen.FoundConnection -> NewConnectionPage(session, screen.id, leave) { navigator.closeNewConnection(screen.form) }
         is Screen.Device -> DevicePage(session, screen.source, back) { navigator.open(Screen.DeviceData(screen.source)) }
         is Screen.DeviceData -> DeviceDataPage(session, screen.source, back, openData)
     }

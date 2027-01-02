@@ -140,7 +140,19 @@ class ConnectionsPageTest {
         compose.onNodeWithContentDescription("Enabled").assertIsOn()
         compose.onNodeWithText("GPS").performClick()
         compose.onNodeWithText("Settings").performClick()
-        assertEquals(listOf("${Screen.Device("masthead.GP")}", "${Screen.Web("/settings/connections/masthead")}"), did)
+        // Each opening has an ID of its own.
+        assertEquals(listOf("${Screen.Device("masthead.GP")}", "${Screen.ConnectionSettings("ID", "masthead")}"), did.map { it.replace(Regex("[0-9a-f-]{36}"), "ID") })
+        compose.onNodeWithText("Request access").assertDoesNotExist()
+    }
+
+    @Test fun accessToAnotherServerIsAskedForInTheWebUI() {
+        compose.setContent {
+            SignalKTheme(Look.LIGHT) {
+                ConnectionDetails("masthead", connection("masthead"), Health("", false), emptyList(), Sources(), {}, { did += "$it" }, asksForAccess = true, onEnable = {}, onRemove = {})
+            }
+        }
+        compose.onNodeWithText("Request access").performClick()
+        assertEquals(listOf("${Screen.Web("/settings/connections/masthead")}"), did)
     }
 
     @Test fun oneSetUpByHandCanOnlyBeRemoved() {
@@ -171,7 +183,7 @@ class ConnectionsPageTest {
     @Test fun oneRenamedElsewhereLeadsBack() {
         var one by mutableStateOf<BoatConnection?>(connection("masthead"))
         compose.setContent {
-            SignalKTheme(Look.LIGHT) { ConnectionDetails("masthead", one, one?.let { Health("", false) }, emptyList(), Sources(), { did += "back" }, {}, {}, {}) }
+            SignalKTheme(Look.LIGHT) { ConnectionDetails("masthead", one, one?.let { Health("", false) }, emptyList(), Sources(), { did += "back" }, {}, onEnable = {}, onRemove = {}) }
         }
         one = null
         compose.waitForIdle()

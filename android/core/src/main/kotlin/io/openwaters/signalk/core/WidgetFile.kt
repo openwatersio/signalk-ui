@@ -20,31 +20,50 @@ internal class WidgetFile(
         val label: String? = null,
         val isMain: Boolean = false,
         val isRequired: Boolean = false,
+        /** For a graph, how far back it goes, in seconds. */
+        val span: Double? = null,
+        /** For a graph, the lines it draws besides its own, on the same axis. */
+        val lines: List<Line> = emptyList(),
     )
 
-    enum class Show { NUMBER, LEVEL, GAUGE, SWITCH }
+    /** One more line on a graph. */
+    data class Line(val id: String, val path: String?)
+
+    enum class Show { NUMBER, LEVEL, GAUGE, SWITCH, GRAPH }
 
     /** Where devices of a kind are, with `*` for each part of the path that tells one from another, and what one is. */
     class Device(val title: String, val each: String, val noun: String)
 
     /** Something the fields need from the boat. */
-    class Slot(val id: String, val under: String?, val isDial: Boolean = false, val isFlag: Boolean = false, val isRequired: Boolean = false)
+    class Slot(
+        val id: String, val under: String?, val isDial: Boolean = false, val isFlag: Boolean = false, val isRequired: Boolean = false,
+        val isLine: Boolean = false,
+        /** For a further line of a graph, the slot of its first line, whose axis and unit it shares. */
+        val with: String? = null,
+    )
 
     /** The main one is first, since a touch opens the first the boat reports. */
     val slots = fields.sortedBy { !it.isMain }.flatMap { field ->
         listOfNotNull(
-            Slot(field.id, field.path, isDial = field.show == Show.GAUGE, isFlag = field.show == Show.SWITCH, isRequired = field.isRequired),
+            Slot(
+                field.id, field.path, isDial = field.show == Show.GAUGE, isFlag = field.show == Show.SWITCH, isRequired = field.isRequired,
+                isLine = field.show == Show.GRAPH,
+            ),
             field.of?.let { Slot(it, it) },
-        )
+        ) + field.lines.map { Slot(it.id, it.path, isLine = true, with = field.id) }
     }
 
     /**
      * Lays the fields out for a size: the main one with at least as much room as any other, then as many of the rest as stay
      * readable. What the boat doesn't report leaves no gap, and where they don't all fit the most serious are kept.
      *
+     * @param span how far back someone wants a graph to go, in seconds.
+     * @param isVertical whether a graph's time runs up.
      * @param severity how serious the zone is that a value is in, and 0 when nothing is wrong.
      */
-    fun layOut(size: CellSize, absent: Set<String>, severity: (String) -> Int = { 0 }): WidgetPart? {
+    fun layOut(
+        size: CellSize, absent: Set<String>, span: Double? = null, isVertical: Boolean = false, severity: (String) -> Int = { 0 },
+    ): WidgetPart? {
         val reported = fields.mapNotNull { field ->
             when {
                 field.of == null || field.of in absent -> field.copy(of = null).takeIf { field.id !in absent }
@@ -54,6 +73,7 @@ internal class WidgetFile(
             }
         }
         val main = reported.find { it.isMain } ?: reported.firstOrNull() ?: return null
+        if (main.show == Show.GRAPH) return graphed(main, size, absent, span, isVertical)
         val wholes = fields.mapNotNull { it.of }.toSet()
         val portions = wholes + fields.filter { it.of != null }.map { it.id }
         fun seriousness(field: Field) = maxOf(severity(field.id), field.of?.let(severity) ?: 0)
@@ -68,7 +88,8 @@ internal class WidgetFile(
         }
         val others = reported.filter {
             // One cell has no room for a line of words as well as a number and its bar, unless something is wrong.
-            it != main && !(size == CellSize.SMALL && it.id in portions && seriousness(it) == 0)
+            // A graph is drawn only where it leads.
+            it != main && it.show != Show.GRAPH && !(size == CellSize.SMALL && it.id in portions && seriousness(it) == 0)
         }
         val rest = mostSerious(others, when (size) { CellSize.SMALL -> 1; CellSize.TALL, CellSize.WIDE -> 2; CellSize.LARGE -> 4 })
         val (lines, numbers) = rest.partition { it.id in portions }
@@ -91,6 +112,7 @@ internal class WidgetFile(
                 Field(
                     field["id"].string ?: return null, Show.entries.find { it.name.lowercase() == field["show"].string } ?: return null,
                     field["path"].string, field["of"].string, field["label"].string, field["main"].bool == true, field["required"].bool == true,
+                    field["span"].number?.takeIf { it > 0 }, field["lines"].array.mapNotNull { line -> line["id"].string?.let { Line(it, line["path"].string) } },
                 )
             }
             return WidgetFile(
@@ -121,6 +143,24 @@ internal class WidgetFile(
             Show.SWITCH -> listOf(WidgetPart.Control(field.id, grow))
             Show.NUMBER -> listOf(WidgetPart.Value(field.id, field.label, field.of, grow))
             Show.LEVEL -> listOf(WidgetPart.Inline(field.id, align, grow), WidgetPart.Bar(field.id))
+            // It is laid out by itself.
+            Show.GRAPH -> emptyList()
+        }
+
+        /** How far back a graph goes when neither it nor anyone says, in seconds. */
+        private const val USUAL_SPAN = 3600.0
+
+        /**
+         * A graph: its newest value as a number, a key to the other lines the boat reports, and the lines. One cell has no room for the
+         * key, and the largest size has the lines' names where they end instead, unless they run up and would end side by side.
+         */
+        private fun graphed(field: Field, size: CellSize, absent: Set<String>, span: Double?, isVertical: Boolean): WidgetPart {
+            val others = field.lines.map { it.id }.filter { it !in absent }
+            val hasKeys = others.isNotEmpty() && size != CellSize.SMALL && (size != CellSize.LARGE || isVertical)
+            val align = if (size == CellSize.WIDE) WidgetPart.Align.START else WidgetPart.Align.CENTER
+            val number = listOfNotNull(WidgetPart.Inline(field.id, align, 2f), if (hasKeys) WidgetPart.Keys(others) else null)
+            val graph = WidgetPart.Graph(listOf(field.id) + others, span ?: field.span ?: USUAL_SPAN, isVertical, 3f)
+            return if (size == CellSize.WIDE) WidgetPart.Row(listOf(WidgetPart.Column(number, 2f), graph)) else WidgetPart.Column(number + graph)
         }
 
         /** The main field in a tall tile, where a level stands up with its number under it. */
@@ -227,6 +267,14 @@ sealed interface WidgetPart {
 
     data class Control(val slot: String, override val grow: Float) : WidgetPart {
         override val slots get() = listOf(slot)
+    }
+
+    /** Lines over time, [span] seconds back. Time runs to the right, or up with now at the top. */
+    data class Graph(override val slots: List<String>, val span: Double, val isVertical: Boolean, override val grow: Float) : WidgetPart
+
+    /** What each of a graph's further lines is, with its newest number. */
+    data class Keys(override val slots: List<String>) : WidgetPart {
+        override val grow get() = 0f
     }
 
     /** How much there is of a whole, on one line. */

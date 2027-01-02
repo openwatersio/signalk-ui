@@ -39,6 +39,9 @@ data class SchemaForm(
     ) {
         /** As the web names it in an error, such as ".advanced.wsCompression". */
         val id: String get() = path.joinToString("") { ".$it" }
+
+        /** Whether someone can take a choice back. One with a default would only go back to that, and nobody would see it. */
+        val canBeEmpty: Boolean get() = !isRequired && schema["default"].let { it == null || it is JsonNull }
     }
 
     sealed interface Kind {
@@ -175,16 +178,17 @@ data class SchemaForm(
 
     /**
      * What to call one item of a list: its own name if it has one, or the first text in it. A default says nothing about
-     * which item it is, so it isn't used. Nor is a secret, which a heading would show, or text the schema doesn't list,
-     * which might be one. Without a name it is numbered, as what the schema calls each one. The web's is `itemName` in
-     * src/settings/schema.ts.
+     * which item it is, so it isn't used. Nor is a choice that the schema writes, which says what an item is like, as one
+     * of what the boat has (`x-choices`) says which it is. Nor is a secret, which a heading would show, or text the schema
+     * doesn't list, which might be one. Without a name it is numbered, as what the schema calls each one. The web's `itemName`, in
+     * src/settings/schema.ts, differs: it also takes a choice that the schema writes.
      */
     fun itemName(list: Field, value: JsonElement?, index: Int): String {
         val item = (list.kind as Kind.List).item
         val texts = (value as? JsonObject).orEmpty().mapNotNull { (name, held) ->
             val listed = item["properties"][name] as? JsonObject ?: return@mapNotNull null
             val text = held.string?.takeIf { it.isNotBlank() && it != listed["default"].string } ?: return@mapNotNull null
-            if (listed["format"].string == "password" || SECRET.containsMatchIn(name)) null else name to text
+            if ("x-choices" in listed || kindOf(listed, name) == SchemaForm.Kind.Text(isSecret = false)) name to text else null
         }
         (texts.find { NAMES_IT.containsMatchIn(it.first) } ?: texts.firstOrNull())?.let { return it.second }
         return "${item["title"].string?.ifEmpty { null } ?: "Item"} ${index + 1}"
@@ -274,19 +278,20 @@ private fun wordsIn(file: SettingsFile, kind: String) =
 
 /** A plugin can have a pattern that Java can't read, which nothing meets. */
 private fun matches(pattern: String, text: String) = try {
-    Regex(pattern).containsMatchIn(text)
+    javaScriptRegex(pattern).containsMatchIn(text)
 } catch (_: PatternSyntaxException) {
     false
 }
 
 /**
  * This, with a value where the steps lead. Without a value, what is there is taken away, along with a group that leaves
- * with nothing in it, so that emptying a setting again is no change.
+ * with nothing in it, so that emptying a setting again is no change. An item of a list stays until someone removes it.
  */
 fun JsonObject.writing(value: JsonElement?, path: List<String>): JsonObject {
     val written = write(path, value)
     val group = path.dropLast(1)
-    return if (value == null && group.isNotEmpty() && written.read(group).fields.isEmpty()) written.writing(null, group) else written
+    val isItem = group.isNotEmpty() && read(group.dropLast(1)) is JsonArray
+    return if (value == null && group.isNotEmpty() && !isItem && written.read(group).fields.isEmpty()) written.writing(null, group) else written
 }
 
 // On Android `\d` also takes digits of other scripts, which the conversion to a number refuses.

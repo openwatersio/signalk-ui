@@ -11,11 +11,15 @@ object BoatSettings {
     /** Where the web UI has Signal K's version and its update. */
     const val VERSION_PAGE = "/settings/server?setting=version"
 
-    /** @param version Signal K's, once it is known. */
-    fun groups(isSecure: Boolean, version: String?): List<Group> {
+    /**
+     * @param version Signal K's, once it is known.
+     * @param installed what is installed, in the order it is listed. A web app without a plugin has no settings on the boat.
+     */
+    fun groups(isSecure: Boolean, version: String?, installed: List<Plugin> = emptyList()): List<Group> {
         fun page(title: String, name: String) = Page(title, "/settings/$name")
-        return listOf(
-            Group(null, listOfNotNull(page("Boat", "boat"), page("GPS antennas", "antennas"), page("Home background", "background").takeIf { isSecure })),
+        val plugins = installed.filter { it.installed?.plugin != null }.map { Page(it.name, pluginPage(it.id)) }
+        return listOfNotNull(
+            Group(null, listOfNotNull(page("Boat", "boat"), page("GPS antennas", "antennas"), page("Background", "background").takeIf { isSecure })),
             Group("People and devices", listOfNotNull(
                 page("Users", "users").takeIf { isSecure }, page("Devices", "devices").takeIf { isSecure }, page("Security", "security"),
             )),
@@ -27,6 +31,7 @@ object BoatSettings {
                 page("Network", "network"), page("Server log", "server-log"), page("Data logs", "data-logs"), page("Backups", "backups"),
                 page("Server features", "features"),
             ), hasVersion = true),
+            Group("Plugins", plugins).takeIf { plugins.isNotEmpty() },
         )
     }
 

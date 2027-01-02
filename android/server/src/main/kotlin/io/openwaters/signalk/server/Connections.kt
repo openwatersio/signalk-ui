@@ -2,6 +2,8 @@ package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.Sources
+import io.openwaters.signalk.core.array
+import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.number
@@ -26,6 +28,10 @@ data class ConnectionsState(
     val sources: Sources = Sources(),
     /** How many updates come in over each connection every second, by its ID. Said while someone can see it. */
     val rates: Map<String, Double> = emptyMap(),
+    /** What Signal K found on the network in the last search. */
+    val found: List<BoatConnection> = emptyList(),
+    /** Whether what a search finds is heard. */
+    val canSearch: Boolean = false,
 ) {
     internal fun hear(statistics: JsonElement?): ConnectionsState {
         val all = statistics["providerStatistics"] as? JsonObject ?: return this
@@ -35,6 +41,8 @@ data class ConnectionsState(
 
 private const val CONNECTIONS = "/skServer/providers"
 private const val NAMES = "/skServer/sourceAliases"
+/** How long Signal K listens for most of what it can find. A slower one still joins the list. */
+private const val SEARCH_MS = 10_000L
 
 private fun somethingElse() = ServerError(200, "Signal K answered with something else.")
 private fun wordsFor(error: IOException) = (error as? ServerError)?.message ?: "Can’t reach Signal K."
@@ -74,18 +82,88 @@ private suspend fun Session.readConnections(http: Http) {
 
 private suspend fun connectionsOn(http: Http) = (http.ask(CONNECTIONS) as? JsonArray ?: throw somethingElse()).mapNotNull(BoatConnection::from)
 
-/** Enables or disables a connection, and leaves the rest of it as it is by now. */
-suspend fun Session.setEnabled(id: String, isEnabled: Boolean) = changeConnections { http, before ->
-    // A save replaces the whole connection, and someone else can have changed it since the list was read.
+/** A connection as it is by now. A save replaces the whole of it, and someone else can have changed it since the list was read. */
+private suspend fun Session.connectionNow(id: String, http: Http, before: Int): BoatConnection {
     val now = connectionsOn(http).find { it.id == id }?.takeIf { it.isEditable } ?: throw ServerError(200, "The connection has changed.")
     checkStill(before, http)
+    return now
+}
+
+/**
+ * Saves a connection, or removes it without a [body]. Only Signal K's own answer says that it did: something on the way
+ * can answer for it, such as a marina's sign-in page.
+ */
+private suspend fun Session.changeOne(http: Http, id: String, body: JsonObject?) {
+    val (method, done) = if (body == null) "DELETE" to "Connection deleted" else "PUT" to "Connection updated"
+    if (http.ask("$CONNECTIONS/${part(id)}", body, method = method).string != done) throw somethingElse()
+}
+
+/** Enables or disables a connection, and leaves the rest of it as it is by now. */
+suspend fun Session.setEnabled(id: String, isEnabled: Boolean) = changeConnections { http, before ->
+    val now = connectionNow(id, http, before)
     val next = now.enabled(isEnabled)
-    http.ask("$CONNECTIONS/${part(id)}", next.saved, method = "PUT");
+    changeOne(http, id, next.saved);
     { list -> list.map { if (it.id == id) next else it } }
 }
 
+/**
+ * Saves a connection's settings, which can give it another name.
+ *
+ * @param settings makes what to send of the connection as it is by now.
+ * @return its ID from then on.
+ */
+suspend fun Session.saveConnection(id: String, settings: (now: BoatConnection) -> JsonObject): String {
+    var saved = id
+    changeConnections { http, before ->
+        val now = connectionNow(id, http, before)
+        val body = settings(now)
+        changeOne(http, id, body)
+        saved = body["id"].string ?: id
+        val next = BoatConnection(saved, JsonObject(now.fields + body - "originalId"));
+        { list -> list.map { if (it.id == id) next else it } }
+    }
+    return saved
+}
+
+/** Adds a connection, with all that it has. As for a save, only Signal K's own answer says that it did. */
+suspend fun Session.addConnection(settings: JsonObject) = changeConnections { http, _ ->
+    if (http.ask(CONNECTIONS, settings, method = "POST").string != "Connection added") throw somethingElse();
+    { list -> list + listOfNotNull(BoatConnection.from(settings)) }
+}
+
+/**
+ * Has Signal K search the network, which it says the results of one by one. A second search during the first would miss
+ * what the first has heard, so this starts none then.
+ *
+ * @return how many milliseconds the search still takes.
+ */
+suspend fun Session.searchForConnections(): Long = scope.async(line) {
+    val http = reachable()
+    if (lastSearch.let { it == null || now() - it >= SEARCH_MS }) {
+        lastSearch = now()
+        connectionsNow.update { it.copy(found = emptyList()) }
+        if (http.ask("/skServer/runDiscovery", method = "PUT").string != "Discovery started") throw somethingElse()
+    }
+    lastSearch!! + SEARCH_MS - now()
+}.await()
+
+/** The serial ports of the computer Signal K runs on. The names that stay the same after a restart come first. */
+suspend fun Session.serialPorts(): List<String> = askAboutConnections("/skServer/serialports").let { found ->
+    val named = listOf("byOpenPlotter", "byId", "byPath").flatMap { found[it].array }.mapNotNull { it.string }
+    (named + found["serialports"].array.mapNotNull { it["path"].string }).distinct()
+}
+
+/** Whether canboat's programs are on the computer Signal K runs on. */
+suspend fun Session.hasCanboat(): Boolean = askAboutConnections("/skServer/hasAnalyzer").bool == true
+
+private suspend fun Session.askAboutConnections(path: String): JsonElement = withContext(line) {
+    val http = reachable()
+    val before = era
+    http.ask(path).also { checkStill(before, http) }
+}
+
 suspend fun Session.removeConnection(id: String) = changeConnections { http, _ ->
-    http.ask("$CONNECTIONS/${part(id)}", method = "DELETE");
+    changeOne(http, id, null);
     { list -> list.filter { it.id != id } }
 }
 

@@ -103,6 +103,13 @@ class SchemaFormTest {
         assertEquals(emptyMap<String, String>(), form.errors(json("""{"name":"a"}""")))
     }
 
+    @Test fun anOptionalTextThatSomeoneEmptiesDoesNotStopASave() {
+        val form = SchemaForm(json("""{"properties":{"key":{"type":"string","minLength":3,"pattern":"^[a-z]+$"}}}"""))
+        val typed = json("""{"key":"ab"}""")
+        assertEquals(mapOf(".key" to "Must NOT have fewer than 3 characters"), form.errors(typed))
+        assertEquals(emptyMap<String, String>(), form.errors(typed.writing(null, listOf("key"))))
+    }
+
     private val lists = SchemaForm(json("""{"properties":{"name":{"type":"string"},
         "ports":{"type":"array","title":"Ports","items":{"type":"integer","minimum":1}},
         "sensors":{"type":"array","title":"Sensors","description":"What to read","items":{"type":"object","title":"Sensor","required":["label"],"properties":{
@@ -175,6 +182,8 @@ class SchemaFormTest {
         fun name(item: String, index: Int = 0) = lists.itemName(sensors, Json.parseToJsonElement(item), index)
         assertEquals("Fridge", name("""{"side":"port","label":"Fridge"}"""))
         assertEquals("port", name("""{"side":"port"}"""))
+        // A choice says what it is like and not which one it is, though the web would call it "f".
+        assertEquals("Sensor 1", name("""{"unit":"f"}"""))
         // What it starts with says nothing about which one it is, a secret would show, and so might text the schema doesn't list.
         assertEquals("Sensor 1", name("""{"side":"starboard"}"""))
         assertEquals("Sensor 2", name("""{"pin":"1234","wifiLabel":"hunter2","label":"  "}""", 1))

@@ -4,7 +4,7 @@ import Foundation
 struct WidgetFile: Sendable {
     /// One thing a widget shows.
     struct Field: Sendable, Equatable {
-        enum Show: String, Sendable { case number, level, gauge, `switch` }
+        enum Show: String, Sendable { case number, level, gauge, `switch`, graph }
 
         /// What the choice for it is saved under.
         var id: String
@@ -17,6 +17,16 @@ struct WidgetFile: Sendable {
         var label: String?
         var isMain = false
         var isRequired = false
+        /// For a graph, how far back it goes, in seconds.
+        var span: Double?
+        /// For a graph, the lines it draws besides its own, on the same axis.
+        var lines: [Line] = []
+    }
+
+    /// One more line on a graph.
+    struct Line: Sendable, Equatable {
+        let id: String
+        let path: String?
     }
 
     /// Where devices of a kind are, with `*` for each part of the path that tells one from another, and what one is.
@@ -33,6 +43,9 @@ struct WidgetFile: Sendable {
         var isDial = false
         var isFlag = false
         var isRequired = false
+        var isLine = false
+        /// For a further line of a graph, the slot of its first line, whose axis and unit it shares.
+        var with: String?
     }
 
     /// The built-in ones, by ID.
@@ -56,7 +69,9 @@ struct WidgetFile: Sendable {
             guard let id = field["id"]?.string, let show = field["show"]?.string.flatMap(Field.Show.init) else { return nil }
             return Field(
                 id: id, show: show, path: field["path"]?.string, of: field["of"]?.string, label: field["label"]?.string,
-                isMain: field["main"]?.bool == true, isRequired: field["required"]?.bool == true)
+                isMain: field["main"]?.bool == true, isRequired: field["required"]?.bool == true,
+                span: field["span"]?.number.flatMap { $0 > 0 ? $0 : nil },
+                lines: field["lines"]?.array?.compactMap { line in line["id"]?.string.map { Line(id: $0, path: line["path"]?.string) } } ?? [])
         }
         guard fields.count == all.count else { return nil }
         self.id = id
@@ -70,8 +85,10 @@ struct WidgetFile: Sendable {
         }
         slots = (fields.filter(\.isMain) + fields.filter { !$0.isMain }).flatMap { field in
             [Slot(
-                id: field.id, under: field.path, isDial: field.show == .gauge, isFlag: field.show == .switch, isRequired: field.isRequired)]
+                id: field.id, under: field.path, isDial: field.show == .gauge, isFlag: field.show == .switch, isRequired: field.isRequired,
+                isLine: field.show == .graph)]
                 + (field.of.map { [Slot(id: $0, under: $0)] } ?? [])
+                + field.lines.map { Slot(id: $0.id, under: $0.path, isLine: true, with: field.id) }
         }
     }
 }
@@ -102,6 +119,10 @@ public indirect enum WidgetPart: Sendable, Equatable {
     case tower(String, grow: Double)
     case gauge(String, grow: Double)
     case control(String, grow: Double)
+    /// Lines over time. Time runs to the right, or up with now at the top.
+    case graph([String], span: Double, isVertical: Bool, grow: Double)
+    /// What each of a graph's further lines is, with its newest number.
+    case keys([String])
     /// How much there is of a whole, on one line.
     case portion(String?, of: String?, label: String?, align: Align)
 
@@ -109,10 +130,10 @@ public indirect enum WidgetPart: Sendable, Equatable {
     public var grow: Double {
         switch self {
         case .row(_, let grow), .column(_, let grow), .value(_, _, _, let grow), .inline(_, _, let grow), .readings(_, _, let grow),
-            .tower(_, let grow), .gauge(_, let grow), .control(_, let grow):
+            .tower(_, let grow), .gauge(_, let grow), .control(_, let grow), .graph(_, _, _, let grow):
             grow
         case .equals: 1
-        case .bar, .portion: 0
+        case .bar, .keys, .portion: 0
         }
     }
 
@@ -135,6 +156,7 @@ public indirect enum WidgetPart: Sendable, Equatable {
             case .value(let slot, _, let of, _): [slot, of].compactMap(\.self)
             case .inline(let slot, _, _), .bar(let slot), .tower(let slot, _), .gauge(let slot, _), .control(let slot, _): [slot]
             case .readings(let numbers, _, _), .equals(let numbers, _): numbers.map(\.slot)
+            case .graph(let slots, _, _, _), .keys(let slots): slots
             case .portion(let slot, let of, _, _): [slot, of].compactMap(\.self)
             }
         return all.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
@@ -145,8 +167,13 @@ extension WidgetFile {
     /// Lays the fields out for a size: the main one with at least as much room as any other, then as many of the rest as stay
     /// readable. What the boat doesn't report leaves no gap, and where they don't all fit the most serious are kept.
     ///
-    /// - Parameter severity: How serious the zone is that a value is in, and 0 when nothing is wrong.
-    func layOut(_ size: CellSize, absent: Set<String>, severity: (String) -> Int = { _ in 0 }) -> WidgetPart? {
+    /// - Parameters:
+    ///   - span: How far back someone wants a graph to go, in seconds.
+    ///   - isVertical: Whether a graph's time runs up.
+    ///   - severity: How serious the zone is that a value is in, and 0 when nothing is wrong.
+    func layOut(
+        _ size: CellSize, absent: Set<String>, span: Double? = nil, isVertical: Bool = false, severity: (String) -> Int = { _ in 0 }
+    ) -> WidgetPart? {
         let reported = fields.compactMap { field -> Field? in
             guard let of = field.of, !absent.contains(of) else {
                 var field = field
@@ -158,6 +185,7 @@ extension WidgetFile {
             return Field(id: of, show: field.show, path: field.path, label: pathName(of), isMain: field.isMain)
         }
         guard let main = reported.first(where: \.isMain) ?? reported.first else { return nil }
+        if main.show == .graph { return Self.graphed(main, size, absent, span, isVertical) }
         let wholes = Set(fields.compactMap(\.of))
         let portions = wholes.union(fields.filter { $0.of != nil }.map(\.id))
         func seriousness(_ field: Field) -> Int { max(severity(field.id), field.of.map(severity) ?? 0) }
@@ -172,7 +200,8 @@ extension WidgetFile {
         }
         let others = reported.filter { field in
             // One cell has no room for a line of words as well as a number and its bar, unless something is wrong.
-            field != main && !(size == .small && portions.contains(field.id) && seriousness(field) == 0)
+            // A graph is drawn only where it leads.
+            field != main && field.show != .graph && !(size == .small && portions.contains(field.id) && seriousness(field) == 0)
         }
         let rest = mostSerious(others, [.small: 1, .tall: 2, .wide: 2, .large: 4][size] ?? 1)
         let body = Self.arrange(main, rest.filter { !portions.contains($0.id) }, size)
@@ -186,6 +215,19 @@ extension WidgetFile {
                         ? .portion(nil, of: field.id, label: field.label, align: align)
                         : .portion(field.id, of: field.of, label: field.label, align: align)
                 }, grow: 1)
+    }
+
+    /// How far back a graph goes when neither it nor anyone says, in seconds.
+    private static let usualSpan = 3600.0
+
+    /// A graph: its newest value as a number, a key to the other lines the boat reports, and the lines. One cell has no room for the
+    /// key, and the largest size has the lines' names where they end instead, unless they run up and would end side by side.
+    private static func graphed(_ field: Field, _ size: CellSize, _ absent: Set<String>, _ span: Double?, _ isVertical: Bool) -> WidgetPart {
+        let others = field.lines.map(\.id).filter { !absent.contains($0) }
+        let hasKeys = !others.isEmpty && size != .small && (size != .large || isVertical)
+        let number = [WidgetPart.inline(field.id, align: size == .wide ? .start : .center, grow: 2)] + (hasKeys ? [.keys(others)] : [])
+        let graph = WidgetPart.graph([field.id] + others, span: span ?? field.span ?? usualSpan, isVertical: isVertical, grow: 3)
+        return size == .wide ? .row([.column(number, grow: 2), graph], grow: 1) : .column(number + [graph], grow: 1)
     }
 
     /// Fields that matter alike: side by side where the tile is wide, and under each other where it isn't.
@@ -210,6 +252,8 @@ extension WidgetFile {
         case .switch: [.control(field.id, grow: grow)]
         case .number: [.value(field.id, label: field.label, of: field.of, grow: grow)]
         case .level: [.inline(field.id, align: align, grow: grow), .bar(field.id)]
+        // It is laid out by itself.
+        case .graph: []
         }
     }
 

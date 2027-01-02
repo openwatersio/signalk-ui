@@ -55,6 +55,7 @@ import io.openwaters.signalk.single
 import io.openwaters.signalk.steady
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.UUID
 
 /** The ways instruments reach Signal K. */
 @Composable
@@ -62,9 +63,11 @@ fun ConnectionsPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Un
     KeepConnections(session, onBack)
     val state by session.connections.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
+    // Two quick touches open one form.
+    val form = remember { UUID.randomUUID().toString() }
     val list = state.list ?: return Unread(session, "Connections", state.error, onBack)
     ConnectionList(
-        list, { house.housekeeping.healthOf(it, state.rates[it.id]) }, onBack, onAdd = { onOpen(Screen.Web(BoatConnection.ADD_PAGE)) },
+        list, { house.housekeeping.healthOf(it, state.rates[it.id]) }, onBack, onAdd = { onOpen(Screen.NewConnection(form)) },
         onOpen = { onOpen(Screen.Connection(it.id)) }, onEnable = { connection, isEnabled -> session.setEnabled(connection.id, isEnabled) },
     )
 }
@@ -124,47 +127,44 @@ private fun HealthText(health: BoatConnection.Health) = Text(
     style = MaterialTheme.typography.bodyMedium.steady,
 )
 
-/** How one connection is doing, whether it is enabled, and the devices behind it. */
+/** How one connection is doing, whether it is enabled, the devices behind it, and the way to its settings. */
 @Composable
 fun ConnectionPage(session: Session, id: String, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     KeepConnections(session, onBack)
     val state by session.connections.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
     val data by session.data.collectAsStateWithLifecycle()
+    val home by session.home.collectAsStateWithLifecycle()
     val list = state.list ?: return Unread(session, id, state.error, onBack)
     val connection = list.find { it.id == id }
     ConnectionDetails(
         id, connection, connection?.let { house.housekeeping.healthOf(it, state.rates[id]) }, remember(data.data, id) { data.data.sourcesOn(id) },
-        state.sources, onBack, onOpen, onEnable = { session.setEnabled(id, it) }, onRemove = { session.removeConnection(id) },
+        state.sources, onBack, onOpen, asksForAccess = connection?.lacksAccess == true && home.hasWebUI == true, onEnable = { session.setEnabled(id, it) }, onRemove = { session.removeConnection(id) },
     )
 }
 
+/** @param asksForAccess whether to lead to the web UI to ask another Signal K server for access. */
 @Composable
 internal fun ConnectionDetails(
     id: String, connection: BoatConnection?, health: BoatConnection.Health?, devices: List<String>, sources: Sources, onBack: () -> Unit,
-    onOpen: (Screen) -> Unit, onEnable: suspend (Boolean) -> Unit, onRemove: suspend () -> Unit,
+    onOpen: (Screen) -> Unit, asksForAccess: Boolean = false, onEnable: suspend (Boolean) -> Unit, onRemove: suspend () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
+    // An answer closes the form it is for, and not one of the same name on another boat.
+    val form = remember { UUID.randomUUID().toString() }
     var isAsking by remember { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
     var wasThere by remember { mutableStateOf(connection != null) }
     LaunchedEffect(connection == null) {
-        // Someone removed it, or gave it another name on the web UI's page for its settings.
+        // Someone removed it, or gave it another name somewhere else.
         if (connection == null && wasThere && !isRemoving) onBack()
         wasThere = connection != null
     }
     val menu: @Composable () -> Unit = { if (connection != null && !isRemoving) More { isAsking = true } }
     when {
         isRemoving -> Page({ Text(id) }, onBack) { Loading(Modifier.padding(it)) }
-        connection == null || health == null ->
-            Page({ Text(id) }, onBack) { Message("There’s no such connection", "It may have been removed.", Modifier.padding(it)) }
-        !connection.isEditable -> Page({ Text(id) }, onBack, actions = { menu() }) {
-            Message(
-                "This connection is set up by hand",
-                "Its settings are more than this page can show. Change it in the settings file, or in the standard admin UI.", Modifier.padding(it),
-            )
-        }
+        connection == null || health == null || !connection.isEditable -> WithoutSettings(id, connection, onBack) { menu() }
         else -> ListPage(id, onBack, actions = { menu() }) {
             group(listOf(false, true)) { isSwitch, index ->
                 if (isSwitch) Row("Enabled", index, 2, end = {
@@ -177,7 +177,8 @@ internal fun ConnectionDetails(
             group(devices, title = "Devices", key = { it }) { source, index ->
                 Row(sources.titleOf(source), index, devices.size, { onOpen(Screen.Device(source)) }, line = sources.lineOf(source)?.let { { Text(it) } })
             }
-            single { Row("Settings", onClick = { onOpen(Screen.Web(connection.page)) }) }
+            single { Row("Settings", onClick = { onOpen(Screen.ConnectionSettings(form, id)) }) }
+            if (asksForAccess) single { Row("Request access", onClick = { onOpen(Screen.Web(connection.page)) }) }
         }
     }
     if (isAsking) AlertDialog(
@@ -196,6 +197,16 @@ internal fun ConnectionDetails(
         dismissButton = { TextButton({ isAsking = false }) { Text("Cancel") } },
     )
     failure.Dialog()
+}
+
+/** Says why there is nothing to set. */
+@Composable
+internal fun WithoutSettings(id: String, connection: BoatConnection?, onBack: () -> Unit, menu: @Composable () -> Unit = {}) = Page({ Text(id) }, onBack, actions = { menu() }) {
+    if (connection == null) Message("There’s no such connection", "It may have been removed.", Modifier.padding(it))
+    else Message(
+        "This connection is set up by hand",
+        "Its settings are more than this page can show. Change it in the settings file, or in the standard admin UI.", Modifier.padding(it),
+    )
 }
 
 @Composable
@@ -247,7 +258,7 @@ internal fun KeepConnections(session: Session, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Unread(session: Session, title: String, error: String?, onBack: () -> Unit) {
+internal fun Unread(session: Session, title: String, error: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     Page({ Text(title) }, onBack) {
         if (error == null) Loading(Modifier.padding(it))

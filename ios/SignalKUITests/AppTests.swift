@@ -204,6 +204,14 @@ final class AppTests: XCTestCase {
     /// Opens the boat's page from Settings, whose first row it is.
     @MainActor private func openBoat() { see(app.collectionViews.buttons.firstMatch).tap() }
 
+    /// Opens the page of a row, which can miss a touch while the list is still settling.
+    @MainActor private func open(_ row: XCUIElement, to page: XCUIElement, _ line: UInt = #line) {
+        see(row, line).tap()
+        // A page that opened covers its row, even where it is slow to show.
+        for _ in 0..<2 where !appears(page, within: 4) && row.exists && row.isHittable { row.tap() }
+        see(page, line)
+    }
+
     @MainActor private func turnOnAlerts() {
         see(app.buttons["Alerts"]).tap()
         see(app.switches.firstMatch).switches.firstMatch.tap()
@@ -304,8 +312,20 @@ final class AppTests: XCTestCase {
             picture("9b More of it", after: 1)
             app.swipeDown()
         }
-        see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
-        see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
+        if !hasWebUI {
+            // The app's own pages don't need it. A list only has the rows near what shows.
+            let connections = labeled("Connections")
+            for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+            open(connections, to: app.navigationBars["Connections"])
+            goBack()
+            let admin = app.buttons["Standard admin UI"]
+            for _ in 0..<4 where !appears(admin, within: 2) || !admin.isHittable { app.swipeUp() }
+            // Both would be between these two rows.
+            XCTAssertTrue(app.buttons["Units"].exists, "The end of the list doesn't show")
+            for page in ["History", "Server log"] { XCTAssertFalse(app.buttons[page].exists, "\(page) is listed without the web UI") }
+        }
+        open(app.buttons[hasWebUI ? "Background" : "Standard admin UI"].firstMatch, to: app.webViews.firstMatch)
+        see(app.webViews.staticTexts[hasWebUI ? "Background" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
         if hasWebUI {
             XCTAssertFalse(app.webViews.links["Notifications"].exists, "The web UI has its own menu under it")
@@ -318,9 +338,10 @@ final class AppTests: XCTestCase {
             goBack()
             goBack()
             // What isn't saved yet isn't lost by going back.
-            // It is further down than fits, and a list only has the rows near what shows.
-            app.swipeUp()
-            see(app.buttons["Data logs"].firstMatch).tap()
+            // It may be further down than fits, and a list only has the rows near what shows.
+            let logs = labeled("Data logs")
+            for _ in 0..<4 where !appears(logs, within: 2) || !logs.isHittable { app.swipeUp() }
+            open(logs, to: app.webViews.firstMatch)
             let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
             let before = folder.value as? String
             folder.tap()
@@ -354,9 +375,10 @@ final class AppTests: XCTestCase {
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
             see(app.navigationBars["Aurora"])
-            app.swipeDown()
+            for _ in 0..<4 where !app.staticTexts["Signed in as admin"].exists { app.swipeDown() }
         } else {
             goBack()
+            for _ in 0..<4 where !app.staticTexts["Signed in as admin"].exists { app.swipeDown() }
         }
         see(app.staticTexts["Signed in as admin"])
         goBack()
@@ -655,6 +677,215 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// An admin changes how a connection is set up, in the app itself, and puts it back.
+    @MainActor func testConnectionSettings() async throws {
+        let list = "/skServer/providers", id = "foremast"
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            if let left = try await boat.admin("GET", list) as? [[String: Any]], left.contains(where: { $0["id"] as? String == id }) {
+                try await boat.admin("DELETE", "\(list)/\(id)")
+            }
+        }
+        // Nothing sends to this one.
+        try await admin("POST", list, ["id": id, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": 41997]])
+        func isLogged() async throws -> Bool? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["logging"] as? Bool
+        }
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        declineToSave()
+        go(to: "Settings")
+        openBoat()
+        let connections = labeled("Connections")
+        see(app.staticTexts["Signed in as admin"])
+        for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+        connections.tap()
+        see(labeled(id)).tap()
+        see(app.switches["Enabled"].firstMatch)
+        // The tab bar has a button with the same name.
+        let settings = see(app.collectionViews.buttons["Settings"].firstMatch)
+        picture("0 The connection", after: 1)
+        settings.tap()
+
+        let bar = app.navigationBars["Settings"]
+        let save = see(bar.buttons["Save"])
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        XCTAssertFalse(app.switches["Enabled"].exists, "The connection’s own page has it")
+        let log = see(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Keep a data log'")).firstMatch)
+        picture("1 The form", after: 1)
+        for isOn in [true, false] {
+            log.switches.firstMatch.tap()
+            XCTAssertTrue(wait(within: 15) { save.isEnabled })
+            save.tap()
+            XCTAssertTrue(wait(within: 15) { !save.isEnabled && bar.buttons["Cancel"].exists == false }, "It never saved")
+            let isKept = try await isLogged()
+            XCTAssertEqual(isKept, isOn)
+        }
+
+        see(labeled("Connection method")).tap()
+        let tcp = see(labeled("TCP, from another device"))
+        picture("2 Ways of connecting", after: 1)
+        tcp.tap()
+        see(app.textFields["Address"])
+        save.tap()
+        see(app.staticTexts["Enter an address"])
+        picture("3 An error", after: 1)
+        bar.buttons["Cancel"].tap()
+        see(app.staticTexts["Leave without saving?"])
+        app.buttons["Leave"].tap()
+        see(app.switches["Enabled"].firstMatch)
+    }
+
+    /// An admin adds a connection in a sheet, which asks before it loses what was typed and keeps it when Signal K refuses.
+    @MainActor func testNewConnection() async throws {
+        let list = "/skServer/providers", id = "mizzen", taken = "mizzen-taken"
+        let boat = Boat(address: servers[1])
+        addTeardownBlock {
+            let left = try await boat.admin("GET", list) as? [[String: Any]] ?? []
+            for name in [id, taken] where left.contains(where: { $0["id"] as? String == name }) { try await boat.admin("DELETE", "\(list)/\(name)") }
+        }
+        // Nothing sends to this one, or to the one that is added.
+        try await admin("POST", list, ["id": taken, "type": "NMEA0183", "enabled": true, "logging": false, "options": ["type": "udp", "port": 41995]])
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        declineToSave()
+        go(to: "Settings")
+        openBoat()
+        let connections = labeled("Connections")
+        see(app.staticTexts["Signed in as admin"])
+        for _ in 0..<4 where !appears(connections, within: 2) || !connections.isHittable { app.swipeUp() }
+        connections.tap()
+        see(labeled(taken))
+
+        let bar = app.navigationBars["Add connection"]
+        func openSheet() {
+            see(app.navigationBars["Connections"].buttons["Add connection"]).tap()
+            see(bar)
+        }
+        openSheet()
+        let add = see(bar.buttons["Add"])
+        XCTAssertFalse(add.isEnabled, "Nothing has been entered yet")
+        picture("1 While it searches", after: 1)
+        // What is found, and when the search is over, would move the form while it is used.
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 15 * patience)
+        picture("2 The form", after: 1)
+        let name = see(app.textFields["Name"])
+        name.tap()
+        name.typeText(taken)
+        bar.buttons["Cancel"].tap()
+        see(app.staticTexts["Leave without saving?"])
+        app.buttons["Keep editing"].tap()
+        XCTAssertEqual(name.value as? String, taken)
+
+        see(labeled("Type")).tap()
+        see(app.buttons["NMEA 0183"]).tap()
+        see(labeled("Connection method")).tap()
+        see(app.buttons["UDP"]).tap()
+        let port = see(app.textFields["Network port"])
+        port.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        if let old = port.value as? String, old != "Network port" { port.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        port.typeText("41994")
+        add.tap()
+        see(app.staticTexts["Couldn’t save"])
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'already exists'")).firstMatch)
+        picture("3 A name that is taken", after: 1)
+        app.buttons["Close"].tap()
+        XCTAssertEqual(name.value as? String, taken, "What was entered stays")
+
+        for _ in 0..<3 where !name.isHittable { app.swipeDown() }
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: taken.count) + id)
+        add.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 15 * patience), "The sheet is still there")
+        let row = see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", id, taken)).firstMatch)
+        picture("4 In the list", after: 1)
+        let saved = (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }
+        XCTAssertEqual(saved?["type"] as? String, "NMEA0183")
+        XCTAssertEqual((saved?["options"] as? [String: Any])?["port"] as? Int, 41994)
+
+        row.tap()
+        see(app.buttons["Remove connection"]).tap()
+        see(app.staticTexts["Remove \(id)?"])
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15 * patience))
+        // Nothing was entered, so nothing is asked.
+        openSheet()
+        bar.buttons["Cancel"].tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5 * patience))
+    }
+
+    /// An antenna is added on a page of its own and saved with the rest, then removed again.
+    @MainActor func testAntennas() async throws {
+        let address = "/signalk/v2/api/vessels/self/sensors/gnss"
+        // Any other answer would have the server lose its antennas, now or when they are put back.
+        func settings() async throws -> (correction: String, sensors: [[String: Any]]) {
+            let answer = try await admin("GET", address) as? [String: Any]
+            return (try XCTUnwrap(answer?["correction"] as? String), try XCTUnwrap(answer?["sensors"] as? [[String: Any]]))
+        }
+        let had = try await settings()
+        nonisolated(unsafe) let kept: [String: Any] = ["correction": had.correction, "sensors": had.sensors]
+        let server = Boat(address: servers[1])
+        addTeardownBlock { try await server.admin("PUT", address, kept) }
+        try await admin("PUT", address, ["correction": "off", "sensors": [Any]()])
+
+        // For pictures in the look someone names.
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        let bar = app.navigationBars["GPS antennas"]
+        open(labeled("GPS antennas"), to: bar)
+        let save = see(bar.buttons["Save"])
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        see(app.buttons["Add to Antennas"])
+        picture("1 No antennas", after: 1)
+        app.buttons["Add to Antennas"].tap()
+        see(app.navigationBars["Antenna 1"])
+        picture("2 A new antenna", after: 1)
+        goBack()
+        see(save).tap()
+        see(labeled("Antenna 1, Choose a source"))
+        picture("3 Without a source", after: 1)
+
+        labeled("Antenna 1").tap()
+        see(app.navigationBars["Antenna 1"])
+        see(labeled("Source")).tap()
+        // The servers play back a log with a GPS in it.
+        let source = app.buttons.matching(NSPredicate(format: "label CONTAINS 'sample-data'")).firstMatch
+        see(source)
+        picture("4 Its sources", after: 1)
+        let chosen = source.label
+        source.tap()
+        see(app.navigationBars[chosen])
+        let bow = see(app.textFields["From the bow (m)"])
+        bow.tap()
+        bow.typeText("0.5")
+        picture("5 Filled in", after: 1)
+        goBack()
+        see(save).tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let saved = try await settings().sensors
+        XCTAssertEqual(saved.map { $0["$source"] as? String }, [chosen])
+        XCTAssertEqual(saved.first?["fromBow"] as? Double, 0.5)
+        picture("6 Saved", after: 1)
+
+        labeled(chosen).tap()
+        see(app.navigationBars[chosen])
+        see(app.buttons["Remove \(chosen)"]).tap()
+        see(bar)
+        XCTAssertTrue(labeled(chosen).waitForNonExistence(timeout: 5 * patience), "It is still there")
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let left = try await settings().sensors
+        XCTAssertTrue(left.isEmpty)
+    }
+
     /// An admin sees how each connection is doing, disables and removes one, and names a device.
     @MainActor func testConnections() async throws {
         let list = "/skServer/providers", names = "/skServer/sourceAliases", id = "masthead"
@@ -672,12 +903,9 @@ final class AppTests: XCTestCase {
         func isEnabled() async throws -> Bool? {
             (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["enabled"] as? Bool
         }
-        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
-        let way = try await Way(to: servers[1])
-        way.pages = ["/ui/": ("text/html", "<p>Settings</p>")]
         // For pictures in the look someone names.
         launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
-        connect(to: way.address)
+        connect(to: servers[1])
         see(app.buttons["Sign in with a password"]).tap()
         signIn()
         declineToSave()
@@ -863,9 +1091,6 @@ final class AppTests: XCTestCase {
 
     /// An admin adds, changes and removes a user, then renames and removes a device, with the web's words throughout.
     @MainActor func testUsersAndDevices() async throws {
-        // The boat's page lists its settings only for a boat that has the web UI, which a checkout that hasn't been built lacks.
-        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[1] + "/ui/")!)
-        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { return }
         let server = Boat(address: servers[1])
         // Names of their own, so that a run which was cut short leaves nothing in the way of the next. Pictures have plain ones.
         let end = isForPictures ? "" : " \(UUID().uuidString.prefix(4))"
@@ -1027,10 +1252,8 @@ final class AppTests: XCTestCase {
     }
 
     /// An admin puts two sources in order with the list's handles, changes the delay and saves, then ignores courses from
-    /// instruments. It needs a boat with the web UI and two sources that report the same values, which the servers CI starts lack.
+    /// instruments. It needs two sources that report the same values, which the servers CI starts lack.
     @MainActor func testSourcePriority() async throws {
-        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[1] + "/ui/")!)
-        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { return }
         func sources() async throws -> [String] {
             ((try await admin("GET", "/skServer/reconciledGroups") as? [[String: Any]])?.first?["sources"] as? [String]) ?? []
         }
@@ -1215,6 +1438,7 @@ final class AppTests: XCTestCase {
             widget("tank", "1x2", ["root": "tanks.fuel.0"]), widget("tank", "1x2", ["root": "tanks.freshWater.0"]),
             widget("number", "2x1", ["paths": ["value": ["path": "environment.outside.pressure"]]]),
             number("navigation.speedOverGround"), number("steering.rudderAngle"), number("navigation.courseOverGroundTrue"),
+            widget("graph", "2x1", ["paths": ["value": ["path": "propulsion.port.coolantTemperature"]]]),
             number("environment.nothing"), ["type": "app", "id": "@signalk/freeboard-sk"], widget("rose", "1x1", [:])
         ]
         _ = try await admin("POST", home, ["pages": [["items": items]]])
@@ -1455,7 +1679,7 @@ final class AppTests: XCTestCase {
         signIn()
         go(to: "Settings")
         openBoat()
-        see(app.buttons["GPS antennas"].firstMatch).tap()
+        open(app.buttons["Background"].firstMatch, to: app.webViews.firstMatch)
         let delay = see(app.webViews.textFields["Delay"])
         delay.tap()
         delay.typeText("3")

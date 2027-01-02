@@ -27,55 +27,19 @@ data class BoatConnection(val id: String, val fields: JsonObject) {
     data class Health(val text: String, val isProblem: Boolean)
 
     /** What it connects to, and how. */
-    val kind: String get() {
-        val type = fields["type"].string ?: return ""
-        if (type == "FileStream") return "Playback from a file"
-        val (title, ways) = KINDS[type] ?: return type
-        return listOfNotNull(title, ways[fields["options"]["type"].string]).joinToString(" · ")
+    val kind: String get() = ConnectionForm.titleOf(fields["type"].string, fields["options"]["type"].string)
+
+    /** Whether it is to another Signal K server that may ask who this one is, and that it has no access to yet. */
+    val lacksAccess: Boolean get() {
+        val options = fields["options"]
+        fun has(name: String) = !options[name].isBlank
+        return ConnectionForm.takesToken(fields["type"].string, options["type"].string) && has("host") && has("port") && !has("token")
     }
 
     companion object {
         const val LIST_PAGE = "/settings/connections"
-        const val ADD_PAGE = "$LIST_PAGE/new"
 
         fun from(json: JsonElement): BoatConnection? = BoatConnection(json["id"].string ?: return null, json as JsonObject)
-
-        private val KINDS: Map<String, Pair<String, Map<String, String>>> = mapOf(
-            "NMEA2000" to ("NMEA 2000" to mapOf(
-                "ngt-1-canboatjs" to "Actisense NGT-1, over USB",
-                "ikonvert-canboatjs" to "Digital Yacht iKonvert, over USB",
-                "ydwg02-usb-canboatjs" to "Yacht Devices YDNU-02 or YDWG-02, over USB",
-                "ydwg02-canboatjs" to "Yacht Devices YDWG-02 or YDEN-02, over TCP",
-                "ydwg02-udp-canboatjs" to "Yacht Devices YDWG-02 or YDEN-02, over UDP",
-                "navlink2-tcp-canboatjs" to "Digital Yacht NavLink 2, over TCP",
-                "w2k-1-n2k-ascii-canboatjs" to "Actisense W2K-1, N2K ASCII",
-                "w2k-1-n2k-actisense-canboatjs" to "Actisense W2K-1, Actisense format",
-                "canbus-canboatjs" to "CAN bus on Signal K’s computer (SocketCAN)",
-                "maretron-ipg-canboatjs" to "Maretron IPG100, over TCP",
-                "n2k-ip-gateway-canboatjs" to "Another gateway, over TCP",
-                "canboat-csv-canboatjs" to "canboat-pipeline, over TCP",
-                "ngt-1" to "Actisense NGT-1, over USB, read by canboat",
-                "canbus" to "CAN bus on Signal K’s computer, read by canboat",
-            )),
-            "NMEA0183" to ("NMEA 0183" to mapOf(
-                "serial" to "Serial port or USB",
-                "tcp" to "TCP, from another device",
-                "tcpserver" to "TCP, sent to Signal K, usually on port 10110",
-                "udp" to "UDP",
-                "gpsd" to "gpsd",
-            )),
-            "SignalK" to ("Signal K" to mapOf(
-                "ws" to "WebSocket",
-                "wss" to "Secure WebSocket",
-                "tcp" to "TCP",
-                "udp" to "UDP",
-                "serial" to "Serial port or USB",
-            )),
-            "Seatalk" to ("SeaTalk 1, through GPIO" to mapOf(
-                "gpiod" to "gpiod",
-                "pigpio" to "pigpio",
-            )),
-        )
     }
 }
 

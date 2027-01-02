@@ -18,8 +18,9 @@ import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
-import io.openwaters.signalk.core.BoatConnection
 import io.openwaters.signalk.core.BoatSettings
+import io.openwaters.signalk.core.Plugin
+import io.openwaters.signalk.core.pluginPage
 import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.group
 import io.openwaters.signalk.server.Connection
@@ -62,6 +63,7 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val home by session.home.collectAsStateWithLifecycle()
     val house by session.housekeeping.collectAsStateWithLifecycle()
+    val packages by session.plugins.collectAsStateWithLifecycle()
     val units by session.units.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // The boat asked about stays the same if another opens meanwhile.
@@ -83,15 +85,15 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             single { Row("Preferred units", onClick = { onOpen(Screen.Units) }.takeIf { units.choice?.canChange == true }, icon = R.drawable.ic_units, line = { Text(current) }) }
         }
         if (state.access?.isAdmin == true) when (home.hasWebUI) {
-            true -> settings(session, state, home.serverVersion, house, onOpen)
-            false -> {
+            true -> settings(session, state, home.serverVersion, packages.plugins.installed, house, onOpen)
+            // Nothing is listed while the boat is asked, or the web's pages would push in among the app's.
+            else -> if (home.hasWebUI == false || home.lacksWebUIAnswer) {
                 // The pages the app draws itself need nothing installed on the boat.
                 val drawn = BoatSettings.groups(isSecure = state.access?.isOpen != true, home.serverVersion).flatMap { it.pages }
-                    .map { it.title to settingsScreen(it.address) }.filter { (_, screen) -> screen is Screen.Form }
-                val rows = drawn + ("Standard admin UI" to Screen.StandardAdmin)
+                    .map { it.title to settingsScreen(it.address) }.filter { (_, screen) -> screen !is Screen.Web }
+                val rows = if (home.lacksWebUIAnswer) drawn else drawn + ("Standard admin UI" to Screen.StandardAdmin)
                 group(rows) { (title, screen), index -> Row(title, index, rows.size, { onOpen(screen) }) }
             }
-            null -> Unit
         }
     }
     signingOut?.let { leaving ->
@@ -111,22 +113,13 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     }
 }
 
-private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, house: HousekeepingState, onOpen: (Screen) -> Unit) {
+private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, installed: List<Plugin>, house: HousekeepingState, onOpen: (Screen) -> Unit) {
     val isSecure = state.access?.isOpen != true
-    for (settings in BoatSettings.groups(isSecure, version)) {
+    for (settings in BoatSettings.groups(isSecure, version, installed)) {
         val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
         val rows = first + settings.pages
         group(rows, settings.title) { page, index ->
-            val open = {
-                onOpen(when (page.address) {
-                    "/settings/users" -> Screen.Users
-                    "/settings/devices" -> Screen.AccessDevices
-                    "/settings/priority" -> Screen.SourcePriority
-                    "/settings/units" -> Screen.UnitPresets
-                    BoatConnection.LIST_PAGE -> Screen.Connections
-                    else -> settingsScreen(page.address)
-                })
-            }
+            val open = { onOpen(installed.find { pluginPage(it.id) == page.address }?.let(::screenOf) ?: settingsScreen(page.address)) }
             when (page) {
                 VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
                 RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)

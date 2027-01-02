@@ -53,7 +53,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/providers.ts`, `PUT /skServer/providers/:id`. It applies every setting it is sent to the connection, and doesn't check what the sender last read.
 - **What happens:** enabling or disabling a connection means sending all of it. A client that sends an older copy puts back whatever has changed since, such as an address someone corrected on another screen. Nothing tells a client that a connection changed, so a list left open is older than it looks.
 - **Evidence:** reproduced on the 2.38.2 server the browser tests run against: a connection's address was changed, and disabling it from a list read before that put the old address back.
-- **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. A change that lands between that read and the save is still lost.
+- **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. The apps' form for a connection does the same with the settings that were changed in it. A change that lands between that read and the save is still lost.
 - **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
 - **Status:** not reported upstream.
 
@@ -316,7 +316,7 @@ These would help other clients the most:
 - **Where:** handlers that answer with a bare `res.send('…')`: "Connection added", "Connection updated" and "Connection deleted" in `src/interfaces/providers.ts`, and "Security enabled", "Security disabled, please restart the server" and "Security restored, please restart the server" in `src/serverroutes.ts`. Others in the same file say what they send: "User added", "Settings changed" and "Vessel changed" are `text/plain`.
 - **What happens:** Express labels a bare string `text/html`, so these answers have the `Content-Type` of a web page. Reads are answered in JSON. A client can't tell such an answer from a page that something between it and Signal K sent in its place, such as a proxy's sign-in page, without reading the text.
 - **Evidence:** the handlers were read in 2.38.2. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
-- **In this UI:** a read that isn't labeled JSON is a failed read. A save isn't checked, and the read that follows it is.
+- **In this UI:** a read that isn't labeled JSON is a failed read. On the web a save isn't checked, and the read that follows it is. In the apps, saving, enabling or disabling a connection counts only on the text `Connection updated`, removing one only on `Connection deleted`, adding one only on `Connection added`, a search of the network only on `"Discovery started"`, and the save of the GPS antennas only on `"result": "ok"`; the other saves aren't checked.
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 
@@ -675,6 +675,15 @@ These would help other clients the most:
 - **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
 - **Status:** not reported upstream.
 
+## A connection is saved without the network port it needs
+
+- **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which checks no option, and `tcp.ts` and `udp.ts` in `packages/streams`, which pass the port on as it is.
+- **What happens:** the answer is "Connection added". Over UDP, Signal K then listens on any free port, another one after each restart, so nothing that is sent to it arrives. Over TCP, connecting throws `ERR_MISSING_ARGS`, which is only in the server's log.
+- **Evidence:** reproduced on 2.39.0 by adding a Yacht Devices gateway over UDP, Signal K over UDP, and a Yacht Devices gateway over TCP, each without a port. The server kept running, and started again with all three.
+- **In this UI:** the form asks for a port wherever it has no default to send. The standard admin UI doesn't. A connection that was saved without one is asked for it at the next save, and the switch on Connections works without.
+- **What would need to change:** the server would refuse a connection that can't work without a port, or say on the connection that it has none.
+- **Status:** not reported upstream.
+
 ## A Maretron gateway's password can end up in the log
 
 - **Where:** `maretron-ipg.js` in `@canboat/canboatjs`, which passes the whole message it signs in with to its debug log.
@@ -848,4 +857,31 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2.
 - **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
 - **What would need to change:** the handler would take `null` as "back to the default".
+- **Status:** not reported upstream.
+
+## A connection's setting that was saved can't be removed
+
+- **Where:** `src/interfaces/providers.ts`, the handler for `PUT /skServer/providers/:id`. It copies the settings in the request onto the stored ones with `Object.assign`, and clears only `talkerGroups` and `nmea0183eventSentences` when they are absent. A changed way of connecting (`options.type`) drops all the stored settings.
+- **What happens:** a save that leaves out a setting keeps the value the server had. A setting sent as `""` or `null` is stored as sent, so it can be emptied and not removed. A NavLink 2 connection saved with network port 1457, then saved again with no `port`, answers "Connection updated" and still has `port: 1457`.
+- **Evidence:** reproduced on a running 2.39.0 server for the setting that is left out and for a token sent as `""`. That `null` is stored as sent is from reading the handler.
+- **In this UI:** a password or a token that is emptied is sent as `""`, and a setting with a default is sent as its default. One setting is left out when emptied, the address of a Yacht Devices gateway over UDP, which is optional and has no default: it stays as it was, on the web and in both apps, and the form shows the old value again.
+- **What would need to change:** the handler would replace the stored settings with the ones in the request.
+- **Status:** not reported upstream.
+
+## A GPS antenna can use a position the server made itself
+
+- **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`. The first checks `PUT /signalk/v2/api/vessels/self/sensors/gnss`, and the second decides which positions are corrected.
+- **What happens:** with `correction` set to `both`, the server publishes each corrected position under a source of its own, such as `gnss1.ccrp`. A save that gives an antenna such a source is accepted, because `$source` can be any text. The corrector then skips every antenna whose source ends in `.ccrp`, since it would be correcting its own output. Nothing says that the antenna does nothing.
+- **Evidence:** read in 2.39.0. Its validator, run alone, accepted such an antenna, and the corrector had nothing to correct with only that one set up.
+- **In this UI:** a corrected position isn't among the sources to choose from. One that is already saved on an antenna stays there.
+- **What would need to change:** the save would be refused, with a message that names the source.
+- **Status:** not reported upstream.
+
+## Two names for one GPS receiver are taken as two antennas
+
+- **Where:** `src/api/sensors/schemas.ts`, `validateGnssConfigPayload`, and `src/api/gnssOffsetCorrector/index.ts`, `rebuildLookup`.
+- **What happens:** a save with the same source twice is refused, but the sources are compared as text. An NMEA 2000 receiver has two names: one with its address, such as `n2k.115`, until the server knows the device, and one with its CAN name after that. An antenna for each is accepted. The corrector turns both into the CAN name, so the later one in the list replaces the earlier, and the position is corrected with its distances.
+- **Evidence:** read in 2.39.0. Its validator and corrector, run alone with both names for one receiver, accepted both orders and used the distances of whichever came last.
+- **In this UI:** both names can be among the sources to choose from, when one is already set up and the receiver now reports under the other.
+- **What would need to change:** the save would compare the sources by the name the corrector uses, and refuse two for one receiver.
 - **Status:** not reported upstream.

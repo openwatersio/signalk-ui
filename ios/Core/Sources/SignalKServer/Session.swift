@@ -83,6 +83,8 @@ public final class Session: Identifiable {
     public private(set) var data: Loading<BoatData> = .waiting
     /// Nothing has followed the data since it was read, so what it says can be from long ago.
     public private(set) var isDataOld = false
+    /// What the server's History API answered, by what was asked of it.
+    private var histories: [HistoryQuestion: HistoryAnswer] = [:]
     /// The server's units, with a formula for each. Read along with the data.
     public private(set) var unitDefinitions: JSON?
     /// The units someone sees and what they may choose, once the server has said.
@@ -91,8 +93,16 @@ public final class Session: Identifiable {
     public private(set) var unitSamples: [String: String] = [:]
     /// The apps on the server, and how someone arranged them on Home.
     public private(set) var home: Loading<Home> = .waiting
-    /// Whether the web UI is on, once an admin's device has asked.
-    public private(set) var hasWebUI: Bool?
+    /// Whether the web UI is on, which only an admin's device asks.
+    public private(set) var webUI = BoatSettings.WebUI.waiting
+    /// The same, once it is known.
+    public var hasWebUI: Bool? {
+        switch webUI {
+        case .there: true
+        case .missing: false
+        case .waiting, .unanswered: nil
+        }
+    }
     /// Which Signal K the boat runs, once an admin's device has asked.
     public private(set) var serverVersion: String?
     /// What Signal K itself needs an admin for. Kept current while someone can see it, and what it last said stays after that.
@@ -111,7 +121,10 @@ public final class Session: Identifiable {
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
-    public private(set) var link: Connection?
+    public private(set) var link: Connection? {
+        // What was on its way over the last one never ends here.
+        didSet { historyAsked = [:] }
+    }
     /// Whether the boat has been checked since the device last could have changed networks.
     public private(set) var isConfirmed = false
 
@@ -133,6 +146,10 @@ public final class Session: Identifiable {
     @ObservationIgnored private var boatHome: JSON?
     @ObservationIgnored private var readers = 0
     @ObservationIgnored private var isFollowing = false
+    /// What this device has seen of the values its graphs show. A graph is drawn again when a value changes, so nothing follows this.
+    @ObservationIgnored private var seen = SeenValues()
+    /// When the History API last answered each question. One on its way has the far future, and isn't asked again meanwhile.
+    @ObservationIgnored private var historyAsked: [HistoryQuestion: Date] = [:]
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var readingPartUnits: Task<Void, Never>?
@@ -169,6 +186,12 @@ public final class Session: Identifiable {
     private static let retryLocked = Duration.seconds(30)
     /// Live data redraws at most this often, however fast it arrives.
     private static let redrawEvery = Duration.milliseconds(500)
+    /// The least time between two questions about one graph, in seconds.
+    private static let askHistoryEvery = 60.0
+    /// How long a week of history may take on a small computer, in seconds.
+    private static let historyLimit = 120.0
+    /// What a server answers that has no History API, or no provider behind it.
+    private static let noHistory = [404, 501]
     private static let selfContext = "vessels.self"
     private static let requestsPath = "/skServer/security/access/requests"
     private static let unitsPath = "/signalk/v1/unitpreferences"
@@ -335,6 +358,9 @@ public final class Session: Identifiable {
     private func forgetBoat() {
         feed = Feed()
         data = .waiting
+        seen = SeenValues()
+        histories = [:]
+        historyAsked = [:]
         unitDefinitions = nil
         unitReads += 1
         sampleReads += 1
@@ -342,7 +368,7 @@ public final class Session: Identifiable {
         unitSamples = [:]
         home = .waiting
         boatHome = nil
-        hasWebUI = nil
+        webUI = .waiting
         serverVersion = nil
         forgetHousekeeping()
         requests = .waiting
@@ -818,15 +844,26 @@ public final class Session: Identifiable {
     public func load(_ file: SettingsFile) async throws -> JSON {
         let answer = try await reachable().json(file.load)
         // A page from something in between, such as a marina's sign-in, would draw as an empty form and save as one.
-        guard answer.object != nil else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        guard file.isAnswer(answer) else { throw ServerError(status: nil, message: "The server answered with something else.") }
         return answer
     }
 
-    /// Sends a page of settings, and remembers the restart that it waits for.
+    /// The named lists that a page's settings choose from, by name.
+    public func choices(for file: SettingsFile, in loaded: JSON) async throws -> [String: [String]] {
+        guard file.convert == "antennas" else { return [:] }
+        // Every receiver heard in the last minute. The position itself has only the ones that won by priority.
+        guard let reporting = Antennas.reporting(try await reachable().json("/skServer/positionSources")) else {
+            throw ServerError(status: nil, message: "The server answered with something else.")
+        }
+        return ["positionSources": Antennas.sources(reporting: reporting, in: loaded)]
+    }
+
+    /// Sends a page of settings, and remembers the restart that it waits for, which the page or the server's answer names.
     public func save(_ body: JSON, of file: SettingsFile, restart: String?) async throws {
         let link = try reachable()
-        _ = try await link.json(file.saveTo, method: file.saveMethod, body: body)
-        if let restart { keepHouse(link) { $0.needsRestart(for: restart) } }
+        let answer = try await link.json(file.saveTo, method: file.saveMethod, body: body)
+        guard file.isSaved(answer) else { throw ServerError(status: nil, message: "The server answered with something else.") }
+        if let restart = restart ?? file.restart(in: answer) { keepHouse(link) { $0.needsRestart(for: restart) } }
     }
 
     private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")
@@ -882,14 +919,18 @@ public final class Session: Identifiable {
         guard access.isAdmin else { return }
         // The settings are listed without it too.
         let version = (try? await link.json("/signalk"))?["server"]?["version"]?.string
-        let hasWebUI: Bool
+        let webUI: BoatSettings.WebUI
         do {
             _ = try await link.data(WebApp.webUI)
-            hasWebUI = true
+            webUI = .there
         } catch let error as ServerError where error.status != nil {
-            hasWebUI = false
-        } catch { return }
-        if !Task.isCancelled, self.link === link { (self.serverVersion, self.hasWebUI) = (version, hasWebUI) }
+            webUI = .missing
+        } catch {
+            // What was known before still holds.
+            if !Task.isCancelled, self.link === link, self.webUI == .waiting { self.webUI = .unanswered }
+            return
+        }
+        if !Task.isCancelled, self.link === link { (self.serverVersion, self.webUI) = (version, webUI) }
     }
 
     private func arrangeHome(_ link: Connection, _ access: Access) async {
@@ -974,6 +1015,44 @@ public final class Session: Identifiable {
         }
     }
 
+    // MARK: - What a graph shows
+
+    /// Notes what a graph's line is now, for the time the server keeps nothing of.
+    public func note(_ value: Double, of line: GraphLine) { seen.note(value, of: line, at: Date.now.timeIntervalSince1970 * 1000) }
+
+    /// The past of a graph's lines, from the server's history and what this device has seen.
+    public func past(_ question: HistoryQuestion, newest: [Double?], now: Date) -> GraphPast {
+        GraphPast(question, newest: newest, now: now.timeIntervalSince1970 * 1000, seen: seen, answer: histories[question])
+    }
+
+    /// Keeps the server's history of a graph current until the task is cancelled, or the server says that it keeps none.
+    public func followHistory(_ question: HistoryQuestion) async {
+        guard let link, question.provider != "" else { return }
+        let pause = max(Self.askHistoryEvery, question.step / 1000)
+        while !Task.isCancelled, self.link === link {
+            let wait = min(pause, pause - (historyAsked[question].map { Date.now.timeIntervalSince($0) } ?? pause))
+            if wait > 0 {
+                // Another graph of the same may have asked by then.
+                try? await Task.sleep(for: .seconds(wait))
+                continue
+            }
+            historyAsked[question] = .distantFuture
+            do {
+                let answer = question.read(try await link.json(question.path, within: Self.historyLimit))
+                if self.link !== link { return }
+                histories[question] = answer
+                historyAsked[question] = .now
+            } catch is CancellationError {
+                if self.link === link { historyAsked[question] = nil }
+            } catch {
+                if self.link !== link { return }
+                historyAsked[question] = .now
+                // Any other failure can pass.
+                if let status = (error as? ServerError)?.status, Self.noHistory.contains(status) { return }
+            }
+        }
+    }
+
     // MARK: - What Signal K itself needs
 
     /// Keeps what an admin has to deal with current until the task is cancelled, or the connection ends.
@@ -1004,16 +1083,20 @@ public final class Session: Identifiable {
             for task in [reading, recalling] { task.cancel() }
             for task in [checking, looking] { task.cancel() }
             socket.cancel(with: .goingAway, reason: nil)
-            // Nobody says how many there are now.
+            // Nobody says how many there are now, or what a search finds.
             connections.rates = [:]
+            connections.hearsSearches = false
         }
         try await withTaskCancellationHandler {
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
+                if self.link === link, !connections.hearsSearches { connections.hearsSearches = true }
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
                     if self.link === link { connections.hear(statistics: message["data"]) }
+                } else if message["type"]?.string == "DISCOVERY_CHANGED" {
+                    if self.link === link { connections.found = (message["data"]?.array ?? []).compactMap(BoatConnection.init) }
                 } else {
                     if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
                     keepHouse(link) { $0.hear(event: message) }

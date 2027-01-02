@@ -63,7 +63,11 @@ class SettingsFile(val json: JsonElement) {
                     val choice = mapOf("const" to JsonPrimitive(text), "title" to JsonPrimitive(other.replace("{value}", text)))
                     fitted["oneOf"] = JsonArray(setting["oneOf"].array + JsonObject(choice))
                 }
-                setting["x-choices"].string?.let { list -> fitted["enum"] = JsonArray(choices[list].orEmpty().map(::JsonPrimitive)) }
+                setting["x-choices"].string?.let { list ->
+                    fitted["enum"] = JsonArray(choices[list].orEmpty().map(::JsonPrimitive))
+                    // What the boat has can name an item of a list, and a choice that the file writes can't.
+                    fitted["x-choices"] = JsonPrimitive(list)
+                }
                 (setting["items"] as? JsonObject)?.let { fitted["items"] = fit(it) }
                 properties[name] = JsonObject(fitted)
             }
@@ -96,8 +100,17 @@ class SettingsFile(val json: JsonElement) {
         return all.filter { shows(it.setting, loaded) } + others(schema)
     }
 
+    /** Whether the server's answer is what the form is for. Another one would show as a form with nothing in it, and a save would put that on the boat. */
+    fun canRead(loaded: JsonElement): Boolean = convert != Antennas.NAME || Antennas.canRead(loaded)
+
+    /** Whether the server's answer to a save says that it has it. Something in between can answer for it, and only the antennas' answer tells. */
+    fun isSaved(answer: JsonElement): Boolean = convert != Antennas.NAME || Antennas.isSaved(answer)
+
+    /** What the server's answer to a save asks a restart for, or nothing. Only the antennas' answer says. */
+    fun restartIn(answer: JsonElement): String? = title.takeIf { convert == Antennas.NAME && answer["restartRequired"].bool == true }
+
     /** The server's answer as the form's values. A setting the answer doesn't have is left out, for its default. */
-    fun values(loaded: JsonElement): JsonObject = settings(loaded).fold(EMPTY) { form, found ->
+    fun values(loaded: JsonElement): JsonObject = if (convert == Antennas.NAME) Antennas.toForm(loaded) else settings(loaded).fold(EMPTY) { form, found ->
         asField(found.setting, loaded.read(found.at))?.let { form.write(found.path, it) } ?: form
     }
 
@@ -106,6 +119,7 @@ class SettingsFile(val json: JsonElement) {
      * was emptied is left out, or sent as its `x-empty`. One that only shows after a choice is sent while it shows.
      */
     fun body(form: JsonElement, loaded: JsonElement): JsonObject {
+        if (convert == Antennas.NAME) return Antennas.toServer(form)
         val save = json["save"]
         var body = save["with"] as? JsonObject ?: EMPTY
         for (kept in save["keep"].array.mapNotNull { it.string }) {
@@ -171,13 +185,20 @@ private fun pointerStep(name: String) = "/" + name.replace("~", "~0").replace("/
 /** What is at a JSON Pointer, such as "/options/ssl". */
 fun JsonElement.read(pointer: String): JsonElement? = read(steps(pointer))
 
-/** What is where the steps lead. */
-fun JsonElement.read(path: List<String>): JsonElement? = path.fold(this as JsonElement?) { value, step -> value[step] }
+/** What is where the steps lead. In a list, a step is the place of an item, from 0. */
+fun JsonElement.read(path: List<String>): JsonElement? =
+    path.fold(this as JsonElement?) { value, step -> if (value is JsonArray) step.toIntOrNull()?.let(value::getOrNull) else value[step] }
 
-/** With a value where the steps lead, and the groups on the way. Without a value, what is there is taken away. */
+/** With a value where the steps lead, and the groups on the way. Without a value, what is there is taken away. An item that a list doesn't have changes nothing. */
 internal fun JsonObject.write(path: List<String>, value: JsonElement?): JsonObject {
     val first = path.firstOrNull() ?: return this
-    val child = if (path.size == 1) value else (this[first] as? JsonObject ?: EMPTY).write(path.drop(1), value)
+    val inside = this[first]
+    val item = path.getOrNull(1)?.toIntOrNull()
+    val child = when {
+        path.size == 1 -> value
+        inside is JsonArray && item != null -> JsonArray(inside.mapIndexed { index, it -> if (index == item && it is JsonObject) it.write(path.drop(2), value) else it })
+        else -> (inside as? JsonObject ?: EMPTY).write(path.drop(1), value)
+    }
     return JsonObject(if (child == null) this - first else this + (first to child))
 }
 

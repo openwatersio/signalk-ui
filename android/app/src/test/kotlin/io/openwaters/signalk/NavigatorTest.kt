@@ -35,8 +35,9 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), inData.behind)
     }
 
-    @Test fun theAppDrawsTwoPagesOfTheBoatsSettings() {
+    @Test fun theAppDrawsSomePagesOfTheBoatsSettings() {
         assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
+        assertEquals(Screen.Form("antennas"), settingsScreen("/settings/antennas"))
         assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
         assertEquals(Screen.Web("/settings/network"), settingsScreen("/settings/network"))
         assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
@@ -79,11 +80,20 @@ class NavigatorTest {
     }
 
     @Test fun aConnectionAndItsDeviceAreStillOpenLater() {
-        val pages = listOf(Screen.Boat, Screen.Connections, Screen.Connection("two words"), Screen.Device("a b.GP"), Screen.DeviceData("a b.GP"))
+        val pages = listOf(Screen.Boat, Screen.Connections, Screen.Connection("two words"), Screen.ConnectionSettings("1", "two words"), Screen.Device("a b.GP"), Screen.DeviceData("a b.GP"))
         inData.go(Place.SETTINGS)
         pages.forEach(inData::open)
         val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(inData) }!!)!!
-        assertEquals(pages, restored.behind.takeLast(5))
+        assertEquals(pages, restored.behind.takeLast(pages.size))
+    }
+
+    @Test fun aConnectionWithAnotherNameKeepsItsPlace() {
+        inData.go(Place.SETTINGS)
+        listOf(Screen.Connections, Screen.Connection("gps"), Screen.ConnectionSettings("1", "gps")).forEach(inData::open)
+        inData.move(Screen.Connection("gps"), Screen.Connection("mast"))
+        assertEquals(Screen.ConnectionSettings("1", "gps"), inData.current)
+        inData.back()
+        assertEquals(listOf(Screen.Connections, Screen.Connection("mast")), inData.behind.takeLast(2))
     }
 
     @Test fun signingOutLeavesTheOpenApp() {
@@ -180,13 +190,13 @@ class NavigatorTest {
     }
 
     @Test fun theBoatsSettingsComeBackAsTheyWere() {
-        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.UnitPresets, Screen.UnitPreset("nautical-metric")))
+        for (screen in listOf(Screen.Users, Screen.NewUser, Screen.User("anna of the galley"), Screen.AccessDevices, Screen.AccessDevice("1234 5678"), Screen.SourcePriority, Screen.UnitPresets, Screen.UnitPreset("nautical-metric"), Screen.NewConnection("1"), Screen.FoundConnection("1", "Zeus (12 34)")))
             assertEquals(screen, Screen.at(screen.address))
     }
 
     /** A form takes the main menu's place as a web app does, but has nothing of its own to say that the boat can't be reached. */
     @Test fun aFormLeavesItToTheNoticeToSayTheBoatIsLost() {
-        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"), Screen.PluginSettings("signalk-tides"))) {
+        for (form in listOf(Screen.NewUser, Screen.User("anna"), Screen.AccessDevice("1234"), Screen.SourcePriority, Screen.UnitPreset("ours"), Screen.PluginSettings("signalk-tides"), Screen.ConnectionSettings("1", "two words"), Screen.NewConnection("1"), Screen.FoundConnection("1", "Zeus (12 34)"))) {
             assertTrue(form.isFullScreen)
             assertFalse(form.saysWhenLost)
         }

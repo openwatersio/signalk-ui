@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -44,11 +45,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +74,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * enters. Loading, saving and leaving belong to the page around it.
  *
  * @param errors what is wrong, by the setting's `id`.
+ * @param suggestions what to offer under a text field that takes any text, by the setting's `id`. One whose list is empty can get some later.
  * @param isPlugin a plugin's settings start as the standard admin UI starts them, and so does an item added to a list.
  * @param onOpen opens an item of a list whose items are groups of settings, by the list and the item's place in it.
  * A page that has nowhere to open one draws no lists.
@@ -79,6 +83,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 fun LazyListScope.schemaFormRows(
     form: SchemaForm, values: JsonObject, errors: Map<String, String>, isEnabled: Boolean = true, fixed: Set<String> = emptySet(), isPlugin: Boolean = false,
+    suggestions: Map<String, List<String>> = emptyMap(),
     onOpen: ((list: SchemaForm.Field, index: Int) -> Unit)? = null,
     onItems: ((list: SchemaForm.Field, items: JsonArray, from: List<Int?>) -> Unit)? = null,
     onChange: (path: List<String>, value: JsonElement?) -> Unit,
@@ -86,7 +91,7 @@ fun LazyListScope.schemaFormRows(
     for (part in form.parts(values, hasLists = onOpen != null)) when (part) {
         is Part.Title -> item { Heading(part.title) }
         is Part.Settings -> group(part.fields, part.title, key = { it.id }) { field, index ->
-            Setting(field, values.read(field.path), errors[field.id], index, part.fields.size, isEnabled && field.id !in fixed) { onChange(field.path, it) }
+            Setting(field, values.read(field.path), errors[field.id], index, part.fields.size, isEnabled && field.id !in fixed, suggestions[field.id]) { onChange(field.path, it) }
         }
         is Part.Items -> item(key = part.list.id) {
             val list = part.list
@@ -143,24 +148,28 @@ fun SchemaForm.rowOf(id: String, values: JsonObject): Int? {
 }
 
 @Composable
-private fun Setting(field: SchemaForm.Field, value: JsonElement?, error: String?, index: Int, count: Int, isEnabled: Boolean, onChange: (JsonElement?) -> Unit) {
+private fun Setting(
+    field: SchemaForm.Field, value: JsonElement?, error: String?, index: Int, count: Int, isEnabled: Boolean, suggestions: List<String>?,
+    onChange: (JsonElement?) -> Unit,
+) {
     if (field.kind == SchemaForm.Kind.Toggle) {
         val isOn = value.bool == true
         Row(
             field.title, index, count, onClick = { if (isEnabled) onChange(JsonPrimitive(!isOn)) }, line = under(field, error),
             end = { Switch(isOn, onCheckedChange = null, enabled = isEnabled) }, isOn = isOn,
         )
-    } else FieldRow(index, count) { Editor(field, value, error, isEnabled, onChange) }
+    } else FieldRow(index, count) { Editor(field, value, error, isEnabled, suggestions, onChange) }
 }
 
 /** The field that a setting is typed or chosen in. */
 @Composable
-private fun Editor(field: SchemaForm.Field, value: JsonElement?, error: String?, isEnabled: Boolean, onChange: (JsonElement?) -> Unit) {
+private fun Editor(field: SchemaForm.Field, value: JsonElement?, error: String?, isEnabled: Boolean, suggestions: List<String>? = null, onChange: (JsonElement?) -> Unit) {
     when (val kind = field.kind) {
         is SchemaForm.Kind.Choice -> Choice(field, kind.options, value, error, isEnabled, onChange)
         is SchemaForm.Kind.Text -> {
             val enter = { text: String -> onChange(if (text.isEmpty()) null else JsonPrimitive(text)) }
             if (kind.isSecret) Secret(field, value.string.orEmpty(), error, isEnabled, enter)
+            else if (suggestions != null) Suggesting(field, value.string.orEmpty(), suggestions, error, isEnabled, enter)
             else Entry(field, value.string.orEmpty(), error, isEnabled, KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next), enter)
         }
         is SchemaForm.Kind.Number -> {
@@ -307,13 +316,38 @@ private fun Entry(
     isError = error != null, singleLine = true, keyboardOptions = keyboard,
 )
 
+/** Any text, with some to choose from. They open when the field is touched, and typing puts them away. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Suggesting(field: SchemaForm.Field, text: String, suggestions: List<String>, error: String?, isEnabled: Boolean, onChange: (String) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    // The field stays the same one when they come late, or it would lose the keyboard while someone types.
+    val hasAny = suggestions.isNotEmpty()
+    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled && hasAny }) {
+        OutlinedTextField(
+            text, { isOpen = false; onChange(it) }, fieldSize.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, isEnabled).wrong(error), enabled = isEnabled,
+            label = { Text(field.title) }, supportingText = under(field, error), isError = error != null, singleLine = true,
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
+            // It opens them without the keyboard.
+            trailingIcon = if (!hasAny) null else ({
+                ExposedDropdownMenuDefaults.TrailingIcon(isOpen, Modifier.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable, isEnabled))
+            }),
+        )
+        ExposedDropdownMenu(isOpen, { isOpen = false }) {
+            for (suggestion in suggestions) DropdownMenuItem({ Text(suggestion) }, { onChange(suggestion); isOpen = false })
+        }
+    }
+}
+
 @Composable
 private fun Secret(field: SchemaForm.Field, text: String, error: String?, isEnabled: Boolean, onChange: (String) -> Unit) {
     // Android writes what rememberTextFieldState keeps to its storage.
     val typed = remember { TextFieldState(text) }
     LaunchedEffect(text) { if (typed.text.toString() != text) typed.setTextAndPlaceCursorAtEnd(text) }
     OutlinedSecureTextField(
-        typed, fieldSize.wrong(error), enabled = isEnabled, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
+        // Compose foundation 1.13.1 hands the text itself to accessibility services, where Android's own fields hand dots.
+        // This can go once Compose's secure field hands dots itself.
+        typed, fieldSize.wrong(error).semantics { editableText = AnnotatedString("•".repeat(typed.text.length)) }, enabled = isEnabled, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
         inputTransformation = { onChange(asCharSequence().toString()) },
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
     )
@@ -326,14 +360,14 @@ private fun Choice(field: SchemaForm.Field, listed: List<SchemaForm.Option>, val
     var isOpen by remember { mutableStateOf(false) }
     val chosen = listed.find { it.value.text == value?.text } ?: value?.let { SchemaForm.Option(it, it.entry) }
     val options = if (chosen == null || chosen in listed) listed else listOf(chosen) + listed
-    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled }) {
+    ExposedDropdownMenuBox(isOpen, { isOpen = it && isEnabled && options.isNotEmpty() }) {
         OutlinedTextField(
             chosen?.title.orEmpty(), {}, fieldSize.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, isEnabled).wrong(error), enabled = isEnabled,
             readOnly = true, label = { Text(field.title) }, supportingText = under(field, error), isError = error != null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
         )
         DropdownMenu(isOpen, { isOpen = false }, Modifier.exposedDropdownSize()) {
-            if (!field.isRequired && chosen != null) DropdownMenuItem({ Text("Not set") }, { onChange(null); isOpen = false })
+            if (field.canBeEmpty && chosen != null) DropdownMenuItem({ Text("Not set") }, { onChange(null); isOpen = false })
             for (option in options) DropdownMenuItem({ Text(option.title) }, { onChange(option.value); isOpen = false })
         }
     }

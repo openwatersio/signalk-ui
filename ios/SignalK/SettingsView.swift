@@ -15,8 +15,8 @@ enum SettingsStep: Hashable {
     /// A page of the boat's settings that is a file, by its name.
     case form(String)
 
-    /// One of the web UI's pages of Settings.
-    static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
+    /// One of the web UI's pages that the boat's settings lead to.
+    static func settings(_ address: String) -> SettingsStep { .web(.page(address, hasWebUI: true)) }
 
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
@@ -132,19 +132,9 @@ private struct BoatView: View {
                     if units.canChange { NavigationLink(value: SettingsStep.units) { label } } else { label }
                 }
             }
-            if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
-                if hasWebUI {
-                    settings
-                } else {
-                    Section {
-                        // The pages the app draws itself need nothing installed on the boat.
-                        let groups = BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion)
-                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil }, id: \.address) { page in
-                            row(page.address) { Text(page.title) }
-                        }
-                        NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin))
-                    }
-                }
+            if session.access?.isAdmin == true {
+                settings
+                if session.webUI == .missing { Section { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) } }
             }
         }
         .navigationTitle(session.server.name)
@@ -159,8 +149,11 @@ private struct BoatView: View {
         ) { [signingOut] in signingOut?.signOut() }
     }
 
-    @ViewBuilder private var settings: some View {
-        ForEach(BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion), id: \.title) { group in
+    private var settings: some View {
+        let groups = BoatSettings.groups(
+            isSecure: session.access?.isOpen != true, version: session.serverVersion, plugins: session.housekeeping.plugins,
+            webUI: session.webUI)
+        return ForEach(groups, id: \.title) { group in
             Section {
                 if group.hasVersion {
                     row(BoatSettings.versionPage) {
@@ -177,7 +170,8 @@ private struct BoatView: View {
     }
 
     @ViewBuilder private func row(_ address: String, label: () -> some View) -> some View {
-        if address == "/settings/priority" {
+        switch BoatSettings.OwnPage(rawValue: address) {
+        case .priority:
             // A form is a sheet, and its row looks like the ones that open a page.
             Button { isOrderingSources = true } label: {
                 HStack {
@@ -188,13 +182,13 @@ private struct BoatView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-        } else {
-            NavigationLink(value: Self.own[address] ?? SettingsFormPage.name(at: address).map(SettingsStep.form) ?? .settings(address), label: label)
+        case .users: NavigationLink(value: SettingsStep.users, label: label)
+        case .devices: NavigationLink(value: SettingsStep.accessDevices, label: label)
+        case .units: NavigationLink(value: SettingsStep.unitPresets, label: label)
+        case .connections: NavigationLink(value: SettingsStep.connections(.list), label: label)
+        case nil: NavigationLink(value: SettingsFile.drawn(at: address).map(SettingsStep.form) ?? .settings(address), label: label)
         }
     }
-
-    /// The settings the app has a page of its own for, by their address in the web UI. The rest open there.
-    private static let own: [String: SettingsStep] = ["/settings/users": .users, "/settings/devices": .accessDevices, "/settings/units": .unitPresets, BoatConnection.listPage: .connections(.list)]
 }
 
 struct AppearanceView: View {

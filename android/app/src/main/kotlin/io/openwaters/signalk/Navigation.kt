@@ -65,6 +65,12 @@ sealed class Screen(val address: String) {
     data object Connections : Screen("connections")
     /** One of them, by its ID. */
     data class Connection(val id: String) : Screen("connection $id")
+    /** Its settings. An answer that comes late closes this [form], and not one that was opened since. */
+    data class ConnectionSettings(val form: String, val id: String) : Screen("connection-settings $form $id")
+    /** A new connection, whose [form] is closed the same way. */
+    data class NewConnection(val form: String) : Screen("new-connection $form")
+    /** The same [form] filled in for what Signal K found on the network, by the ID it has there. */
+    data class FoundConnection(val form: String, val id: String) : Screen("found-connection $form $id")
     /** A device on a connection, by the source its data has. */
     data class Device(val source: String) : Screen("device $source")
     /** What a device sends. */
@@ -107,7 +113,7 @@ sealed class Screen(val address: String) {
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
     /** Whether it has fields to save together, which the main menu would lose. */
-    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings
+    private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset || this is PluginSettings || this is ConnectionSettings || this is NewConnection || this is FoundConnection
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
@@ -133,6 +139,9 @@ sealed class Screen(val address: String) {
             "plugin-checks" -> PluginChecks(address.substringAfter(' '))
             "plugin-about" -> PluginAbout(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
+            "connection-settings" -> address.substringAfter(' ').let { ConnectionSettings(it.substringBefore(' '), it.substringAfter(' ')) }
+            "new-connection" -> NewConnection(address.substringAfter(' '))
+            "found-connection" -> address.substringAfter(' ').let { FoundConnection(it.substringBefore(' '), it.substringAfter(' ')) }
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
@@ -201,6 +210,16 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         // Back from another place leads to the first dashboard, whichever was open before.
         if (dashboard != null) startOver(Place.HOME)
         place = Place.HOME
+    }
+
+    /** Goes on with a page under another address, such as a connection's whose name changed, which is its ID. */
+    fun move(from: Screen, to: Screen) {
+        for (stack in stacks.values) for (index in stack.indices) if (stack[index] == from) stack[index] = to
+    }
+
+    /** Takes the form for a new connection away once it was sent, also from under what has opened over it. */
+    fun closeNewConnection(form: String) = stacks.values.forEach { stack ->
+        stack.removeAll { it is Screen.NewConnection && it.form == form || it is Screen.FoundConnection && it.form == form }
     }
 
     /** Forgets a dashboard that is gone, or is the first now, so Back doesn't lead from the first to the first. */

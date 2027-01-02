@@ -92,6 +92,11 @@ struct WidgetBody: View {
         case .control(let slot, _): 
             // What was asked of one path, or seen of it, says nothing about another.
             AnyView(drawn(slot) { Control(slot: $0, size: size).id([$0.path, $0.source]) })
+        case .graph(let slots, let span, let isVertical, _):
+            AnyView(WidgetGraph(slots: slots.compactMap { drawing.slots[$0] }, span: span, isVertical: isVertical, isLarge: size == .large, small: small))
+        case .keys(let slots):
+            AnyView(GraphKeys(slots: slots.compactMap { drawing.slots[$0] }, hasNames: size != .tall, small: small)
+                .frame(maxWidth: .infinity, alignment: size == .wide ? .leading : .center))
         case .portion(let slot, let of, let label, let align):
             AnyView(Portion(slot: slot.flatMap { drawing.slots[$0] }, whole: of.flatMap { drawing.slots[$0] }, label: label, small: small)
                 // A little of the tile's edge on both sides, so that "124 of 200 L" fits in one column.
@@ -207,7 +212,7 @@ private struct Cells: Layout {
 }
 
 /// A number in the widgets' typeface, with the chevron of the side it is on.
-private struct Figure: View {
+struct Figure: View {
     let slot: WidgetSlot
     let size: CGFloat
 
@@ -230,7 +235,7 @@ private struct Figure: View {
     }
 }
 
-private struct Small: View {
+struct Small: View {
     let text: String
     let size: CGFloat
     var level: UrgentLevel?
@@ -333,7 +338,7 @@ private struct Readings: View {
 }
 
 /// The color a level is drawn in, and the track it is drawn on.
-private extension WidgetSlot {
+extension WidgetSlot {
     var fill: AnyShapeStyle { level.map { AnyShapeStyle(.zone($0)) } ?? AnyShapeStyle(.tint) }
 }
 private let track = Color(.tertiarySystemFill)

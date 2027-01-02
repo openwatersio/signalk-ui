@@ -7,12 +7,6 @@ import SwiftUI
 struct SettingsFormPage: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
-    /// The pages the app draws itself. The rest of the boat's settings open in the web UI.
-    static let names = ["boat", "timeouts"]
-
-    /// The name of the file for a page of the web UI, where the app draws it.
-    static func name(at address: String) -> String? { names.first { SettingsFile.all[$0]?.address == address } }
-
     let file: SettingsFile
 
     /// What the server answered, with the form and the values it gives.
@@ -24,24 +18,23 @@ struct SettingsFormPage: View {
     @State private var isSaving = false
     /// How many times Save found something wrong.
     @State private var checks = 0
-    @State private var isLeaving = false
+    /// What is open of a list in the form.
+    @State private var open: SchemaFormPlace?
     /// What saving would lose, while it is asked about.
     @State private var question: SettingsFile.Question?
 
     /// Taking a value out and putting it back moves it to the end, which is no change.
     private var isChanged: Bool { loaded.map { !$0.values.isSame(as: values) } ?? false }
-    private var firstWrong: SchemaForm.Field? {
-        loaded?.form.groups(for: values).flatMap(\.fields).first { errors[$0.id] != nil }
-    }
+    private var firstWrong: (row: String, title: String, error: String)? { loaded?.form.firstWrong(in: values, errors: errors) }
 
     var body: some View {
         ScrollViewReader { scroll in
             List {
                 if let loaded {
-                    SchemaFormRows(form: loaded.form, values: $values, errors: errors, fixed: file.fixed)
+                    SchemaFormRows(form: loaded.form, values: $values, errors: $errors, fixed: file.fixed, open: $open)
                 } else if let loadProblem {
                     Section {
-                        Text("Couldn’t load. \(loadProblem)").foregroundStyle(.wrong)
+                        Text("\(file.loadFailure). \(loadProblem)").foregroundStyle(.wrong)
                         Button("Try again") { Task { await load() } }
                     }
                 }
@@ -50,22 +43,19 @@ struct SettingsFormPage: View {
             .disabled(isSaving)
             .onChange(of: checks) {
                 // The first thing that is wrong may be off the screen.
-                if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.id, anchor: .center) } }
+                if let firstWrong { withAnimation { scroll.scrollTo(firstWrong.row, anchor: .center) } }
             }
+        }
+        .navigationDestination(item: $open) { place in
+            if let loaded { SchemaFormItemPage(form: loaded.form, at: place, values: $values, errors: $errors) }
         }
         .navigationTitle(file.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(isChanged)
-        .toolbar {
-            if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(!isChanged || isSaving) }
-        }
-        .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
+        .savedByHand(isChanged: isChanged, isSaving: isSaving, problem: $saveProblem, save: save)
         .confirm(
             question?.title ?? "", isPresented: Binding { question != nil } set: { if !$0 { question = nil } },
             action: question?.action ?? ""
         ) { send() }
-        .notice("Couldn’t save", isPresented: Binding { saveProblem != nil } set: { if !$0 { saveProblem = nil } }, message: saveProblem ?? "")
         // Coming back from another tab shows the page again, with what someone had entered.
         .task { if loaded == nil { await load() } }
         // Someone signed out, or may no longer change the boat's settings.
@@ -76,7 +66,7 @@ struct SettingsFormPage: View {
         loadProblem = nil
         do {
             let answer = try await session.load(file)
-            let form = SchemaForm(file, for: answer)
+            let form = SchemaForm(file, for: answer, choices: try await session.choices(for: file, in: answer))
             let start = form.filled(file.values(from: answer))
             loaded = (answer, form, start)
             values = start
@@ -95,7 +85,7 @@ struct SettingsFormPage: View {
         errors = loaded.form.errors(in: values).filter { !file.fixed.contains($0.key) }
         if let firstWrong {
             checks += 1
-            AccessibilityNotification.Announcement("\(firstWrong.title): \(errors[firstWrong.id] ?? "")").post()
+            AccessibilityNotification.Announcement("\(firstWrong.title): \(firstWrong.error)").post()
             return
         }
         question = file.question(about: file.losses(for: values, from: loaded.answer))
@@ -116,5 +106,38 @@ struct SettingsFormPage: View {
             }
             isSaving = false
         }
+    }
+}
+
+extension View {
+    /// Save in the bar of a page with a form, and Cancel in place of Back while there are changes, which asks first. `canSave` is
+    /// for a form that is filled in already.
+    func savedByHand(
+        isChanged: Bool, canSave: Bool = false, isSaving: Bool, label: String = "Save", problem: Binding<String?>, save: @escaping () -> Void
+    ) -> some View {
+        modifier(SavedByHand(isChanged: isChanged, canSave: canSave || isChanged, isSaving: isSaving, label: label, problem: problem, save: save))
+    }
+}
+
+private struct SavedByHand: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    let isChanged: Bool
+    let canSave: Bool
+    let isSaving: Bool
+    let label: String
+    /// Why it couldn’t be saved.
+    @Binding var problem: String?
+    let save: () -> Void
+    @State private var isLeaving = false
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden(isChanged)
+            .toolbar {
+                if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
+                ToolbarItem(placement: .confirmationAction) { Button(label, action: save).disabled(!canSave || isSaving) }
+            }
+            .confirm("Leave without saving?", isPresented: $isLeaving, action: "Leave", cancel: "Keep editing") { dismiss() }
+            .notice("Couldn’t save", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, message: problem ?? "")
     }
 }

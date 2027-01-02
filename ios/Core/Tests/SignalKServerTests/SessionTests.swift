@@ -71,6 +71,49 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(!way.asked.contains("GET /signalk/v1/requests/2"))
     }
 
+    @Test func readsThePastOfAGraph() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let question = HistoryQuestion([GraphLine(path: "a")], span: 3600)
+        let past = ISO8601DateFormatter().string(from: .now - 1800)
+        way.answer(question.path, with: #"{"values": [{"path": "a", "method": "average"}], "data": [["\#(past)", 5]]}"#)
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+
+        func values() -> [Double] { session.past(question, newest: [nil], now: .now).lines[0].average.compactMap(\.self) }
+        #expect(values().isEmpty)
+        let following = Task { await session.followHistory(question) }
+        await until("draws what the server kept") { values() == [5] }
+        // It asks again only in a minute, and a graph that is gone asks no more.
+        following.cancel()
+        await following.value
+        session.note(7, of: question.lines[0])
+        #expect(values() == [5, 7])
+        #expect(way.asked.filter { $0 == "GET \(question.path)" }.count == 1)
+
+        // A server without a History API is left alone after it has said so.
+        let other = HistoryQuestion([GraphLine(path: "b")], span: 3600)
+        way.answer(other.path, with: #"{"message": "Not found"}"#, status: 404)
+        await session.followHistory(other)
+        #expect(way.asked.filter { $0 == "GET \(other.path)" }.count == 1)
+        // One that says it has no provider isn't asked at all.
+        await session.followHistory(HistoryQuestion([GraphLine(path: "c")], span: 3600, provider: ""))
+        #expect(!way.asked.contains { $0.contains("paths=c") })
+
+        // Two graphs of the same wait for one answer.
+        let same = HistoryQuestion([GraphLine(path: "d")], span: 3600)
+        way.answer(same.path, with: #"{"values": [], "data": []}"#, after: 0.3)
+        let both = (0..<2).map { _ in Task { await session.followHistory(same) } }
+        try await Task.sleep(for: .seconds(0.6))
+        for one in both { one.cancel() }
+        #expect(way.asked.filter { $0 == "GET \(same.path)" }.count == 1)
+        session.signOut()
+        #expect(values().isEmpty)
+        session.stop()
+    }
+
     @Test func signsInAndReadsTheBoat() async throws {
         let session = try await session()
         session.start()
@@ -642,6 +685,284 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    @Test func savesAConnectionsSettingsAndItsName() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let admin = try await admin(), path = "/skServer/providers"
+        // Nothing sends to it.
+        let id = "test-\(UUID().uuidString.prefix(6))", renamed = "\(id)-b"
+        let made = try JSON.parse(#"{"id":"\#(id)","type":"NMEA0183","enabled":true,"logging":false,"options":{"type":"udp","port":"41999","talkerGroups":{"gps":["GP"]}}}"#)
+        _ = try await admin.json(path, method: "POST", body: made)
+        func there(_ id: String) async throws -> BoatConnection? { try await admin.json(path).array?.compactMap(BoatConnection.init).first { $0.id == id } }
+        await session.loadConnections()
+        let started = try #require(session.connections.list.value?.first { $0.id == id })
+        let values = ConnectionForm(started).start
+
+        // Someone else disables it, which the form knows nothing of.
+        _ = try await admin.json("\(path)/\(id)", method: "PUT", body: started.enabled(false).saved)
+        try await session.save(values.writing(.number(41998), at: ["port"]).writing(.string(renamed), at: ["id"]), in: ConnectionForm(started))
+        #expect(session.connections.id(now: id) == renamed && session.connections.id(now: renamed) == renamed)
+        #expect(session.connections.list.value?.contains { $0.id == renamed } == true)
+        #expect(try await there(id) == nil)
+        let after = try #require(try await there(renamed))
+        #expect(!after.isEnabled && after.options["port"] == .number(41998))
+        #expect(after.options["talkerGroups"] == started.options["talkerGroups"])
+
+        // A name that another one has is refused in the server's words.
+        _ = try await admin.json(path, method: "POST", body: made)
+        await #expect(throws: ServerError(status: 401, message: "Connection with ID '\(id)' already exists")) {
+            try await session.save(ConnectionForm(after).start.writing(.string(id), at: ["id"]), in: ConnectionForm(after))
+        }
+        #expect(session.connections.id(now: id) == id, "Another one has the name by now")
+
+        // Someone else makes it a serial port without one, while the form still has it as it was.
+        var serial = try #require(after.saved.object)
+        serial["options"] = .object(["type": "serial"])
+        _ = try await admin.json("\(path)/\(renamed)", method: "PUT", body: .object(serial))
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) {
+            try await session.save(ConnectionForm(after).start.writing(true, at: ["logging"]), in: ConnectionForm(after))
+        }
+        #expect(try await there(renamed)?.fields["logging"] == false)
+        try await session.removeConnection(renamed)
+        try await session.removeConnection(id)
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.save(values, in: ConnectionForm(started)) }
+    }
+
+    @Test func sendsAConnectionAsTheWebDoes() async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer("\(path)/by%20hand", with: "Connection updated")
+        way.answer("\(path)/gps", with: "Unable to save to settings file", status: 500)
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183","options":{"type":"udp"}},{"id":"by hand","editable":false}]"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await session.loadConnections()
+        let list = try #require(session.connections.list.value)
+        await #expect(throws: ServerError(status: 500, message: "Unable to save to settings file")) {
+            try await session.save(ConnectionForm(list[0]).start.writing("gps2", at: ["id"]), in: ConnectionForm(list[0]))
+        }
+        #expect(session.connections.id(now: "gps") == "gps" && session.connections.list.value?.map(\.id) == ["gps", "by hand"])
+        #expect(way.asked.contains("PUT \(path)/gps"))
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.save(ConnectionForm(list[1]).start, in: ConnectionForm(list[1])) }
+        #expect(!way.asked.contains { $0.hasPrefix("PUT") && $0.contains("hand") })
+    }
+
+    /// What someone entered for one way of connecting isn't dropped for another that was saved meanwhile.
+    @Test func savesNothingForAnotherWayThanTheFormHas() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let admin = try await admin(), path = "/skServer/providers", id = "test-\(UUID().uuidString.prefix(6))"
+        func connection(_ options: String) throws -> JSON {
+            try JSON.parse(#"{"id":"\#(id)","originalId":"\#(id)","type":"NMEA0183","enabled":false,"logging":false,"options":\#(options)}"#)
+        }
+        func options() async throws -> JSON? { try await admin.json(path).array?.first { $0["id"]?.string == id }?["options"] }
+        _ = try await admin.json(path, method: "POST", body: try connection(#"{"type":"tcp","host":"127.0.0.1","port":41996}"#))
+        await session.loadConnections()
+        let form = ConnectionForm(try #require(session.connections.list.value?.first { $0.id == id }))
+        let edited = form.start.writing("127.0.0.2", at: ["host"])
+        let serial = try connection(#"{"type":"serial","device":"/dev/null","baudrate":4800}"#)
+        _ = try await admin.json("\(path)/\(id)", method: "PUT", body: serial)
+        await #expect(throws: ServerError(status: nil, message: "The connection has changed.")) { try await session.save(edited, in: form) }
+        #expect(try await options() == serial["options"])
+        // A way that was chosen in the form is the one that counts, whatever was saved meanwhile.
+        try await session.save(form.choose("kind", "udp", in: edited), in: form)
+        #expect(try await options()?["type"] == "udp")
+        try await session.removeConnection(id)
+    }
+
+    /// Signal K keeps a setting that a save leaves out, so a token that was cleared has to be sent as empty.
+    @Test func aTokenThatIsClearedIsGone() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let admin = try await admin(), path = "/skServer/providers", id = "test-\(UUID().uuidString.prefix(6))"
+        func connection(_ host: String, _ token: String) throws -> JSON {
+            try JSON.parse(#"{"id":"\#(id)","originalId":"\#(id)","type":"SignalK","enabled":false,"logging":false,"options":{"type":"ws","host":"\#(host)","port":41995,"token":"\#(token)"}}"#)
+        }
+        func options() async throws -> JSON? { try await admin.json(path).array?.first { $0["id"]?.string == id }?["options"] }
+        func read() async throws -> ConnectionForm {
+            await session.loadConnections()
+            return ConnectionForm(try #require(session.connections.list.value?.first { $0.id == id }))
+        }
+        try await removing(id, as: admin) {
+            _ = try await admin.json(path, method: "POST", body: try connection("127.0.0.1", "abc"))
+            var form = try await read()
+            // As on the web, it stays with another address until someone clears it.
+            try await session.save(form.start.writing("127.0.0.2", at: ["host"]), in: form)
+            #expect(try await options()?["token"] == "abc")
+            form = try await read()
+            try await session.save(form.updated(form.start, to: form.start.writing(nil, at: ["token"])), in: form)
+            #expect(try await options()?["token"] == "")
+            form = try await read()
+            #expect(form.start["token"] == nil)
+
+            // One that someone else saved for the old address isn't sent to a new one, nor by saving again.
+            var entry = ConnectionEntry()
+            @MainActor func latest() throws -> BoatConnection { try #require(session.connections.list.value?.first { $0.id == id }) }
+            entry.follow(try latest())
+            entry.values = entry.values.writing("127.0.0.3", at: ["host"])
+            _ = try await admin.json("\(path)/\(id)", method: "PUT", body: try connection("127.0.0.2", "theirs"))
+            await #expect(throws: ServerError.connectionHasChanged) { try await session.save(entry.values, in: entry.form) }
+            #expect(try await options()?["host"] == "127.0.0.2")
+            entry.move(to: try latest())
+            try await session.save(entry.values, in: entry.form)
+            let after = try await options()
+            #expect(after?["host"] == "127.0.0.3" && after?["token"] == "")
+
+            // Nor one that was typed here for an address that someone else changed.
+            entry = ConnectionEntry()
+            entry.follow(try latest())
+            entry.values = entry.values.writing("mine", at: ["token"])
+            _ = try await admin.json("\(path)/\(id)", method: "PUT", body: try connection("127.0.0.4", ""))
+            await #expect(throws: ServerError.connectionHasChanged) { try await session.save(entry.values, in: entry.form) }
+            entry.move(to: try latest())
+            try await session.save(entry.values, in: entry.form)
+            let last = try await options()
+            #expect(last?["host"] == "127.0.0.4" && last?["token"] == "")
+        }
+    }
+
+    @Test func addsAConnection() async throws {
+        let session = try await adminSession()
+        defer { session.stop() }
+        let admin = try await admin(), path = "/skServer/providers", id = "test-\(UUID().uuidString.prefix(6))"
+        func there() async throws -> [JSON] { (try await admin.json(path).array ?? []).filter { $0["id"]?.string == id } }
+        await session.loadConnections()
+        let form = ConnectionForm()
+        var values = form.choose("type", "NMEA0183", in: form.start)
+        values = form.choose("kind", "udp", in: values).writing(.string(id), at: ["id"]).writing(.number(41994), at: ["port"])
+        #expect(form.schemaForm(for: values).errors(in: values).isEmpty)
+        try await session.addConnection(values, in: form)
+        #expect(session.connections.list.value?.filter { $0.id == id }.map(\.type) == ["NMEA0183"])
+        let saved = try await there()
+        #expect(saved.count == 1 && saved.first?["enabled"] == true)
+        let sent = form.body(for: values)["options"]
+        #expect(sent?["type"] == "udp" && sent?["port"] == .number(41994) && saved.first?["options"] == sent)
+
+        // Another with the same name is refused in Signal K's own words, which is no reason to sign out.
+        await #expect(throws: ServerError(status: 401, message: "Connection with ID '\(id)' already exists")) {
+            try await session.addConnection(values.writing(.number(41993), at: ["port"]), in: form)
+        }
+        #expect(session.state == .open)
+        #expect(try await there().first?["options"]?["port"] == .number(41994))
+        try await session.removeConnection(id)
+        #expect(try await there().isEmpty)
+    }
+
+    @Test(arguments: ["<html>Sign in</html>", "OK", "Connection updated"]) func anAddCountsOnlyOnSignalKsOwnAnswer(_ other: String) async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await session.loadConnections()
+        let before = session.connections.list.value?.map(\.id)
+        // The list is read at the same address, which then says nothing either, so what shows is what was changed here.
+        way.answer(path, with: other)
+        let form = ConnectionForm(), values = form.start.writing("bow", at: ["id"])
+        await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) { try await session.addConnection(values, in: form) }
+        #expect(way.asked.contains("POST \(path)") && session.connections.list.value?.map(\.id) == before)
+        way.answer(path, with: "Connection added")
+        try await session.addConnection(values, in: form)
+        #expect(session.connections.list.value?.map(\.id) == (before ?? []) + ["bow"])
+    }
+
+    /// A device that says what it has on the network, as a chart plotter with GoFree does, is found and heard of.
+    @Test func searchesTheNetwork() async throws {
+        let way = try await Way(to: Live.addresses[0]), run = "/skServer/runDiscovery", name = "Plotter \(UUID().uuidString.prefix(6))"
+        let session = try await busySession(way)
+        defer { session.stop() }
+        #expect(!session.connections.hearsSearches)
+        let hearing = Task { await session.keepHousekeeping() }
+        defer { hearing.cancel() }
+        await until("hears what Signal K says") { session.connections.hearsSearches }
+
+        let began = Date.now
+        try await session.searchForConnections(at: began)
+        #expect(way.asked.filter { $0 == "PUT \(run)" }.count == 1)
+        let plotter = NWConnection(host: "127.0.0.1", port: 2052, using: .udp)
+        plotter.start(queue: .global())
+        defer { plotter.cancel() }
+        let says = Data(#"{"Name":"\#(name)","SerialNumber":"7","IP":"10.9.8.7","Services":[{"Service":"nmea-0183","Port":10110}]}"#.utf8)
+        func found() -> BoatConnection? { session.connections.found.first { $0.id == "\(name) (7)" } }
+        for _ in 0..<80 where found() == nil {
+            plotter.send(content: says, completion: .idempotent)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(found()?.type == "NMEA0183" && found()?.options["host"] == "10.9.8.7")
+
+        // The first goes on hearing, so another soon after doesn't start, and later one starts with nothing.
+        try await session.searchForConnections(at: began + 9)
+        #expect(way.asked.filter { $0 == "PUT \(run)" }.count == 1 && found() != nil)
+        way.answer(run, with: "No", status: 500)
+        await #expect(throws: ServerError(status: 500, message: "No")) { try await session.searchForConnections(at: began + 10) }
+        #expect(session.connections.found.isEmpty)
+        for (place, other) in ["<html>Sign in</html>", #"{"state":"COMPLETED"}"#].enumerated() {
+            way.answer(run, with: other)
+            await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) {
+                try await session.searchForConnections(at: began + 20 + Double(place) * 10)
+            }
+        }
+        hearing.cancel()
+        await until("hears nothing more") { !session.connections.hearsSearches }
+    }
+
+    /// A page from something in between says nothing about the connection, so nothing changes here either.
+    @Test func aSaveCountsOnlyOnSignalKsOwnAnswer() async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183","enabled":true,"options":{"type":"udp","port":41995}}]"#)
+        way.answer("\(path)/gps", with: "<html>Sign in</html>")
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await session.loadConnections()
+        let form = ConnectionForm(try #require(session.connections.list.value?.first))
+        let renamed = form.start.writing("bow", at: ["id"])
+        await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) { try await session.save(renamed, in: form) }
+        #expect(way.asked.contains("PUT \(path)/gps"))
+        #expect(session.connections.list.value?.map(\.id) == ["gps"] && session.connections.id(now: "gps") == "gps" && session.connections.renames.isEmpty)
+        way.answer("\(path)/gps", with: "Connection updated")
+        try await session.save(renamed, in: form)
+        #expect(session.connections.renames == ["gps": "bow"])
+    }
+
+    /// The other tests of connections have the answers of Signal K itself.
+    @Test(arguments: ["<html>Sign in</html>", "OK", #"{"state":"COMPLETED"}"#]) func aSwitchOrARemovalCountsOnlyOnSignalKsOwnAnswer(_ other: String) async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
+        way.answer(path, with: #"[{"id":"gps","type":"NMEA0183","enabled":true,"options":{"type":"udp","port":41995}}]"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await session.loadConnections()
+        let somethingElse = ServerError(status: nil, message: "The server answered with something else.")
+        // Each counts on its own answer, and not on the other's.
+        for answer in [other, "Connection deleted"] {
+            way.answer("\(path)/gps", with: answer)
+            await #expect(throws: somethingElse) { try await session.setEnabled(false, connection: "gps") }
+            #expect(session.connections.list.value?.map(\.isEnabled) == [true])
+        }
+        for answer in [other, "Connection updated"] {
+            way.answer("\(path)/gps", with: answer)
+            await #expect(throws: somethingElse) { try await session.removeConnection("gps") }
+            #expect(session.connections.list.value?.map(\.id) == ["gps"])
+        }
+        #expect(way.asked.contains("PUT \(path)/gps") && way.asked.contains("DELETE \(path)/gps"))
+        way.answer("\(path)/gps", with: "Connection updated")
+        try await session.setEnabled(false, connection: "gps")
+        way.answer("\(path)/gps", with: "Connection deleted")
+        try await session.removeConnection("gps")
+    }
+
+    @Test func readsThePortsAndWhetherCanboatIsThere() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.answer("/skServer/serialports", with: #"{"byId":["/dev/serial/by-id/gps"],"byPath":["/dev/serial/by-path/1"],"byOpenPlotter":["/dev/ttyOP_gps"],"serialports":[{"path":"/dev/ttyUSB0"},{"path":"/dev/serial/by-id/gps"}]}"#)
+        way.answer("/skServer/hasAnalyzer", with: "true")
+        let session = try await busySession(way)
+        defer { session.stop() }
+        #expect(try await session.serialPorts() == ["/dev/ttyOP_gps", "/dev/serial/by-id/gps", "/dev/serial/by-path/1", "/dev/ttyUSB0"])
+        #expect(try await session.hasCanboat())
+        way.answer("/skServer/serialports", with: "{}")
+        way.answer("/skServer/hasAnalyzer", with: "false")
+        #expect(try await session.serialPorts().isEmpty)
+        #expect(try await !session.hasCanboat())
+        way.answer("/skServer/serialports", with: "<html>", status: 500)
+        await #expect(throws: ServerError.self) { try await session.serialPorts() }
+    }
+
     /// A list that can't be read says why, and one that was read before stays.
     @Test func saysWhyThereAreNoConnections() async throws {
         let way = try await Way(to: Live.addresses[0]), path = "/skServer/providers"
@@ -737,6 +1058,14 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.serverRestart == .failed("It didn’t answer."))
     }
 
+    /// Removes the connection even when the test ends early, so that the server is left as it was.
+    private func removing(_ id: String, as admin: Connection, _ test: @MainActor () async throws -> Void) async throws {
+        let result: Result<Void, any Error>
+        do { result = .success(try await test()) } catch { result = .failure(error) }
+        _ = try? await admin.json("/skServer/providers/\(id.asPathPart)", method: "DELETE")
+        try result.get()
+    }
+
     /// An admin of the first boat, as it is.
     private func adminSession() async throws -> Session {
         let session = Session(SavedServer(name: "Boat", arrival: try await reach([Live.addresses[0]])), secrets: Pocket())
@@ -748,7 +1077,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     /// Saving a page nobody changed sends back what the server had, so a second save changes nothing.
-    @Test(arguments: ["boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
+    @Test(arguments: ["antennas", "boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
         let file = try #require(SettingsFile.all[name])
         let session = try await adminSession()
         defer { session.stop() }
@@ -779,6 +1108,73 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(after["interfaces"] == before["interfaces"] && after["port"] == before["port"])
     }
 
+    /// An empty form of the antennas would save as none.
+    @Test func refusesAnAnswerThatIsNotTheAntennas() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        way.answer(file.load, with: #"{"error":"upstream unavailable"}"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await #expect(throws: ServerError.self) { try await session.load(file) }
+        way.answer(file.load, with: #"{"correction":"off","sensors":[]}"#)
+        #expect(try await session.load(file)["sensors"] == .array([]))
+    }
+
+    /// A menu without some of the receivers would look as if the boat had no others.
+    @Test func offersTheReceiversThatTheServerHears() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        let sources = "/skServer/positionSources"
+        let session = try await busySession(way)
+        defer { session.stop() }
+        let loaded = try JSON.parse(#"{"correction":"off","sensors":[{"sensorId":"gnss1","$source":"serial.GP","fromBow":2,"fromCenter":null}]}"#)
+        // Nothing reports a position, and the antenna that is set up is quiet.
+        way.answer(sources, with: "[]")
+        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["serial.GP"]])
+        way.answer(sources, with: #"["n2k.2","gnss1.ccrp","n2k.1"]"#)
+        #expect(try await session.choices(for: file, in: loaded) == ["positionSources": ["n2k.1", "n2k.2", "serial.GP"]])
+        #expect(try await session.choices(for: try #require(SettingsFile.all["boat"]), in: loaded).isEmpty)
+
+        way.answer(sources, with: #"{"error":"Broken"}"#, status: 500)
+        await #expect(throws: ServerError.self) { try await session.choices(for: file, in: loaded) }
+        for other in [#"{"error":"upstream unavailable"}"#, "<!doctype html><title>Marina</title>", "[1]"] {
+            way.answer(sources, with: other)
+            await #expect(throws: ServerError.self, "\(other)") { try await session.choices(for: file, in: loaded) }
+        }
+    }
+
+    /// Whether a save of the antennas waits for a restart is in the server's answer.
+    @Test func asksForTheRestartThatTheAnswerNames() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        way.answer(file.load, with: #"{"correction":"off","sensors":[{"sensorId":"gnss1","$source":"quiet.1","fromBow":null,"fromCenter":null}]}"#)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        let loaded = try await session.load(file)
+        let body = file.body(for: file.values(from: loaded), from: loaded)
+        let before = session.housekeeping.waitingForRestart
+        way.answer(file.saveTo, with: #"{"result":"ok","restartRequired":false}"#)
+        try await session.save(body, of: file, restart: nil)
+        #expect(session.housekeeping.waitingForRestart == before)
+        way.answer(file.saveTo, with: #"{"result":"ok","restartRequired":true}"#)
+        try await session.save(body, of: file, restart: nil)
+        #expect(session.housekeeping.waitingForRestart?.contains("GPS antennas") == true)
+        #expect(way.asked.count { $0 == "PUT \(file.saveTo)" } == 2)
+    }
+
+    /// Something in between, such as a marina's sign-in, can answer for the server with a 200.
+    @Test(arguments: ["<!doctype html><title>Marina</title>", #"{"error":"upstream unavailable"}"#, #"{"restartRequired":true}"#])
+    func refusesASaveThatTheServerDidNotAnswer(_ other: String) async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let file = try #require(SettingsFile.all["antennas"])
+        way.answer(file.saveTo, with: other)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        let before = session.housekeeping.waitingForRestart
+        await #expect(throws: ServerError.self) { try await session.save(.object(["correction": "off", "sensors": .array([])]), of: file, restart: nil) }
+        #expect(session.housekeeping.waitingForRestart == before)
+    }
+
     private static let store = "/skServer/appstore/available/"
     private static let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
     private static func installing(_ entries: String) -> String { #"{"available":[],"installed":[],"updates":[],"installing":[\#(entries)]}"# }
@@ -795,6 +1191,28 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await session.loadHome()
         #expect(way.asked.count { $0 == "GET \(boat)" } == 2)
         #expect(session.home.value?.dashboards(nil).map(\.name) == ["Home", "Sailing"])
+    }
+
+    /// Something between can hang up on the web UI's address and let the rest through.
+    @Test func saysWhenTheWebUIGivesNoAnswer() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        way.hangUp(on: WebApp.webUI)
+        let session = try await busySession(way)
+        defer { session.stop() }
+        await until("gives up on the web UI") { session.webUI == .unanswered }
+        #expect(session.hasWebUI == nil)
+        way.answer(WebApp.webUI, with: "", status: 404)
+        await session.loadHome()
+        #expect(session.webUI == .missing)
+        way.answer(WebApp.webUI, with: "<p>Settings</p>", after: 0.5)
+        let asking = Task { await session.loadHome() }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(session.webUI == .missing, "Asking again takes the list away")
+        await asking.value
+        #expect(session.webUI == .there)
+        way.hangUp(on: WebApp.webUI)
+        await session.loadHome()
+        #expect(session.webUI == .there, "It was there before")
     }
 
     private func busySession(_ way: Way) async throws -> Session {
@@ -971,6 +1389,7 @@ private final class Way: @unchecked Sendable {
                     // With one request on each connection, none gets past.
                     return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
                 }
+                if page.status == 0 { return near.cancel() }
                 let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
                 queue.asyncAfter(deadline: .now() + page.delay) {
                     near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
@@ -994,6 +1413,9 @@ private final class Way: @unchecked Sendable {
     func answer(_ path: String, with body: String, status: Int = 200, after delay: Double = 0) {
         queue.sync { pages[path] = (body, status, delay) }
     }
+
+    /// Ends the connection in place of an answer.
+    func hangUp(on path: String) { answer(path, with: "", status: 0) }
 
     private func join(_ near: NWConnection, after first: Data? = nil) {
         let far = NWConnection(to: server, using: .tcp)
