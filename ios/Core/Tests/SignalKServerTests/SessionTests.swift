@@ -740,6 +740,11 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer("/skServer/appstore/installLog/\(package)", with: #"{"log": "added 1 package"}"#)
         #expect(try await session.installLog(package).code == nil)
 
+        // Signal K says so itself when it can't look the package up, and has then queued nothing.
+        way.answer(ask, with: #"{"error": "getaddrinfo ENOTFOUND registry.npmjs.org"}"#, status: 500)
+        await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
+        #expect(session.installsAsked.isEmpty && !session.isInstalling)
+
         // A server that can't reach the store lists only what is installed, so one being installed for the first time
         // isn't in what it lists as changing. It stays asked for, and Signal K isn't restarted, until npm's log says
         // that it finished with that version. What npm said about another version, an earlier time, settles nothing.
@@ -749,14 +754,22 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(log, with: #"{"log": "npm error", "code": 1, "version": "0.0.1"}"#)
         try await session.install(package, version: offered.version)
         #expect(session.installsAsked == [package] && session.isInstalling)
+        // Why a restart waits is on the plugin's page and row, in the words of an install under way.
+        #expect(session.plugins.all.first { $0.id == package }?.changeInProgress == "Installing…")
         await session.restartServer()
         #expect(session.installsAsked == [package] && asked("PUT /skServer/restart") == 0)
+        // A server with its store turned off says nothing of it either.
+        way.answer(store, with: #"{"error": "Not found"}"#, status: 404)
+        await session.reloadHousekeeping()
+        #expect(session.installsAsked == [package] && session.plugins.all.first { $0.id == package }?.changeInProgress == "Installing…")
+        way.answer(store, with: #"{"available": [], "installed": [], "updates": [], "installing": [], "storeAvailable": false}"#)
         // Signal K has no log for one that waits its turn.
         way.answer(log, with: #"{"error": "No install log for \#(package)"}"#, status: 404)
         await session.restartServer()
         #expect(session.installsAsked == [package] && asked("PUT /skServer/restart") == 0)
         way.answer(log, with: #"{"log": "added 1 package", "code": 0, "version": "\#(offered.version)"}"#)
         await until("hears from npm's log that it finished", within: 20) { session.installsAsked.isEmpty }
+        #expect(session.plugins.all.first { $0.id == package }?.change == nil)
 
         // One that got no answer can have reached Signal K all the same, so it stays asked too. On a later connection
         // nothing more can be learned about it, and it no longer holds up a restart.

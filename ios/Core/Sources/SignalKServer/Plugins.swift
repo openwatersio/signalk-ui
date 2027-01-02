@@ -92,7 +92,12 @@ extension Session {
             guard answer.object != nil else { throw Self.noAnswer }
         } catch {
             guard forgotten == installsForgotten else { throw error }
-            if let status = (error as? ServerError)?.status, status < 500 {
+            // Signal K answers 500 with its reason when it can't look the package up, as without the internet, and has
+            // then queued nothing. Something in between that gave up has a page or nothing to say.
+            let refusal = (error as? ServerError).flatMap { problem in
+                problem.status.map { $0 < 500 || ($0 == 500 && problem.message != HTTPURLResponse.localizedString(forStatusCode: 500)) }
+            }
+            if refusal == true {
                 // The server refused, and that is the end of it.
                 installsAsked.remove(package)
             } else {

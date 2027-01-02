@@ -112,7 +112,7 @@ public struct Plugin: Sendable, Equatable, Identifiable {
     /// From the registry's own tests: whether it installs, loads and starts. Missing when not checked.
     public let starts: Bool?
     public var installed: Installed?
-    public let change: Change?
+    public internal(set) var change: Change?
 
     // MARK: - What is wrong
 
@@ -167,11 +167,11 @@ public struct Plugin: Sendable, Equatable, Identifiable {
 // MARK: - The list
 
 extension Plugin {
-    /// The store lists Signal K's own update among the plugins while it installs, and when that failed.
+    /// The store lists Signal K's own update among what it installs. It is no plugin, and is updated from Settings.
     public static let serverPackage = "signalk-server"
     /// The server lists this UI as an app too, but opening it from itself leads nowhere new.
     static let thisUI = "signalk-ui"
-    private static let hidden: Set = ["@signalk/server-admin-ui"]
+    private static let hidden: Set = ["@signalk/server-admin-ui", serverPackage]
     /// The server reports which plugins it comes with, but not web apps.
     private static let bundledWebapps: Set = ["@signalk/instrumentpanel"]
 
@@ -210,7 +210,7 @@ extension Plugin {
 
         var seen: Set<String> = []
         let ids = (listed.map(\.id) + apps.map(\.id) + order).filter { seen.insert($0).inserted && !hidden.contains($0) }
-        return ids.map { id -> Plugin in
+        let all = ids.map { id -> Plugin in
             let entry = entries[id].map(JSON.object)
             let plugin = pluginOf[id]
             let webapp = webappOf[id]
@@ -263,11 +263,15 @@ extension Plugin {
                 },
                 change: changing[id].map { changeOf($0, isInstalled: installedVersion != nil) })
         }
-        // Names that differ only by capitals or accents go by their package, so the order is the same on every device.
-        // The store has hundreds, and a name is compared many times over.
-        .map { (name: plain($0.name), plugin: $0) }
-        .sorted { $0.name == $1.name ? inCodeOrder($0.plugin.id, $1.plugin.id) : $0.name < $1.name }
-        .map(\.plugin)
+        return inOrder(all)
+    }
+
+    /// By name. Names that differ only by capitals or accents go by their package, so the order is the same on every
+    /// device. The store has hundreds, and a name is compared many times over.
+    static func inOrder(_ plugins: [Plugin]) -> [Plugin] {
+        plugins.map { (name: plain($0.name), plugin: $0) }
+            .sorted { $0.name == $1.name ? inCodeOrder($0.plugin.id, $1.plugin.id) : $0.name < $1.name }
+            .map(\.plugin)
     }
 
     /// The same packages with what each plugin says now.
@@ -436,6 +440,8 @@ public struct Plugins: Sendable {
     private var webapps: JSON?
     private var store: JSON?
     private var statuses: JSON?
+    /// What was known of each package someone asked to install, when they asked.
+    private var held: [String: Plugin?] = [:]
     /// Every package, before what each says now. The store has hundreds, and a status can change every second.
     private var listed: [Plugin] = []
 
@@ -449,6 +455,8 @@ public struct Plugins: Sendable {
     public private(set) var rank: [String: Double] = [:]
     public private(set) var popular: [Plugin] = []
     public private(set) var recent: [Plugin] = []
+    /// Both, before what is held.
+    private var offered: (popular: [Plugin], recent: [Plugin]) = ([], [])
 
     /// The plugins that can answer questions about the past, by their own IDs, and the one answering now.
     public private(set) var history: (ids: [String], inUse: String?) = ([], nil)
@@ -482,6 +490,15 @@ public struct Plugins: Sendable {
         list()
     }
 
+    /// The packages someone asked to install here, of which the server hasn't said yet what became. Each counts as
+    /// being installed until the store lists it as changing, so that a restart that waits for it has its reason on
+    /// screen. One that the store leaves out meanwhile, as a server without the internet does, stays as it was known.
+    public mutating func hear(held: Set<String>) {
+        if held == Set(self.held.keys) { return }
+        self.held = Dictionary(uniqueKeysWithValues: held.map { id in (id, self.held[id].flatMap(\.self) ?? listed.first { $0.id == id }) })
+        say()
+    }
+
     /// An event from the server. Says whether it changed anything.
     public mutating func hear(event: JSON) -> Bool {
         guard let data = event["data"] else { return false }
@@ -508,12 +525,27 @@ public struct Plugins: Sendable {
     private mutating func list() {
         listed = Plugin.all(plugins: plugins, webapps: webapps, store: store)
         rank = Plugin.rank(listed)
-        (popular, recent) = Plugin.offered(listed, rank: rank)
+        offered = Plugin.offered(listed, rank: rank)
+        // The store can leave one out later, and then it stays as it was last listed.
+        for plugin in listed where held[plugin.id] != nil { held[plugin.id] = plugin }
         say()
     }
 
     private mutating func say() {
         all = Plugin.withStatuses(listed, statuses)
+        (popular, recent) = offered
+        if !held.isEmpty {
+            // What the store says of one, also how an earlier try ended, comes first.
+            func underWay(_ plugin: Plugin) -> Plugin {
+                guard held[plugin.id] != nil, plugin.change == nil else { return plugin }
+                var plugin = plugin
+                plugin.change = Plugin.Change(step: .working, kind: plugin.installed == nil ? .install : .update)
+                return plugin
+            }
+            let known = Set(all.map(\.id))
+            let leftOut = held.keys.filter { !known.contains($0) }.compactMap { held[$0]?.map { plugin in var plugin = plugin; plugin.change = nil; return plugin } }
+            (all, popular, recent) = (Plugin.inOrder(all + leftOut).map(underWay), popular.map(underWay), recent.map(underWay))
+        }
         installed = all.filter { $0.installed != nil }
         changed = all.filter { $0.change != nil }
     }
