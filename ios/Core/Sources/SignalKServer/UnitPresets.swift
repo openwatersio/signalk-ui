@@ -83,8 +83,18 @@ public final class UnitPresetChanges {
     public func saveNew(_ preset: JSON.Object, ask: Ask) async throws {
         let name = preset["name"]?.string ?? ""
         let list = try await Self.presets(ask)
-        if UnitPresets.isTaken(name, by: nil, in: list) { throw ServerError(status: 409, message: "Another preset has this name") }
+        if UnitPresets.isTaken(name, by: nil, in: list) { throw ServerError(status: 409, message: UnitPresets.nameTaken) }
         try await save(UnitPresets.id(for: name, taken: UnitPresets.ids(in: list)), preset, ask: ask)
+    }
+
+    /// Saves a change to a custom preset. The list is read right before, since another admin may have deleted it or given
+    /// another preset its new name since the form opened. Saving then would make it again, or leave two with one name. As
+    /// with a new one, the server can't be told to save only if nothing changed, so the moment between is not covered.
+    public func saveChanged(_ id: String, _ preset: JSON.Object, ask: Ask) async throws {
+        let list = try await Self.presets(ask)
+        guard UnitPresets.isCustom(id, in: list) else { throw ServerError(status: 404, message: "There’s no such preset") }
+        if UnitPresets.isTaken(preset["name"]?.string ?? "", by: id, in: list) { throw ServerError(status: 409, message: UnitPresets.nameTaken) }
+        try await save(id, preset, ask: ask)
     }
 
     /// Saves a custom preset, new or changed.
@@ -180,6 +190,13 @@ extension Session {
         let ask = try asking()
         defer { Task { await loadUnits(); await loadUnitSamples() } }
         if let id { try await unitPresetChanges.save(id, preset, ask: ask) } else { try await unitPresetChanges.saveNew(preset, ask: ask) }
+    }
+
+    /// Saves a change to one of the boat's presets, which must still be there.
+    public func save(changedUnitPreset id: String, _ preset: JSON.Object) async throws {
+        let ask = try asking()
+        defer { Task { await loadUnits(); await loadUnitSamples() } }
+        try await unitPresetChanges.saveChanged(id, preset, ask: ask)
     }
 
     public func delete(unitPreset id: String) async throws {

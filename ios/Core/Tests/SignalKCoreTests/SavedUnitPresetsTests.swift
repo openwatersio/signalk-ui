@@ -93,4 +93,13 @@ import Testing
         default: a == b
         }
     }
+
+    @Test func aSettingTakenAwayAndChosenAgainIsNoChange() {
+        let before: JSON.Object = ["speed": .object(["baseUnit": "m/s", "displayFormat": "0.0", "targetUnit": "kn"])]
+        let again = UnitPresets.with(UnitPresets.with(before, "speed", "displayFormat", nil), "speed", "displayFormat", "0.0")
+        #expect(again != before)
+        #expect(JSON.object(again).isSame(as: .object(before)))
+        #expect(!JSON.object(UnitPresets.with(before, "speed", "displayFormat", nil)).isSame(as: .object(before)))
+        #expect(!JSON.object(UnitPresets.with(before, "speed", "targetUnit", "km/h")).isSame(as: .object(before)))
+    }
 }

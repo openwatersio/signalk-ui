@@ -140,6 +140,9 @@ public enum UnitPresets {
         return id
     }
 
+    /// What a save says when another preset has the name. The boat's list at that moment decides, not the one a form opened with.
+    public static let nameTaken = "Another preset has this name"
+
     /// Whether another preset has a name. Names have to differ, because anyone who can't read the boat's setting finds the
     /// boat's preset by its name.
     ///

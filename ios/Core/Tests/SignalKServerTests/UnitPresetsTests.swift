@@ -73,6 +73,26 @@ import Testing
         #expect(boat.asked == ["GET /presets"])
     }
 
+    @Test func aChangeIsSavedOnlyToAPresetThatIsStillThereUnderANameNothingElseHas() async throws {
+        let boat = Boat(custom: [.object(["name": "ours", "displayName": "Ours"]), .object(["name": "summer", "displayName": "Summer"])])
+        try await UnitPresetChanges().saveChanged("ours", Self.preset, ask: boat.ask)
+        #expect(Array(boat.asked.prefix(2)) == ["GET /presets", "PUT /presets/custom/ours \(JSON.object(Self.preset).text)"])
+        // Another admin named one Summer after the sheet opened.
+        boat.asked = []
+        await #expect(throws: ServerError(status: 409, message: "Another preset has this name")) {
+            try await UnitPresetChanges().saveChanged("ours", ["name": "Summer", "categories": .object([:])], ask: boat.ask)
+        }
+        // One of the server's own has a name too.
+        await #expect(throws: ServerError(status: 409, message: "Another preset has this name")) {
+            try await UnitPresetChanges().saveChanged("ours", ["name": "Nautical (Metric)", "categories": .object([:])], ask: boat.ask)
+        }
+        // Or deleted this one, which a save would make again.
+        await #expect(throws: ServerError(status: 404, message: "There’s no such preset")) {
+            try await UnitPresetChanges().saveChanged("winter", Self.preset, ask: boat.ask)
+        }
+        #expect(boat.asked == ["GET /presets", "GET /presets", "GET /presets"])
+    }
+
     @Test func aNewPresetIsNotSavedWithoutTheList() async {
         let boat = Boat()
         boat.list = "<html>Sign in</html>"
