@@ -628,6 +628,15 @@ These would help other clients the most:
 - **What would need to change:** use the new configuration only once it is saved.
 - **Status:** not reported upstream.
 
+## Making the first admin depends on how the server started
+
+- **Where:** `POST /skServer/enableSecurity` in `src/serverroutes.ts`, and `noUsers` in `getLoginStatus` in `src/tokensecurity.ts`.
+- **What happens:** the same request makes the first admin on a server with security enabled, and enables security on one with it disabled, from the next restart. A client can't say which it means, so a page that was open while that changed can enable security for everyone. The request exists only when there were no users as the server started, and is refused with "Security already enabled" once an admin was made in that run. `loginStatus` doesn't know that. When the last user is removed, it says `noUsers` again, and no admin can be made until a restart.
+- **Evidence:** read in the code of 2.25, 2.30, 2.38 and 2.39, not reproduced.
+- **In this UI:** the form for the first admin reads `loginStatus` right before it sends, and sends nothing when security is disabled. A restart between the two isn't noticed. The UI doesn't let anyone remove the last admin.
+- **What would need to change:** let the request say whether it is to enable security, and look at the users there are now instead of the ones at the start.
+- **Status:** not reported upstream.
+
 ## Single sign-on can leave a new server without an admin
 
 - **Where:** `src/oidc/oidc-auth.ts`, `findOrCreateOIDCUser`, and `POST /skServer/enableSecurity` in `src/serverroutes.ts`.

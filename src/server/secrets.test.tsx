@@ -51,6 +51,7 @@ function signalK(refuses?: string) {
       if (body) sent.push(String(body))
       if (body && refuses && path.startsWith(refuses)) return new Response('Refused', { status: 403 })
       if (path === '/signalk/v1/auth/login') return Response.json({ timeToLive: 3600, token: SESSION })
+      if (path === '/skServer/loginStatus') return Response.json({ authenticationRequired: true, noUsers: true })
       if (path === '/signalk/v1/access/requests') return Response.json({ state: 'PENDING', requestId: '1' })
       if (path === '/skServer/security/users') return Response.json([{ userId: 'admin', type: 'admin' }])
       if (path === '/skServer/providers' && !body) return Response.json([connection])

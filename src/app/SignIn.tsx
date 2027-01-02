@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { focusManager, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
+import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Card } from '@/components/Card'
 import { Spinner } from '@/components/Message'
 import { queries, useCreateFirstAdmin, useLogin, useSignIn } from '@/server/queries'
-import { SETUP_CODE, USERNAME, USERNAME_RULE } from '@/settings/security'
+import { NO_SECURITY, SETUP_CODE, USERNAME, USERNAME_RULE } from '@/settings/security'
 import { Entry, EntryField, Username } from './Entry'
 import { RequestAccount, type Asked } from './RequestAccount'
 
@@ -93,6 +94,7 @@ interface FirstAdminProps {
  */
 function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
   const { data: login } = useLogin()
+  const client = useQueryClient()
   const create = useCreateFirstAdmin()
   const [refused, setRefused] = useState<string>()
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -110,7 +112,12 @@ function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
       setupCode: setupCode === null ? undefined : String(setupCode)
     }
     // Awaited, because the callbacks of mutate are dropped when the sign-in page takes this one's place.
-    void create.mutateAsync(admin).catch((error: Error) => onProblem(error.message || 'Couldn’t enable security'))
+    void create.mutateAsync(admin).catch((error: Error) => {
+      onProblem(error.message || 'Couldn’t enable security')
+      // Nobody signs in then, so this page is gone.
+      if (client.getQueryData(queries.login.queryKey)?.authenticationRequired === false)
+        toast.error('Security is disabled', { description: NO_SECURITY })
+    })
   }
   return (
     <Entry title="Create an admin account">
@@ -134,7 +141,7 @@ function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
             </p>
           )}
           <Button type="submit" className="w-full" disabled={create.isPending}>
-            {create.isPending && <Spinner className="text-current" />} Enable security
+            {create.isPending && <Spinner className="text-current" />} Create an admin account
           </Button>
         </form>
       </Card>
