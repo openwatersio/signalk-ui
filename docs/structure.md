@@ -37,10 +37,10 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: in the main menu, with a count of what is waiting. It is one place for everything on the boat that needs the crew's attention
+- **Notifications**: in the main menu, or a bell at the top on a phone, with a count of what is waiting. It is one place for everything on the boat that needs the crew's attention
 - **Search**: one search for the whole app. See [Search](#search)
 
-The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds the dashboards, Home first, then Data, Plugins, Notifications and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. Notifications never goes into More. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
+The main menu runs down the left on a tablet or laptop. It holds the dashboards, Home first, then Data, Plugins, Notifications and Settings. A phone has a row along the bottom, with a menu of Data, Plugins and Settings, the dashboard that shows, and search. Its Notifications is a bell in the top right corner of every page. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
 
 The bar at the top of each page holds Back, the page's actions, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
@@ -69,7 +69,7 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 One search for the whole app: data paths, Settings pages, installed plugins and the catalog, and later web apps. It replaces the search on the Data page.
 
 - **Wide screens:** a search field in the bar at the top of every page.
-- **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
+- **Phone:** a round button at the right of the bottom row, which opens the field.
 
 Settings has a search of its own at the top of its first page and of the boat's page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below them don't repeat the search. It finds the installed plugins and their single settings as well, and such a result opens the plugin's page in Plugins at that setting. A long plugin form also has a search box of its own.
 

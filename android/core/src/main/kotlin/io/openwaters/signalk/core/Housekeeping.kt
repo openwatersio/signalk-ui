@@ -321,7 +321,7 @@ data class Housekeeping private constructor(
 }
 
 /** As the web writes it in an address. */
-internal fun webPart(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20").replace("%21", "!").replace("%27", "'")
+fun webPart(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20").replace("%21", "!").replace("%27", "'")
     .replace("%28", "(").replace("%29", ")").replace("%7E", "~")
 
 /**

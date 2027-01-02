@@ -671,6 +671,24 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     /// Both come with Signal K, and neither has been set up on the test server.
+    /// Something else can answer in the server's place. A save made from that would leave a plugin without its settings.
+    @Test func savesNothingForAPluginFromAnAnswerThatIsNotTheList() async throws {
+        let (plugin, list) = ("signalk-n2kais-to-nmea0183", "/skServer/plugins")
+        let way = try await Way(to: Live.addresses[1])
+        way.answer("/nothing", with: "{}")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        defer { session.stop() }
+        for answer in [#""<html>Sign in</html>""#, "{}", #"[{"id": "another", "data": {}}]"#] {
+            way.answer(list, with: answer)
+            await #expect(throws: ServerError.self) { try await session.setEnabled(true, plugin: plugin) }
+        }
+        #expect(!way.asked.contains { $0.hasPrefix("POST \(list)/") })
+    }
+
     @Test func turnsAPluginOnAndOff() async throws {
         let (plugin, package, list) = ("signalk-n2kais-to-nmea0183", "signalk-n2kais-to-nmea0183", "/skServer/plugins")
         let admin = try await admin()

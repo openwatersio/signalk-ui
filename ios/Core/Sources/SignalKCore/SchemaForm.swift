@@ -211,6 +211,16 @@ extension SchemaForm {
         }
     }
 
+    /// Whether nothing is a value the setting can have, as `allowsNull` in src/settings/defaults.ts says. One that says
+    /// nothing about its type can have any.
+    private static func allowsNothing(_ schema: JSON) -> Bool {
+        if let only = schema["const"] { return only == .null }
+        if let values = schema["enum"]?.array { return values.contains(.null) }
+        if let type = schema["type"] { return type == "null" || schema["nullable"] == true || type.array?.contains("null") == true }
+        guard let choices = (schema["anyOf"] ?? schema["oneOf"])?.array else { return true }
+        return choices.contains { $0.object == nil || allowsNothing($0) }
+    }
+
     /// What a plugin starts with the first time it is enabled: its defaults, with a place for each group of settings and
     /// an empty list for each list, as the web and the standard admin UI give it. Nothing when it needs a setting that
     /// has no default, or when its schema says more than this form can check.
@@ -231,8 +241,7 @@ extension SchemaForm {
                     continue
                 }
                 var setting = plain(child, path + [name])
-                let canBeNothing = child["type"] == "null" || child["nullable"] == true || child["type"]?.array?.contains("null") == true
-                if child["default"] == .null, !(required.contains(name) && canBeNothing), var without = setting.object {
+                if child["default"] == .null, !(required.contains(name) && allowsNothing(child)), var without = setting.object {
                     without["default"] = nil
                     setting = .object(without)
                 }

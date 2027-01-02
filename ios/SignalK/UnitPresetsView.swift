@@ -228,7 +228,7 @@ private struct UnitPresetForm: View {
                 Section { Text(description).foregroundStyle(.secondary) }
             }
             Section {
-                FormField("Name", problem: nameProblem) { TextField("", text: $name).onChange(of: name) { nameProblem = nil } }
+                FormField("Name", problem: nameProblem) { TextField("Name", text: $name).onChange(of: name) { nameProblem = nil } }
             }
             Section {
                 ForEach(UnitPresets.kinds(.object(categories), definitions: read.definitions)) { kind in
