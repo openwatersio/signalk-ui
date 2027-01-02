@@ -869,6 +869,21 @@ class ServersTest {
         assertEquals("skipper", session.saved.value.signIns[boat.url]?.user)
     }
 
+    /** The setup code and the password are for this boat only. */
+    @Test fun makesNoAdminOnAnotherBoat() = runBlocking<Unit> {
+        val boat = boat()
+        boat.hasNobody()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.close()
+        session.until { it.connection == Connection.LOST }
+        val other = boat("urn:mrn:signalk:uuid:other", port = boat.port)
+        other.hasNobody()
+        session.until { it.trouble != null }
+        assertTrue(runCatching { session.createFirstAdmin(boat.url, "skipper", "right", "a1b2") }.isFailure)
+        assertFalse("/skServer/enableSecurity" in other.asked)
+    }
+
     /** The same request would enable security for everyone there. */
     @Test fun makesNoAdminOnABoatThatIsOpenByNow() = runBlocking<Unit> {
         val boat = boat()

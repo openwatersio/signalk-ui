@@ -45,7 +45,11 @@ struct SignInView: View {
             }
         }
         .onChange(of: name) { nameProblem = nil }
-        .onChange(of: session.state) { if session.state == .open, session.access.map({ $0.isSignedIn || $0.isOpen }) == true { if let onDone { onDone() } else { dismiss() } } }
+        .onChange(of: session.state) {
+            // The boat didn't take them after all, so the page is for whatever it needs now.
+            if session.state == .needsSignIn { isCreating = false }
+            if session.state == .open, session.access.map({ $0.isSignedIn || $0.isOpen }) == true { if let onDone { onDone() } else { dismiss() } }
+        }
     }
 
     @ViewBuilder private var fields: some View {

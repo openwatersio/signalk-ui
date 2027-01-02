@@ -38,6 +38,8 @@ struct JoinView: View {
     }
 
     private var isFirst: Bool { isForFirstAdmin || session.access?.needsFirstAdmin == true }
+    /// There is someone to sign in as by now, and maybe to ask, so the other ways in are behind this one.
+    private var hasOtherWays: Bool { isForFirstAdmin && !needsNothing && session.access?.needsFirstAdmin == false }
     private var canLook: Bool { session.access?.canRead == true }
     private var needsNothing: Bool { session.access.map { $0.isOpen || $0.isSignedIn } ?? false }
 
@@ -65,7 +67,7 @@ struct JoinView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // A new boat follows other pages, so the way back has the other corner.
-            if canClose { ToolbarItem(placement: isNew ? .topBarTrailing : .cancellationAction) { Button("Close", action: leave) } }
+            if canClose { ToolbarItem(placement: isNew || hasOtherWays ? .topBarTrailing : .cancellationAction) { Button("Close", action: leave) } }
         }
         .navigationDestination(isPresented: isWaiting) { waiting }
         .task {
@@ -113,7 +115,12 @@ struct JoinView: View {
 
     private var firstAdmin: some View {
         let onLook: (() -> Void)? = if isNew, canLook { look } else { nil }
-        return SignInView(session: session, onDone: leave, canClose: false, onLook: onLook).onAppear { isForFirstAdmin = true }
+        return SignInView(session: session, onDone: leave, canClose: false, onLook: onLook)
+            .onAppear { isForFirstAdmin = true }
+            .navigationBarBackButtonHidden(hasOtherWays)
+            .toolbar {
+                if hasOtherWays { ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { isForFirstAdmin = false } } }
+            }
     }
 
     private var waiting: some View {

@@ -832,6 +832,15 @@ These would help other clients the most:
 - **What would need to change:** the server would refuse a request while neither a user nor a device can approve it, and `allowDeviceAccessRequests` would say so.
 - **Status:** not reported upstream.
 
+## Removing the last user leaves no way to make an admin until a restart
+
+- **Where:** `src/serverroutes.ts` in 2.39.0. `POST /skServer/enableSecurity` is added only when there are no users as the server starts, and it answers 403 "Security already enabled" once it has made an account in the same run.
+- **What happens:** when the last user is removed while the server runs, `loginStatus` says `noUsers` from then on, but the address that makes the first admin is missing or refuses. Nobody can sign in or make an account until the server restarts.
+- **Evidence:** read in 2.39.0, not reproduced.
+- **In this UI:** the form for the first admin shows, and says what the server answered. It works after a restart.
+- **What would need to change:** the server would always have the address, and refuse it only while there are users.
+- **Status:** not reported upstream.
+
 ## A unit preset can be listed and then refused
 
 - **Where:** `src/interfaces/unitpreferences-api.js`. `GET /signalk/v1/unitpreferences/presets` names every `.json` file in the folder of custom presets. Reading, saving and deleting one take only letters, digits, `_` and `-` in its name.

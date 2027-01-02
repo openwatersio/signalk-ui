@@ -79,7 +79,8 @@ private fun SignInForm(session: Session, isFirst: Boolean, onCreating: (Boolean)
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var user by rememberSaveable { mutableStateOf("") }
-    var setupCode by rememberSaveable { mutableStateOf("") }
+    // Android writes what rememberSaveable keeps to its storage.
+    var setupCode by remember { mutableStateOf("") }
     var nameProblem by remember { mutableStateOf<String?>(null) }
     val asksForCode = isFirst && state.access?.needsSetupCode == true
     val password = rememberTextFieldState()

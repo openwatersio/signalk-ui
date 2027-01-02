@@ -99,6 +99,23 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The setup code and the password are for this boat only.
+    @Test func makesNoAdminOnAnotherBoat() async throws {
+        let other = try await Way(to: Live.addresses[1])
+        other.answer("/skServer/loginStatus", with: #"{"status":"notLoggedIn","authenticationRequired":true,"noUsers":true}"#)
+        other.answer("/skServer/enableSecurity", with: #""Security enabled""#)
+        var server = SavedServer(name: "Boat", arrival: try await reach([Live.addresses[0]]))
+        server.addresses = [other.address]
+        let session = Session(server, secrets: Pocket())
+        session.start()
+        await until("notices") { session.state == .otherBoat }
+        await #expect(throws: ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")) {
+            try await session.createFirstAdmin(name: "admin", password: "admin", setupCode: "a1b2")
+        }
+        #expect(!other.asked.contains { $0.hasPrefix("POST") })
+        session.stop()
+    }
+
     @Test func makesTheFirstAdmin() async throws {
         let way = try await Way(to: Live.addresses[0])
         let status = "/skServer/loginStatus"
