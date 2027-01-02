@@ -706,6 +706,94 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// The plugin comes with Signal K and stays disabled, so what it records changes nothing that runs.
+    @Test func readsTheLogAndChangesWhatAPluginRecords() async throws {
+        let (plugin, list) = ("set-system-time", "/skServer/plugins")
+        let admin = try await admin()
+        func saved() async throws -> JSON? { try await admin.json(list).array?.first { $0["id"]?.string == plugin }?["data"] }
+        let before = try #require(try await saved())
+        #expect(before["enabled"]?.bool != true)
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears which plugins there are") { !session.plugins.isPending }
+        do {
+            try await session.record(.debug(true), plugin: plugin)
+            #expect(try await saved()?["enableDebug"] == true)
+            #expect(session.plugins.installed.compactMap(\.installed?.plugin).first { $0.id == plugin }?.json["data"]?["enableDebug"] == true)
+            try await session.record(.dataLog(true), plugin: plugin)
+            // The other switch and the rest of what is saved stay.
+            #expect(try await saved()?.isSame(as: .object((before.object ?? JSON.Object()).merging(["enableDebug": true, "enableLogging": true]))) == true)
+            try await session.record(.debug(false), plugin: plugin)
+            #expect(try await saved()?["enableDebug"] == false)
+            #expect(try await saved()?["enabled"]?.bool != true)
+            // Two changes begun together each send everything saved, so the second waits for the first and keeps its change.
+            async let one: Void = session.record(.debug(true), plugin: plugin)
+            async let other: Void = session.record(.dataLog(false), plugin: plugin)
+            _ = try await (one, other)
+            #expect(try await saved()?["enableDebug"] == true)
+            #expect(try await saved()?["enableLogging"] == false)
+        } catch {
+            _ = try? await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
+            throw error
+        }
+        _ = try await admin.data("\(list)/\(plugin)/config", method: "POST", body: before)
+        #expect(try await session.allowsDataLogs())
+
+        // The server sends its recent log to a connection that asks, and the session forgets it when nobody reads.
+        #expect(session.log.isEmpty)
+        let page = UUID()
+        let reading = Task { await session.keepLog(for: page) }
+        await until("reads the log") { !session.log.isEmpty }
+        #expect(session.log.allSatisfy { !$0.text.contains("\u{1b}") })
+        reading.cancel()
+        await reading.value
+        // What was read stays for a page that is still open, and goes when the page does.
+        #expect(!session.log.isEmpty)
+        // Another page that leaves later doesn't take it away.
+        session.forgetLog(for: UUID())
+        #expect(!session.log.isEmpty)
+        session.forgetLog(for: page)
+        #expect(session.log.isEmpty)
+        // Two windows can each have the log open. The one that closes leaves it for the other, which goes on reading.
+        let (first, second) = (UUID(), UUID())
+        let one = Task { await session.keepLog(for: first) }
+        await until("reads the log for the first") { !session.log.isEmpty }
+        let other = Task { await session.keepLog(for: second) }
+        await until("the second takes over") { session.logReading == session.logReader && session.logPages.count == 2 }
+        other.cancel()
+        await other.value
+        session.forgetLog(for: second)
+        #expect(!session.log.isEmpty)
+        let taken = session.logReader
+        await until("the first reads again") { session.logReading.map { $0 > taken } == true }
+        // The server logs every request, so one made now is a line only a reader that still hears can show.
+        let mark = "nothing-\(UUID().uuidString)"
+        _ = try? await admin.data("/skServer/\(mark)")
+        await until("the first hears a new line") { session.log.contains { $0.text.contains(mark) } }
+        one.cancel()
+        await one.value
+        session.forgetLog(for: first)
+        #expect(session.log.isEmpty && session.logPages.isEmpty)
+
+        // The store has nothing about a plugin nobody published, whether or not the server can reach it.
+        let detail = try? await session.pluginDetail("@signalk/nothing-like-this")
+        #expect(detail?.hasChecks != true)
+        #expect(detail?.readme == nil)
+
+        // A log that is still read when someone signs out isn't there for the next person.
+        let last = UUID()
+        let again = Task { await session.keepLog(for: last) }
+        await until("the log is read again") { !session.log.isEmpty }
+        session.signOut()
+        #expect(session.log.isEmpty)
+        again.cancel()
+        keeping.cancel()
+    }
+
     /// Both come with Signal K, and neither has been set up on the test server.
     /// Something else can answer in the server's place. A save made from that would leave a plugin without its settings.
     @Test func savesNothingForAPluginFromAnAnswerThatIsNotTheList() async throws {

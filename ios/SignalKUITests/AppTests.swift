@@ -940,11 +940,11 @@ final class AppTests: XCTestCase {
 
         // What someone else saves while the form is being changed stays: only the setting changed here is sent.
         let events = see(app.textFields["NMEA 0183 Out Events"])
-        // One tap: a second one on a word chooses it, and typing would take its place. The cursor is wherever it landed.
+        // What is typed goes where the tap left the cursor, or takes the place of the word when the tap chose it.
         events.tap()
         events.typeText("2")
         let changed = try XCTUnwrap(events.value as? String)
-        XCTAssertEqual(changed.count, "nmea0183out2".count)
+        XCTAssertNotEqual(changed, "nmea0183out")
         try await admin("POST", "\(list)/\(fresh)/config", ["enabled": true, "configuration": ["events": "nmea0183out", "sendSelf": true]])
         // The app hears that the plugins changed and reads the list again, as it would from another admin's save.
         try await Task.sleep(for: .seconds(3))
@@ -961,6 +961,70 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(app.collectionViews.buttons["Settings"].exists, "Nothing leads to its settings")
         XCTAssertFalse(app.navigationBars.buttons["Save and enable"].exists)
         picture("5 Settings on the web", after: 1)
+    }
+
+    /// An admin reads what a plugin is and what the server logs about it, and changes what it records.
+    @MainActor func testPluginAboutAndLog() async throws {
+        let list = "/skServer/plugins", id = "set-system-time"
+        func saved() async throws -> [String: Any]? {
+            (try await admin("GET", list) as? [[String: Any]])?.first { $0["id"] as? String == id }?["data"] as? [String: Any]
+        }
+        let answer = try await saved()
+        nonisolated(unsafe) let before = try XCTUnwrap(answer)
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", "\(list)/\(id)/config", before) }
+        // What the store says about the plugin is the same whether or not the server reaches the store.
+        let way = try await Way(to: servers[1])
+        way.pages["/skServer/appstore/plugin/%40signalk/set-system-time"] = (
+            "application/json",
+            #"""
+            {"name": "@signalk/set-system-time", "version": "1.0.0", "readme": "# Set System Time",
+             "pluginCi": {"status": "ok", "commit_url": "https://example.com/c", "workflow_run_url": "https://example.com/r", "tested_at": "2026-01-02T00:00:00Z",
+              "jobs": [{"platform": "linux-x64", "node": 24, "conclusion": "success"}, {"platform": "macos", "node": 24, "conclusion": "failure"}]}}
+            """#
+        )
+        launch(ProcessInfo.processInfo.environment["SIGNALK_TEST_LOOK"].map { ["appearance": $0] } ?? [:])
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Plugins")
+        let search = see(app.searchFields["Search installed plugins"])
+        search.tap()
+        search.typeText("system time")
+        see(app.collectionViews.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Set System Time")).firstMatch).tap()
+
+        // About is the app's own page, with the facts the list of plugins has.
+        see(app.collectionViews.buttons.containing(NSPredicate(format: "label CONTAINS %@", "About")).firstMatch).tap()
+        see(app.staticTexts["Details"])
+        XCTAssertTrue(see(app.staticTexts["Version"]).exists)
+        picture("1 About", after: 2)
+        // At large text sizes the end of the page is only there once it is on screen.
+        let package = app.staticTexts["@signalk/set-system-time"]
+        for _ in 0..<6 where !package.exists { app.swipeUp() }
+        XCTAssertTrue(package.exists, "It doesn't name its package")
+        let checks = app.collectionViews.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Checks")).firstMatch
+        for _ in 0..<3 where !checks.exists { app.swipeUp() }
+        see(checks).tap()
+        see(app.navigationBars["Checks"])
+        see(app.staticTexts["The author’s tests"])
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Node 24")).firstMatch.exists, "It doesn't show the author's test results")
+        picture("2 Checks", after: 1)
+        goBack()
+        goBack()
+
+        // The log is the app's own page too. The plugin is disabled, so what it records starts nothing.
+        see(app.collectionViews.buttons["Log"]).tap()
+        see(app.switches["Show the whole server log"]).switches.firstMatch.tap()
+        // The server logs every request, the app's own among them.
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "GET /")).firstMatch.waitForExistence(timeout: 15), "No line of the log came")
+        let debug = see(app.switches.containing(NSPredicate(format: "label CONTAINS %@", "Debug logging")).firstMatch)
+        XCTAssertEqual(debug.value as? String, "0")
+        picture("3 Log", after: 2)
+        debug.switches.firstMatch.tap()
+        XCTAssertTrue(wait(within: 15) { debug.value as? String == "1" }, "It never recorded more")
+        let now = try await saved()
+        XCTAssertEqual(now?["enableDebug"] as? Bool, true)
+        XCTAssertNotEqual(now?["enabled"] as? Bool, true)
     }
 
     /// An admin makes a preset from one of the server's own, changes it and deletes it, with the web's words throughout.
