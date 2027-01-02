@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -168,6 +169,21 @@ class PluginsTest {
         session.until { !it.plugins.isPending }
         answer(STORE, """{"message":"The store is away"}""", 500)
         assertEquals("The store is away", runCatching { session.checkForUpdates() }.exceptionOrNull()?.message)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun savesAPluginsSettingsWithItsOtherOptionsAsTheyAreByNow() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"configuration":{"port":1}}""")}]")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        // Someone else turned its log on since.
+        answer(LIST, "[${plugin("tides", """{"enabled":false,"enableLogging":true,"configuration":{"port":1}}""")}]")
+        session.savePluginSettings("tides", Json.parseToJsonElement("""{"port":2}""") as JsonObject, enables = false)
+        assertEquals("""POST $LIST/tides/config {"enabled":false,"enableLogging":true,"configuration":{"port":2}}""", boat.answers.single())
+        boat.answers.clear()
+        answer(LIST, "[${plugin("tides", "null")}]")
+        session.savePluginSettings("tides", Json.parseToJsonElement("""{"port":3}""") as JsonObject, enables = true)
+        assertEquals("""POST $LIST/tides/config {"configuration":{"port":3},"enabled":true}""", boat.answers.single())
         coroutineContext.cancelChildren()
     }
 }
