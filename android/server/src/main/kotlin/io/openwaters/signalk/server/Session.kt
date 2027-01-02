@@ -15,6 +15,7 @@ import io.openwaters.signalk.core.Housekeeping
 import io.openwaters.signalk.core.Meta
 import io.openwaters.signalk.core.Notice
 import io.openwaters.signalk.core.Permission
+import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
 import io.openwaters.signalk.core.array
@@ -679,6 +680,21 @@ class Session(
             ?: throw ServerError(200, "Signal K answered with something else.")
         // Whatever took the write doesn't always say why it failed.
         if (status >= 400) throw ServerError(status, reply["message"].string.orEmpty())
+    }
+
+    // Pages of settings
+
+    /** What the server has for a page of settings. Anything else that answers would be an empty form, and saving that would lose what is there. */
+    suspend fun load(file: SettingsFile): JsonObject = reachable().ask(file.load) as? JsonObject ?: throw IOException(UNREACHABLE)
+
+    /** Sends a page of settings, and remembers the restart that it waits for. */
+    suspend fun save(body: JsonObject, file: SettingsFile, restart: String?) {
+        // It goes on when whoever saved has left the page.
+        scope.async(line) {
+            val before = era
+            reachable().ask(file.saveTo, body, file.saveMethod)
+            if (restart != null && era == before) keepHouse { it.needsRestart(restart) }
+        }.await()
     }
 
     /** Takes one out of sight on this device. Nothing changes on the boat. */

@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { LOOKS, type Look } from '@/app/look'
 import { GRID, SPANS } from '@/home/grid'
 import type { Size } from '@/home/model'
+import { drawnAt, unitsOf } from '@/home/places'
 import { TYPES } from '@/widgets/catalog'
 import type { WidgetType } from '@/widgets/types'
 import { Widget } from '@/widgets/Widget'
@@ -148,6 +149,7 @@ function Type({ type, boxes, states }: { type: WidgetType; boxes: Boxes; states:
       type.sizes.map((size, index) => ({
         screen: screen as string,
         size,
+        drawn: size,
         box: boxes[boxOf(screen, size)],
         isFirst: index === 0
       }))
@@ -157,6 +159,8 @@ function Type({ type, boxes, states }: { type: WidgetType; boxes: Boxes; states:
       (scale > 2 ? largest : type.sizes).map((size, index) => ({
         screen: id,
         size,
+        // A tile this large shows what Home shows in as many cells.
+        drawn: drawnAt([0, 0, ...(unitsOf(size).map((cells) => cells * scale) as [number, number])], type.sizes),
         box: scaled(boxes[boxOf('tablet', size)], scale),
         isFirst: index === 0
       }))
@@ -209,11 +213,11 @@ function Type({ type, boxes, states }: { type: WidgetType; boxes: Boxes; states:
               <th scope="row" className="w-32 max-w-32 border-t py-3 font-medium">
                 {state.name}
               </th>
-              {columns.map(({ screen, size, box, isFirst }) => (
+              {columns.map(({ screen, size, drawn, box, isFirst }) => (
                 <td key={boxOf(screen, size)} className={cn('border-t py-3', between(isFirst))}>
                   <div data-tile={boxOf(screen, size)} style={box}>
                     <Tile>
-                      <Widget item={{ ...state.item, size }} context={state.context} />
+                      <Widget item={{ ...state.item, size: drawn }} context={state.context} />
                     </Tile>
                   </div>
                 </td>

@@ -1,5 +1,5 @@
 {
-  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has beside this file as <id>.json. `reported` lists the values the boat reports, by the id of the field, by the id of a graph's line, or by the path in `of` for the whole a field is part of. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. A field marked `required` is drawn whether or not the boat reports it, with nothing in it, and any other field the boat doesn't report is left out. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn. A graph draws its own value, as a number and as a line, and every further line the boat reports; where its past comes from changes none of that.",
+  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has beside this file as <id>.json. `reported` lists the values the boat reports, by the id of the field, or by the id of a graph's line. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. A field marked `required` is drawn whether or not the boat reports it, with nothing in it, and any other field the boat doesn't report is left out. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn. A graph draws its own value, as a number and as a line, and every further line the boat reports; where its past comes from changes none of that.",
   "cases": [
     {
       "name": "Number at 1x1, with everything reported",
@@ -117,24 +117,24 @@
       "name": "Tank at 1x2, with everything reported",
       "widget": "tank",
       "size": "1x2",
-      "reported": ["level", "volume", "capacity"],
-      "shows": ["level", "volume", "capacity"],
+      "reported": ["level", "volume"],
+      "shows": ["level", "volume"],
       "main": "level"
     },
     {
       "name": "Tank at 1x1, with everything reported",
       "widget": "tank",
       "size": "1x1",
-      "reported": ["level", "volume", "capacity"],
-      "shows": ["level"],
+      "reported": ["level", "volume"],
+      "shows": ["level", "volume"],
       "main": "level"
     },
     {
       "name": "Tank at 2x1, with everything reported",
       "widget": "tank",
       "size": "2x1",
-      "reported": ["level", "volume", "capacity"],
-      "shows": ["level", "volume", "capacity"],
+      "reported": ["level", "volume"],
+      "shows": ["level", "volume"],
       "main": "level"
     },
     {
@@ -319,82 +319,47 @@
       "shows": []
     },
     {
-      "name": "Tank at 1x1 with its volume in a warning zone shows the volume of its capacity",
+      "name": "Tank at 1x1 with its volume in a warning zone shows the level and the volume",
       "widget": "tank",
       "size": "1x1",
-      "reported": ["level", "volume", "capacity"],
+      "reported": ["level", "volume"],
       "states": {
         "volume": "warn"
       },
-      "shows": ["level", "volume", "capacity"],
-      "main": "level"
-    },
-    {
-      "name": "Tank at 1x1 with its capacity in an alarm zone shows the volume of its capacity",
-      "widget": "tank",
-      "size": "1x1",
-      "reported": ["level", "volume", "capacity"],
-      "states": {
-        "capacity": "alarm"
-      },
-      "shows": ["level", "volume", "capacity"],
-      "main": "level"
-    },
-    {
-      "name": "Tank at 1x2 that reports no capacity shows the volume alone",
-      "widget": "tank",
-      "size": "1x2",
-      "reported": ["level", "volume"],
       "shows": ["level", "volume"],
       "main": "level"
     },
     {
-      "name": "Tank at 1x2 that reports no volume shows its capacity",
+      "name": "Tank at 1x2 that reports only its level shows that alone",
       "widget": "tank",
       "size": "1x2",
-      "reported": ["level", "capacity"],
-      "shows": ["level", "capacity"],
+      "reported": ["level"],
+      "shows": ["level"],
       "main": "level"
     },
     {
-      "name": "Tank at 1x2 that reports no level leads with its volume of its capacity",
+      "name": "Tank at 1x2 that reports only its volume shows that alone",
       "widget": "tank",
       "size": "1x2",
-      "reported": ["volume", "capacity"],
-      "shows": ["volume", "capacity"],
+      "reported": ["volume"],
+      "shows": ["volume"],
       "main": "volume"
     },
     {
-      "name": "Tank at 2x1 that reports no capacity shows the volume alone",
+      "name": "Tank at 2x1 that reports only its level shows that alone",
       "widget": "tank",
       "size": "2x1",
-      "reported": ["level", "volume"],
-      "shows": ["level", "volume"],
+      "reported": ["level"],
+      "shows": ["level"],
       "main": "level"
     },
     {
-      "name": "Tank at 2x1 that reports no volume shows its capacity",
+      "name": "Tank at 2x1 that reports only its volume shows that alone",
       "widget": "tank",
       "size": "2x1",
-      "reported": ["level", "capacity"],
-      "shows": ["level", "capacity"],
-      "main": "level"
-    },
-    {
-      "name": "Tank at 2x1 that reports no level leads with its volume of its capacity",
-      "widget": "tank",
-      "size": "2x1",
-      "reported": ["volume", "capacity"],
-      "shows": ["volume", "capacity"],
+      "reported": ["volume"],
+      "shows": ["volume"],
       "main": "volume"
-    },
-    {
-      "name": "Tank at 1x1 that reports only its capacity shows that alone",
-      "widget": "tank",
-      "size": "1x1",
-      "reported": ["capacity"],
-      "shows": ["capacity"],
-      "main": "capacity"
     },
     {
       "name": "Engine at 2x2 that reports no revolutions leads with its coolant temperature",

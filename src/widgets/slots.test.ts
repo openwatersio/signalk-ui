@@ -79,6 +79,19 @@ describe('slotData', () => {
     expect(slotData({ path: course.path }, contextOf(course))).toMatchObject({ text: '180°', unit: undefined })
   })
 
+  it('has no sign on what reads as zero', () => {
+    const read = (value: number, displayUnits: object) => {
+      const it = item('a.b', value, { units: 's', displayUnits })
+      return slotData({ path: it.path }, contextOf(it)).text
+    }
+    const plain = { formula: 'value', symbol: 's', displayFormat: '0.0' }
+    expect(read(-0.04, plain)).toBe('0.0')
+    expect(read(-0.06, plain)).toBe('-0.1')
+    const clock = { formula: 'formatDurationHMS(value)', symbol: 's' }
+    expect(read(-0.3, clock)).toBe('00:00:00')
+    expect(read(-61, clock)).toBe('-00:01:01')
+  })
+
   it('gives a heading whole degrees unless something was chosen for it', () => {
     const degree = { formula: 'value * 57.2958', symbol: '°' }
     const definitions = { rad: { conversions: { degree, turn: { formula: 'value / 6.283185', symbol: 'turn' } } } }

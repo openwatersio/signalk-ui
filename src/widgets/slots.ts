@@ -205,7 +205,9 @@ export function slotData(
   }
   const parts = (n: number, places = decimals) => {
     if (isSided) return { ...angle(n, places), unit: undefined, widest: angle(Math.PI, places).text }
-    const { text, unit } = numberParts(n, display, stored, places)
+    const { text: given, unit } = numberParts(n, display, stored, places)
+    // A value that hovers at zero would otherwise gain and lose a sign.
+    const text = given.replace(/^-(?=[^1-9]*0[^1-9]*$)/, '')
     // A degree or percent sign belongs against the number, where a longer unit gets a line of its own.
     return SIGNS.has(unit ?? '') ? { text: withUnit(text, unit), unit: undefined } : { text, unit }
   }

@@ -27,14 +27,17 @@ jobs:
 
       - name: Check the lockfile regenerates from package.json
         run: |
-          git ls-files --error-unmatch package-lock.json demo/package-lock.json
+          git ls-files --error-unmatch package-lock.json demo/package-lock.json test/signalk-server/package-lock.json
           npm install --package-lock-only --ignore-scripts
           npm install --package-lock-only --ignore-scripts --prefix demo
-          git diff --exit-code -- package-lock.json demo/package-lock.json
+          npm install --package-lock-only --ignore-scripts --prefix test/signalk-server
+          git diff --exit-code -- package-lock.json demo/package-lock.json test/signalk-server/package-lock.json
 
       - name: Check every package resolves from the npm registry
         # One file at a time: given both as {a,b}, lockfile-lint checks only the first and passes.
         run: |
-          for file in package-lock.json demo/package-lock.json; do
-            npx -y lockfile-lint@5.0.1 --path "$file" --allowed-hosts npm --validate-https --validate-integrity --validate-package-names
-          done
+          check() { npx -y lockfile-lint@5.0.1 --path "$@" --allowed-hosts npm --validate-https --validate-integrity --validate-package-names; }
+          check package-lock.json
+          check demo/package-lock.json
+          # Older versions that @isaacs/cliui asks for under another name.
+          check test/signalk-server/package-lock.json --allowed-package-name-aliases string-width-cjs:string-width strip-ansi-cjs:strip-ansi wrap-ansi-cjs:wrap-ansi
