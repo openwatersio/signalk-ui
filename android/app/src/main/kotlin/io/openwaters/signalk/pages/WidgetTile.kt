@@ -16,10 +16,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -31,31 +37,87 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.openwaters.signalk.LocalPhoto
 import io.openwaters.signalk.core.CellSize
+import io.openwaters.signalk.core.DashboardPlace
 import io.openwaters.signalk.core.WidgetDrawing
-import io.openwaters.signalk.core.placesOf
 import io.openwaters.signalk.icon
 import io.openwaters.signalk.label
+import kotlin.math.roundToInt
 
-/** Places what is on Home in columns, in order. A later thing moves up into a gap it fits, as on the web. */
+/** Whether what is on a dashboard touches, so nothing has corners of its own, nor a surface except over a photo. */
+val LocalTouching = compositionLocalOf { false }
+
+/** What a thing on a dashboard is on. */
 @Composable
-fun HomeGrid(sizes: List<CellSize>, columns: Int, rowHeight: Dp, spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val places = placesOf(sizes, columns)
-    Layout(content, modifier) { children, constraints ->
-        val gap = spacing.roundToPx()
-        val row = rowHeight.roundToPx()
-        val width = (constraints.maxWidth - (columns - 1) * gap) / columns
-        fun length(count: Int, cell: Int) = count * (cell + gap) - gap
-        val placed = children.zip(sizes).map { (child, size) ->
-            child.measure(Constraints.fixed(length(minOf(size.columns, columns), width), length(size.rows, row)))
+fun TileSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val isTouching = LocalTouching.current
+    Surface(
+        modifier, shape = if (isTouching) RectangleShape else MaterialTheme.shapes.large,
+        color = if (isTouching && LocalPhoto.current == null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+        content = content,
+    )
+}
+
+/**
+ * Draws each thing on a dashboard where it is on the grid, with half the space between two around it.
+ *
+ * @param lined the places that have a line around them when things touch. There is one between two, and none at the sides of the screen.
+ */
+@Composable
+fun Board(
+    places: List<DashboardPlace>, lined: List<DashboardPlace>, columns: Int, rows: Int, rowHeight: Dp, spacing: Dp, modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val isPhoto = LocalPhoto.current != null
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    // Fainter over a photo and on a dark page, where the theme's stands out.
+    val line = if (isPhoto) Color.White.copy(alpha = 0.14f) else if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) outline.copy(alpha = 0.5f) else outline
+    val edges = remember(lined, columns) { edgesOf(lined, columns) }
+    val lines = if (spacing > 0.dp) Modifier else Modifier.drawWithContent {
+        drawContent()
+        val stroke = 1.dp.toPx()
+        edges.forEach { (column, row, isUpright) ->
+            val from = Offset(edge(column, columns, size.width.toInt(), layoutDirection).toFloat(), (row * rowHeight.toPx()).roundToInt().toFloat())
+            val to = if (isUpright) Offset(from.x, ((row + 1) * rowHeight.toPx()).roundToInt().toFloat())
+            else Offset(edge(column + 1, columns, size.width.toInt(), layoutDirection).toFloat(), from.y)
+            drawLine(line, from, to, stroke)
         }
-        val bottom = places.zip(sizes).maxOfOrNull { (cell, size) -> cell.row + size.rows } ?: 0
-        layout(constraints.maxWidth, length(bottom, row).coerceAtLeast(0)) {
-            placed.zip(places).forEach { (child, cell) -> child.placeRelative(cell.column * (width + gap), cell.row * (row + gap)) }
+    }
+    Layout(content, modifier.then(lines)) { children, constraints ->
+        val inset = (spacing / 2).roundToPx()
+        fun down(row: Int) = (row * rowHeight.toPx()).roundToInt()
+        fun across(column: Int) = (column * constraints.maxWidth.toFloat() / columns).roundToInt()
+        val placed = children.zip(places).map { (child, place) ->
+            val width = across(place.column + place.width) - across(place.column) - 2 * inset
+            val height = down(place.row + place.height) - down(place.row) - 2 * inset
+            child.measure(Constraints.fixed(width.coerceAtLeast(0), height.coerceAtLeast(0)))
+        }
+        layout(constraints.maxWidth, down(rows)) {
+            placed.zip(places).forEach { (child, place) -> child.placeRelative(across(place.column) + inset, down(place.row) + inset) }
         }
     }
 }
+
+private fun edge(column: Int, columns: Int, width: Int, direction: LayoutDirection): Int {
+    val across = (column * width.toFloat() / columns).roundToInt()
+    return if (direction == LayoutDirection.Rtl) width - across else across
+}
+
+/** One side of one cell: to the left of it when upright, and above it otherwise. */
+internal data class Edge(val column: Int, val row: Int, val isUpright: Boolean)
+
+internal fun edgesOf(places: List<DashboardPlace>, columns: Int): Set<Edge> = places.flatMap { place ->
+    val upright = (place.row until place.row + place.height).flatMap { row ->
+        listOf(place.column, place.column + place.width).filter { it in 1 until columns }.map { Edge(it, row, isUpright = true) }
+    }
+    val level = (place.column until place.column + place.width).flatMap { column ->
+        listOf(place.row, place.row + place.height).map { Edge(column, it, isUpright = false) }
+    }
+    upright + level
+}.toSet()
 
 /**
  * A widget on Home: its name with a mark when something in it is in an alarm zone, and its values. A touch opens the first of them.
@@ -67,7 +129,7 @@ fun WidgetTile(
     drawing: WidgetDrawing, size: CellSize, onValue: (String) -> Unit, modifier: Modifier = Modifier, onSwitch: (suspend (String, Boolean) -> Unit)? = null,
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+    TileSurface(modifier) {
         val opens = drawing.opens
         // A control in it has words of its own, which a screen reader finds inside the tile.
         val said = listOfNotNull(drawing.title, drawing.note ?: drawing.spoken, drawing.level?.label, drawing.message).filter { it.isNotEmpty() }.joinToString()

@@ -26,6 +26,34 @@ class HomeTest {
         assertEquals(listOf("b", "a"), Home.of(apps, home, null).items(null).map { it.id })
     }
 
+    /** The sizes in the web's chart.test.ts, and each side of the ones its FramePage.tsx goes by. */
+    @Test fun aWholeDashboardShowsWhereTheWebShowsOne() {
+        val (wide, upright) = DashboardGrid.WIDE to DashboardGrid.UPRIGHT
+        val sizes = listOf(
+            (940 to 820) to wide, (724 to 1180) to upright, (648 to 1133) to upright, (390 to 786) to null, (748 to 390) to null,
+            (1280 to 800) to wide, (768 to 1024) to upright, (600 to 960) to upright, (560 to 480) to wide, (800 to 800) to wide,
+            (599 to 960) to null, (559 to 500) to null, (390 to 844) to null, (844 to 390) to null, (1024 to 479) to null,
+        )
+        for ((size, grid) in sizes) assertEquals("$size", grid, DashboardGrid.fitting(size.first.toFloat(), size.second.toFloat()))
+    }
+
+    @Test fun aWholeDashboardHasItsPanesAndItsSpace() {
+        val home = Json.parseToJsonElement("""{"pages":[{"spacing":"none","items":[
+            {"type":"frame","id":"x1","app":"b","places":{"8x6":[0,0,6,6]}},{"type":"frame","id":"x2","app":"signalk-gone","places":{"8x6":[6,0,2,2]}},
+            {"type":"app","id":"b","places":{"8x6":[7,5,1,1]}},{"type":"app","id":"gone","places":{"8x6":[6,5,1,1]}},
+            {"type":"widget","id":"w","widget":"number","size":"1x1","places":{"8x6":[6,2,2,2]}}]},{"items":[]},{"spacing":"odd","items":[]}]}""")
+        val app = BoatApp("b", "Bee", null, "/")
+        val dashboards = Home.of(listOf(app), home, null).dashboards(null)
+        assertEquals(listOf("none", "loose", "loose"), dashboards.map { it.spacing.id })
+        val placed = dashboards.first().placed(DashboardGrid.WIDE)
+        assertEquals(listOf("x1", "x2", "w", "b"), placed.map { it.id })
+        assertEquals(Dashboard.Content.Pane(app, "Bee"), placed[0].content)
+        assertEquals(Dashboard.Content.Pane(null, "Gone"), placed[1].content)
+        assertEquals(DashboardPlace(6, 2, 2, 2), placed[2].place)
+        assertEquals("The largest it comes in", CellSize.WIDE, (placed[2].content as Dashboard.Content.Item).item.size)
+        assertEquals("As a list", listOf("b", "w"), dashboards.first().listed(4).map { it.id })
+    }
+
     @Test fun eachDashboardHasItsOwnNumbers() {
         fun speed(id: String) = """{"type":"widget","id":"$id","widget":"number","paths":{"value":{"path":"navigation.speedOverGround"}}}"""
         val home = Json.parseToJsonElement("""{"pages":[{"items":[${speed("one")}]},{"name":"Sailing","icon":"sailboat","items":[${speed("two")}]}]}""")

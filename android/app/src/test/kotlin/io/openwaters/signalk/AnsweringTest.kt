@@ -1109,6 +1109,34 @@ class AnsweringTest {
         compose.waitUntil(10_000) { navigator.current == Screen.Home }
     }
 
+    private fun wholeDashboard() {
+        fun number(id: String, path: String, place: String) =
+            """{"type":"widget","id":"$id","widget":"number","options":{"label":"$id"},"paths":{"value":{"path":"$path"}},"places":{"8x6":$place}}"""
+        home = """{"home":{"pages":[{"spacing":"none","items":[${number("One", "a.b", "[0,0,4,3]")},${number("Two", "a.c", "[4,0,4,2]")},
+            {"type":"frame","id":"x","app":"signalk-gone","places":{"8x6":[4,2,4,4]}}]}]}}"""
+        arrive()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("One", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun tile(name: String) = compose.onNode(hasContentDescription(name, substring = true)).fetchSemanticsNode().boundsInRoot
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun aTabletHasEverythingWhereItWasPut() {
+        wholeDashboard()
+        see("Gone isn’t here")
+        val (one, two) = tile("One") to tile("Two")
+        assertEquals("They touch", one.right, two.left, 1f)
+        assertEquals(one.width, two.width, 2f)
+        assertEquals(1.5f, one.height / two.height, 0.02f)
+    }
+
+    @Test fun aPhoneHasAListOfThem() {
+        wholeDashboard()
+        assertFalse(isThere("Gone isn’t here"))
+        assertEquals(tile("One").height, tile("Two").height, 1f)
+    }
+
     @Test fun aDashboardThatIsGoneShowsTheFirstAndBackLeaves() {
         dashboards("Sailing")
         arrive()

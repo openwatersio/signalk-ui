@@ -1,6 +1,8 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * A widget on Home, as someone saved it in the web UI. Anything can be in the server's storage, so what is read from it is
@@ -35,6 +37,12 @@ enum class CellSize(val columns: Int, val rows: Int) {
         internal fun drawnIn(width: Int, height: Int, sizes: List<CellSize>) = sizes.filter { width >= it.columns && height >= it.rows }
             .maxByOrNull { it.columns * it.rows * 2 + if ((it.columns > it.rows) == (width >= height)) 1 else 0 } ?: sizes.firstOrNull() ?: SMALL
     }
+}
+
+/** The same widget at the largest size it comes in that a place has room for. */
+internal fun Widget.filling(place: DashboardPlace): Widget {
+    val size = CellSize.drawnIn(place.width, place.height, WidgetFile.ALL[kind]?.sizes ?: CellSize.entries)
+    return Widget(id, JsonObject((fields as? JsonObject).orEmpty() + ("size" to JsonPrimitive(size.id))))
 }
 
 /** A place in Home's grid, counted from the top left. */

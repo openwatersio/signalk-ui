@@ -20,7 +20,18 @@ enum class DashboardGrid(val id: String, val columns: Int, val rows: Int) {
     WIDE("8x6", 8, 6),
 
     /** The same cells on a screen taller than it is wide. */
-    UPRIGHT("6x8", 6, 8),
+    UPRIGHT("6x8", 6, 8);
+
+    companion object {
+        /**
+         * The grid for a window of this size, or none when it has no room for a whole dashboard and shows a list. The web goes
+         * by the same sizes.
+         */
+        fun fitting(width: Float, height: Float): DashboardGrid? {
+            val isWide = width > height && width >= 560
+            return if (height < 480 || !isWide && width < 600) null else if (height > width) UPRIGHT else WIDE
+        }
+    }
 }
 
 /**
