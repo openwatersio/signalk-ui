@@ -13,6 +13,9 @@ public struct Access: Sendable, Equatable {
     /// The single sign-on the boat uses, if any.
     public let singleSignOn: String?
 
+    /// Whether the server keeps what this person arranges, such as dashboards of their own.
+    public var keepsOwn: Bool { isSignedIn && canWrite }
+
     public var canSignIn: Bool { !isOpen && !isSignedIn }
 
     /// Whether an answer is the server's at all. A proxy can answer in its place, and that says nothing about a sign-in.

@@ -50,7 +50,8 @@ import {
   remove,
   removePage,
   replace,
-  shownOn
+  shownOn,
+  withIds
 } from '@/home/layout'
 import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
 import {
@@ -229,10 +230,8 @@ export function HomePage() {
   const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isKnown
   const edit = () => {
     if (!isReady) return
-    // Every page gets an id to be known by, so one is still known when the pages are moved around. Giving them
-    // isn't a change by itself.
-    const ids = pageIds(saved)
-    const identified = saved.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
+    // Giving them ids isn't a change by itself.
+    const identified = withIds(saved)
     setFrom({ pages: identified, saved: layout.pages, on: pageId, isNamed })
     setDraft(identified)
     return identified

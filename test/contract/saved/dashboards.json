@@ -1,5 +1,5 @@
 {
-  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what the iOS and Android apps make of them. The web UI and both apps run this file as it is, with no copy, so the saved format can't change for one of them alone. `dashboards` has what is installed, what `own` and `boat` hold, and each dashboard as the apps show it: its `name`, its `icon` or null for a plain one, and its `things` in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list. `saves` has `pages`, something done to the dashboard `on` with the web UI's own code, the pages that `saved` leaves, and the `dashboards` the apps show of those: `places` arranges it on `grid`, and `app` puts an app there, running in place when `isPane`, with `new` as the id it is given. `places` has the saved `pages` and where each thing that shows on the dashboard `on` is, on the wide grid of 8 by 6 and the upright one of 6 by 8, as `[column, row, width, height]` by id. `bar` has the dashboards and the places `after` them that come before Notifications and Settings, and what a phone's bar shows of the menu and what is behind More. The widgets are numbers at 1x1 and 2x1 or of a kind nobody has, since each app has its own copy of the kinds and their sizes. One case has an engine, for the smallest a kind comes in.",
+  "about": "Dashboards as the web UI saves them under `home` in the server's application data, and what the iOS and Android apps make of them. The web UI and both apps run this file as it is, with no copy, so the saved format can't change for one of them alone. `dashboards` has what is installed, what `own` and `boat` hold, and each dashboard as the apps show it: its `name`, its `icon` or null for a plain one, and its `things` in the order of its list, an app or an app frame as `app`, each app once, and a widget as `widget` with the `size` it is drawn at. `places` and `place` say where a thing is on a larger screen's grid, and don't change that list. `saves` has `pages`, something done to the dashboard `on` with the web UI's own code, the pages that `saved` leaves, and the `dashboards` the apps show of those: `places` arranges it on `grid`, and `app` puts an app there, running in place when `isPane`, with `new` as the id it is given. `places` has the saved `pages` and where each thing that shows on the dashboard `on` is, on the wide grid of 8 by 6 and the upright one of 6 by 8, as `[column, row, width, height]` by id. `bar` has the dashboards and the places `after` them that come before Notifications and Settings, and what a phone's bar shows of the menu and what is behind More. The widgets are numbers at 1x1 and 2x1 or of a kind nobody has, since each app has its own copy of the kinds and their sizes. One case has an engine, for the smallest a kind comes in. `edits` has `pages`, what someone does to the list of dashboards, in order, and the pages that `saved` leaves, each with its id, which editing writes on it. `add` puts an empty one last, with `new` as the id it is given, `move` takes one from a place to another, `remove` takes one away, and `change` gives one a name or an icon.",
   "dashboards": [
     {
       "name": "shows a dashboard arranged on the wide grid in the order of its list",
@@ -1369,6 +1369,575 @@
               "app": "b"
             }
           ]
+        }
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "name": "adding one after the first writes its name, a tight spacing and an empty list, and leaves the first as it was",
+      "pages": [
+        {
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "do": [
+        {
+          "add": true
+        }
+      ],
+      "saved": [
+        {
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ],
+          "id": "home"
+        },
+        {
+          "id": "new",
+          "name": "Dashboard 2",
+          "spacing": "tight",
+          "items": []
+        }
+      ]
+    },
+    {
+      "name": "adding one to a list with none keeps an empty first",
+      "pages": [],
+      "do": [
+        {
+          "add": true
+        }
+      ],
+      "saved": [
+        {
+          "items": [],
+          "id": "home"
+        },
+        {
+          "id": "new",
+          "name": "Dashboard 2",
+          "spacing": "tight",
+          "items": []
+        }
+      ]
+    },
+    {
+      "name": "adding one takes the next number no dashboard is called by",
+      "pages": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "a",
+          "name": "Dashboard 3",
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "add": true
+        }
+      ],
+      "saved": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "a",
+          "name": "Dashboard 3",
+          "items": []
+        },
+        {
+          "id": "new",
+          "name": "Dashboard 4",
+          "spacing": "tight",
+          "items": []
+        }
+      ]
+    },
+    {
+      "name": "a name is trimmed, and an empty one goes back to what it has by its place",
+      "pages": [
+        {
+          "id": "home",
+          "name": "Cockpit",
+          "items": []
+        },
+        {
+          "id": "a",
+          "name": "Sail",
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "change": 0,
+          "name": "  "
+        },
+        {
+          "change": 1,
+          "name": " Sailing "
+        }
+      ],
+      "saved": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "a",
+          "name": "Sailing",
+          "items": []
+        }
+      ]
+    },
+    {
+      "name": "an icon changes without the name, and keeps what a newer version saved with it",
+      "pages": [
+        {
+          "id": "a",
+          "name": "Sailing",
+          "icon": "wind",
+          "later": {
+            "x": [1, null, true]
+          },
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              },
+              "later": 2.5
+            },
+            {
+              "type": "later",
+              "id": "n"
+            }
+          ]
+        }
+      ],
+      "do": [
+        {
+          "change": 0,
+          "icon": "sailboat"
+        }
+      ],
+      "saved": [
+        {
+          "id": "a",
+          "name": "Sailing",
+          "icon": "sailboat",
+          "later": {
+            "x": [1, null, true]
+          },
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              },
+              "later": 2.5
+            },
+            {
+              "type": "later",
+              "id": "n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "moving the first keeps its name and its house",
+      "pages": [
+        {
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "a",
+          "name": "Sailing",
+          "icon": "wind",
+          "items": []
+        },
+        {
+          "id": "b",
+          "name": "Tanks",
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "move": [0, 2]
+        }
+      ],
+      "saved": [
+        {
+          "id": "a",
+          "name": "Sailing",
+          "icon": "wind",
+          "items": []
+        },
+        {
+          "id": "b",
+          "name": "Tanks",
+          "items": []
+        },
+        {
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ],
+          "id": "home",
+          "name": "Home",
+          "icon": "home"
+        }
+      ]
+    },
+    {
+      "name": "moving one without a name keeps the one it had by its place",
+      "pages": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "a",
+          "items": []
+        },
+        {
+          "id": "b",
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "move": [2, 0]
+        }
+      ],
+      "saved": [
+        {
+          "id": "b",
+          "items": [],
+          "name": "Dashboard 3"
+        },
+        {
+          "id": "home",
+          "items": [],
+          "name": "Home",
+          "icon": "home"
+        },
+        {
+          "id": "a",
+          "items": [],
+          "name": "Dashboard 2"
+        }
+      ]
+    },
+    {
+      "name": "moving the first with an id that is not home gives it no house",
+      "pages": [
+        {
+          "id": "x",
+          "items": []
+        },
+        {
+          "id": "a",
+          "name": "Sailing",
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "move": [0, 1]
+        }
+      ],
+      "saved": [
+        {
+          "id": "a",
+          "name": "Sailing",
+          "items": []
+        },
+        {
+          "id": "x",
+          "items": [],
+          "name": "Home"
+        }
+      ]
+    },
+    {
+      "name": "removing the first leaves the next one its name",
+      "pages": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "a",
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "do": [
+        {
+          "remove": 0
+        }
+      ],
+      "saved": [
+        {
+          "id": "a",
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ],
+          "name": "Dashboard 2"
+        }
+      ]
+    },
+    {
+      "name": "the last one stays",
+      "pages": [
+        {
+          "id": "home",
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "do": [
+        {
+          "remove": 0
+        }
+      ],
+      "saved": [
+        {
+          "id": "home",
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "one worked out from the boat keeps its template when it is named and moved",
+      "pages": [
+        {
+          "id": "home",
+          "items": []
+        },
+        {
+          "id": "u",
+          "preset": "underway",
+          "name": "Underway",
+          "icon": "sailboat",
+          "hidden": ["x"],
+          "order": ["a"],
+          "sizes": {
+            "a": "2x1"
+          },
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "change": 1,
+          "name": "Passage"
+        },
+        {
+          "move": [1, 0]
+        }
+      ],
+      "saved": [
+        {
+          "id": "u",
+          "preset": "underway",
+          "hidden": ["x"],
+          "order": ["a"],
+          "sizes": {
+            "a": "2x1"
+          },
+          "items": [],
+          "name": "Passage",
+          "icon": "sailboat"
+        },
+        {
+          "id": "home",
+          "items": [],
+          "name": "Home",
+          "icon": "home"
+        }
+      ]
+    },
+    {
+      "name": "places and spacing stay with the things on a dashboard that moves",
+      "pages": [
+        {
+          "id": "home",
+          "spacing": "loose",
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              },
+              "places": {
+                "9x6": [0, 0, 2, 2]
+              }
+            },
+            {
+              "type": "frame",
+              "id": "f",
+              "app": "chart",
+              "place": [0, 0, 12, 8]
+            },
+            {
+              "type": "app",
+              "id": "chart"
+            }
+          ]
+        },
+        {
+          "id": "a",
+          "name": "Sailing",
+          "items": []
+        }
+      ],
+      "do": [
+        {
+          "move": [1, 0]
+        },
+        {
+          "add": true
+        },
+        {
+          "remove": 0
+        }
+      ],
+      "saved": [
+        {
+          "id": "home",
+          "spacing": "loose",
+          "items": [
+            {
+              "type": "widget",
+              "id": "sog",
+              "widget": "number",
+              "paths": {
+                "value": {
+                  "path": "navigation.sog"
+                }
+              },
+              "places": {
+                "9x6": [0, 0, 2, 2]
+              }
+            },
+            {
+              "type": "frame",
+              "id": "f",
+              "app": "chart",
+              "place": [0, 0, 12, 8]
+            },
+            {
+              "type": "app",
+              "id": "chart"
+            }
+          ],
+          "name": "Home",
+          "icon": "home"
+        },
+        {
+          "id": "new",
+          "name": "Dashboard 3",
+          "spacing": "tight",
+          "items": []
         }
       ]
     }

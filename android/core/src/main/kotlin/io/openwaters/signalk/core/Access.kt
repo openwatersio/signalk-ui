@@ -14,6 +14,9 @@ data class Access(
     /** With security off, everyone is an admin and nobody has to ask. */
     val isOpen: Boolean = false,
 ) {
+    /** Whether the server keeps what this person arranges, such as dashboards of their own. */
+    val keepsOwn get() = canWrite && !isOpen
+
     companion object {
         fun of(login: JsonElement): Access {
             if (login["authenticationRequired"].bool == false)

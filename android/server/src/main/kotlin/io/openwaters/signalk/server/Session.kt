@@ -11,6 +11,7 @@ import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
 import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Home
+import io.openwaters.signalk.core.SavedDashboards
 import io.openwaters.signalk.core.Housekeeping
 import io.openwaters.signalk.core.Meta
 import io.openwaters.signalk.core.Notice
@@ -219,6 +220,10 @@ data class HomeState(
     val error: String? = null,
     /** Whether what the boat arranged for everyone has never been read, so [home] may lack dashboards that are there. */
     val isPartial: Boolean = false,
+    /** Whether the dashboards can be changed. Not while what shows may be old, since saving it could replace something newer. */
+    val canEdit: Boolean = false,
+    /** Whether this person has dashboards of their own in place of the boat's. */
+    val hasOwn: Boolean = false,
 ) {
     val installed get() = home?.installed.orEmpty()
 }
@@ -976,6 +981,7 @@ class Session(
         // It needs none of what Home does, and may be how someone fixes that.
         if (Access.of(login).isAdmin) launch { findSettings(http) }
         _home.update { it.copy(error = null) }
+        val current = ++homeReads
         try {
             coroutineScope {
                 val webapps = async { http.ask("/skServer/webapps") }
@@ -985,16 +991,76 @@ class Session(
                     // Without it the last one read keeps showing, and before any there is still every app to open.
                     try { Result.success(if (isSecure) arrangement(http, "global") else null) } catch (error: IOException) { Result.failure(error) }
                 }
-                val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
+                val own = async { if (Access.of(login).keepsOwn) arrangement(http, "user") else dashboardsHere }
                 val read = boat.await()
                 val kept = boatHome
-                val home = Home.of(BoatApp.from(webapps.await()), own.await(), if (read.isSuccess) read.getOrNull() else kept?.value)
+                val ownHome = own.await()
+                val home = Home.of(BoatApp.from(webapps.await()), ownHome, if (read.isSuccess) read.getOrNull() else kept?.value)
+                // Changed while this was on its way.
+                if (current != homeReads) return@coroutineScope
                 if (read.isSuccess) boatHome = Kept(read.getOrNull())
-                _home.update { it.copy(home = home, isLoading = false, error = null, isPartial = read.isFailure && kept == null) }
+                val hasOwn = ownHome["pages"] is JsonArray
+                _home.update {
+                    it.copy(
+                        home = home, isLoading = false, error = null, isPartial = read.isFailure && kept == null,
+                        canEdit = home.isArranged && (read.isSuccess || hasOwn), hasOwn = hasOwn,
+                    )
+                }
             }
         } catch (error: IOException) {
-            _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
+            if (current == homeReads) _home.update { it.copy(isLoading = false, error = wordsFor(error), canEdit = false) }
         }
+    }
+
+    /** How many times Home was asked for or changed. An answer from before the last time is out of date. */
+    private var homeReads = 0
+
+    /** The dashboards kept on this device, as the server would answer with them. */
+    private val dashboardsHere get() = saved.value.dashboards?.let { JsonObject(mapOf("pages" to it)) }
+
+    /** Saves the dashboards for this person, on the server or, when it keeps none for them, here. */
+    suspend fun save(dashboards: SavedDashboards) = changeHome { http, before ->
+        val pages = JsonArray(dashboards.pages)
+        saveOwn(http, before, pages)
+        show(JsonObject(mapOf("pages" to pages)))
+    }
+
+    /** Back to the boat's dashboards. */
+    suspend fun undoDashboards() = changeHome { http, before ->
+        // Taking them away fails on the server when they are already gone, so something that doesn't read as dashboards
+        // takes their place.
+        saveOwn(http, before, JsonObject(emptyMap()))
+        show(null)
+    }
+
+    /** Makes these what everyone starts from. Someone's own still show in their place. */
+    suspend fun saveForEveryone(dashboards: SavedDashboards) = changeHome { http, before ->
+        val pages = JsonArray(dashboards.pages)
+        http.ask("${arrangementOf("global")}/home/pages", pages)
+        checkStill(before, http)
+        boatHome = Kept(JsonObject(mapOf("pages" to pages)))
+        if (!_home.value.hasOwn) show(null)
+    }
+
+    private suspend fun saveOwn(http: Http, before: Int, pages: JsonElement) {
+        if (state.value.access?.keepsOwn != true) return save { it.copy(dashboards = pages as? JsonArray) }
+        // Only the dashboards are sent, so what another device saves of the rest of Home stays.
+        http.ask("${arrangementOf("user")}/home/pages", pages)
+        checkStill(before, http)
+    }
+
+    /** Goes on when whoever asked has left the page. */
+    private suspend fun changeHome(change: suspend (http: Http, before: Int) -> Unit) = scope.async(line) {
+        if (!_home.value.canEdit) throw IOException("Home hasn’t loaded yet.")
+        // An answer already on its way would put back what this replaces, and so would one asked for meanwhile.
+        homeReads++
+        change(reachable(), era)
+    }.await()
+
+    private fun show(own: JsonElement?) {
+        homeReads++
+        val home = Home.of(_home.value.installed, own, boatHome?.value)
+        _home.update { it.copy(home = home, isLoading = false, error = null, canEdit = home.isArranged, hasOwn = own != null) }
     }
 
     /** The server lists the web UI even while it is off, so only its own address can tell. */
@@ -1017,7 +1083,9 @@ class Session(
 
     private var boatHome: Kept? = null
 
-    private suspend fun arrangement(http: Http, whose: String) = http.ask("/signalk/v1/applicationData/$whose/signalk-ui/1.0.0")["home"]
+    private suspend fun arrangement(http: Http, whose: String) = http.ask(arrangementOf(whose))["home"]
+
+    private fun arrangementOf(whose: String) = "/signalk/v1/applicationData/$whose/signalk-ui/1.0.0"
 
     /** Reads Home again. */
     suspend fun reloadHome() = withContext(line) {
@@ -1363,6 +1431,7 @@ class Session(
         _units.value = UnitsState()
         _home.value = HomeState()
         boatHome = null
+        homeReads++
         waitingForReturn?.cancel()
         dismissalReads++
         _housekeeping.value = HousekeepingState()
