@@ -151,6 +151,15 @@ public final class Session: Identifiable {
     @ObservationIgnored private var isBoatHomeCurrent = false
     /// Whether the dashboards can be changed. Not while what shows may be old, since saving it could replace something newer.
     public private(set) var canEditDashboards = false
+    /// The dashboards, in the order of the main menu, with what the boat's data puts on them. None until Home has loaded.
+    public private(set) var dashboards: [Dashboard] = []
+    /// Whether there may be more of them, which only the boat's data can tell. Nobody has arranged Home, and it hasn't been read yet.
+    public private(set) var isMissingDashboards = false
+    /// Whether the boat's data couldn't be read since the connection opened.
+    private var hasReadInVain = false
+    /// Whether to read the boat's data for them, whatever page shows. Once it has failed, a busy boat would send everything for
+    /// nothing, so that waits for a page that reads the data, or the next connection.
+    public var needsDataForDashboards: Bool { isMissingDashboards && !hasReadInVain }
     /// Whether this person has dashboards of their own in place of the boat's.
     public private(set) var hasOwnDashboards = false
     /// What this person and the boat chose to have behind Home. Missing until Home has loaded.
@@ -354,6 +363,7 @@ public final class Session: Identifiable {
         // Another boat may be at the address by the time it is used again.
         link = nil
         following = .nothing
+        hasReadInVain = false
         isDataOld = true
         loading?.cancel()
         loading = nil
@@ -377,6 +387,7 @@ public final class Session: Identifiable {
         boatHome = nil
         isBoatHomeCurrent = false
         (canEditDashboards, hasOwnDashboards) = (false, false)
+        (dashboards, isMissingDashboards) = ([], false)
         (background, photos, scene, arePhotosCurrent) = (nil, Photos(), nil, false)
         homeReads += 1
         hasWebUI = nil
@@ -948,6 +959,7 @@ public final class Session: Identifiable {
             hasOwnDashboards = ownHome?["pages"]?.array != nil
             canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
             home = .loaded(found)
+            findDashboards()
             background = ChosenBackground(
                 own: Background(ownHome?["background"]), boat: Background(boatHome?["background"]),
                 isBoatKnown: read != nil || background?.isBoatKnown == true)
@@ -966,7 +978,7 @@ public final class Session: Identifiable {
     /// Saves the dashboards for this person, on the server or, when it keeps none for them, here.
     public func save(_ dashboards: SavedDashboards) async throws {
         try await saveOwn(.array(dashboards.pages))
-        show(own: .object(["pages": .array(dashboards.pages)]))
+        show(own: .array(dashboards.pages))
     }
 
     /// Back to the boat's dashboards.
@@ -1030,12 +1042,22 @@ public final class Session: Identifiable {
         return try reachable()
     }
 
-    private func show(own: JSON?) {
-        guard let installed = home.value?.installed else { return }
-        let found = Home(installed: installed, own: own, boat: boatHome)
-        hasOwnDashboards = own != nil
+    private func show(own pages: JSON?) {
+        guard let found = home.value?.replacing(own: pages, boat: boatHome) else { return }
+        hasOwnDashboards = pages != nil
+        hasReadInVain = false
         canEditDashboards = found.isArranged && (isBoatHomeCurrent || hasOwnDashboards)
         home = .loaded(found)
+        findDashboards()
+    }
+
+    /// Works out which dashboards there are. Most of what comes from the boat changes nothing about them, and the whole menu is
+    /// drawn again when they change.
+    private func findDashboards() {
+        let found = home.value?.dashboards(data.value) ?? []
+        if found != dashboards { dashboards = found }
+        let isMissing = home.value?.isArranged == false && data.value == nil
+        if isMissing != isMissingDashboards { isMissingDashboards = isMissing }
     }
 
     /// The dashboards and the background kept on this device, as the server would answer with them.
@@ -1184,13 +1206,18 @@ public final class Session: Identifiable {
             do {
                 let tree = try await link.json("/signalk/v1/api/vessels/self?displayUnitsOverride=true")
                 if Task.isCancelled { return }
+                // Anything else says nothing of what the boat has, and would read as a boat without anything.
+                guard case .object = tree else { throw Self.notSignalK }
                 feed.load(tree: tree)
-                data = .loaded(feed.data)
+                showData()
                 showDoing()
                 isDataOld = false
             } catch is CancellationError {
             } catch {
+                // An answer that came as the connection ended says nothing of the next one.
+                if Task.isCancelled || self.link !== link { return }
                 feed.stopLoading()
+                hasReadInVain = true
                 if data.value == nil { data = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
             }
         }
@@ -1207,8 +1234,13 @@ public final class Session: Identifiable {
             redraw = nil
             showDoing()
             // Before the tree has come there is only part of the boat to show.
-            if following != .doing, data.value != nil { data = .loaded(feed.data) }
+            if following != .doing, data.value != nil { showData() }
         }
+    }
+
+    private func showData() {
+        data = .loaded(feed.data)
+        if home.value?.followsBoat == true { findDashboards() }
     }
 
     // MARK: - What Signal K itself needs

@@ -10,6 +10,7 @@ import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Permission
 import io.openwaters.signalk.core.SettingsFile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -894,6 +895,56 @@ class ServersTest {
         assertNull(session.home.value.error)
         assertEquals(false, session.home.value.isPartial)
         assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
+    }
+
+    /** Nobody arranged Home on this boat, so what it reports decides which dashboards there are. */
+    @Test fun showsADashboardForEachKindOfThingTheBoatHas() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.instead["/signalk/v1/api/vessels/self"] = { boat.json("""{"propulsion":{"port":{"revolutions":{"value":30}}}}""") }
+        val session = add(boat.url)
+        val before = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
+        assertEquals(listOf("Home"), before.dashboards.map { it.name })
+        assertTrue(before.isMissingDashboards)
+        val reader = launch(Dispatchers.Unconfined) { session.data.collect { if (it.isWhole) assertFalse("the dashboards came first", session.home.value.isMissingDashboards) } }
+        val found = withTimeout(5.seconds) { session.home.first { !it.isMissingDashboards } }
+        assertEquals(listOf("Home", "Engines"), found.dashboards.map { it.name })
+        assertEquals(listOf("engines:propulsion.port"), found.dashboards[1].items.map { it.id })
+        boat.say("tanks.fuel.0.currentLevel", "0.5")
+        withTimeout(5.seconds) { session.home.first { state -> state.dashboards.map { it.name } == listOf("Home", "Tanks", "Engines") } }
+        reader.cancel()
+        // They stay in the menu when nothing reads the data any more.
+        session.reloadHome()
+        assertEquals(listOf("Home", "Tanks", "Engines"), session.home.value.dashboards.map { it.name })
+    }
+
+    @Test fun keepsTheDashboardsWhenTheDataCannotBeRead() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val tree = "/signalk/v1/api/vessels/self"
+        boat.instead[tree] = { boat.json("", 503) }
+        val session = add(boat.url)
+        withTimeout(5.seconds) { session.home.first { it.needsData } }
+        val reader = launch { session.data.collect {} }
+        // Any page would ask, so it gives up after one try.
+        assertTrue(withTimeout(5.seconds) { session.home.first { !it.needsData } }.isMissingDashboards)
+        // What comes meanwhile is only a part of the boat.
+        boat.say("tanks.fuel.0.currentLevel", "0.5")
+        withTimeout(5.seconds) { session.data.first { "tanks.fuel.0.currentLevel" in it.data.items } }
+        assertNull(session.data.value.known)
+        boat.instead[tree] = { boat.json("""{"propulsion":{"port":{"revolutions":{"value":30}}}}""") }
+        session.reloadData()
+        withTimeout(5.seconds) { session.home.first { state -> state.dashboards.any { it.name == "Engines" } } }
+        // A proxy's page says nothing of what the boat has.
+        for (page in listOf("<!doctype html>", "null", "[]")) {
+            val answered = CompletableDeferred<Unit>()
+            boat.instead[tree] = { boat.json(page).also { answered.complete(Unit) } }
+            session.reloadData()
+            withTimeout(5.seconds) {
+                answered.await()
+                session.data.first { !it.isLoading && it.error != null }
+            }
+            assertTrue(session.home.value.dashboards.any { it.name == "Engines" })
+        }
+        reader.cancel()
     }
 
     private val ownHome = "/signalk/v1/applicationData/user/signalk-ui/1.0.0"

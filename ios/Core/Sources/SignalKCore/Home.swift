@@ -74,6 +74,8 @@ public struct Dashboard: Sendable, Equatable, Identifiable {
     /// One of `icons`, or none for a plain one.
     public let icon: String?
     public let items: [Home.Item]
+    /// Whether more may be on it once the boat's data has been read.
+    public let isWaiting: Bool
 
     /// The icons a dashboard can have, by the name saved with it.
     public static let icons = [
@@ -112,6 +114,11 @@ public struct Home: Sendable, Equatable {
     public let installed: [WebApp]
     /// This person's dashboards, else the boat's, as they were saved. Missing until someone arranges Home.
     public let saved: SavedDashboards?
+    /// Whether what the boat reports decides what is on it: nobody has arranged it, or a dashboard was saved by the name of
+    /// its template.
+    public let followsBoat: Bool
+    /// When this person last opened each app, in the web UI.
+    private let lastUsed: JSON?
     private let arranged: [Dashboard]?
 
     /// An app that was uninstalled keeps its place in what is saved, for when it comes back.
@@ -121,54 +128,85 @@ public struct Home: Sendable, Equatable {
     ///   - boat: What it keeps for everyone.
     public init(installed: [WebApp], own: JSON?, boat: JSON?) {
         let pages = [own, boat].lazy.compactMap { $0?["pages"] }.first { $0.array != nil }
-        self.init(installed: installed, saved: pages.map(SavedDashboards.init))
+        self.init(installed: installed, saved: pages.map(SavedDashboards.init), lastUsed: own?["lastUsed"])
     }
 
     /// The same apps with other dashboards, such as the ones someone is changing.
-    public func showing(_ saved: SavedDashboards) -> Home { Home(installed: installed, saved: saved) }
+    public func showing(_ saved: SavedDashboards) -> Home { Home(installed: installed, saved: saved, lastUsed: lastUsed) }
 
-    private init(installed: [WebApp], saved: SavedDashboards?) {
+    /// The same apps with other dashboards for this person, or the boat's when they have none. When they opened each app stays.
+    public func replacing(own pages: JSON?, boat: JSON?) -> Home {
+        var own = JSON.Object()
+        own["pages"] = pages
+        own["lastUsed"] = lastUsed
+        return Home(installed: installed, own: .object(own), boat: boat)
+    }
+
+    private init(installed: [WebApp], saved: SavedDashboards?, lastUsed: JSON?) {
         self.installed = installed
         self.saved = saved
+        self.lastUsed = lastUsed
+        followsBoat = saved?.pages.contains { Template.of($0) != nil } ?? true
+        arranged = saved.map { Self.read($0, installed) }
+    }
+
+    /// - Parameter data: Missing while it isn't known what the boat has, which leaves out what templates find.
+    private static func read(_ saved: SavedDashboards, _ installed: [WebApp], _ data: BoatData? = nil) -> [Dashboard] {
         let byID = Dictionary(installed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        arranged = saved.map { saved in
-            zip(saved.pages, saved.ids).enumerated().map { index, each in
-                let (page, id) = each
-                var shown: Set<String> = []
-                let items = (page["items"]?.array ?? []).compactMap { item -> Item? in
-                    guard let id = item["id"]?.string else { return nil }
-                    return switch item["type"]?.string {
-                    case "app": byID[id].map(Item.app)
-                    // The web can show an app in place on a dashboard. Here that is its icon.
-                    case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
-                    case "widget": .widget(Widget(id: id, item))
-                    default: nil
-                    }
-                }.filter { shown.insert($0.id).inserted }
-                // The one everybody starts with has a house until it is given another, wherever it is moved.
-                let icon = page["icon"]?.string.flatMap { Dashboard.icons.contains($0) ? $0 : nil }
-                let first = SavedDashboards.first
-                return Dashboard(id: id, name: saved.name(at: index), icon: icon ?? (id == first ? first : nil), items: items)
-            }
+        return zip(saved.pages, saved.ids).enumerated().map { index, each in
+            let (page, id) = each
+            let shown = data.map { Template.asOrdinary(page, id: id, $0) } ?? page
+            var seen: Set<String> = []
+            let items = (shown["items"]?.array ?? []).compactMap { item -> Item? in
+                guard let id = item["id"]?.string else { return nil }
+                return switch item["type"]?.string {
+                case "app": byID[id].map(Item.app)
+                // The web can show an app in place on a dashboard. Here that is its icon.
+                case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
+                case "widget": .widget(Widget(id: id, item))
+                default: nil
+                }
+            }.filter { seen.insert($0.id).inserted }
+            // The one everybody starts with has a house until it is given another, wherever it is moved.
+            let icon = page["icon"]?.string.flatMap { Dashboard.icons.contains($0) ? $0 : nil }
+            let first = SavedDashboards.first
+            return Dashboard(
+                id: id, name: saved.name(at: index), icon: icon ?? (id == first ? first : nil), items: items,
+                isWaiting: data == nil && Template.of(page) != nil)
         }
     }
 
     /// Whether it shows anything of the boat's data, or would if the boat reports it.
     public var readsData: Bool {
-        arranged?.contains { $0.items.contains { if case .widget = $0 { true } else { false } } } ?? true
+        followsBoat || arranged?.contains { $0.items.contains { if case .widget = $0 { true } else { false } } } == true
     }
 
-    /// Whether someone arranged it. Until then, what is on it depends on what the boat reports.
+    /// Whether someone arranged it. Until then, which dashboards there are depends on what the boat reports.
     public var isArranged: Bool { arranged != nil }
 
-    /// The dashboards, in the order of the main menu. There is always one. Until someone arranges Home it is the only one,
-    /// and starts with a few of the numbers the boat reports.
+    /// The dashboards, in the order of the main menu. There is always one. Until someone arranges Home that starts with a few of
+    /// the numbers the boat reports, and after it comes one for each kind of thing the boat has.
+    ///
+    /// - Parameter data: Missing until the boat's data has been read. Until then only the first is there, or what was saved.
     public func dashboards(_ data: BoatData?) -> [Dashboard] {
-        if let arranged { return arranged }
-        let reported = data?.items ?? [:]
-        let live = reported.filter { $0.value.value != .null }
-        let items = Self.starters(Set(reported.keys), live: Set(live.keys)).map { Item.widget(Widget(number: $0)) } + installed.map(Item.app)
-        return [Dashboard(id: SavedDashboards.first, name: SavedDashboards.defaultName(at: 0), icon: SavedDashboards.first, items: items)]
+        if let arranged { return followsBoat && data != nil ? Self.read(saved!, installed, data) : arranged }
+        let numbers = Self.starters(data ?? BoatData()).map { path -> JSON in
+            .object(["type": "widget", "id": .string("start:\(path)"), "widget": "number", "paths": .object(["value": .object(["path": .string(path)])])])
+        }
+        let apps = installed.map { app -> JSON in .object(["type": "app", "id": .string(app.id)]) }
+        let first = JSON.object(["items": .array(numbers + apps)])
+        return Self.read(SavedDashboards(.array([first] + (data.map { Template.startPages($0, chart: chart) } ?? []))), installed)
+    }
+
+    /// The apps that are a chart to steer by. Signal K's own category for chart plotters can't tell, since apps that manage charts
+    /// and symbols are in it too.
+    private static let charts = ["@signalk/freeboard-sk", "signalk-binnacle", "caveman-chartplotter"]
+
+    /// The chart app opened last, or the first there is when none has been.
+    var chart: WebApp? {
+        func opened(_ app: WebApp) -> Double { lastUsed?[app.id]?.number ?? 0 }
+        return Self.charts.compactMap { id in installed.first { $0.id == id } }
+            .reduce(nil) { last, app in last.map { opened($0) >= opened(app) } == true ? last : app }
     }
 
     /// Everything on every dashboard as one list, each thing once.
@@ -177,17 +215,9 @@ public struct Home: Sendable, Equatable {
         return dashboards(data).flatMap(\.items).filter { seen.insert($0.id).inserted }
     }
 
-    /// What most boats report and most people look for first. Each line is one number, from the first of its paths with a
-    /// value, or else the first the boat reports.
-    private static let starters = [
-        ["navigation.speedOverGround", "navigation.speedThroughWater"],
-        ["navigation.courseOverGroundTrue", "navigation.headingTrue", "navigation.headingMagnetic"],
-        ["environment.wind.speedApparent", "environment.wind.speedTrue"],
-        ["environment.depth.belowTransducer", "environment.depth.belowKeel", "environment.depth.belowSurface"]
-    ]
-
-    static func starters(_ reported: Set<String>, live: Set<String> = []) -> [String] {
-        starters.compactMap { $0.first(where: live.contains) ?? $0.first(where: reported.contains) }
+    /// The numbers it starts with, until someone arranges it.
+    static func starters(_ data: BoatData) -> [String] {
+        [Essentials.speed, Essentials.course, Essentials.wind, Essentials.depth].compactMap(data.firstReported)
     }
 }
 

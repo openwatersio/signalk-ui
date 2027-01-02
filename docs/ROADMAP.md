@@ -64,7 +64,7 @@ The design is in [navigation.md](specs/navigation.md).
 | **7. iOS and Android: dashboards in the menu, built** | Each dashboard as a place, in the system's bar on an iPad, in a rail on an Android tablet, and as step 8 says on a phone. | Step 3, and [dashboards in the apps](native/PLAN.md#stages) |
 | **8. iOS and Android: the layout on a phone, built** | [The dashboard in the bottom row](specs/navigation.md#on-a-phone), between a menu and search, and the bell at the top | |
 | **9. iOS and Android: editing dashboards, built** | Adding, naming, ordering and removing them [where they show](specs/navigation.md#editing-the-dashboards), once someone has arranged any | Step 8 |
-| **10. iOS and Android: starting and arranging dashboards** | The dashboards a boat starts with, made from [templates](specs/home.md#templates), and changing what is on one | Step 9 |
+| **10. iOS and Android: arranging dashboards** | Changing what is on a dashboard, starting one from a [template](specs/home.md#templates), and editing the ones a boat starts with | Step 9 |
 | **11. Web: the layout on a phone** | The same layout in a browser on a phone | |
 
 ### Parity

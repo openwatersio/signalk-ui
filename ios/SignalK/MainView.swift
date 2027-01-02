@@ -115,12 +115,13 @@ struct MenuPlace: Identifiable {
 
     /// The menu in order: the dashboards, then Data, Plugins for an admin, Notifications and Settings. Until Home is known
     /// there is one dashboard.
-    static func all(_ home: Home?, isAdmin: Bool) -> [MenuPlace] {
-        dashboards(home) + [data] + (isAdmin ? [plugins] : []) + [notifications, settings]
+    static func all(_ dashboards: [Dashboard], isAdmin: Bool) -> [MenuPlace] {
+        places(dashboards) + [data] + (isAdmin ? [plugins] : []) + [notifications, settings]
     }
 
-    static func dashboards(_ home: Home?) -> [MenuPlace] {
-        home?.dashboards(nil).enumerated().map { MenuPlace($1, isFirst: $0 == 0) } ?? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]
+    static func places(_ dashboards: [Dashboard]) -> [MenuPlace] {
+        dashboards.isEmpty ? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]
+            : dashboards.enumerated().map { MenuPlace($1, isFirst: $0 == 0) }
     }
 
     /// The order the tabs are in where the window is narrow, whose bar shows the first four of more than five and keeps the rest behind More.
@@ -181,7 +182,7 @@ struct MainView: View {
             }
             Group {
                 if UIDevice.current.userInterfaceIdiom == .phone {
-                    PhoneView(session: session, dashboards: MenuPlace.dashboards(editing?.home ?? session.home.value), place: $place)
+                    PhoneView(session: session, dashboards: MenuPlace.places(dashboards(session)), place: $place)
                 } else {
                     menu(session)
                 }
@@ -190,6 +191,8 @@ struct MainView: View {
                 .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
                     if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
                 }
+                // What the boat has decides which dashboards there are until someone arranges them, and the menu is on every page.
+                .task(id: "\(session.id) \(session.needsDataForDashboards)") { if session.needsDataForDashboards { await session.readData() } }
                 .restartDialogs(session)
                 .environment(session)
                 .sheet(item: joining, onDismiss: session.forgetRefusal) { way in
@@ -223,8 +226,11 @@ struct MainView: View {
         }
     }
 
+    /// With the changes, while someone makes any. What is on them doesn't matter to the menu.
+    private func dashboards(_ session: Session) -> [Dashboard] { editing?.home?.dashboards(nil) ?? session.dashboards }
+
     private func menu(_ session: Session) -> some View {
-        let places = MenuPlace.all(editing?.home ?? session.home.value, isAdmin: session.access?.isAdmin == true)
+        let places = MenuPlace.all(dashboards(session), isAdmin: session.access?.isAdmin == true)
         // A dashboard that is gone, another boat's, or the first one now, opens the first one.
         let shown = Binding {
             // An alarm can be looked at meanwhile, and the changes are there to come back to.

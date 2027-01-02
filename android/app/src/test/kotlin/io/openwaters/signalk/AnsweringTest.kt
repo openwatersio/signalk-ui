@@ -130,6 +130,8 @@ class AnsweringTest {
     @Volatile private var home = "{}"
     /** And for everyone. */
     @Volatile private var everyones = "{}"
+    /** What the boat reports, apart from notifications. */
+    @Volatile private var reports = "{}"
     @Volatile private var saving = 200
     /** What saving the dashboards of whoever is signed in answers, where it isn't the same. */
     @Volatile private var savingOwn: Int? = null
@@ -224,7 +226,7 @@ class AnsweringTest {
             }
             path == "/skServer/security/access/requests" -> json(requests)
             path.startsWith("/skServer/security/access/requests/") -> json("\"Request updated\"").also { requests = "[]" }
-            path == "/signalk/v1/api/vessels/self" -> json("{}")
+            path == "/signalk/v1/api/vessels/self" -> json(reports)
             else -> json("{}", 404)
         }
     }
@@ -1139,6 +1141,18 @@ class AnsweringTest {
         compose.waitForIdle()
         compose.waitUntil(10_000) { navigator.dashboard == null }
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
+    }
+
+    @Test fun whatTheBoatHasIsADashboardFromAnyPage() {
+        reports = """{"propulsion":{"port":{"revolutions":{"value":30}}}}"""
+        arrive()
+        // Nothing on this page reads the boat's data. A dashboard that was open is there again once the boat has said what it has.
+        compose.runOnIdle { navigator.goToDashboard("engines"); navigator.go(Place.SETTINGS) }
+        compose.waitUntil(10_000) { servers.open.value!!.home.value.dashboards.any { it.id == "engines" } }
+        compose.runOnIdle { back.onBackPressed() }
+        // A widget only says its name.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Port engine", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("engines", navigator.dashboard)
     }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land")

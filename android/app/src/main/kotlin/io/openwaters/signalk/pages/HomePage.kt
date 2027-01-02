@@ -110,7 +110,7 @@ fun HomePage(
         }
     }
     val editing = editor?.now
-    val all = remember(now, data.data) { now?.dashboards(data.data).orEmpty() }
+    val all = if (editing == null) home.dashboards else remember(now, data.known) { now?.dashboards(data.known).orEmpty() }
     // One that is gone, or another boat's, shows the first.
     val shown = all.find { it.id == (editing?.shown ?: dashboard) }?.takeIf { it != all.first() }
     val items = (shown ?: all.firstOrNull())?.items.orEmpty()
@@ -136,7 +136,8 @@ fun HomePage(
                     Message("Couldn’t load Home", home.error!!) { Button(refresh) { Text("Try again") } }
                 }
                 // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
-                home.isLoading || home.home?.isArranged == false && data.isLoading -> Loading(Modifier.padding(inside))
+                // So would what was added to a template.
+                home.isLoading || (home.isMissingDashboards || (shown ?: all.firstOrNull())?.isWaiting == true) && data.isLoading -> Loading(Modifier.padding(inside))
                 items.isEmpty() && home.installed.isEmpty() && all.size < 2 && editing == null ->
                     Credited(Modifier.padding(inside)) { Message("No apps yet", "Apps installed on the boat show here.") }
                 // Pulling down reads it again, as on one that has something.

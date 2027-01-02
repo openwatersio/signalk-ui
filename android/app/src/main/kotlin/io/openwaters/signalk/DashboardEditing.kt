@@ -77,7 +77,7 @@ class DashboardEditing private constructor(private val from: SavedDashboards, pr
     val count get() = draft.pages.size
     val index get() = draft.ids.indexOf(shown).coerceAtLeast(0)
     val name get() = draft.pages[index]["name"].string.orEmpty()
-    /** Whether nothing is on it. One that an early version saved from a template has what the template finds, which only the web shows. */
+    /** Whether nothing is on it. One that was saved by the name of its template has what that finds, also when it finds nothing now. */
     val isEmpty get() = (draft.pages[index]["items"] as? JsonArray).isNullOrEmpty() && draft.pages[index]["preset"] == null
 
     fun rename(name: String) { if (!isSaving) draft = draft.renaming(index, name) }

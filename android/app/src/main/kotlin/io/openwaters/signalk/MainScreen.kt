@@ -68,7 +68,6 @@ import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.Dashboard
-import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.pages.AccessDevicePage
@@ -168,7 +167,11 @@ fun MainScreen(
     val photo = photoBehind(open, isShown = navigator.place == Place.HOME && navigator.current.isDashboard)
     val isOnPhoto = photo != null && navigator.current.isDashboard
     LaunchedEffect(isOnPhoto) { onPhoto(isOnPhoto) }
-    val places = placesOf(editor.shown(home.home), isWhole = !home.isPartial && editor.now == null, isAdmin = state.access?.isAdmin == true, navigator, editor.now) { go ->
+    // What the boat has decides which dashboards there are until someone arranges them, and the menu is on every page.
+    if (home.needsData) open.data.collectAsStateWithLifecycle()
+    // What is on them doesn't matter to the menu.
+    val dashboards = if (editor.now == null) home.dashboards else editor.shown(home.home)?.dashboards(null).orEmpty()
+    val places = placesOf(dashboards, isWhole = !home.isPartial && !home.isMissingDashboards && editor.now == null, isAdmin = state.access?.isAdmin == true, navigator, editor.now) { go ->
         leaving.leave { editor.leave(go) }
     }
     val inAppsMenu by rememberUpdatedState((if (navigator.opensOver) places.besides else places.all).filterNot { it.isOpen })
@@ -283,13 +286,13 @@ private class MenuPlaces(
 
 /** Until Home is known there is one dashboard. */
 @Composable
-private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, editing: DashboardEditing?, leave: (() -> Unit) -> Unit): MenuPlaces {
-    val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
+private fun placesOf(known: List<Dashboard>, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, editing: DashboardEditing?, leave: (() -> Unit) -> Unit): MenuPlaces {
+    val dashboards = known.ifEmpty { listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
     val shown = dashboards.find { it.id == (editing?.shown ?: navigator.dashboard) } ?: dashboards.first()
     // Once all the boat's dashboards are known. Until then the one that was open may only be on its way.
-    LaunchedEffect(home, isWhole, navigator.dashboard) {
-        if (home != null && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
+    LaunchedEffect(known, isWhole, navigator.dashboard) {
+        if (known.isNotEmpty() && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
     }
     fun place(to: Place) = MenuPlace(to.name, to.label, to.icon, isOpen = navigator.place == to, isNotifications = to == Place.NOTIFICATIONS) { leave { navigator.go(to) } }
     return MenuPlaces(
