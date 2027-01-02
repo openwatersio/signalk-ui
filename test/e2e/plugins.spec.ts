@@ -421,6 +421,66 @@ test('goes back to an older version, after asking', async ({ page }) => {
   expect(asked).toEqual([{ name: '@mxtommy/kip', version: '0.0.1' }])
 })
 
+test('counts a version that waits for a restart as the one installed', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  const name = '@mxtommy/kip'
+  let running = ''
+  // The store as Signal K sends it after an update: the plugin still at the version that runs, and among what
+  // changed with the version now installed.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === name)
+    running = was.version
+    const updated = { ...was, installedVersion: was.version, pendingVersion: '99.0.0' }
+    await route.fulfill({ response, json: { ...store, installing: [updated] } })
+  })
+  await page.route('https://registry.npmjs.org/**', (route) =>
+    route.fulfill({
+      json: { 'dist-tags': { latest: '99.0.0' }, versions: { [running]: {}, '98.0.0': {}, '99.0.0': {} } }
+    })
+  )
+  await page.goto('#/plugins/%40mxtommy%2Fkip/versions')
+  await expect(page.getByText('KIP 99.0.0 is installed.')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Needs restart')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Installed', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Install 99.0.0' })).toHaveCount(0)
+  // The version that still runs can be put back, and so the update undone.
+  await expect(page.getByRole('button', { name: `Install ${running}` })).toBeEnabled()
+  // One below the version that waits is older, though newer than the one that runs.
+  await page.getByRole('button', { name: 'Install 98.0.0' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('This version is older than the one installed')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  // Going back to the version that runs is no step down from what saved the settings.
+  await page.getByRole('button', { name: `Install ${running}` }).click()
+  await expect(dialog).toContainText('Signal K needs a restart afterwards.')
+  await expect(dialog).not.toContainText('older')
+})
+
+test('warns about a version older than the one that runs, while an older one still waits', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  let running = ''
+  // Someone went back to 0.0.1 and hasn't restarted: the version that saved the settings still runs.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const was = store.installed.find((each: { name: string }) => each.name === '@mxtommy/kip')
+    running = was.version
+    const changed = { ...was, installedVersion: was.version, pendingVersion: '0.0.1' }
+    await route.fulfill({ response, json: { ...store, installing: [changed] } })
+  })
+  await page.route('https://registry.npmjs.org/**', (route) =>
+    route.fulfill({
+      json: { 'dist-tags': { latest: running }, versions: { '0.0.1': {}, '0.0.2': {}, [running]: {} } }
+    })
+  )
+  await page.goto('#/plugins/%40mxtommy%2Fkip/versions')
+  await expect(page.getByText('KIP 0.0.1 is installed.')).toBeVisible()
+  await page.getByRole('button', { name: 'Install 0.0.2' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('This version is older than the one installed')
+})
+
 test('says when the versions can’t be loaded, or the server won’t change them', async ({ page }) => {
   await page.route('https://registry.npmjs.org/**', (route) => route.abort())
   await page.goto('#/plugins/%40mxtommy%2Fkip/versions')
