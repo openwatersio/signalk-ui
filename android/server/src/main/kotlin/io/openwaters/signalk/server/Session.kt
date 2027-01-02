@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -258,12 +259,18 @@ class Session(
     internal val connectionsNow = MutableStateFlow(ConnectionsState())
     /** How instruments reach Signal K, for an admin. Read once something shows it. */
     val connections: StateFlow<ConnectionsState> = connectionsNow.asStateFlow()
+    /** Changed from Plugins.kt too. */
+    internal val pluginsNow = MutableStateFlow(PluginsState())
+    /** The packages on the boat, for an admin. They are read along with [housekeeping], while someone follows that. */
+    val plugins: StateFlow<PluginsState> = pluginsNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
     internal var connectionReads = 0
     internal var sourceNameReads = 0
 
     /** Everything below is only touched here, one step at a time. */
     internal val line = dispatcher.limitedParallelism(1)
+    /** A save of a plugin's options reads them and then replaces them all, so one finishes before the next reads. */
+    internal val pluginSaves = Mutex()
     private var running: Job? = null
     @Volatile private var isWanted = false
     private var stream: Stream? = null
@@ -427,6 +434,7 @@ class Session(
                 if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else {
                     _housekeeping.value = HousekeepingState()
                     connectionsNow.value = ConnectionsState()
+                    pluginsNow.value = PluginsState()
                 }
                 launch {
                     while (true) {
@@ -1092,6 +1100,7 @@ class Session(
                 else {
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
                     keepHouse { it.hear(message) }
+                    pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
             }
             coroutineContext[Job]?.children?.forEach { it.cancel() }
@@ -1123,7 +1132,7 @@ class Session(
     }
 
     /** Reads which plugins and web apps are installed. */
-    private suspend fun readLists(http: Http) {
+    internal suspend fun readLists(http: Http) {
         val read = ++listReads
         val before = era
         areListsCurrent = false
@@ -1137,13 +1146,16 @@ class Session(
         if (read != listReads || !isStill(before, http)) return
         if (lists != null) {
             keepHouse { it.withPlugins(lists[0]).withWebapps(lists[1]) }
+            pluginsNow.update { it.copy(plugins = it.plugins.withLists(lists[0], lists[1])) }
             areListsCurrent = true
         }
+        pluginsNow.update { it.copy(error = problem) }
         listsProblem = problem
         sayWhatIsWrong()
     }
 
-    private suspend fun readStore(http: Http) {
+    /** Reads what the store has, and gives why it couldn't when this is still the latest read. */
+    internal suspend fun readStore(http: Http): IOException? {
         val read = ++storeReads
         val heard = storeEvents
         val before = era
@@ -1154,7 +1166,7 @@ class Session(
         } catch (error: IOException) {
             problem = error
         }
-        if (read != storeReads || !isStill(before, http)) return
+        if (read != storeReads || !isStill(before, http)) return null
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == null && heard == storeEvents
         if ((problem as? ServerError)?.status == 404) {
@@ -1164,8 +1176,10 @@ class Session(
             store = NO_STORE
         }
         if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
+        if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
         storeProblem = problem?.let(::wordsFor)
         sayWhatIsWrong()
+        return problem
     }
 
     private fun sayWhatIsWrong() = _housekeeping.update { it.copy(error = listsProblem ?: storeProblem) }
@@ -1366,6 +1380,7 @@ class Session(
         waitingForReturn?.cancel()
         dismissalReads++
         _housekeeping.value = HousekeepingState()
+        pluginsNow.value = PluginsState()
         connectionReads++
         sourceNameReads++
         connectionsNow.value = ConnectionsState()
@@ -1503,7 +1518,7 @@ class Session(
         private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private val NO_STORE = JsonObject(mapOf("installing" to JsonArray(emptyList()), "storeAvailable" to JsonPrimitive(false)))
         private const val UNREACHABLE = "Can’t reach Signal K."
-        private const val RETRY_MS = 2000L
+        internal const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */
         private const val LOCKED_RETRY_MS = 30_000L
         private const val ASK_EVERY_MS = 3000L

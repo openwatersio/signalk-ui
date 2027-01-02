@@ -34,8 +34,8 @@ struct SignInView: View {
 
     @ViewBuilder private var fields: some View {
         Section {
-            Labeled("User name") { focus = .name } field: {
-                TextField("", text: $name)
+            FieldRow("User name") { focus = .name } field: {
+                TextField("User name", text: $name)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -43,8 +43,8 @@ struct SignInView: View {
                     .submitLabel(.next)
                     .onSubmit { focus = .password }
             }
-            Labeled("Password") { focus = .password } field: {
-                SecureField("", text: $password)
+            FieldRow("Password") { focus = .password } field: {
+                SecureField("Password", text: $password)
                     .textContentType(.password)
                     .focused($focus, equals: .password)
                     .submitLabel(.go)
@@ -82,27 +82,5 @@ struct SignInView: View {
             defer { isWorking = false }
             do { try await what() } catch { problem = (error as? ServerError)?.message ?? "Couldn’t sign in." }
         }
-    }
-}
-
-/// A field under its label, which stays once the field is filled.
-private struct Labeled<Field: View>: View {
-    let label: String
-    let type: () -> Void
-    let field: Field
-
-    init(_ label: String, type: @escaping () -> Void, @ViewBuilder field: () -> Field) {
-        self.label = label
-        self.type = type
-        self.field = field()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
-            field.accessibilityLabel(label)
-        }
-        .contentShape(.rect)
-        .onTapGesture(perform: type)
     }
 }
