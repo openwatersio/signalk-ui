@@ -69,6 +69,7 @@ import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.Dashboard
 import io.openwaters.signalk.core.Home
+import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.pages.AccessDevicePage
 import io.openwaters.signalk.pages.AccessDevicesPage
@@ -77,6 +78,7 @@ import io.openwaters.signalk.pages.AlarmPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.AppearancePage
+import io.openwaters.signalk.pages.BackgroundPage
 import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.ConnectionPage
 import io.openwaters.signalk.pages.ConnectionsPage
@@ -119,6 +121,8 @@ import kotlinx.coroutines.launch
 fun MainScreen(
     servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, full: FullScreen = remember { FullScreen() },
     leaving: Leaving = remember { Leaving() },
+    /** Hears whether a photo fills the screen, which the clock is on then. */
+    onPhoto: (Boolean) -> Unit = {},
     onAppearance: (Appearance) -> Unit,
 ) {
     val session by servers.open.collectAsStateWithLifecycle()
@@ -154,6 +158,9 @@ fun MainScreen(
         editor.follow(navigator)
         onDispose { editor.follow(null) }
     }
+    val photo = photoBehind(open, isShown = navigator.place == Place.HOME && navigator.current.isDashboard)
+    val isOnPhoto = photo != null && navigator.current.isDashboard
+    LaunchedEffect(isOnPhoto) { onPhoto(isOnPhoto) }
     val places = placesOf(editor.shown(home.home), isWhole = !home.isPartial && editor.now == null, isAdmin = state.access?.isAdmin == true, navigator, editor.now) { go ->
         leaving.leave { editor.leave(go) }
     }
@@ -167,7 +174,8 @@ fun MainScreen(
     }
     EditorDialogs(editor)
     Row {
-        if (menu in RAILS) Rail(menu == NavigationSuiteType.NavigationRail, places, waiting)
+        // Dark beside a photo, where the clock above it is white.
+        if (menu in RAILS) SignalKTheme(if (isOnPhoto) Look.DARK else MaterialTheme.look) { Rail(menu == NavigationSuiteType.NavigationRail, places, waiting) }
         Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
             // The menu at the side has already made room for a camera there.
             Column(if (menu in RAILS) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier) {
@@ -178,7 +186,7 @@ fun MainScreen(
                 Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.
                     key(open.id) {
-                        CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null, LocalEditor provides editor) {
+                        CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null, LocalEditor provides editor, LocalPhoto provides photo) {
                             NavDisplay(navigator.behind.told, onBack = navigator::back) { page ->
                                 val screen = page.first
                                 NavEntry(page, contentKey = page.second) {
@@ -213,7 +221,7 @@ private fun PhonePage(
     isLost: () -> Boolean, onAlarm: (Session, BoatNotification) -> Unit, content: @Composable () -> Unit,
 ) {
     val places = LocalPhonePlaces.current
-    val isDashboard = screen == Screen.Home || screen is Screen.Dashboard
+    val isDashboard = screen.isDashboard
     val finding = rememberSearchBarState()
     val scope = rememberCoroutineScope()
     val editing = LocalEditor.current?.now?.takeIf { isDashboard }
@@ -449,6 +457,7 @@ private fun Destination(
         }.takeIf { screen.how == Joining.ADDED })
         Screen.Alerts -> AlertsPage(alerts, back)
         Screen.Units -> UnitsPage(session, back, navigator::open)
+        Screen.Background -> BackgroundPage(session, back)
         Screen.UnitPresets -> UnitPresetsPage(session, leave, navigator::open)
         is Screen.UnitPreset -> UnitPresetPage(session, screen.id, leave)
         Screen.Users -> UsersPage(session, leave, navigator::open)

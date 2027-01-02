@@ -1,14 +1,17 @@
 package io.openwaters.signalk
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import io.openwaters.signalk.core.Look
@@ -89,6 +92,10 @@ internal fun colorScheme(look: Look): ColorScheme {
 /** The colors in use, for what Material has no role for. */
 private val LocalLook = staticCompositionLocalOf { Look.LIGHT }
 
+/** The colors someone has on. */
+val MaterialTheme.look: Look
+    @Composable get() = LocalLook.current
+
 /** Something to look at soon. */
 val MaterialTheme.warning: Color
     @Composable get() = color(LocalLook.current.palette.warning)
@@ -112,6 +119,24 @@ private val typography = Typography().run {
         titleLarge = titleLarge.balanced(), titleMedium = titleMedium.balanced(), titleSmall = titleSmall.balanced(),
     )
 }
+
+/**
+ * The colors of a page with a photo behind it, in the light ones as well: white on dark. The page itself and its title bar are
+ * clear, and what sits on the photo lets a little of it through.
+ */
+@Composable
+fun OnPhotoTheme(content: @Composable () -> Unit) {
+    val dark = colorScheme(Look.DARK)
+    val quiet = Color.White.copy(alpha = 0.8f)
+    val colors = dark.copy(
+        background = Color.Transparent, surface = Color.Transparent, onBackground = Color.White, onSurface = Color.White, onSurfaceVariant = quiet,
+        surfaceContainer = Color(0xCC101822),
+    )
+    CompositionLocalProvider(LocalLook provides Look.DARK, LocalContentColor provides Color.White) { MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography, content = content) }
+}
+
+/** The edge words need that sit straight on a photo. */
+val onPhoto = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), blurRadius = 6f)
 
 @Composable
 fun SignalKTheme(look: Look, content: @Composable () -> Unit) = CompositionLocalProvider(LocalLook provides look) {

@@ -14,6 +14,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.math.abs
 
 /** Runs every case in android/contract, which holds the web's cases at the commit this app matches. */
@@ -22,6 +24,8 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
     @Test fun matchesTheWeb() = check(case)
 
     companion object {
+        private fun timeOf(text: JsonElement?) = Instant.parse(text.string!!).toEpochMilli()
+
         private val checks: Map<String, Map<String, (JsonElement) -> Unit>> = mapOf(
             "units" to mapOf(
                 "convert" to { c ->
@@ -160,7 +164,34 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["title"].string, notification.title)
                 },
             ),
+            "backgrounds" to mapOf(
+                "conditions" to { c ->
+                    val scene = Scene.of(c["environment"], c["state"], c["forecast"], c["warnings"], timeOf(c["now"]))
+                    assertEquals(Scene.from(c["expected"]), scene)
+                },
+                "shown" to { c ->
+                    val shown = Photos.shownOf(
+                        c["photos"].array.map { Photo.from(it)!! }, Background.from(c["choice"])!!, Scene.from(c["conditions"]), c["skipped"].number?.toInt() ?: 0,
+                        timeOf(c["now"]), ZoneOffset.UTC, canFetch = c["canFetch"].bool ?: true,
+                    )
+                    assertEquals(c["expected"]["id"].number?.toLong(), shown?.photo?.id)
+                    assertEquals(c["expected"]["isChosen"].bool, shown?.isChosen)
+                },
+                "dims" to { c ->
+                    val photo = Photo.from(obj("id" to JsonPrimitive(1), "brightness" to c["brightness"]))!!
+                    assertEquals(c["expected"].number!!, photo.dim(c["light"].string, Look.valueOf(c["look"].string!!.uppercase())), 1e-9)
+                },
+            ),
             "home" to mapOf(
+                "status" to { c ->
+                    val data = c["items"].array.fold(BoatData.from(obj())) { data, item ->
+                        val path = item["path"].string!!
+                        val meta = (item["meta"] as? JsonObject)?.let(::Meta)
+                        data.apply(Delta.from(obj("updates" to JsonArray(listOf(obj("values" to JsonArray(listOf(obj("path" to JsonPrimitive(path), "value" to item["value"])))))))), now = 0)
+                            .let { if (meta == null) it else it.withMeta(path, meta) }
+                    }
+                    assertEquals(c["expected"].string, data.doing)
+                },
                 "apps" to { c ->
                     assertEquals(c["expected"], JsonArray(BoatApp.from(c["webapps"]!!).map {
                         obj("id" to it.id, "name" to it.name, "icon" to it.icon, "open" to it.open)

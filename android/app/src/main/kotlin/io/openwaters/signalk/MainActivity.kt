@@ -40,8 +40,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             var appearance by remember { mutableStateOf(Appearance.saved(this)) }
             val look = look(app.servers, appearance)
-            LaunchedEffect(look) {
-                isDark = look != Look.LIGHT
+            var isOnPhoto by remember { mutableStateOf(false) }
+            LaunchedEffect(look, isOnPhoto) {
+                isDark = look != Look.LIGHT || isOnPhoto
                 enableEdgeToEdge(bars, bars)
             }
             val navigator = rememberNavigator()
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 asked.value = null
             }
             SignalKTheme(look) {
-                MainScreen(app.servers, app.alerts, navigator, appearance) {
+                MainScreen(app.servers, app.alerts, navigator, appearance, onPhoto = { isOnPhoto = it }) {
                     appearance = it
                     Appearance.save(this, it)
                 }

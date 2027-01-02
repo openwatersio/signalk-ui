@@ -1,5 +1,7 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.core.Background
 import io.openwaters.signalk.core.AccessRequest
 import io.openwaters.signalk.core.Address
 import io.openwaters.signalk.core.Attention
@@ -880,6 +882,58 @@ class ServersTest {
         session.undoDashboards()
         session.reloadHome()
         assertEquals(listOf("Home"), session.names)
+    }
+
+    @Test fun savesWhatIsBehindHome() = runBlocking<Unit> {
+        val boat = boat()
+        boat.instead[boatHome] = { boat.json("""{"home":{"pages":[{"items":[]}],"background":{"kind":"none"}}}""") }
+        val session = add(boat.url).signedIn()
+        val made = session.whenHomeIsRead().saved!!.adding("new")
+        val background = { session.home.value.background!! }
+        assertEquals(ChosenBackground(own = null, boat = Background.None, isBoatKnown = true), background())
+        session.setBackground(Background.Automatic)
+        assertEquals(listOf("""POST $ownHome/home/background {"kind":"auto"}"""), boat.answers)
+        assertEquals(Background.Automatic, background().current)
+        session.setBackground(null)
+        assertEquals("POST $ownHome/home/background {}", boat.answers.last())
+        // Saving dashboards leaves it as it is, for one person and for everyone.
+        session.save(made)
+        session.saveForEveryone(made)
+        assertEquals(Background.None, background().current)
+        // Without the boat's part, what it last had for everyone still counts.
+        boat.instead[boatHome] = { boat.json("", 500) }
+        session.reloadHome()
+        assertEquals(Background.None, background().current)
+    }
+
+    @Test fun keepsWhatIsBehindHomeHereForSomeoneWhoCannotSaveIt() = runBlocking<Unit> {
+        val boat = boat().apply { level = "readonly" }
+        val session = add(boat.url).signedIn()
+        val made = session.whenHomeIsRead().saved!!.adding("new")
+        session.setBackground(Background.None)
+        session.save(made)
+        assertEquals(emptyList<String>(), boat.answers)
+        session.reloadHome()
+        assertEquals(Background.None, session.home.value.background!!.own)
+        assertEquals(listOf("Home", "Dashboard 2"), session.names)
+        assertEquals(session.saved.value, SavedServer.from(session.saved.value.json, session.saved.value.signIns.mapValues { it.value.token }))
+    }
+
+    @Test fun showsNoPhotoUntilItKnowsSomeoneWantsOne() = runBlocking<Unit> {
+        val boat = boat()
+        boat.instead[boatHome] = { boat.json("", 500) }
+        boat.instead["/signalk-ui/backgrounds"] = { boat.json("""{"photos":[{"id":1,"brightness":0.5,"by":"Someone"}]}""") }
+        val session = add(boat.url).signedIn()
+        session.whenHomeIsRead()
+        val following = launch { session.followScene() }
+        fun shown(look: Look = Look.LIGHT) = session.photos.value.shown(session.home.value.background, look, skipped = 0)?.photo?.by
+        withTimeout(5.seconds) { session.photos.first { it.shown(ChosenBackground(Background.Automatic, null, false), Look.LIGHT, 0) != null } }
+        following.cancel()
+        // An admin may have chosen to have none for everyone.
+        assertEquals(null, shown())
+        session.setBackground(Background.Automatic)
+        assertEquals("Someone", shown())
+        assertEquals(null, shown(Look.NIGHT))
     }
 
     @Test fun changesNoDashboardsThatMayBeOld() = runBlocking<Unit> {

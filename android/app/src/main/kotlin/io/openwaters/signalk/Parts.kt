@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
@@ -74,16 +75,17 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.core.layout.WindowSizeClass
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Whether there is too little height for a large title or a menu along the bottom, such as on a phone on its side. */
 val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
@@ -101,6 +103,7 @@ fun Page(
     actions: @Composable RowScope.() -> Unit = {},
     /** A large title is drawn twice, which a field in it can't be. */
     hasField: Boolean = false,
+    subtitle: String? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val isShort = currentWindowAdaptiveInfoV2().isShort
@@ -119,8 +122,8 @@ fun Page(
         topBar = {
             // With a keyboard up as well, a title would leave no room for the field someone is typing in.
             if (isShort && WindowInsets.isImeVisible && !hasField) Unit
-            else if (isSmall) TopAppBar(title, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
-            else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
+            else if (isSmall) TopAppBar({ Titled(title, subtitle) }, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
+            else LargeFlexibleTopAppBar(title, subtitle = subtitle?.let { { Subtitle(it) } }, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
         },
         bottomBar = { PhoneFoot() },
         floatingActionButton = floatingButton ?: {},
@@ -128,6 +131,16 @@ fun Page(
         content = content,
     )
 }
+
+@Composable
+private fun Titled(title: @Composable () -> Unit, subtitle: String?) = if (subtitle == null) title() else Column {
+    title()
+    Subtitle(subtitle, MaterialTheme.typography.labelMedium)
+}
+
+@Composable
+private fun Subtitle(words: String, style: TextStyle = LocalTextStyle.current) =
+    Text(words, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 /**
  * A page with one thing to decide, in the middle of the screen.

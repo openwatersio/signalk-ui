@@ -140,9 +140,6 @@ class Home private constructor(
     /** Whether someone arranged it. Until then, what is on it depends on what the boat reports. */
     val isArranged get() = arranged != null
 
-    /** Whether it shows anything of the boat's data, or would if the boat reports it. */
-    val readsData get() = arranged == null || arranged.any { dashboard -> dashboard.items.any { it is Item.Tile } }
-
     /**
      * The dashboards, in the order of the main menu. There is always one. Until someone arranges Home it is the only one,
      * and starts with a few of the numbers the boat reports.

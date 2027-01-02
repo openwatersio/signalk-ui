@@ -46,6 +46,8 @@ sealed class Screen(val address: String) {
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
     data object Units : Screen("units")
+    /** What is behind Home. */
+    data object Background : Screen("background")
     /** The ways instruments reach Signal K. */
     data object Connections : Screen("connections")
     /** One of them, by its ID. */
@@ -78,6 +80,8 @@ sealed class Screen(val address: String) {
 
     /** A page of the boat's settings that is a file, by its name. */
     data class Form(val name: String) : Screen("form $name")
+
+    val isDashboard get() = this == Home || this is Dashboard
 
     /** Whether it is a page from the boat. */
     val isWeb get() = this is App || this is Web || this == StandardAdmin || this == Help
@@ -113,7 +117,7 @@ sealed class Screen(val address: String) {
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
+            else -> listOf(Home, Plugins, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, Background, UnitPresets, Users, NewUser, AccessDevices, SourcePriority, Connections, StandardAdmin, Help).first { it.address == address }
         }
     }
 }
