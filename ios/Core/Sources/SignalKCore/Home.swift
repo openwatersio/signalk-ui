@@ -82,12 +82,12 @@ public struct Dashboard: Sendable, Equatable, Identifiable {
     ]
 }
 
-/// What a phone's bar has room for of the main menu.
+/// What a bar along the bottom has room for of the main menu, as the iPad has in a narrow window.
 public enum MainMenu {
-    /// A phone's bar has room for five places.
+    /// It has room for five places.
     private static let most = 5
 
-    /// How many of the places before Notifications a phone's bar shows. With more than five in all, the last two are
+    /// How many of the places before Notifications it shows. With more than five in all, the last two are
     /// Notifications and More, which has the rest.
     public static func countInBar(_ before: Int) -> Int { before + 2 <= most ? before : most - 2 }
 }

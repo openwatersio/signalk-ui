@@ -144,7 +144,10 @@ fun MainScreen(
     navigator.opensOver = !window.isShort && NavigationSuiteScaffoldDefaults.navigationSuiteType(window) !in RAILS
     val home by open.home.collectAsStateWithLifecycle()
     val places = placesOf(home.home, isWhole = !home.isPartial, navigator) { go -> leaving.leave(go) }
-    val inAppsMenu by rememberUpdatedState(if (navigator.opensOver) listOf(places.data, places.settings) else places.all.filterNot { it.isOpen })
+    val inAppsMenu by rememberUpdatedState((if (navigator.opensOver) listOf(places.data, places.settings) else places.all).filterNot { it.isOpen })
+    // Counted here, so a page that opens meanwhile says so at once.
+    val isLost = isLost(open)
+    val isLostNow by rememberUpdatedState(isLost)
     val onAlarm = { session: Session, notification: BoatNotification ->
         servers.open(session)
         navigator.showNotifications(session.id, notification.key)
@@ -154,8 +157,9 @@ fun MainScreen(
         Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
             // The menu at the side has already made room for a camera there.
             Column(if (menu in RAILS) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier) {
-                val isCovered = !navigator.opensOver &&
-                    Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }, saysWhenLost = navigator.current.saysWhenLost, onAlarm)
+                // What fills the screen covers the foot of a phone's page as well.
+                val isCovered = (!navigator.opensOver || full.view != null) &&
+                    Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }, isLost = isLost && !navigator.current.saysWhenLost, onAlarm)
                 val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
                 Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.
@@ -163,7 +167,7 @@ fun MainScreen(
                         CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null) {
                             NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
                                 NavEntry(screen, contentKey = screen.address) {
-                                    PhonePage(screen, servers, open, pictures, navigator, { waitingNow }, onAlarm) {
+                                    PhonePage(screen, servers, open, pictures, navigator, full, { waitingNow }, { isLostNow }, onAlarm) {
                                         Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, { inAppsMenu }, servers::open, chosen, onAppearance)
                                     }
                                 }
@@ -183,14 +187,14 @@ private val LocalPhonePlaces = compositionLocalOf<MenuPlaces?> { null }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PhonePage(
-    screen: Screen, servers: Servers, session: Session, pictures: ImageLoader, navigator: Navigator, waiting: () -> Int,
-    onAlarm: (Session, BoatNotification) -> Unit, content: @Composable () -> Unit,
+    screen: Screen, servers: Servers, session: Session, pictures: ImageLoader, navigator: Navigator, full: FullScreen, waiting: () -> Int,
+    isLost: () -> Boolean, onAlarm: (Session, BoatNotification) -> Unit, content: @Composable () -> Unit,
 ) {
-    val places = LocalPhonePlaces.current ?: return content()
+    val places = LocalPhonePlaces.current
     val isDashboard = screen == Screen.Home || screen is Screen.Dashboard
     val finding = rememberSearchBarState()
     val scope = rememberCoroutineScope()
-    val frame = PhoneFrame(
+    val frame = if (places == null) null else PhoneFrame(
         // Adding a boat and a form have their own way to close, and leaving them halfway would lose what was entered.
         bell = if (screen == Screen.Notifications || screen.isFullScreen && !screen.isApp) null else ({
             IconButton(places.notifications.go) {
@@ -202,14 +206,20 @@ private fun PhonePage(
             }
         }),
         back = (navigator::back).takeIf { !isDashboard && Place.entries.any { it.start == screen } },
-        // Notifications has the open boat's own.
-        line = { PhoneNotice(servers, session, hasOwn = !screen.isNotification, screen.saysWhenLost, isOverRow = isDashboard, onAlarm) },
+        line = {
+            // Notifications lists the open boat's own, and an alarm's page is about that one.
+            if (full.view == null) PhoneNotice(
+                servers, session, hasOwn = screen != Screen.Notifications, besides = (screen as? Screen.Alarm)?.key,
+                isLost = isLost() && !screen.saysWhenLost, isOverRow = isDashboard, onAlarm,
+            )
+        },
         row = if (!isDashboard) null else PhoneRow(
             places.dashboards, places.ids.indexOf((screen as? Screen.Dashboard)?.id).coerceAtLeast(0), listOf(places.data, places.settings),
         ) { scope.launch { finding.animateToExpanded() } },
     )
+    // The page is drawn in one place with a frame and without, or turning the phone would make it again and lose what was typed.
     CompositionLocalProvider(LocalPhoneFrame provides frame, content)
-    if (isDashboard) FindOnBoat(finding, session, pictures, places.dashboards) { navigator.open(Screen.App(it.id)) }
+    if (places != null && isDashboard) FindOnBoat(finding, session, pictures, places.dashboards) { navigator.open(Screen.App(it.id)) }
 }
 
 /** A place in the main menu. */

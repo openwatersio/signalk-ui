@@ -1,7 +1,15 @@
 package io.openwaters.signalk
 
 import android.content.res.Configuration
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
@@ -113,6 +121,7 @@ class AnsweringTest {
     /** The last question about the page that got an answer. */
     private var answered: ValueCallback<String>? = null
     private lateinit var back: OnBackPressedDispatcher
+    private var size by mutableStateOf(DpSize(411.dp, 891.dp))
     private lateinit var navigator: Navigator
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
@@ -195,7 +204,7 @@ class AnsweringTest {
         }
     }
 
-    private fun arrive(login: String = """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}""", first: String = "Man overboard") {
+    private fun arrive(login: String = """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}""", first: String = "Man overboard", turns: Boolean = false) {
         boat.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request, login)
         }
@@ -210,7 +219,8 @@ class AnsweringTest {
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             navigator = rememberNavigator()
-            SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} }
+            val app = @Composable { SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, navigator, Appearance.LIGHT, full = full, leaving = leaving) {} } }
+            if (turns) DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size), app) else app()
         }
         go("Notifications")
         see(first)
@@ -592,8 +602,8 @@ class AnsweringTest {
         see("Couldn’t dismiss it. Disk full")
         dismissing = 200
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Notifications && !isThere("can’t run") }
         see("Man overboard")
-        assertEquals(false, isThere("can’t run"))
     }
 
     @Test fun aRestartAsksFirst() {
@@ -776,6 +786,13 @@ class AnsweringTest {
         assertEquals(false, isThere("Sailing"))
         button("Electrical").performClick()
         compose.waitUntil(10_000) { navigator.current == Screen.Dashboard("page-3") }
+        // Enter opens the only one found.
+        shows("Electrical")
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("sail")
+        see("Sailing")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitUntil(10_000) { navigator.current == Screen.Dashboard("page-2") }
     }
 
     @Test fun aPhoneHasTheAlarmUnderEveryPageButNotifications() {
@@ -788,6 +805,58 @@ class AnsweringTest {
         see("Wren: Man overboard")
         compose.onNodeWithText("Wren: Man overboard").performClick()
         see("Acknowledge")
+        assertFalse("The page is about that one", isThere("Wren: Man overboard"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Notifications }
+        assertFalse("The list has it", isThere("Wren: Man overboard"))
+        // A page about something else has none of it.
+        see("Galley tablet wants access")
+        compose.onNodeWithText("Galley tablet wants access").performClick()
+        compose.waitUntil(10_000) { navigator.current is Screen.Request }
+        see("Wren: Man overboard")
+    }
+
+    @Test fun anAppThatFillsAPhoneLeavesTheAlarmAlone() {
+        arrive()
+        compose.runOnIdle { navigator.open(Screen.Help) }
+        see("Wren: Man overboard")
+        compose.runOnIdle { full.show(View(ApplicationProvider.getApplicationContext())) {} }
+        compose.waitForIdle()
+        // Above what fills the screen, which would cover the foot of the page.
+        assertTrue(compose.onNodeWithText("Wren: Man overboard").getBoundsInRoot().bottom < 200.dp)
+        compose.onNodeWithText("Wren: Man overboard").performClick()
+        see("Acknowledge")
+    }
+
+    @Test fun turningAPhoneKeepsWhatWasTyped() {
+        arrive(turns = true)
+        compose.runOnIdle { navigator.go(Place.SETTINGS); navigator.open(Screen.SignIn) }
+        compose.onNode(hasText("User name") and hasSetTextAction()).performTextInput("deckhand")
+        see("deckhand")
+        compose.onAllNodes(hasText("Data")).assertCountEquals(0)
+        compose.runOnIdle { size = DpSize(900.dp, 411.dp) }
+        compose.waitUntil(10_000) { !navigator.opensOver }
+        see("deckhand")
+    }
+
+    @Test fun aLostBoatIsSaidOnEveryPageAtOnce() {
+        hasAlarm = false
+        arrive(first = "Galley tablet")
+        compose.runOnIdle { back.onBackPressed() }
+        boat.close()
+        val lost = "Can’t reach Signal K. Trying again…"
+        see(lost)
+        compose.runOnUiThread { navigator.go(Place.SETTINGS) }
+        // This goes a frame at a time, and the line would take three seconds to come back.
+        see("Appearance")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Menu")).fetchSemanticsNodes().isEmpty() }
+        assertTrue(isThere(lost))
+    }
+
+    @Test fun aPlaceOnALockedBoatHasBack() {
+        arrive(login = """{"status":"notLoggedIn","authenticationRequired":true,"readOnlyAccess":false}""", first = "Sign in")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Home }
     }
 
     @Test fun aDashboardThatIsGoneShowsTheFirstAndBackLeaves() {
@@ -872,8 +941,8 @@ class AnsweringTest {
         assertFalse(isThere("Data"))
         // Its menu has the places the main menu had, but for the one it was opened from. A phone has Notifications beside it.
         compose.onNodeWithContentDescription("More").performClick()
-        for (words in if (isPhone) listOf("Data", "Settings", "Reload") else listOf("Home", "Data", "Notifications", "Reload")) button(words).assertExists()
-        for (words in if (isPhone) listOf("Home", "Notifications") else listOf("Settings")) assertFalse(words, isThere(words))
+        for (words in if (isPhone) listOf("Data", "Reload") else listOf("Home", "Data", "Notifications", "Reload")) button(words).assertExists()
+        for (words in if (isPhone) listOf("Home", "Notifications", "Settings") else listOf("Settings")) assertFalse(words, isThere(words))
         compose.onNode((if (isPhone) hasContentDescription("Notifications") else hasText("Notifications")) and hasContentDescription("attention", substring = true)).assertExists()
         button("Data").performClick()
         compose.waitUntil(5_000) { !isThere("Standard admin UI") }

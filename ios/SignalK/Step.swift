@@ -80,14 +80,11 @@ private struct StepPage: View {
         case .app(let app): WebAppView(app: app)
         case .data(let step): DataPage(step: step).modifier(PhonePage())
         case .notification(let step):
-            Group {
-                switch step {
-                case .alarm(let id): AlarmPage(id: id)
-                case .request(let request): RequestPage(request: request)
-                case .notice(let notice): NoticePage(notice: notice)
-                }
+            switch step {
+            case .alarm(let id): AlarmPage(id: id).modifier(PhonePage(alarm: id))
+            case .request(let request): RequestPage(request: request).modifier(PhonePage())
+            case .notice(let notice): NoticePage(notice: notice).modifier(PhonePage())
             }
-            .modifier(PhonePage(isNotification: true))
         case .settings(.web(let app)): WebAppView(app: app)
         case .settings(let step): step.page.modifier(PhonePage())
         }
@@ -101,7 +98,7 @@ private struct PlacePage: View {
     var body: some View {
         switch place {
         case .data: DataPage(step: .level("")).modifier(PhonePage())
-        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, isNotification: true))
+        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, hasOwn: true))
         case .settings: SettingsPage().modifier(PhonePage())
         case .home, .dashboard: EmptyView()
         }

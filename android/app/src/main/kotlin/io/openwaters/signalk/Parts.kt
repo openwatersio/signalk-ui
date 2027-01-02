@@ -133,7 +133,7 @@ fun CenteredPage(
     below: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = Scaffold(
-    topBar = { TopAppBar({}, navigationIcon = { if (onBack != null) BackButton(onBack) }, actions = { LocalPhoneFrame.current?.bell?.invoke() }) },
+    topBar = { TopAppBar({}, navigationIcon = { (onBack ?: LocalPhoneFrame.current?.back)?.let { BackButton(it) } }, actions = { LocalPhoneFrame.current?.bell?.invoke() }) },
     bottomBar = { PhoneFoot() },
     contentWindowInsets = covered,
 ) { inside ->
