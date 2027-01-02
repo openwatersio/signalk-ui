@@ -248,10 +248,12 @@ private struct PluginPage: View {
 
         init?(_ running: Plugin.Running) {
             let json = running.json
-            guard SchemaForm.drawsPlugin(json["schema"], uiSchema: json["uiSchema"]) else { return nil }
+            let configuration = json["data"]?["configuration"]
+            // Settings saved as anything but the group the schema describes are left to the web's form.
+            guard SchemaForm.drawsPlugin(json["schema"], uiSchema: json["uiSchema"]), (configuration ?? .null) == .null || configuration?.object != nil
+            else { return nil }
             id = running.id
             form = .plugin(json["schema"])
-            let configuration = json["data"]?["configuration"]
             saved = form.pluginValues(from: configuration)
             isFirstTime = (configuration ?? .null) == .null && !running.isEnabled
         }
@@ -278,10 +280,12 @@ private struct PluginPage: View {
         .navigationBarBackButtonHidden(isChanged)
         .toolbar {
             if let settings {
-                if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isSaving) } }
+                // One change to a plugin at a time: the switch and a save each send everything saved for it.
+                let isBusy = isSaving || enabling != nil
+                if isChanged { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isLeaving = true }.disabled(isBusy) } }
                 if isChanged || settings.isFirstTime {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(settings.isFirstTime ? "Save and enable" : "Save") { save(settings) }.disabled(isSaving)
+                        Button(settings.isFirstTime ? "Save and enable" : "Save") { save(settings) }.disabled(isBusy)
                     }
                 }
             }
@@ -306,7 +310,7 @@ private struct PluginPage: View {
         isSaving = true
         Task {
             do {
-                try await session.save(configuration: values, plugin: settings.id)
+                try await session.save(plugin: settings.id) { fresh in settings.form.changes(from: settings.saved, to: values, onto: fresh) }
                 // What the server now has is what the form shows.
                 (typed, errors) = (nil, [:])
             } catch is CancellationError {
@@ -388,7 +392,7 @@ private struct PluginPage: View {
                     if let about = settings.form.schema["description"]?.string, !about.isEmpty {
                         Section { Text(about).font(.subheadline).foregroundStyle(.secondary) }
                     }
-                    SchemaFormRows(form: settings.form, values: Binding { typed ?? settings.saved } set: { typed = $0 }, errors: errors)
+                    SchemaFormRows(form: settings.form, values: Binding { typed ?? settings.saved } set: { typed = settings.form.revealing($0, since: typed ?? settings.saved) }, errors: errors)
                 } else if !plugin.hasOwnScreen, running.json["schema"]?["properties"]?.object?.keys.isEmpty != false {
                     Section { Text("No settings").foregroundStyle(.secondary) }
                 } else if let web = session.pluginsPage(plugin.address()) {

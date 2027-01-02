@@ -25,10 +25,14 @@ extension Session {
 
     /// Saves a plugin's settings, and leaves the rest of what is saved for it as it is by now. One that has never been
     /// set up and isn't enabled is enabled with them, as the web's "Save and enable" does.
-    public func save(configuration: JSON, plugin id: String) async throws {
+    ///
+    /// - Parameter configuration: What to save, given the settings the server has by now, which someone else can
+    ///   have changed since they were shown.
+    public func save(plugin id: String, configuration: (JSON?) -> JSON) async throws {
         try await change(plugin: id) { options, _ in
-            if (options["configuration"] ?? .null) == .null, options["enabled"]?.bool != true { options["enabled"] = true }
-            options["configuration"] = configuration
+            let saved = options["configuration"].flatMap { $0 == .null ? nil : $0 }
+            if saved == nil, options["enabled"]?.bool != true { options["enabled"] = true }
+            options["configuration"] = configuration(saved)
         }
     }
 
@@ -36,14 +40,16 @@ extension Session {
         let link = try reachable()
         // A save replaces everything saved for the plugin, and someone else can have changed it since the list was read.
         // Something else can answer in the server's place, and a save made from that would leave the plugin without its settings.
-        guard let list = try await link.json(Self.pluginsPath).array, let now = list.first(where: { $0["id"]?.string == id }) else {
-            throw Self.noAnswer
-        }
+        // A plugin nobody set up has an empty place for what is saved, and not nothing.
+        guard let list = try await link.json(Self.pluginsPath).array, let now = list.first(where: { $0["id"]?.string == id }),
+            var options = now["data"]?.object
+        else { throw Self.noAnswer }
         guard self.link === link else { throw CancellationError() }
-        var options = now["data"]?.object ?? JSON.Object()
         try change(&options, now)
         // Signal K has an address for each plugin, and matches it as written: a hyphen can't be sent as %2D.
-        _ = try await link.data("\(Self.pluginsPath)/\(id.asWebPathPart)/config", method: "POST", body: .object(options))
+        let answer = try await link.json("\(Self.pluginsPath)/\(id.asWebPathPart)/config", method: "POST", body: .object(options))
+        // Signal K says which plugin it saved. A page from something in between says something else, and saved nothing.
+        guard let said = answer.string, said.contains(id), !said.contains("<") else { throw Self.noAnswer }
         guard self.link === link else { return }
         // It shows at once, also when a list that was on its way from before the change arrives after it.
         var next = plugins
