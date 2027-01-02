@@ -2225,12 +2225,12 @@ final class AppTests: XCTestCase {
         see(labeled("Aurora: Man overboard, and 1 more"))
         app.buttons["Close"].tap()
         see(line)
-        // An open app keeps its room.
+        // At the foot of an open app, which keeps its room.
         see(app.staticTexts["Freeboard-SK"]).tap()
-        let page = see(app.webViews.firstMatch)
+        see(app.webViews.firstMatch)
         see(line)
         picture("3 Over a web app", after: 3)
-        XCTAssertGreaterThan(page.frame.height, app.frame.height / 2)
+        XCTAssertGreaterThan(line.frame.minY, app.frame.maxY * 0.75, "It covers the app")
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
         XCTAssertTrue(line.waitForNonExistence(timeout: 15 * patience), "It has ended")
     }
