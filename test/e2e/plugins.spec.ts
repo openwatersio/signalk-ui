@@ -836,6 +836,10 @@ test('has no Enabled switch for a plugin that can’t run', async ({ page }) => 
   })
   await page.reload()
   await expect(page.getByRole('switch', { name: 'Wind enabled' })).toBeVisible()
+  // Signal K keeps no data log for a WebAssembly plugin, so its log page doesn't offer one.
+  await page.getByRole('link', { name: 'Log' }).click()
+  await expect(page.getByRole('switch', { name: 'Debug logging' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Keep a data log' })).toHaveCount(0)
 })
 
 test('sets up a plugin that saved null as its settings, as one that has none', async ({ page }) => {

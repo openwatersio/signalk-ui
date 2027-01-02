@@ -67,19 +67,23 @@ function Recording({ plugin }: { plugin: NonNullable<NonNullable<Plugin['install
           />
         }
       />
-      <Row
-        title="Keep a data log"
-        line={isAllowed ? 'Hourly files that can fill the disk' : 'Disabled in Settings › Data logs'}
-        htmlFor="data-log"
-        end={
-          <Switch
-            id="data-log"
-            checked={isAllowed && !!plugin.data?.enableLogging}
-            disabled={save.isPending || !isAllowed}
-            onCheckedChange={(enableLogging) => set({ enableLogging })}
-          />
-        }
-      />
+      {/* Signal K writes the data log for Node.js plugins only, in src/interfaces/plugins.ts. Its route for a WebAssembly
+          plugin's options, in src/wasm/loader/plugin-routes.ts, answers that it saved and drops this one. */}
+      {plugin.type !== 'wasm' && (
+        <Row
+          title="Keep a data log"
+          line={isAllowed ? 'Hourly files that can fill the disk' : 'Disabled in Settings › Data logs'}
+          htmlFor="data-log"
+          end={
+            <Switch
+              id="data-log"
+              checked={isAllowed && !!plugin.data?.enableLogging}
+              disabled={save.isPending || !isAllowed}
+              onCheckedChange={(enableLogging) => set({ enableLogging })}
+            />
+          }
+        />
+      )}
     </>
   )
 }
