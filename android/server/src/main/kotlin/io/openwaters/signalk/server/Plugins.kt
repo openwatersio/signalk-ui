@@ -1,6 +1,8 @@
 package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.PluginStart
+import io.openwaters.signalk.core.Catalog
+import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.Plugins
 import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
@@ -22,6 +24,93 @@ data class PluginsState(
     /** Why what is installed couldn't be read. */
     val error: String? = null,
 )
+
+/**
+ * What the plugin store offers.
+ *
+ * @property isOffline Signal K couldn't say, which is what it does without the internet.
+ */
+data class CatalogState(val catalog: Catalog? = null, val isOffline: Boolean = false) {
+    val isPending get() = catalog == null && !isOffline
+}
+
+/**
+ * Reads everything the plugin store offers, for the pages that find a plugin, with all that the store says of each one.
+ * The rest of the app keeps only what it says of the installed ones.
+ *
+ * @param maxAgeMs how old an offer that was read before may be and still do.
+ */
+suspend fun Session.loadCatalog(maxAgeMs: Long = 0) {
+    scope.async(line) {
+        if (catalogNow.value.catalog != null && now() - catalogReadAt < maxAgeMs) return@async null
+        catalogRead?.takeIf { it.isActive } ?: scope.async(line) {
+            // Someone who tries again sees that it is being tried.
+            catalogNow.update { it.copy(isOffline = false) }
+            while (true) {
+                val before = era
+                val checks = catalogChecks
+                var http: Http? = null
+                val store = try {
+                    http = reachable()
+                    http.ask("/skServer/appstore/available/")
+                } catch (_: IOException) {
+                    null
+                }
+                // The answer of a boat that it has left, or lost and found again, says nothing about the one it is at now.
+                if (http != null && !isStill(before, http)) continue
+                val isThere = store["available"] is JsonArray && store["storeAvailable"].bool != false
+                // An answer that can't be read is no answer. An offer that was read before is still good to look through.
+                val catalog = if (isThere) runCatching { pluginsNow.value.plugins.catalog(store!!) }.getOrNull() else null
+                if (catalog != null) {
+                    // One asked for before Check for updates is as old as that makes it.
+                    catalogReadAt = if (checks == catalogChecks) now() else 0
+                    catalogNow.value = CatalogState(catalog)
+                } else {
+                    catalogNow.update { if (it.catalog != null) it else CatalogState(isOffline = true) }
+                }
+                break
+            }
+        }.also { catalogRead = it }
+    }.await()?.await()
+}
+
+/**
+ * What the server says of one plugin in the store, or null when it can't be had. Its `requires` is what the server goes
+ * by when it installs, as a list of `name` and `installed`. It is empty too when the server couldn't ask npm, and it
+ * keeps that for six hours.
+ */
+suspend fun Session.pluginDetail(id: String): JsonElement? = scope.async(line) {
+    val before = era
+    try {
+        val http = reachable()
+        http.ask("/skServer/appstore/plugin/" + id.split("/").joinToString("/") { part(it) }).takeIf { it is JsonObject && isStill(before, http) }
+    } catch (_: IOException) {
+        null
+    }
+}.await()
+
+/** How old the store's offer may be when someone opens it, as the web keeps it. */
+const val CATALOG_AGE_MS = 10 * 60_000L
+
+/**
+ * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered. A
+ * restart waits while this asks and reads the store again, and reads the store itself before it goes.
+ */
+suspend fun Session.installPlugin(id: String, version: String) {
+    scope.async(line) {
+        // A restart that is on its way would cut it off.
+        if (housekeeping.value.restart in listOf(Restart.Asking, Restart.Waiting, Restart.Slow)) throw IOException(Session.UNREACHABLE)
+        val http = reachable()
+        val before = era
+        installsStarting++
+        try {
+            http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))))
+            if (isStill(before, http)) readStore(http)
+        } finally {
+            installsStarting--
+        }
+    }.await()
+}
 
 /** A plugin that was never set up has settings that only a person can fill in, so it wasn't started. */
 class NeedsSettings : IOException()
@@ -92,6 +181,9 @@ suspend fun Session.checkForUpdates() {
         val http = reachable()
         val before = era
         http.ask("/skServer/appstore/refresh", method = "POST")
+        // What the store offers is as old as what it said of the updates.
+        catalogReadAt = 0
+        catalogChecks++
         if (isStill(before, http)) readStore(http)?.let { throw it }
     }.await()
 }
