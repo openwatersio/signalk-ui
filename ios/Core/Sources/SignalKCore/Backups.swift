@@ -68,19 +68,29 @@ public struct Restore: Sendable, Equatable {
         fileprivate var isOver: Bool { isComplete || hasFailed }
     }
 
-    private enum Step { case notAsked, asking, accepted, lost }
+    private enum Step { case notAsked, asking, unanswered, accepted, lost }
 
     private var step = Step.notAsked
     private var status: Status?
     /// Whether the connection that says how it goes was lost before the server had answered.
     private var hasMissed = false
+    /// Whether another restore has started since this one ended.
+    private var isBehind = false
     /// Whether the last restore failed, whoever asked for it.
     private var lastHasFailed = false
+    /// Whether a restart was waited for before the last restore.
+    private var didWait = false
 
     public init() {}
 
-    public mutating func ask() { (step, status, hasMissed) = (.asking, nil, false) }
+    public mutating func ask() { (step, status, hasMissed, isBehind) = (.asking, nil, false, false) }
     public mutating func accept() { if step == .asking { step = hasMissed ? .lost : .accepted } }
+    /// No answer came, which doesn't say whether the server has started. It says that it is working as soon as it has.
+    public mutating func missAnswer() {
+        guard step == .asking else { return }
+        step = hasMissed ? .lost : status == nil ? .unanswered : .accepted
+    }
+    public var isUnanswered: Bool { step == .unanswered }
     /// The server refused it, or nobody follows it any more.
     public mutating func forget() { (step, status) = (.notAsked, nil) }
 
@@ -89,30 +99,40 @@ public struct Restore: Sendable, Equatable {
     public mutating func lose() {
         guard status?.isOver != true else { return }
         if step == .asking { hasMissed = true }
-        if step == .accepted { step = .lost }
+        if step == .accepted || step == .unanswered { step = .lost }
     }
 
-    /// Takes what the server says, and answers whether it means that a restart is needed.
-    public mutating func hear(_ said: Status) -> Bool {
-        // The server starts every copy before one can fail, so a copy after a failure is another restore's.
-        if said.state == "Copying Files" { lastHasFailed = false }
-        if said.hasFailed { lastHasFailed = true }
+    /// Takes what the server says, and answers whether a restart is waited for after it.
+    ///
+    /// The server starts every copy before one can fail, so a copy after an end is another restore's. It doesn't wait for
+    /// the copies before it says that it is complete, so a failure can come after that.
+    public mutating func hear(_ said: Status, isWaiting: Bool) -> Bool {
         follow(said)
-        return said.isComplete && !lastHasFailed
+        if said.state == "Copying Files" { (lastHasFailed, didWait) = (false, isWaiting) }
+        if said.hasFailed {
+            lastHasFailed = true
+            return isWaiting && didWait
+        }
+        return isWaiting || said.isComplete && !lastHasFailed
     }
 
     private mutating func follow(_ said: Status) {
-        guard step == .asking || step == .accepted else { return }
+        guard step == .asking || step == .unanswered || step == .accepted else { return }
         // The server sends the last restore's end to whoever connects. It says that it is working on this one before it says
         // how it ended, so an end that comes first is the last one's. Only a failure to read the backup it unpacked comes
         // alone, after the answer.
-        if status == nil, said.isComplete || step == .asking && said.hasFailed { return }
-        // After a failure the server goes on, and says that it is complete. After an end, what it says is another restore's.
-        if status?.isOver != true { status = said }
+        if status == nil, said.isComplete || step != .accepted && said.hasFailed { return }
+        if status?.isOver == true {
+            if said.state == "Copying Files" { isBehind = true }
+            // A failure stays, whatever the server goes on to say.
+            if status?.hasFailed == true || isBehind || !said.hasFailed { return }
+        }
+        status = said
+        if step == .unanswered { step = .accepted }
     }
 
     public var isDone: Bool { step == .accepted && status?.isComplete == true }
-    public var isWorking: Bool { step == .asking || step == .accepted && status?.isOver != true }
+    public var isWorking: Bool { step == .asking || step == .unanswered || step == .accepted && status?.isOver != true }
 
     /// What went wrong, with the server's own words when it has any.
     public var problem: String? {

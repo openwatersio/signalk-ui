@@ -40,6 +40,7 @@ object Backups {
  * @property percent missing before there is any.
  */
 data class RestoreStatus(val state: String, val message: String? = null, val percent: Double? = null) {
+    val isCopying get() = state == "Copying Files"
     val isComplete get() = state == "Complete"
     val isError get() = state == "error"
 
@@ -68,9 +69,6 @@ data class Restoring(
     val isDone get() = !hasFailed && status?.isComplete == true
     val isWorking get() = refusal == null && !hasFailed && !isLost && !isDone
 
-    /** Whether the server's "Complete" is the end of this one and no success. It says so after a failure too. */
-    val endsInFailure get() = hasFailed && !isPast
-
     fun sent(isLost: Boolean) = copy(isSent = true, isLost = isLost)
     fun accepted() = copy(isAccepted = true)
     fun refused(why: String) = copy(refusal = why)
@@ -78,11 +76,10 @@ data class Restoring(
 
     /** After a status. One from before this was sent is an earlier restore's. */
     fun hear(next: RestoreStatus) = when {
-        !isSent || refusal != null -> this
-        // Every file's copy starts before any of them can fail, so this is another restore.
-        hasFailed -> if (next.state == "Copying Files") copy(isPast = true) else this
-        // What is said after its end is about another device's.
-        isLost || isDone -> this
+        !isSent || refusal != null || hasFailed || isLost || isPast -> this
+        // The server says it is complete without waiting for the copies, so one can still fail after that. Every copy has started
+        // by then, and another one is another restore's.
+        isDone -> if (next.isCopying) copy(isPast = true) else if (next.isError) copy(error = next) else this
         // The server says that it works on this one before it says how it ended, and repeats only the end of an earlier one. That
         // can overtake the answer to this one, and so can a failure of this one.
         !isAccepted && status == null && (next.isComplete || next.isError) -> this

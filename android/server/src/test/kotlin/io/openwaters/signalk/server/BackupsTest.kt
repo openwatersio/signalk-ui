@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import okhttp3.Headers.Companion.headersOf
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -200,6 +201,51 @@ class BackupsTest {
         val session = admin()
         session.restore(checked, checked.names)
         assertFalse(session.untilRestoring { it.refusal == "restore file does not exist" }.isWorking)
+    }
+
+    @Test fun aCopyThatFailsAfterTheEndTakesTheRestartBack() = runBlocking<Unit> {
+        val session = admin()
+        val following = launch { session.housekeeping.collect {} }
+        session.restore(checked, checked.names)
+        untilAsked()
+        hear(status("Copying Files"), status("Complete", "100"))
+        withTimeout(20.seconds) { session.housekeeping.first { it.waitingForRestart == "Restored backup" } }
+        hear(status("error"))
+        session.untilRestoring { it.hasFailed }
+        withTimeout(20.seconds) { session.housekeeping.first { it.waitingForRestart == null } }
+        following.cancel()
+    }
+
+    private val noAnswer = { MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() }
+
+    @Test fun aRestoreWithoutAnAnswerIsFollowedOnceItIsHeardOf() = runBlocking<Unit> {
+        boat.instead[RESTORE] = noAnswer
+        val session = admin()
+        session.restore(checked, checked.names, patience = 1000)
+        untilAsked()
+        hear(status("Copying Files", "50"))
+        session.untilRestoring { it.status != null }
+        delay(1500.milliseconds)
+        assertTrue(session.restoring.value!!.isWorking)
+        hear(status("Complete", "100"))
+        session.untilRestoring { it.isDone }
+        assertEquals(1, boat.asked.count { it == RESTORE })
+    }
+
+    @Test fun aRestoreThatNothingIsHeardOfEndsAsLost() = runBlocking<Unit> {
+        boat.instead[RESTORE] = noAnswer
+        val session = admin()
+        val following = launch { session.housekeeping.collect {} }
+        session.restore(checked, checked.names, patience = 300)
+        assertNull(session.untilRestoring { it.isLost }.refusal)
+        // With the connection gone too, there is nothing left to wait for.
+        session.restore(checked, checked.names)
+        untilAsked(2)
+        delay(300.milliseconds)
+        assertTrue(session.restoring.value!!.isWorking)
+        boat.eventSocket!!.close(1001, null)
+        assertNull(session.untilRestoring { it.isLost }.refusal)
+        following.cancel()
     }
 
     @Test fun signingOutForgetsTheRestore() = runBlocking<Unit> {

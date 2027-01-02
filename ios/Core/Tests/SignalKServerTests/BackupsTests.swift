@@ -33,7 +33,25 @@ import Testing
         let boundary = try #require(asked.head.firstMatch(of: /multipart\/form-data; boundary=([^\r]+)/)).1
         let start = "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"signalk-%22Jan%22.backup\"\r\nContent-Type: application/octet-stream\r\n\r\n"
         #expect(asked.body == Data(start.utf8) + bytes + Data("\r\n--\(boundary)--\r\n".utf8))
-        #expect(!FileManager.default.fileExists(atPath: FileManager.default.temporaryDirectory.appending(path: String(boundary)).path))
+        #expect(!FileManager.default.fileExists(atPath: Connection.kept().appending(path: String(boundary)).path))
+    }
+
+    @Test func removesWhatWasOnItsWayWhenTheAppWasClosed() async throws {
+        let server = try await Fake("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\"signalk-1.backup\"\r\n", "zip")
+        let saved = try await Connection(address: server.address).file("/skServer/backup")
+        defer { try? FileManager.default.removeItem(at: saved.deletingLastPathComponent()) }
+        #expect(saved.deletingLastPathComponent().deletingLastPathComponent().path == Connection.kept().path)
+
+        // In a folder of its own, since other tests have files on their way.
+        let files = FileManager.default, temporary = files.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: temporary) }
+        let left = Connection.kept(in: temporary).appending(path: "1")
+        try files.createDirectory(at: left, withIntermediateDirectories: true)
+        for file in [left.appending(path: "signalk-1.backup"), temporary.appending(path: "CFNetworkDownload_a.tmp"), temporary.appending(path: "other")] {
+            try Data("zip".utf8).write(to: file)
+        }
+        Connection.removeLeftovers(in: temporary)
+        #expect(try files.contentsOfDirectory(atPath: temporary.path) == ["other"])
     }
 
     @Test func sendsTheCookieWithARequest() async throws {

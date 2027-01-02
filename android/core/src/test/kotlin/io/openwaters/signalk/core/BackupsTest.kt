@@ -59,10 +59,8 @@ class BackupsTest {
         assertTrue(failed.hasFailed && !failed.isWorking)
         assertNull(failed.message)
         val end = failed.hear(RestoreStatus("Installing Plugins")).hear(complete)
-        assertTrue(end.hasFailed && !end.isDone && end.endsInFailure)
+        assertTrue(end.hasFailed && !end.isDone)
         assertEquals("Disk full", sent.accepted().hear(RestoreStatus("error", "Disk full")).message)
-        // Another device's restore after it is no failure.
-        assertFalse(end.hear(copying).endsInFailure)
     }
 
     @Test fun whatIsHeardBeforeItIsSentIsAnEarlierOnes() {
@@ -76,9 +74,27 @@ class BackupsTest {
         assertTrue(sent.hear(complete).hear(copying).hear(RestoreStatus("error")).hasFailed)
     }
 
-    @Test fun oneThatIsDoneStaysDone() {
+    /** The server says that it is complete without waiting for the copies. */
+    @Test fun aCopyCanStillFailAfterTheEnd() {
+        val late = sent.hear(copying).hear(complete).hear(RestoreStatus("error", "Disk full"))
+        assertTrue(late.hasFailed && !late.isDone)
+        assertEquals("Disk full", late.message)
+    }
+
+    @Test fun anotherRestoreChangesNothingOfOneThatIsDone() {
         val done = sent.hear(copying).hear(complete)
-        for (next in listOf(copying, RestoreStatus("error"))) assertEquals(done, done.hear(next))
+        assertTrue(done.hear(copying).isDone)
+        assertTrue(done.hear(copying).hear(RestoreStatus("error")).isDone)
+    }
+
+    @Test fun onlyARestoreThatWorkedWaitsForARestart() {
+        fun Housekeeping.after(vararg states: String) = states.fold(this) { house, state -> house.hear(Json.parseToJsonElement("""{"type":"RESTORESTATUS","data":{"state":"$state"}}""")) }
+        assertNull(Housekeeping().after("Copying Files", "error", "Installing Plugins", "Complete").waitingForRestart)
+        val late = Housekeeping().after("Copying Files", "Complete", "error")
+        assertNull(late.waitingForRestart)
+        val next = late.after("Copying Files", "Complete")
+        assertEquals("Restored backup", next.waitingForRestart)
+        assertEquals("The one before it still waits", "Restored backup", next.after("Copying Files", "Complete", "error").waitingForRestart)
     }
 
     @Test fun aLostConnectionEndsTheWait() {

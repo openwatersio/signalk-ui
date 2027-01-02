@@ -1115,10 +1115,8 @@ class Session(
                     if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
                     // The server says it after the last of what it repeats. Once someone changed debugging, it is also among those.
                     if (message["type"].string == "DEBUG_SETTINGS") hearsEvents.value = true
-                    val isRestore = message["type"].string == "RESTORESTATUS"
-                    if (isRestore) restoreNow.update { it?.hear(RestoreStatus.of(message["data"])) }
-                    // A restore that failed here asks for no restart, though the server says it is complete.
-                    if (!isRestore || restoreNow.value?.endsInFailure != true) keepHouse { it.hear(message) }
+                    if (message["type"].string == "RESTORESTATUS") restoreNow.update { it?.hear(RestoreStatus.of(message["data"])) }
+                    keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
             }

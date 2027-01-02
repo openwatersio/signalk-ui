@@ -1078,7 +1078,9 @@ public final class Session: Identifiable {
     /// that it is complete.
     func hear(restore data: JSON?) {
         guard let link, let status = Restore.Status(data) else { return }
-        if restoring.hear(status) { keepHouse(link) { $0.needsRestart(for: Backups.restart) } }
+        let isWaiting = housekeeping.saved.contains(Backups.restart)
+        let waits = restoring.hear(status, isWaiting: isWaiting)
+        if waits != isWaiting { keepHouse(link) { if waits { $0.needsRestart(for: Backups.restart) } else { $0.needsNoRestart(for: Backups.restart) } } }
     }
 
     private func forgetHousekeeping() {

@@ -46,6 +46,7 @@ final class Servers {
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
         WebAppFiles.hasAlarm = { [weak self] in self?.alarmsNow.isEmpty == false }
         WebAppFiles.forgetEarlier()
+        Connection.removeLeftovers()
         if open == nil { openID = own.first?.id }
         // From now on this isn't a new install, so a demo that is removed stays out of the list until someone asks for it.
         if kept == nil { save() }

@@ -3,6 +3,7 @@ package io.openwaters.signalk.server
 import io.openwaters.signalk.core.Backups
 import io.openwaters.signalk.core.Restoring
 import io.openwaters.signalk.core.string
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -15,6 +16,7 @@ import okio.BufferedSink
 import java.io.IOException
 import java.io.InputStream
 import java.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Where a backup is made and downloaded, for [download]. */
 fun backup(includePlugins: Boolean) = "/skServer/backup?includePlugins=$includePlugins"
@@ -47,9 +49,10 @@ suspend fun Session.checkBackup(name: String, open: () -> InputStream): CheckedB
 /**
  * Puts back what was chosen, also when whoever asked has left the page. How that goes is in [Session.restoring].
  *
+ * @param patience how many milliseconds the server may say nothing at all after its answer didn't come.
  * @return the restore's ID there.
  */
-fun Session.restore(backup: CheckedBackup, names: List<String>): Int {
+fun Session.restore(backup: CheckedBackup, names: List<String>, patience: Long = SILENCE_LIMIT_MS): Int {
     val id = lastRestore.incrementAndGet()
     fun change(how: (Restoring) -> Restoring) = restoreNow.update { if (it?.id == id) how(it) else it }
     restoreNow.value = Restoring(id)
@@ -61,14 +64,25 @@ fun Session.restore(backup: CheckedBackup, names: List<String>): Int {
             val http = reachable()
             checkStill(before, http)
             change { it.sent(isLost = !hearsEvents.value) }
-            http.ask("/skServer/restore", Backups.request(names), cookie = backup.cookie)
-            change(Restoring::accepted)
+            try {
+                http.ask("/skServer/restore", Backups.request(names), cookie = backup.cookie)
+                change(Restoring::accepted)
+            } catch (error: ServerError) {
+                throw error
+            } catch (_: IOException) {
+                // The server may have taken it on all the same, and then it says so at once over the other connection.
+                delay(patience.milliseconds)
+                change { if (it.status == null) it.lost() else it }
+            }
         } catch (error: IOException) {
             change { it.refused(Session.wordsFor(error)) }
         }
     }
     return id
 }
+
+/** Long enough to notice that the connection with the server's events has died too. */
+private const val SILENCE_LIMIT_MS = 20_000L
 
 /** The server says nothing while it unpacks a backup, which takes a small computer minutes when plugins are in it. */
 private val UNPACKING: Duration = Duration.ofMinutes(10)

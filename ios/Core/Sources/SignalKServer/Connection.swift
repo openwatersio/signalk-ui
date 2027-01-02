@@ -93,6 +93,18 @@ public final class Connection: Sendable {
         return (data, response)
     }
 
+    /// Where files are on their way to or from a server.
+    static func kept(in temporary: URL = .temporaryDirectory) -> URL { temporary.appending(path: "Boat files", directoryHint: .isDirectory) }
+
+    /// Removes the files that were on their way when the app was last closed. A backup holds the boat's users and keys. For
+    /// when nothing is on its way yet.
+    public static func removeLeftovers(in temporary: URL = .temporaryDirectory) {
+        try? FileManager.default.removeItem(at: kept(in: temporary))
+        // What has come so far of a download is in a file of the system's.
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: temporary.path)) ?? []
+        for name in names where name.hasPrefix("CFNetworkDownload_") { try? FileManager.default.removeItem(at: temporary.appending(path: name)) }
+    }
+
     /// Sends a file as the one field of a form, and gives the cookies that came with the answer. Nothing of the file is held
     /// in memory, since a backup can be large.
     @concurrent
@@ -102,9 +114,12 @@ public final class Connection: Sendable {
         request.httpMethod = "POST"
         request.timeoutInterval = limit
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        let form = FileManager.default.temporaryDirectory.appending(path: boundary)
+        let form = Self.kept().appending(path: boundary)
         defer { try? FileManager.default.removeItem(at: form) }
-        do { try Self.write(file, as: field, between: boundary, to: form) } catch {
+        do {
+            try FileManager.default.createDirectory(at: Self.kept(), withIntermediateDirectories: true)
+            try Self.write(file, as: field, between: boundary, to: form)
+        } catch {
             if Task.isCancelled { throw CancellationError() }
             throw ServerError(status: nil, message: error.localizedDescription)
         }
@@ -154,7 +169,7 @@ public final class Connection: Sendable {
             throw ServerError(status: status, message: Self.message(in: words, status: status))
         }
         // In a folder of its own, so two files of one name don't meet.
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let folder = Self.kept().appending(path: UUID().uuidString)
         let named = folder.appending(path: response.suggestedFilename ?? saved.lastPathComponent)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

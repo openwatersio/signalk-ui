@@ -30,23 +30,33 @@ extension Session {
 
     /// Starts to put back what was chosen. `restoring` says how that goes.
     ///
-    /// - Parameter limit: How long to wait for the connection that says how it goes, in seconds. It is tried again every
-    ///   few seconds while it is down.
+    /// - Parameter limit: How long to wait for the connection that says how it goes, in seconds, which is tried again every
+    ///   few seconds while it is down. Also how long to wait for a word there when no answer came.
     public func restore(_ names: [String], from backup: CheckedBackup, within limit: Double = 10) async throws {
         restoring.ask()
         do {
-            let end = ContinuousClock.now + .seconds(limit)
-            while !hearsEvents, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(100)) }
+            try await wait(limit) { hearsEvents }
             guard hearsEvents else { throw ServerError(status: nil, message: "Can’t reach the server.") }
             let link = try reachable()
             // What came before the connection was there is not about this one.
             restoring.ask()
-            _ = try await link.json(Backups.restorePath, method: "POST", body: Backups.request(restoring: names), cookie: backup.cookie)
-            restoring.accept()
+            do {
+                _ = try await link.json(Backups.restorePath, method: "POST", body: Backups.request(restoring: names), cookie: backup.cookie)
+                restoring.accept()
+            } catch let error as ServerError where error.status == nil {
+                restoring.missAnswer()
+                try await wait(limit) { !restoring.isUnanswered }
+                if restoring.isUnanswered { restoring.lose() }
+            }
         } catch {
             restoring.forget()
             throw error
         }
+    }
+
+    private func wait(_ limit: Double, for isThere: () -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(limit)
+        while !isThere(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(100)) }
     }
 }
 #endif

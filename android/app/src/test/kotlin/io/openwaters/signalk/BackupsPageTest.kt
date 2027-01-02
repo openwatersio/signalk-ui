@@ -326,6 +326,19 @@ class BackupsPageTest {
         row("Restore").assertIsNotEnabled()
     }
 
+    @Test fun aCopyThatFailsAfterTheEndTakesItBack() {
+        choose()
+        row("Restore").performClick()
+        compose.waitUntil(10_000) { asked.size == 2 }
+        events!!.send(status("Copying Files"))
+        events!!.send(status("Complete", "100"))
+        see("Restored. Restart Signal K to use it.")
+        events!!.send(status("error", message = "No space left"))
+        see("Couldn’t restore it. No space left")
+        assertEquals(false, isThere("Restored. Restart Signal K to use it."))
+        row("Restore").assertIsEnabled()
+    }
+
     @Test fun aFailureWithoutAReasonStillSaysSo() {
         choose()
         row("Restore").performClick()

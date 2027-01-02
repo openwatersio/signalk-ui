@@ -226,10 +226,10 @@ These would help other clients the most:
 
 ## A restore that failed says it is complete
 
-- **Where:** `src/serverroutes.ts`, `POST /skServer/restore`. `hasError` is checked before the copies, which run later, can set it.
-- **What happens:** when a file can't be copied, the server sends `RESTORESTATUS` with state `error` and no `message`, and then `Installing Plugins` and `Complete` all the same. A client that shows the last state says the restore worked.
-- **Evidence:** reproduced on 2.39.0. With `unitpreferences` made read-only, restoring it sent `Installing Plugins`, then `error` without a message, then `Complete`.
-- **In this UI:** the apps keep the `error` they heard for their own restore and say "Couldn’t restore it". The Android app then asks for no restart; the iPhone app asks for none after any failed restore it heard, whoever sent it. An app that connects after the restore is over hears only `Complete`. The web shows the last state, so it says "Restored. Restart Signal K to use it."
+- **Where:** `src/serverroutes.ts`, `POST /skServer/restore`. It starts every copy without waiting for it, and checks `hasError` before a copy can set it. It passes `stopOnErr` to `ncp`, which reads `stopOnError`, so a folder's error comes only after the whole folder was tried.
+- **What happens:** when a file can't be copied, the server sends `RESTORESTATUS` with state `error` and no `message`, and `Installing Plugins` and `Complete` all the same. The `error` can come before `Complete` or after it, since the last step, `npm remove` with no package name, ends almost at once while a large folder is still being copied. So `Complete` can also arrive while files are still being copied, and a restart right then cuts the copy short.
+- **Evidence:** reproduced on 2.39.0 for an early failure. With `unitpreferences` made read-only, restoring it sent `Installing Plugins`, then `error` without a message, then `Complete`. The `error` after `Complete` is read in the code, not reproduced.
+- **In this UI:** the apps keep an `error` they hear for their own restore, before `Complete` or after it, say "Couldn’t restore it" and take back their request for a restart. The iPhone app asks for none after any failed restore it heard, whoever sent it. An app that connects after the restore is over hears only the last status. The web shows the last state, so it says "Restored. Restart Signal K to use it." when `Complete` came last. None of them can tell that files are still being copied when `Complete` arrives.
 - **What would need to change:** wait for the copies before going on, and end with `error` and its reason.
 - **Status:** not reported upstream.
 

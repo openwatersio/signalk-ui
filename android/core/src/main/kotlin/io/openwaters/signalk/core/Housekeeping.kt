@@ -33,6 +33,10 @@ data class Housekeeping private constructor(
     private val watch: FailureWatch?,
     /** Settings saved here that only take effect when Signal K restarts, by the name the web has for each. */
     private val saved: List<String> = emptyList(),
+    /** Whether a copy of the last backup that was put back failed, whoever asked for it. */
+    private val hasRestoreFailed: Boolean = false,
+    /** Whether an earlier backup already waited for a restart when the last one was put back. */
+    private val hadRestored: Boolean = false,
 ) {
     constructor() : this(null, null, null, false, null, null, null, null)
 
@@ -53,9 +57,17 @@ data class Housekeeping private constructor(
             "HISTORYPROVIDERS" -> copy(history = History.from(data))
             // It leaves out what can be installed. Before that is known, the answer on its way says all of this too.
             "APP_STORE_CHANGED" -> copy(store = store?.let { Store.from(data, it.names, it.isOffline) })
-            "RESTORESTATUS" -> if (RestoreStatus.of(data).isComplete) needsRestart("Restored backup") else this
+            "RESTORESTATUS" -> hear(RestoreStatus.of(data))
             else -> this
         }
+    }
+
+    /** The server says that a restore is complete before or after it says that it failed. */
+    private fun hear(restore: RestoreStatus) = when {
+        restore.isCopying -> copy(hasRestoreFailed = false, hadRestored = RESTORED in saved)
+        restore.isError -> copy(hasRestoreFailed = true, saved = if (hadRestored) saved else saved - RESTORED)
+        restore.isComplete && !hasRestoreFailed -> needsRestart(RESTORED)
+        else -> this
     }
 
     fun needsRestart(name: String) = copy(saved = saved - name + name)
@@ -314,6 +326,7 @@ data class Housekeeping private constructor(
 
         const val SERVER_PAGE = BoatSettings.VERSION_PAGE
         const val MOST_NAMES = 4
+        const val RESTORED = "Restored backup"
 
         /** "A", "A and B" or "A, B, and C", as the web lists them. */
         fun listNames(names: List<String>) =

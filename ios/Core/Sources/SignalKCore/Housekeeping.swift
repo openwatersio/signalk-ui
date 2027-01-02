@@ -80,6 +80,8 @@ public struct Housekeeping: Sendable, Equatable {
         saved = saved.filter { $0 != name } + [name]
     }
 
+    public mutating func needsNoRestart(for name: String) { saved = saved.filter { $0 != name } }
+
     /// Signal K has started again, which finished every change that waited for it.
     public mutating func restarted() {
         saved = []
