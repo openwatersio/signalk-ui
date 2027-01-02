@@ -288,7 +288,7 @@ class Session(
     /**
      * One request to install a version of a package, from when it is asked until the server has said what became of it.
      *
-     * @param stream the connection it was asked on. Signal K forgets its queue and its logs when it restarts, so on a later one nothing more can be learned.
+     * @param stream the connection it was asked on. Signal K forgets its queue and its logs when it restarts, which a later one can follow.
      */
     internal class Install(val version: String, val stream: Stream?) {
         /** The server has answered, or its answer was lost. Until then the store has nothing to say of it. */
@@ -312,33 +312,60 @@ class Session(
         pluginsNow.update { it.copy(plugins = it.plugins.letGo(id)) }
     }
 
+    /** The names in one of the store's lists. */
+    private fun names(store: JsonElement?, list: String) = store[list].array.mapNotNull { it["name"].string }
+
     /**
-     * Lets go of the installs the server has said enough about, after a reading of the store that nothing has overtaken.
-     * What the store lists says for itself how it goes. A server that can't reach the store, or was refused part of it,
-     * leaves out one that is being installed for the first time, and sends no news of it. For that one npm's own log
-     * says when it has finished with the version that was asked for. Signal K has no log for one until npm begins, and
-     * keeps the log of an earlier try, so one without a log, or with a log for another version, can be waiting its turn.
+     * Lets go of the installs that the store lists and no longer lists as waiting or under way: it then says how each
+     * ended. One it still works on stays held, since a later answer can leave it out. The copy of the store that a
+     * server without the internet keeps is from before the install, and says nothing of it.
+     *
+     * @param store the store's whole answer, or its news of a change.
+     */
+    private fun settleListed(store: JsonElement?) {
+        if (store["fromCache"].bool == true) return
+        val listed = listOf("available", "installed", "installing").flatMapTo(mutableSetOf()) { names(store, it) }
+        val atWork = store["installing"].array.filter { it["isWaiting"].bool == true || it["isInstalling"].bool == true }.mapNotNullTo(mutableSetOf()) { it["name"].string }
+        for ((id, holder) in installHolders.toMap()) {
+            val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
+            if (id in listed && id !in atWork) letGo(id, install)
+        }
+    }
+
+    /**
+     * Looks up what became of the installs the store leaves out. A server that can't reach the store, or was refused
+     * part of it, leaves out one that is being installed for the first time, and sends no news of it. npm's own log
+     * then says when it has finished with the version that was asked for. Signal K has no log for one until npm begins,
+     * and keeps the log of an earlier try, so one without a log, or with a log for another version, can be waiting its
+     * turn. That holds until the app has connected again: a Signal K that restarted has forgotten its queue, and only
+     * one whose log still shows npm at work on this version is known not to have.
      *
      * @param store the store's answer, or nothing from a server with its store turned off.
      */
-    private suspend fun settleInstalls(http: Http, store: JsonElement?) {
-        val listed = listOf("available", "installed", "installing").flatMap { store[it].array }.mapNotNullTo(mutableSetOf()) { it["name"].string }
+    private suspend fun settleUnlisted(http: Http, store: JsonElement?) {
+        val listed = if (store["fromCache"].bool == true) emptySet() else listOf("available", "installed", "installing").flatMapTo(mutableSetOf()) { names(store, it) }
         val before = era
         for ((id, holder) in installHolders.toMap()) {
             val install = (holder as? Install)?.takeIf { it.isAnswered } ?: continue
-            var isOver = id in listed || install.stream !== stream
-            if (!isOver) {
-                val said = try {
-                    http.ask("/skServer/appstore/installLog/" + id.split("/").joinToString("/") { part(it) })
-                } catch (_: IOException) {
-                    null
-                }
-                if (!isStill(before, http)) return
-                isOver = said["code"].number != null && said["version"].string == install.version
+            if (id in listed) continue
+            val said = try {
+                http.ask("/skServer/appstore/installLog/" + id.split("/").joinToString("/") { part(it) })
+            } catch (error: ServerError) {
+                // Anything but "no log" says nothing about the install.
+                if (error.status != 404) continue
+                null
+            } catch (_: IOException) {
+                continue
             }
-            if (isOver) letGo(id, install)
+            if (!isStill(before, http)) return
+            val log = (said as? JsonObject)?.takeIf { it["version"].string == install.version }
+            // Signal K leaves the code out while npm runs. One that a signal ended has a code of nothing.
+            val isOver = log?.containsKey("code") == true
+            val isAtWork = log?.containsKey("code") == false
+            if (isOver || install.stream !== stream && !isAtWork) letGo(id, install)
         }
     }
+
     /** What the plugin store offers, once [loadCatalog] has read it. */
     val catalog: StateFlow<CatalogState> = catalogNow.asStateFlow()
     /** Count the times each was asked for, since only the last answer is current. */
@@ -1175,7 +1202,7 @@ class Session(
                     // would make its answer an old one.
                     val isRestarting = _housekeeping.value.restart == Restart.Asking
                     // The server sends no news of an install its store leaves out, so what became of one that is held is looked up.
-                    val isHolding = installHolders.isNotEmpty()
+                    val isHolding = installHolders.values.any { (it as? Install)?.isAnswered == true }
                     if ((state.isChanging || !isStoreCurrent || isHolding) && !storing.isActive && !isRestarting) storing = launch { readStore(http) }
                     // The server doesn't tell anyone that another admin dismissed one.
                     if (state.hasFailures && looks % LOOKS_PER_REREAD == 0) launch { readDismissed(http) }
@@ -1186,7 +1213,10 @@ class Session(
                 if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
                 else if (message["type"].string == "SERVERSTATISTICS") connectionsNow.update { it.hear(message["data"]) }
                 else {
-                    if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    if (message["type"].string == "APP_STORE_CHANGED") {
+                        storeEvents++
+                        settleListed(message["data"])
+                    }
                     keepHouse { it.hear(message) }
                     pluginsNow.update { it.copy(plugins = it.plugins.hear(message)) }
                 }
@@ -1272,14 +1302,13 @@ class Session(
             store = NO_STORE
         }
         if (problem == null) onAnswer(answer)
-        if (isStoreCurrent) {
-            settleInstalls(http, answer)
-            if (read != storeReads || !isStill(before, http)) return null
-        }
+        if (isStoreCurrent) settleListed(answer)
         if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
         if (isStoreCurrent) store?.let { read -> pluginsNow.update { it.copy(plugins = it.plugins.withStore(read)) } }
         storeProblem = problem?.let(::wordsFor)
         sayWhatIsWrong()
+        // The logs are asked for once the answer is kept, since news that arrives meanwhile would be older than it.
+        if (isStoreCurrent) settleUnlisted(http, answer)
         return problem
     }
 

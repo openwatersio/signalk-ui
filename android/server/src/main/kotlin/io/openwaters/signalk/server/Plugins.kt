@@ -100,8 +100,9 @@ const val CATALOG_AGE_MS = 10 * 60_000L
 /**
  * Installs a plugin or updates it to [version], with what it requires. npm works on after the server has answered.
  * From here on the package is among [Session.installs] and listed as being installed: a restart waits for it, and
- * asking for it again does nothing. It is let go once the store lists it, which then says how it goes. One the store
- * leaves out is let go once npm's log has a result for this version, or once the app has connected again.
+ * asking for it again does nothing. It is let go once the store lists how it ended. One the store leaves out is let
+ * go once npm's log has a result for this version, or once the app has connected again to a Signal K whose log doesn't
+ * show npm at work on it.
  *
  * @param limitMs how long the server may take to answer. It asks npm about the plugin first, which is slow on a boat.
  * @param newsMs how long the store has to list the change after an answer that was lost, before that is said.
@@ -116,9 +117,10 @@ suspend fun Session.installPlugin(id: String, version: String, limitMs: Long = I
         val http = reachable()
         val before = era
         // What the store says of it: how a change is going, and the version once npm is done before the answer got here.
-        fun seen() = pluginsNow.value.plugins.all.find { it.id == id }.let { it?.change to it?.installed?.version }
-        val install = hold(id, version)
+        // The hold counts it as being installed whatever the store says, so it is left out.
+        fun seen() = pluginsNow.value.plugins.letGo(id).all.find { it.id == id }.let { it?.change to it?.installed?.version }
         val was = seen()
+        val install = hold(id, version)
         // Without the server's own answer it can have taken it all the same.
         val unanswered = try {
             http.ask("/skServer/appstore/install-with-deps", JsonObject(mapOf("name" to JsonPrimitive(id), "version" to JsonPrimitive(version))), limitMs = limitMs)

@@ -464,6 +464,10 @@ class PluginsTest {
         assertTrue(boat.answers.toString(), boat.answers.none { "/skServer/restart" in it })
         first.await()
         assertEquals(1, asks.get())
+        // It is held while npm works on it, and let go once the store says how it ended.
+        assertEquals(setOf("wind"), session.installs.value)
+        answer(STORE, """{"available":[],"installed":[{"name":"wind","version":"1.0.0"}],"updates":[],"installing":[{"name":"wind","pendingVersion":"1.0.0"}]}""")
+        session.reloadHousekeeping()
         assertEquals(emptySet<String>(), session.installs.value)
         release.countDown()
         coroutineContext.cancelChildren()
@@ -482,8 +486,14 @@ class PluginsTest {
         answer(install, """{"message":"No."}""", 403)
         assertEquals("No.", runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull()?.message)
         assertEquals(emptySet<String>(), session.installs.value)
-        // Something in between that gave up has a page or nothing to say, and Signal K can have taken it all the same.
+        // Something in between that gave up has a page or nothing to say. A store that lists the package and no change to it says that Signal K never had the request.
         answer(install, "<html>Bad gateway</html>", 502)
+        answer(STORE, """{"available":[{"name":"tides","version":"1.0.0"}],"installed":[],"updates":[],"installing":[]}""")
+        session.reloadHousekeeping()
+        session.loadCatalog(0)
+        assertTrue(runCatching { session.installPlugin("tides", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
+        assertEquals(emptySet<String>(), session.installs.value)
+        // One the store leaves out can have been taken all the same.
         assertTrue(runCatching { session.installPlugin("wind", "1.0.0", newsMs = 200) }.exceptionOrNull() is IOException)
         assertEquals(setOf("wind"), session.installs.value)
         answer(install, "", 500)
@@ -550,20 +560,70 @@ class PluginsTest {
         coroutineContext.cancelChildren()
     }
 
-    @Test fun anInstallTheStoreLeavesOutIsLetGoOnceTheAppHasConnectedAgain() = runBlocking<Unit> {
+    @Test fun anInstallTheStoreLeavesOutIsLetGoOnceTheAppHasConnectedAgainUnlessNpmIsStillAtWorkOnIt() = runBlocking<Unit> {
         answer(LIST, "[]")
         answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
         val session = looking()
         session.until { !it.plugins.isPending }
         answer("/skServer/appstore/install-with-deps", """{"queued":["wind"]}""")
-        answer("/skServer/appstore/installLog/wind", """{"error":"No install log for wind"}""", 404)
+        val log = "/skServer/appstore/installLog/wind"
+        // npm that a signal ended has a code of nothing, which is a result too.
+        answer(log, """{"log":"npm","version":"1.0.0","code":null}""")
         session.installPlugin("wind", "1.0.0")
-        session.reloadHousekeeping()
-        assertEquals(setOf("wind"), session.installs.value)
-        // Signal K forgets its queue and its logs when it restarts, so nothing more can be learned on a later connection.
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        // The phone changed networks while npm was at work. Signal K didn't restart, and its log says so.
+        val depth = "/skServer/appstore/installLog/depth"
+        answer(depth, """{"log":"npm","version":"1.0.0"}""")
+        session.installPlugin("depth", "1.0.0")
         session.leave()
         session.reconnect()
+        withTimeout(20.seconds) { session.state.first { it.url != null } }
+        val logs = boat.asked.count { it == depth }
+        session.reloadHousekeeping()
+        withTimeout(10.seconds) { while (boat.asked.count { it == depth } == logs) delay(20) }
+        delay(200)
+        assertEquals(setOf("depth"), session.installs.value)
+        // A Signal K that restarted has forgotten its queue and its logs, so nothing more can be learned of one without a log.
+        answer(depth, """{"error":"No install log for depth"}""", 404)
+        session.reloadHousekeeping()
         withTimeout(20.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun anInstallTheStoreListedAndThenLeavesOutStaysHeldAndNewsDuringTheLookAtNpmsLogIsKept() = runBlocking<Unit> {
+        answer(LIST, "[]")
+        answer(STORE, """{"available":[{"name":"wind","version":"1.0.0"}],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        val working = """{"available":[{"name":"wind","version":"1.0.0"}],"installed":[],"updates":[],"installing":[{"name":"wind","isInstalling":true}]}"""
+        boat.instead["/skServer/appstore/install-with-deps"] = {
+            answer(STORE, working)
+            boat.json("""{"queued":["wind"]}""")
+        }
+        val log = "/skServer/appstore/installLog/wind"
+        answer(log, """{"log":"npm","version":"1.0.0"}""")
+        session.installPlugin("wind", "1.0.0")
+        assertEquals(setOf("wind"), session.installs.value)
+        // npm's search stopped answering, and the store leaves the install out while npm works on.
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+        session.reloadHousekeeping()
+        session.restartServer()
+        assertEquals(setOf("wind"), session.installs.value)
+        assertTrue(boat.answers.toString(), boat.answers.none { "/skServer/restart" in it })
+        // The copy of the store that Signal K keeps for when it has no internet is from before the install.
+        answer(STORE, """{"available":[{"name":"wind","version":"1.0.0"}],"installed":[],"updates":[],"installing":[],"storeAvailable":false,"fromCache":true}""")
+        session.reloadHousekeeping()
+        assertEquals(setOf("wind"), session.installs.value)
+        // Someone else begins an install while the log is asked for. That news is newer than the store's answer.
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+        boat.instead[log] = {
+            boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[],"installing":[{"name":"depth","isInstalling":true}]}}""")
+            Thread.sleep(300)
+            boat.json("""{"log":"added 1 package","version":"1.0.0","code":0}""")
+        }
+        session.reloadHousekeeping()
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
+        assertTrue(session.housekeeping.value.housekeeping.isChanging)
         coroutineContext.cancelChildren()
     }
 
@@ -590,7 +650,11 @@ class PluginsTest {
         session.reconnect()
         assertNull(first.await())
         assertEquals(1, asks.get())
-        assertEquals(emptySet<String>(), session.installs.value)
+        assertEquals(setOf("wind"), session.installs.value)
+        // News that npm has failed says how it ended.
+        withTimeout(10.seconds) { while (boat.eventSocket == null) delay(20) }
+        boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":{"installed":[],"updates":[],"installing":[{"name":"wind","installFailed":true}]}}""")
+        withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         release.countDown()
         coroutineContext.cancelChildren()
     }

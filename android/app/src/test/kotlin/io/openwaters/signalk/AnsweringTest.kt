@@ -40,6 +40,7 @@ import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
+import io.openwaters.signalk.server.installPlugin
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -154,6 +155,8 @@ class AnsweringTest {
                 if (request.method != "GET") dismissed = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
                 json(dismissed)
             }
+            // Something in between gave up waiting, and Signal K can have taken the install all the same.
+            path == "/skServer/appstore/install-with-deps" -> MockResponse(502, headersOf("Content-Type", "text/html"), "<html>Bad gateway</html>")
             path == "/skServer/restart" && !canRestart -> json("""{"message":"Disk full"}""", 500).newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
             path == "/skServer/restart" -> json("\"Restarting...\"")
             path == "/skServer/loginStatus" -> json(login)
@@ -584,6 +587,24 @@ class AnsweringTest {
         compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
         see("Man overboard")
         assertEquals(false, isThere("can’t run"))
+    }
+
+    @Test fun aRestartIsNotOfferedWhileAnInstallTheStoreLeavesOutIsHeld() {
+        needMuch()
+        arrive()
+        see("Restart Signal K to finish")
+        val session = servers.open.value!!
+        runBlocking { runCatching { session.installPlugin("tides", "1.0.0", newsMs = 100) } }
+        assertEquals(setOf("tides"), session.installs.value)
+        compose.onNodeWithText("Restart Signal K to finish").performClick()
+        compose.waitForIdle()
+        assertEquals(false, isThere("Restart Signal K?"))
+        openBoat()
+        scrollTo("Restart Signal K")
+        compose.onNodeWithText("Restart Signal K").performClick()
+        compose.waitForIdle()
+        assertEquals(false, isThere("Restart Signal K?"))
+        assertTrue(answers.toString(), answers.none { "/skServer/restart" in it })
     }
 
     @Test fun aRestartAsksFirst() {
