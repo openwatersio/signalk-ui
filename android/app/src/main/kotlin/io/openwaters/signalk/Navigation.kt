@@ -27,6 +27,8 @@ sealed class Screen(val address: String) {
     data class Plugin(val id: String) : Screen("plugin $id")
     /** A plugin's settings, by its package name. */
     data class PluginSettings(val id: String) : Screen("plugin-settings $id")
+    /** What the server logs about a plugin, by its package name. */
+    data class PluginLog(val id: String) : Screen("plugin-log $id")
     data object Notifications : Screen("notifications")
     /** One of the boat's notifications, by its key. */
     data class Alarm(val key: String) : Screen("alarm $key")
@@ -109,6 +111,7 @@ sealed class Screen(val address: String) {
             "web" -> Web(address.substringAfter(' '))
             "plugin" -> Plugin(address.substringAfter(' '))
             "plugin-settings" -> PluginSettings(address.substringAfter(' '))
+            "plugin-log" -> PluginLog(address.substringAfter(' '))
             "connection" -> Connection(address.substringAfter(' '))
             "device" -> Device(address.substringAfter(' '))
             "device-data" -> DeviceData(address.substringAfter(' '))

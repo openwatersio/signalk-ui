@@ -154,7 +154,7 @@ class PluginsPageTest {
         compose.onNodeWithContentDescription("wind enabled").assertIsOff().assertIsNotEnabled()
         answer.complete(Unit)
         for (row in listOf("Data", "Log", "About")) compose.onNodeWithText(row).performClick()
-        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "Web(page=/plugins/signalk-wind/log)", "Web(page=/plugins/signalk-wind/about)"), did)
+        assertEquals(listOf("wind false", "Web(page=/data?source=wind)", "PluginLog(id=signalk-wind)", "Web(page=/plugins/signalk-wind/about)"), did)
         // It has no settings.
         compose.onAllNodesWithText("Settings").assertCountEquals(0)
     }

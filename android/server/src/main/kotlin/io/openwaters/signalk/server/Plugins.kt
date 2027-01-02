@@ -8,6 +8,7 @@ import io.openwaters.signalk.core.string
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -51,27 +52,37 @@ suspend fun Session.savePluginSettings(id: String, configuration: JsonObject, en
     data + ("configuration" to configuration) + if (enables) mapOf("enabled" to JsonPrimitive(true)) else emptyMap()
 }
 
+/** What the server records for a plugin beyond what it logs anyway. */
+enum class PluginRecording(internal val option: String) { DEBUG("enableDebug"), DATA_LOG("enableLogging") }
+
+/** Turns one of a plugin's logs on or off, by its own ID, and leaves the rest of its options as they are by now. */
+suspend fun Session.setPluginRecording(id: String, recording: PluginRecording, isOn: Boolean) = changePlugin(id) { _, data ->
+    data + (recording.option to JsonPrimitive(isOn))
+}
+
 /** Saves what [change] makes of a plugin's options as the server has them by now. */
 private suspend fun Session.changePlugin(id: String, change: (plugin: JsonObject, data: Map<String, JsonElement>) -> Map<String, JsonElement>) {
     // It goes on when whoever changed it has left the page.
     scope.async(line) {
-        val http = reachable()
-        val before = era
-        // A save replaces all of a plugin's options, and someone else can have changed them since the list was read.
-        val plugins = http.ask(PLUGINS) as? JsonArray ?: throw ServerError(200, ELSE)
-        checkStill(before, http)
-        // Without its options as they are by now, a save would put others in their place.
-        val plugin = plugins.find { it["id"].string == id } as? JsonObject ?: throw ServerError(404, "There’s nothing called $id.")
-        val data = plugin["data"]
-        if (data != null && data !is JsonNull && data !is JsonObject) throw ServerError(200, ELSE)
-        val options = JsonObject(change(plugin, data.fields))
-        http.ask("$PLUGINS/${part(id)}/config", options)
-        if (!isStill(before, http)) return@async
-        pluginsNow.update { it.copy(plugins = it.plugins.withOptions(id, options)) }
-        // Turning a plugin on or off changes which web apps the server lists, and Home shows those.
-        readLists(http)
-        // Whoever saved doesn't wait for it.
-        scope.launch(line) { reloadHome() }
+        pluginSaves.withLock {
+            val http = reachable()
+            val before = era
+            // A save replaces all of a plugin's options, and someone else can have changed them since the list was read.
+            val plugins = http.ask(PLUGINS) as? JsonArray ?: throw ServerError(200, ELSE)
+            checkStill(before, http)
+            // Without its options as they are by now, a save would put others in their place.
+            val plugin = plugins.find { it["id"].string == id } as? JsonObject ?: throw ServerError(404, "There’s nothing called $id.")
+            val data = plugin["data"]
+            if (data != null && data !is JsonNull && data !is JsonObject) throw ServerError(200, ELSE)
+            val options = JsonObject(change(plugin, data.fields))
+            http.ask("$PLUGINS/${part(id)}/config", options)
+            if (!isStill(before, http)) return@withLock
+            pluginsNow.update { it.copy(plugins = it.plugins.withOptions(id, options)) }
+            // Turning a plugin on or off changes which web apps the server lists, and Home shows those.
+            readLists(http)
+            // Whoever saved doesn't wait for it.
+            scope.launch(line) { reloadHome() }
+        }
     }.await()
 }
 
