@@ -91,9 +91,13 @@ struct PluginTests {
         // What the store says of one that waits its turn stays.
         plugins.hear(store: json(#"{"available": [{"name": "b", "version": "1.0.0", "isPlugin": true}], "installed": [{"name": "a"}], "updates": [], "installing": [{"name": "b", "isWaiting": true}]}"#))
         #expect(one("b")?.changeInProgress == "Waiting…")
-        // How it ended shows at once, whatever is still held.
+        // While it is held, how a try ended is an earlier one's: this one is on its way.
         plugins.hear(store: json(#"{"available": [{"name": "b", "version": "1.0.0", "isPlugin": true}], "installed": [{"name": "a"}], "updates": [], "installing": [{"name": "b", "installFailed": true}]}"#))
+        #expect(one("b")?.changeInProgress == "Installing…")
+        // Let go of, it shows how it ended.
+        plugins.hear(held: ["a"])
         #expect(one("b")?.change?.step == .failed)
+        plugins.hear(held: ["a", "b"])
         // A server that lost the internet leaves out what isn't installed. The one asked for stays, as it was known.
         plugins.hear(store: json(#"{"available": [], "installed": [{"name": "a"}], "updates": [], "installing": [], "storeAvailable": false}"#))
         #expect(one("b")?.changeInProgress == "Installing…" && one("b")?.version == "1.0.0")

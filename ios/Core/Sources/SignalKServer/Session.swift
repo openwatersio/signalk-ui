@@ -167,7 +167,7 @@ public final class Session: Identifiable {
     @ObservationIgnored private var dismissalReads = 0
     /// Counts the times each list was asked for, since only the last answer is current.
     @ObservationIgnored private var listReads = 0
-    @ObservationIgnored private var storeReads = 0
+    @ObservationIgnored var storeReads = 0
     /// What the server said about its store on its own, which can overtake an answer.
     @ObservationIgnored private var storeEvents = 0
     /// Whether what is installed has been read since the connection opened, and since the server last said it changed.
@@ -189,23 +189,36 @@ public final class Session: Identifiable {
             plugins = next
         }
     }
-    /// Those of them that the server has answered, or whose answer was lost. A reading of the store settles the ones it
-    /// lists as over, and npm's log the others.
-    @ObservationIgnored var installsAnswered: [String: Install] = [:]
+    /// What is known of each of them from when its request is sent. Once the server has answered, or its answer was
+    /// lost, a reading of the store settles the ones it lists as over, and npm's log the others.
+    @ObservationIgnored var installsHeld: [String: Install] = [:]
 
-    /// One request to install a version of a package that the server answered, or whose answer was lost.
+    /// One request to install a version of a package, from when it is sent until Signal K has said what came of it.
     struct Install: Equatable {
         let version: String
         /// The connection it was asked on.
         let link: Connection
         /// Which start of Signal K it was asked of, by the id it sends when a connection opens. It forgets its queue
         /// and its logs when it restarts.
-        let start: String
+        var start: String
+        /// Signal K has said something since it answered, so ``start`` is the one that took the request. After a
+        /// power cut the old connection looks alive for a while, and its id is the start before.
+        var isStartKnown = false
+        /// How many times the store had been read when the request was sent. A reading from before says nothing of it.
+        let heldAfter: Int
         /// When it was asked, by a clock that nobody sets and that goes on while the device sleeps.
         let askedAt: ContinuousClock.Instant
+        /// The server has answered, or its answer was lost. Until then nothing settles it.
+        var isAnswered = false
         /// Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to, and what
         /// the store lists can be the end of an earlier try.
         var isLost = false
+        /// The store has listed it as waiting or under way since the request was sent, so it reached Signal K, which
+        /// can have it wait its turn longer than any lookup takes.
+        var wasListed = false
+        /// How many times the store had been read when the answer came. A reading from before can be from before
+        /// Signal K queued it, and list the end of an earlier try.
+        var answeredAfter = 0
         /// The finished log Signal K had for the package before this was asked. It keeps that one until npm begins
         /// again, so it says nothing of this try. Once npm is seen at work on this one, what it ends with is its own.
         var earlier: JSON?
@@ -216,6 +229,7 @@ public final class Session: Identifiable {
         static func == (one: Install, other: Install) -> Bool {
             one.version == other.version && one.link === other.link && one.isLost == other.isLost && one.earlier == other.earlier
                 && one.isEarlierUnknown == other.isEarlierUnknown && one.askedAt == other.askedAt && one.start == other.start
+                && one.isAnswered == other.isAnswered && one.wasListed == other.wasListed && one.isStartKnown == other.isStartKnown
         }
 
         /// npm has begun on this one, so what its log ends with is its own.
@@ -242,6 +256,9 @@ public final class Session: Identifiable {
     /// The id Signal K gave its current start when this connection opened. Every Signal K that takes an install
     /// with what it requires, from 2.28.0, sends one.
     @ObservationIgnored var serverStart: String?
+    /// The id of the start of Signal K that last sent news of itself. Unlike ``serverStart``, it is never that of a
+    /// connection that has gone quiet.
+    @ObservationIgnored var speakingStart: String?
     /// How long Signal K can take to look a package up before it queues it: it can wait on the network for up to
     /// 2,557 seconds. An install whose answer was lost, and that npm never began on, is held that long.
     @ObservationIgnored var installLookupLimit: TimeInterval = 50 * 60
@@ -410,7 +427,7 @@ public final class Session: Identifiable {
         socket = nil
         // Another boat may be at the address by the time it is used again.
         link = nil
-        serverStart = nil
+        (serverStart, speakingStart) = (nil, nil)
         isFollowing = false
         isDataOld = true
         loading?.cancel()
@@ -1101,14 +1118,20 @@ public final class Session: Identifiable {
             connections.rates = [:]
         }
         try await withTaskCancellationHandler {
+            // The start of Signal K this connection is to, which it says first.
+            var start: String?
             while self.link === link, !Task.isCancelled {
                 guard let message = try await socket.next() else { continue }
+                if message["type"] == nil, let id = message["serverStartId"]?.string { start = id } else if let start { hear(from: start) }
                 if message["type"]?.string == "PLUGINS_CHANGED" {
                     Task { await readLists(link) }
                 } else if message["type"]?.string == "SERVERSTATISTICS" {
                     if self.link === link { connections.hear(statistics: message["data"]) }
                 } else {
-                    if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
+                    if message["type"]?.string == "APP_STORE_CHANGED" {
+                        storeEvents += 1
+                        if self.link === link { note(listed: message["data"]?["installing"]?.array ?? [], read: nil) }
+                    }
                     keepHouse(link) { $0.hear(event: message) }
                     var next = plugins
                     if self.link === link, next.hear(event: message) { plugins = next }
@@ -1158,7 +1181,7 @@ public final class Session: Identifiable {
         pluginsProblem = nil
         (listReads, storeReads) = (listReads + 1, storeReads + 1)
         (areListsCurrent, isStoreCurrent, listsProblem, storeProblem) = (false, false, nil, nil)
-        (installsAsked, installsAnswered, installsForgotten) = ([], [:], installsForgotten + 1)
+        (installsAsked, installsHeld, installsForgotten) = ([], [:], installsForgotten + 1)
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
@@ -1219,6 +1242,39 @@ public final class Session: Identifiable {
         await readStore(link)
     }
 
+    /// Remembers which held installs Signal K lists as waiting or under way, and says which packages it lists so.
+    ///
+    /// - Parameter read: which reading of the store the list is from. Nothing for news Signal K sent by itself.
+    @discardableResult private func note(listed changing: [JSON], read: Int?) -> Set<String> {
+        var atWork: Set<String> = []
+        for entry in changing {
+            guard let package = entry["name"]?.string else { continue }
+            let isWaiting = entry["isWaiting"]?.bool == true
+            guard isWaiting || entry["isInstalling"]?.bool == true else { continue }
+            atWork.insert(package)
+            guard var held = installsHeld[package] else { continue }
+            // A reading begun before the request, a removal, and another version are of something else.
+            if let read, read <= held.heldAfter { continue }
+            if entry["isRemove"]?.bool == true { continue }
+            if let version = entry["pendingVersion"]?.string, version != held.version { continue }
+            held.wasListed = true
+            // One that waits its turn still has the earlier log. npm begins a new one.
+            if !isWaiting { held.begin() }
+            installsHeld[package] = held
+        }
+        return atWork
+    }
+
+    /// Signal K sent news of itself, so the start it named when the connection opened is the one that is there.
+    private func hear(from start: String) {
+        speakingStart = start
+        for (package, held) in installsHeld where held.isAnswered && !held.isStartKnown {
+            var held = held
+            (held.start, held.isStartKnown) = (start, true)
+            installsHeld[package] = held
+        }
+    }
+
     private func readStore(_ link: Connection) async {
         storeReads += 1
         let (read, heard) = (storeReads, storeEvents)
@@ -1229,27 +1285,27 @@ public final class Session: Identifiable {
             guard answer["installing"]?.array != nil else { throw Self.noAnswer }
             store = answer
         } catch { problem = error as? ServerError ?? Self.noAnswer }
+        // One that was stopped leaves the next look free to read.
+        if read == storeReads { isReadingStore = false }
+        // What it lists as waiting or under way is worth remembering even when a later reading has begun, which can
+        // leave the package out. The copy a server without the internet keeps is from before the install.
+        if let store, store["fromCache"]?.bool != true, self.link === link { note(listed: store["installing"]?.array ?? [], read: read) }
         guard read == storeReads, self.link === link, !Task.isCancelled else { return }
-        isReadingStore = false
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == nil && heard == storeEvents
         // The copy of the store that a server without the internet keeps is from before the install, and says nothing of it.
         let isSavedCopy = store?["fromCache"]?.bool == true
         let changing = isSavedCopy ? [] : store?["installing"]?.array ?? []
-        let atWork = Set(changing.filter { $0["isWaiting"]?.bool == true || $0["isInstalling"]?.bool == true }.compactMap { $0["name"]?.string })
+        let atWork = note(listed: changing, read: read)
         if isStoreCurrent {
             // One the store lists as over lets go: it then says how it ended. One it still works on stays held, since
-            // a later answer can leave it out. Neither counts for one whose answer was lost.
+            // a later answer can leave it out. Neither counts for one whose answer was lost, unless the store has
+            // listed it since, nor does a reading from before the answer.
             let over = Set(changing.compactMap { $0["name"]?.string }).subtracting(atWork)
-            for (package, asked) in installsAnswered where !asked.isLost && over.contains(package) {
+            for (package, asked) in installsHeld where over.contains(package) {
+                guard asked.isAnswered, !asked.isLost || asked.wasListed, read > asked.answeredAfter else { continue }
                 installsAsked.remove(package)
-                installsAnswered[package] = nil
-            }
-            // One that waits its turn still has the earlier log. npm begins a new one.
-            // One whose answer was lost and that the store lists reached Signal K after all.
-            for package in atWork { installsAnswered[package]?.isLost = false }
-            for entry in changing where entry["isInstalling"]?.bool == true && entry["isWaiting"]?.bool != true {
-                if let package = entry["name"]?.string { installsAnswered[package]?.begin() }
+                installsHeld[package] = nil
             }
         }
         if problem?.status == 404 {
@@ -1277,16 +1333,17 @@ public final class Session: Identifiable {
         // hasn't begun on the package since, and the store, which isn't its saved copy, doesn't list it as waiting
         // or under way.
         let forgotten = installsForgotten
-        for (package, asked) in installsAnswered where !atWork.contains(package) {
-            let restarted = serverStart.map { $0 != asked.start } ?? false
+        for (package, asked) in installsHeld where asked.isAnswered && !atWork.contains(package) {
+            // Only a start that has sent news of itself is known to be there, and only once this hold's own is known.
+            let restarted = asked.isStartKnown && speakingStart.map { $0 != asked.start } == true
             // Anything but a log, or Signal K's word that it has none, says nothing about the install. One that
             // restarted has forgotten it whatever the log says.
             let said: JSON?
             do { said = try await Self.installLog(package, from: link, inItsWords: true) } catch {
                 guard self.link === link, forgotten == installsForgotten else { return }
-                if restarted, installsAnswered[package].map({ $0 == asked }) == true {
+                if restarted, installsHeld[package].map({ $0 == asked }) == true {
                     installsAsked.remove(package)
-                    installsAnswered[package] = nil
+                    installsHeld[package] = nil
                 }
                 continue
             }
@@ -1294,15 +1351,14 @@ public final class Session: Identifiable {
             let log = said.flatMap { $0["version"]?.string == asked.version && $0 != asked.earlier ? $0.object : nil }
             let isOver = log?.keys.contains("code") == true && !asked.isEarlierUnknown
             let isAtWork = log?.keys.contains("code") == false
-            guard installsAnswered[package].map({ $0 == asked }) == true else { continue }
-            if isAtWork { installsAnswered[package]?.begin() }
+            guard installsHeld[package].map({ $0 == asked }) == true else { continue }
+            if isAtWork { installsHeld[package]?.begin() }
             // Without a log, or with only the one from before, npm has not begun on the package since it was asked.
             let isNeverBegun = said == nil || (said == asked.earlier && !asked.isEarlierUnknown)
-            let isLost = installsAnswered[package]?.isLost == true
-            let isGivenUp = isLost && isNeverBegun && !isSavedCopy && asked.askedAt.duration(to: .now) > .seconds(installLookupLimit)
+            let isGivenUp = asked.isLost && installsHeld[package]?.wasListed == false && isNeverBegun && !isSavedCopy && asked.askedAt.duration(to: .now) > .seconds(installLookupLimit)
             if isOver || isGivenUp || (restarted && !isAtWork) {
                 installsAsked.remove(package)
-                installsAnswered[package] = nil
+                installsHeld[package] = nil
             }
         }
     }

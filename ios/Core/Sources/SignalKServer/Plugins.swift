@@ -97,11 +97,26 @@ extension Session {
                 (log, isEarlierUnknown) = (nil, true)
             }
             guard forgotten == installsForgotten else { return }
-            guard self.link === link else { throw Self.noAnswer }
+            // Another id means the request would reach another start of Signal K than the one this hold is for.
+            guard self.link === link, serverStart == start else { throw Self.noAnswer }
             earlier = log?.object?.keys.contains("code") == true ? log : nil
         } catch {
             if forgotten == installsForgotten { installsAsked.remove(package) }
             throw error
+        }
+        // From here on, what the store lists of it counts: Signal K can queue it long before its answer gets here.
+        let asked = Install(
+            version: version, link: link, start: start, heldAfter: storeReads, askedAt: askedAt, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
+        installsHeld[package] = asked
+        /// The request this is, with what has been learned of it meanwhile. Nothing when another has its place.
+        func held() -> Install? { installsHeld[package].flatMap { $0.askedAt == askedAt && forgotten == installsForgotten ? $0 : nil } }
+        /// The answer is here, or is known to be lost. A reading of the store from before it settles nothing, on
+        /// whichever connection it is made, so the store is read again on the one there is now.
+        func answered(isLost: Bool) async {
+            guard var now = held() else { return }
+            (now.isAnswered, now.isLost, now.answeredAfter) = (true, isLost, storeReads)
+            installsHeld[package] = now
+            if let current = self.link { await reloadStore(current) }
         }
         do {
             let answer = try await link.json(
@@ -111,26 +126,25 @@ extension Session {
             // says what it queued.
             guard answer["queued"]?.array?.contains(.string(package)) == true else { throw Self.noAnswer }
         } catch {
-            guard forgotten == installsForgotten else { throw error }
-            // Signal K answers 500 with its reason when it can't look the package up, as without the internet, and has
-            // then queued nothing. Something in between that gave up has a page or nothing to say.
+            guard held() != nil else { throw error }
+            // Signal K answers 500 with its reason in an "error" field when it can't look the package up, as without
+            // the internet, and has then queued nothing. Something in between that gave up has a page, plain text,
+            // other JSON or nothing to say.
             let refusal = (error as? ServerError).flatMap { problem in
-                problem.status.map { $0 < 500 || ($0 == 500 && problem.message != HTTPURLResponse.localizedString(forStatusCode: 500)) }
+                problem.status.map { $0 < 500 || ($0 == 500 && problem.answer?["error"]?.string?.isEmpty == false) }
             }
             if refusal == true {
                 // The server refused, and that is the end of it.
                 installsAsked.remove(package)
+                installsHeld[package] = nil
             } else {
                 // Without the server's own answer, as when something in between gave up waiting, the install can be on
                 // its way all the same, which only npm's log says.
-                installsAnswered[package] = Install(version: version, link: link, start: start, askedAt: askedAt, isLost: true, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
-                await reloadStore(link)
+                await answered(isLost: true)
             }
             throw error
         }
-        guard forgotten == installsForgotten else { return }
-        installsAnswered[package] = Install(version: version, link: link, start: start, askedAt: askedAt, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
-        await reloadStore(link)
+        await answered(isLost: false)
     }
 
     /// Where Signal K has what npm said about a package.

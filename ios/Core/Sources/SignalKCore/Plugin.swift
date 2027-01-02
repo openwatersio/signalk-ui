@@ -535,9 +535,10 @@ public struct Plugins: Sendable {
         all = Plugin.withStatuses(listed, statuses)
         (popular, recent) = offered
         if !held.isEmpty {
-            // What the store says of one, also how an earlier try ended, comes first.
+            // What the store says of one that waits or is under way comes first. How an earlier try ended doesn't:
+            // this one is on its way.
             func underWay(_ plugin: Plugin) -> Plugin {
-                guard held[plugin.id] != nil, plugin.change == nil else { return plugin }
+                guard held[plugin.id] != nil, plugin.change?.step != .working, plugin.change?.step != .waiting else { return plugin }
                 var plugin = plugin
                 plugin.change = Plugin.Change(step: .working, kind: plugin.installed == nil ? .install : .update)
                 return plugin
