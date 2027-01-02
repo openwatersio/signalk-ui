@@ -110,11 +110,7 @@ function FirstAdmin({ problem, onProblem, children }: FirstAdminProps) {
       setupCode: setupCode === null ? undefined : String(setupCode)
     }
     // Awaited, because the callbacks of mutate are dropped when the sign-in page takes this one's place.
-    void create
-      .mutateAsync(admin)
-      .catch((error: Error) => onProblem(error.message || 'Couldn’t enable security'))
-      // Lets go of the password and the code.
-      .finally(create.reset)
+    void create.mutateAsync(admin).catch((error: Error) => onProblem(error.message || 'Couldn’t enable security'))
   }
   return (
     <Entry title="Create an admin account">
