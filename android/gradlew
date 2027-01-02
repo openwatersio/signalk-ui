@@ -213,6 +213,11 @@ set -- \
         -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" \
         "$@"
 
+# Each checkout keeps its own daemons, so that --stop in one doesn't end a build in another. On GitHub, setup-gradle
+# stops the daemon, and looks for it in Gradle's own folder.
+[ "$GITHUB_ACTIONS" = true ] ||
+    set -- "-Dorg.gradle.daemon.registry.base=$APP_HOME/.gradle/daemon" "$@"
+
 # Stop when "xargs" is not available.
 if ! command -v xargs >/dev/null 2>&1
 then
