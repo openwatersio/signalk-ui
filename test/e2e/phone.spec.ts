@@ -19,7 +19,11 @@ const DASHBOARDS = [
 
 let admin: APIRequestContext
 const seed = async (pages: object[]) => expect((await admin.post(`${HOME}/pages`, { data: pages })).ok()).toBe(true)
-test.beforeEach(async ({ playwright, baseURL }) => {
+test.beforeEach(async ({ playwright, baseURL, page }) => {
+  // The real chart takes the keyboard when it has loaded, and then Escape doesn't reach a menu.
+  await page.route('**/@signalk/freeboard-sk/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Chart</p>' })
+  )
   admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   await seed(DASHBOARDS)
 })
