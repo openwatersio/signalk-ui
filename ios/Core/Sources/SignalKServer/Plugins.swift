@@ -84,6 +84,23 @@ extension Session {
         guard serverRestart?.isUnderWay != true, !installsAsked.contains(package) else { return }
         installsAsked.insert(package)
         let forgotten = installsForgotten
+        // What npm said of an earlier try, which Signal K keeps until npm begins again. Without knowing it, what the log
+        // says later couldn't be told from that try's, so nothing is asked. Nor is it through a connection since lost.
+        let earlier: JSON?
+        var isEarlierUnknown = false
+        do {
+            // A Signal K without logs says so in words that aren't its own, and so can something in between.
+            let log: JSON?
+            do { log = try await Self.installLog(package, from: link, inItsWords: true) } catch let error as ServerError where error.status == 404 {
+                (log, isEarlierUnknown) = (nil, true)
+            }
+            guard forgotten == installsForgotten else { return }
+            guard self.link === link else { throw Self.noAnswer }
+            earlier = log?.object?.keys.contains("code") == true ? log : nil
+        } catch {
+            if forgotten == installsForgotten { installsAsked.remove(package) }
+            throw error
+        }
         do {
             let answer = try await link.json(
                 "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]),
@@ -102,21 +119,24 @@ extension Session {
                 installsAsked.remove(package)
             } else {
                 // Without the server's own answer, as when something in between gave up waiting, the install can be on
-                // its way all the same, which the store says.
-                installsAnswered[package] = (version, ObjectIdentifier(link))
+                // its way all the same, which only npm's log says.
+                installsAnswered[package] = Install(version: version, link: link, isLost: true, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
                 await reloadStore(link)
             }
             throw error
         }
         guard forgotten == installsForgotten else { return }
-        installsAnswered[package] = (version, ObjectIdentifier(link))
+        installsAnswered[package] = Install(version: version, link: link, earlier: earlier, isEarlierUnknown: isEarlierUnknown)
         await reloadStore(link)
     }
+
+    /// Where Signal K has what npm said about a package.
+    static func installLogPath(_ package: String) -> String { "/skServer/appstore/installLog/\(path(of: package))" }
 
     /// What npm said while a package was last installed or removed, the code it ended with, and the version it was
     /// asked for.
     public func installLog(_ package: String) async throws -> (log: String, code: Int?, version: String?) {
-        let answer = try await reachable().json("/skServer/appstore/installLog/\(Self.path(of: package))")
+        let answer = try await reachable().json(Self.installLogPath(package))
         guard let log = answer["log"]?.string else { throw Self.noAnswer }
         return (log, answer["code"]?.number.map { Int($0) }, answer["version"]?.string)
     }

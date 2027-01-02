@@ -171,7 +171,7 @@ struct PluginOffer: View {
         }
         if plugin.change?.step != .done {
             let comesAlong = plugin.comesAlong(among: session.plugins.all, required: required ?? learned ?? [])
-            // Asked, and not yet in what the server lists as changing.
+            // Asked, and the server hasn't said what came of it.
             let isStarting = session.installsAsked.contains(plugin.id)
             Section {
                 Group {

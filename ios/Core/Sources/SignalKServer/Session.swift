@@ -177,8 +177,9 @@ public final class Session: Identifiable {
     @ObservationIgnored private var isReadingStore = false
     @ObservationIgnored private var listsProblem: ServerError?
     var storeProblem: ServerError?
-    /// The packages this app asked the server to install and hasn't heard about since: the request is on its way, or
-    /// the store hasn't been read since its answer. ``plugins`` says of each that it is being installed.
+    /// The packages this app asked the server to install and hasn't heard the end of: the request is on its way, the
+    /// store lists it as waiting or under way, or nothing says yet what came of it. ``plugins`` says of each that it
+    /// is being installed.
     public internal(set) var installsAsked: Set<String> = [] {
         didSet {
             guard installsAsked != oldValue else { return }
@@ -187,9 +188,51 @@ public final class Session: Identifiable {
             plugins = next
         }
     }
-    /// Those of them that the server has answered, or whose answer was lost, with the version asked for and the
-    /// connection it was asked on. The next reading of the store settles the ones it lists, and npm's log the others.
-    @ObservationIgnored var installsAnswered: [String: (version: String, link: ObjectIdentifier)] = [:]
+    /// Those of them that the server has answered, or whose answer was lost. A reading of the store settles the ones it
+    /// lists as over, and npm's log the others.
+    @ObservationIgnored var installsAnswered: [String: Install] = [:]
+
+    /// One request to install a version of a package that the server answered, or whose answer was lost.
+    struct Install: Equatable {
+        let version: String
+        /// The connection it was asked on. Signal K forgets its queue and its logs when it restarts, which a later one can follow.
+        let link: Connection
+        /// Its answer was lost. Signal K looks the package up before it queues it, so it can still be about to, and what
+        /// the store lists can be the end of an earlier try.
+        var isLost = false
+        /// The finished log Signal K had for the package before this was asked. It keeps that one until npm begins
+        /// again, so it says nothing of this try. Once npm is seen at work on this one, what it ends with is its own.
+        var earlier: JSON?
+        /// Something other than Signal K said there was no such log, so whether it had one isn't known. Until npm is
+        /// seen at work, a finished log can be the earlier try's.
+        var isEarlierUnknown = false
+
+        static func == (one: Install, other: Install) -> Bool {
+            one.version == other.version && one.link === other.link && one.isLost == other.isLost && one.earlier == other.earlier
+                && one.isEarlierUnknown == other.isEarlierUnknown
+        }
+
+        /// npm has begun on this one, so what its log ends with is its own.
+        mutating func begin() { (earlier, isEarlierUnknown) = (nil, false) }
+    }
+
+    /// What Signal K has of what npm said about a package: nothing when it has none.
+    ///
+    /// - Parameter inItsWords: whether only Signal K's own word that it has none counts. Anything else that wasn't
+    ///   found, as from something in between, then says nothing about the install.
+    /// - Throws: when the answer isn't a log, such as a page from something in between.
+    static func installLog(_ package: String, from link: Connection, inItsWords: Bool) async throws -> JSON? {
+        do {
+            let answer = try await link.json(installLogPath(package))
+            // A removal's log has no version. It leaves the code out while npm runs, and one that a signal ended has
+            // a code of nothing.
+            guard answer["log"]?.string != nil else { throw noAnswer }
+            if let code = answer["code"], code != .null, code.number == nil { throw noAnswer }
+            return answer
+        } catch let error as ServerError where error.status == 404 && (!inItsWords || error.message.hasPrefix("No install log")) {
+            return nil
+        }
+    }
     /// Counts the times both were forgotten, as at a sign-out, so that an answer from before changes nothing after.
     @ObservationIgnored var installsForgotten = 0
     @ObservationIgnored private var waitingForReturn: Task<Void, Never>?
@@ -1175,13 +1218,20 @@ public final class Session: Identifiable {
         isReadingStore = false
         // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
         isStoreCurrent = problem == nil && heard == storeEvents
-        if isStoreCurrent, let store {
-            // What it lists as changing includes whatever came of the ones it lists at all. A server that can't reach
-            // the store, or was refused part of it, leaves out one that is being installed for the first time.
-            let listed = Set(["available", "installed", "installing"].flatMap { store[$0]?.array ?? [] }.compactMap { $0["name"]?.string })
-            for package in installsAnswered.keys where listed.contains(package) {
+        // The copy of the store that a server without the internet keeps is from before the install, and says nothing of it.
+        let changing = store?["fromCache"]?.bool == true ? [] : store?["installing"]?.array ?? []
+        let atWork = Set(changing.filter { $0["isWaiting"]?.bool == true || $0["isInstalling"]?.bool == true }.compactMap { $0["name"]?.string })
+        if isStoreCurrent {
+            // One the store lists as over lets go: it then says how it ended. One it still works on stays held, since
+            // a later answer can leave it out. Neither counts for one whose answer was lost.
+            let over = Set(changing.compactMap { $0["name"]?.string }).subtracting(atWork)
+            for (package, asked) in installsAnswered where !asked.isLost && over.contains(package) {
                 installsAsked.remove(package)
                 installsAnswered[package] = nil
+            }
+            // One that waits its turn still has the earlier log. npm begins a new one.
+            for entry in changing where entry["isInstalling"]?.bool == true && entry["isWaiting"]?.bool != true {
+                if let package = entry["name"]?.string { installsAnswered[package]?.begin() }
             }
         }
         if problem?.status == 404 {
@@ -1198,15 +1248,23 @@ public final class Session: Identifiable {
         storeProblem = problem
         housekeepingError = (listsProblem ?? storeProblem)?.message
         guard isStoreCurrent else { return }
-        // For one the store leaves out, npm's own log says when it has finished with the version that was asked for.
-        // Signal K has no log for one until it begins, so without one it can be waiting its turn. On a later
-        // connection nothing more can be learned: Signal K forgets its queue and its logs when it restarts.
+        // For one the store doesn't list as under way, npm's own log says when it has finished with the version that
+        // was asked for. Signal K has no log for one until npm begins, and keeps the log of an earlier try, so one
+        // without a log, with a log for another version, or with the log it had before this was asked can be waiting
+        // its turn. That holds until the app has connected again: a Signal K that restarted has forgotten its queue,
+        // and only one whose log still shows npm at work on this version is known not to have.
         let forgotten = installsForgotten
-        for (package, asked) in installsAnswered {
-            var isOver = asked.link != ObjectIdentifier(link)
-            if !isOver, let said = try? await installLog(package) { isOver = said.code != nil && said.version == asked.version }
+        for (package, asked) in installsAnswered where !atWork.contains(package) {
+            // Anything but a log, or Signal K's word that it has none, says nothing about the install.
+            let said: JSON?
+            do { said = try await Self.installLog(package, from: link, inItsWords: true) } catch { continue }
             guard self.link === link, forgotten == installsForgotten else { return }
-            if isOver, installsAnswered[package].map({ $0 == asked }) == true {
+            let log = said.flatMap { $0["version"]?.string == asked.version && $0 != asked.earlier ? $0.object : nil }
+            let isOver = log?.keys.contains("code") == true && !asked.isEarlierUnknown
+            let isAtWork = log?.keys.contains("code") == false
+            guard installsAnswered[package].map({ $0 == asked }) == true else { continue }
+            if isAtWork { installsAnswered[package]?.begin() }
+            if isOver || (asked.link !== link && !isAtWork) {
                 installsAsked.remove(package)
                 installsAnswered[package] = nil
             }
