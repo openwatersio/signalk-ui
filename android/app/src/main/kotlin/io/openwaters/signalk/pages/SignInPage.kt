@@ -3,6 +3,7 @@ package io.openwaters.signalk.pages
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -48,8 +49,8 @@ import io.openwaters.signalk.FORM_WIDTH
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.server.Session
-import kotlinx.coroutines.launch
 import java.io.IOException
+import kotlinx.coroutines.launch
 
 /**
  * Signing in to a boat with a password.
@@ -63,7 +64,7 @@ fun SignInPage(session: Session, onBack: () -> Unit) {
     val isIn = saved.tokenFor(state.url) != null
     LaunchedEffect(isIn) { if (isIn) onBack() }
     Page({ Text("Sign in to ${saved.name}") }, onBack) { inside ->
-        SignInForm(session, Modifier.padding(inside))
+        SignInForm(session, Modifier.padding(inside).consumeWindowInsets(inside))
     }
 }
 

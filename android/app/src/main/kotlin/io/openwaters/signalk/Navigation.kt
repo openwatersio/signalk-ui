@@ -85,9 +85,7 @@ sealed class Screen(val address: String) {
     /** Whether it says by itself that the boat can't be reached. A web page keeps its own connection, and a form has none to show. */
     val saysWhenLost get() = isWeb || isFullScreen && !isForm
 
-    /** Whether it is where the open boat's own notifications are. */
-    val isNotification get() = this == Notifications || this is Alarm || this is Request || this is Notice
-    /** Whether it has fields to save together, which the main menu would lose. */
+    /** Whether it has fields to save together, which leaving halfway would lose. */
     private val isForm get() = this is Form || this == NewUser || this is User || this is AccessDevice || this == SourcePriority || this is UnitPreset
 
     companion object {

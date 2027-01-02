@@ -127,8 +127,10 @@ extension EnvironmentValues {
 /// What every page of a phone has: the bell in the corner, and a line for an alarm or a boat that can't be reached.
 struct PhonePage: ViewModifier {
     var hasBell = true
-    /// Notifications and its pages say what the open boat raises, so only another boat's has a line there.
-    var isNotification = false
+    /// Whether the page lists what the open boat raises, so only another boat's has a line there.
+    var hasOwn = false
+    /// The alarm the page is about, by its id.
+    var alarm: String?
     /// An open app keeps its line above the keyboard by itself.
     var hasLine = true
     @Environment(Session.self) private var session
@@ -155,7 +157,7 @@ struct PhonePage: ViewModifier {
 
     private var line: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            if let alarm = servers.alarm(isAppOpen: !isNotification) {
+            if let alarm = servers.alarm(isAppOpen: !hasOwn, besides: alarm) {
                 AlarmLine(alarm: alarm.first, more: alarm.more).padding(.horizontal).padding(.bottom, 8)
             } else if session.isLost(at: timeline.date) {
                 StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)

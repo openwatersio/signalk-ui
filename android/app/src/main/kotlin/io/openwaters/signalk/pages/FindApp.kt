@@ -59,7 +59,10 @@ fun FindApp(state: SearchBarState, apps: List<BoatApp>, dashboards: List<MenuPla
         state,
         inputField = {
             SearchBarDefaults.InputField(
-                search, state, onSearch = { if (foundDashboards.isEmpty()) found.singleOrNull()?.let(::open) },
+                search, state, onSearch = {
+                    val only = (foundDashboards + found).singleOrNull()
+                    if (only is BoatApp) open(only) else if (only is MenuPlace) run { close(); only.go() }
+                },
                 placeholder = { Text(if (dashboards.isEmpty()) FIND_AN_APP else "Search") },
                 leadingIcon = { BackButton(close) },
                 trailingIcon = if (search.text.isEmpty()) null else {

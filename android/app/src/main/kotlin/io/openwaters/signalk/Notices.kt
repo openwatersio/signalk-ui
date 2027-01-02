@@ -47,24 +47,22 @@ import kotlin.time.Duration.Companion.seconds
 /** An alarm that nobody has acknowledged, and the boat it's on. */
 private class Standing(val session: Session, val boat: String, val title: String, val notification: BoatNotification)
 
-/** The alarms to say something about, the most urgent first, and whether the boat is gone. */
-private class Standings(val alarms: List<Standing>, val isLost: Boolean)
-
 /**
- * @param hasOwn whether the open boat's alarms count, where nothing else on the page says that there are any.
- * @param saysWhenLost whether the page says so itself when the connection is gone.
+ * The alarms to say something about, the most urgent first.
+ *
+ * @param hasOwn whether the open boat's count, where nothing else on the page says that there are any.
+ * @param besides the key of the open boat's alarm that the page is about.
  */
 @Composable
-private fun standingsOf(servers: Servers, open: Session, hasOwn: Boolean, saysWhenLost: Boolean): Standings {
+private fun standingsOf(servers: Servers, open: Session, hasOwn: Boolean, besides: String? = null): List<Standing> {
     val sessions by servers.all.collectAsStateWithLifecycle()
-    val alarms = sessions.flatMap { session ->
+    return sessions.flatMap { session ->
         val state by session.state.collectAsStateWithLifecycle()
         val saved by session.saved.collectAsStateWithLifecycle()
         if (session == open && !hasOwn || session != open && saved.isDemo) return@flatMap emptyList()
-        state.notifications.ordered.filter { !it.isAcknowledged && it.level >= UrgentLevel.ALARM && !state.notifications.isClosed(it) }
+        state.notifications.ordered.filter { !it.isAcknowledged && it.level >= UrgentLevel.ALARM && !state.notifications.isClosed(it) && !(session == open && it.key == besides) }
             .map { Standing(session, saved.name, state.titleOf(it), it) }
     }.sortedByDescending { it.notification.level }
-    return Standings(alarms, isLost = isLost(open) && !saysWhenLost)
 }
 
 /**
@@ -75,14 +73,14 @@ private fun standingsOf(servers: Servers, open: Session, hasOwn: Boolean, saysWh
  */
 @Composable
 @Suppress("ComposableNaming") // It draws, and says whether it did.
-fun Notices(servers: Servers, open: Session, isAppOpen: Boolean, saysWhenLost: Boolean = isAppOpen, onAlarm: (Session, BoatNotification) -> Unit): Boolean {
-    val now = standingsOf(servers, open, hasOwn = isAppOpen, saysWhenLost)
-    if (now.alarms.isEmpty() && !now.isLost) return false
+fun Notices(servers: Servers, open: Session, isAppOpen: Boolean, isLost: Boolean, onAlarm: (Session, BoatNotification) -> Unit): Boolean {
+    val alarms = standingsOf(servers, open, hasOwn = isAppOpen)
+    if (alarms.isEmpty() && !isLost) return false
     // The clock and battery keep the page's color behind them, since they can't be read on every bar's.
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
-            AlarmNotice(now.alarms, RectangleShape, onAlarm)
-            if (now.isLost) LostNotice(RectangleShape)
+            AlarmNotice(alarms, RectangleShape, onAlarm)
+            if (isLost) LostNotice(RectangleShape)
         }
     }
     return true
@@ -90,13 +88,16 @@ fun Notices(servers: Servers, open: Session, isAppOpen: Boolean, saysWhenLost: B
 
 /** The same at the foot of a phone's page, one line at a time. */
 @Composable
-fun PhoneNotice(servers: Servers, open: Session, hasOwn: Boolean, saysWhenLost: Boolean, isOverRow: Boolean, onAlarm: (Session, BoatNotification) -> Unit) {
-    val now = standingsOf(servers, open, hasOwn, saysWhenLost)
-    if (now.alarms.isEmpty() && !now.isLost) return
+fun PhoneNotice(
+    servers: Servers, open: Session, hasOwn: Boolean, besides: String?, isLost: Boolean, isOverRow: Boolean,
+    onAlarm: (Session, BoatNotification) -> Unit,
+) {
+    val alarms = standingsOf(servers, open, hasOwn, besides)
+    if (alarms.isEmpty() && !isLost) return
     val shape = MaterialTheme.shapes.large
     val inside = WindowInsets.safeDrawing.only(if (isOverRow) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Box(Modifier.windowInsetsPadding(inside).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)) {
-        if (now.alarms.isEmpty()) LostNotice(shape) else AlarmNotice(now.alarms, shape, onAlarm)
+        if (alarms.isEmpty()) LostNotice(shape) else AlarmNotice(alarms, shape, onAlarm)
     }
 }
 
@@ -120,7 +121,7 @@ private fun LostNotice(shape: Shape) =
 
 /** A connection that comes back within a moment isn't worth a word. */
 @Composable
-private fun isLost(session: Session): Boolean {
+fun isLost(session: Session): Boolean {
     val state by session.state.collectAsStateWithLifecycle()
     val isAway = state.connection != Connection.OPEN && state.connection != Connection.LOCKED && state.trouble == null
     var isLost by remember(session) { mutableStateOf(false) }

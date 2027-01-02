@@ -82,7 +82,7 @@ There is no separate screen for arranging them. That would change them away from
 
 Notifications is a place in the menu, just before Settings, on every screen wider than a phone. On a phone it is a bell in the top right corner. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon.
 
-That is its one place on every page. The menu stays put when the page changes, and so does the bell: it is always last, in the corner, and a page's own buttons are to the left of it. An open app has it too. [Editing](#editing-the-dashboards) hides it, and so does what opens over a page with its own way to close it, such as adding a boat or a form.
+That is its one place on every page. The menu stays put when the page changes, and so does the bell: it is always last, in the corner, and a page's own buttons are to the left of it. An open app has it too. [Editing](#editing-the-dashboards) hides it, and so does what opens over a page with its own way to close it, such as adding a boat, or on Android a form.
 
 A message over the page can lead there too. An alarm shows over an open app by itself.
 
@@ -103,7 +103,7 @@ The rest of the screen is the app's:
 - **On a phone, upright or on its side,** nothing is under it or beside it, on the web and in both phone apps. A chart needs the height more than someone looking at it needs the menu. The phone apps do the same on a tablet.
 - **The other places are in "…",** two touches away: Data, Plugins for admins on the web, and Settings, with Notifications where there is no bell. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
 - **Coming back** to the place the app was opened from finds the app still open on iOS and Android. On Android it loads again.
-- **An alarm still shows over the app,** just under the bar, and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
+- **An alarm still shows over the app,** just under the bar or at the foot of a phone’s screen, and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
 
 **A page of the web UI inside a phone app has the phone's own bar and tabs,** and draws neither itself. It is a page like the app's own, so it keeps the tabs that an open app gives up. The boat's settings open this way. The apps mark such a page, and the web UI then leaves out its menu, Back on the page they opened, and what every page of Settings has in its "…" menu. The app's "…" menu has those after "Reload": "Help", and "Standard admin UI" for admins. Further in, the page keeps its own Back, and a page with something of its own to do keeps its "…" menu. The mark changes only what is drawn, so it opens nothing to anyone.
 
