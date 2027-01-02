@@ -163,4 +163,16 @@ class PluginsTest {
         assertEquals(emptyList<Any>(), shown("wind", PluginFilter.OFF))
         assertEquals(emptyList<Any>(), shown("nothing like it", PluginFilter.ALL))
     }
+
+    @Test fun signalKsOwnUpdateIsNotAPlugin() {
+        // What Signal K 2.39.0 lists of itself while it installs its own update: one entry among what is changing, and nowhere else.
+        val itself = """{"name":"signalk-server","version":"99.0.0","isPlugin":false,"isWebapp":false,"npmUrl":null"""
+        for (how in listOf(""""isInstalling":true""", """"isWaiting":true""", """"installFailed":true""")) {
+            val found = plugins(plugin("wind"), store = """{"available":[],"installed":[],"updates":[],"installing":[$itself,$how}]}""")
+            assertEquals(how, listOf("wind"), found.all.map { it.id })
+            assertEquals(how, listOf("Installed"), found.groups("", PluginFilter.ALL).map { it.title })
+            assertEquals(how, emptyList<Any>(), found.groups("server", PluginFilter.ALL))
+            assertEquals(how, emptyList<Any>(), found.groups("", PluginFilter.PROBLEMS))
+        }
+    }
 }

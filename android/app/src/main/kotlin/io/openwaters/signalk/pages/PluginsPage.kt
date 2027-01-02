@@ -111,16 +111,16 @@ internal fun screenOf(plugin: Plugin) = if (plugin.change?.step == PluginChange.
 fun PluginsPage(session: Session, pictures: ImageLoader, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     AdminsOnly(session, onBack)
     val state by session.plugins.collectAsStateWithLifecycle()
-    PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = {
+    PluginList(state.plugins, state.error, { PluginIcon(it, session, pictures) }, onCheck = { isAsked ->
         // Pulling down is also how someone tries again.
         if (state.plugins.isPending) session.reloadHousekeeping()
-        session.checkForUpdates()
+        session.checkForUpdates(saysOffline = isAsked)
     }, onOpen)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plugin) -> Unit, onCheck: suspend () -> Unit, onOpen: (Screen) -> Unit) {
+internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plugin) -> Unit, onCheck: suspend (isAsked: Boolean) -> Unit, onOpen: (Screen) -> Unit) {
     val scope = rememberCoroutineScope()
     val failure = remember { Failure() }
     // Both are kept, so that Back from a plugin returns to the same list.
@@ -143,9 +143,9 @@ internal fun PluginList(plugins: Plugins, error: String?, icon: @Composable (Plu
                     Icon(painterResource(R.drawable.ic_update), if (updates == 1) "1 update available" else "$updates updates available")
                 }
             }
-            More { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck() } } }
+            More { scope.launch { failure.whenFailing("Couldn’t check for updates") { onCheck(true) } } }
         },
-        onRefresh = { failure.whenFailing("Couldn’t check for updates") { onCheck() } },
+        onRefresh = { failure.whenFailing("Couldn’t check for updates") { onCheck(false) } },
     ) {
         item(key = "search") { SearchAndFilter(search, filter) { filter = it } }
         when {
