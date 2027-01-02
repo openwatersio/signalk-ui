@@ -900,6 +900,12 @@ class AnsweringTest {
         compose.onNodeWithText("Wren: Man overboard").performClick()
         see("Acknowledge")
         assertFalse("The page is about that one", isThere("Wren: Man overboard"))
+        // A page about something else has none of it.
+        compose.onNodeWithContentDescription("Back").performClick()
+        see("Galley tablet wants access")
+        compose.onNodeWithText("Galley tablet wants access").performClick()
+        compose.waitUntil(10_000) { navigator.current is Screen.Request }
+        see("Wren: Man overboard")
         button("Home").performClick()
         see("Wren: Man overboard")
         compose.onNodeWithContentDescription("Close").performClick()

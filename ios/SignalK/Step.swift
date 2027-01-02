@@ -101,7 +101,7 @@ private struct PlacePage: View {
     var body: some View {
         switch place {
         case .data: DataPage(step: .level("")).modifier(PhonePage())
-        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, hasOwn: true))
+        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, listsOwn: true))
         case .settings: SettingsPage().modifier(PhonePage())
         case .home, .dashboard: EmptyView()
         }

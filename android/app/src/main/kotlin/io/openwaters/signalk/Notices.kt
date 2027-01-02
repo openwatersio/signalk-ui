@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.core.BoatNotification
@@ -145,7 +146,8 @@ private fun Notice(
         ) {
             icon()
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium)
+                // A long one would leave the page no room.
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (onClick == null) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 if (more > 0) Text("and $more more", style = MaterialTheme.typography.bodySmall)
             }
             if (onClose != null) IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") }

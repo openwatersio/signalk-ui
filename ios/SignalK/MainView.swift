@@ -259,9 +259,9 @@ private struct StatusAccessory: ViewModifier {
             content.tabViewBottomAccessory(isEnabled: !isAppOpen && (alarm != nil || isLost)) {
                 Group {
                     if let alarm {
-                        AlarmLine(alarm: alarm.first, more: alarm.more)
+                        AlarmLine(alarm: alarm.first, more: alarm.more, isLost: isLost)
                     } else if isLost {
-                        StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
+                        StatusLine(text: StatusLine.lost, systemImage: "wifi.exclamationmark", color: .secondary)
                     }
                 }
                 // The system keeps this as tall as it is, so larger text would be cut off.
@@ -275,26 +275,34 @@ private struct StatusAccessory: ViewModifier {
 struct AlarmLine: View {
     let alarm: Servers.Alarm
     let more: Int
+    /// Whether the open boat can't be reached, where the system has room for one line. An alarm can have ended since.
+    var isLost = false
     @Environment(Servers.self) private var servers
     @Environment(\.isPhone) private var isPhone
 
     var body: some View {
-        // A phone has no slot of the system's for it, and there it is red all over.
-        if isPhone { line.foregroundStyle(.white).glassEffect(.regular.tint(.red).interactive(), in: .capsule) } else { line }
+        // A phone has no slot of the system's for it.
+        if isPhone {
+            line.foregroundStyle(.white).glassEffect(.regular.tint(.red).interactive(), in: .capsule)
+        } else {
+            line.foregroundStyle(.white).frame(maxHeight: .infinity).background(.red, in: .capsule)
+        }
     }
 
     @ViewBuilder private var line: some View {
         let text = "\(alarm.session.server.name): \(alarm.session.title(of: alarm.notification))"
         HStack(spacing: 0) {
             Button { servers.open(alarm.session, showing: alarm.notification.id) } label: {
-                StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: isPhone ? .white : .red)
+                StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .white)
                     .frame(minHeight: isPhone ? 44 : nil)
             }
             .accessibilityLabel(more > 0 ? "\(text), and \(more) more" : text)
+            .accessibilityValue(alarm.notification.level.name)
             .accessibilityShowsLargeContentViewer { Label(text, systemImage: alarm.notification.level.systemImage) }
+            if isLost { Image(systemName: "wifi.exclamationmark").accessibilityLabel(StatusLine.lost) }
             // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
             Button { alarm.session.close(alarm.notification) } label: {
-                Image(systemName: "xmark").foregroundStyle(isPhone ? .primary : .secondary).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
             .accessibilityLabel("Close")
         }
@@ -303,6 +311,7 @@ struct AlarmLine: View {
 }
 
 struct StatusLine: View {
+    static let lost = "Can’t reach Signal K. Trying again…"
     let text: String
     var more = 0
     let systemImage: String
