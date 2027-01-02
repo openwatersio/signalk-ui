@@ -319,6 +319,13 @@ struct PluginTests {
         #expect(SchemaForm.startingConfiguration(lists)?.isSame(as: json(#"{"paths": [], "group": {"more": []}}"#)) == true)
         // A default of nothing is no default, as the standard admin UI has it.
         #expect(SchemaForm.startingConfiguration(json(#"{"properties": {"rate": {"type": "number", "default": null}}}"#)) == json("{}"))
+        // Where nothing is one of a required setting's choices, it stays the default, as on the web. The app's form has no
+        // way to show that choice, so the settings are asked for first.
+        let choosesNothing = json(#"{"required": ["unit"], "properties": {"unit": {"enum": [null, "m", "ft"], "default": null}}}"#)
+        #expect(SchemaForm.startingConfiguration(choosesNothing) == nil)
+        // Not required, it is no default, and the plugin starts without it.
+        let mayChoose = json(#"{"properties": {"unit": {"enum": [null, "m", "ft"], "default": null}}}"#)
+        #expect(SchemaForm.startingConfiguration(mayChoose) == json("{}"))
         let choice = #"""
             {"properties": {"mode": {"type": "string", "enum": ["tcp", "udp"], "default": "tcp"}},
              "dependencies": {"mode": {"oneOf": [
