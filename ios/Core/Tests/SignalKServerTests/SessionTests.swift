@@ -734,7 +734,10 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(!session.log.isEmpty)
         let taken = session.logReader
         await until("the first reads again") { session.logReading.map { $0 > taken } == true }
-        #expect(!session.log.isEmpty)
+        // The server logs every request, so one made now is a line only a reader that still hears can show.
+        let mark = "nothing-\(UUID().uuidString)"
+        _ = try? await admin.data("/skServer/\(mark)")
+        await until("the first hears a new line") { session.log.contains { $0.text.contains(mark) } }
         one.cancel()
         await one.value
         session.forgetLog(for: first)

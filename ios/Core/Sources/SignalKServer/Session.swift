@@ -105,7 +105,7 @@ public final class Session: Identifiable {
     public internal(set) var connections = Connections()
     /// The packages on the boat and in its store, while what Signal K needs is kept current.
     public internal(set) var plugins = Plugins()
-    /// The server's recent log, newest last, while something keeps it with ``keepLog()``.
+    /// The server's recent log, newest last, while something keeps it with ``keepLog(for:)``.
     public internal(set) var log: [LogLine] = []
     /// Why the server won't send its log, in its own words.
     public internal(set) var logRefusal: String?
