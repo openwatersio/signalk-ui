@@ -37,9 +37,12 @@ describe('fitting a page with a chart to the screen', () => {
   })
 })
 
-it('a panel let go of goes the way it was flicked, or else to the nearer end', () => {
-  expect(settles(0.2, 1)).toBe(true)
-  expect(settles(0.8, -1)).toBe(false)
-  expect(settles(0.6, 0.1)).toBe(true)
-  expect(settles(0.4, -0.1)).toBe(false)
+it('a panel let go of goes the way it was flicked, or else to the nearest height', () => {
+  const heights = [0, 56, 400] as const
+  const at = (height: number, speed = 0) => settles(height, heights, speed)
+  expect([at(20), at(40), at(200), at(300)]).toEqual([0, 1, 1, 2])
+  // A flick goes one on, from wherever it was let go of.
+  expect([at(10, 1), at(80, 1), at(390, -1), at(50, -1)]).toEqual([1, 2, 1, 0])
+  // At either end there is no further to go.
+  expect([at(400, 1), at(0, -1)]).toEqual([2, 0])
 })

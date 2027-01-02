@@ -174,7 +174,7 @@ test('an admin chooses the default, and a person’s own choice still wins', asy
   await expect(byDefault).toContainText('None')
   await expect.poll(() => saved('global')).toEqual({ kind: 'none' })
   await page.goto('./')
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(html).not.toHaveAttribute('data-photo')
 
   // Their own choice over the boat's.
@@ -283,7 +283,7 @@ test('a boat that can’t fetch a photo shows none, and Home still works', async
   await page.goto('./')
   // The test server has kept no photos, so once one fails there is nothing to fall back on.
   await asked
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-photo')
   await expect(page.getByText('Photo by')).toHaveCount(0)
 })

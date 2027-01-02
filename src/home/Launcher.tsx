@@ -8,7 +8,9 @@ import { SearchField } from '@/components/SearchField'
 import { Sheet, SheetClose } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { PluginIcon } from '@/plugins/PluginIcon'
-import { byLastUsed, findApps, isOn, putApp, remove } from './layout'
+import { dashboardLink, dashboardPlaces } from './dashboards'
+import { byLastUsed, findApps, hasWords, isOn, putApp, remove } from './layout'
+import { PageIcon } from './PageIcon'
 import { appPath, type App, type LayoutPage } from './model'
 
 const ORDERS = { recent: 'Last used', name: 'Name' } as const
@@ -31,7 +33,7 @@ interface LauncherProps {
   onChange?: (pages: LayoutPage[]) => void
 }
 
-/** Every installed app, to find and open, or to put on Home. */
+/** Every installed app, to find and open, or to put on Home. A search finds dashboards too. */
 export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, onChange }: LauncherProps) {
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<Order>('recent')
@@ -40,23 +42,25 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
     () => findApps(order === 'recent' ? byLastUsed(apps, lastUsed) : apps, query),
     [apps, lastUsed, order, query]
   )
+  const places = useMemo(() => dashboardPlaces(pages), [pages])
+  const dashboards = places.flatMap((place, index) =>
+    query.trim() && hasWords(place.name, query) ? [{ ...place, ...dashboardLink(places, index), index }] : []
+  )
+  const close = () => {
+    onOpenChange(false)
+    setQuery('')
+  }
+  const openFirst = () => {
+    const [dashboard] = dashboards
+    if (!dashboard) return found[0] && void navigate(appPath(found[0].id))
+    close()
+    void navigate(dashboard.to, { state: dashboard.state })
+  }
   return (
-    <Sheet
-      label="Apps"
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next)
-        if (!next) setQuery('')
-      }}
-    >
+    <Sheet label="Search" open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <div className="flex flex-none items-center gap-2 p-3 pb-2">
         <div className="min-w-0 flex-1">
-          <SearchField
-            label="Search apps"
-            value={query}
-            onChange={setQuery}
-            onEnter={() => found[0] && void navigate(appPath(found[0].id))}
-          />
+          <SearchField label="Search apps and dashboards" value={query} onChange={setQuery} onEnter={openFirst} />
         </div>
         <SheetClose render={<Button variant="ghost" size="icon" aria-label="Close" />}>
           <X />
@@ -76,39 +80,47 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto border-t pb-[env(safe-area-inset-bottom)]">
-        {found.length ? (
-          found.map((app) => {
-            const isThere = isOn(pages, app.id, on)
-            return (
-              <Row
-                key={app.id}
-                to={appPath(app.id)}
-                media={<PluginIcon plugin={app} />}
-                title={app.name}
-                action={
-                  onChange && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-pressed={isThere}
-                      aria-label={`${app.name} on this dashboard`}
-                      title={isThere ? 'Remove from this dashboard' : 'Add to this dashboard'}
-                      onClick={() =>
-                        onChange(
-                          isThere ? remove(pages, app.id, on) : putApp(pages, on, { app: app.id, isPane: false })
-                        )
-                      }
-                    >
-                      {isThere ? <Check className="text-primary" /> : <Plus />}
-                    </Button>
-                  )
-                }
-              />
-            )
-          })
-        ) : (
-          <Message title={apps.length ? 'No app matches' : 'No apps yet'} />
-        )}
+        {dashboards.map(({ id, icon, name, to, state, index }) => (
+          <Row
+            key={id}
+            to={to}
+            state={state}
+            onOpen={close}
+            media={<PageIcon page={{ id, icon }} index={index} className="size-6 text-muted-foreground" />}
+            title={name}
+          />
+        ))}
+        {found.length
+          ? found.map((app) => {
+              const isThere = isOn(pages, app.id, on)
+              return (
+                <Row
+                  key={app.id}
+                  to={appPath(app.id)}
+                  media={<PluginIcon plugin={app} />}
+                  title={app.name}
+                  action={
+                    onChange && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-pressed={isThere}
+                        aria-label={`${app.name} on this dashboard`}
+                        title={isThere ? 'Remove from this dashboard' : 'Add to this dashboard'}
+                        onClick={() =>
+                          onChange(
+                            isThere ? remove(pages, app.id, on) : putApp(pages, on, { app: app.id, isPane: false })
+                          )
+                        }
+                      >
+                        {isThere ? <Check className="text-primary" /> : <Plus />}
+                      </Button>
+                    )
+                  }
+                />
+              )
+            })
+          : !dashboards.length && <Message title={apps.length ? 'Nothing matches' : 'No apps yet'} />}
       </div>
     </Sheet>
   )

@@ -15,6 +15,27 @@
       )
   );
 }
+/*
+ * On a phone nothing covers the page's bar. What leaves by itself is under it. The line of an alarm is above the menu's
+ * row and the panel over a chart, or at the foot of the screen where there is none or a sheet covers it, clear of the system's own bar.
+ */
+@media (width < 48rem) {
+  :root {
+    --alert-top: calc(env(safe-area-inset-top) + var(--bars, 0px) + var(--page-bar, 0px));
+    --toast-top: calc(
+      env(safe-area-inset-top) + var(--bars, 0px) + var(--page-bar, 0.5rem) + var(--alert-bar, 0px) + 0.5rem +
+        max(
+          min(var(--page-title, 0px) + var(--message-title, 0px), 30dvh),
+          min(var(--open-menu, -0.75rem) + 0.75rem, 60dvh)
+        )
+    );
+    --alarm-bottom: calc(var(--row, 0px) + var(--panel, 0px));
+    --alarm-clear: max(0px, env(safe-area-inset-bottom) - var(--alarm-bottom));
+  }
+  :root:has([data-sheet-open]) {
+    --alarm-bottom: 0px;
+  }
+}
 /* The page to sign in again covers all of those, and its title is in the middle. */
 :root[data-covered] {
   --alert-top: env(safe-area-inset-top);

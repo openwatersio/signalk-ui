@@ -25,7 +25,7 @@ for (const [when, change] of [
 test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(menu.getByRole('link')).toHaveText(MENU)
   // This UI is an app to the server too, and isn't one of its own.
   await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
@@ -41,7 +41,7 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 
   await menu.getByRole('link', { name: 'Home' }).click()
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(app).toHaveCount(0)
 })
 
@@ -164,7 +164,7 @@ test('says so when an app isn’t there', async ({ page }) => {
   await page.goto('#/apps/not-installed')
   await expect(page.getByText('This app isn’t here')).toBeVisible()
   await page.getByRole('link', { name: 'See the boat’s apps' }).click()
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
 })
 
 test.describe('for people who aren’t admins', () => {
@@ -263,7 +263,7 @@ test.describe('for people who aren’t admins', () => {
       .click()
     await visitor.getByRole('link', { name: 'Sign in' }).click()
     await visitor.getByRole('link', { name: 'Continue without signing in' }).click()
-    await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
+    await expect(visitor.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
 
     // A page that needs an admin asks, then carries on to where they were going, from an old address too.
     await visitor.goto('#/addons?q=udp')

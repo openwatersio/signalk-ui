@@ -9,6 +9,7 @@ import {
   type ReactNode
 } from 'react'
 import { cn } from 'cn'
+import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Sided } from '@/components/Sided'
 import { roomOf, smallWidth, StateMark, USUAL } from '@/widgets/Body'
 import { typeOf } from '@/widgets/catalog'
@@ -27,10 +28,43 @@ const CLOSED = 3.5
 const SLIP_PX = 6
 const FLICK_PX_MS = 0.4
 
-/** How far open a panel being dragged comes to rest: all the way or not at all. */
-export const settles = (open: number, speed: number) => (Math.abs(speed) > FLICK_PX_MS ? speed > 0 : open > 0.5)
+/** The heights a panel comes to rest at: only its handle, with the main values, or with every widget. */
+export type Level = 0 | 1 | 2
+
+/**
+ * Where a panel that is let go of comes to rest, given the height it has, the heights it can have and how fast it was
+ * going up. A flick goes on to the next one in its direction, and otherwise it is the nearest.
+ */
+export function settles(height: number, heights: readonly [number, number, number], speed: number): Level {
+  const levels: Level[] = [0, 1, 2]
+  if (speed > FLICK_PX_MS) return levels.find((level) => heights[level] > height) ?? 2
+  if (speed < -FLICK_PX_MS) return levels.findLast((level) => heights[level] < height) ?? 0
+  const away = (level: Level) => Math.abs(heights[level] - height)
+  return levels.reduce((best, level) => (away(level) < away(best) ? level : best))
+}
+
+const KEY = 'signalk-ui.panel'
+/** The dashboards whose main values are hidden on this device. */
+function readHidden(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+function saveHidden(id: string, isHidden: boolean) {
+  const others = readHidden().filter((each) => each !== id)
+  try {
+    localStorage.setItem(KEY, JSON.stringify(isHidden ? [...others, id] : others))
+  } catch {
+    // Without storage it lasts for the visit.
+  }
+}
 
 interface PanelProps {
+  /** The dashboard's id. */
+  on: string
   /** What it opens over. */
   over: RefObject<HTMLElement | null>
   /** The widgets whose main values show while it is closed. */
@@ -42,17 +76,40 @@ interface PanelProps {
 }
 
 /**
- * The widgets of a page whose app frame fills a phone. Closed, it shows the main value of the first few. It is pulled up,
- * touched or opened with its handle to show them all. It opens over the frame, which keeps its size.
+ * The widgets of a page whose app frame fills a phone, in one piece with the menu's row under it. Closed, it shows the
+ * main value of the first few. It is pulled up, touched or opened with its handle to show them all, over the frame, which
+ * keeps its size. Pulled down, it hides them and the frame gets their room.
  */
-export function Panel({ over, summary, context, isEditing, children }: PanelProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  // How far open it is while a finger has it, from 0 to 1.
+export function Panel({ on, over, summary, context, isEditing, children }: PanelProps) {
+  const [rest, setRest] = useState<Level>(() => (readHidden().includes(on) ? 0 : 1))
+  const [isPulledUp, setIsPulledUp] = useState(isEditing)
+  // Editing opens it, and it goes back to how it was afterwards.
+  const [wasEditing, setWasEditing] = useState(isEditing)
+  if (wasEditing !== isEditing) {
+    setWasEditing(isEditing)
+    setIsPulledUp(isEditing)
+  }
+  const level = isPulledUp ? 2 : rest
+  const isOpen = level === 2
+  const setLevel = (next: Level) => {
+    setIsPulledUp(next === 2)
+    if (next === 2) return
+    setRest(next)
+    saveHidden(on, next === 0)
+  }
+  // How tall what is under its handle is while a finger has it.
   const [held, setHeld] = useState<number>()
-  const open = held ?? (isOpen ? 1 : 0)
   const id = useId()
   const body = useRef<HTMLDivElement>(null)
-  const { height, scrolls } = useOpenHeight(over, body)
+  const box = useRef<HTMLDivElement>(null)
+  // The line of an alarm is above it. See toasts.css.
+  usePublishedHeight(box, '--panel')
+  const { height, scrolls } = useOpenHeight(over, body, rest === 0)
+  const heights = [0, height.closed, height.open] as const
+  const tall = held ?? heights[level]
+  // From 0 when closed to 1.
+  const open = Math.max(0, (tall - height.closed) / Math.max(1, height.open - height.closed))
+  const isHiding = tall < height.closed
 
   const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; time: number; speed: number }>(
     undefined
@@ -73,7 +130,7 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      from: isOpen ? 1 : 0,
+      from: heights[level],
       at: event.clientY,
       time: event.timeStamp,
       speed: 0
@@ -93,8 +150,7 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
     if (since > 0) began.speed = (began.at - event.clientY) / since
     began.at = event.clientY
     began.time = event.timeStamp
-    const closed = height.closed
-    setHeld(Math.max(0, Math.min(1, began.from + up / Math.max(1, height.open - closed))))
+    setHeld(Math.max(0, Math.min(height.open, began.from + up)))
   }
   const onPointerEnd = (event: PointerEvent) => {
     const began = drag.current
@@ -103,7 +159,7 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
     if (held === undefined) return
     // A finger that stopped before it let go isn't flicking.
     const speed = event.timeStamp - began.time > 80 ? 0 : began.speed
-    setIsOpen(event.type === 'pointercancel' ? began.from === 1 : settles(held, speed))
+    if (event.type !== 'pointercancel') setLevel(settles(held, heights, speed))
     setHeld(undefined)
   }
   // A value can be drawn anew under the finger that holds the panel by it. The browser then lets go of it, and says so to
@@ -122,7 +178,7 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes it from anywhere inside.
     <section
       aria-label="Widgets"
-      className="relative z-10 flex-none"
+      className="relative z-10 mt-(--alarm-line,0px) flex-none"
       onKeyDown={(event) => {
         // A menu opened from inside hears its own keys here too, though it is drawn elsewhere.
         const isHere = event.currentTarget.contains(event.target as Node)
@@ -130,7 +186,7 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
         event.stopPropagation()
         // What had the keyboard is about to be hidden.
         event.currentTarget.querySelector('button')?.focus()
-        setIsOpen(false)
+        setLevel(rest)
       }}
     >
       <div
@@ -145,22 +201,42 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
           event.stopPropagation()
         }}
       >
-        {/* As tall as the panel is closed, so opening it changes nothing about the app. */}
-        <div className="relative" style={{ height: `${HANDLE + CLOSED}rem` }}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-(--solid) shadow-[0_-2px_12px_rgb(0_0_0/0.18)]">
+        {/*
+          As tall as the panel is closed, so opening it changes nothing about the app. The app gets the room of the main
+          values before they have gone, and gives it back once they are there again, so nothing shows between the two.
+        */}
+        <div
+          data-panel
+          className={cn(
+            'relative transition-[height] duration-0',
+            !isHiding && held === undefined && 'delay-300 motion-reduce:delay-0'
+          )}
+          style={{ height: `${HANDLE + (isHiding || rest === 0 ? 0 : CLOSED)}rem` }}
+        >
+          <div
+            ref={box}
+            className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-(--solid) shadow-[0_-2px_12px_rgb(0_0_0/0.18)]"
+          >
             <button
               type="button"
               aria-label="All widgets"
               aria-expanded={isOpen}
               aria-controls={id}
-              onClick={() => setIsOpen(!isOpen)}
+              onClick={() => setLevel(isOpen ? 1 : 2)}
+              // What a finger does by pulling it.
+              onKeyDown={(event) => {
+                const step = { ArrowUp: 1, ArrowDown: -1 }[event.key]
+                if (!step) return
+                event.preventDefault()
+                setLevel(Math.max(0, Math.min(2, level + step)) as Level)
+              }}
               style={{ height: `${HANDLE}rem` }}
               className="flex w-full touch-none items-center justify-center rounded-t-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               <span className="h-1 w-9 rounded-full bg-foreground/30" />
             </button>
             <div
-              style={{ height: `calc(${CLOSED}rem + ${open} * (${height.open}px - ${CLOSED}rem))` }}
+              style={{ height: tall }}
               className={cn(
                 'relative overflow-hidden',
                 held === undefined && 'transition-[height] duration-300 ease-out motion-reduce:transition-none'
@@ -169,10 +245,10 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
               <Summary
                 items={summary}
                 context={context}
-                isHidden={open === 1}
+                isHidden={open === 1 || tall === 0}
                 // It has gone before the widgets that repeat it have come.
-                opacity={1 - open * 3}
-                onOpen={() => setIsOpen(true)}
+                opacity={isHiding ? tall / height.closed : 1 - open * 3}
+                onOpen={() => setLevel(2)}
               />
               <div
                 id={id}
@@ -197,27 +273,33 @@ export function Panel({ over, summary, context, isEditing, children }: PanelProp
             </div>
           </div>
         </div>
-        <div className="relative h-2 bg-(--solid)" />
       </div>
     </section>
   )
 }
 
-/** How tall what is inside is when open, held to a share of what it opens over, and whether it then scrolls. */
-function useOpenHeight(under: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>) {
+/**
+ * How tall what is inside is when open, held to a share of what it opens over, and whether it then scrolls. What it opens
+ * over is taller while the main values are hidden.
+ */
+function useOpenHeight(under: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>, isHidden: boolean) {
   const [size, setSize] = useState({ content: 0, room: 0, closed: 0 })
   useLayoutEffect(() => {
     const over = under.current!
     const measure = () => {
       const closed = CLOSED * parseFloat(getComputedStyle(document.documentElement).fontSize)
-      setSize({ content: body.current!.offsetHeight, room: closed + over.clientHeight * COVERS, closed })
+      setSize({
+        content: body.current!.offsetHeight,
+        room: closed * (isHidden ? 0 : 1) + over.clientHeight * COVERS,
+        closed
+      })
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(over)
     observer.observe(body.current!)
     return () => observer.disconnect()
-  }, [under, body])
+  }, [under, body, isHidden])
   const { content, room, closed } = size
   return { height: { open: Math.max(closed, Math.min(content, room)), closed }, scrolls: content > room }
 }

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, type Location } from 'react-router'
+import { useIsNarrow } from '@/app/phoneSize'
 import { Leaving } from '@/components/Leaving'
 import { isSearch } from '@/settings/find'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
@@ -197,6 +198,8 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   if (kept > 0) inBar.unshift(...inBar.splice(kept, 1))
   if (inBar[0]?.id !== front) setFront(inBar[0]?.id)
   const barStays = !!inBar[0]?.stays
+  const isNarrow = useIsNarrow()
+  const isOverBar = !isNarrow || isCovered
   // One that got worse, or was raised again, hasn't been read either.
   const inFront = inBar[0] && `${inBar[0].id} ${inBar[0].urgency} ${inBar[0].notification?.id}`
   const [stayingToasts, leavingToasts] = [staying, leaving].map((all) => all.filter((item) => !item.notification)) as [
@@ -215,7 +218,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   return createPortal(
     <section aria-label="New notifications">
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
-      <AlertBar front={inFront}>
+      <AlertBar front={inFront} place={isOverBar ? 'bar' : barStays ? 'foot' : 'under'}>
         <div aria-live="assertive">
           {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
           {barStays && (
@@ -257,29 +260,40 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
 const namesOf = (items: { id: string; urgency: number }[]) =>
   items.map(({ id, urgency }) => `${id} ${urgency}`).join('\n')
 
-/** Over the page's own bar and beside the menu, in front of everything, dialogs included. */
-function AlertBar({ front, children }: { front?: string; children: ReactNode }) {
+interface AlertBarProps {
+  front?: string
+  /**
+   * Over the page's own bar and beside the menu. On a phone what stays is at the foot, above the menu's row, with room of
+   * its own, and what leaves by itself is under the bar.
+   */
+  place: 'bar' | 'foot' | 'under'
+  children: ReactNode
+}
+
+/** In front of everything, dialogs included. */
+function AlertBar({ front, place, children }: AlertBarProps) {
   const box = useRef<HTMLDivElement>(null)
   // Toasts and messages go below it where it is taller than the page's own.
-  usePublishedHeight(box, '--alert-bar')
+  usePublishedHeight(box, place === 'foot' ? '--alarm-line' : '--alert-bar')
   // Until then a touch reaches the page's own bar. After that, one meant for an alarm that another replaced does nothing.
   const [{ first, isReplaced }, setSeen] = useState({ first: front, isReplaced: false })
   if (!front !== !first) setSeen({ first: front, isReplaced: false })
   else if (front !== first && !isReplaced) setSeen({ first, isReplaced: true })
   const hasWaited = useHasWaited(!!front)
   const takesTouches = !!front && (hasWaited || isReplaced)
+  const coversBar = takesTouches && place === 'bar'
   // A key would still press what had focus there, though toasts.css hides it.
   useEffect(() => {
     const focused = document.activeElement
-    if (takesTouches && focused instanceof HTMLElement && focused.matches('[data-page-bar] :is(a, button)'))
-      focused.blur()
-  }, [takesTouches])
+    if (coversBar && focused instanceof HTMLElement && focused.matches('[data-page-bar] :is(a, button)')) focused.blur()
+  }, [coversBar])
   return (
     <div
       ref={box}
-      data-takes-touches={takesTouches || undefined}
+      data-takes-touches={coversBar || undefined}
       className={cn(
-        'fixed top-(--alert-top) right-0 left-(--alert-left) z-[60]',
+        'fixed right-0 left-(--alert-left) z-[60]',
+        place === 'foot' ? 'bottom-(--alarm-bottom) pb-(--alarm-clear)' : 'top-(--alert-top)',
         takesTouches ? 'pointer-events-auto' : 'pointer-events-none'
       )}
     >

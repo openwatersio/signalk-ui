@@ -320,7 +320,11 @@ export const byLastUsed = (apps: App[], lastUsed: Record<string, number> = {}) =
     .map(({ app }) => app)
 
 /** The apps whose names have every word that was typed. */
-export function findApps(apps: App[], query: string): App[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return apps.filter((app) => words.every((word) => `${app.name} ${app.id}`.toLowerCase().includes(word)))
-}
+export const findApps = (apps: App[], query: string) => apps.filter(({ name, id }) => hasWords(`${name} ${id}`, query))
+
+/** Whether every word of a search is in a text. */
+export const hasWords = (text: string, query: string) =>
+  query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.toLowerCase().includes(word))

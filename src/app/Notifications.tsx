@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from 'cn'
 import { Bell } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { ButtonLink } from '@/components/ButtonLink'
 import { useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping } from '@/notifications/housekeeping'
 import { mostUrgent } from '@/notifications/model'
@@ -18,32 +18,14 @@ interface PlaceProps {
   color: string
 }
 
-/** Notifications in the main menu, for everyone. It counts what is waiting and takes the color of the most urgent. */
+/** Notifications in the side menu, for everyone. It counts what is waiting and takes the color of the most urgent. */
 export function Notifications() {
   return <Counted>{(waiting) => <BellLink {...waiting} />}</Counted>
 }
 
-/** Notifications in the menu of an open app, on a phone. */
-export function NotificationsItem() {
-  return (
-    <Counted>
-      {({ count, color }) => (
-        <DropdownMenuItem render={<Link to="/notifications" aria-label={nameWith(count)} />}>
-          <Bell /> Notifications
-          {count > 0 && (
-            <span
-              className={cn(
-                'ml-auto min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground',
-                color
-              )}
-            >
-              {count}
-            </span>
-          )}
-        </DropdownMenuItem>
-      )}
-    </Counted>
-  )
+/** Notifications in the corner of every page on a phone. */
+export function NotificationsBell() {
+  return <Counted>{(waiting) => <BellButton {...waiting} />}</Counted>
 }
 
 const nameWith = (count: number) => (count ? `Notifications, ${count} waiting` : 'Notifications')
@@ -78,19 +60,43 @@ function BellLink({ count, color }: PlaceProps) {
     >
       <span className="relative flex-none">
         <Bell className={menuIcon} />
-        {count > 0 && (
-          <span
-            className={cn(
-              'absolute -top-1.5 left-3 min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground ring-2 ring-card',
-              color
-            )}
-          >
-            {count}
-          </span>
-        )}
+        <Badge count={count} color={color} className="-top-1.5 left-3" />
       </span>
-      {/* The longest name in the menu, which is just wider than its place on the narrowest phones. */}
-      <span className="max-w-full truncate max-[22rem]:tracking-tight">Notifications</span>
+      <span className="max-w-full truncate">Notifications</span>
     </Link>
+  )
+}
+
+function BellButton({ count, color }: PlaceProps) {
+  const { pathname } = useLocation()
+  return (
+    <ButtonLink
+      to="/notifications"
+      variant="raised"
+      size="icon"
+      aria-current={pathname === '/notifications' ? 'page' : undefined}
+      aria-label={nameWith(count)}
+      title="Notifications"
+      className="relative aria-[current=page]:text-primary"
+    >
+      <Bell />
+      <Badge count={count} color={color} className="-top-1 -right-1" />
+    </ButtonLink>
+  )
+}
+
+/** How many are waiting, over the corner of the bell. */
+function Badge({ count, color, className }: PlaceProps & { className: string }) {
+  if (!count) return null
+  return (
+    <span
+      className={cn(
+        'absolute min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground ring-2 ring-card',
+        color,
+        className
+      )}
+    >
+      {count}
+    </span>
   )
 }

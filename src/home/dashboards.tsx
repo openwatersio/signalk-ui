@@ -131,24 +131,30 @@ export function dashboardAt(places: DashboardPlace[], { known, id, name }: Asked
   return found.find((at) => at >= 0) ?? -1
 }
 
-type Arrange = (id: string, to: string) => void
+/** What the menu can do with the dashboards while one is open. */
+interface Actions {
+  /** Moves one to where another is, while they are being edited. */
+  arrange?: (id: string, to: string) => void
+  /** Starts adding one, while they are being edited. */
+  add?: () => void
+  /** Opens the search, while they aren't. */
+  find?: () => void
+}
 
-interface Shared {
+interface Shared extends Actions {
   /** What Home shows while it is open, with changes that aren't saved yet. */
   shown?: DashboardPlace[]
   /** What a Home nobody has arranged was last found to have. */
   found?: DashboardPlace[]
   setShown: (pages?: LayoutPage[]) => void
   setFound: (pages: LayoutPage[]) => void
-  /** Moves one to where another is, while they are being edited. */
-  arrange?: Arrange
-  setArrange: (arrange?: Arrange) => void
+  setActions: (actions?: Actions) => void
 }
 
 const DashboardsContext = createContext<Shared>({
   setShown: () => {},
   setFound: () => {},
-  setArrange: () => {}
+  setActions: () => {}
 })
 export const useSharedDashboards = () => useContext(DashboardsContext)
 
@@ -157,8 +163,7 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 export function DashboardsProvider({ children }: { children: ReactNode }) {
   const [shown, keepShown] = useState<DashboardPlace[]>()
   const [found, keepFound] = useState<DashboardPlace[]>()
-  const [arrange, keepArrange] = useState<Arrange>()
-  const setArrange = useCallback((next?: Arrange) => keepArrange(() => next), [])
+  const [actions, setActions] = useState<Actions>()
   // Home works its dashboards out again with every value the boat sends, and mostly to the same names.
   const setShown = useCallback((pages?: LayoutPage[]) => {
     const next = pages && dashboardPlaces(pages)
@@ -169,8 +174,8 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
     keepFound((now) => (isSame(now, next) ? now : next))
   }, [])
   const value = useMemo(
-    () => ({ shown, found, setShown, setFound, arrange, setArrange }),
-    [shown, found, setShown, setFound, arrange, setArrange]
+    () => ({ shown, found, setShown, setFound, ...actions, setActions }),
+    [shown, found, setShown, setFound, actions]
   )
   return <DashboardsContext value={value}>{children}</DashboardsContext>
 }

@@ -15,25 +15,16 @@ export const NAVIGATION: Destination[] = [
   { label: 'Plugins', icon: Puzzle, to: '/plugins', admins: true }
 ]
 
-/** A phone's bar has room for five places. */
-const MOST = 5
-
-/**
- * How many of the places before Notifications a phone's bar shows. With more than five in all, the last two are
- * Notifications and More, which has the rest.
- */
-export const countInBar = (before: number) => (before + 2 <= MOST ? before : MOST - 2)
-
 /** Last in the menu, for everyone. It sits at the foot of a side menu with Notifications. */
 export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings' }
 
 /**
- * One item in the main menu, a link or a button. On a phone held sideways they are shorter and the logo goes, so all of
+ * One item in the menu down the side. On a phone held sideways they are shorter and the logo goes, so all of
  * them show.
  */
 export const menuItem = cn(
-  'flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-  'aria-[current=page]:text-primary md:h-16 md:flex-none md:rounded-xl md:hover:bg-muted/60 md:aria-[current=page]:bg-muted md:data-[popup-open]:bg-muted md:[@media(max-height:28rem)]:h-12'
+  'flex h-16 min-w-0 flex-none flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+  'hover:bg-muted/60 aria-[current=page]:bg-muted aria-[current=page]:text-primary [@media(max-height:28rem)]:h-12'
 )
 
 export const menuIcon = 'size-6 flex-none'

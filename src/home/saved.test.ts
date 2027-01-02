@@ -4,7 +4,6 @@ import contract from '../../test/contract/saved/dashboards.json'
 import { typeOf } from '@/widgets/catalog'
 import { sizeOf } from '@/widgets/slots'
 import { arrangementOf, setPlaces } from './arrange'
-import { countInBar } from '@/app/navigation'
 import { framesOn, pageIds, pageName, pagesFor, putApp, readSaved, shownOn } from './layout'
 import { iconOf } from './PageIcon'
 import { buildApps, type App, type LayoutPage } from './model'
@@ -59,6 +58,9 @@ describe('the dashboards the phone apps show', () => {
     expect(shown).toEqual((each as { expected?: unknown }).expected)
   })
 })
+
+/** A bar on Android has five places. With more, the last two are Notifications and More, which has the rest. */
+const countInBar = (before: number) => (before + 2 <= 5 ? before : 3)
 
 describe('what a phone has in its bar', () => {
   it.each(contract.bar)('$name', (each) => {

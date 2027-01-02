@@ -137,7 +137,7 @@ test('shows only Home until it knows which dashboards were saved', async ({ page
   await (await apps).finished()
   // Long enough for what has come to be drawn. The dashboards of a new Home would show by now.
   await page.waitForTimeout(500)
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(places(page)).toHaveText(['Home', 'Data', 'Plugins', 'Notifications', 'Settings'])
   answer()
   await expect(places(page)).toHaveText(['Home', 'Sailing', 'Data', 'Plugins', 'Notifications', 'Settings'])
@@ -723,7 +723,7 @@ test('the name has room at every size, and the page under it doesn’t move', as
 test('an app added from the launcher goes on the dashboard that is showing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'two', name: 'Second', items: [] }])
   await page.goto('./#/?page=two')
-  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('button', { name: 'KIP on this dashboard' }).click()
   await page.keyboard.press('Escape')
   await expect(tile(page, 'KIP')).toBeVisible()
@@ -731,7 +731,7 @@ test('an app added from the launcher goes on the dashboard that is showing', asy
   // Another page has its own icon of it, and taking that off leaves this one.
   await place(page, 'Home').click()
   const onPage = page.getByRole('button', { name: 'KIP on this dashboard' })
-  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await onPage.click()
   await expect.poll(async () => (await stored()).pages?.[0]?.items).toMatchObject([FREEBOARD, KIP])
   await onPage.click()

@@ -3,7 +3,9 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
+import { NotificationsBell } from '@/app/Notifications'
 import { isInPhoneApp } from '@/app/phoneApp'
+import { useIsNarrow } from '@/app/phoneSize'
 import { useTitle } from '@/app/title'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
@@ -35,6 +37,12 @@ interface PageProps {
    * elements, so an app running in one of them isn't started over.
    */
   compact?: boolean
+  /** Puts the heading in the bar like `compact`, for a page that scrolls. */
+  inBar?: boolean
+  /** A dashboard, which has the main menu under it on a phone. Every other page has Back there. */
+  isDashboard?: boolean
+  /** Leaves out the bell in a phone's corner, for a bar that needs the room. */
+  hidesBell?: boolean
   /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
   wide?: boolean
   /** Keeps a phone's margins on every screen, for content that goes nearer the edges than the margins are. */
@@ -43,7 +51,7 @@ interface PageProps {
 }
 
 /**
- * The frame of every page. The bar at the top always stays: Back, actions and any More menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use
+ * The frame of every page. The bar at the top always stays: Back, actions, any More menu, and on a phone the bell. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
 export function Page({
@@ -58,6 +66,9 @@ export function Page({
   fill: isFilled,
   tall,
   compact,
+  inBar,
+  isDashboard,
+  hidesBell,
   wide,
   narrow,
   children
@@ -65,13 +76,17 @@ export function Page({
   useTitle(name ?? title)
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
+  const isNarrow = useIsNarrow()
+  const isInBar = compact || inBar
   // Toasts go below both, and stay there while the page scrolls. See toasts.css.
   usePublishedHeight(bar, '--page-bar')
-  usePublishedHeight(large, '--page-title', !compact)
-  const isScrolledAway = useIsUnder(bar, large, compact)
+  usePublishedHeight(large, '--page-title', !isInBar)
+  const isScrolledAway = useIsUnder(bar, large, isInBar)
   const fill = isFilled || compact
   // The phone apps have a way back from here, and a title.
   const isOpenedByApp = isInPhoneApp() && isFirstPage()
+  const backTo = back ?? (isNarrow && !isDashboard && !isInPhoneApp() ? '/' : undefined)
+  const hasBell = isNarrow && !hidesBell && !isInPhoneApp()
   const hasBar = !isOpenedByApp || actions || menu || compact
   return (
     <div
@@ -87,13 +102,14 @@ export function Page({
         className={cn(
           'sticky top-0 z-20 -mx-(--page-x) min-h-16 items-center gap-3 px-(--page-x) pt-4',
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
-          compact ? 'pb-3' : 'page-bar pb-1',
+          isInBar ? 'pb-3' : 'pb-1',
+          !compact && 'page-bar',
           hasBar ? 'flex' : 'hidden'
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          {back && !isOpenedByApp && <BackButton to={back} up={backGoesUp} />}
-          {compact ? (
+          {backTo && !isOpenedByApp && <BackButton to={backTo} up={backGoesUp} />}
+          {isInBar ? (
             <div className="min-w-0 flex-1">{heading}</div>
           ) : (
             <div
@@ -111,10 +127,11 @@ export function Page({
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
           <MoreMenu>{menu}</MoreMenu>
+          {hasBell && <NotificationsBell />}
         </div>
       </div>
       <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
-        {!compact && (
+        {!isInBar && (
           <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
             {heading ??
               (title && (
