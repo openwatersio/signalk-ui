@@ -1,13 +1,23 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Loading, Message } from '@/components/Message'
+import { LoadFailed, Loading, Message } from '@/components/Message'
 import { ButtonLink } from '@/components/ButtonLink'
 import { hasOwnScreen } from '@/plugins/model'
 import { useSavePlugin } from '@/server/queries'
 import type { ServerPlugin } from '@/server/types'
 import { CustomPanel } from './CustomPanel'
 
-const SettingsForm = lazy(() => import('./SettingsForm'))
+/**
+ * The form's own file didn't load: an update of this UI replaced it while the page was open, or Signal K is away. React
+ * keeps the failure, so only a reload tries again.
+ */
+class NotLoaded extends Error {}
+
+const SettingsForm = lazy(() =>
+  import('./SettingsForm').catch((error: Error) => {
+    throw new NotLoaded(error.message, { cause: error })
+  })
+)
 
 /** A plugin's settings: its own screen if it has one, otherwise a form made from its schema. */
 export function PluginSettings({ plugin }: { plugin: ServerPlugin }) {
@@ -40,12 +50,18 @@ export function PluginSettings({ plugin }: { plugin: ServerPlugin }) {
   )
 }
 
-/** Some schemas can't be turned into a form. That shouldn't take the rest of the page with it. */
-class FormProblem extends Component<{ plugin: ServerPlugin; children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false }
-  static getDerivedStateFromError = () => ({ failed: true })
+/**
+ * Some schemas can't be turned into a form. That shouldn't take the rest of the page with it. React writes the error to
+ * the browser's console. A form that didn't load isn't the plugin's doing.
+ */
+class FormProblem extends Component<{ plugin: ServerPlugin; children: ReactNode }, { error?: unknown }> {
+  override state: { error?: unknown } = {}
+  static getDerivedStateFromError = (error: unknown) => ({ error })
   override render() {
-    if (!this.state.failed) return this.props.children
+    const { error } = this.state
+    if (error instanceof NotLoaded)
+      return <LoadFailed what="the settings" error={error} onRetry={() => location.reload()} />
+    if (!error) return this.props.children
     return (
       <Message
         title="These settings can’t be shown here"

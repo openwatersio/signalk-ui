@@ -58,6 +58,23 @@ test('saves settings, and warns before losing them', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Plugins' })).toBeVisible()
 })
 
+test('says so when an update of this UI took away files the page still needs', async ({ page }) => {
+  const gone = /\/assets\/(SettingsForm|defaults)-[^/]*\.js$/
+  const logged: string[] = []
+  page.on('console', (message) => void logged.push(message.text()))
+  await page.route(gone, (route) => route.fulfill({ status: 404 }))
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin')
+  await expect(page.getByText('Couldn’t load the settings')).toBeVisible()
+  await expect(page.getByText('These settings can’t be shown here')).toBeHidden()
+  await page.getByRole('switch', { name: /enabled$/ }).click()
+  await expect(page.getByText('Couldn’t save')).toBeVisible()
+  for (const file of ['SettingsForm', 'defaults'])
+    expect(logged.join('\n')).toMatch(new RegExp(`dynamically imported module: .*/${file}-`))
+  await page.unroute(gone)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('form').getByRole('button', { name: 'Add' })).toBeVisible()
+})
+
 test("shows a plugin's own settings screen", async ({ page }) => {
   await page.goto('#/plugins/%40signalk%2Fapp-dock')
   const panel = page.frameLocator('iframe')
