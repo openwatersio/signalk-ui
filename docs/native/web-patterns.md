@@ -36,7 +36,7 @@ The ones at the top matter most.
 | **A bar for a lost connection across the top** | iOS has a place for this above the tab bar, where it doesn't move the page | iOS uses that place. Android uses a bar at the top | Nothing for the connection. Decide whether an alarm on another boat deserves the same bar or a louder one |
 | **Components named after how they look:** `Card`, `Disclosure`, `Select`, a toast | Each platform draws them differently, so the name hides what is meant | A grouped list, a row that expands, a menu or a list, a message in place | Describe each by what it's for in [the component table](design-system.md#components): choose one, tell, ask, show more |
 | **A sentence of help under a field,** such as "Leave it empty to keep the current one." | A phone's form is a short list, and a sentence under every field doubles its length | Only the line that says what a permission allows, and the reason something can't be changed | Which help a form needs to be filled in, and which only describes the field |
-| **Links inside a sentence of help** | Too small to touch, and neither platform's list footer is made for it | Plain text | Give the destination a row of its own |
+| **Links inside a sentence of help,** or on a name in a notice, as in History | Too small to touch, and neither platform's list footer is made for it | Plain text for help. In History the whole notice is a row that opens the plugin's page | Give the destination a row of its own, and make a notice about one thing a row that opens it |
 
 ## Fine as they are
 

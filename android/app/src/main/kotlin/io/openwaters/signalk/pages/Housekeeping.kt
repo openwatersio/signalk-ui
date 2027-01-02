@@ -43,7 +43,7 @@ import java.io.IOException
 val HousekeepingState.rows: List<Notice?> get() = listOfNotNull(waitingForRestart).map { null } + notices
 
 /** The app's own screen for one of the web UI's pages, where it has one. */
-internal fun screenFor(page: String) = if (page == "/plugins/updates") Screen.PluginUpdates else Screen.Web(page)
+internal fun screenFor(page: String) = if (page == "/plugins/updates") Screen.PluginUpdates else settingsScreen(page)
 
 /** One of [rows], as the row at `index` of a group of `count`. */
 @Composable

@@ -971,6 +971,37 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// KIP comes with the test servers and keeps history, so choosing it again changes nothing for other tests.
+    @Test func choosesWhoKeepsHistory() async throws {
+        let way = try await Way(to: Live.addresses[0]), path = "/signalk/v2/api/history/_providers/_default/kip"
+        way.answer("/nothing", with: "{}")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) { try await session.choose(historyProvider: "kip") }
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        #expect(session.housekeeping.historyProviders == nil)
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears who keeps history, by name") { session.housekeeping.historyProviders?.inUse?.name == "KIP" }
+        try await session.choose(historyProvider: "kip")
+        #expect(way.asked.contains("POST \(path)"))
+        #expect(session.housekeeping.historyProviders?.inUse?.id == "kip")
+
+        way.answer(path, with: #"{"statusCode":500,"state":"FAILED","message":"Failed to save settings: disk full"}"#, status: 500)
+        await #expect(throws: ServerError(status: 500, message: "Failed to save settings: disk full")) { try await session.choose(historyProvider: "kip") }
+        for answer in ["<html>", #"{"state":"FAILED","message":"No"}"#, #"{"error":"No"}"#] {
+            way.answer(path, with: answer)
+            await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) {
+                try await session.choose(historyProvider: "kip")
+            }
+        }
+        await #expect(throws: ServerError(status: 400, message: "Provider a/b not found!")) { try await session.choose(historyProvider: "a/b") }
+        #expect(session.housekeeping.historyProviders?.inUse?.id == "kip")
+        keeping.cancel()
+        session.stop()
+    }
+
     @Test(.timeLimit(.minutes(1))) func hearsTheBoatAnswer() async throws {
         let link = try await admin()
         let socket = try link.stream()

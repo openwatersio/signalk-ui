@@ -11,6 +11,9 @@ object BoatSettings {
     /** Where the web UI has Signal K's version and its update. */
     const val VERSION_PAGE = "/settings/server?setting=version"
 
+    /** Where an admin chooses which plugin keeps history. */
+    const val HISTORY_PAGE = "/settings/history"
+
     /** @param version Signal K's, once it is known. */
     fun groups(isSecure: Boolean, version: String?): List<Group> {
         fun page(title: String, name: String) = Page(title, "/settings/$name")
@@ -21,7 +24,7 @@ object BoatSettings {
             )),
             Group("Data", listOfNotNull(
                 page("Connections", "connections"), page("Source priority", "priority"), page("Data timeouts", "timeouts"), page("Units", "units"),
-                page("History", "history").takeIf { saysWhoKeepsHistory(version) },
+                Page("History", HISTORY_PAGE).takeIf { saysWhoKeepsHistory(version) },
             )),
             Group("Server", listOf(
                 page("Network", "network"), page("Server log", "server-log"), page("Data logs", "data-logs"), page("Backups", "backups"),
@@ -31,7 +34,7 @@ object BoatSettings {
     }
 
     /** Signal K says which plugins keep history since 2.31, its test versions included. */
-    private fun saysWhoKeepsHistory(version: String?): Boolean {
+    fun saysWhoKeepsHistory(version: String?): Boolean {
         val (major, minor) = version.orEmpty().split('.').take(2).mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return true
         return major > 2 || major == 2 && minor >= 31
     }

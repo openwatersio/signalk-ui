@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.net.ServerSocketFactory
 
+private const val HISTORY_DEFAULT = "/signalk/v2/api/history/_providers/_default/"
+
 /** Answers as signalk-server does with security on, for one boat. */
 class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0, private val isLocked: Boolean = true) : AutoCloseable {
     private val self = "vessels.$self"
@@ -136,7 +138,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 request.method != "GET" -> {
                     answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
                     if (request.method == "PUT") requests = "[]"
-                    json("\"Request updated\"")
+                    if (path.startsWith(HISTORY_DEFAULT)) json("""{"statusCode":200,"state":"COMPLETED","message":"Default provider set to ${request.url.pathSegments.last()}."}""")
+                    else json("\"Request updated\"")
                 }
                 path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")

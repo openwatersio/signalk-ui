@@ -2,7 +2,7 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// What Signal K itself needs an admin for. Each leads to the web UI's page for it.
+/// What Signal K itself needs an admin for. Each leads to the page for it, which is the web UI's where the app has none.
 struct HousekeepingRows: View {
     @Environment(Session.self) private var session
 
@@ -22,6 +22,8 @@ private struct NoticeRow: View {
                 .swipeActions(allowsFullSwipe: false) {
                     Button("Dismiss", systemImage: "xmark") { Task { try? await session.dismiss(notice) } }.tint(.gray)
                 }
+        } else if notice.page == BoatSettings.historyPage {
+            NavigationLink(value: NotificationStep.history) { label }
         } else if let hasWebUI = session.hasWebUI {
             NavigationLink(value: notice.webPage(hasWebUI: hasWebUI)) { label }
         } else {

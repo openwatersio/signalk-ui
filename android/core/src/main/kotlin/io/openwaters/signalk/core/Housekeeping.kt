@@ -27,7 +27,8 @@ data class Housekeeping private constructor(
     /** The store was asked and couldn't say, so nothing waits for its answer. */
     private val isStoreMissing: Boolean,
     internal val statuses: List<Status>?,
-    private val history: History?,
+    /** Which plugins keep history, from servers that say. */
+    val history: HistoryProviders?,
     /** What admins have dismissed, by the names their notices go by. */
     val dismissed: Set<String>?,
     private val watch: FailureWatch?,
@@ -50,7 +51,7 @@ data class Housekeeping private constructor(
         val data = event["data"] ?: return this
         return when (event["type"].string) {
             "PROVIDERSTATUS" -> copy(statuses = data.array.mapNotNull(Status::from))
-            "HISTORYPROVIDERS" -> copy(history = History.from(data))
+            "HISTORYPROVIDERS" -> copy(history = HistoryProviders.from(data, history))
             // It leaves out what can be installed. Before that is known, the answer on its way says all of this too.
             "APP_STORE_CHANGED" -> copy(store = store?.let { Store.from(data, it.names, it.isOffline) })
             else -> this
@@ -154,7 +155,7 @@ data class Housekeeping private constructor(
         // One that was uninstalled isn't coming back. Without the list, a warning about one that is beats silence about it.
         val lost = nameOf(chosen) ?: chosen.takeIf { !hasPlugins } ?: return null
         val line = history.inUse?.let { "${nameOf(it) ?: it} is answering for now" } ?: "Nothing else can answer"
-        return Notice("history", Notice.Kind.HISTORY, "$lost isn’t keeping history", line, "/settings/history")
+        return Notice("history", Notice.Kind.HISTORY, "$lost isn’t keeping history", line, BoatSettings.HISTORY_PAGE)
     }
 
     /** What a restart would finish. One would cut off a change on its way, so there is nothing until all of them are over. */
@@ -290,20 +291,6 @@ data class Housekeeping private constructor(
             fun from(status: JsonElement): Status? = Status(
                 status["id"].string ?: return null, status["statusType"].string == "plugin", status["statusType"].string == "provider",
                 status["type"].string == "error", status["message"].string, status["lastError"].string,
-            )
-        }
-    }
-
-    private data class History(
-        /** The plugin answering now. */
-        val inUse: String?,
-        /** The one an admin chose, which may not be running. */
-        val chosen: String?,
-        val isChosenAvailable: Boolean,
-    ) {
-        companion object {
-            fun from(history: JsonElement) = History(
-                history["defaultId"].string?.ifEmpty { null }, history["configuredId"].string?.ifEmpty { null }, history["configuredAvailable"].bool == true,
             )
         }
     }

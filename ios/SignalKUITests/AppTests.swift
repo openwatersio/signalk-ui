@@ -655,6 +655,27 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// KIP comes with the test servers and is the only plugin there that keeps history, so there is nothing to choose.
+    @MainActor func testHistory() async throws {
+        let providers = try await admin("GET", "/signalk/v2/api/history/_providers") as? [String: Any]
+        XCTAssertEqual(providers?.keys.sorted(), ["kip"])
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Settings")
+        openBoat()
+        see(app.buttons["Users"])
+        app.swipeUp()
+        see(app.buttons["History"]).tap()
+        see(app.navigationBars["History"])
+        see(app.staticTexts["History provider"])
+        // The row that is marked, which can't be touched since there is only one.
+        see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'KIP' AND selected == YES AND enabled == NO")).firstMatch)
+        see(app.staticTexts["Which plugin to use for trends and past trips."])
+        picture("1 History", after: 1)
+    }
+
     /// An admin changes how data logs are kept, and saves one of the files through the system's screen. The servers CI starts
     /// have no data logs, so there it sees that there are none.
     @MainActor func testDataLogs() async throws {
