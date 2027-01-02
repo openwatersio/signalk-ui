@@ -2727,7 +2727,7 @@ private final class Way: @unchecked Sendable {
             let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
             guard words.count > 1, let (type, text) = pages["\(words[0]) \(words[1])"] ?? pages[String(words[1])] else {
                 // Changes to the server's packages never go through to it: they would run npm on this computer.
-                if words.count > 1, ["/skServer/appstore/install", "/skServer/appstore/remove"].contains(where: { words[1].hasPrefix($0) }) {
+                if words.count > 1, ["/skServer/appstore/install-with-deps", "/skServer/appstore/install/", "/skServer/appstore/remove"].contains(where: { words[1].hasPrefix($0) }) {
                     return connection.cancel()
                 }
                 // With one request on each connection, none gets past.

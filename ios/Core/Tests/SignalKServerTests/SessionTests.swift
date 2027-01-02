@@ -700,7 +700,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         // A page from something in between is no answer, and the store couldn't be read after it either, so whether
         // it is on its way isn't known. Nothing is asked twice meanwhile, and Signal K isn't restarted.
         let store = "/skServer/appstore/available/"
-        way.answer(ask, with: #""<html>Bad gateway</html>""#)
+        way.answer(ask, with: #""<html>Bad gateway</html>""#, status: 502)
         way.answer(store, with: "{}", status: 503)
         way.answer("/skServer/restart", with: "{}")
         await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
@@ -714,6 +714,10 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         way.answer(store, with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": []}"#)
         await until("reads the store again", within: 20) { session.installsAsked.isEmpty }
         #expect(!session.isStoreOffline)
+        // A page in place of the server's answer is no answer either, and the store settles that at once.
+        way.answer(ask, with: #""<html>Sign in</html>""#)
+        await #expect(throws: ServerError.self) { try await session.install(package, version: offered.version) }
+        #expect(session.installsAsked.isEmpty && asked("POST \(ask)") == 3)
 
         // The server looks a package up before it lists it as changing. A restart meanwhile would cut the install off.
         way.answer(ask, with: #"{"queued": ["\#(package)"]}"#, after: 2)
@@ -723,7 +727,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.serverRestart == nil && asked("PUT /skServer/restart") == 0)
         way.answer(store, with: #"{"available": [{"name": "\#(package)", "version": "9.9.9"}], "installed": [], "updates": [], "installing": [{"name": "\#(package)", "isInstalling": true}]}"#)
         try await asking.value
-        #expect(asked("POST \(ask)") == 3)
+        #expect(asked("POST \(ask)") == 4)
         // It is read again at once, without waiting for an event.
         #expect(session.plugins.all.first { $0.id == package }?.change == Plugin.Change(step: .working, kind: .install))
         #expect(session.installsAsked.isEmpty && session.isInstalling)
@@ -1136,7 +1140,7 @@ private final class Way: @unchecked Sendable {
 
     /// Changes to the server's packages never go through to it, whatever a test forgot to answer for: they would run
     /// npm on this computer.
-    private static let kept = ["/skServer/appstore/install", "/skServer/appstore/remove"]
+    private static let kept = ["/skServer/appstore/install-with-deps", "/skServer/appstore/install/", "/skServer/appstore/remove"]
 
     private func ask(_ near: NWConnection, after first: Data) {
         near.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] more, _, _, _ in

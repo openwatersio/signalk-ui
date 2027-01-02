@@ -71,6 +71,10 @@ extension Session {
     /// The store can't say what there is to install: the server has no internet, or didn't answer.
     public var isStoreOffline: Bool { plugins.isOffline || storeProblem != nil }
 
+    /// How long the server gets to answer a request to install, in seconds. It looks the package up on npm first,
+    /// which a boat's way out can make slow, and lists nothing as changing until it has.
+    static let installAnswer: TimeInterval = 120
+
     /// Asks the server to install a version of a package, with the plugins it requires. It looks the package up, which
     /// can take a while, starts npm and answers. How that goes is in what it lists as changing.
     ///
@@ -81,15 +85,17 @@ extension Session {
         installsAsked.insert(package)
         do {
             let answer = try await link.json(
-                "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]))
+                "/skServer/appstore/install-with-deps", method: "POST", body: .object(["name": .string(package), "version": .string(version)]),
+                within: Self.installAnswer)
             // Something else can answer in the server's place, such as a proxy with a page about an error.
             guard answer.object != nil else { throw Self.noAnswer }
         } catch {
-            if (error as? ServerError)?.status != nil {
+            if let status = (error as? ServerError)?.status, status < 500 {
                 // The server refused, and that is the end of it.
                 installsAsked.remove(package)
             } else {
-                // Without its answer the install can be on its way all the same, which the store says.
+                // Without the server's own answer, as when something in between gave up waiting, the install can be on
+                // its way all the same, which the store says.
                 installsAnswered.insert(package)
                 await reloadStore(link)
             }

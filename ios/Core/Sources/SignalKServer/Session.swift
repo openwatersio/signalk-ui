@@ -1082,6 +1082,7 @@ public final class Session: Identifiable {
         pluginsProblem = nil
         (listReads, storeReads) = (listReads + 1, storeReads + 1)
         (areListsCurrent, isStoreCurrent, listsProblem, storeProblem) = (false, false, nil, nil)
+        (installsAsked, installsAnswered) = ([], [])
         housekeepingError = nil
         undismissed = [:]
         serverRestart = nil
@@ -1136,8 +1137,9 @@ public final class Session: Identifiable {
     /// Reads the store again after asking it for a change, which it says nothing about by itself when the event is missed.
     func reloadStore(_ link: Connection) async {
         // An answer can come after the connection it was asked on is gone, and must not stop the next one's reading.
-        guard self.link === link else { return }
+        // The connection there is now reads it at its next look instead.
         isStoreCurrent = false
+        guard self.link === link else { return }
         await readStore(link)
     }
 
