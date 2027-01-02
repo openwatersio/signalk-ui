@@ -222,6 +222,23 @@ ${forms.map(([name, form]) => `    "${name}" to """${form.replaceAll('$', () => 
 )
 `
 
+/** What the form for a connection is made of. */
+const connectionsIn = (file) => JSON.stringify(JSON.parse(text(file)))
+const generatedConnections = 'Generated from src/settings/connection-kinds.json by scripts/tokens.mjs. Change it there.'
+
+const swiftConnections = (kinds) => `// ${generatedConnections}
+
+/// What the form for a connection is made of, as its file has it.
+let connectionKinds = #"${kinds}"#
+`
+
+const kotlinConnections = (kinds) => `// ${generatedConnections}
+package io.openwaters.signalk.core
+
+/** What the form for a connection is made of, as its file has it. */
+internal val connectionKinds = """${kinds.replaceAll('$', () => "${'$'}")}"""
+`
+
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
 // The defaults for metadata come straight from the web's files, so that a value reads the same everywhere.
 const outputs = [
@@ -286,6 +303,18 @@ const outputs = [
     to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/SettingsFiles.kt',
     read: formsIn,
     write: kotlinForms
+  },
+  {
+    from: 'ios/contract/connections/kinds.json',
+    to: 'ios/Core/Sources/SignalKCore/ConnectionKinds.swift',
+    read: connectionsIn,
+    write: swiftConnections
+  },
+  {
+    from: 'android/contract/connections/kinds.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/ConnectionKinds.kt',
+    read: connectionsIn,
+    write: kotlinConnections
   },
   {
     from: 'android/contract/abbreviations.json',

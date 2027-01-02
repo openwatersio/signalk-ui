@@ -55,6 +55,35 @@ What is sent starts as the page's `save.with`. Each part of the server's answer 
 
 The page's `restart` is asked for after every save. A setting's `x-restart` is asked for only when its value differs from the server's answer.
 
+## The form for a connection
+
+"Add connection" and a connection's settings are one form for every type. Its type brings up a way of connecting, and that brings up the settings it needs, so it isn't a page file with a pointer for each setting. What it is made of is in [connection-kinds.json](../../src/settings/connection-kinds.json):
+
+| Field | What it is |
+| --- | --- |
+| `types` | Each type, in the order the menu has them, with its `title` and its ways of connecting in `kinds`. `hidden` is what a new connection of the type is saved with that isn't on the form, and `older` names settings the server still reads in place of those |
+| `types.*.kinds` | Each way of connecting, with its `title` and the `fields` it shows, in order. `defaults` are its own, `optional` names what it works without when that was never set, and `hidden` is saved as the type's is. One with `needsCanboat` is only offered when Signal K has canboat's programs, or to the connection that uses it |
+| `playback` | The type that plays a file, which has `fields` in place of ways of connecting |
+| `common` | The settings every connection has: its name, whether it is enabled, whether it keeps a data log, and the two menus |
+| `fields` | What each setting asks for, as a JSON Schema |
+| `required`, `requiredWithoutDefault` | The settings that can't be empty, and the ones that can only where they have a default |
+| `canboatFile` | The format of a file that is offered as `needsCanboat` is |
+| `manualSelf` | The title for a boat set by hand in the standard admin UI, which is only a choice for a connection that has it |
+| `errors` | Words for a pattern that isn't met and for a required setting that is empty, as in a page's file |
+
+[connections.ts](../../src/settings/connections.ts) makes the form from the file, maps its values to what Signal K keeps, and says why each value that isn't obvious is there. A value a connection has that isn't one of a menu's choices stays a choice, so opening and saving changes nothing. A name made elsewhere that breaks the pattern is kept, and the pattern isn't checked for that connection.
+
+The patterns are read by three regular expression engines, so they have to be written in what all three take. A NUL is `\u0000`, because only JavaScript takes `\0`.
+
+Choosing another type or way of connecting changes the values:
+
+- A type that has the same way of connecting keeps it. Another starts at its first, and empties everything the old way showed, even a setting both have.
+- A setting that no longer shows is emptied.
+- A setting that didn't show before gets its default, unless it has a value.
+- A setting that shows in both keeps its value. One that still equals the old default gets the new one, where there is one, and an empty one stays empty.
+
+A setting that is empty when the form is saved is sent as the default its way of connecting has. [The cases](../../test/contract/connection-settings.json) hold all of this. An app gets the file and its cases in `contract/connections`, as `kinds.json` and `cases.json`, from the web commit it is pinned to. `npm run tokens` then writes the file into the app's code as `connectionKinds`.
+
 ## In the apps
 
 Each app has two parts, which mirror [binding.ts](../../src/settings/binding.ts) and the web's form:
