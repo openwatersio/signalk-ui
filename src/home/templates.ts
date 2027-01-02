@@ -75,7 +75,7 @@ export const TEMPLATES: Template[] = [
       is: 'stack',
       direction: 'row',
       children: [
-        { is: 'chart', grow: 2 },
+        { is: 'chart', grow: 3 },
         {
           is: 'widgets',
           rules: [

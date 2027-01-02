@@ -1,8 +1,8 @@
 # Settings pages as files
 
-**Status: built on the web for seven pages.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps don't draw them yet.
+**Status: built on the web for seven pages, and in the apps for two.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat and Data timeouts from the files, and open the rest in the web UI.
 
-A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and each app gets them with the files in `contract/settings` when it is pinned to a web commit.
+A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and so do each app's, except the ones for a file with `convert`, on the copy in `contract/settings` from the web commit the app is pinned to.
 
 [src/settings/binding.ts](../../src/settings/binding.ts) is the web's reading of a file. The reasons for the format are in [the research](../research/plugins-and-settings/settings-and-plugin-config.md#the-server-describing-its-own-settings).
 
@@ -55,8 +55,20 @@ What is sent starts as the page's `save.with`. Each part of the server's answer 
 
 The page's `restart` is asked for after every save. A setting's `x-restart` is asked for only when its value differs from the server's answer.
 
+## In the apps
+
+Each app has two parts, which mirror [binding.ts](../../src/settings/binding.ts) and the web's form:
+
+- `SettingsFile` reads a file: the form for a server's answer, the values it starts with, what a save sends, the restart it waits for and the question to ask first. The cases check it.
+- `SchemaForm` is a form made from any schema: what to draw for the values someone has entered, what its defaults fill in, and what is wrong, in the web's words. It knows nothing about pages of settings, so it can draw other schemas too.
+
+The page around them loads, saves, asks before leaving with changes, and puts what is wrong under its setting. It is [SettingsFormPage.swift](../../ios/SignalK/SettingsFormPage.swift) on iOS, with the rows in [SchemaFormView.swift](../../ios/SignalK/SchemaFormView.swift). On Android it is [SettingsFormPage.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/pages/SettingsFormPage.kt), with the rows in [SchemaFormRows.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/SchemaFormRows.kt).
+
+The apps draw text, numbers, switches and one choice from several, in groups. They don't draw lists yet. A choice nobody made stays empty, and isn't sent. The MMSI on Boat can be read and not changed, because a new one makes the boat another one to the app.
+
 ## What stays in code
 
 - **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`, and its case holds what that code gives. Whether its save waits for a restart is in the server's reply. Its sources come from live data, through `x-choices`.
 - **The way back** that Server features names before plugins or web apps are disabled.
+- **What an app leaves alone.** The MMSI on Boat can be read in the apps and not changed, by a rule in each app's `SettingsFile`.
 - **The words for a limit**, such as "Must be <= 65535", which come from the web's validator.

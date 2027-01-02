@@ -6,12 +6,12 @@ const widget = (id: string, place: number[]) => ({
   id,
   widget: 'number',
   size: '1x1',
-  places: { '9x6': place },
+  places: { '8x6': place },
   paths: { value: { path: 'navigation.speedOverGround' } }
 })
-const BOTH = [widget('one', [6, 0, 1, 1]), widget('two', [7, 0, 2, 1])]
-const PANE = { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '9x6': [0, 0, 6, 6] } }
-const KIP = { type: 'app', id: '@mxtommy/kip', places: { '9x6': [6, 1, 1, 1] } }
+const BOTH = [widget('one', [6, 0, 1, 1]), widget('two', [7, 0, 1, 1])]
+const PANE = { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk', places: { '8x6': [0, 0, 6, 6] } }
+const KIP = { type: 'app', id: '@mxtommy/kip', places: { '8x6': [6, 1, 1, 1] } }
 
 let admin: APIRequestContext
 const seed = async (page: object) => {
@@ -102,7 +102,7 @@ test('a dashboard keeps the space someone chooses', async ({ page }) => {
 })
 
 test('a dashboard without panes has the same space', async ({ page }) => {
-  await seed({ spacing: 'tight', items: [widget('one', [0, 0, 5, 6]), widget('two', [5, 0, 4, 6])] })
+  await seed({ spacing: 'tight', items: [widget('one', [0, 0, 4, 6]), widget('two', [4, 0, 4, 6])] })
   await page.goto('./')
   await expect.poll(() => gaps(page)).toEqual({ left: 8, between: [8], right: 8, bottom: 8 })
   await edit(page)

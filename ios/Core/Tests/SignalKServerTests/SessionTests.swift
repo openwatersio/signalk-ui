@@ -701,6 +701,48 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         #expect(session.serverRestart == .failed("It didn’t answer."))
     }
 
+    /// An admin of the first boat, as it is.
+    private func adminSession() async throws -> Session {
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([Live.addresses[0]])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        return session
+    }
+
+    /// Saving a page nobody changed sends back what the server had, so a second save changes nothing.
+    @Test(arguments: ["boat", "timeouts"]) func savesAPageOfSettingsAsItWas(_ name: String) async throws {
+        let file = try #require(SettingsFile.all[name])
+        let session = try await adminSession()
+        defer { session.stop() }
+        func saveAsItIs() async throws -> JSON {
+            let answer = try await session.load(file)
+            let values = SchemaForm(file, for: answer).filled(file.values(from: answer))
+            try await session.save(file.body(for: values, from: answer), of: file, restart: file.restart(for: values, from: answer))
+            return try await session.load(file)
+        }
+        // The first save may write down what the server only assumed until then.
+        let first = try await saveAsItIs()
+        #expect(try await saveAsItIs().text == first.text)
+    }
+
+    @Test func savesWhatSomeoneEnteredAndAsksForARestart() async throws {
+        let file = try #require(SettingsFile.all["timeouts"])
+        let session = try await adminSession()
+        defer { session.stop() }
+        let before = try await session.load(file)
+        let form = SchemaForm(file, for: before)
+        let values = form.filled(file.values(from: before)).writing(.number(45), at: ["defaultTimeout"])
+        #expect(form.errors(in: values).isEmpty)
+        try await session.save(file.body(for: values, from: before), of: file, restart: file.restart(for: values, from: before))
+        let after = try await session.load(file)
+        #expect(after.read("/staleness/defaultTimeout") == .number(45))
+        #expect(session.housekeeping.waitingForRestart == "Data timeouts")
+        // Everything the form doesn't show is as it was.
+        #expect(after["interfaces"] == before["interfaces"] && after["port"] == before["port"])
+    }
+
     private static let store = "/skServer/appstore/available/"
     private static let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
     private static func installing(_ entries: String) -> String { #"{"available":[],"installed":[],"updates":[],"installing":[\#(entries)]}"# }

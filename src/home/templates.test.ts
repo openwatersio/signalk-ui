@@ -103,8 +103,8 @@ describe('templates', () => {
   it('put each thing in its place, in the order a phone shows them', () => {
     const [made, ...more] = dashboardsFor(underway, BOAT, CHART)
     expect(more).toEqual([])
-    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', places: { '9x6': [0, 0, 6, 6] } })
-    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', places: { '9x6': [6, 0, 3, 3] } })
+    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', places: { '8x6': [0, 0, 6, 6] } })
+    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', places: { '8x6': [6, 0, 2, 3] } })
     for (const template of TEMPLATES)
       for (const items of dashboardsFor(template, [...BOAT, item('propulsion.port.revolutions')], CHART)) {
         // Every place is one a dashboard takes as it is.
@@ -131,17 +131,17 @@ describe('templates', () => {
       [0, 3, 4, 3],
       [4, 3, 4, 3]
     ])
-    expect(placesOf([], CHART)).toEqual([[[0, 0, 9, 6]]])
+    expect(placesOf([], CHART)).toEqual([[[0, 0, 8, 6]]])
     expect(dashboardsFor(electrical, [], CHART)).toEqual([])
   })
 
   it('go on to another dashboard with what one doesn’t hold', () => {
-    const many = Array.from({ length: 59 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
+    const many = Array.from({ length: 53 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
     const made = dashboardsFor(electrical, many, CHART)
-    expect(made.map(({ length }) => length)).toEqual([54, 5])
-    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(59)
+    expect(made.map(({ length }) => length)).toEqual([48, 5])
+    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(53)
     // The same ones, whichever was heard first.
-    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.55')
+    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.49')
     expect(dashboardsFor(electrical, many.toReversed(), CHART)).toEqual(made)
     // What a template names first comes first.
     const waste = ['tanks.blackWater.0', 'tanks.wasteWater.10', 'tanks.wasteWater.2'].map((root) =>

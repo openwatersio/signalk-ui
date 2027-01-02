@@ -12,6 +12,8 @@ enum SettingsStep: Hashable {
     case users, accessDevices
     /// The boat's settings, on the boat.
     case web(WebApp)
+    /// A page of the boat's settings that is a file, by its name.
+    case form(String)
 
     /// One of the web UI's pages of Settings.
     static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
@@ -19,7 +21,7 @@ enum SettingsStep: Hashable {
     /// Whether it shows the boat that is open, and nothing of the next one.
     fileprivate var isOfBoat: Bool {
         switch self {
-        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web: true
+        case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web, .form: true
         case .boats, .appearance, .alerts: false
         }
     }
@@ -28,7 +30,7 @@ enum SettingsStep: Hashable {
     fileprivate var isForAdmins: Bool {
         switch self {
         case .connections, .web: true
-        case .boat, .units, .unitPresets, .users, .accessDevices, .boats, .appearance, .alerts: false
+        case .boat, .units, .unitPresets, .users, .accessDevices, .form, .boats, .appearance, .alerts: false
         }
     }
 }
@@ -75,6 +77,7 @@ struct SettingsView: View {
                 case .users: UsersView()
                 case .accessDevices: AccessDevicesView()
                 case .web(let app): WebAppView(app: app)
+                case .form(let name): if let file = SettingsFile.all[name] { SettingsFormPage(file: file) }
                 }
             }
         }
@@ -130,7 +133,18 @@ private struct BoatView: View {
                 }
             }
             if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
-                if hasWebUI { settings } else { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) }
+                if hasWebUI {
+                    settings
+                } else {
+                    Section {
+                        // The pages the app draws itself need nothing installed on the boat.
+                        let groups = BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion)
+                        ForEach(groups.flatMap(\.pages).filter { SettingsFormPage.name(at: $0.address) != nil }, id: \.address) { page in
+                            row(page.address) { Text(page.title) }
+                        }
+                        NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin))
+                    }
+                }
             }
         }
         .navigationTitle(session.server.name)
@@ -175,7 +189,7 @@ private struct BoatView: View {
             }
             .buttonStyle(.plain)
         } else {
-            NavigationLink(value: Self.own[address] ?? .settings(address), label: label)
+            NavigationLink(value: Self.own[address] ?? SettingsFormPage.name(at: address).map(SettingsStep.form) ?? .settings(address), label: label)
         }
     }
 

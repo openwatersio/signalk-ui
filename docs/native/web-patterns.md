@@ -54,6 +54,9 @@ These rules look different on each platform and mean the same, so nothing has to
 | Removing what a page is about is in its "…" menu | A red button at the end of the sheet, which has no such menu | The same menu, in the bar |
 | When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
+| Leaving a form with changes asks first | Cancel takes the place of Back while there are changes, and asks | Close and Back both ask |
+| A sentence above a form says when its changes take effect | Left out. Notifications has the restart that the save waits for | The same |
+| The MMSI can be changed | Shown, and can't be changed. A new one makes the boat another one to the app, which then refuses it | The same |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | A switch on Home is a drawn toggle, with a round thumb that is dark at Night | The system's `Toggle`: wider, with a long thumb that stays bright at Night. One that is neither on nor off is drawn by us, since the system's can't say it | The system's `Switch` |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |

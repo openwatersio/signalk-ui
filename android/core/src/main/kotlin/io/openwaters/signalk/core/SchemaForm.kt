@@ -1,0 +1,202 @@
+package io.openwaters.signalk.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.regex.PatternSyntaxException
+
+/**
+ * A form made from a JSON Schema: what to draw for the values someone has entered, what its defaults fill in, and what is
+ * wrong with it. A page of settings from a file is one, and so is anything else that describes itself with a schema. The
+ * web draws the same schemas with src/settings/SettingsForm.tsx.
+ *
+ * @param patternWords what to say where a setting's pattern isn't met, by its place in the form, such as ".mmsi".
+ * @param requiredWords what to say where a required setting is empty, by its name.
+ */
+data class SchemaForm(
+    val schema: JsonObject,
+    val patternWords: Map<String, String> = emptyMap(),
+    val requiredWords: Map<String, String> = emptyMap(),
+) {
+    /** The form of a page of settings, for what the server answered. */
+    constructor(file: SettingsFile, loaded: JsonElement, choices: Map<String, List<String>> = emptyMap()) :
+        this(file.schema(loaded, choices), wordsIn(file, "pattern"), wordsIn(file, "required"))
+
+    /** Settings under one heading, or under none. */
+    data class Group(val path: List<String>, val title: String?, val fields: List<Field>)
+
+    data class Field(
+        /** Where its value is in the form. */
+        val path: List<String>,
+        val title: String,
+        val help: String?,
+        val kind: Kind,
+        val isRequired: Boolean,
+        internal val schema: JsonObject,
+    ) {
+        /** As the web names it in an error, such as ".advanced.wsCompression". */
+        val id: String get() = path.joinToString("") { ".$it" }
+    }
+
+    sealed interface Kind {
+        data class Text(val isSecret: Boolean) : Kind
+        data class Number(val isWhole: Boolean) : Kind
+        data object Toggle : Kind
+        data class Choice(val options: List<Option>) : Kind
+    }
+
+    data class Option(val value: JsonElement, val title: String)
+
+    /** What to draw, from first to last. A group has its own heading, and the settings outside any share one without. */
+    fun groups(values: JsonElement): List<Group> {
+        val groups = mutableListOf<Group>()
+        fun add(schema: JsonElement, path: List<String>, title: String?) {
+            val loose = mutableListOf<Field>()
+            fun flush() {
+                if (loose.isNotEmpty()) groups += Group(path, title.takeIf { groups.none { it.path == path } }, loose.toList())
+                loose.clear()
+            }
+            // The settings that one choice brings up come after the rest.
+            val parts = listOf(schema) + schema["dependencies"].fields.flatMap { (choice, rule) ->
+                val made = values.read(path + choice) ?: return@flatMap emptyList()
+                rule["oneOf"].array.filter { branch ->
+                    val asked = branch["properties"][choice]
+                    isSame(asked["const"], made) || asked["enum"].array.any { isSame(it, made) }
+                }
+            }
+            val seen = mutableSetOf<String>()
+            for (part in parts) {
+                val required = (schema["required"].array + part["required"].array).mapNotNull { it.string }
+                for ((name, child) in part["properties"].fields) {
+                    if (child !is JsonObject || !seen.add(name)) continue
+                    val titled = child["title"].string ?: name
+                    if ("properties" in child || child["type"].string == "object") {
+                        flush()
+                        add(child, path + name, titled)
+                    } else kindOf(child, name)?.let { kind ->
+                        loose += Field(path + name, titled, child["description"].string, kind, name in required, child)
+                    }
+                }
+            }
+            flush()
+        }
+        add(schema, emptyList(), null)
+        return groups
+    }
+
+    /** The values with the schema's defaults filled in, for the settings that show. */
+    fun filled(values: JsonObject): JsonObject {
+        var filled = values
+        // A default can bring up more settings with defaults of their own, and each pass goes one step further.
+        repeat(10) {
+            val before = filled
+            for (field in groups(before).flatMap { it.fields }) {
+                if (filled.read(field.path) == null) field.schema["default"]?.let { filled = filled.write(field.path, it) }
+            }
+            if (filled === before) return filled
+        }
+        return filled
+    }
+
+    /** What is wrong, by the setting's `id` and in the order they show, for the settings that show. */
+    fun errors(values: JsonElement): Map<String, String> =
+        groups(values).flatMap { it.fields }.mapNotNull { field -> error(field, values.read(field.path))?.let { field.id to it } }.toMap()
+
+    private fun error(field: Field, value: JsonElement?): String? {
+        if (value == null || value is JsonNull || value.string == "") return if (field.isRequired) requiredWords[field.path.last()] ?: "Required" else null
+        fun limit(name: String) = field.schema[name].number
+        return when (field.kind) {
+            is Kind.Choice -> if (field.kind.options.any { isSame(it.value, value) }) null else NOT_LISTED
+            Kind.Toggle -> if (value.bool == null) "Must be boolean" else null
+            is Kind.Number -> {
+                val number = value.number
+                val least = limit("minimum")
+                val most = limit("maximum")
+                val above = limit("exclusiveMinimum")
+                val below = limit("exclusiveMaximum")
+                when {
+                    field.kind.isWhole && (number == null || number % 1 != 0.0) -> "Must be integer"
+                    number == null -> "Must be number"
+                    least != null && number < least -> "Must be >= ${plain(least)}"
+                    most != null && number > most -> "Must be <= ${plain(most)}"
+                    above != null && number <= above -> "Must be > ${plain(above)}"
+                    below != null && number >= below -> "Must be < ${plain(below)}"
+                    else -> null
+                }
+            }
+            is Kind.Text -> {
+                val text = value.string ?: return "Must be string"
+                val length = text.codePointCount(0, text.length)
+                val least = limit("minLength")
+                val most = limit("maxLength")
+                val pattern = field.schema["pattern"].string
+                when {
+                    least != null && length < least -> "Must NOT have fewer than ${plain(least)} characters"
+                    most != null && length > most -> "Must NOT have more than ${plain(most)} characters"
+                    pattern != null && !matches(pattern, text) -> patternWords[field.id] ?: "Must match pattern \"$pattern\""
+                    else -> null
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val NOT_LISTED = "Choose one from the list"
+    }
+}
+
+private val SECRET = Regex("passw|passphrase|secret|token|api_?key", RegexOption.IGNORE_CASE)
+
+private fun kindOf(schema: JsonObject, name: String): SchemaForm.Kind? {
+    fun plainText(value: JsonElement) = value.string ?: value.text
+    val titled = schema["oneOf"] as? JsonArray
+    if (titled != null && titled.all { it["const"] != null }) return SchemaForm.Kind.Choice(titled.map { option ->
+        val value = option["const"]!!
+        SchemaForm.Option(value, option["title"].string ?: plainText(value))
+    })
+    (schema["enum"] as? JsonArray)?.let { options -> return SchemaForm.Kind.Choice(options.map { SchemaForm.Option(it, plainText(it)) }) }
+    return when (schema["type"].string) {
+        "boolean" -> SchemaForm.Kind.Toggle
+        "number" -> SchemaForm.Kind.Number(isWhole = false)
+        "integer" -> SchemaForm.Kind.Number(isWhole = true)
+        "string" -> SchemaForm.Kind.Text(isSecret = schema["format"].string == "password" || SECRET.containsMatchIn(name))
+        else -> null
+    }
+}
+
+private fun wordsIn(file: SettingsFile, kind: String) =
+    file.json["errors"][kind].fields.mapNotNull { (key, words) -> words.string?.let { key to it } }.toMap()
+
+/** A plugin can have a pattern that Java can't read, which nothing meets. */
+private fun matches(pattern: String, text: String) = try {
+    Regex(pattern).containsMatchIn(text)
+} catch (_: PatternSyntaxException) {
+    false
+}
+
+/**
+ * This, with a value where the steps lead. Without a value, what is there is taken away, along with a group that leaves
+ * with nothing in it, so that emptying a setting again is no change.
+ */
+fun JsonObject.writing(value: JsonElement?, path: List<String>): JsonObject {
+    val written = write(path, value)
+    val group = path.dropLast(1)
+    return if (value == null && group.isNotEmpty() && written.read(group).fields.isEmpty()) written.writing(null, group) else written
+}
+
+// On Android `\d` also takes digits of other scripts, which the conversion to a number refuses.
+private val NUMBER = Regex("""[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)(e[-+]?[0-9]+)?""", RegexOption.IGNORE_CASE)
+
+/** What someone typed for a number: the number, nothing when it is empty, or the text when it isn't a number. */
+fun enteredNumber(typed: String): JsonElement? {
+    val text = typed.trim().replace(',', '.')
+    if (text.isEmpty()) return null
+    val number = text.takeIf(NUMBER::matches)?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return JsonPrimitive(text)
+    return Json.parseToJsonElement(plain(number))
+}
+
+/** A value as someone types it: a number without ".0", and text as it is. */
+val JsonElement.entry: String get() = string ?: if (number != null) text else ""

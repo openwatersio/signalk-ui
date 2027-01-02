@@ -63,7 +63,9 @@ test('one an older version saved fills the screen as it did', async ({ page }) =
     box(widgets(page).nth(0)),
     box(widgets(page).nth(1))
   ])
-  expect(pane.width / all.width).toBeCloseTo(2 / 3, 1)
+  // Five columns of eight, less the space around it.
+  expect(pane.width / all.width).toBeGreaterThan(0.6)
+  expect(pane.width / all.width).toBeLessThan(0.63)
   expect(one.x + one.width).toBeGreaterThan(all.x + all.width - 12)
   expect(two.y).toBeGreaterThan(one.y + one.height)
 })
@@ -85,12 +87,12 @@ test('an upright tablet has the chart over the rest, and an arrangement of its o
   const { x, y, width, height } = await box(widgets(page).first())
   await page.mouse.move(x + width / 2, y + height / 2)
   await page.mouse.down()
-  await page.mouse.move(x + width / 2, y + height / 2 + 2 * cell, { steps: 10 })
+  await page.mouse.move(x + width / 2 + 3 * cell, y + height / 2, { steps: 10 })
   await page.mouse.up()
   const items = await save(page)
   expect(items.find(({ id }) => id === 'one')).toMatchObject({
     place: [16, 0, 8, 4],
-    places: { '6x9': [0, 7, 3, 2] }
+    places: { '6x8': [3, 6, 3, 2] }
   })
   await page.setViewportSize(WIDE)
   await expect.poll(under).toBeLessThan(20)
@@ -98,8 +100,8 @@ test('an upright tablet has the chart over the rest, and an arrangement of its o
 
 test('something dragged past the edge scrolls nothing sideways, and lands beside it', async ({ page }) => {
   for (const items of [
-    [{ ...CHART, places: { '9x6': [0, 0, 6, 6] } }, reading('one', { places: { '9x6': [6, 0, 2, 1] } })],
-    [reading('one', { places: { '9x6': [6, 0, 2, 1] } })]
+    [{ ...CHART, places: { '8x6': [0, 0, 6, 6] } }, reading('one', { places: { '8x6': [6, 0, 2, 1] } })],
+    [reading('one', { places: { '8x6': [6, 0, 2, 1] } })]
   ]) {
     await seed(items)
     await page.setViewportSize(WIDE)
@@ -127,7 +129,7 @@ test('something dragged past the edge scrolls nothing sideways, and lands beside
 })
 
 test('turning the screen while an edge is pulled leaves the upright arrangement alone', async ({ page }) => {
-  await seed([reading('one', { places: { '9x6': [5, 0, 2, 2] } }), reading('two', { places: { '9x6': [0, 0, 2, 2] } })])
+  await seed([reading('one', { places: { '8x6': [5, 0, 2, 2] } }), reading('two', { places: { '8x6': [0, 0, 2, 2] } })])
   await page.setViewportSize(UPRIGHT)
   await page.goto('./')
   await expect(widgets(page)).toHaveCount(2)

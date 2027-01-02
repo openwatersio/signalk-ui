@@ -985,7 +985,7 @@ test('keeps a name of two lines inside a short tile', async ({ page }) => {
     const more = { name: 'app-0', signalk: { displayName: 'Canboat Visual Analyzer' } }
     await route.fulfill({ response, json: [...(await response.json()), more] })
   })
-  await seed('user', [{ type: 'app', id: 'app-0', places: { '9x6': [0, 0, 1, 1] } }])
+  await seed('user', [{ type: 'app', id: 'app-0', places: { '8x6': [0, 0, 1, 1] } }])
   await page.goto('/')
   const link = page.locator('main').getByRole('link', { name: 'Canboat Visual Analyzer' })
   await expect(link).toBeVisible()
@@ -1030,7 +1030,7 @@ test('keeps a charger’s two large numbers apart', async ({ page }) => {
       root: 'electrical.chargers.9',
       id: 'c',
       size: '2x1',
-      places: { '9x6': [0, 0, 4, 2] }
+      places: { '8x6': [0, 0, 4, 2] }
     }
   ])
   await page.goto('/')
@@ -1061,10 +1061,10 @@ test('draws a unit smaller than its number, and larger with a larger one, and at
   const number = { type: 'widget', widget: 'number', paths: { value: { path: 'navigation.log' } }, size: '1x1' }
   const battery = { type: 'widget', widget: 'battery', root: 'electrical.batteries.9', size: '2x1' }
   await seed('user', [
-    { ...number, id: 'small', places: { '9x6': [0, 0, 1, 1] } },
-    { ...battery, id: 'small-battery', places: { '9x6': [1, 0, 2, 1] } },
-    { ...number, id: 'large', places: { '9x6': [0, 1, 4, 5] } },
-    { ...battery, id: 'large-battery', size: '2x2', places: { '9x6': [4, 1, 5, 5] } }
+    { ...number, id: 'small', places: { '8x6': [0, 0, 1, 1] } },
+    { ...battery, id: 'small-battery', places: { '8x6': [1, 0, 2, 1] } },
+    { ...number, id: 'large', places: { '8x6': [0, 1, 4, 5] } },
+    { ...battery, id: 'large-battery', size: '2x2', places: { '8x6': [4, 1, 4, 5] } }
   ])
   await page.goto('/')
   await expect(page.getByText('12.8', { exact: true })).toHaveCount(2)
