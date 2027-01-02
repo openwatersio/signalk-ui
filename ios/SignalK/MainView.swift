@@ -259,7 +259,7 @@ private struct StatusAccessory: ViewModifier {
             content.tabViewBottomAccessory(isEnabled: !isAppOpen && (alarm != nil || isLost)) {
                 Group {
                     if let alarm {
-                        AlarmLine(alarm: alarm.first, more: alarm.more, isLost: isLost)
+                        AlarmLine(alarm: alarm.first, more: alarm.more, isLost: isLost, isInSlot: true)
                     } else if isLost {
                         StatusLine(text: StatusLine.lost, systemImage: "wifi.exclamationmark", color: .secondary)
                     }
@@ -277,6 +277,8 @@ struct AlarmLine: View {
     let more: Int
     /// Whether the open boat can't be reached, where the system has room for one line. An alarm can have ended since.
     var isLost = false
+    /// Whether it is in the tab bar's slot, whose height it fills. Anywhere else that would be all of the page's.
+    var isInSlot = false
     @Environment(Servers.self) private var servers
     @Environment(\.isPhone) private var isPhone
 
@@ -285,7 +287,7 @@ struct AlarmLine: View {
         if isPhone {
             line.foregroundStyle(.white).glassEffect(.regular.tint(.red).interactive(), in: .capsule)
         } else {
-            line.foregroundStyle(.white).frame(maxHeight: .infinity).background(.red, in: .capsule)
+            line.foregroundStyle(.white).frame(maxHeight: isInSlot ? .infinity : nil).background(.red, in: .capsule)
         }
     }
 
@@ -323,7 +325,7 @@ struct StatusLine: View {
             let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
             layout {
                 Text(text).lineLimit(2).minimumScaleFactor(0.8)
-                if more > 0 { Text("and \(more) more").foregroundStyle(.secondary).fixedSize() }
+                if more > 0 { Text("and \(more) more").fixedSize() }
             }
         } icon: { Image(systemName: systemImage).foregroundStyle(color) }
             .font(.subheadline.weight(.medium))
