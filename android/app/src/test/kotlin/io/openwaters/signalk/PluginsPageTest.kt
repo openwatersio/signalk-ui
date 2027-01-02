@@ -249,7 +249,7 @@ class PluginsPageTest {
     }
 
     @Test fun settingsTheAppCannotDrawOpenTheWebUIsPage() {
-        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"}}}}"""
+        val lists = """"schema":{"type":"object","properties":{"paths":{"type":"array","minItems":1,"items":{"type":"string"}}}}"""
         showOne("signalk-lists", Plugins().withLists(Json.parseToJsonElement("[${plugin("lists", more = lists)}]"), Json.parseToJsonElement("[]")))
         compose.onNodeWithText("Settings").performClick()
         assertEquals(listOf("Web(page=/plugins/signalk-lists)"), did)
