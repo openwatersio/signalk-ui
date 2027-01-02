@@ -59,6 +59,7 @@ class SecurityPageTest {
     @Volatile private var backupStatus = 200
     /** What refuses a change, in the server's words. */
     @Volatile private var refusal: String? = null
+    @Volatile private var refusalStatus = 401
     private lateinit var servers: Servers
     private lateinit var navigator: Navigator
     private val session: Session get() = servers.all.value.single()
@@ -72,7 +73,7 @@ class SecurityPageTest {
 
     private fun answer(request: RecordedRequest): MockResponse {
         if (request.method != "GET") {
-            refusal?.let { return json(it, 401) }
+            refusal?.let { return json(it, refusalStatus) }
             sent += "${request.method} ${request.url.encodedPath} ${request.body!!.utf8()}"
             if (request.url.encodedPath == "/skServer/disableSecurity") {
                 users = "[]"
@@ -146,8 +147,10 @@ class SecurityPageTest {
         hasBackup = true
         control("Allow anyone to view data").performClick()
         control("Save").performClick()
-        see("Couldn’t save")
-        see("Signal K has to restart first.")
+        see("Security will be disabled when Signal K restarts")
+        assertEquals("The form is gone", false, isThere("Session expiration"))
+        assertEquals(false, isThere("Disable security"))
+        assertEquals(false, isThere("Couldn’t save"))
         assertEquals(emptyList<String>(), sent.toList())
     }
 
@@ -166,6 +169,42 @@ class SecurityPageTest {
         assertEquals("""POST /skServer/disableSecurity {"username":"skipper","password":"right"}""", sent.single())
         waitsForARestart()
         assertEquals("Nothing is left to save", false, isThere("Session expiration"))
+    }
+
+    @Test fun aSaveThatFailsOtherwiseKeepsTheForm() {
+        refusal = "Changed by another admin"
+        refusalStatus = 409
+        open()
+        see("Session expiration")
+        control("Allow anyone to view data").performClick()
+        control("Save").performClick()
+        see("Couldn’t save")
+        see("Changed by another admin")
+        control("OK").performClick()
+        see("Session expiration")
+    }
+
+    @Test fun theQuestionGoesOnceSomeoneElseDisabledSecurity() {
+        open()
+        askToDisable()
+        users = "[]"
+        hasBackup = true
+        field("Password").performTextInput("right")
+        control("Disable").performClick()
+        see("Security will be disabled when Signal K restarts")
+        assertEquals(emptyList<String>(), sent.toList())
+    }
+
+    /** Only the check before it says that security is off already. */
+    @Test fun theServersOwnConflictIsShown() {
+        refusal = "Changed by another admin"
+        refusalStatus = 409
+        open()
+        askToDisable()
+        field("Password").performTextInput("right")
+        control("Disable").performClick()
+        see("Changed by another admin")
+        assertEquals(false, isThere("Security will be disabled"))
     }
 
     @Test fun cancelingDisablesNothing() {

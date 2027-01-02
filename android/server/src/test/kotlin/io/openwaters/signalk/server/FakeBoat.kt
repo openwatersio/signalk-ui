@@ -30,6 +30,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     var own = "{}"
     /** Who asks for access. */
     @Volatile var requests = "[]"
+    /** Who can sign in. */
+    @Volatile var users = """[{"userId":"skipper","type":"admin"}]"""
     /** Each answer it was given, with what came along. */
     val answers = CopyOnWriteArrayList<String>()
     /** All the boat's data, for a test that needs more than its speed. */
@@ -129,6 +131,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                     json("\"Request updated\"")
                 }
                 path == "/skServer/security/access/requests" -> json(requests)
+                path == "/skServer/security/users" -> json(users)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")
                 path.startsWith("/signalk/v1/applicationData/global") -> json("""{"home":{"pages":[{"items":[{"type":"app","id":"kip"}]}]}}""")
                 path.startsWith("/signalk/v1/applicationData") -> json(own)

@@ -35,18 +35,21 @@ internal suspend fun people(ask: Ask): People {
     return People(users, isTurningOff = hasBackup(ask) == true)
 }
 
-/** Whether the server kept the users and devices from before security was disabled. */
+/** Whether the server kept the users and devices from before security was disabled, or nothing when it has no way to. */
 internal suspend fun hasBackup(ask: Ask): Boolean? = try {
-    ask("$SECURITY/hasBackup", null, "GET")["hasBackup"].bool
+    ask("$SECURITY/hasBackup", null, "GET")["hasBackup"].bool ?: throw ServerError(200, "Signal K answered with something else.")
 } catch (error: ServerError) {
     // A server older than 2.25 has no such address, and can't disable security either.
     if (error.status != 404) throw error
     null
 }
 
+/** Security was disabled, and a change to it has to wait until Signal K has restarted. */
+class SecurityIsTurningOff : ServerError(409, "Signal K has to restart first.")
+
 /** Who can sign in, unless a change to security would stop the server from answering anyone. */
 internal suspend fun checkSecurityIsOn(ask: Ask) =
-    people(ask).also { if (it.isTurningOff) throw ServerError(409, "Signal K has to restart first.") }
+    people(ask).also { if (it.isTurningOff) throw SecurityIsTurningOff() }
 
 suspend fun Session.people() = ask { people(it) }
 

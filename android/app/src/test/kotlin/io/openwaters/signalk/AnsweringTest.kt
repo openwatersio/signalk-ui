@@ -78,6 +78,8 @@ class AnsweringTest {
     private val answers = CopyOnWriteArrayList<String>()
     @Volatile private var acknowledging = 200
     @Volatile private var requests = """[{"requestId":"1","accessIdentifier":"abc","accessDescription":"Galley tablet","requestedPermissions":true,"permissions":"readwrite"}]"""
+    /** Who can sign in. With nobody, security was disabled and Signal K has yet to restart. */
+    @Volatile private var users = """[{"userId":"skipper","type":"admin"}]"""
     @Volatile private var isAcknowledged = false
     @Volatile private var isSilenced = false
     @Volatile private var level = "emergency"
@@ -186,6 +188,8 @@ class AnsweringTest {
                 json("{}", clearing)
             }
             path == "/skServer/security/access/requests" -> json(requests)
+            path == "/skServer/security/users" -> json(users)
+            path == "/skServer/security/hasBackup" -> json("""{"hasBackup":true}""")
             path.startsWith("/skServer/security/access/requests/") -> json("\"Request updated\"").also { requests = "[]" }
             path == "/signalk/v1/api/vessels/self" -> json("{}")
             else -> json("{}", 404)
@@ -511,6 +515,19 @@ class AnsweringTest {
         compose.onNodeWithText("Approve").performClick()
         compose.waitUntil(5_000) { !isThere("Galley tablet") && isThere("Man overboard") }
         assertEquals(listOf("""/skServer/security/access/requests/abc/approved {"permissions":"readonly","expiration":"NEVER"}"""), answers.toList())
+    }
+
+    @Test fun aRequestWaitsWhileSecurityIsBeingDisabled() {
+        users = "[]"
+        arrive()
+        see("Galley tablet wants access")
+        compose.onNodeWithText("Galley tablet wants access").performClick()
+        for (answer in listOf("Approve", "Deny")) {
+            see(answer)
+            compose.onNodeWithText(answer).performClick()
+            see("Couldn’t answer it. Signal K has to restart first.")
+        }
+        assertEquals(emptyList<String>(), answers.toList())
     }
 
     private val longName = "Weather Forecast Plus"

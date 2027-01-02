@@ -767,6 +767,10 @@ class Session(
         scope.async(line) {
             val http = reachable()
             val before = era
+            checkSecurityIsOn { path, body, method ->
+                checkStill(before, http)
+                http.ask(path, body, method)
+            }
             // How many wait under its name. Without the server's list, those last heard of.
             var named = state.value.requests.orEmpty().count { it.identifier == request.identifier }
             if (approves) {

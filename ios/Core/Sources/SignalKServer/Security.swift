@@ -7,10 +7,12 @@ import SignalKCore
     /// One request to the boat: its path, how, and what goes with it.
     typealias Ask = @MainActor (_ path: String, _ method: String, _ body: JSON?) async throws -> JSON
     let ask: Ask
+    /// Makes sure that the right boat is still at the address, right before a password is sent there.
+    let confirm: @MainActor () async throws -> Void
 
     private static let otherAnswer = ServerError(status: nil, message: "The server answered with something else.")
 
-    init(ask: @escaping Ask) { self.ask = ask }
+    init(confirm: @escaping @MainActor () async throws -> Void = {}, ask: @escaping Ask) { (self.confirm, self.ask) = (confirm, ask) }
     init(_ link: Connection) { self.init { path, method, body in try await link.json(path, method: method, body: body) } }
 
     func people() async throws -> People {
@@ -35,10 +37,12 @@ import SignalKCore
             let now = BoatSecurity(login: login, hasBackup: nil)
             return now == .turningOn ? now : BoatSecurity(login: login, hasBackup: try await hasBackup())
         }
-        let users = try await people().users
+        let people = try await people()
+        // Asking again could fail, and the page would then offer a change that stops Signal K.
+        if people.isTurningOff { return .turningOff }
         let config = try await ask("/skServer/security/config", "GET", nil)
         guard config.object != nil else { throw Self.otherAnswer }
-        return BoatSecurity(users: users, config: config, hasBackup: try? await hasBackup(), me: me)
+        return BoatSecurity(users: people.users, config: config, hasBackup: try? await hasBackup(), me: me)
     }
 
     /// A page that was already open may not know that security was disabled, and a change to it then would stop Signal K
@@ -49,19 +53,28 @@ import SignalKCore
         return people
     }
 
-    func enable(with admin: SecurityAdmin) async throws { _ = try await ask("/skServer/enableSecurity", "POST", admin.body) }
+    func enable(with admin: SecurityAdmin) async throws {
+        try await confirm()
+        _ = try await ask("/skServer/enableSecurity", "POST", admin.body)
+    }
 
     func disable(as name: String, password: String) async throws {
         try await checkStillOn()
+        try await confirm()
         _ = try await ask("/skServer/disableSecurity", "POST", .object(["username": .string(name), "password": .string(password)]))
     }
 }
 
 extension Session {
+    /// What a restart is asked for under.
+    private static let securityRestart = "Security"
+
     private func securityRequests() throws -> (SecurityRequests, Connection) {
         let link = try reachable()
         // A connection that dropped or went to another boat in the meantime takes no change meant for this one.
-        let requests = SecurityRequests { [weak self] path, method, body in
+        let requests = SecurityRequests { [weak self] in
+            _ = try await self?.confirmed(at: link.address)
+        } ask: { [weak self] path, method, body in
             guard self?.link === link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
             return try await link.json(path, method: method, body: body)
         }
@@ -76,14 +89,14 @@ extension Session {
     public func enableSecurity(with admin: SecurityAdmin) async throws {
         let (requests, link) = try securityRequests()
         try await requests.enable(with: admin)
-        keepHouse(link) { $0.needsRestart(for: "Security") }
+        keepHouse(link) { $0.needsRestart(for: Self.securityRestart) }
     }
 
     /// Takes effect when Signal K restarts. The server asks for the password of whoever is signed in.
     public func disableSecurity(password: String) async throws {
         let (requests, link) = try securityRequests()
         try await requests.disable(as: access?.name ?? "", password: password)
-        keepHouse(link) { $0.needsRestart(for: "Security") }
+        keepHouse(link) { $0.needsRestart(for: Self.securityRestart) }
     }
 }
 #endif

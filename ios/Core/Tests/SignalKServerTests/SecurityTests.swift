@@ -15,16 +15,24 @@ import Testing
             "/skServer/loginStatus": .object(["status": "notLoggedIn", "authenticationRequired": .bool(false)]),
         ]
         var failing: [String: ServerError] = [:]
+        /// What it answers once, and then fails.
+        var failingNext: [String: ServerError] = [:]
+        /// Why a password can't be sent.
+        var refusal: ServerError?
         var asked: [String] = []
 
         var requests: SecurityRequests {
-            SecurityRequests { [self] path, method, body in
+            SecurityRequests { [self] in
+                asked.append("confirm")
+                if let refusal { throw refusal }
+            } ask: { [self] path, method, body in
                 asked.append([method, path, body?.text].compactMap { $0 }.joined(separator: " "))
                 if let error = failing[path] { throw error }
+                failing[path] = failingNext[path]
                 return answers[path] ?? "OK"
             }
         }
-        var sent: [String] { asked.filter { !$0.hasPrefix("GET") } }
+        var sent: [String] { asked.filter { $0.hasPrefix("POST") } }
 
         func disableSecurity() {
             answers["/skServer/security/users"] = .array([])
@@ -85,15 +93,33 @@ import Testing
         try await boat.requests.enable(with: .new(name: "anna", password: "x", anyoneCanRead: true))
         try await boat.requests.enable(with: .earlier(name: "anna", password: "x"))
         #expect(boat.asked == [
-            #"POST /skServer/enableSecurity {"userId":"anna","password":"x","allow_readonly":true}"#,
-            #"POST /skServer/enableSecurity {"restore":true,"username":"anna","password":"x"}"#,
+            "confirm", #"POST /skServer/enableSecurity {"userId":"anna","password":"x","allow_readonly":true}"#,
+            "confirm", #"POST /skServer/enableSecurity {"restore":true,"username":"anna","password":"x"}"#,
         ])
     }
 
     @Test func disablesAfterLookingAtTheUsers() async throws {
         let boat = Boat()
         try await boat.requests.disable(as: "admin", password: "x")
-        #expect(boat.asked == ["GET /skServer/security/users", #"POST /skServer/disableSecurity {"username":"admin","password":"x"}"#])
+        #expect(boat.asked == ["GET /skServer/security/users", "confirm", #"POST /skServer/disableSecurity {"username":"admin","password":"x"}"#])
+    }
+
+    @Test func sendsNoPasswordToAnotherBoat() async {
+        let boat = Boat()
+        let refusal = ServerError(status: nil, message: "Another boat")
+        boat.refusal = refusal
+        await #expect(throws: refusal) { try await boat.requests.disable(as: "admin", password: "x") }
+        await #expect(throws: refusal) { try await boat.requests.enable(with: .earlier(name: "anna", password: "x")) }
+        #expect(boat.sent.isEmpty)
+    }
+
+    /// A second look at the backup that fails would show a form, and saving it would stop Signal K.
+    @Test func onceItIsBeingDisabledNothingMoreIsAsked() async throws {
+        let boat = Boat()
+        boat.disableSecurity()
+        boat.failingNext["/skServer/security/hasBackup"] = down
+        #expect(try await boat.requests.security(isOpen: false, me: "admin") == .turningOff)
+        #expect(boat.asked == ["GET /skServer/security/users", "GET /skServer/security/hasBackup"])
     }
 
     /// Nothing may change security between disabling it and the restart.

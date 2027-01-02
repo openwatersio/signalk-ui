@@ -44,12 +44,6 @@ import Testing
         #expect(users.map(\.isOIDC) == [true, false])
     }
 
-    @Test func checksTheFirstAdminsName() {
-        #expect(BoatSecurity.problem(withFirstAdmin: "") == "Enter a username")
-        for name in ["new", "New", "a/b", #"a\b"#] { #expect(BoatSecurity.problem(withFirstAdmin: name) == "Use a name other than “new”, without slashes") }
-        for name in ["anna", "newer"] { #expect(BoatSecurity.problem(withFirstAdmin: name) == nil) }
-    }
-
     @Test func sendsWhoSecurityIsEnabledWith() {
         #expect(SecurityAdmin.new(name: "anna", password: "x", anyoneCanRead: false).body.text == #"{"userId":"anna","password":"x","allow_readonly":false}"#)
         #expect(SecurityAdmin.earlier(name: "anna", password: "x").body.text == #"{"restore":true,"username":"anna","password":"x"}"#)

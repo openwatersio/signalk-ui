@@ -755,6 +755,8 @@ public final class Session: Identifiable {
 
     public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
         let link = try reachable()
+        try await SecurityRequests(link).checkStillOn()
+        guard self.link === link else { throw CancellationError() }
         // How many wait under its name. Without the server's list, those last heard of.
         var named = requests.value?.count { $0.identifier == request.identifier } ?? 1
         if approves {
@@ -1229,7 +1231,7 @@ public final class Session: Identifiable {
     // MARK: - Signing in
 
     /// The boat, checked again just before it is told anything.
-    private func confirmed(at address: String) async throws -> Connection {
+    func confirmed(at address: String) async throws -> Connection {
         do {
             let found = try await reach([address], vessel: server.vessel, certificates: server.certificates)
             return Connection(address: found.address, certificate: server.certificates[found.address])

@@ -51,7 +51,7 @@ struct SecurityView: View {
                 }
             case .loaded(.on(let canDisable)):
                 if let file = SettingsFile.all["security"] {
-                    SecuritySettings(file: file, canDisable: canDisable, reload: load) { read = .loaded(.turningOff) }
+                    SecuritySettings(file: file, canDisable: canDisable, reload: { await load(); return isForm }) { read = .loaded(.turningOff) }
                 }
             }
         }
@@ -81,7 +81,8 @@ private struct SecuritySettings: View {
     @Environment(Session.self) private var session
     let file: SettingsFile
     let canDisable: Bool
-    let reload: () async -> Void
+    /// Asks the server again, and says whether the form is still what there is to show.
+    let reload: () async -> Bool
     let onDisabled: () -> Void
     @State private var isAsking = false
     @State private var isDisabling = false
@@ -92,7 +93,7 @@ private struct SecuritySettings: View {
         SettingsFormPage(
             file: file, under: canDisable ? AnyView(disable) : nil, isHeld: isDisabling,
             // Someone else may have disabled security, which takes the form away.
-            onProblem: { Task { await reload() } }
+            onProblem: { Task { _ = await reload() } }
         )
         .modifier(DisableQuestion(isPresented: $isAsking, password: $password, problem: problem, perform: send))
     }
@@ -126,8 +127,8 @@ private struct SecuritySettings: View {
             } catch {
                 problem = BoatSecurity.problem(disabling: reason(error))
                 // Someone else may have disabled it, and then there is nothing left to ask.
-                await reload()
-                // The system may not show a question again while it is still taking it away.
+                guard await reload() else { return }
+                // UIKit drops an alert that is presented while the last one is still being dismissed, and SwiftUI doesn't say when that ends.
                 try? await Task.sleep(for: .milliseconds(600))
                 isAsking = true
             }
@@ -198,6 +199,7 @@ private struct EnableSecurityForm: View {
 
     private enum Field { case name, password }
 
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
     private var isEarlier: Bool { hasBackup && !isStartingOver }
 
     var body: some View {
@@ -250,7 +252,7 @@ private struct EnableSecurityForm: View {
                         if isBusy { ProgressView() }
                     }
                 }
-                .disabled(isEarlier && (name.isEmpty || password.isEmpty))
+                .disabled(isEarlier && (trimmedName.isEmpty || password.isEmpty))
                 if let problem { Problem(problem) }
             }
             if hasBackup {
@@ -275,11 +277,11 @@ private struct EnableSecurityForm: View {
 
     private func enable() {
         guard !isBusy else { return }
-        let name = name.trimmingCharacters(in: .whitespaces)
+        let name = trimmedName
         if isEarlier {
             guard !name.isEmpty, !password.isEmpty else { return }
         } else {
-            nameProblem = BoatSecurity.problem(withFirstAdmin: name)
+            nameProblem = BoatUser.problem(withName: name)
             passwordProblem = BoatUser.problem(withPassword: password)
             let wrong = [nameProblem, passwordProblem].compactMap(\.self)
             if !wrong.isEmpty { return AccessibilityNotification.Announcement(wrong.joined(separator: ". ")).post() }

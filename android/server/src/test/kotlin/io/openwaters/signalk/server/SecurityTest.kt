@@ -82,6 +82,30 @@ class SecurityTest {
         assertEquals(Security.TurningOn, session.security())
     }
 
+    @Test fun aPageFromSomethingInBetweenIsNoAnswer() = runBlocking<Unit> {
+        val session = admin()
+        val page = "<html>Sign in</html>"
+        val refused = "Signal K answered with something else."
+        for (path in listOf("loginStatus", "security/users", "security/config")) {
+            val before = boat.instead["/skServer/$path"]
+            has(path, page)
+            assertEquals(path, refused, refusal { session.security() })
+            if (before == null) boat.instead.remove("/skServer/$path") else boat.instead["/skServer/$path"] = before
+        }
+        // Security could be turning off, so nothing is sent.
+        has("security/users", "[]")
+        for (answer in listOf(page, "{}", "\"no\"", """{"hasBackup":"false"}""")) {
+            has("security/hasBackup", answer)
+            assertEquals(answer, refused, refusal { session.security() })
+            assertEquals(answer, refused, refusal { session.save(JsonObject(emptyMap()), SettingsFile.security, null) })
+            assertEquals(answer, refused, refusal { session.disableSecurity("skipper", "right") })
+        }
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        // With it off, someone with an earlier admin isn't asked to become the first.
+        has("loginStatus", """{"status":"notLoggedIn","authenticationRequired":false}""")
+        assertEquals(refused, refusal { session.security() })
+    }
+
     @Test fun enablingWaitsForARestart() = runBlocking<Unit> {
         val session = open(isLocked = false)
         session.enableSecurity(Security.firstAdmin("anna", "secret", letsAnyoneRead = true))

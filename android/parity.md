@@ -31,7 +31,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/users/:id` | One user | Done. The form is a full screen with Close and Save, which closes once it is saved, and Remove user is the bar’s menu |
 | `settings/devices` | Devices | Done |
 | `settings/devices/:id` | One device | Done. The form is a full screen with Close and Save, which closes once it is saved, and Remove device is the bar’s menu |
-| `settings/security` | Security | Done. Drawn from the same file as the web's page, as a full screen with Close and Save. When the server refuses to enable security, the reason shows above the button, where the web has a toast. A name for the first admin is checked as one for a new user is, so “New” is refused too. Starting over keeps the title Security, since the page says below it that security is disabled |
+| `settings/security` | Security | Done. Drawn from the same file as the web's page, as a full screen with Close and Save. When the server refuses to enable security, the reason shows above the button, where the web has a toast. Leaving either form that enables security doesn't ask about what was typed, as on the app's sign-in page. A name for the first admin is checked as one for a new user is, so “New” is refused too. Starting over keeps the title Security, since the page says below it that security is disabled |
 | `settings/network` | Network | Behind |
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |

@@ -68,10 +68,11 @@ private class Loaded(file: SettingsFile, val answer: JsonObject) {
  * someone changed. The web's page for the same file is src/settings/ServerSettingsForm.tsx.
  *
  * @param below what comes after the form, which can't be used while the form is being saved.
+ * @param onRefused is asked first when a save fails, and says whether the page around the form shows why.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsFormPage(session: Session, file: SettingsFile, below: LazyListScope.(isEnabled: Boolean) -> Unit = {}, onClose: () -> Unit) {
+fun SettingsFormPage(session: Session, file: SettingsFile, below: LazyListScope.(isEnabled: Boolean) -> Unit = {}, onRefused: (IOException) -> Boolean = { false }, onClose: () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
@@ -111,7 +112,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, below: LazyListScope.
                 // What the server now has is what the next save starts from.
                 load()
             } catch (error: IOException) {
-                saveProblem = wordsFor(error)
+                if (!onRefused(error)) saveProblem = wordsFor(error)
             }
             isSaving = false
         }

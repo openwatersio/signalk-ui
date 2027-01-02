@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 /** How security is set now. It asks who is signed in too: what the connection was told can be from before security was enabled. */
 suspend fun Session.security(): Security = ask { ask ->
     val login = ask("/skServer/loginStatus", null, "GET")
+    if (login["status"].string == null) throw ServerError(200, "Signal K answered with something else.")
     if (Access.of(login).isOpen) return@ask if (Security.isTurningOn(login)) Security.TurningOn else Security.Disabled(hasBackup(ask) == true)
     val people = people(ask)
     if (people.isTurningOff) return@ask Security.TurningOff

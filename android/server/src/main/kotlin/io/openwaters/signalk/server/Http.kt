@@ -26,7 +26,7 @@ import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
 /** The server's refusal, in its own words when it gave any. */
-class ServerError(val status: Int, message: String) : IOException(message)
+open class ServerError(val status: Int, message: String) : IOException(message)
 
 /** One server at one address, as whoever holds the token. */
 internal class Http(private val client: OkHttpClient, val url: String, private val token: String? = null) {

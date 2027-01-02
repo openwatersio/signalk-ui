@@ -48,13 +48,6 @@ public enum BoatSecurity: Sendable, Equatable {
         "Signal K can’t restart itself until security is enabled, so restart it the way you normally do. Then sign in\(name.map { " as \($0)" } ?? "")."
     }
 
-    /// What is wrong with the first admin's name, or nothing.
-    public static func problem(withFirstAdmin name: String) -> String? {
-        if name.isEmpty { return "Enter a username" }
-        if name.lowercased() == "new" || name.contains("/") || name.contains("\\") { return "Use a name other than “new”, without slashes" }
-        return nil
-    }
-
     /// The server's words for why security wasn't disabled. It names the user name too, which nobody typed.
     public static func problem(disabling words: String) -> String { words == "Invalid username or password" ? "That password isn’t right." : words }
 }

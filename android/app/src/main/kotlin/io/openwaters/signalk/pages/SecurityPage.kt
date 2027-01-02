@@ -47,7 +47,7 @@ import io.openwaters.signalk.core.BoatUser
 import io.openwaters.signalk.core.Security
 import io.openwaters.signalk.core.SettingsFile
 import io.openwaters.signalk.server.Connection
-import io.openwaters.signalk.server.ServerError
+import io.openwaters.signalk.server.SecurityIsTurningOff
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.disableSecurity
 import io.openwaters.signalk.server.enableSecurity
@@ -84,7 +84,7 @@ fun SecurityPage(session: Session, onClose: () -> Unit) {
             var isAsking by remember { mutableStateOf(false) }
             SettingsFormPage(session, SettingsFile.security, below = { isEnabled ->
                 if (security.admin != null) item { DisableButton(isEnabled) { isAsking = true } }
-            }, onClose)
+            }, onRefused = { (it is SecurityIsTurningOff).also { isOff -> if (isOff) answer = Answer.Known(Security.TurningOff) } }, onClose)
             if (isAsking && security.admin != null) DisableDialog(
                 onDisable = { password -> session.disableSecurity(security.admin!!, password) },
                 onDisabled = { answer = Answer.Known(Security.TurningOff) }, onClose = { isAsking = false },
@@ -131,8 +131,10 @@ internal fun DisableDialog(onDisable: suspend (password: String) -> Unit, onDisa
             try {
                 onDisable(password.text.toString())
                 onDisabled()
+            } catch (_: SecurityIsTurningOff) {
+                onDisabled()
             } catch (error: IOException) {
-                if (error is ServerError && error.status == 409) onDisabled() else problem = Security.whyNotDisabled(error.words)
+                problem = Security.whyNotDisabled(error.words)
             } finally {
                 isBusy = false
             }

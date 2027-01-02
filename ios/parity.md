@@ -31,7 +31,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/users/:id` | One user | Done. The form is a sheet with Cancel and Save, which closes once it is saved, and Remove user is a button at the end of the sheet |
 | `settings/devices` | Devices | Done |
 | `settings/devices/:id` | One device | Done. The form is a sheet with Cancel and Save, which closes once it is saved, and Remove device is a button at the end of the sheet |
-| `settings/security` | Security | Done. The settings are drawn from the same file as the web's page. Disabling security asks in the system's alert, which closes once it is answered, so a wrong password brings the question back with what went wrong. Leaving the form that enables security doesn't ask first |
+| `settings/security` | Security | Done. The settings are drawn from the same file as the web's page. Disabling security asks in the system's alert, which closes once it is answered, so a wrong password brings the question back with what went wrong. Leaving the form that enables security doesn't ask first. A first admin can't be named "new" in any case, such as "New", where the web refuses only lowercase. The title stays "Security" after "Start over with a new admin" |
 | `settings/network` | Network | Behind |
 | `settings/features` | Features | Behind |
 | `settings/server-log` | Server log | Behind |

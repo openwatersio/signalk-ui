@@ -1412,6 +1412,22 @@ class ServersTest {
         assertNull(session.state.value.requests)
     }
 
+    /** An answer changes security, which would stop Signal K from answering anyone. */
+    @Test fun answersNoRequestWhileSecurityIsBeingDisabled() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"anna"}]"""
+        val session = add(boat.url).signedIn()
+        val seen = session.until { it.requests?.size == 1 }.requests!!.single()
+        boat.users = "[]"
+        boat.instead["/skServer/security/hasBackup"] = { boat.json("""{"hasBackup":true}""") }
+        for (approves in listOf(true, false)) {
+            val error = runCatching { session.answer(seen, approves, Permission.READ_ONLY, Expiration.NEVER) }.exceptionOrNull()
+            assertEquals("Signal K has to restart first.", error?.message)
+        }
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        assertEquals(listOf("1"), session.state.value.requests?.map { it.id })
+    }
+
     /** The server would give it to whichever asked first. */
     @Test fun approvesNoneOfTwoWithTheSameName() = runBlocking<Unit> {
         val boat = boat()
