@@ -96,13 +96,16 @@ struct MenuPlace: Identifiable {
 
     /// The menu in order: the dashboards, then Data, Notifications and Settings. Until Home is known there is one dashboard.
     static func all(_ home: Home?) -> [MenuPlace] {
-        let dashboards = home?.dashboards(nil).enumerated().map { MenuPlace($1, isFirst: $0 == 0) }
-        return (dashboards ?? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]) + [data, notifications, settings]
+        dashboards(home) + [data, notifications, settings]
     }
 
-    /// The order the tabs are in on a phone, whose bar shows the first four of more than five and keeps the rest behind More.
+    static func dashboards(_ home: Home?) -> [MenuPlace] {
+        home?.dashboards(nil).enumerated().map { MenuPlace($1, isFirst: $0 == 0) } ?? [MenuPlace(place: .home, title: "Home", icon: .system("house"))]
+    }
+
+    /// The order the tabs are in where the window is narrow, whose bar shows the first four of more than five and keeps the rest behind More.
     /// Notifications is the fourth there, since an alarm has to be in sight.
-    static func onPhone(_ places: [MenuPlace]) -> [MenuPlace] {
+    static func inNarrowBar(_ places: [MenuPlace]) -> [MenuPlace] {
         let before = places.filter { $0.place != .notifications && $0.place != .settings }
         let shown = MainMenu.countInBar(before.count)
         guard shown < before.count else { return places }
@@ -131,7 +134,7 @@ private struct OneBarUnderMore: UIViewControllerRepresentable {
     }
 }
 
-/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
+/// The main menu: a row at the bottom of a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
 /// to do, so it's the whole screen.
 struct MainView: View {
     @Environment(Servers.self) private var servers
@@ -152,7 +155,18 @@ struct MainView: View {
                 joining = $0
                 joiningBoat = session.id
             }
-            menu(session)
+            Group {
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    PhoneView(session: session, dashboards: MenuPlace.dashboards(session.home.value), place: $place)
+                } else {
+                    menu(session)
+                }
+            }
+                // The badge counts it on every page. The boat's own connection says when to begin again.
+                .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
+                    if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
+                }
+                .restartDialogs(session)
                 .environment(session)
                 .sheet(item: joining, onDismiss: session.forgetRefusal) { way in
                     NavigationStack {
@@ -183,10 +197,9 @@ struct MainView: View {
         } set: {
             place = $0
         }
-        // A large phone on its side is as wide as a tablet, and still has the bar of a phone.
-        let isPhone = UIDevice.current.userInterfaceIdiom == .phone || sizeClass == .compact
         return TabView(selection: shown) {
-            ForEach(isPhone ? MenuPlace.onPhone(places) : places) { each in
+            // A narrow window has the bar a phone would.
+            ForEach(sizeClass == .compact ? MenuPlace.inNarrowBar(places) : places) { each in
                 Tab(value: each.place) {
                     switch each.place {
                     case .home, .dashboard:
@@ -206,12 +219,7 @@ struct MainView: View {
         .environment(\.places, places)
         .environment(\.place, shown)
         .tabViewStyle(.sidebarAdaptable)
-        // The badge counts it on every page. The boat's own connection says when to begin again.
-        .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
-            if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
-        }
         .modifier(StatusAccessory(session: session, isAppOpen: !openApps.isEmpty))
-        .restartDialogs(session)
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }
             place = destination
@@ -260,18 +268,25 @@ struct AlarmLine: View {
     let alarm: Servers.Alarm
     let more: Int
     @Environment(Servers.self) private var servers
+    @Environment(\.isPhone) private var isPhone
 
     var body: some View {
+        // A phone has no slot of the system's for it, and there it is red all over.
+        if isPhone { line.foregroundStyle(.white).glassEffect(.regular.tint(.red).interactive(), in: .capsule) } else { line }
+    }
+
+    @ViewBuilder private var line: some View {
         let text = "\(alarm.session.server.name): \(alarm.session.title(of: alarm.notification))"
         HStack(spacing: 0) {
             Button { servers.open(alarm.session, showing: alarm.notification.id) } label: {
-                StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .red)
+                StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: isPhone ? .white : .red)
+                    .frame(minHeight: isPhone ? 44 : nil)
             }
             .accessibilityLabel(more > 0 ? "\(text), and \(more) more" : text)
             .accessibilityShowsLargeContentViewer { Label(text, systemImage: alarm.notification.level.systemImage) }
             // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
             Button { alarm.session.close(alarm.notification) } label: {
-                Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                Image(systemName: "xmark").foregroundStyle(isPhone ? .primary : .secondary).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
             .accessibilityLabel("Close")
         }
@@ -279,7 +294,7 @@ struct AlarmLine: View {
     }
 }
 
-private struct StatusLine: View {
+struct StatusLine: View {
     let text: String
     var more = 0
     let systemImage: String

@@ -2,91 +2,83 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// What on the boat needs someone, most urgent first.
+/// Notifications as a place in the main menu.
 struct NotificationsView: View {
     @Environment(Session.self) private var session
     @Environment(Servers.self) private var servers
+    @State private var path: [Step] = []
+
+    var body: some View {
+        NavigationStack(path: $path) { NotificationsPage().steps() }
+            .onChange(of: session.state) { path.close(for: session.state) }
+            // The one someone touched, wherever they were.
+            .onChange(of: servers.touched, initial: true) {
+                guard let touched = servers.touched, touched.boat == session.id else { return }
+                path = [.notification(.alarm(touched.id))]
+                servers.touched = nil
+            }
+    }
+}
+
+/// What on the boat needs someone, most urgent first.
+struct NotificationsPage: View {
+    @Environment(Session.self) private var session
     @Environment(\.joining) @Binding private var joining
-    @State private var path = NavigationPath()
     @State private var isClearing = false
     /// Why Clear all left some.
     @State private var uncleared: String?
 
     var body: some View {
-        NavigationStack(path: $path) {
-            BoatContent(hasContent: hasContent) {
-                if session.notifications.isEmpty, request == nil, !hasAccess, !hasHousekeeping {
-                    if let why = session.housekeepingError {
-                        ContentUnavailableView {
-                            MessageLabel("Couldn’t check the plugins", systemImage: "exclamationmark.triangle")
-                        } description: { Text(why) } actions: {
-                            Button("Try again") { Task { await session.reloadHousekeeping() } }.mainButton()
-                        }
-                    } else if let checking = session.housekeeping.checking {
-                        ContentUnavailableView {
-                            MessageLabel("Checking \(checking)", systemImage: "puzzlepiece.extension")
-                        } description: { Text("An error shows up here if it lasts a minute.") }
-                    } else {
-                        ContentUnavailableView {
-                            MessageLabel("Nothing needs your attention", systemImage: "bell")
-                        } description: { Text("Notifications show up here when something does.") }
+        BoatContent(hasContent: hasContent) {
+            if session.notifications.isEmpty, request == nil, !hasAccess, !hasHousekeeping {
+                if let why = session.housekeepingError {
+                    ContentUnavailableView {
+                        MessageLabel("Couldn’t check the plugins", systemImage: "exclamationmark.triangle")
+                    } description: { Text(why) } actions: {
+                        Button("Try again") { Task { await session.reloadHousekeeping() } }.mainButton()
                     }
+                } else if let checking = session.housekeeping.checking {
+                    ContentUnavailableView {
+                        MessageLabel("Checking \(checking)", systemImage: "puzzlepiece.extension")
+                    } description: { Text("An error shows up here if it lasts a minute.") }
                 } else {
-                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                        List {
-                            // Each row says what it is, so the kinds have no headings.
-                            if !session.notifications.isEmpty || hasAccess || hasHousekeeping {
-                                Section {
-                                    ForEach(session.notifications, id: \.swipe) { AlarmRow(notification: $0, now: timeline.date) }
-                                    requests
-                                    HousekeepingRows()
-                                } footer: {
-                                    if let uncleared { Text(uncleared).foregroundStyle(.wrong) }
-                                }
+                    ContentUnavailableView {
+                        MessageLabel("Nothing needs your attention", systemImage: "bell")
+                    } description: { Text("Notifications show up here when something does.") }
+                }
+            } else {
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    List {
+                        // Each row says what it is, so the kinds have no headings.
+                        if !session.notifications.isEmpty || hasAccess || hasHousekeeping {
+                            Section {
+                                ForEach(session.notifications, id: \.swipe) { AlarmRow(notification: $0, now: timeline.date) }
+                                requests
+                                HousekeepingRows()
+                            } footer: {
+                                if let uncleared { Text(uncleared).foregroundStyle(.wrong) }
                             }
-                            // This device's own, so it comes after what the boat says.
-                            if let request { Section { requestRow(request) } }
                         }
+                        // This device's own, so it comes after what the boat says.
+                        if let request { Section { requestRow(request) } }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-            .navigationTitle("Notifications")
-            .toolbar {
-                // Only while something can be cleared.
-                if !session.clearable.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu("More", systemImage: "ellipsis") {
-                            Button("Clear all", systemImage: "xmark", action: clearAll).disabled(isClearing)
-                        }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+        .navigationTitle("Notifications")
+        .toolbar {
+            // Only while something can be cleared.
+            if !session.clearable.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("Clear all", systemImage: "xmark", action: clearAll).disabled(isClearing)
                     }
                 }
             }
-            .onDisappear { uncleared = nil }
-            .navigationDestination(for: DataStep.self, destination: DataPage.init)
-            .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
-            .navigationDestination(for: NotificationStep.self) { step in
-                switch step {
-                case .alarm(let id): AlarmPage(id: id)
-                case .request(let request): RequestPage(request: request)
-                case .notice(let notice): NoticePage(notice: notice)
-                }
-            }
         }
-        // An open page would go on talking to whoever is at the address now.
-        .onChange(of: session.state) {
-            switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path = NavigationPath()
-            default: break
-            }
-        }
-        // The one someone touched, wherever they were.
-        .onChange(of: servers.touched, initial: true) {
-            guard let touched = servers.touched, touched.boat == session.id else { return }
-            path = NavigationPath([NotificationStep.alarm(touched.id)])
-            servers.touched = nil
-        }
+        .onDisappear { uncleared = nil }
     }
 
     /// Clears every one that was acknowledged and can be cleared. The others still go when some are refused.
@@ -126,7 +118,7 @@ struct NotificationsView: View {
             }
         }
         ForEach(waiting) { request in
-            NavigationLink(value: NotificationStep.request(request)) {
+            NavigationLink(value: Step.notification(.request(request))) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(request.title)
@@ -171,7 +163,7 @@ private struct AlarmRow: View {
 
     var body: some View {
         let answers = session.answers(to: notification)
-        NavigationLink(value: NotificationStep.alarm(notification.id)) {
+        NavigationLink(value: Step.notification(.alarm(notification.id))) {
             VStack(alignment: .leading, spacing: 4) {
                 NotificationLabel(notification: notification, now: now)
                 if let problem = answering.problem(answers) { Text(problem).font(.subheadline).foregroundStyle(.wrong) }

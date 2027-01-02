@@ -69,7 +69,7 @@ private struct ConnectionList: View {
         .navigationTitle("Connections")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                NavigationLink(value: SettingsStep.settings(BoatConnection.addPage)) { Label("Add connection", systemImage: "plus") }
+                NavigationLink(value: Step.settings(.settings(BoatConnection.addPage))) { Label("Add connection", systemImage: "plus") }
             }
         }
     }
@@ -80,7 +80,7 @@ private struct ConnectionRow: View {
     let connection: BoatConnection
 
     var body: some View {
-        NavigationLink(value: SettingsStep.connections(.connection(connection.id))) {
+        NavigationLink(value: Step.settings(.connections(.connection(connection.id)))) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(connection.id)
                 HealthText(health: session.health(of: connection)).font(.subheadline)
@@ -146,7 +146,7 @@ private struct ConnectionView: View {
             if !sources.isEmpty {
                 Section("Devices") { ForEach(sources, id: \.self) { DeviceRow(source: $0) } }
             }
-            Section { NavigationLink("Settings", value: SettingsStep.settings(connection.page)) }
+            Section { NavigationLink("Settings", value: Step.settings(.settings(connection.page))) }
             Section { removal }
         }
     }
@@ -192,7 +192,7 @@ private struct DeviceRow: View {
     let source: String
 
     var body: some View {
-        NavigationLink(value: SettingsStep.connections(.device(source))) {
+        NavigationLink(value: Step.settings(.connections(.device(source)))) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.connections.sources.title(of: source))
                 if let line = session.connections.sources.line(of: source) { Text(line).font(.subheadline).foregroundStyle(.secondary) }
@@ -220,7 +220,7 @@ private struct DeviceView: View {
             }
             if let count = reported?.count, count > 0 {
                 Section {
-                    NavigationLink(value: SettingsStep.connections(.data(source))) { LabeledContent("Data", value: "\(count)") }
+                    NavigationLink(value: Step.settings(.connections(.data(source)))) { LabeledContent("Data", value: "\(count)") }
                 }
             }
             Section { Button("Rename") { isRenaming = true } }
@@ -313,7 +313,7 @@ private struct DeviceData: View {
     }
 
     private func row(_ item: Item) -> some View {
-        NavigationLink(value: SettingsStep.connections(.value(item.path))) {
+        NavigationLink(value: Step.settings(.connections(.value(item.path)))) {
             LabeledContent {
                 ReadingText(parts: item.valueParts(of: item.reading)).lineLimit(3)
             } label: {

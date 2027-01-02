@@ -17,7 +17,7 @@ enum SettingsStep: Hashable {
     static func settings(_ address: String) -> SettingsStep { .web(.page(address, named: "Settings", hasWebUI: true)) }
 
     /// Whether it shows the boat that is open, and nothing of the next one.
-    fileprivate var isOfBoat: Bool {
+    var isOfBoat: Bool {
         switch self {
         case .boat, .units, .unitPresets, .users, .accessDevices, .connections, .web: true
         case .boats, .appearance, .alerts: false
@@ -25,7 +25,7 @@ enum SettingsStep: Hashable {
     }
 
     /// Whether Settings closes it for someone who is no admin. The boat's sets of units, users and devices close themselves.
-    fileprivate var isForAdmins: Bool {
+    var isForAdmins: Bool {
         switch self {
         case .connections, .web: true
         case .boat, .units, .unitPresets, .users, .accessDevices, .boats, .appearance, .alerts: false
@@ -33,60 +33,64 @@ enum SettingsStep: Hashable {
     }
 }
 
-/// The boat that is open and who is signed in to it, then how this device behaves.
+/// Settings as a place in the main menu.
 struct SettingsView: View {
     @Environment(Session.self) private var session
+    @State private var path: [Step] = []
+
+    var body: some View {
+        NavigationStack(path: $path) { SettingsPage().steps() }
+            .onChange(of: session.state) { path.close(for: session.state) }
+            .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path.removeAll(where: \.isForAdmins) } }
+            .onChange(of: session.id) { path.removeAll(where: \.isOfBoat) }
+    }
+}
+
+/// The boat that is open and who is signed in to it, then how this device behaves.
+struct SettingsPage: View {
+    @Environment(Session.self) private var session
     @AppStorage("appearance") private var appearance = Appearance.automatic
-    @State private var path: [SettingsStep] = []
     private static let privacyPolicy = URL(string: "https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md")!
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                Section {
-                    NavigationLink(value: SettingsStep.boat) { ServerLabel(session: session, line: session.who) }
-                    NavigationLink("Boats", value: SettingsStep.boats)
-                }
-                Section("This \(UIDevice.current.model)") {
-                    NavigationLink(value: SettingsStep.appearance) { LabeledContent("Appearance", value: appearance.label) }
-                    NavigationLink("Alerts", value: SettingsStep.alerts)
-                }
-                Section {
-                    Link(destination: Self.privacyPolicy) {
-                        HStack {
-                            Text("Privacy policy")
-                            Spacer()
-                            Image(systemName: "arrow.up.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                        }
+        List {
+            Section {
+                NavigationLink(value: Step.settings(.boat)) { ServerLabel(session: session, line: session.who) }
+                NavigationLink("Boats", value: Step.settings(.boats))
+            }
+            Section("This \(UIDevice.current.model)") {
+                NavigationLink(value: Step.settings(.appearance)) { LabeledContent("Appearance", value: appearance.label) }
+                NavigationLink("Alerts", value: Step.settings(.alerts))
+            }
+            Section {
+                Link(destination: Self.privacyPolicy) {
+                    HStack {
+                        Text("Privacy policy")
+                        Spacer()
+                        Image(systemName: "arrow.up.right").foregroundStyle(.secondary).accessibilityHidden(true)
                     }
-                    .foregroundStyle(.primary)
                 }
-            }
-            .navigationTitle("Settings")
-            .navigationDestination(for: SettingsStep.self) { step in
-                switch step {
-                case .boat: BoatView()
-                case .boats: ServersView()
-                case .units: UnitsView()
-                case .unitPresets: UnitPresetsView()
-                case .appearance: AppearanceView()
-                case .alerts: AlertsView()
-                case .connections(let step): ConnectionsPage(step: step)
-                case .users: UsersView()
-                case .accessDevices: AccessDevicesView()
-                case .web(let app): WebAppView(app: app)
-                }
+                .foregroundStyle(.primary)
             }
         }
-        // An open page would go on talking to whoever is at the address now.
-        .onChange(of: session.state) {
-            switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path.removeAll(where: \.isForAdmins)
-            default: break
-            }
+        .navigationTitle("Settings")
+    }
+}
+
+extension SettingsStep {
+    @ViewBuilder var page: some View {
+        switch self {
+        case .boat: BoatView()
+        case .boats: ServersView()
+        case .units: UnitsView()
+        case .unitPresets: UnitPresetsView()
+        case .appearance: AppearanceView()
+        case .alerts: AlertsView()
+        case .connections(let step): ConnectionsPage(step: step)
+        case .users: UsersView()
+        case .accessDevices: AccessDevicesView()
+        case .web(let app): WebAppView(app: app)
         }
-        .onChange(of: session.access?.isAdmin == false) { _, isNoAdmin in if isNoAdmin { path.removeAll(where: \.isForAdmins) } }
-        .onChange(of: session.id) { path.removeAll(where: \.isOfBoat) }
     }
 }
 
@@ -126,11 +130,11 @@ private struct BoatView: View {
             if let units = session.units, let name = units.currentName {
                 Section {
                     let label = LabeledContent("Preferred units", value: name)
-                    if units.canChange { NavigationLink(value: SettingsStep.units) { label } } else { label }
+                    if units.canChange { NavigationLink(value: Step.settings(.units)) { label } } else { label }
                 }
             }
             if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
-                if hasWebUI { settings } else { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) }
+                if hasWebUI { settings } else { NavigationLink("Standard admin UI", value: Step.settings(.web(.standardAdmin))) }
             }
         }
         .navigationTitle(session.server.name)
@@ -175,7 +179,7 @@ private struct BoatView: View {
             }
             .buttonStyle(.plain)
         } else {
-            NavigationLink(value: Self.own[address] ?? .settings(address), label: label)
+            NavigationLink(value: Step.settings(Self.own[address] ?? .settings(address)), label: label)
         }
     }
 
@@ -229,7 +233,7 @@ struct UnitsView: View {
                     .labelsHidden()
                 }
                 // Changing what everyone shares happens on a page of its own.
-                if units.canSetBoat { Section { NavigationLink("Manage units…", value: SettingsStep.unitPresets) } }
+                if units.canSetBoat { Section { NavigationLink("Manage units…", value: Step.settings(.unitPresets)) } }
             }
         }
         .disabled(saving != nil)

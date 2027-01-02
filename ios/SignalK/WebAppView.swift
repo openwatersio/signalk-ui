@@ -13,6 +13,7 @@ struct WebAppView: View {
     @Environment(\.openApps) @Binding private var openApps: Set<UUID>
     @Environment(\.place) @Binding private var place: Place
     @Environment(\.places) private var places
+    @Environment(\.isPhone) private var isPhone
     @State private var page: WebAppPage
     @Environment(\.dismiss) private var dismiss
     /// What to do once someone agrees to lose what isn't saved.
@@ -46,7 +47,8 @@ struct WebAppView: View {
         // It stays above the keyboard, which covers the line that other pages have there.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let alarm = servers.alarm(isAppOpen: true) {
-                AlarmLine(alarm: alarm.first, more: alarm.more).padding(.vertical, 4).background(.bar)
+                let line = AlarmLine(alarm: alarm.first, more: alarm.more)
+                if isPhone { line.padding(.horizontal).padding(.vertical, 4) } else { line.padding(.vertical, 4).background(.bar) }
             }
         }
         .navigationTitle(app.name)
@@ -87,6 +89,7 @@ struct WebAppView: View {
                 }
             }
         }
+        .modifier(PhonePage(hasLine: false))
         .onChange(of: session.link.map { [$0.address, session.token] }, initial: true) {
             if session.link != nil { files.belong(to: session.token) }
         }

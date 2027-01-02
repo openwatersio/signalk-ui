@@ -1,0 +1,95 @@
+import SignalKCore
+import SignalKServer
+import SwiftUI
+
+/// A page that opens over another one, wherever a link to it is.
+enum Step: Hashable {
+    /// A place of the main menu, which on a phone opens over the dashboard.
+    case place(Place)
+    case app(WebApp)
+    case data(DataStep)
+    case notification(NotificationStep)
+    case settings(SettingsStep)
+
+    /// Whether it shows the boat that is open, and nothing of the next one. A place shows whichever is open.
+    var isOfBoat: Bool {
+        switch self {
+        case .app, .data, .notification: true
+        case .settings(let step): step.isOfBoat
+        case .place: false
+        }
+    }
+
+    /// Whether it closes for someone who is no admin.
+    var isForAdmins: Bool { if case .settings(let step) = self { step.isForAdmins } else { false } }
+
+    /// Whether it talks to the boat's address, or shows what only someone let in can see.
+    private var needsBoat: Bool {
+        switch self {
+        case .app, .data, .notification: true
+        case .settings(let step): step.isForAdmins
+        case .place: false
+        }
+    }
+
+    fileprivate static func close(_ path: inout [Step], for state: Session.State) {
+        switch state {
+        // An open page would go on talking to whoever is at the address now.
+        case .needsSignIn, .otherBoat, .certificate: path.removeAll(where: \.needsBoat)
+        default: break
+        }
+    }
+}
+
+extension [Step] {
+    /// Closes what can't stay open while the boat doesn't let anyone in, or may be another one.
+    mutating func close(for state: Session.State) { Step.close(&self, for: state) }
+
+    /// Goes to a place of the main menu, which is open at most once: what was over it closes.
+    mutating func go(to place: Place) {
+        if let index = firstIndex(of: .place(place)) { removeSubrange((index + 1)...) } else { append(.place(place)) }
+    }
+}
+
+extension View {
+    /// Lets every link on this page, and on the pages it leads to, open its page.
+    func steps() -> some View { navigationDestination(for: Step.self, destination: StepPage.init) }
+}
+
+private struct StepPage: View {
+    let step: Step
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        switch step {
+        case .place(let place): PlacePage(place: place).id(session.id)
+        case .app(let app): WebAppView(app: app)
+        case .data(let step): DataPage(step: step).modifier(PhonePage())
+        case .notification(let step):
+            Group {
+                switch step {
+                case .alarm(let id): AlarmPage(id: id)
+                case .request(let request): RequestPage(request: request)
+                case .notice(let notice): NoticePage(notice: notice)
+                }
+            }
+            .modifier(PhonePage(isNotification: true))
+        case .settings(.web(let app)): WebAppView(app: app)
+        case .settings(let step): step.page.modifier(PhonePage())
+        }
+    }
+}
+
+/// A place of the main menu that isn't a dashboard, as a phone opens it.
+private struct PlacePage: View {
+    let place: Place
+
+    var body: some View {
+        switch place {
+        case .data: DataPage(step: .level("")).modifier(PhonePage())
+        case .notifications: NotificationsPage().navigationBarTitleDisplayMode(.inline).modifier(PhonePage(hasBell: false, isNotification: true))
+        case .settings: SettingsPage().modifier(PhonePage())
+        case .home, .dashboard: EmptyView()
+        }
+    }
+}

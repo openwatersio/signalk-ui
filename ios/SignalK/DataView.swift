@@ -9,12 +9,10 @@ enum DataStep: Hashable {
 
 /// The boat's data, one level of its paths at a time: electrical, then batteries, then house, then a value.
 struct DataView: View {
-    @State private var path: [DataStep] = []
+    @State private var path: [Step] = []
 
     var body: some View {
-        NavigationStack(path: $path) {
-            LevelView(path: "").navigationDestination(for: DataStep.self, destination: DataPage.init)
-        }
+        NavigationStack(path: $path) { DataPage(step: .level("")).steps() }
     }
 }
 
@@ -73,7 +71,7 @@ private struct LevelView: View {
             if !level.levels.isEmpty {
                 Section {
                     ForEach(level.levels, id: \.self) { below in
-                        NavigationLink(value: DataStep.level(below)) {
+                        NavigationLink(value: Step.data(.level(below))) {
                             if path.isEmpty {
                                 Label(BoatData.levelName(below), systemImage: groupIcon(below))
                             } else {
@@ -93,7 +91,7 @@ private struct ValueRow: View {
     let item: Item
 
     var body: some View {
-        NavigationLink(value: DataStep.value(item.path)) {
+        NavigationLink(value: Step.data(.value(item.path))) {
             // Beside each other, and one above the other when the text is large.
             LabeledContent {
                 ReadingText(parts: item.valueParts(of: item.reading)).lineLimit(3)
