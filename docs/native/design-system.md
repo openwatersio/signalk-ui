@@ -184,7 +184,7 @@ The menu follows [the main menu's spec](../specs/navigation.md): the dashboards 
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items are the dashboards, Data, Notifications and Settings, for everyone. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items are the dashboards, Data, Notifications and Settings, for everyone. On Android an admin has Plugins too, after Data. A phone's bar holds five: with more places, the fourth is Notifications and the fifth is More, which has the rest. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins joins on iOS when it's [built there](PLAN.md#stages).
 
 **Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
@@ -274,7 +274,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 | Data's columns side by side | One level at a time in a `NavigationStack`. The tablet layout is [not settled](PLAN.md#stages) | One level at a time. The same |
 | Cards in two or more columns on a wide screen | One list, with the detail beside it | The same |
 
-The last row is a real difference. The web lays plugins out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth.
+The last row is a real difference. The web lays plugins out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth. On Android, Plugins is one list on a tablet too, and each plugin opens a page of its own.
 
 ### Editing
 

@@ -57,6 +57,15 @@ These would help other clients the most:
 - **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
 - **Status:** not reported upstream.
 
+## A plugin's options can only be saved whole
+
+- **Where:** `src/interfaces/plugins.ts`, `POST /skServer/plugins/:id/config`. It writes what it is sent over the plugin's whole options file, and doesn't check what the sender last read.
+- **What happens:** enabling or disabling a plugin means sending all of its options: whether it is enabled, its logging, and every setting it has. A client that sends an older copy puts back whatever has changed since, such as settings another admin just saved. A request with only `enabled` in it removes the settings. When two admins save within one request of each other, the last one wins and neither is told.
+- **Evidence:** read in the source of 2.38.2 and of `master` on 2027-01-01. Not yet seen on a running server.
+- **In this UI:** the Android app reads a plugin's options again right before it enables or disables it, and sends that copy with "enabled" changed. The web sends the copy it read when it last loaded the plugins. A change that lands between the read and the save is lost in both.
+- **What would need to change:** a way to enable or disable a plugin alone, or a save that is refused when the options have changed since they were read.
+- **Status:** not reported upstream.
+
 ## Source priorities can only be saved whole
 
 - **Where:** `src/serverroutes.ts`, `PUT /skServer/priorities`. It replaces every group, every value's own order and the defaults with what it is sent, and doesn't check what the sender last read.

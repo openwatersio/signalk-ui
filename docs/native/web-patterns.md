@@ -45,6 +45,8 @@ These rules look different on each platform and mean the same, so nothing has to
 | Rule | On iOS | On Android |
 | --- | --- | --- |
 | A row that opens something shows a chevron | The same | No chevron, as is usual there |
+| "Check for updates" is in the "…" menu of Plugins | The web UI's page | Pulling the list down does it too. The menu keeps it for TalkBack and for a keyboard |
+| Plugins has its filter in a dropdown beside the search | The web UI's page | A filter button opens a menu. The choice shows as a chip, which takes it away when touched |
 | One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
