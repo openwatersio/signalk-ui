@@ -396,6 +396,9 @@ struct PluginTests {
         let kept = SchemaForm.plugin(json(#"{"required": ["a", "b"], "properties": {"a": {"enum": ["x", null], "default": null}, "b": {"type": "string", "default": null}}}"#))
         #expect(kept.schema["properties"]?["a"]?["default"] == .null)
         #expect(kept.schema["properties"]?["b"]?["default"] == nil)
+        // Nothing is then a value to save, which the web's form does and this one doesn't.
+        #expect(!SchemaForm.drawsPlugin(json(#"{"required": ["a"], "properties": {"a": {"enum": ["x", null], "default": null}}}"#), uiSchema: nil))
+        #expect(SchemaForm.drawsPlugin(json(#"{"properties": {"b": {"type": "string", "default": null}}}"#), uiSchema: nil))
     }
 
     @Test func savesWhatSomeoneChangedOntoWhatIsSavedByNow() {
@@ -432,6 +435,10 @@ struct PluginTests {
         let grouped = SchemaForm.plugin(json(#"{"properties": {"g": {"type": "object", "properties": {"host": {"type": "string"}}}}}"#))
         let held = grouped.pluginValues(from: json(#"{"g": {"host": "a"}}"#))
         #expect(grouped.changes(from: held, to: held.writing(nil, at: ["g", "host"]), onto: held) == json(#"{"g": {}}"#))
+        // A group that started empty is unchanged once its setting is typed and emptied again.
+        let bare = grouped.pluginValues(from: nil)
+        #expect(grouped.isUnchanged(bare.writing("a", at: ["g", "host"]).writing(nil, at: ["g", "host"]), from: bare))
+        #expect(!grouped.isUnchanged(bare.writing("a", at: ["g", "host"]), from: bare))
         // Nothing saved yet.
         #expect(form.changes(from: form.pluginValues(from: nil), to: form.pluginValues(from: nil), onto: nil).isSame(as: json(#"{"events": "old", "sendSelf": false, "mode": "serial"}"#)))
     }

@@ -226,6 +226,8 @@ extension SchemaForm {
             if child["properties"] != nil || child["type"] == "object" { return showsAll(child, checked: checked) }
             if let choices = child["oneOf"]?.array, !choices.allSatisfy({ $0["const"] != nil }) { return false }
             if checked {
+                // A default of nothing that the repair left is a value to save, and the form takes nothing as not filled in.
+                if child["default"] == .null { return false }
                 let isChoice = child["enum"] != nil || child["oneOf"] != nil
                 let words = isChoice ? choiceWords : limits
                 guard (child.object?.keys ?? []).allSatisfy({ words.contains($0) || (!isChoice && $0 == "format" && child[$0] == "password") }) else { return false }
@@ -375,6 +377,10 @@ extension SchemaForm {
     public func pluginValues(from saved: JSON?) -> JSON {
         withGroups(filled(saved?.object == nil ? .object(JSON.Object()) : saved!, firstChoices: true))
     }
+
+    /// Whether a plugin's form is back at what it started from. Emptying the last setting of a group takes the group's
+    /// place out of what was typed, which is no change.
+    public func isUnchanged(_ typed: JSON, from begun: JSON) -> Bool { withGroups(typed).isSame(as: begun) }
 
     /// The values with a place for each group of settings, which a plugin can read a setting from without checking.
     private func withGroups(_ values: JSON) -> JSON {

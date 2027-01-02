@@ -265,7 +265,7 @@ private struct PluginPage: View {
     private func isChanged(_ settings: Settings?) -> Bool {
         guard let settings, let typed else { return false }
         // Taking a value out and putting it back moves it to the end, which is no change.
-        return !typed.isSame(as: begun ?? settings.saved)
+        return !settings.form.isUnchanged(typed, from: begun ?? settings.saved)
     }
 
     private func details(_ plugin: Plugin, _ installed: Plugin.Installed) -> some View {
@@ -397,8 +397,10 @@ private struct PluginPage: View {
                         Section { Text(about).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     SchemaFormRows(form: settings.form, values: Binding { typed ?? settings.saved } set: {
-                        if typed == nil { begun = settings.saved }
-                        typed = settings.form.revealing($0, since: typed ?? settings.saved)
+                        let from = begun ?? settings.saved
+                        let next = settings.form.revealing($0, since: typed ?? settings.saved)
+                        // Put back as it was, the form shows what is saved again, which someone else can have changed.
+                        (typed, begun) = settings.form.isUnchanged(next, from: from) ? (nil, nil) : (next, from)
                     }, errors: errors)
                 } else if !plugin.hasOwnScreen, running.json["schema"]?["properties"]?.object?.keys.isEmpty != false {
                     Section { Text("No settings").foregroundStyle(.secondary) }
