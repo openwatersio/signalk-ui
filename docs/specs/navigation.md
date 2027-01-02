@@ -1,8 +1,8 @@
 # The main menu
 
-**Status: built on the web, except for [the layout on a phone](#on-a-phone). The phone apps have the dashboards in the menu, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Until the layout is built, a phone has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web, except for [the layout on a phone](#on-a-phone). The phone apps have the dashboards in the menu, Plugins, Settings, Notifications and [the bar over an open app](#an-open-app).** They don't edit dashboards. Until the layout is built, a phone has five places in a bar along the bottom, with the rest behind More. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
-The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. Where there is room for it at the side or along the top, it is the same on the web, iPad and Android, and it stays in sight. [A phone](#on-a-phone) has the dashboards under their name in the bottom row, Notifications as a bell, and the rest behind a button. The phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
+The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. Where there is room for it at the side or along the top, it is the same on the web, iPad and Android, and it stays in sight. [A phone](#on-a-phone) has the dashboards under their name in the bottom row, Notifications as a bell, and the rest behind a button.
 
 What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
 
@@ -101,7 +101,7 @@ The rest of the screen is the app's:
 
 - **On a wide screen of the web,** the menu stays beside it.
 - **On a phone, upright or on its side,** nothing is under it or beside it, on the web and in both phone apps. A chart needs the height more than someone looking at it needs the menu. The phone apps do the same on a tablet.
-- **The other places are in "…",** two touches away: Data, Plugins for admins on the web, and Settings, with Notifications where there is no bell. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
+- **The other places are in "…",** two touches away: Data, Plugins for admins, and Settings, with Notifications where there is no bell. The phone apps list every place but the one the app was opened from, which is where Back leads. The dashboards aren't there on the web, since Back leads to them.
 - **Coming back** to the place the app was opened from finds the app still open on iOS and Android. On Android it loads again.
 - **An alarm still shows over the app,** just under the bar, and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
 

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective December 26, 2026
+Effective January 1, 2027
 
 This policy covers the Signal K apps for iPhone, iPad and Android that are built from this repository. They are made by Open Water Software, LLC, doing business as Open Waters ("Open Waters", "we" or "us").
 
@@ -16,6 +16,18 @@ This policy covers the Signal K apps for iPhone, iPad and Android that are built
 The apps connect to the servers in your list, on your boat's network or over the internet. Those are the servers you add and, if it's in your list, a demo boat at `demo.signalk.org`, which the Signal K project runs. You can remove any of them. The apps ask each server for its data, alarms and apps, and send it what you do, such as signing in. If you sign in with a username and password, the app sends them to that server and doesn't keep the password.
 
 Whoever runs a server can see your requests to it, and decides what it keeps. That includes the demo boat, which sees your IP address like any website does. When a server's address starts with `http://`, the connection isn't encrypted, and others on the network may be able to read it.
+
+## Plugins
+
+A server's admin can see plugins in the apps, with their icons. Most icons come from the server itself.
+
+On an iPhone or iPad, when the server doesn't have a plugin's icon, the app gets it from the web address the server gives for it. That is usually a public site that holds the files of published plugins, such as `unpkg.com`. The site can see your IP address and which icon was asked for, which can show what is installed on your boat or which plugins you looked at. The app sends it no cookies and nothing about your sign-in. On Android the app itself gets icons only from your server.
+
+On both, some pages about plugins are your server's own web pages, shown inside the app. They can load icons, screenshots and other pictures from sites like that one.
+
+When you open the list of a plugin's versions, your device asks npm, the service most plugins are published on, at `registry.npmjs.org`. npm can see your IP address and which plugin you looked at. The request has nothing about your sign-in.
+
+When your server's own web page makes one of these requests, the other site can also see the address the app uses for your server.
 
 ## Apps from your server
 
