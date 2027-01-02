@@ -976,7 +976,13 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await session.reloadHousekeeping()
         way.answer(store, with: offline)
         #expect(session.installsHeld[package]?.wasListed == false)
+        // A store that answers 404 hasn't left it out, so the limit doesn't run on its word.
+        way.answer(store, with: "Not found", status: 404)
         session.installLookupLimit = 0
+        await session.reloadHousekeeping()
+        await session.reloadHousekeeping()
+        #expect(session.installsAsked == [package])
+        way.answer(store, with: offline)
         await until("lets go of one that was never listed", within: 20) { session.installsAsked.isEmpty }
         session.installLookupLimit = 3000
 
