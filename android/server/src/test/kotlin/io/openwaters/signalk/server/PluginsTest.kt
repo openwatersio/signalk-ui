@@ -628,6 +628,9 @@ class PluginsTest {
         withTimeout(10.seconds) { while (session.installs.value.isNotEmpty()) delay(20) }
         answer(STORE, """{"message":"No"}""", 503)
         assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
+        // An answer that isn't the store's whole answer, though it lists an update, sends nothing.
+        answer(STORE, """{"updates":[{"name":"signalk-wind","version":"9.0.0"}]}""")
+        assertTrue(runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull() is IOException)
         offers("", ""","storeAvailable":false""")
         assertEquals("This needs the internet.", runCatching { session.updatePlugin("signalk-wind", newsMs = 200) }.exceptionOrNull()?.message)
         assertEquals(2, sent().size)

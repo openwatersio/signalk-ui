@@ -160,7 +160,8 @@ suspend fun Session.updatePlugin(id: String, limitMs: Long = INSTALL_LIMIT_MS, n
         val offers = (updateOffers?.takeIf { it.read.isActive && it.era == before && it.url == http.url }?.read ?: scope.async(line) {
             val store = http.ask("/skServer/appstore/available/", limitMs = limitMs)
             checkStill(before, http)
-            if (store["updates"] !is JsonArray) throw IOException(Session.UNREACHABLE)
+            // Something else answering at the address, such as a proxy, isn't the store, however much of its answer fits.
+            if (store["updates"] !is JsonArray || store["installing"] !is JsonArray) throw IOException(Session.UNREACHABLE)
             if (store["storeAvailable"].bool == false) throw ServerError(503, STORE_OFFLINE)
             // One whose last try failed is offered again, though the server no longer lists it as an update.
             failedUpdates(store) + (store["updates"] as JsonArray).filter { it["updateDisabled"].bool != true }.mapNotNull { offer -> offer["name"].string?.let { name -> offer["version"].string?.let { name to it } } }

@@ -25,7 +25,7 @@ data class PluginChange(
 
 /**
  * One installable package, put together from everything the server knows about it: a plugin, a web app or both. The web's
- * is in src/plugins/model.ts.
+ * model is in src/plugins/model.ts.
  */
 data class Plugin(
     /** Its package name. */
