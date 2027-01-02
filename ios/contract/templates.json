@@ -658,6 +658,88 @@
       ]
     },
     {
+      "name": "has one order for names that differ only in capitals or in how a number is written",
+      "apps": [],
+      "reports": {
+        "electrical.batteries.bank1.voltage": 12,
+        "electrical.batteries.Bank01.voltage": 12,
+        "electrical.batteries.bank01.voltage": 12,
+        "electrical.batteries.bank10.voltage": 12,
+        "electrical.batteries.Bank1.voltage": 12,
+        "electrical.batteries.bank2.voltage": 12
+      },
+      "expected": [
+        {
+          "id": "electrical",
+          "name": "Electrical",
+          "icon": "battery",
+          "spacing": "tight",
+          "items": [
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.bank01",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.bank01",
+              "places": {
+                "8x6": [0, 0, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.bank1",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.bank1",
+              "places": {
+                "8x6": [4, 0, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.Bank01",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.Bank01",
+              "places": {
+                "8x6": [0, 2, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.Bank1",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.Bank1",
+              "places": {
+                "8x6": [4, 2, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.bank2",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.bank2",
+              "places": {
+                "8x6": [0, 4, 4, 2]
+              }
+            },
+            {
+              "type": "widget",
+              "id": "electrical:electrical.batteries.bank10",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.bank10",
+              "places": {
+                "8x6": [4, 4, 4, 2]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "makes widgets smaller where there are many",
       "apps": [],
       "reports": {
@@ -1236,6 +1318,160 @@
               "widget": "tank",
               "size": "1x2",
               "root": "tanks.freshWater.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "puts devices in the order a new dashboard has them in",
+      "reports": {
+        "tanks.freshWater.10.currentLevel": 1,
+        "tanks.wasteWater.0.currentLevel": 1,
+        "tanks.freshWater.2.currentLevel": 1,
+        "tanks.fuel.1.currentLevel": 1,
+        "tanks.fuel.0.currentLevel": 1
+      },
+      "pages": [
+        {
+          "id": "t",
+          "preset": "tanks",
+          "items": []
+        }
+      ],
+      "expected": [
+        {
+          "id": "t",
+          "items": [
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.fuel.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.fuel.0"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.fuel.1",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.fuel.1"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.freshWater.2",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.2"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.freshWater.10",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.10"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.wasteWater.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.wasteWater.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "has an order someone gave lead, and the rest by name",
+      "reports": {
+        "tanks.freshWater.10.currentLevel": 1,
+        "tanks.wasteWater.0.currentLevel": 1,
+        "tanks.freshWater.2.currentLevel": 1,
+        "tanks.fuel.1.currentLevel": 1,
+        "tanks.fuel.0.currentLevel": 1
+      },
+      "pages": [
+        {
+          "id": "t",
+          "preset": "tanks",
+          "items": [],
+          "order": ["tanks.fuel.1", "tanks.freshWater.10"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "t",
+          "items": [
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.fuel.1",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.fuel.1"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.fuel.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.fuel.0"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.freshWater.10",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.10"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.freshWater.2",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.freshWater.2"
+            },
+            {
+              "type": "widget",
+              "id": "t:tanks:tanks.wasteWater.0",
+              "widget": "tank",
+              "size": "1x2",
+              "root": "tanks.wasteWater.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "has one order for names that differ only in how a number is written",
+      "reports": {
+        "electrical.batteries.bank1.voltage": 12,
+        "electrical.batteries.bank01.voltage": 12
+      },
+      "pages": [
+        {
+          "id": "e",
+          "preset": "electrical",
+          "items": []
+        }
+      ],
+      "expected": [
+        {
+          "id": "e",
+          "items": [
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.batteries.bank01",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.bank01"
+            },
+            {
+              "type": "widget",
+              "id": "e:electrical:electrical.batteries.bank1",
+              "widget": "battery",
+              "size": "2x1",
+              "root": "electrical.batteries.bank1"
             }
           ]
         }
