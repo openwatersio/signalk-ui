@@ -60,7 +60,7 @@ struct PhoneView: View {
         // An earlier version, or a tablet, can have been left at a place that isn't a dashboard.
         .onAppear {
             guard [.data, .plugins, .notifications, .settings].contains(place) else { return }
-            path.go(to: place)
+            go(to: place)
             place = .home
         }
     }
@@ -79,7 +79,7 @@ struct PhoneView: View {
         case .home, .dashboard:
             path = []
             place = destination
-        case .data, .plugins, .settings: path.go(to: destination)
+        case .data, .plugins, .settings: go(to: destination)
         case .notifications:
             path.go(to: .notifications)
             // The one someone touched, wherever they were.
@@ -88,6 +88,12 @@ struct PhoneView: View {
                 servers.touched = nil
             }
         }
+    }
+
+    /// Someone else can have signed in since it was left there. Until the boat has said who may do what, the page waits for that.
+    private func go(to place: Place) {
+        if session.access?.isAdmin == false, Step.place(place).isForAdmins { return }
+        path.go(to: place)
     }
 
     private func show(_ next: MenuPlace) {
