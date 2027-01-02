@@ -512,7 +512,8 @@ test('an update that needs a restart says so on every page, below no toast', asy
   await page.goto('./#/plugins/updates')
   const row = (name: string) => page.getByRole('main').getByRole('link').filter({ hasText: name })
   // A restart would cut off the ones still going on or waiting, so nothing asks for one yet.
-  for (const state of [{ isInstalling: true }, { isWaiting: true }]) {
+  // An update that waits names the version it waits to put in, as Signal K has since 2.31.
+  for (const state of [{ isInstalling: true }, { isWaiting: true, pendingVersion: kip.version }]) {
     says(kip, ...others.map((each) => ({ ...each, ...state })))
     await expect(row('Plugin d')).toContainText(state.isWaiting ? 'Waiting' : 'Updating')
     await expect(row('KIP')).toContainText('Needs restart')

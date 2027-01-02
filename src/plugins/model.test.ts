@@ -93,6 +93,44 @@ describe('buildPlugins', () => {
     expect(versionsOf(failed as Plugin)).toBe('1.0.0 to 2.0.0')
   })
 
+  // What Signal K sends of a change that waits its turn: `isWaiting`, with the version only when one is installed.
+  it('tells a removal that waits from an update that waits by the version', () => {
+    const waiting = (more: Partial<StoreEntry>, plugins = [plugin('a')], server: string | undefined = '2.39.0') => {
+      const queued = entry('a', { isWaiting: true, ...more })
+      return only({ plugins, store: store({ available: [queued], installing: [queued] }), server })
+    }
+    const removal = waiting({ installedVersion: '1.0.0' })
+    expect(removal.change).toEqual({ step: 'waiting', kind: 'uninstall' })
+    expect(hasUpdate(removal)).toBe(false)
+    expect(waiting({ installedVersion: '1.0.0', pendingVersion: '2.0.0' }).change).toEqual({
+      step: 'waiting',
+      kind: 'update',
+      version: '2.0.0'
+    })
+    expect(waiting({ pendingVersion: '2.0.0' }, []).change).toEqual({
+      step: 'waiting',
+      kind: 'install',
+      version: '2.0.0'
+    })
+    // Signal K before 2.31 names no version for an update that waits, so there, and until the version is known, it
+    // goes as an update.
+    for (const server of ['2.30.0', '2.28.0', ''])
+      expect(waiting({ installedVersion: '1.0.0' }, [plugin('a')], server).change).toEqual({
+        step: 'waiting',
+        kind: 'update'
+      })
+    expect(waiting({ installedVersion: '1.0.0' }, [plugin('a')], '2.31.0-beta.1').change?.kind).toBe('uninstall')
+    const queued = entry('a', { isWaiting: true, installedVersion: '1.0.0' })
+    const unknown = only({ plugins: [plugin('a')], store: store({ available: [queued], installing: [queued] }) })
+    expect(unknown.change?.kind).toBe('update')
+    // Signal K's own update waits without a version too, and isn't installed as a plugin is.
+    const itself = entry('signalk-server', { isWaiting: true })
+    expect(only({ store: store({ installing: [itself] }), server: '2.39.0' }).change).toEqual({
+      step: 'waiting',
+      kind: 'install'
+    })
+  })
+
   it('calls installing over an installed version an update', () => {
     const sources = { plugins: [plugin('a')], store: store({ installing: [entry('a', { isInstalling: true })] }) }
     expect(only(sources).change).toEqual({ step: 'working', kind: 'update' })

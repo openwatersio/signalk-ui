@@ -20,8 +20,8 @@ function shared<A extends unknown[], T>(make: (...args: A) => T) {
 
 // Several parts of every page read these at once. The list takes a while to make, so they share one, and it is only
 // made again when a package changes, not each time a plugin or connection says how it is doing.
-const listOf = shared((plugins?: ServerPlugin[], webapps?: Webapp[], store?: Store) =>
-  listPlugins({ plugins, webapps, store })
+const listOf = shared((plugins?: ServerPlugin[], webapps?: Webapp[], store?: Store, server?: string) =>
+  listPlugins({ plugins, webapps, store, server })
 )
 const listsOf = shared((list: Plugin[], statuses?: Status[]) => {
   const all = withStatuses(list, statuses)
@@ -39,8 +39,9 @@ export function usePlugins({ kept = false } = {}) {
       state.data?.installing.some((e) => e.isInstalling || e.isRemoving || e.isWaiting) ? WATCH_MS : false
   })
   const statuses = useQuery(queries.statuses)
+  const server = useQuery(queries.version)
   return {
-    ...listsOf(listOf(plugins.data, webapps.data, store.data), statuses.data),
+    ...listsOf(listOf(plugins.data, webapps.data, store.data, server.data), statuses.data),
     isPending: plugins.isPending || webapps.isPending,
     error: plugins.error ?? webapps.error,
     catalog: {
