@@ -26,7 +26,8 @@ export function PluginSettings({ plugin }: { plugin: ServerPlugin }) {
   if (hasOwnScreen(plugin)) return <CustomPanel plugin={plugin} />
   if (!hasFields) return <p className="px-1 text-muted-foreground">No settings</p>
 
-  const isFirstTime = plugin.data?.configuration === undefined && !plugin.data?.enabled
+  // A plugin can save null for its settings, which is none.
+  const isFirstTime = plugin.data?.configuration == null && !plugin.data?.enabled
   return (
     <FormProblem plugin={plugin}>
       <Suspense fallback={<Loading />}>
