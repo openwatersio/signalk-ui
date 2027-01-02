@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -959,4 +959,30 @@ it('still starts a setting that can only be one value as that value', async () =
   await user.type(screen.getByLabelText('Name'), 'Bow')
   await user.click(save())
   expect(onSave).toHaveBeenCalledWith({ kind: 'serial', name: 'Bow' })
+})
+
+it('keeps someone on the page when they follow a link in a description', () => {
+  const places: unknown[] = []
+  // jsdom has none.
+  Element.prototype.scrollIntoView ??= () => {}
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+    places.push(this)
+  })
+  const keys =
+    '[Keys](#keys) come from [the service](https://example.com/keys "Needs an account").\n\n## Keys\n\nOne for each boat.'
+  const group = (title: string) => ({ type: 'object' as const, title, description: keys, properties: {} })
+  show({ type: 'object', description: keys, properties: { first: group('First'), second: group('Second') } }, {})
+  const links = screen.getAllByRole('link', { name: 'Keys' })
+  const headings = screen.getAllByRole('heading', { name: 'Keys' })
+  expect(links.length).toBe(3)
+  // False when the browser was kept from following it. Each leads to the heading beside it.
+  for (const link of links) expect(fireEvent.click(link)).toBe(false)
+  expect(places).toEqual(headings)
+  for (const link of screen.getAllByRole('link', { name: 'the service' }))
+    expect(['href', 'target', 'title'].map((each) => link.getAttribute(each))).toEqual([
+      'https://example.com/keys',
+      '_blank',
+      'Needs an account'
+    ])
+  scrolled.mockRestore()
 })
