@@ -2,71 +2,59 @@ package io.openwaters.signalk
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationRailDefaults
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import io.openwaters.signalk.core.Dashboard
-import io.openwaters.signalk.core.Home
-import io.openwaters.signalk.core.MainMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,6 +64,9 @@ import androidx.navigation3.ui.NavDisplay
 import coil3.ImageLoader
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.BoatApp
+import io.openwaters.signalk.core.BoatNotification
+import io.openwaters.signalk.core.Dashboard
+import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.pages.AccessDevicePage
 import io.openwaters.signalk.pages.AccessDevicesPage
 import io.openwaters.signalk.pages.AddServerPage
@@ -89,6 +80,7 @@ import io.openwaters.signalk.pages.ConnectionsPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.DeviceDataPage
 import io.openwaters.signalk.pages.DevicePage
+import io.openwaters.signalk.pages.FindOnBoat
 import io.openwaters.signalk.pages.FullScreen
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.JoinPage
@@ -113,8 +105,9 @@ import io.openwaters.signalk.pages.picturesOf
 import io.openwaters.signalk.pages.webPlace
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
+import kotlinx.coroutines.launch
 
-/** The main menu and the page it has open: a bar at the bottom of a phone, a rail beside a tablet. */
+/** The page that is open, beside the main menu on a wide screen. On a phone a dashboard has the way to everything else under it. */
 @Composable
 fun MainScreen(
     servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, full: FullScreen = remember { FullScreen() },
@@ -145,58 +138,33 @@ fun MainScreen(
     }
     SideEffect { leaving.whereNow = { navigator.current } }
     LaunchedEffect(navigator.current) { leaving.forget() }
-    val isRail = menu in RAILS
+    // An app has the screen to itself on any device, and a phone goes on opening places over it.
+    navigator.opensOver = !window.isShort && NavigationSuiteScaffoldDefaults.navigationSuiteType(window) !in RAILS
     val home by open.home.collectAsStateWithLifecycle()
     val places = placesOf(home.home, isWhole = !home.isPartial, navigator) { go -> leaving.leave(go) }
-    val placesNow by rememberUpdatedState(places)
-    // On a phone the bar has room for five, and More has the rest.
-    val inBar = MainMenu.countInBar(places.before.size).takeIf { !isRail } ?: places.before.size
-    val hidden = if (inBar < places.before.size) places.before.drop(inBar) + places.settings else emptyList()
-    var isMoreOpen by remember { mutableStateOf(false) }
-    val more = MenuPlace("More", R.drawable.ic_more, isOpen = hidden.any { it.isOpen }) { isMoreOpen = true }
-    val bar = places.before.take(inBar) + places.notifications + if (hidden.isEmpty()) places.settings else more
-    val rail = when {
-        !isRail -> null
-        menu == NavigationSuiteType.NavigationRail -> NARROW_RAIL_WIDTH
-        else -> RAIL_WIDTH
+    val inAppsMenu by rememberUpdatedState(if (navigator.opensOver) listOf(places.data, places.settings) else places.all.filterNot { it.isOpen })
+    val onAlarm = { session: Session, notification: BoatNotification ->
+        servers.open(session)
+        navigator.showNotifications(session.id, notification.key)
     }
-    val labels = labelDensity(rail, bar.size, places.fixed + more.label)
-    val item: @Composable (MenuPlace) -> Unit = { place ->
-        BadgedBox({ if (place == places.notifications) Waiting(waiting) }) { Icon(painterResource(place.icon), contentDescription = null) }
-    }
-    val label: @Composable (MenuPlace) -> Unit = { place ->
-        CompositionLocalProvider(LocalDensity provides labels) { Text(place.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    }
-    // An alarm someone touched opens under it, and a phone turned on its side has a rail with every place.
-    LaunchedEffect(navigator.place, navigator.current, open.id, hidden.isEmpty()) { isMoreOpen = false }
-    if (isMoreOpen && hidden.isNotEmpty()) More(hidden, places.dashboards.size - inBar) { isMoreOpen = false }
     Row {
-        // Material's own rail scrolls all of its places, and Notifications has to stay in sight.
-        if (isRail) Rail(menu == NavigationSuiteType.NavigationRail, places.before, listOf(places.notifications, places.settings), places.dashboards.size, item, label)
-        NavigationSuiteScaffold(
-            layoutType = if (isRail) NavigationSuiteType.None else menu,
-            navigationSuiteItems = { for (place in bar) item(selected = place.isOpen, onClick = place.go, icon = { item(place) }, label = { label(place) }) },
-        ) {
+        if (menu in RAILS) Rail(menu == NavigationSuiteType.NavigationRail, places, waiting)
+        Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
             // The menu at the side has already made room for a camera there.
-            val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-            // The menu at the bottom has made room for the system's bar, and the keyboard covers it.
-            val height = LocalWindowInfo.current.containerSize.height
-            var below by remember { mutableIntStateOf(0) }
-            Column(
-                Modifier.onGloballyPositioned { below = (height - it.boundsInWindow().bottom.toInt()).coerceAtLeast(0) }
-                    .consumeWindowInsets(WindowInsets(bottom = below)).then(if (isRail) Modifier.consumeWindowInsets(beside) else Modifier),
-            ) {
-                val isCovered = Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }, saysWhenLost = navigator.current.saysWhenLost) { session, notification ->
-                    servers.open(session)
-                    navigator.showNotifications(session.id, notification.key)
-                }
+            Column(if (menu in RAILS) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier) {
+                val isCovered = !navigator.opensOver &&
+                    Notices(servers, open, isAppOpen = navigator.current.run { isWeb || isFullScreen }, saysWhenLost = navigator.current.saysWhenLost, onAlarm)
                 val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
                 Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.
                     key(open.id) {
-                        NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
-                            NavEntry(screen, contentKey = screen.address) {
-                                Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, { placesNow.all }, servers::open, chosen, onAppearance)
+                        CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null) {
+                            NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
+                                NavEntry(screen, contentKey = screen.address) {
+                                    PhonePage(screen, servers, open, pictures, navigator, { waitingNow }, onAlarm) {
+                                        Destination(screen, servers, open, pictures, alerts, navigator, full, leaving, { waitingNow }, { inAppsMenu }, servers::open, chosen, onAppearance)
+                                    }
+                                }
                             }
                         }
                     }
@@ -206,16 +174,45 @@ fun MainScreen(
     }
 }
 
+/** The places a phone's pages lead to, or none beside a main menu. An open page only reads this, since it is made just once. */
+private val LocalPhonePlaces = compositionLocalOf<MenuPlaces?> { null }
+
+/** Puts around a page what it has on a phone: the bell, a line for an alarm, and the row under a dashboard. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PhonePage(
+    screen: Screen, servers: Servers, session: Session, pictures: ImageLoader, navigator: Navigator, waiting: () -> Int,
+    onAlarm: (Session, BoatNotification) -> Unit, content: @Composable () -> Unit,
+) {
+    val places = LocalPhonePlaces.current ?: return content()
+    val isDashboard = screen == Screen.Home || screen is Screen.Dashboard
+    val finding = rememberSearchBarState()
+    val scope = rememberCoroutineScope()
+    val frame = PhoneFrame(
+        bell = if (screen == Screen.Notifications) null else ({
+            IconButton(places.notifications.go) {
+                BadgedBox({ Waiting(waiting()) }) { Icon(painterResource(R.drawable.ic_notifications), "Notifications") }
+            }
+        }),
+        // Notifications has the open boat's own.
+        line = { PhoneNotice(servers, session, hasOwn = !screen.isNotification, screen.saysWhenLost, isOverRow = isDashboard, onAlarm) },
+        row = if (!isDashboard) null else PhoneRow(
+            places.dashboards, places.ids.indexOf((screen as? Screen.Dashboard)?.id).coerceAtLeast(0), listOf(places.data, places.settings),
+        ) { scope.launch { finding.animateToExpanded() } },
+    )
+    CompositionLocalProvider(LocalPhoneFrame provides frame, content)
+    if (isDashboard) FindOnBoat(finding, session, pictures, places.dashboards) { navigator.open(Screen.App(it.id)) }
+}
+
 /** A place in the main menu. */
-private class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
+class MenuPlace(val label: String, @param:DrawableRes val icon: Int, val isOpen: Boolean, val isNotifications: Boolean = false, val go: () -> Unit)
 
 /** The main menu in order: the dashboards and Data, then Notifications and Settings. */
-private class MenuPlaces(val dashboards: List<MenuPlace>, data: MenuPlace, val notifications: MenuPlace, val settings: MenuPlace) {
-    /** Before Notifications, which a phone's bar always has. */
-    val before = dashboards + data
-    val all = before + notifications + settings
-    /** The names that are ours, which the menu shows whole. A dashboard's is as long as someone made it. */
-    val fixed = listOf(data, notifications, settings).map { it.label }
+private class MenuPlaces(
+    val dashboards: List<MenuPlace>, /** What tells each dashboard from the others. */ val ids: List<String>,
+    val data: MenuPlace, val notifications: MenuPlace, val settings: MenuPlace,
+) {
+    val all = dashboards + data + notifications + settings
 }
 
 /** Until Home is known there is one dashboard. */
@@ -235,7 +232,7 @@ private fun placesOf(home: Home?, isWhole: Boolean, navigator: Navigator, leave:
                 leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
             }
         },
-        place(Place.DATA), place(Place.NOTIFICATIONS), place(Place.SETTINGS),
+        dashboards.map { it.id }, place(Place.DATA), place(Place.NOTIFICATIONS), place(Place.SETTINGS),
     )
 }
 
@@ -266,57 +263,38 @@ private val RAILS = setOf(
 
 /**
  * The menu at the side. The dashboards and what follows them scroll by themselves, so Notifications and Settings are always
- * in sight at the foot.
- *
- * @param dashboards how many of [before] are dashboards, which a line parts from the rest.
+ * in sight at the foot, which Material's own rail doesn't do.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Rail(
-    isNarrow: Boolean, before: List<MenuPlace>, foot: List<MenuPlace>, dashboards: Int,
-    icon: @Composable (MenuPlace) -> Unit, label: @Composable (MenuPlace) -> Unit,
-) = Surface(color = if (isNarrow) NavigationRailDefaults.ContainerColor else WideNavigationRailDefaults.colors().containerColor) {
-    val place: @Composable (MenuPlace) -> Unit = {
-        if (isNarrow) NavigationRailItem(it.isOpen, it.go, { icon(it) }, label = { label(it) })
-        else WideNavigationRailItem(it.isOpen, it.go, { icon(it) }, label = { label(it) }, railExpanded = false)
-    }
-    val spaced = Arrangement.spacedBy(4.dp)
-    Column(
-        Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
-            .width(if (isNarrow) NARROW_RAIL_WIDTH else RAIL_WIDTH).padding(top = if (isNarrow) 4.dp else 40.dp, bottom = 12.dp).selectableGroup(),
-        spaced, Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
-            before.forEachIndexed { index, each ->
-                if (index == dashboards && dashboards > 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                place(each)
+private fun Rail(isNarrow: Boolean, places: MenuPlaces, waiting: Int) =
+    Surface(color = if (isNarrow) NavigationRailDefaults.ContainerColor else WideNavigationRailDefaults.colors().containerColor) {
+        val width = if (isNarrow) NARROW_RAIL_WIDTH else RAIL_WIDTH
+        // The names that are ours, which the menu shows whole. A dashboard's is as long as someone made it.
+        val labels = labelDensity(width, listOf(places.data, places.notifications, places.settings).map { it.label })
+        val place: @Composable (MenuPlace) -> Unit = {
+            val icon = @Composable { BadgedBox({ if (it == places.notifications) Waiting(waiting) }) { Icon(painterResource(it.icon), contentDescription = null) } }
+            val label = @Composable {
+                CompositionLocalProvider(LocalDensity provides labels) { Text(it.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
+            if (isNarrow) NavigationRailItem(it.isOpen, it.go, icon, label = label)
+            else WideNavigationRailItem(it.isOpen, it.go, icon, label = label, railExpanded = false)
         }
-        foot.forEach { place(it) }
-    }
-}
-
-/**
- * What a phone's bar has no room for, from the top down in the menu's order.
- *
- * @param dashboards how many of [hidden] are dashboards, which a line parts from the rest.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun More(hidden: List<MenuPlace>, dashboards: Int, onClose: () -> Unit) = ModalBottomSheet(onClose) {
-    Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-        hidden.forEachIndexed { index, each ->
-            if (index == dashboards && dashboards > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ListItem(
-                Modifier.selectable(each.isOpen, role = Role.Tab) { onClose(); each.go() },
-                leadingContent = { Icon(painterResource(each.icon), contentDescription = null) },
-                colors = ListItemDefaults.colors(
-                    containerColor = if (each.isOpen) MaterialTheme.colorScheme.secondaryContainer else BottomSheetDefaults.ContainerColor,
-                ),
-            ) { Text(each.label) }
+        val spaced = Arrangement.spacedBy(4.dp)
+        Column(
+            Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                .width(width).padding(top = if (isNarrow) 4.dp else 40.dp, bottom = 12.dp).selectableGroup(),
+            spaced, Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), spaced, Alignment.CenterHorizontally) {
+                places.dashboards.forEach { place(it) }
+                if (places.dashboards.size > 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                place(places.data)
+            }
+            place(places.notifications)
+            place(places.settings)
         }
     }
-}
 
 /** How much waits in Notifications. */
 @Composable
@@ -324,22 +302,16 @@ private fun Waiting(count: Int) {
     if (count > 0) Badge(Modifier.semantics { contentDescription = if (count == 1) "1 needs attention" else "$count need attention" }) { Text("$count") }
 }
 
-/**
- * The largest text, up to the size someone chose, that shows every one of our own labels in the main menu whole.
- *
- * @param rail how wide the menu at the side is, or none for a bar.
- * @param count how many places a bar holds.
- */
+/** The largest text, up to the size someone chose, that shows every one of our own [labels] whole in a menu of this [width]. */
 @Composable
-private fun labelDensity(rail: Dp?, count: Int, labels: List<String>): Density {
+private fun labelDensity(width: Dp, labels: List<String>): Density {
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
-    val room = rail ?: (LocalWindowInfo.current.containerDpSize.width / count)
-    return remember(density, style, room) {
+    return remember(density, style, width) {
         val plain = Density(density.density, fontScale = 1f)
         val widest = labels.maxOf { measurer.measure(it, style, density = plain).size.width }
-        val fits = with(plain) { (room - LABEL_MARGIN).toPx() } / widest
+        val fits = with(plain) { (width - LABEL_MARGIN).toPx() } / widest
         Density(density.density, density.fontScale.coerceAtMost(fits.coerceAtLeast(1f)))
     }
 }
@@ -370,7 +342,7 @@ private fun Destination(
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     // Back leads to the place an app was opened from.
     val places: @Composable (() -> Unit) -> Unit = { close ->
-        for (place in menu().filterNot { it.isOpen }) DropdownMenuItem(
+        for (place in menu()) DropdownMenuItem(
             { Text(place.label) }, { close(); place.go() },
             trailingIcon = if (place.isNotifications && waiting() > 0) ({ Waiting(waiting()) }) else null,
         )

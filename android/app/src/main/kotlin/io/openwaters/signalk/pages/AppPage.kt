@@ -65,6 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import io.openwaters.signalk.LocalPhoneFrame
+import io.openwaters.signalk.PhoneFoot
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Screen
 import androidx.compose.ui.res.painterResource
@@ -168,9 +170,11 @@ fun AppPage(
                         onOther?.takeIf { app?.isWebUI == true }?.let { open -> { screen -> leaving.leave { open(screen) } } },
                         isAdmin = state.access?.isAdmin == true,
                     )
+                    LocalPhoneFrame.current?.bell?.invoke()
                 },
             )
         },
+        bottomBar = { PhoneFoot() },
         snackbarHost = { SnackbarHost(messages) },
     ) { inside ->
         val origin = url

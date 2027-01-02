@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,7 +81,7 @@ val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoin
 /** Where the system or the camera covers the screen. */
 private val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
-/** A page with a large title that shrinks as it scrolls, or a small one where there is little height. */
+/** A page with a large title that shrinks as it scrolls, or a small one on a dashboard of a phone and where there is little height. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun Page(
@@ -91,17 +92,24 @@ fun Page(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val isShort = currentWindowAdaptiveInfoV2().isShort
-    val scroll = if (isShort) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val frame = LocalPhoneFrame.current
+    val isSmall = isShort || frame?.row != null
+    val scroll = if (isSmall) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val back = @Composable { if (onBack != null) BackButton(onBack) }
+    val buttons: @Composable RowScope.() -> Unit = {
+        actions()
+        frame?.bell?.invoke()
+    }
     val beside = covered.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             // With a keyboard up as well, a title would leave no room for the field someone is typing in.
             if (isShort && WindowInsets.isImeVisible) Unit
-            else if (isShort) TopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
-            else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
+            else if (isSmall) TopAppBar(title, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
+            else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = buttons, windowInsets = beside, scrollBehavior = scroll)
         },
+        bottomBar = { PhoneFoot() },
         floatingActionButton = floatingButton ?: {},
         contentWindowInsets = covered,
         content = content,
@@ -121,7 +129,11 @@ fun CenteredPage(
     picture: (@Composable () -> Unit)? = null,
     below: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) = Scaffold(topBar = { TopAppBar({}, navigationIcon = { if (onBack != null) BackButton(onBack) }) }, contentWindowInsets = covered) { inside ->
+) = Scaffold(
+    topBar = { TopAppBar({}, navigationIcon = { if (onBack != null) BackButton(onBack) }, actions = { LocalPhoneFrame.current?.bell?.invoke() }) },
+    bottomBar = { PhoneFoot() },
+    contentWindowInsets = covered,
+) { inside ->
     Column(Modifier.fillMaxSize().padding(inside).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).wrapContentHeight().widthIn(max = 400.dp).fillMaxWidth(),
@@ -157,7 +169,8 @@ fun ListPage(
 ) = Page({ Text(title) }, onBack, floatingButton = floatingButton, actions = actions) { inside ->
     val direction = LocalLayoutDirection.current
     LazyColumn(
-        Modifier.fillMaxSize().imePadding(),
+        // A line at the foot of the page has made room for the keyboard already.
+        Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = inside.calculateBottomPadding())).imePadding(),
         contentPadding = PaddingValues(
             start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
             top = inside.calculateTopPadding() + 8.dp,

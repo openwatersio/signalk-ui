@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.openwaters.signalk.FORM_WIDTH
+import io.openwaters.signalk.PhoneFoot
 import io.openwaters.signalk.R
 import io.openwaters.signalk.isShort
 import io.openwaters.signalk.server.ServerError
@@ -79,6 +80,7 @@ internal fun ClosablePage(title: String, onClose: () -> Unit, actions: @Composab
             else if (isShort) TopAppBar({ Text(title) }, navigationIcon = close, actions = actions, windowInsets = beside, scrollBehavior = scroll)
             else LargeFlexibleTopAppBar({ Text(title) }, navigationIcon = close, actions = actions, windowInsets = beside, scrollBehavior = scroll)
         },
+        bottomBar = { PhoneFoot() },
         contentWindowInsets = covered,
     ) { inside -> content(Modifier.padding(inside).consumeWindowInsets(inside)) }
 }

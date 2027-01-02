@@ -143,26 +143,24 @@ class PagesTest {
 
     @Test fun theColorChosenIsMarkedAtOnce() {
         showApp()
+        compose.onNodeWithContentDescription("Menu").performClick()
         text("Settings").performClick()
         text("Appearance").performClick()
         compose.onNodeWithText("Dark").performClick()
         compose.onNodeWithText("Dark").assertIsSelected()
     }
 
-    @Test fun notificationsHasItsTabOnAPhone() {
+    @Test fun aDashboardHasEveryWayOnAroundIt() {
         showApp()
-        for (label in listOf("Home", "Data", "Notifications", "Settings")) text(label).assertIsDisplayed()
-    }
-
-    @Test fun everyMenuLabelIsWholeAtTheLargestText() {
-        showApp(textSize = 2f)
-        for (place in Place.entries) assertWhole(place.label)
+        text("Home").assertIsDisplayed()
+        for (label in listOf("Notifications", "Menu", "Search")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-port")
-    fun everyMenuLabelIsWholeOnASmallPhone() {
+    fun theDashboardsNameIsWholeOnASmallPhoneAtTheLargestText() {
         showApp(textSize = 2f)
-        for (place in Place.entries) assertWhole(place.label)
+        assertWhole("Home")
+        for (label in listOf("Notifications", "Menu", "Search")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "w800dp-h1280dp-port")

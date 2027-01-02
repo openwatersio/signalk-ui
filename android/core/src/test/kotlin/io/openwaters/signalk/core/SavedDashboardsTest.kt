@@ -22,7 +22,6 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
 
     @Test fun `agrees with the web`() = when (list) {
         "places" -> isWhereTheWebHasIt()
-        "bar" -> hasWhatFitsInTheBar()
         else -> showsTheDashboards()
     }
 
@@ -32,14 +31,6 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
             val expected = case["expected"][grid.id].fields.mapValues { (_, place) -> place.array.map { it.number!!.toInt() } }
             assertEquals("$name on ${grid.id}", expected, places)
         }
-    }
-
-    private fun hasWhatFitsInTheBar() {
-        val before = (case["dashboards"].array + case["after"].array).map { it.string!! }
-        val shown = MainMenu.countInBar(before.size)
-        val isFull = shown < before.size
-        assertEquals(case["expected"]["bar"].array.map { it.string }, before.take(shown) + "Notifications" + if (isFull) "More" else "Settings")
-        assertEquals(case["expected"]["more"].array.map { it.string }, if (isFull) before.drop(shown) + "Settings" else emptyList())
     }
 
     private fun showsTheDashboards() {
@@ -61,7 +52,9 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
 
     companion object {
         private val folder = File(System.getProperty("saved"))
-        private val lists = listOf("dashboards", "saves", "places", "bar")
+        private val lists = listOf("dashboards", "saves", "places")
+        /** What a bar with five places shows, which this app has none of. */
+        private val notOurs = setOf("bar")
 
         @JvmStatic @Parameterized.Parameters(name = "{0}: {1}")
         fun cases(): List<Array<Any>> {
@@ -77,7 +70,7 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
         @Test fun `every file and list is run`() {
             assertEquals(listOf("dashboards.json", "unit-presets.json"), folder.list()!!.filterNot { it.startsWith(".") }.sorted())
             val file = Json.parseToJsonElement(File(folder, "dashboards.json").readText())
-            assertEquals(setOf("about") + lists, file.fields.keys)
+            assertEquals(setOf("about") + lists + notOurs, file.fields.keys)
             assertTrue(file["about"] is JsonPrimitive)
         }
     }
