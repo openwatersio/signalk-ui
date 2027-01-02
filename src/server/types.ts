@@ -87,7 +87,7 @@ export interface StoreEntry {
     rawMetrics?: { stars?: number; downloadsPerWeek?: number }
   }
   updateDisabled?: boolean
-  /** Present while something is being installed or removed, and after it until the server restarts. */
+  /** The version an install or update puts in: present while it waits or runs, and after it until the server restarts. A removal has none. Signal K names it since 2.31. */
   pendingVersion?: string
   isWaiting?: boolean
   isInstalling?: boolean

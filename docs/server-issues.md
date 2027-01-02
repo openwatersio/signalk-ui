@@ -1001,3 +1001,12 @@ These would help other clients the most:
 - **In this UI:** emptying one of these settings and saving leaves it as it was, and the form shows the old value again.
 - **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.
+
+## A removal that waits its turn isn't marked as one
+
+- **Where:** `src/interfaces/appstore.js`, where `GET /skServer/appstore/available/` adds what is queued to `installing`.
+- **What happens:** a change that waits behind another is listed with `isWaiting` and nothing that says whether it installs or removes. `isRemove` and `isRemoving` are set only once the change has started. Since 2.31 an install or update that waits carries `pendingVersion` and a removal carries none, which is the only difference. Before 2.31 neither carries it, so the two can't be told apart.
+- **Evidence:** read in 2.30.0, 2.31.0 and 2.39.0.
+- **In this UI:** on 2.31 and later, a plugin that is installed and waits with no `pendingVersion` is shown as a removal that waits: it isn't listed under Updates and doesn't offer Uninstall. On an older Signal K it is shown as an update that waits.
+- **What would need to change:** `isRemove` on a queued entry, as it is set on one that has started.
+- **Status:** not reported upstream.

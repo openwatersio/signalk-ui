@@ -530,6 +530,42 @@ test('says when the versions can’t be loaded, or the server won’t change the
   await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
 })
 
+test('shows a removal that waits its turn as one, and not as an update', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  // The store as Signal K sends it while a removal waits behind another change: the plugin is among what is changing
+  // and what is on offer, with `isWaiting` and nothing that says it is a removal.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const name = '@mxtommy/kip'
+    const without = (list: { name: string }[]) => list.filter((each) => each.name !== name)
+    const was = [...store.installed, ...store.available].find((each: { name: string }) => each.name === name)
+    const queued = { ...was, version: '99.0.0', installedVersion: was.version, isWaiting: true }
+    await route.fulfill({
+      response,
+      json: {
+        ...store,
+        updates: without(store.updates),
+        installed: without(store.installed),
+        available: [...without(store.available), queued],
+        installing: [queued]
+      }
+    })
+  })
+  await page.goto('#/plugins')
+  const row = page.getByRole('main').getByRole('link', { name: /KIP/ })
+  await expect(row).toContainText('Waiting')
+  await page.goto('#/plugins/updates')
+  await expect(page.getByText('Everything is up to date')).toBeVisible()
+  await expect(page.getByRole('main').getByText('KIP')).toHaveCount(0)
+
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  await expect(page.getByRole('button', { name: 'Waiting…' })).toBeDisabled()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Website' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Uninstall' })).toHaveCount(0)
+})
+
 test('leaves Signal K’s own update out of the plugins', async ({ page }) => {
   await page.routeWebSocket('**/signalk/v1/stream**', () => {})
   // What Signal K lists of itself while it installs its own update: one entry among what is changing.
