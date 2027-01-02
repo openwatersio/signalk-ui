@@ -142,7 +142,14 @@ private struct Confirm: ViewModifier {
             .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
                 VStack(spacing: 16) {
                     Text(title).font(.headline)
-                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary) }
+                    if !message.isEmpty {
+                        let words = Text(message).font(.subheadline).foregroundStyle(.secondary)
+                        // A long one scrolls, so the buttons under it stay in reach.
+                        ViewThatFits(in: .vertical) {
+                            words
+                            ScrollView { words }
+                        }
+                    }
                     if let action {
                         Button(action, role: role) {
                             isPresented = false

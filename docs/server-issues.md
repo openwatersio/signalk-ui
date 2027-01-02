@@ -1002,6 +1002,15 @@ These would help other clients the most:
 - **What would need to change:** the handler would take `null` as "back to the default".
 - **Status:** not reported upstream.
 
+## The two ports can be saved as the same number
+
+- **Where:** `src/serverroutes.ts`, the handler for `PUT /skServer/settings`, and `src/ports.ts`. With HTTPS on, Signal K listens on `sslport` and also on `port`, which sends people on to HTTPS.
+- **What happens:** the handler takes `port` and `sslport` without comparing them. With HTTPS on and both the same, the second listener can't start after the restart, so the plain address no longer sends anyone on. A `PORT` or `SSLPORT` in the environment can make them the same with different numbers saved.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** Network takes any two ports from 1 to 65535, on the web and in the apps.
+- **What would need to change:** the handler would refuse a save that leaves both listeners on one port, counting what the environment sets.
+- **Status:** not reported upstream.
+
 ## A removal that waits its turn isn't marked as one
 
 - **Where:** `src/interfaces/appstore.js`, where `GET /skServer/appstore/available/` adds what is queued to `installing`.

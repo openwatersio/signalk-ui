@@ -1,6 +1,6 @@
 # Settings pages as files
 
-**Status: built on the web for seven pages, and in the apps for three.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat, Data timeouts and Data logs from the files, and open the rest in the web UI.
+**Status: built on the web for seven pages, and in the apps for five.** Boat, GPS antennas, Network, Data timeouts, Data logs, Server features and Security read their form from a file. The iOS and Android apps draw Boat, Data timeouts, Data logs, Network and Server features from the files, and open the rest in the web UI.
 
 A page of settings is a file in [src/settings/forms](../../src/settings/forms). It holds the page's form as a [JSON Schema](https://json-schema.org), and how the form's values map to what Signal K keeps. The files are written for the web UI and both apps to read, so that a setting has one title, one help text and one set of limits everywhere. [The cases](../../test/contract/settings-forms.json) say what a file means for a given answer from the server. The web's tests run them, and so do each app's, except the ones for a file with `convert`, on the copy in `contract/settings` from the web commit the app is pinned to.
 
@@ -16,7 +16,7 @@ A page of settings is a file in [src/settings/forms](../../src/settings/forms). 
 | `load` | Where the server's answer comes from |
 | `save` | Where the form's values go, and with which `method` |
 | `restart` | The name a restart is asked for under, when every save waits for one |
-| `confirm` | The question to ask before saving with a setting turned off that has `x-loss` |
+| `confirm` | The question to ask before saving with a setting turned off that has `x-loss`. Under it goes what each one loses, after its title when there are several |
 | `errors` | Words for a pattern that isn't met, by the setting's place in the form, and for a required setting that is empty, by its name |
 | `convert` | Names code that maps the values, for a form that pointers can't describe |
 | `schema` | The form |
@@ -93,11 +93,11 @@ Each app has two parts, which mirror [binding.ts](../../src/settings/binding.ts)
 
 The page around them loads, saves, asks before leaving with changes, and puts what is wrong under its setting. It is [SettingsFormPage.swift](../../ios/SignalK/SettingsFormPage.swift) on iOS, with the rows in [SchemaFormView.swift](../../ios/SignalK/SchemaFormView.swift). On Android it is [SettingsFormPage.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/pages/SettingsFormPage.kt), with the rows in [SchemaFormRows.kt](../../android/app/src/main/kotlin/io/openwaters/signalk/SchemaFormRows.kt).
 
-The apps draw text, numbers, switches and one choice from several, in groups. They don't draw lists yet. A choice nobody made stays empty, and isn't sent. The MMSI on Boat can be read and not changed, because a new one makes the boat another one to the app.
+The apps draw text, numbers, switches and one choice from several, in groups. They don't draw lists yet. A choice nobody made stays empty, and isn't sent. Server features leaves out Live data over WebSocket, which the apps reach a boat over: `SettingsFile` takes it out of the server's answer, so it is neither shown nor sent. The MMSI on Boat can be read and not changed, because a new one makes the boat another one to the app.
 
 ## What stays in code
 
 - **GPS antennas** maps a side and a distance to a signed number and names new antennas, so its file has `convert`, and its case holds what that code gives. Whether its save waits for a restart is in the server's reply. Its sources come from live data, through `x-choices`.
 - **The way back** that Server features names before plugins or web apps are disabled.
-- **What an app leaves alone.** The MMSI on Boat can be read in the apps and not changed, by a rule in each app's `SettingsFile`.
+- **What an app leaves alone.** The MMSI on Boat can be read in the apps and not changed, and Server features leaves out Live data over WebSocket, by rules in each app's `SettingsFile`.
 - **The words for a limit**, such as "Must be <= 65535", which come from the web's validator.

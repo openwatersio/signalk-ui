@@ -72,6 +72,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -256,6 +257,110 @@ class SettingsFormPageTest {
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Data timeouts" }
         assertEquals("""PUT /skServer/settings {"options":{},"staleness":{"enforceDataTimeouts":true,"useDefaultTimeouts":false}}""", saves.single())
+    }
+
+    @Test fun savesTheNetworkAsTheWebDoes() {
+        settings = """{"interfaces":{"rest":true},"options":{"mdns":true,"wsCompression":false,"accessLogging":true,"ssl":false},"port":3000,"sslport":3443,"runFromSystemd":false}"""
+        open("network")
+        see("Port")
+        assertEquals(false, isThere("Changes take effect when Signal K restarts."))
+        field("Port").performTextReplacement("70000")
+        row("Use HTTPS").assertIsOff().performClick()
+        scrollTo("Trust a reverse proxy")
+        compose.onNodeWithText("Advanced").assertExists()
+        row("Trust a reverse proxy").assertIsOff().performClick()
+        compose.onNodeWithText("Save").performClick()
+        see("Must be <= 65535")
+        assertEquals(emptyList<String>(), saves.toList())
+        scrollTo("Port")
+        field("Port").performTextReplacement("8080")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Network settings" }
+        assertEquals(
+            """PUT /skServer/settings {"options":{"ssl":true,"mdns":true,"wsCompression":false,"trustProxy":true},"port":8080,"sslport":3443}""",
+            saves.single(),
+        )
+    }
+
+    @Test fun leavesThePortsToAServiceManagerThatSetsThem() {
+        settings = """{"options":{"mdns":true,"ssl":false,"trustProxy":["10.0.0.1"]},"port":3000,"sslport":3443,"runFromSystemd":true}"""
+        open("network")
+        see("Network discovery")
+        see("Compress live data")
+        for (hidden in listOf("Port", "Use HTTPS", "HTTPS port", "Trust a reverse proxy")) assertEquals(hidden, false, isThere(hidden))
+        row("Network discovery").assertIsOn().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /skServer/settings {"options":{"mdns":false}}""", saves.single())
+    }
+
+    @Test fun listsTheFeaturesTheBoatHas() {
+        settings = """{"options":{},"interfaces":{"ws":true,"plugins":true,"tcp":true,"my-part":true}}"""
+        open("features")
+        see("Plugins and apps")
+        // The app reaches the boat over it, so it is neither shown nor sent.
+        assertEquals(false, isThere("Live data over WebSocket"))
+        row("Plugins").assertIsOn()
+        assertEquals(false, isThere("Web apps"))
+        assertEquals(false, isThere("Playground"))
+        compose.onNodeWithText("Tools").assertExists()
+        // Nothing is said to be lost with these, so nothing is asked.
+        row("my-part").assertIsOn().performClick()
+        row("Signal K over TCP").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { saves.isNotEmpty() }
+        assertEquals("""PUT /skServer/settings {"options":{},"interfaces":{"tcp":false,"plugins":true,"my-part":false}}""", saves.single())
+    }
+
+    @Test fun aGroupWithoutFeaturesHasNoHeading() {
+        settings = """{"options":{},"interfaces":{"plugins":true}}"""
+        open("features")
+        see("Plugins and apps")
+        assertEquals(false, isThere("Sharing data"))
+        assertEquals(false, isThere("Tools"))
+    }
+
+    @Test fun asksBeforeItDisablesAFeatureThatIsMissed() {
+        settings = """{"options":{},"interfaces":{"rest":true,"logfiles":true}}"""
+        open("features")
+        see("Data over HTTP")
+        row("Data over HTTP").performClick()
+        compose.onNodeWithText("Save").performClick()
+        see("Disable Data over HTTP?")
+        see("The boat’s data can’t be read here, or by many apps.")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitUntil(5_000) { !isThere("Disable Data over HTTP?") }
+        assertEquals(emptyList<String>(), saves.toList())
+        row("Data over HTTP").assertIsOff()
+        row("Download data logs").performClick()
+        compose.onNodeWithText("Save").assertIsEnabled().performClick()
+        see("Disable 2 features?")
+        see(
+            "Data over HTTP: The boat’s data can’t be read here, or by many apps.\n\n" +
+                "Download data logs: Data logs can’t be listed or downloaded. They’re still kept.",
+        )
+        assertEquals(emptyList<String>(), saves.toList())
+        compose.onNodeWithText("Disable").performClick()
+        compose.waitUntil(10_000) { session.housekeeping.value.waitingForRestart == "Server features" }
+        assertEquals("""PUT /skServer/settings {"options":{},"interfaces":{"rest":false,"logfiles":false}}""", saves.single())
+    }
+
+    @Test @Config(qualifiers = "w320dp-h480dp-port") fun aLongQuestionScrollsOnASmallScreen() {
+        val names = listOf("rest", "unitpreferences-api", "appstore", "plugins", "webapps", "applicationData", "providers", "logfiles")
+        settings = """{"options":{},"interfaces":{${names.joinToString(",") { "\"$it\":true" }}}}"""
+        open("features")
+        see("Data over HTTP")
+        for (title in listOf(
+            "Data over HTTP", "Plugin store", "Plugins", "Web apps", "App data storage", "Manage connections", "Download data logs", "Unit preferences",
+        )) {
+            scrollTo(title)
+            row(title).performClick()
+        }
+        compose.onNodeWithText("Save").performClick()
+        see("Disable 8 features?")
+        val message = compose.onNode(hasText("Data over HTTP: ", substring = true)).fetchSemanticsNode()
+        assertTrue(message.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0)
+        compose.onNodeWithText("Disable").assertIsDisplayed()
     }
 
     @Test fun saysWhyItCouldNotLoadOrSave() {
@@ -551,8 +656,7 @@ class SettingsFormPageTest {
         val navigator = openTheBoatsPage()
         see("Standard admin UI")
         assertEquals(false, isThere("GPS antennas"))
-        row("Boat").assertExists()
-        row("Data logs").assertExists()
+        for (title in listOf("Boat", "Network", "Data logs", "Server features")) row(title).assertExists()
         row("Data timeouts").performClick()
         see("Other vessels")
         assertEquals(Screen.Form("timeouts"), navigator.current)

@@ -39,7 +39,9 @@ class NavigatorTest {
         assertEquals(Screen.Form("boat"), settingsScreen("/settings/boat"))
         assertEquals(Screen.Form("timeouts"), settingsScreen("/settings/timeouts"))
         assertEquals(Screen.Form("data-logs"), settingsScreen("/settings/data-logs"))
-        assertEquals(Screen.Web("/settings/network"), settingsScreen("/settings/network"))
+        assertEquals(Screen.Form("network"), settingsScreen("/settings/network"))
+        assertEquals(Screen.Form("features"), settingsScreen("/settings/features"))
+        assertEquals(Screen.Web("/settings/security"), settingsScreen("/settings/security"))
         assertEquals(Screen.Form("boat"), Screen.at(Screen.Form("boat").address))
     }
 
@@ -100,9 +102,9 @@ class NavigatorTest {
     @Test fun signingOutLeavesThePagesOfTheBoatsSettings() {
         inData.go(Place.SETTINGS)
         inData.open(Screen.Boat)
-        inData.open(Screen.Web("/settings/network"))
+        inData.open(Screen.Web("/settings/security"))
         val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(inData) }!!)!!
-        assertEquals(Screen.Web("/settings/network"), restored.current)
+        assertEquals(Screen.Web("/settings/security"), restored.current)
         restored.closeApps()
         assertEquals(Screen.Boat, restored.current)
     }

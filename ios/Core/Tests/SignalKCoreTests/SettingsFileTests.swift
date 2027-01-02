@@ -58,6 +58,31 @@ struct SettingsFileTests {
         #expect(schema.text.contains(#""enum":["a.1","b.2"]"#))
     }
 
+    @Test func leavesAloneWhatAnAppNeedsToReachTheBoat() throws {
+        let file = try #require(SettingsFile.all["features"])
+        let answer = file.forApp(try JSON.parse(#"{"options":{},"interfaces":{"rest":true,"ws":true,"mine":true}}"#))
+        let values = file.values(from: answer)
+        #expect(values == (try JSON.parse(#"{"sharing":{"rest":true},"tools":{"mine":true}}"#)))
+        // Signal K keeps a setting that a save doesn't name.
+        #expect(same(file.body(for: values, from: answer)["interfaces"], try JSON.parse(#"{"rest":true,"mine":true}"#)))
+        let network = try #require(SettingsFile.all["network"])
+        let other = try JSON.parse(#"{"interfaces":{"ws":true},"options":{}}"#)
+        #expect(network.forApp(other) == other)
+    }
+
+    @Test func saysWhatSavingWouldLose() throws {
+        let file = try #require(SettingsFile.all["features"])
+        let loaded = try JSON.parse(#"{"options":{},"interfaces":{"rest":true,"ws":true,"tcp":true}}"#)
+        let off = { (names: [String]) in names.reduce(file.values(from: loaded)) { $0.writing(false, at: ["sharing", $1]) } }
+        let one = try #require(file.question(about: file.losses(for: off(["rest"]), from: loaded)))
+        #expect(one.message == "The boat’s data can’t be read here, or by many apps.")
+        let two = try #require(file.question(about: file.losses(for: off(["rest", "ws"]), from: loaded)))
+        #expect(two.title == "Disable 2 features?" && two.message.components(separatedBy: "\n\n").count == 2)
+        #expect(two.message.hasSuffix(": Live data and notifications stop, here and in most apps."))
+        // One that nothing depends on isn't asked about.
+        #expect(file.question(about: file.losses(for: off(["tcp"]), from: loaded)) == nil)
+    }
+
     @Test func readsANameWithASlashInItAsOneStep() throws {
         let file = try #require(SettingsFile.all["features"])
         let loaded = try JSON.parse(#"{"options":{},"interfaces":{"a/b":true,"c~d":false}}"#)

@@ -71,6 +71,26 @@ class SettingsFileTest {
         }
     }
 
+    @Test fun saysWhatEachSettingTurnedOffWouldLose() {
+        val file = SettingsFile.all.getValue("features")
+        val loaded = Json.parseToJsonElement("""{"options":{},"interfaces":{"rest":true,"tcp":true,"logfiles":true}}""")
+        fun question(form: String) = file.question(file.losses(Json.parseToJsonElement(form), loaded))
+        assertEquals(
+            SettingsFile.Question("Disable Data over HTTP?", "The boat’s data can’t be read here, or by many apps.", "Disable"),
+            question("""{"sharing":{"rest":false,"tcp":true},"tools":{"logfiles":true}}"""),
+        )
+        assertEquals(
+            SettingsFile.Question(
+                "Disable 2 features?",
+                "Data over HTTP: The boat’s data can’t be read here, or by many apps.\n\n" +
+                    "Download data logs: Data logs can’t be listed or downloaded. They’re still kept.",
+                "Disable",
+            ),
+            question("""{"sharing":{"rest":false,"tcp":false},"tools":{"logfiles":false}}"""),
+        )
+        assertEquals("Nothing is lost with this one", null, question("""{"sharing":{"rest":true,"tcp":false},"tools":{"logfiles":true}}"""))
+    }
+
     @Test fun leavesTheFormatsOwnWordsOutOfTheForm() {
         val schema = SettingsFile.all.getValue("network").schema(Json.parseToJsonElement("""{"options":{}}"""))
         assertFalse("\"x-" in schema.text)

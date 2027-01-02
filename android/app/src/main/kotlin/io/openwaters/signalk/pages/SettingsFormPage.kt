@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -51,7 +53,7 @@ import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
 /** The pages the app draws itself. The rest of the boat's settings open in the web UI. */
-private val FORMS = listOf("boat", "timeouts", "data-logs")
+private val FORMS = listOf("boat", "timeouts", "network", "features", "data-logs")
 
 /** What a page of the boat's settings opens, by its address in the web UI. */
 internal fun settingsScreen(address: String): Screen =
@@ -90,7 +92,7 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
     suspend fun load() {
         loadProblem = null
         try {
-            val read = Loaded(file, session.load(file))
+            val read = Loaded(file, file.forApp(session.load(file)))
             loaded = read
             values = read.values
             errors = emptyMap()
@@ -181,6 +183,8 @@ fun SettingsFormPage(session: Session, file: SettingsFile, onSaved: () -> Unit =
         AlertDialog(
             onDismissRequest = { question = null },
             title = { Text(asked.title) },
+            // The message can be longer than a small screen.
+            text = { Text(asked.message, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton({ question = null; send() }) { Text(asked.action, color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ question = null }) { Text("Cancel") } },
         )
