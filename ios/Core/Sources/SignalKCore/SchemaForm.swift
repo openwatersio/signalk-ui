@@ -199,6 +199,8 @@ extension SchemaForm {
                 guard (branch["properties"]?.object?.entries ?? []).allSatisfy({ $0.key == choice || !own.contains($0.key) }) else { return false }
                 let asked = branch["required"]?.array?.map(\.string) ?? []
                 guard asked.allSatisfy({ name in name == choice || brought.contains { $0.key == name } }) else { return false }
+                // A group there can have choices and lists of its own, which nothing checks.
+                guard brought.allSatisfy({ $0.value["properties"] == nil && $0.value["type"] != "object" }) else { return false }
                 settings += brought
             }
         }
@@ -237,11 +239,11 @@ extension SchemaForm {
                 kept[name] = setting
             }
             result["properties"] = .object(kept)
-            // What a choice brings is read the same way. A list there stays, and is more than the form checks.
+            // What a choice brings is read the same way. A list or a group there stays, and is more than the form checks.
             if var choices = schema["dependencies"]?.object {
                 for (choice, rule) in choices.entries {
                     guard var rule = rule.object, let branches = rule["oneOf"]?.array else { continue }
-                    rule["oneOf"] = .array(branches.map { $0["properties"]?.object?.entries.contains { $0.value["type"] == "array" } == true ? $0 : plain($0, path) })
+                    rule["oneOf"] = .array(branches.map { $0["properties"]?.object?.entries.contains { ["array", "object"].contains($0.value["type"]?.string) || $0.value["properties"] != nil } == true ? $0 : plain($0, path) })
                     choices[choice] = .object(rule)
                 }
                 result["dependencies"] = .object(choices)

@@ -361,6 +361,13 @@ struct PluginTests {
              "dependencies": {"mode": {"oneOf": [{"properties": {"mode": {"const": "tcp"}, "port": {"type": "number", "default": 1}}}]}}}
             """#
         #expect(SchemaForm.startingConfiguration(json(other)) == nil)
+        let grouped = #"""
+            {"properties": {"mode": {"type": "string", "enum": ["tcp", "udp"], "default": "tcp"}},
+             "dependencies": {"mode": {"oneOf": [
+               {"properties": {"mode": {"const": "tcp"}}},
+               {"properties": {"mode": {"const": "udp"}, "extra": {"type": "object", "properties": {"hosts": {"type": "array"}}}}}]}}}
+            """#
+        #expect(SchemaForm.startingConfiguration(json(grouped)) == nil)
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"port": {"type": "string", "default": "", "if": {}, "then": {"minLength": 1}}}}"#)))
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"a": {"type": "string", "oneOf": [{"minLength": 1}]}}}"#)))
         #expect(!SchemaForm.showsAll(json(#"{"properties": {"a": {"type": "string"}}, "allOf": [{"required": ["a"]}]}"#)))
