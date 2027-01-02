@@ -14,7 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { About } from '@/plugins/About'
 import { PluginIcon } from '@/plugins/PluginIcon'
 import { addressOf } from '@/plugins/PluginList'
-import type { Change, Plugin } from '@/plugins/model'
+import { hasUpdate, type Change, type Plugin } from '@/plugins/model'
 import { usePlugin } from '@/plugins/usePlugins'
 import { alongWith, useInstallOf } from '@/plugins/useInstallOf'
 import { appPath } from '@/home/model'
@@ -304,7 +304,7 @@ function Enabled({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed
 /** Null when there are none, so that the page has no menu. */
 function useMenuItems(e: Plugin, onUninstall: () => void) {
   const install = useInstallOf(e)
-  const update = !e.change && e.installed?.update
+  const update = hasUpdate(e) && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
   // Not while the server holds this one where it is.
   const canChoose = e.isListed && !e.installed?.blockedUpdate && e.change?.step !== 'working'
