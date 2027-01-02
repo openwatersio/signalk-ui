@@ -20,8 +20,12 @@ const toasts = (page: Page) => page.getByRole('region', { name: 'New notificatio
 /** An emergency, or an alarm nobody has answered for a minute. */
 const takeover = (page: Page) => page.locator('[data-takeover]')
 
+/** In the menu, or the bell on a phone. */
 const inMenu = (page: Page) =>
-  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
+  page
+    .locator('nav[aria-label=Main], [data-page-bar]')
+    .getByRole('link', { name: /^Notifications/ })
+    .first()
 
 /** The answer to a question src/server/connection.ts asks once the server has sent the notifications the boat has. */
 const isAnswer = (message: string | Buffer) => String(message).includes('"all-notified"')
@@ -261,7 +265,10 @@ test('someone who can see the boat sees its alarms while signing in', async ({ b
     const visitor = await context.newPage()
     await visitor.goto('./#/sign-in')
     await expect(visitor.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
-    await expect(toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+    const alarm = toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })
+    await expect(alarm).toBeVisible()
+    await visitor.setViewportSize({ width: 390, height: 760 })
+    await expect.poll(async () => (await alarm.boundingBox())!.y).toBe(0)
   } finally {
     expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
     await context.close()
@@ -664,7 +671,6 @@ test.describe('a failing plugin', () => {
 })
 
 for (const [device, size] of Object.entries({
-  phone: { width: 390, height: 760 },
   tablet: { width: 820, height: 1180 },
   laptop: { width: 1280, height: 800 }
 })) {
@@ -705,8 +711,37 @@ for (const [device, size] of Object.entries({
   })
 }
 
-test('an alarm lets a finger on its way to the page’s bar through, and then takes the next', async ({ page }) => {
+test('an alarm on a phone leaves the page where it is, and lets a finger on its way through', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/settings')
+  const title = page.getByRole('heading', { level: 1 })
+  const before = await title.boundingBox()
+  await page.evaluate(() => {
+    new MutationObserver((_, seeing) => {
+      const answer = document.querySelector('[data-alert-bar] [aria-label=Acknowledge]')
+      if (!answer) return
+      seeing.disconnect()
+      const { x, y, width, height } = answer.getBoundingClientRect()
+      const under = document.elementFromPoint(x + width / 2, y + height / 2)
+      document.body.dataset.first = under?.closest('[data-alert-bar]') ? 'the alarm' : 'the page'
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'the page')
+  expect(await title.boundingBox()).toEqual(before)
+  await expect(inMenu(page)).toBeInViewport({ ratio: 1 })
+  // Nothing of the page is under it, so its end can be reached.
+  await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+  const line = (await page.locator('[data-alert-bar]').boundingBox())!
+  expect([line.x, line.width, line.y + line.height]).toEqual([0, 390, 760])
+  const main = (await page.locator('main').boundingBox())!
+  expect(main.y + main.height).toBeCloseTo(line.y, 0)
+  await toasts(page).getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(page.locator('[data-alert-bar]')).toHaveCount(0)
+})
+
+test('an alarm lets a finger on its way to the page’s bar through, and then takes the next', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
   await open(page)
   const more = page.locator('main').getByRole('button', { name: 'More', exact: true })
   const { x, y, width, height } = (await more.boundingBox())!
@@ -1007,8 +1042,63 @@ test('an alarm can be closed while Signal K can’t be reached', async ({ page }
   await expect(alarm).toHaveCount(0)
 })
 
-test('an alarm keeps an open sheet where it was for a touch on its way', async ({ page }) => {
+test('an alarm at the foot of a phone leaves an open sheet where it was for a touch on its way', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Search' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Search' })
+  await expect(sheet).toBeVisible()
+  await page.evaluate(() => {
+    new MutationObserver((_, seeing) => {
+      if (!document.querySelector('[data-alert-bar]')) return
+      seeing.disconnect()
+      const under = [5, 30, 55].map((up) => document.elementFromPoint(195, innerHeight - up))
+      document.body.dataset.first = String(under.every((each) => each?.closest('[role=dialog]')))
+      // From then on, how much of what is beside the sheet shows between it and the alarm, in every frame.
+      let most = -Infinity
+      const measure = () => {
+        const bar = document.querySelector('[data-alert-bar]')
+        const sheet = document.querySelector('[role=dialog]')
+        if (!bar || !sheet) return
+        most = Math.max(most, bar.getBoundingClientRect().y - sheet.getBoundingClientRect().bottom)
+        document.body.dataset.most = String(most)
+        requestAnimationFrame(measure)
+      }
+      measure()
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await says({ [FAST]: DRAGGING })
+  await expect(page.locator('body')).toHaveAttribute('data-first', 'true')
+  await expect(page.locator('[data-takes-touches]')).toBeAttached()
+  const line = (await page.locator('[data-alert-bar]').boundingBox())!
+  await expect
+    .poll(async () => (await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)
+    .toBeCloseTo(line.y, 0)
+  expect(await page.evaluate(() => Number(document.body.dataset.most))).toBeLessThan(1)
+})
+
+test('a warning on a phone covers nothing of an open sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, './#/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Search' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Search' })
+  await expect(sheet).toBeVisible()
+  await says({ [LOW]: LOW_FUEL })
+  const warning = toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })
+  await expect(warning).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [bar, its] = [(await page.locator('[data-alert-bar]').boundingBox())!, (await sheet.boundingBox())!]
+      return its.y - bar.y - bar.height
+    })
+    .toBeGreaterThan(-1)
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(warning).toBeVisible()
+})
+
+test('an alarm keeps an open sheet where it was for a touch on its way', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
   await open(page, './#/')
   await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
@@ -1125,15 +1215,10 @@ test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an
   await more.click()
   await says({ [FAST]: DRAGGING })
   await expect(alarm).toBeVisible()
-  const bottom = async () => {
-    const { y, height } = (await alarm.boundingBox())!
-    return y + height
-  }
-  const top = async (it: Locator) => (await it.boundingBox())!.y
-  // The menu slides out of the way.
-  await expect
-    .poll(async () => (await top(page.getByRole('menuitem').first())) - (await bottom()))
-    .toBeGreaterThanOrEqual(0)
+  const box = async (it: Locator) => (await it.boundingBox())!
+  /** How far something ends above the alarm, which is at the foot. */
+  const above = async (it: Locator) => (await box(alarm)).y - (await box(it)).y - (await box(it)).height
+  await expect.poll(() => above(page.getByRole('menuitem').last())).toBeGreaterThanOrEqual(0)
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await says({ [FAST]: OVER })
   await expect(alarm).toHaveCount(0)
@@ -1142,13 +1227,16 @@ test('an alarm keeps clear of an open menu’s items, of a sheet, and of what an
   await expect(sheet).toBeVisible()
   await says({ [FAST]: DRAGGING })
   await expect(alarm).toBeVisible()
-  await expect.poll(async () => (await top(sheet)) - (await bottom())).toBeGreaterThanOrEqual(0)
-  // A phone on its side.
+  await expect.poll(() => above(sheet)).toBeGreaterThan(-1)
+  // A small phone on its side has it at the foot too.
   await page.setViewportSize({ width: 740, height: 320 })
+  await expect.poll(() => above(sheet)).toBeGreaterThan(-1)
+  // A larger one has it at the top.
+  await page.setViewportSize({ width: 844, height: 320 })
   await expect
     .poll(async () => {
-      const { y, height } = (await sheet.boundingBox())!
-      return y >= (await bottom()) && y + height <= 320
+      const [{ y, height }, bar] = [await box(sheet), await box(alarm)]
+      return y >= bar.y + bar.height && y + height <= 320
     })
     .toBe(true)
 })
@@ -1185,7 +1273,9 @@ test('an alarm covers no title of a page that has only a message', async ({ page
       await expect(toast).toBeVisible()
       await expect(async () => {
         const [words, over] = [(await page.getByText(title).boundingBox())!, (await toast.boundingBox())!]
-        expect(over.y + over.height).toBeLessThanOrEqual(words.y)
+        // It is at the foot of a phone.
+        if (size.width < 768) expect(words.y + words.height).toBeLessThanOrEqual(over.y)
+        else expect(over.y + over.height).toBeLessThanOrEqual(words.y)
       }).toPass({ timeout: 5000 })
     }
   }

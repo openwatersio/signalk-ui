@@ -12,7 +12,7 @@ test('signs in, after a wrong password', async ({ page }) => {
   await expect(page.getByRole('alert')).toBeVisible()
   await page.getByLabel('Password').fill('admin')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
 })
 
 test('opens an address from an earlier release after signing in', async ({ page }) => {

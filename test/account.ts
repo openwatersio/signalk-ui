@@ -5,10 +5,10 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** Opens what each person chooses, the way people do. */
 export async function openSettings(page: Page) {
   const settings = menu(page).getByRole('link', { name: 'Settings', exact: true })
-  const more = menu(page).getByRole('button', { name: 'More' })
+  const more = menu(page).getByRole('button', { name: 'Menu' })
   await expect(settings.or(more).first()).toBeVisible()
   if (await settings.isVisible()) return settings.click()
-  // A phone's bar has no room for it beside a few dashboards.
+  // A phone has it in the menu of the row under a dashboard.
   await more.click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
 }

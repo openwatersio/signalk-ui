@@ -203,6 +203,7 @@ The cases every app follows are the limits in [notifications.json](../../test/co
 Whatever needs an answer, or joins Notifications while the UI is open, also shows over the page, for whoever would see it in the list. What the boat raises is the banner, and Signal K's own business is a toast.
 
 - **The banner covers the page's own bar,** as wide as the page beside the menu, and at the top of an open app. It is filled with the color of its priority: red for an emergency or alarm, amber for a warning and blue for an alert. In the night colors all of them are red or orange, told apart by their icons and words. It shows the icon, the message, the priority with how long ago, and its answers at the end. A message takes two lines at most, and with two the banner reaches a little below the page's own bar.
+- **On a phone it covers no bar.** What stays is a line [above the menu's row](navigation.md#on-a-phone), or at the foot of a page without one, with room of its own. With a sheet open it is under the sheet. What leaves by itself is under the page's bar, or above an open sheet. Over the sign-in page it is at the top, as on any screen.
 - **For its first 0.7 seconds a touch goes through it** to the page's own bar. When another notification takes its place, or the same one gets worse, a touch does nothing for as long, so nobody answers one they haven't read.
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing plugins.

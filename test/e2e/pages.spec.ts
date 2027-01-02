@@ -84,34 +84,6 @@ const carry = async (page: Page, from: Locator, to: Locator) => {
 }
 const tile = (page: Page, name: string) => page.locator('main ul > li').filter({ hasText: name })
 
-test('a phone shows five places, and keeps Notifications in its bar when there are more', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 760 })
-  const extra = (name: string) => ({ id: name.toLowerCase(), name, items: [] })
-  await seed([{ items: [FREEBOARD] }])
-  await page.goto('./')
-  await expect(places(page)).toHaveText(['Home', 'Data', 'Plugins', 'Notifications', 'Settings'])
-  await seed(TWO)
-  await page.reload()
-  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Data', 'Notifications', 'More'])
-  await seed([...TWO, extra('Electrical'), extra('Tanks'), extra('Anchor')])
-  await page.reload()
-  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Electrical', 'Notifications', 'More'])
-
-  const more = menu(page).getByRole('button', { name: 'More' })
-  await more.click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Plugins', 'Data', 'Anchor', 'Tanks'])
-  // The next dashboard is nearest to the button, and a line parts the dashboards from the rest.
-  await expect(page.getByRole('menu').locator('> *').nth(3)).toHaveRole('separator')
-  await page.getByRole('menuitem', { name: 'Tanks' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Tanks' })).toBeVisible()
-  await expect(more).toHaveAttribute('aria-current', 'page')
-  await expect(place(page, 'Home')).not.toHaveAttribute('aria-current')
-  // The narrowest phones have the same five, and nothing runs off the side.
-  await page.setViewportSize({ width: 320, height: 600 })
-  await expect(places(page)).toHaveCount(5)
-  expect(await menu(page).evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBe(0)
-})
-
 test('a menu down the side scrolls when it has more than fits', async ({ page }) => {
   const many = Array.from({ length: 14 }, (_, index) => ({ id: `d${index}`, name: `Deck ${index}`, items: [] }))
   await seed([...TWO, ...many])
@@ -137,7 +109,7 @@ test('shows only Home until it knows which dashboards were saved', async ({ page
   await (await apps).finished()
   // Long enough for what has come to be drawn. The dashboards of a new Home would show by now.
   await page.waitForTimeout(500)
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(places(page)).toHaveText(['Home', 'Data', 'Plugins', 'Notifications', 'Settings'])
   answer()
   await expect(places(page)).toHaveText(['Home', 'Sailing', 'Data', 'Plugins', 'Notifications', 'Settings'])
@@ -556,42 +528,6 @@ test('dragging past the first on an upright tablet puts it first', async ({ page
   await expect(page.locator('[role=menu]')).toHaveCount(0)
 })
 
-test('on a phone a dashboard is dragged from More to the bar, and back', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 760 })
-  const extra = (name: string) => ({ id: name.toLowerCase(), name, items: [] })
-  await seed([...TWO, extra('Electrical'), extra('Tanks'), extra('Anchor')])
-  await page.goto('./')
-  await edit(page)
-  const more = menu(page).getByRole('button', { name: 'More' })
-  const inMore = (name: string) => page.getByRole('menuitem', { name, exact: true })
-  await more.click()
-  await carry(page, inMore('Tanks'), place(page, 'Sailing'))
-  await page.mouse.up()
-  await expect(places(page)).toHaveText(['Home', 'Tanks', 'Sailing', 'Notifications', 'More'])
-  await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Plugins', 'Data', 'Anchor', 'Electrical'])
-
-  // Held over More, it opens.
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[role=menu]')).toHaveCount(0)
-  await carry(page, place(page, 'Tanks'), more)
-  await expect(inMore('Anchor')).toBeVisible()
-  // It has finished opening.
-  await page.waitForTimeout(300)
-  const to = (await inMore('Anchor').boundingBox())!
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 })
-  await page.mouse.up()
-  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Electrical', 'Notifications', 'More'])
-  await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Plugins', 'Data', 'Tanks', 'Anchor'])
-  await done(page)
-  expect((await stored()).pages.map(({ id }: { id: string }) => id)).toEqual([
-    'home',
-    'sail',
-    'electrical',
-    'anchor',
-    'tanks'
-  ])
-})
-
 test('Cancel leaves the dashboards as they were, and Escape loses nothing that was changed', async ({ page }) => {
   await seed(TWO)
   await page.goto('./#/dashboard/sailing')
@@ -704,14 +640,15 @@ test('the name has room at every size, and the page under it doesn’t move', as
     for (const address of ['./#/', './#/dashboard/sailing']) {
       await page.goto(address)
       const icon = tile(page, 'Freeboard-SK').locator('img, svg').first()
-      // What the boat is doing shows under its name once its data has come.
-      if (address === './#/') await expect(page.locator('main h1 + p')).toContainText(' · ')
+      // What the boat is doing shows under its name once its data has come. A phone has only the name.
+      if (width < 768) await expect(page.locator('main h1')).toHaveText(address === './#/' ? 'Home' : 'Sailing')
+      else if (address === './#/') await expect(page.locator('main h1 + p')).toContainText(' · ')
       else await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
       // A window that was just resized can still be laid out for its old size.
       await expect(page.locator('main [data-board]')).toHaveCount(width >= 820 ? 1 : 0)
       const before = (await icon.boundingBox())!
       await edit(page)
-      expect((await naming(page).boundingBox())!.width).toBeGreaterThan(200)
+      expect((await naming(page).boundingBox())!.width).toBeGreaterThan(width < 768 ? 75 : 200)
       // A window that was just resized can still be changing how the dashboard is laid out.
       await expect.poll(async () => Math.abs(((await icon.boundingBox())?.y ?? Infinity) - before.y)).toBeLessThan(2)
       expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0)
@@ -723,7 +660,7 @@ test('the name has room at every size, and the page under it doesn’t move', as
 test('an app added from the launcher goes on the dashboard that is showing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'two', name: 'Second', items: [] }])
   await page.goto('./#/?page=two')
-  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('button', { name: 'KIP on this dashboard' }).click()
   await page.keyboard.press('Escape')
   await expect(tile(page, 'KIP')).toBeVisible()
@@ -731,7 +668,7 @@ test('an app added from the launcher goes on the dashboard that is showing', asy
   // Another page has its own icon of it, and taking that off leaves this one.
   await place(page, 'Home').click()
   const onPage = page.getByRole('button', { name: 'KIP on this dashboard' })
-  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await onPage.click()
   await expect.poll(async () => (await stored()).pages?.[0]?.items).toMatchObject([FREEBOARD, KIP])
   await onPage.click()

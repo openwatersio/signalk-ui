@@ -81,6 +81,8 @@ export interface FrameShown {
 }
 
 interface FramePageProps {
+  /** The dashboard's id. */
+  on: string
   /** Hidden, the apps keep running but draw nothing, so coming back to them is instant. */
   isShown: boolean
   /** In the order they are arranged in. */
@@ -173,6 +175,7 @@ const keyOf = ({ id, app }: FrameShown) => `${id} ${app}`
  * each is the same element in every arrangement and while hidden.
  */
 export function FramePage({
+  on,
   isShown,
   frames,
   arrangement,
@@ -239,7 +242,7 @@ export function FramePage({
           !isPlaced &&
           !!children &&
           (isPanel ? (
-            <Panel over={box} summary={summary} context={context} isEditing={isEditing}>
+            <Panel key={on} on={on} over={box} summary={summary} context={context} isEditing={isEditing}>
               {children}
             </Panel>
           ) : (

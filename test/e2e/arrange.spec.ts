@@ -120,19 +120,19 @@ test('the launcher finds every app, puts one back, and lists the last used first
   await expect(page.getByRole('link', { name: 'KIP' })).toHaveCount(0)
 
   await page.keyboard.press('ControlOrMeta+k')
-  const launcher = page.getByRole('dialog', { name: 'Apps' })
-  await launcher.getByLabel('Search apps').fill('ki')
+  const launcher = page.getByRole('dialog', { name: 'Search' })
+  await launcher.getByLabel('Search apps and dashboards').fill('ki')
   await expect(launcher.getByRole('link')).toHaveText(['KIP'])
   const onHome = launcher.getByRole('button', { name: 'KIP on this dashboard' })
   await expect(onHome).toHaveAttribute('aria-pressed', 'false')
   await onHome.click()
   await expect(onHome).toHaveAttribute('aria-pressed', 'true')
-  await launcher.getByLabel('Search apps').press('Enter')
+  await launcher.getByLabel('Search apps and dashboards').press('Enter')
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel', 'KIP'])
-  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(launcher.getByRole('link').first()).toHaveText('KIP')
   await launcher.getByRole('button', { name: 'Name', exact: true }).click()
   await expect(launcher.getByRole('link').first()).not.toHaveText('KIP')
@@ -240,7 +240,7 @@ test('shows every app when the boat’s layout can’t be read', async ({ page }
   await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'KIP on this dashboard' })).toHaveCount(0)
 })
@@ -258,7 +258,7 @@ test('says so when someone’s own layout can’t be read', async ({ page }) => 
 })
 
 test.describe('by touch', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 420 } })
+  test.use({ hasTouch: true, viewport: { width: 390, height: 260 } })
 
   /** A finger held on an app, then slid to another and lifted. */
   const touchDrag = async (page: Page, from: string, to: string, holdMs: number) => {
@@ -267,7 +267,7 @@ test.describe('by touch', () => {
       const box = (await page.locator('main ul > li', { hasText: name }).boundingBox())!
       return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
     }
-    // The header fills this short screen, so the apps start below it. A finger can only land on what is in view.
+    // A finger can only land on what is in view, and little is on this short screen.
     await page.locator('main ul > li', { hasText: from }).scrollIntoViewIfNeeded()
     const start = await center(from)
     const end = await center(to)
@@ -326,7 +326,8 @@ test.describe('by touch', () => {
     await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
     // A touch drag ends without a click, so nothing is left waiting to take this one.
     await page.waitForTimeout(150)
-    await page.getByRole('button', { name: 'Cancel' }).press('Enter')
+    await page.locator('main').getByRole('button', { name: 'More' }).press('Enter')
+    await page.getByRole('menuitem', { name: 'Cancel' }).press('Enter')
     await expect.poll(() => order(page)).toEqual(KNOWN)
   })
 

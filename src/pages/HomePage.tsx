@@ -4,6 +4,7 @@ import { cn } from 'cn'
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Maximize2,
   Pencil,
   Plus,
@@ -12,10 +13,12 @@ import {
   SkipForward,
   Trash2,
   User,
-  Users
+  Users,
+  X
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { useIsNarrow } from '@/app/phoneSize'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Confirm } from '@/components/Confirm'
@@ -163,7 +166,7 @@ export function HomePage() {
   /** Goes to a dashboard of `among`, which is the dashboards as they are about to be. */
   const show = (index: number, among: Pages[]) => go(dashboardLink(dashboardPlaces(among), index, paramsNow()))
   // The menu has the dashboards on every page. While this one is open it shows them as they are being changed.
-  const { setShown, setFound, setArrange } = useSharedDashboards()
+  const { setShown, setFound, setActions } = useSharedDashboards()
   const isListed = !layout.isPending && !layout.error && !!apps.data && (!layout.isDefault || isRead)
   useLayoutEffect(() => setShown(isListed ? pages : undefined), [setShown, isListed, pages])
   useLayoutEffect(() => () => setShown(undefined), [setShown])
@@ -199,27 +202,30 @@ export function HomePage() {
   const box = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(box)
   const isPlaced = arrangement === 'placed'
+  const isNarrow = useIsNarrow()
   const isUpright = useIsUpright(box)
   const grid = isUpright ? UPRIGHT : WIDE
   // Compared with what editing started from. What's saved can change underneath, from another device.
   const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string; isNamed: boolean }>()
-  const isChanged = !!draft && draft !== from?.pages
+  const isEditing = !!draft
+  const isChanged = isEditing && draft !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        setIsFinding(true)
-      }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
       const hasSheet = !!setting || !!appSetting || isAdding || isAddingPage || isRemoving
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        // What it finds can be another dashboard, and going there closes settings that weren't saved.
+        if (!isEditing && !hasSheet) setIsFinding(true)
+      }
       // So it is with a popup open over the page, which Escape closes.
       const inPopup = event.target instanceof Element && !!event.target.closest('[role="dialog"]')
       if (event.key === 'Escape' && !isChanged && !hasSheet && !inPopup) setDraft(undefined)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
+  }, [isEditing, isChanged, setting, appSetting, isAdding, isAddingPage, isRemoving])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
   // So are the pages a new Home has, and one saved by the name of its template. Without that data they would be saved
@@ -268,12 +274,14 @@ export function HomePage() {
     const ids = pageIds(pages)
     move.current = (id, to) => changeDashboards(movePage(pages, ids.indexOf(id), ids.indexOf(to)))
   })
-  const isEditing = !!draft
   useLayoutEffect(() => {
-    if (!isEditing) return
-    setArrange((id, to) => move.current?.(id, to))
-    return () => setArrange(undefined)
-  }, [isEditing, setArrange])
+    setActions(
+      isEditing
+        ? { arrange: (id, to) => move.current?.(id, to), add: () => setIsAddingPage(true) }
+        : { find: () => setIsFinding(true) }
+    )
+    return () => setActions(undefined)
+  }, [isEditing, setActions])
   const naming = useRef<HTMLInputElement>(null)
   const addDashboards = (made: Partial<Pages>[]) => {
     // From an empty dashboard it can be added without editing first.
@@ -324,10 +332,13 @@ export function HomePage() {
       (error: Error) => toast.error('Couldn’t save it for everyone', { description: error.message })
     )
   }
+  // A phone's bar has the name beside it.
+  const look = isNarrow ? ({ size: 'icon', 'aria-label': 'Done', title: 'Done' } as const) : {}
+  const doneText = isNarrow ? <Check /> : 'Done'
   const doneButton =
     isChanged && saveForBoat ? (
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button {...look} />}>{doneText}</DropdownMenuTrigger>
         <DropdownMenuContent align="end" aria-label="Save this layout">
           <DropdownMenuItem onClick={saveForMe}>
             <User /> Save for me
@@ -338,7 +349,9 @@ export function HomePage() {
         </DropdownMenuContent>
       </DropdownMenu>
     ) : (
-      <Button onClick={saveForMe}>Done</Button>
+      <Button {...look} onClick={saveForMe}>
+        {doneText}
+      </Button>
     )
   const page = pages[current]
   const name = pageName(page, current)
@@ -361,7 +374,7 @@ export function HomePage() {
       page={page}
       index={current}
       field={naming}
-      isInBar={isFramed && arrangement !== 'panel'}
+      isInBar={isFramed || isNarrow}
       onChange={(change) => setDraft((now) => now && changePage(now, current, change))}
     />
   )
@@ -370,8 +383,10 @@ export function HomePage() {
       <Page
         wide
         narrow
-        // A phone's bar has no room for the name beside what ends the editing.
-        compact={isFramed && !(draft && arrangement === 'panel')}
+        isDashboard
+        compact={isFramed}
+        inBar={isNarrow}
+        hidesBell={!!draft}
         fill={isFramed}
         tall={isPlaced}
         // The first is headed by the boat, and the others by their own names.
@@ -379,11 +394,19 @@ export function HomePage() {
         name={current === 0 && !isFramed ? (boat ?? 'Home') : name}
         heading={
           draft && page ? (
-            current === 0 && !isFramed ? (
+            current === 0 && !isFramed && !isNarrow ? (
               <Header heading={heading} />
             ) : (
               heading
             )
+          ) : isNarrow ? (
+            // The dashboard's own name is in the row under it.
+            <>
+              <h1 className="sr-only">{name}</h1>
+              <p data-on-photo className="truncate px-1 text-lg font-semibold">
+                {boat ?? 'Signal K'}
+              </p>
+            </>
           ) : isFramed ? (
             <h1 className="flex min-w-0 items-center gap-2 px-1 text-lg font-semibold">
               <PageIcon page={page} index={current} className="size-5 flex-none text-muted-foreground" />
@@ -404,7 +427,7 @@ export function HomePage() {
               <Button variant="raised" size="icon" aria-label="Add" title="Add" onClick={() => setIsAdding(true)}>
                 <Plus />
               </Button>
-              {isChanged && (
+              {isChanged && !isNarrow && (
                 <Button variant="raised" onClick={stop}>
                   Cancel
                 </Button>
@@ -442,15 +465,32 @@ export function HomePage() {
                   </ButtonLink>
                 )
               )}
-              <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
-                <Search />
-              </Button>
+              {/* A phone has it in the row under the dashboard. */}
+              {!isNarrow && (
+                <Button
+                  variant="raised"
+                  size="icon"
+                  aria-label="Search"
+                  title="Search"
+                  onClick={() => setIsFinding(true)}
+                >
+                  <Search />
+                </Button>
+              )}
             </>
           )
         }
         menu={
           draft ? (
             <>
+              {isChanged && isNarrow && (
+                <>
+                  <DropdownMenuItem onClick={stop}>
+                    <X /> Cancel
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem
                 disabled={current === 0}
                 onClick={() => changeDashboards(movePage(pages, current, current - 1))}
@@ -577,6 +617,7 @@ export function HomePage() {
                   return (
                     <FramePage
                       key={id}
+                      on={id}
                       isShown={isShown}
                       arranging={isShown ? arranging : undefined}
                       frames={all.map((its): FrameShown => {

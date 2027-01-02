@@ -180,8 +180,11 @@ html[data-photo]
  * The buttons in a page's bar keep their glass, since the page scrolls under them.
  */
 html[data-photo='soft'] nav[aria-label='Main'],
-html[data-photo='soft'] nav[aria-label='Main'] [data-slot='button'],
 html[data-photo='soft'] main :is([data-slot='button'], [data-glass]):not([data-page-bar] *) {
+  backdrop-filter: none;
+}
+/* The row under a dashboard is glass already. */
+html[data-photo] nav[aria-label='Main'] [data-slot='button'] {
   backdrop-filter: none;
 }
 /* These are over other words: a list of choices over a sheet that is already glass, a toast over anything, and the bar that saves a form over the form. */

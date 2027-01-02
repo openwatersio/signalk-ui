@@ -25,7 +25,7 @@ for (const [when, change] of [
 test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(menu.getByRole('link')).toHaveText(MENU)
   // This UI is an app to the server too, and isn't one of its own.
   await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
@@ -41,7 +41,7 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 
   await menu.getByRole('link', { name: 'Home' }).click()
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
   await expect(app).toHaveCount(0)
 })
 
@@ -134,13 +134,15 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
   await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
 
+  // A phone has the bell at the top, and Settings in the menu of its row.
   await page.setViewportSize({ width: 390, height: 760 })
   await expect(menu).toHaveCount(0)
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(menu.getByRole('link')).toHaveText(MENU)
-  await expect(notifications).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
-  await menu.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Notifications' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
+  await menu.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
@@ -164,7 +166,7 @@ test('says so when an app isn’t there', async ({ page }) => {
   await page.goto('#/apps/not-installed')
   await expect(page.getByText('This app isn’t here')).toBeVisible()
   await page.getByRole('link', { name: 'See the boat’s apps' }).click()
-  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
 })
 
 test.describe('for people who aren’t admins', () => {
@@ -263,7 +265,7 @@ test.describe('for people who aren’t admins', () => {
       .click()
     await visitor.getByRole('link', { name: 'Sign in' }).click()
     await visitor.getByRole('link', { name: 'Continue without signing in' }).click()
-    await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
+    await expect(visitor.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
 
     // A page that needs an admin asks, then carries on to where they were going, from an old address too.
     await visitor.goto('#/addons?q=udp')
@@ -318,22 +320,14 @@ test.describe('the bar over an app', () => {
       const app = (await page.locator('iframe[title="KIP"]').boundingBox())!
       expect([app.x, app.width, app.y + app.height]).toEqual([0, size.width, size.height])
       await more.click()
-      await expect(page.getByRole('menuitem')).toHaveText([
-        'Data',
-        'Plugins',
-        /^\s*Notifications/,
-        'Settings',
-        'Reload',
-        'Open in new tab'
-      ])
+      await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', 'Settings', 'Reload', 'Open in new tab'])
       await page.getByRole('menuitem', { name: 'Data' }).click()
       await expect(page).toHaveURL(/#\/data$/)
-      await expect(main).toBeVisible()
     }
     // One that is gone still leads elsewhere.
     await page.goto('./#/apps/not-installed')
     await more.click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', /^\s*Notifications/, 'Settings'])
+    await expect(page.getByRole('menuitem')).toHaveText(['Data', 'Plugins', 'Settings'])
   })
 
   test('leads back to the page before, whatever was done in the app', async ({ page }) => {

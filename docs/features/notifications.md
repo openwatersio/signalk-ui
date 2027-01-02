@@ -31,7 +31,7 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
 - **The whole screen** shows an emergency at once, and an alarm that nobody has answered for a minute, over whatever is open. Acknowledge takes it away on every device. Silence stops the sound and puts the alarm back in its bar. Touching the message opens the value it's about. What it covered is as it was afterwards. At night the screen stays dark, with only the words and buttons in red.
 - **A toast** tells admins that someone wants access, or that an update or a plugin needs them. An access request stays until it is answered, and touching it opens it in Notifications. The others leave after a few seconds.
-- **Notifications in the main menu** leads to the list from every page. On a phone, an open app has it in its More menu. It counts what is waiting and takes the color of the most urgent.
+- **Notifications in the main menu** leads to the list from every page. On a phone it is a bell in the top right corner, over an open app too. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. Touching the mark on a level opens the notification. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
 

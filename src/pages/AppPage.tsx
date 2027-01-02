@@ -3,7 +3,7 @@ import { cn } from 'cn'
 import { ExternalLink, RotateCw } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { NAVIGATION, SETTINGS } from '@/app/navigation'
-import { NotificationsItem } from '@/app/Notifications'
+import { NotificationsBell } from '@/app/Notifications'
 import { useIsPhoneSize } from '@/app/phoneSize'
 import { useTitle } from '@/app/title'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -40,7 +40,9 @@ export function AppPage() {
       className={cn(
         'flex h-full flex-col',
         // The app can't tell where the camera and the system's own bar are.
-        isPhoneSize && 'pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
+        // Under it, the main menu's frame keeps clear of that on a phone held upright.
+        isPhoneSize &&
+          'pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]'
       )}
     >
       <div ref={bar} data-page-bar className="flex flex-none items-center gap-2 border-b bg-card px-3 py-1.5">
@@ -71,6 +73,7 @@ export function AppPage() {
             )}
           </MoreMenu>
         )}
+        {isPhoneSize && <NotificationsBell />}
       </div>
       <div ref={frame} className="min-h-0 flex-1 overflow-y-auto">
         <Loaded query={apps} what="this app">
@@ -92,7 +95,7 @@ export function AppPage() {
   )
 }
 
-/** The main menu's places after the dashboards, which Back leads to. */
+/** The main menu's places after the dashboards, which Back leads to. Notifications has its bell beside this. */
 function Places() {
   const isAdmin = useIsAdmin()
   const item = ({ label, icon: Icon, to }: typeof SETTINGS) => (
@@ -103,7 +106,6 @@ function Places() {
   return (
     <>
       {NAVIGATION.filter(({ admins }) => isAdmin || !admins).map(item)}
-      <NotificationsItem />
       {item(SETTINGS)}
     </>
   )

@@ -23,6 +23,8 @@ interface RowProps {
   to?: string
   /** Goes along to the page at `to`, in its history entry. */
   state?: unknown
+  /** As it goes to `to`, such as closing what it is in. */
+  onOpen?: () => void
   /** Marks the row whose page is open beside the list. */
   current?: boolean
   /** A page outside this UI, such as the standard admin UI's. */
@@ -47,6 +49,7 @@ export function Row({
   end,
   to,
   state,
+  onOpen,
   current,
   href,
   action,
@@ -89,7 +92,7 @@ export function Row({
         <Link
           to={to}
           state={state}
-
+          onClick={onOpen}
           aria-current={current ? 'page' : undefined}
           className="flex min-w-0 flex-1 items-center gap-3 outline-none after:absolute after:inset-0"
         >
@@ -101,7 +104,7 @@ export function Row({
     )
   if (to)
     return (
-      <Link to={to} state={state} aria-current={current ? 'page' : undefined} className={style}>
+      <Link to={to} state={state} onClick={onOpen} aria-current={current ? 'page' : undefined} className={style}>
         {content}
       </Link>
     )
