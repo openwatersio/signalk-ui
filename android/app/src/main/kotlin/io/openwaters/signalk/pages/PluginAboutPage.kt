@@ -110,6 +110,8 @@ fun PluginAboutPage(session: Session, id: String, pictures: ImageLoader, onBack:
             tries++
             // What couldn't be read of the boat or its store is asked again too, and says so again when it still can't.
             if (state.plugins.isPending || state.plugins.isStorePending) try { session.reloadHousekeeping() } catch (_: IOException) {}
+            // So is the store's offer, which is all there is to know of a plugin the boat doesn't have.
+            if (needsStore) session.loadCatalog()
         },
         onOpen,
     )
