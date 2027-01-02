@@ -11,6 +11,12 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowSize
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.string
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -122,6 +128,11 @@ class AnsweringTest {
     @Volatile private var canRestart = true
     /** What the web saved of Home for whoever is signed in. */
     @Volatile private var home = "{}"
+    /** And for everyone. */
+    @Volatile private var everyones = "{}"
+    @Volatile private var saving = 200
+    /** What saving the dashboards of whoever is signed in answers, where it isn't the same. */
+    @Volatile private var savingOwn: Int? = null
     private val full = FullScreen()
     private val leaving = Leaving()
     /** The last question about the page that got an answer. */
@@ -165,7 +176,14 @@ class AnsweringTest {
             path == "/skServer/plugins" && plugins != null -> json(plugins!!)
             path == "/skServer/webapps" -> json("[]", webapps)
             path == "/signalk/v1/applicationData/user/signalk-ui/1.0.0" -> json(home)
-            path == "/signalk/v1/applicationData/global/signalk-ui/1.0.0" -> json("{}")
+            path == "/signalk/v1/applicationData/global/signalk-ui/1.0.0" -> json(everyones)
+            path.endsWith("/signalk-ui/1.0.0/home/pages") -> {
+                val status = savingOwn?.takeIf { "/user/" in path } ?: saving
+                if (status != 200) return json("""{"message":"Disk full"}""", status)
+                val kept = """{"home":{"pages":${request.body?.utf8()}}}"""
+                if ("/user/" in path) home = kept else everyones = kept
+                json("\"ApplicationData saved\"")
+            }
             path == "/ui/" && hasWebUI -> json("<!doctype html>")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
             path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
@@ -862,6 +880,167 @@ class AnsweringTest {
         see("Sailing")
         compose.runOnIdle { navigator.showNotifications("wren", "notifications.mob gps.1 2") }
         compose.waitUntil(10_000) { !isThere("Sailing") }
+    }
+
+    private fun choose(choice: String) {
+        compose.onNodeWithContentDescription("More").performClick()
+        button(choice).performClick()
+    }
+
+    /** The dashboard's name in the row under it. The field at the top has it too. */
+    private fun switcher(name: String) = compose.onNode(hasText(name) and hasClickAction() and !hasSetTextAction())
+
+    private fun listed(name: String) = compose.onNode(hasText(name) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+
+    private val name get() = compose.onNodeWithContentDescription("Dashboard name")
+    private fun named(words: String) = compose.waitUntil(10_000) {
+        compose.onAllNodes(hasContentDescription("Dashboard name") and hasText(words)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** The names saved, in order, with - for one that has none. */
+    private fun names(kept: String) = (Json.parseToJsonElement(kept)["home"]["pages"] as? JsonArray)?.map { it["name"].string ?: "-" }
+
+    private fun startEditing() {
+        everyones = """{"home":{"pages":[{"items":[]},{"name":"Sailing","icon":"sailboat","later":1,"items":[{"type":"widget","id":"sog","widget":"number","size":"1x1","paths":{"value":{"path":"navigation.speedOverGround"}}}]}]}}"""
+        hasAlarm = false
+        arrive(first = "Galley tablet")
+        compose.runOnIdle { navigator.go(Place.HOME) }
+        compose.waitUntil(10_000) { isThere("Nothing on this dashboard") }
+        compose.onNodeWithContentDescription("More").performClick()
+        assertFalse("Nothing is their own yet", isThere("Undo my changes"))
+        button("Edit").performClick()
+    }
+
+    /** The boat has a save a moment before the page is done with it. */
+    private fun seeNoEditing() = compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Dashboard name")).fetchSemanticsNodes().isEmpty() }
+
+    private fun editDashboards() {
+        val before = everyones
+        name.performTextInput("Helm")
+        compose.onNodeWithContentDescription("Icon").performClick()
+        compose.onNodeWithContentDescription("Compass").performClick()
+        if (isPhone) {
+            compose.onNodeWithContentDescription("Menu").assertIsNotEnabled()
+            compose.onNodeWithContentDescription("Search").assertIsNotEnabled()
+            assertFalse(isThere("Wren"))
+            switcher("Helm").performClick()
+            button("Add a dashboard").performClick()
+        } else choose("Add a dashboard")
+        // Its name is there to be typed over.
+        named("Dashboard 3")
+        name.performTextInput("Anchor watch ")
+        named("Anchor watch ")
+        name.performImeAction()
+        choose("Move earlier")
+        choose("Move earlier")
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Move earlier").assertIsNotEnabled()
+        compose.runOnIdle { back.onBackPressed() }
+        if (isPhone) { switcher("Anchor watch").performClick(); listed("Sailing").performClick() } else button("Sailing").performClick()
+        named("Sailing")
+        choose("Remove dashboard")
+        see("Remove Sailing?")
+        button("Remove").performClick()
+        named("Helm")
+        assertEquals("It was saved before Done", "{}", home)
+        saving = 500
+        button("Done").performClick()
+        button("Save for me").performClick()
+        see("Couldn’t save Home")
+        see("Disk full")
+        button("Close").performClick()
+        named("Helm")
+        saving = 200
+        button("Done").performClick()
+        button("Save for me").performClick()
+        compose.waitUntil(10_000) { names(home) == listOf("Anchor watch", "Helm") }
+        seeNoEditing()
+        val helm = (Json.parseToJsonElement(home)["home"]["pages"] as JsonArray).last()
+        assertEquals(listOf("home", "compass"), listOf(helm["id"].string, helm["icon"].string))
+        assertEquals(before, everyones)
+        assertEquals("It stays on the one that was showing", Screen.Dashboard("home"), navigator.current)
+
+        // Cancel leaves them as they were, and Back asks first.
+        choose("Edit")
+        name.performTextInput(" two")
+        compose.runOnIdle { back.onBackPressed() }
+        see("Leave without saving?")
+        button("Keep editing").performClick()
+        named("Helm two")
+        choose("Cancel")
+        seeNoEditing()
+        assertEquals(listOf("Anchor watch", "Helm"), names(home))
+
+        // For everyone, their own go.
+        choose("Edit")
+        choose("Move earlier")
+        button("Done").performClick()
+        button("Save for everyone").performClick()
+        compose.waitUntil(10_000) { names(everyones) == listOf("Helm", "Anchor watch") && names(home) == null }
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.waitUntil(10_000) { !isThere("Undo my changes") }
+    }
+
+    /** Everyone has them then, but their own still show, and what opens has to be one of those. */
+    @Test fun dashboardsOfTheirOwnThatCannotBeTakenAwayStay() {
+        startEditing()
+        name.performTextInput("Mine")
+        button("Done").performClick()
+        button("Save for me").performClick()
+        compose.waitUntil(10_000) { names(home) != null }
+        seeNoEditing()
+        val own = home
+        choose("Edit")
+        choose("Move later")
+        savingOwn = 500
+        button("Done").performClick()
+        button("Save for everyone").performClick()
+        see("Disk full")
+        button("Close").performClick()
+        assertEquals(own, home)
+        assertEquals(names(own)!!.reversed(), names(everyones))
+        seeNoEditing()
+        assertEquals("The first of their own shows", Screen.Home, navigator.current)
+    }
+
+    @Test fun dashboardsAreEditedOnAPhone() { startEditing(); editDashboards() }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun dashboardsAreEditedOnATablet() { startEditing(); editDashboards() }
+
+    @Test fun whatTheAppDoesNotKnowOfADashboardStays() {
+        startEditing()
+        choose("Move later")
+        button("Done").performClick()
+        button("Save for everyone").performClick()
+        compose.waitUntil(10_000) { names(everyones) == listOf("Sailing", "Home") }
+        assertTrue(everyones, """"later":1""" in everyones)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun theMenuAsksBeforeItLeavesChangesBehind() {
+        startEditing()
+        name.performTextInput("Helm")
+        go("Data")
+        see("Your changes to the dashboards will be lost.")
+        button("Leave").performClick()
+        compose.waitUntil(10_000) { navigator.current == Screen.Data("") }
+        assertEquals("{}", home)
+        go("Home")
+        compose.onNodeWithContentDescription("More").assertExists()
+    }
+
+    @Test fun aDashboardIsDraggedByItsHandle() {
+        startEditing()
+        switcher("Home").performClick()
+        see("Add a dashboard")
+        listed("Home").performTouchInput {
+            val handle = centerRight.copy(x = right - 36.dp.toPx())
+            swipe(handle, handle.copy(y = handle.y + 60.dp.toPx()), 300)
+        }
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Move later").assertIsNotEnabled()
+        button("Move earlier").assertIsEnabled()
     }
 
     @Test fun aPhoneSearchesDashboardsAndApps() {

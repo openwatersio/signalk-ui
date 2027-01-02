@@ -37,6 +37,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.serialization.json.JsonArray
+import java.io.IOException
 
 class ServersTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -890,6 +892,115 @@ class ServersTest {
         assertNull(session.home.value.error)
         assertEquals(false, session.home.value.isPartial)
         assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
+    }
+
+    private val ownHome = "/signalk/v1/applicationData/user/signalk-ui/1.0.0"
+    private val boatHome = "/signalk/v1/applicationData/global/signalk-ui/1.0.0"
+    private val ownDashboards = "POST $ownHome/home/pages"
+    private val boatDashboards = "POST $boatHome/home/pages"
+    private suspend fun Session.whenHomeIsRead() = withTimeout(5.seconds) { home.first { !it.isLoading } }.home!!
+    private val Session.names get() = home.value.home!!.dashboards(null).map { it.name }
+
+    @Test fun savesOnlyTheDashboards() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val made = session.whenHomeIsRead().saved!!.adding("new")
+        session.save(made)
+        assertEquals(listOf("$ownDashboards ${JsonArray(made.pages)}"), boat.answers)
+        assertEquals(listOf("Home", "Dashboard 2"), session.names)
+        assertEquals(true, session.home.value.hasOwn)
+        // The boat's are as they were.
+        session.undoDashboards()
+        assertEquals("$ownDashboards {}", boat.answers.last())
+        assertEquals(listOf("Home"), session.names)
+        assertEquals(false, session.home.value.hasOwn)
+        session.saveForEveryone(made)
+        assertEquals("$boatDashboards ${JsonArray(made.pages)}", boat.answers.last())
+        assertEquals(listOf("Home", "Dashboard 2"), session.names)
+    }
+
+    @Test fun keepsDashboardsHereForSomeoneWhoCannotSaveThem() = runBlocking<Unit> {
+        val boat = boat().apply { level = "readonly" }
+        val session = add(boat.url).signedIn()
+        session.save(session.whenHomeIsRead().saved!!.adding("new"))
+        assertEquals(emptyList<String>(), boat.answers)
+        session.reloadHome()
+        assertEquals(listOf("Home", "Dashboard 2"), session.names)
+        assertEquals(session.saved.value, SavedServer.from(session.saved.value.json, session.saved.value.signIns.mapValues { it.value.token }))
+        session.undoDashboards()
+        session.reloadHome()
+        assertEquals(listOf("Home"), session.names)
+    }
+
+    @Test fun changesNoDashboardsThatMayBeOld() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val saved = session.whenHomeIsRead().saved!!
+        assertEquals(true, session.home.value.canEdit)
+        // It asks who is signed in first, which can fail by itself.
+        boat.instead["/skServer/loginStatus"] = { boat.json("", 503) }
+        session.reloadHome()
+        assertEquals(false, session.home.value.canEdit)
+        boat.instead.remove("/skServer/loginStatus")
+        session.reloadHome()
+        assertEquals(true, session.home.value.canEdit)
+        boat.instead["/signalk/v1/applicationData/global/signalk-ui/1.0.0"] = { boat.json("", 500) }
+        session.reloadHome()
+        assertEquals(false, session.home.value.canEdit)
+        assertTrue(runCatching { session.save(saved.adding()) }.exceptionOrNull() is IOException)
+        assertEquals(emptyList<String>(), boat.answers)
+    }
+
+    @Test fun givesEveryoneTheirOwnDashboardsAndTakesTheirsAway() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val made = session.whenHomeIsRead().saved!!.adding("new")
+        session.save(made)
+        // A proxy's page isn't an answer, and the only copy has to stay.
+        for (page in listOf("<!doctype html>", "\uFEFF\n<!doctype html>", "", "{}")) {
+            boat.instead[boatHome + "/home/pages"] = { boat.json(page) }
+            assertTrue(runCatching { session.saveForEveryone(made) }.exceptionOrNull() is ServerError)
+        }
+        assertEquals(true, session.home.value.hasOwn)
+        assertEquals(1, boat.answers.size)
+        boat.instead.remove(boatHome + "/home/pages")
+        boat.instead[ownHome + "/home/pages"] = { boat.json("""{"message":"Disk full"}""", 500) }
+        assertEquals("Disk full", (runCatching { session.saveForEveryone(made) }.exceptionOrNull() as OwnDashboardsStay).message)
+        assertEquals(true, session.home.value.hasOwn)
+        boat.instead.remove(ownHome + "/home/pages")
+        session.saveForEveryone(made)
+        assertEquals("$ownDashboards {}", boat.answers.last())
+        assertEquals(false, session.home.value.hasOwn)
+        assertEquals(listOf("Home", "Dashboard 2"), session.names)
+    }
+
+    @Test fun keepsToWhatItKnowsOfTheBoatsDashboards() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        session.save(session.whenHomeIsRead().saved!!.adding("new"))
+        boat.instead[ownHome] = { boat.json("""{"home":{"pages":[{"items":[]},{"items":[]}]}}""") }
+        boat.instead[boatHome] = { boat.json("", 503) }
+        session.reloadHome()
+        assertEquals(true, session.home.value.canEdit)
+        // What the boat has for everyone may be newer than what shows now.
+        session.undoDashboards()
+        assertEquals(listOf("Home"), session.names)
+        assertEquals(false, session.home.value.canEdit)
+        // A proxy's page doesn't say that someone has none of their own.
+        boat.instead.remove(boatHome)
+        boat.instead[ownHome] = { boat.json("<!doctype html>") }
+        session.reloadHome()
+        assertEquals(false, session.home.value.canEdit)
+    }
+
+    @Test fun keepsTheDashboardsWhenTheyCannotBeSaved() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val saved = session.whenHomeIsRead().saved!!
+        boat.instead["/signalk/v1/applicationData/user/signalk-ui/1.0.0/home/pages"] = { boat.json("""{"message":"Disk full"}""", 500) }
+        assertEquals("Disk full", runCatching { session.save(saved.adding()) }.exceptionOrNull()?.message)
+        assertEquals(listOf("Home"), session.names)
+        assertEquals(true, session.home.value.canEdit)
     }
 
     @Test fun opensSettingsWithoutHome() = runBlocking<Unit> {

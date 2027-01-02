@@ -96,9 +96,31 @@ class Dashboard(
 class Home private constructor(
     /** Every app the server has, by name, whether or not a dashboard shows it. */
     val installed: List<BoatApp>,
-    /** This person's dashboards, else the boat's. Missing until someone arranges Home. */
-    private val arranged: List<Dashboard>?,
+    /** This person's dashboards, else the boat's, as they were saved. Missing until someone arranges Home. */
+    val saved: SavedDashboards?,
 ) {
+    private val arranged = saved?.let { saved ->
+        saved.pages.mapIndexed { index, page ->
+            val shown = page["items"].array.mapNotNull { item ->
+                val id = item["id"].string!!
+                when (item["type"].string) {
+                    "app" -> installed.find { it.id == id }?.let { Item.App(it) }
+                    // The web can show an app in place on a dashboard. Here that is its icon.
+                    "frame" -> installed.find { it.id == item["app"].string }?.let { Item.App(it) }
+                    "widget" -> Item.Tile(Widget(id, item))
+                    else -> null
+                }
+            }.distinctBy { it.id }
+            val id = saved.ids[index]
+            // The one everybody starts with has a house until it is given another, wherever it is moved.
+            val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS } ?: FIRST.takeIf { id == FIRST }
+            Dashboard(id, saved.nameAt(index), icon, shown)
+        }
+    }
+
+    /** The same apps with other dashboards, such as the ones someone is changing. */
+    fun showing(saved: SavedDashboards) = Home(installed, saved)
+
     /** One thing on a dashboard. */
     sealed interface Item {
         val id: String
@@ -130,16 +152,14 @@ class Home private constructor(
         val reported = data?.items.orEmpty()
         val live = reported.filterValues { it.value != JsonNull }
         val items = starters(reported.keys, live.keys).map { Item.Tile(Widget.number(it)) } + installed.map { Item.App(it) }
-        return listOf(Dashboard(FIRST, FIRST_NAME, FIRST, items))
+        return listOf(Dashboard(FIRST, SavedDashboards.defaultName(0), FIRST, items))
     }
 
     /** Everything on every dashboard as one list, each thing once. */
     fun items(data: BoatData?): List<Item> = dashboards(data).flatMap { it.items }.distinctBy { it.id }
 
     companion object {
-        /** What the first dashboard is, until someone names it or gives it another icon. */
-        private const val FIRST = "home"
-        private const val FIRST_NAME = "Home"
+        private const val FIRST = SavedDashboards.FIRST
 
         /**
          * An app that was uninstalled keeps its place in what is saved, for when it comes back.
@@ -147,47 +167,8 @@ class Home private constructor(
          * @param own and [boat] what each keeps under `home` in the server's application data.
          */
         fun of(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): Home {
-            val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return Home(installed, null)
-            val saved = Arrangement.dashboards(pages)
-            if (saved.isEmpty()) return Home(installed, listOf(Dashboard(FIRST, FIRST_NAME, FIRST, emptyList())))
-            val ids = idsOf(saved.map { it.first })
-            return Home(installed, saved.mapIndexed { index, (page, items) ->
-                val shown = items.mapNotNull { item ->
-                    val id = item["id"].string!!
-                    when (item["type"].string) {
-                        "app" -> installed.find { it.id == id }?.let { Item.App(it) }
-                        // The web can show an app in place on a dashboard. Here that is its icon.
-                        "frame" -> installed.find { it.id == item["app"].string }?.let { Item.App(it) }
-                        "widget" -> Item.Tile(Widget(id, item))
-                        else -> null
-                    }
-                }.distinctBy { it.id }
-                val name = text(page["name"]) ?: if (index == 0) FIRST_NAME else "Dashboard ${index + 1}"
-                // The one everybody starts with has a house until it is given another, wherever it is moved.
-                val icon = page["icon"].string?.takeIf { it in Dashboard.ICONS } ?: FIRST.takeIf { ids[index] == FIRST }
-                Dashboard(ids[index], name, icon, shown)
-            })
-        }
-
-        private fun text(value: JsonElement?) = value.string?.trim()?.ifEmpty { null }
-
-        /**
-         * What tells each dashboard apart, in order. One saved without an id, or with one another already has, is called by
-         * where it is, as the web's addresses call it.
-         */
-        private fun idsOf(pages: List<JsonElement>): List<String> {
-            // Every id that was saved is spoken for first, so one called by its place never takes another's own.
-            val seen = mutableSetOf<String>()
-            val own = pages.map { page -> text(page["id"])?.takeIf(seen::add) }
-            return own.mapIndexed { index, id ->
-                if (id != null) return@mapIndexed id
-                val place = "page-${index + 1}"
-                var made = if (index == 0 && FIRST !in seen) FIRST else place
-                var more = 2
-                while (made in seen) made = "$place-${more++}"
-                seen += made
-                made
-            }
+            val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray
+            return Home(installed, pages?.let(SavedDashboards::of))
         }
 
         /**

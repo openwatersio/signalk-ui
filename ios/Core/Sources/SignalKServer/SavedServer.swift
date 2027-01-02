@@ -29,6 +29,8 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     public private(set) var isDemo = false
     /// The problems someone dismissed here, for a server with security off, which keeps nothing for apps.
     public var dismissed: Set<String> = []
+    /// The dashboards someone arranged here who can't save them on the server, as the web keeps them in the browser.
+    public var dashboards: String?
 
     public init(name: String, arrival: Arrival, certificate: String? = nil) {
         id = UUID()
@@ -64,6 +66,7 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         hasSignedIn = try saved.decodeIfPresent(Bool.self, forKey: .hasSignedIn) ?? false
         certificates = try saved.decodeIfPresent([String: String].self, forKey: .certificates) ?? [:]
         dismissed = try saved.decodeIfPresent(Set<String>.self, forKey: .dismissed) ?? []
+        dashboards = try saved.decodeIfPresent(String.self, forKey: .dashboards)
         asked = try? saved.decodeIfPresent(AskedAccess.self, forKey: .asked)
     }
 

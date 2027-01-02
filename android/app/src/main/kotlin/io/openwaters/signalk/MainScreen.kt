@@ -38,6 +38,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -46,6 +47,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -153,7 +155,15 @@ fun MainScreen(
     // An app has the screen to itself on any device, and a phone goes on opening places over it.
     navigator.opensOver = !window.isShort && NavigationSuiteScaffoldDefaults.navigationSuiteType(window) !in RAILS
     val home by open.home.collectAsStateWithLifecycle()
-    val places = placesOf(home.home, isWhole = !home.isPartial, isAdmin = state.access?.isAdmin == true, navigator) { go -> leaving.leave(go) }
+    // Android makes the screen again when it turns dark, which mustn't lose what someone is changing. It isn't the next person's, though.
+    val editor = retain(open, state.access?.name) { Editor(open) }
+    DisposableEffect(editor, navigator) {
+        editor.follow(navigator)
+        onDispose { editor.follow(null) }
+    }
+    val places = placesOf(editor.shown(home.home), isWhole = !home.isPartial && editor.now == null, isAdmin = state.access?.isAdmin == true, navigator, editor.now) { go ->
+        leaving.leave { editor.leave(go) }
+    }
     val inAppsMenu by rememberUpdatedState((if (navigator.opensOver) places.besides else places.all).filterNot { it.isOpen })
     // Counted here, so a page that opens meanwhile says so at once.
     val isLost = isLost(open)
@@ -162,6 +172,7 @@ fun MainScreen(
         servers.open(session)
         navigator.showNotifications(session.id, notification.key)
     }
+    EditorDialogs(editor)
     Row {
         if (menu in RAILS) Rail(menu == NavigationSuiteType.NavigationRail, places, waiting)
         Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
@@ -174,7 +185,7 @@ fun MainScreen(
                 Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
                     // Each boat has its own pages, so nothing of the last one's shows for a moment.
                     key(open.id) {
-                        CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null) {
+                        CompositionLocalProvider(LocalPhonePlaces provides if (navigator.opensOver) places else null, LocalEditor provides editor) {
                             NavDisplay(navigator.behind.told, onBack = navigator::back) { page ->
                                 val screen = page.first
                                 NavEntry(page, contentKey = page.second) {
@@ -212,9 +223,11 @@ private fun PhonePage(
     val isDashboard = screen == Screen.Home || screen is Screen.Dashboard
     val finding = rememberSearchBarState()
     val scope = rememberCoroutineScope()
+    val editing = LocalEditor.current?.now?.takeIf { isDashboard }
     val frame = if (places == null) null else PhoneFrame(
-        // Adding a boat and a form have their own way to close, and leaving them halfway would lose what was entered.
-        bell = if (screen == Screen.Notifications || screen.isFullScreen && !screen.isApp) null else ({
+        // Adding a boat and a form have their own way to close, and leaving them halfway would lose what was entered. A
+        // dashboard's name takes the room of the bell while it is changed.
+        bell = if (editing != null || screen == Screen.Notifications || screen.isFullScreen && !screen.isApp) null else ({
             IconButton(places.notifications.go) {
                 // The button is as large at any text size, and cuts off what is outside it.
                 val density = LocalDensity.current
@@ -232,7 +245,7 @@ private fun PhonePage(
             )
         },
         row = if (!isDashboard) null else PhoneRow(
-            places.dashboards, places.ids.indexOf((screen as? Screen.Dashboard)?.id).coerceAtLeast(0), places.besides,
+            places.dashboards, places.ids.indexOf(editing?.shown ?: (screen as? Screen.Dashboard)?.id).coerceAtLeast(0), places.besides, editing,
         ) { scope.launch { finding.animateToExpanded() } },
     )
     // The page is drawn in one place with a frame and without, or turning the phone would make it again and lose what was typed.
@@ -262,10 +275,10 @@ private class MenuPlaces(
 
 /** Until Home is known there is one dashboard. */
 @Composable
-private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, leave: (() -> Unit) -> Unit): MenuPlaces {
+private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator: Navigator, editing: DashboardEditing?, leave: (() -> Unit) -> Unit): MenuPlaces {
     val dashboards = remember(home) { home?.dashboards(null) ?: listOf(Dashboard("home", "Home", "home", emptyList())) }
     // One that is gone, or another boat's, shows the first.
-    val shown = dashboards.find { it.id == navigator.dashboard } ?: dashboards.first()
+    val shown = dashboards.find { it.id == (editing?.shown ?: navigator.dashboard) } ?: dashboards.first()
     // Once all the boat's dashboards are known. Until then the one that was open may only be on its way.
     LaunchedEffect(home, isWhole, navigator.dashboard) {
         if (home != null && isWhole && navigator.dashboard != null && dashboards.drop(1).none { it.id == navigator.dashboard }) navigator.leaveDashboard()
@@ -274,8 +287,13 @@ private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator:
     return MenuPlaces(
         dashboards.mapIndexed { index, each ->
             // The first can get another id when the boat's arrive, and stays the first.
-            MenuPlace(if (index == 0) Place.HOME.name else "dashboard ${each.id}", each.name, iconOf(each), isOpen = navigator.place == Place.HOME && each === shown) {
-                leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
+            MenuPlace(if (index == 0) Place.HOME.name else "dashboard ${each.id}", each.name, iconOf(each.icon), isOpen = navigator.place == Place.HOME && each === shown) {
+                if (editing == null) leave { navigator.goToDashboard(each.id.takeIf { index > 0 }) }
+                else {
+                    // Another dashboard takes the changes along.
+                    editing.shown = each.id
+                    if (navigator.place != Place.HOME) navigator.goToDashboard(navigator.dashboard)
+                }
             }
         },
         dashboards.map { it.id }, place(Place.DATA), place(Place.PLUGINS).takeIf { isAdmin }, place(Place.NOTIFICATIONS), place(Place.SETTINGS),
@@ -283,7 +301,7 @@ private fun placesOf(home: Home?, isWhole: Boolean, isAdmin: Boolean, navigator:
 }
 
 /** Material's symbol for each icon a dashboard can have on the web, by meaning. It has none for an engine or a fish. */
-private fun iconOf(dashboard: Dashboard) = when (dashboard.icon) {
+internal fun iconOf(icon: String?) = when (icon) {
     "home" -> R.drawable.ic_home
     "sailboat" -> R.drawable.ic_dashboard_sailboat
     "wind" -> R.drawable.ic_dashboard_wind

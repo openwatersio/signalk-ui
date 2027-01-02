@@ -31,6 +31,12 @@ import kotlin.coroutines.resumeWithException
 /** The server's refusal, in its own words when it gave any that are for a person. */
 class ServerError(val status: Int, message: String) : IOException(message)
 
+/** What someone is told when what answered can't have been Signal K, such as a proxy's page. */
+internal fun notSignalK() = ServerError(200, "Signal K answered with something else.")
+
+/** Everyone has the dashboards that were saved for them, but this person's own couldn't be taken away and still show in their place. */
+class OwnDashboardsStay(val why: IOException) : IOException(why.message, why)
+
 /**
  * The server's words for turning a request away are for programs, and one of them is part of a web page. Most come with
  * status 401. Its newer APIs refuse a change with 403 and a word that reads as though nobody were signed in, which they

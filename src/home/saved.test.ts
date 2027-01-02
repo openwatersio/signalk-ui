@@ -5,7 +5,21 @@ import { typeOf } from '@/widgets/catalog'
 import { sizeOf } from '@/widgets/slots'
 import { arrangementOf, setPlaces } from './arrange'
 import { countInBar } from '@/app/navigation'
-import { framesOn, pageIds, pageName, pagesFor, putApp, readSaved, shownOn } from './layout'
+import {
+  changePage,
+  framesOn,
+  movePage,
+  newPage,
+  pageIds,
+  withIds,
+  pageName,
+  pagesFor,
+  putApp,
+  readSaved,
+  removePage,
+  shownOn
+} from './layout'
+import { pagesToSave } from './templates'
 import { iconOf } from './PageIcon'
 import { buildApps, type App, type LayoutPage } from './model'
 import { UPRIGHT, WIDE, type Place } from './places'
@@ -42,7 +56,7 @@ const dashboardsOf = (pages: LayoutPage[], found: App[]) => {
   })
 }
 
-const LISTS = ['dashboards', 'saves', 'places', 'bar'] as const
+const LISTS = ['dashboards', 'saves', 'edits', 'places', 'bar'] as const
 
 it('runs every file and list about what the web saves', () => {
   expect(readdirSync(FOLDER).filter((name) => !name.startsWith('.'))).toEqual(['dashboards.json', 'unit-presets.json'])
@@ -104,6 +118,19 @@ describe('what the web saves', () => {
     if (process.env.WRITE_SAVED) Object.assign(each, { saved, dashboards })
     expect(saved).toEqual((each as { saved?: unknown }).saved)
     expect(dashboards).toEqual((each as { dashboards?: unknown }).dashboards)
+  })
+  it.each(contract.edits)('$name', (each) => {
+    type Step = { add?: true; move?: number[]; remove?: number; change?: number; name?: string; icon?: string }
+    const before = pagesFor([], readSaved({ pages: each.pages }))
+    const pages = withIds(before)
+    const next = (each.do as Step[]).reduce((all, { add, move, remove, change, ...how }) => {
+      if (add) return [...all, { ...newPage(all), id: 'new' }]
+      if (move) return movePage(all, move[0]!, move[1]!)
+      return remove === undefined ? changePage(all, change!, how) : removePage(all, remove)
+    }, pages)
+    const saved = JSON.parse(JSON.stringify(pagesToSave(next, pages, before)))
+    if (process.env.WRITE_SAVED) Object.assign(each, { saved })
+    expect(saved).toEqual((each as { saved?: unknown }).saved)
   })
   if (process.env.WRITE_SAVED)
     it('writes them', () => writeFileSync(new URL('dashboards.json', FOLDER), JSON.stringify(contract, null, 2) + '\n'))

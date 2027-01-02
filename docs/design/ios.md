@@ -37,6 +37,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - Large titles help someone see where they are at the top of a section. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#iOS) **Ours:** the pages an iPad's tab bar opens, the levels of Data and Settings have them, and the rest use the small one.
 - One main action, at the trailing end. Three groups of buttons at most, as symbols where the symbol is well known. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Actions)
 - Bars have no background of their own. The system blurs what scrolls under them. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Best-practices)
+- **Ours:** Beside an iPad's places the bar has room for one button and search. Anything more goes in that button's "…" menu, or on the page: a second button would put both in a menu of the system's, one menu inside another.
 - **Ours:** An open web app has a slim bar with Back, its name and a "…" menu.
 - An action people need often isn't hidden in a "…" menu. [HIG](https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons#Best-practices)
 

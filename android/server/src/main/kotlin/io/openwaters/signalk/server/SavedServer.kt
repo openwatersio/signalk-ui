@@ -33,6 +33,8 @@ data class SavedServer(
     val isDemo: Boolean = false,
     /** The problems someone dismissed here, for a server with security off, which keeps nothing for apps. */
     val dismissed: Set<String> = emptySet(),
+    /** The dashboards someone arranged here who can't save them on the server, as the web keeps them in the browser. */
+    val dashboards: JsonArray? = null,
 ) {
     val json: JsonElement
         get() = JsonObject(
@@ -45,6 +47,7 @@ data class SavedServer(
                 if (hasSignedIn) put("hasSignedIn", JsonPrimitive(true))
                 if (isDemo) put("isDemo", JsonPrimitive(true))
                 if (dismissed.isNotEmpty()) put("dismissed", JsonArray(dismissed.map(::JsonPrimitive)))
+                dashboards?.let { put("dashboards", it) }
                 put("certificates", JsonObject(certificates.mapValues { JsonPrimitive(it.value) }))
                 // Without the tokens, since this isn't encrypted.
                 put("users", JsonObject(signIns.mapValues { JsonPrimitive(it.value.user) }))
@@ -109,6 +112,7 @@ data class SavedServer(
                 hasSignedIn = json["hasSignedIn"].bool == true || tokens.isNotEmpty(),
                 isDemo = json["isDemo"].bool == true,
                 dismissed = json["dismissed"].array.mapNotNullTo(mutableSetOf()) { it.string },
+                dashboards = json["dashboards"] as? JsonArray,
                 certificates = json["certificates"].fields.mapNotNull { (url, hash) -> hash.string?.let { url to it } }.toMap(),
                 signIns = tokens.mapValues { (url, token) -> SignIn(token, json["users"][url].string.orEmpty()) },
                 request = request["href"].string?.let { href ->

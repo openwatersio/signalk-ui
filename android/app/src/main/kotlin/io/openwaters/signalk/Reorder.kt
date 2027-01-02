@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
 
@@ -84,11 +85,11 @@ class RowOrder<K : Any> internal constructor(private val gap: Float, private val
 }
 
 @Composable
-fun <K : Any> rememberRowOrder(order: () -> List<K>, move: (K, Int) -> Unit): RowOrder<K> {
+fun <K : Any> rememberRowOrder(order: () -> List<K>, gap: Dp = ListItemDefaults.SegmentedGap, move: (K, Int) -> Unit): RowOrder<K> {
     val latest by rememberUpdatedState(order)
     val moves by rememberUpdatedState(move)
-    val gap = with(LocalDensity.current) { ListItemDefaults.SegmentedGap.toPx() }
-    return remember(gap) { RowOrder(gap, { latest() }) { row, by -> moves(row, by) } }
+    val space = with(LocalDensity.current) { gap.toPx() }
+    return remember(space) { RowOrder(space, { latest() }) { row, by -> moves(row, by) } }
 }
 
 /**

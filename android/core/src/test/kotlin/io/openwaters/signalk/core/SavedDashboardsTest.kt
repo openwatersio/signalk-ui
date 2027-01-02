@@ -22,6 +22,7 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
 
     @Test fun `agrees with the web`() = when (list) {
         "places" -> isWhereTheWebHasIt()
+        "edits" -> savesWhatTheWebSaves()
         else -> showsTheDashboards()
     }
 
@@ -31,6 +32,20 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
             val expected = case["expected"][grid.id].fields.mapValues { (_, place) -> place.array.map { it.number!!.toInt() } }
             assertEquals("$name on ${grid.id}", expected, places)
         }
+    }
+
+    private fun savesWhatTheWebSaves() {
+        val saved = case["do"].array.fold(SavedDashboards.of(case["pages"]!!).identified()) { all, step ->
+            val at = step["change"].number?.toInt()
+            when {
+                step["add"] != null -> all.adding("new")
+                step["move"] != null -> step["move"].array.map { it.number!!.toInt() }.let { (from, to) -> all.moving(from, to) }
+                at == null -> all.removing(step["remove"].number!!.toInt())
+                else -> all.let { step["name"].string?.let { name -> it.renaming(at, name) } ?: it }
+                    .let { step["icon"].string?.let { icon -> it.settingIcon(at, icon) } ?: it }
+            }
+        }
+        assertEquals(name, case["saved"].array, saved.pages)
     }
 
     private fun showsTheDashboards() {
@@ -52,7 +67,7 @@ class SavedDashboardsTest(private val list: String, private val name: String, pr
 
     companion object {
         private val folder = File(System.getProperty("saved"))
-        private val lists = listOf("dashboards", "saves", "places")
+        private val lists = listOf("dashboards", "saves", "edits", "places")
         /** What a bar with five places shows, which this app has none of. */
         private val notOurs = setOf("bar")
 

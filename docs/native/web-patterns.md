@@ -62,6 +62,8 @@ These rules look different on each platform and mean the same, so nothing has to
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
 | More on a phone opens upward from its button, with what comes next in the menu nearest to the button | An iPhone has [no More](../specs/navigation.md#on-a-phone). In a narrow window of an iPad it is the system's own page, from the top down | A phone has no More either. Its list of dashboards is a sheet, from the top down in the menu's order, since a sheet doesn't grow out of the button |
 | A dashboard's icon is one of sixteen drawings | The system's symbol with the same meaning, and the web's drawing for the anchor, which it lacks | Material's symbol with the same meaning, and the web's drawing for the engine and the fish, which it lacks |
+| A dashboard is dragged to its place in the menu while editing | On an iPhone in the list of dashboards, by a handle. On an iPad "Move earlier" and "Move later" do it, since the system keeps an order dragged in its bar for itself | On a phone in the list of dashboards, by a handle. Beside the rail, "Move earlier" and "Move later" do it |
+| "Done" and the name are in the page's top bar while editing | On an iPad they are in the heading's row, since the bar with the places has room for one button | In the top bar, as on the web |
 | Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
 
 ## Where iOS and Android differ from each other

@@ -110,12 +110,9 @@ public struct Home: Sendable, Equatable {
 
     /// Every app the server has, by name, whether or not a dashboard shows it.
     public let installed: [WebApp]
-    /// This person's dashboards, else the boat's. Missing until someone arranges Home.
+    /// This person's dashboards, else the boat's, as they were saved. Missing until someone arranges Home.
+    public let saved: SavedDashboards?
     private let arranged: [Dashboard]?
-
-    /// What the first dashboard is, until someone names it or gives it another icon.
-    private static let first = "home"
-    private static let firstName = "Home"
 
     /// An app that was uninstalled keeps its place in what is saved, for when it comes back.
     ///
@@ -123,59 +120,36 @@ public struct Home: Sendable, Equatable {
     ///   - own: What the server keeps of Home for this person.
     ///   - boat: What it keeps for everyone.
     public init(installed: [WebApp], own: JSON?, boat: JSON?) {
+        let pages = [own, boat].lazy.compactMap { $0?["pages"] }.first { $0.array != nil }
+        self.init(installed: installed, saved: pages.map(SavedDashboards.init))
+    }
+
+    /// The same apps with other dashboards, such as the ones someone is changing.
+    public func showing(_ saved: SavedDashboards) -> Home { Home(installed: installed, saved: saved) }
+
+    private init(installed: [WebApp], saved: SavedDashboards?) {
         self.installed = installed
-        guard let pages = [own, boat].lazy.compactMap({ $0?["pages"] }).first(where: { $0.array != nil }) else {
-            arranged = nil
-            return
-        }
-        let saved = Arrangement.dashboards(pages)
-        if saved.isEmpty {
-            arranged = [Dashboard(id: Self.first, name: Self.firstName, icon: Self.first, items: [])]
-            return
-        }
+        self.saved = saved
         let byID = Dictionary(installed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let ids = Self.idsOf(saved.map(\.page))
-        arranged = saved.enumerated().map { index, each in
-            var shown: Set<String> = []
-            let items = each.items.compactMap { item -> Item? in
-                guard let id = item["id"]?.string else { return nil }
-                return switch item["type"]?.string {
-                case "app": byID[id].map(Item.app)
-                // The web can show an app in place on a dashboard. Here that is its icon.
-                case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
-                case "widget": .widget(Widget(id: id, item))
-                default: nil
-                }
-            }.filter { shown.insert($0.id).inserted }
-            let name = Self.text(each.page["name"]) ?? (index == 0 ? Self.firstName : "Dashboard \(index + 1)")
-            // The one everybody starts with has a house until it is given another, wherever it is moved.
-            let saved = each.page["icon"]?.string.flatMap { Dashboard.icons.contains($0) ? $0 : nil }
-            return Dashboard(id: ids[index], name: name, icon: saved ?? (ids[index] == Self.first ? Self.first : nil), items: items)
-        }
-    }
-
-    private static func text(_ value: JSON?) -> String? {
-        guard let text = value?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        return text
-    }
-
-    /// What tells each dashboard apart, in order. One saved without an id, or with one another already has, is called by
-    /// where it is, as the web's addresses call it.
-    private static func idsOf(_ pages: [JSON]) -> [String] {
-        // Every id that was saved is spoken for first, so one called by its place never takes another's own.
-        var seen: Set<String> = []
-        let own = pages.map { page in text(page["id"]).flatMap { seen.insert($0).inserted ? $0 : nil } }
-        return own.enumerated().map { index, id in
-            if let id { return id }
-            let place = "page-\(index + 1)"
-            var made = index == 0 && !seen.contains(first) ? first : place
-            var more = 2
-            while seen.contains(made) {
-                made = "\(place)-\(more)"
-                more += 1
+        arranged = saved.map { saved in
+            zip(saved.pages, saved.ids).enumerated().map { index, each in
+                let (page, id) = each
+                var shown: Set<String> = []
+                let items = (page["items"]?.array ?? []).compactMap { item -> Item? in
+                    guard let id = item["id"]?.string else { return nil }
+                    return switch item["type"]?.string {
+                    case "app": byID[id].map(Item.app)
+                    // The web can show an app in place on a dashboard. Here that is its icon.
+                    case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
+                    case "widget": .widget(Widget(id: id, item))
+                    default: nil
+                    }
+                }.filter { shown.insert($0.id).inserted }
+                // The one everybody starts with has a house until it is given another, wherever it is moved.
+                let icon = page["icon"]?.string.flatMap { Dashboard.icons.contains($0) ? $0 : nil }
+                let first = SavedDashboards.first
+                return Dashboard(id: id, name: saved.name(at: index), icon: icon ?? (id == first ? first : nil), items: items)
             }
-            seen.insert(made)
-            return made
         }
     }
 
@@ -194,7 +168,7 @@ public struct Home: Sendable, Equatable {
         let reported = data?.items ?? [:]
         let live = reported.filter { $0.value.value != .null }
         let items = Self.starters(Set(reported.keys), live: Set(live.keys)).map { Item.widget(Widget(number: $0)) } + installed.map(Item.app)
-        return [Dashboard(id: Self.first, name: Self.firstName, icon: Self.first, items: items)]
+        return [Dashboard(id: SavedDashboards.first, name: SavedDashboards.defaultName(at: 0), icon: SavedDashboards.first, items: items)]
     }
 
     /// Everything on every dashboard as one list, each thing once.

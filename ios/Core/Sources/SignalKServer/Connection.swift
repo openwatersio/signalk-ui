@@ -8,6 +8,11 @@ public struct ServerError: Error, Sendable, Equatable {
     public let message: String
 }
 
+/// Everyone has the dashboards that were saved for them, but this person's own couldn't be taken away and still show in their place.
+public struct OwnDashboardsStay: Error, Equatable {
+    public let why: String
+}
+
 /// Requests to one server at one address.
 public final class Connection: Sendable {
     /// Such as http://signalk.local:3000.
