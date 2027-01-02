@@ -320,15 +320,15 @@ final class AppTests: XCTestCase {
             // What isn't saved yet isn't lost by going back.
             // It is further down than fits, and a list only has the rows near what shows.
             app.swipeUp()
-            see(app.buttons["Data logs"].firstMatch).tap()
-            let folder = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Folder'")).firstMatch)
-            let before = folder.value as? String
-            folder.tap()
-            folder.typeText("3")
+            see(app.buttons["Security"].firstMatch).tap()
+            let field = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Allowed websites'")).firstMatch)
+            let before = field.value as? String
+            field.tap()
+            field.typeText("3")
             picture("9e Unsaved", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
-            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && folder.exists, "It left all the same")
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && field.exists, "It left all the same")
             // An alarm takes the question away, and leaves the page as it is.
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"])
@@ -337,7 +337,7 @@ final class AppTests: XCTestCase {
             see(labeled("Aurora: Man overboard"))
             try await raise("mob", "normal", "")
             // The web UI covers its own page during an emergency.
-            XCTAssertTrue(appears(folder, within: 10), "The alarm took the page away")
+            XCTAssertTrue(appears(field, within: 10), "The alarm took the page away")
             // Neither another tab nor a boat that is looked for anew takes it away.
             // The keyboard comes back with the page, over the tabs.
             if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
@@ -349,7 +349,7 @@ final class AppTests: XCTestCase {
             see(app.navigationBars["Speed over ground"])
             try await Task.sleep(for: .seconds(4))
             go(to: "Settings")
-            XCTAssertTrue(appears(folder, within: 5) && folder.value as? String != before, "What wasn’t saved is gone")
+            XCTAssertTrue(appears(field, within: 5) && field.value as? String != before, "What wasn’t saved is gone")
             picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
@@ -652,6 +652,78 @@ final class AppTests: XCTestCase {
             see(says("Data timeouts")).tap()
             see(app.textFields["Timeout (seconds)"])
             picture("7 Data timeouts, \(look)", after: 1)
+        }
+    }
+
+    /// An admin changes how data logs are kept, and saves one of the files through the system's screen. The servers CI starts
+    /// have no data logs, so there it sees that there are none.
+    @MainActor func testDataLogs() async throws {
+        let server = Boat(address: servers[1])
+        let answer = try await admin("GET", "/skServer/settings") as? [String: Any]
+        let before = try XCTUnwrap(answer)
+        let allowed = (before["options"] as? [String: Any])?["enablePluginLogging"] as? Bool ?? false
+        addTeardownBlock { try await server.admin("PUT", "/skServer/settings", ["options": ["enablePluginLogging": allowed]]) }
+        let files = (try await admin("GET", "/skServer/logfiles/") as? [String] ?? []).sorted(by: >)
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        func open(as look: String, isFresh: Bool) {
+            launch(["appearance": look], isFresh: isFresh)
+            if isFresh {
+                connect(to: servers[1])
+                see(app.buttons["Sign in with a password"]).tap()
+                signIn()
+                declineToSave()
+            }
+            go(to: "Settings")
+            openBoat()
+            let row = app.buttons["Data logs"]
+            for _ in 0..<15 where !row.isHittable { app.swipeUp() }
+            see(row).tap()
+            see(app.navigationBars["Data logs"])
+            see(says("Files"))
+        }
+
+        open(as: "light", isFresh: true)
+        let allow = see(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Allow plugins to keep data logs'")).firstMatch)
+        XCTAssertEqual(allow.value as? String, allowed ? "1" : "0")
+        if let newest = files.first {
+            see(app.buttons["Download \(newest)"])
+            XCTAssertTrue(app.buttons["Download all"].exists)
+            picture("1 Data logs", after: 1)
+            app.buttons["Download \(newest)"].tap()
+            // The system's screen for where a file goes, under the file's own name.
+            see(app.buttons["DOCPicker.actionButton"])
+            // It shows the name without what kind of file it is.
+            let offered = app.textFields["DOCPicker.filenameTextField"].value as? String ?? ""
+            XCTAssertTrue(!offered.isEmpty && newest.hasPrefix(offered), "It offers \(offered)")
+            picture("2 Saving a file", after: 1)
+            app.buttons["DOCPicker.actionButton"].tap()
+            // One of that name is there from an earlier run.
+            if appears(app.buttons["Replace"], within: 3) { app.buttons["Replace"].tap() }
+            XCTAssertTrue(app.buttons["DOCPicker.actionButton"].waitForNonExistence(timeout: 5 * patience), "It never saved the file")
+            XCTAssertFalse(appears(app.alerts.firstMatch, within: 2), "Saving the file failed")
+        } else {
+            see(says("No data logs"))
+            XCTAssertFalse(app.buttons["Download all"].exists)
+            picture("1 No data logs", after: 1)
+        }
+
+        let save = app.navigationBars["Data logs"].buttons["Save"]
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        allow.switches.firstMatch.tap()
+        save.tap()
+        XCTAssertTrue(wait(within: 15) { !save.isEnabled }, "It never saved")
+        let after = try await admin("GET", "/skServer/settings") as? [String: Any]
+        XCTAssertEqual((after?["options"] as? [String: Any])?["enablePluginLogging"] as? Bool, !allowed)
+        // The files are read again, since the folder may be another one.
+        see(says(files.first ?? "No data logs"))
+
+        for look in isForPictures ? ["dark", "night"] : [] {
+            open(as: look, isFresh: false)
+            see(says(files.first ?? "No data logs"))
+            picture("Data logs, \(look)", after: 1)
         }
     }
 

@@ -353,7 +353,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | The filter beside a search field | A `Menu` in the bar, with the filter icon. At night a sheet takes its place | |
 | A chip beside the title, such as how many updates there are | The first row of the list | |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
-| `Readme` | A web view with scripts off | The same |
+| `Readme` | The web UI's `/ui/#/plugins/<package>/readme` in a web view, which shows the README and nothing around it. Versions up to 0.3.1 show Home there | The same |
 | Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
 | A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
 | A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | The same, with Material's `Switch` |
