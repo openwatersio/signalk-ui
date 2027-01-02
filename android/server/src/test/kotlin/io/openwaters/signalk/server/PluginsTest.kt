@@ -31,6 +31,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 
 private const val LIST = "/skServer/plugins"
@@ -173,6 +174,43 @@ class PluginsTest {
         answer(LIST, "[${plugin("tides", """{"enabled":false,"configuration":null}""")}]")
         session.setPluginEnabled("tides", true)
         assertEquals("""POST $LIST/tides/config {"enabled":true,"configuration":{"port":10110}}""", boat.answers.single())
+        coroutineContext.cancelChildren()
+    }
+
+    @Test fun aCheckWhoseAnswerALaterReadOvertookReadsAgain() = runBlocking<Unit> {
+        answer(LIST, "[${plugin("tides", """{"enabled":true}""")}]")
+        answer(STORE, """{"available":[],"installed":[],"updates":[],"installing":[]}""")
+        val session = looking()
+        session.until { !it.plugins.isPending }
+        // Every read from opening the page is over.
+        session.reloadHousekeeping()
+        // The check's own read is answered late, by a server that had no internet yet. The read after it finds the store.
+        val reads = AtomicInteger()
+        val staysOffline = AtomicBoolean()
+        val late = AtomicReference(CountDownLatch(1))
+        boat.instead[STORE] = {
+            if (reads.incrementAndGet() > 1) boat.json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":${!staysOffline.get()}}""") else {
+                late.get().await(10, TimeUnit.SECONDS)
+                boat.json("""{"available":[],"installed":[],"updates":[],"installing":[],"storeAvailable":false}""")
+            }
+        }
+        val check = async { runCatching { session.checkForUpdates() }.exceptionOrNull()?.message }
+        withTimeout(10.seconds) { while (reads.get() == 0) delay(20) }
+        session.reloadHousekeeping()
+        assertEquals(2, reads.get())
+        late.get().countDown()
+        assertNull(check.await())
+        assertEquals(3, reads.get())
+        // A store that is still away by then is said to be.
+        reads.set(0)
+        late.set(CountDownLatch(1))
+        staysOffline.set(true)
+        val again = async { runCatching { session.checkForUpdates() }.exceptionOrNull()?.message }
+        withTimeout(10.seconds) { while (reads.get() == 0) delay(20) }
+        session.reloadHousekeeping()
+        late.get().countDown()
+        assertEquals("This needs the internet.", again.await())
+        assertEquals(3, reads.get())
         coroutineContext.cancelChildren()
     }
 
