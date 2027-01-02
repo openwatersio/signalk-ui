@@ -55,7 +55,7 @@ test.describe('a boat with security on and no users', () => {
       return route.fulfill({ body: 'Security enabled' })
     })
   }
-  const create = (page: Page) => page.getByRole('button', { name: 'Enable security' })
+  const create = (page: Page) => page.getByRole('button', { name: 'Create an admin account' })
 
   test('makes the first admin, and goes on to the page that was opened', async ({ page }) => {
     await startWithoutUsers(page)
@@ -77,6 +77,25 @@ test.describe('a boat with security on and no users', () => {
     await expect(page).toHaveURL(/#\/settings\/users$/)
     expect(sent).toEqual([{ userId: 'admin', password: 'admin' }])
   })
+
+  // Signal K would take the same request for the first of them, and enable security for everyone.
+  for (const [what, login, why] of [
+    ['security is disabled', { authenticationRequired: false }, 'Security is disabled'],
+    ['there is an admin', { authenticationRequired: true }, 'Security already enabled']
+  ] as const)
+    test(`sends nothing when ${what} by now`, async ({ page }) => {
+      await startWithoutUsers(page)
+      await page.goto('./')
+      await page.getByLabel('Username').fill('admin')
+      await page.getByLabel('Password').fill('admin')
+      await page.route('**/skServer/loginStatus', (route) =>
+        route.fulfill({ json: { status: 'notLoggedIn', ...login } })
+      )
+      await create(page).click()
+      await expect(page.getByText(why, { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Create an admin account' })).toHaveCount(0)
+      expect(sent).toEqual([])
+    })
 
   test('lets someone go on without an account where anyone can look', async ({ page }) => {
     await startWithoutUsers(page, { isPublic: true })

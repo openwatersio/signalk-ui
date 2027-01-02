@@ -126,3 +126,6 @@ export const securityToServer = (config: SecurityConfig, form: Record<string, un
 
 /** The name a restart is asked for under, when what was saved waits for one. */
 export const securityRestart = (config: SecurityConfig, form: Record<string, unknown>) => restartFor(file, config, form)
+
+/** What it means that security is disabled, for an admin. */
+export const NO_SECURITY = 'Anyone on the boat’s network can change anything. Enable security to have people sign in.'

@@ -24,7 +24,7 @@ it('keeps no password or setup code of a first admin that Signal K refused', asy
   await user.type(screen.getByLabelText('Username'), 'skipper')
   await user.type(screen.getByLabelText('Password'), 'secret')
   await user.type(screen.getByLabelText('Setup code'), 'wrong')
-  await user.click(screen.getByRole('button', { name: 'Enable security' }))
+  await user.click(screen.getByRole('button', { name: 'Create an admin account' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Enter the setup code')
   await waitFor(() => expect(client.getMutationCache().getAll()).toEqual([]))
   vi.unstubAllGlobals()
