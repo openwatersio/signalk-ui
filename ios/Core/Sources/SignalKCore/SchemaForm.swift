@@ -254,6 +254,16 @@ extension SchemaForm {
         }
     }
 
+    /// Whether nothing is a value the setting can have, as `allowsNull` in src/settings/defaults.ts says. One that says
+    /// nothing about its type can have any.
+    private static func allowsNothing(_ schema: JSON) -> Bool {
+        if let only = schema["const"] { return only == .null }
+        if let values = schema["enum"]?.array { return values.contains(.null) }
+        if let type = schema["type"] { return type == "null" || schema["nullable"] == true || type.array?.contains("null") == true }
+        guard let choices = (schema["anyOf"] ?? schema["oneOf"])?.array else { return true }
+        return choices.contains { $0.object == nil || allowsNothing($0) }
+    }
+
     /// A plugin's schema without what would leave a form that saves what nobody set, as the web repairs it in
     /// src/settings/defaults.ts: a default of nothing, which the standard admin UI takes as no default, a list of
     /// choices with nothing in it, such as devices a plugin only finds once it runs, and a required setting that
@@ -262,7 +272,7 @@ extension SchemaForm {
         guard var result = schema.object else { return schema }
         func settings(of part: JSON) -> JSON? {
             guard let settings = part["properties"]?.object else { return nil }
-            let required = (schema["required"]?.array ?? []) + (part["required"]?.array ?? [])
+            let required = part["required"]?.array ?? []
             var kept = JSON.Object()
             for (name, child) in settings.entries {
                 guard var setting = repaired(child).object else {
@@ -270,8 +280,7 @@ extension SchemaForm {
                     continue
                 }
                 for choices in ["enum", "oneOf", "anyOf"] where setting[choices]?.array?.isEmpty == true { setting[choices] = nil }
-                let canBeNothing = child["type"] == "null" || child["nullable"] == true || child["type"]?.array?.contains("null") == true
-                if child["default"] == .null, !(required.contains(.string(name)) && canBeNothing) { setting["default"] = nil }
+                if child["default"] == .null, !(required.contains(.string(name)) && allowsNothing(child)) { setting["default"] = nil }
                 kept[name] = .object(setting)
             }
             return .object(kept)
@@ -323,7 +332,8 @@ extension SchemaForm {
     }
 
     /// What a save sends: what is saved by now, with its defaults, and on it each setting someone changed in the form.
-    /// Someone else can have saved other settings since the form opened, and those stay.
+    /// Someone else can have saved other settings since the form opened, and those stay. What a choice made in the
+    /// form brought up is in the form already, from ``revealing(_:since:)``.
     ///
     /// - Parameters:
     ///   - basis: What the form started from.
@@ -336,8 +346,8 @@ extension SchemaForm {
             let now = typed.read(field.path)
             if now != basis.read(field.path) { result = result.writing(now, at: field.path) }
         }
-        // A choice made here can bring settings the saved ones have nothing for yet.
-        return revealing(result, since: pluginValues(from: fresh))
+        // Emptying the last setting of a group takes the group's place with it.
+        return withGroups(result)
     }
 
     /// The values with the defaults of the settings that a choice has just brought up, as a plugin's form fills them.
@@ -363,7 +373,12 @@ extension SchemaForm {
     /// What a plugin's form starts from: what is saved, with the defaults the standard admin UI fills in, and a place
     /// for each group of settings.
     public func pluginValues(from saved: JSON?) -> JSON {
-        var values = filled(saved?.object == nil ? .object(JSON.Object()) : saved!, firstChoices: true)
+        withGroups(filled(saved?.object == nil ? .object(JSON.Object()) : saved!, firstChoices: true))
+    }
+
+    /// The values with a place for each group of settings, which a plugin can read a setting from without checking.
+    private func withGroups(_ values: JSON) -> JSON {
+        var values = values
         func addGroups(_ schema: JSON, _ path: [String]) {
             for (name, child) in schema["properties"]?.object?.entries ?? [] where child["properties"] != nil || child["type"] == "object" {
                 if values.read(path + [name]) == nil { values = values.writing(.object(JSON.Object()), at: path + [name]) }

@@ -209,6 +209,9 @@ private struct PluginPage: View {
     @State private var problem: String?
     /// The settings as someone has changed them. Nothing until they change one, so what the server has shows.
     @State private var typed: JSON?
+    /// What the form showed when someone began to change it. The list can be read again meanwhile, with what someone
+    /// else saved, and a save sends only what differs from this.
+    @State private var begun: JSON?
     @State private var errors: [String: String] = [:]
     @State private var isSaving = false
     @State private var saveProblem: String?
@@ -262,7 +265,7 @@ private struct PluginPage: View {
     private func isChanged(_ settings: Settings?) -> Bool {
         guard let settings, let typed else { return false }
         // Taking a value out and putting it back moves it to the end, which is no change.
-        return !typed.isSame(as: settings.saved)
+        return !typed.isSame(as: begun ?? settings.saved)
     }
 
     private func details(_ plugin: Plugin, _ installed: Plugin.Installed) -> some View {
@@ -301,6 +304,7 @@ private struct PluginPage: View {
 
     private func save(_ settings: Settings) {
         let values = typed ?? settings.saved
+        let basis = begun ?? settings.saved
         errors = settings.form.errors(in: values)
         if let first = firstWrong(settings) {
             checks += 1
@@ -310,9 +314,9 @@ private struct PluginPage: View {
         isSaving = true
         Task {
             do {
-                try await session.save(plugin: settings.id) { fresh in settings.form.changes(from: settings.saved, to: values, onto: fresh) }
+                try await session.save(plugin: settings.id) { fresh in settings.form.changes(from: basis, to: values, onto: fresh) }
                 // What the server now has is what the form shows.
-                (typed, errors) = (nil, [:])
+                (typed, begun, errors) = (nil, nil, [:])
             } catch is CancellationError {
             } catch {
                 saveProblem = (error as? ServerError)?.message ?? "Can’t reach the server."
@@ -392,7 +396,10 @@ private struct PluginPage: View {
                     if let about = settings.form.schema["description"]?.string, !about.isEmpty {
                         Section { Text(about).font(.subheadline).foregroundStyle(.secondary) }
                     }
-                    SchemaFormRows(form: settings.form, values: Binding { typed ?? settings.saved } set: { typed = settings.form.revealing($0, since: typed ?? settings.saved) }, errors: errors)
+                    SchemaFormRows(form: settings.form, values: Binding { typed ?? settings.saved } set: {
+                        if typed == nil { begun = settings.saved }
+                        typed = settings.form.revealing($0, since: typed ?? settings.saved)
+                    }, errors: errors)
                 } else if !plugin.hasOwnScreen, running.json["schema"]?["properties"]?.object?.keys.isEmpty != false {
                     Section { Text("No settings").foregroundStyle(.secondary) }
                 } else if let web = session.pluginsPage(plugin.address()) {

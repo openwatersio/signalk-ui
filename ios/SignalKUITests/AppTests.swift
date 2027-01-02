@@ -858,6 +858,22 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(app.navigationBars.buttons["Save and enable"].exists)
         picture("4 Enabled", after: 1)
 
+        // What someone else saves while the form is being changed stays: only the setting changed here is sent.
+        let events = see(app.textFields["NMEA 0183 Out Events"])
+        // One tap: a second one on a word chooses it, and typing would take its place. The cursor is wherever it landed.
+        events.tap()
+        events.typeText("2")
+        let changed = try XCTUnwrap(events.value as? String)
+        XCTAssertEqual(changed.count, "nmea0183out2".count)
+        try await admin("POST", "\(list)/\(fresh)/config", ["enabled": true, "configuration": ["events": "nmea0183out", "sendSelf": true]])
+        // The app hears that the plugins changed and reads the list again, as it would from another admin's save.
+        try await Task.sleep(for: .seconds(3))
+        see(save).tap()
+        XCTAssertTrue(wait(within: 15) { !save.exists }, "It never saved")
+        now = try await saved(fresh)
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["events"] as? String, changed)
+        XCTAssertEqual((now?["configuration"] as? [String: Any])?["sendSelf"] as? Bool, true, "It undid what someone else saved")
+
         // One whose settings are a list opens the web's form.
         goBack()
         open("UDP NMEA0183 Sender", finding: "udp")

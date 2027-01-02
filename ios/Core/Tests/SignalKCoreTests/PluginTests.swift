@@ -392,6 +392,10 @@ struct PluginTests {
         // A required setting the schema doesn't describe is no longer asked for.
         #expect(form.schema["required"] == json(#"["days", "radio"]"#))
         #expect(form.pluginValues(from: json(#"{"name": "Bow"}"#)) == json(#"{"name": "Bow"}"#))
+        // A required setting keeps a default of nothing where nothing is one of its values.
+        let kept = SchemaForm.plugin(json(#"{"required": ["a", "b"], "properties": {"a": {"enum": ["x", null], "default": null}, "b": {"type": "string", "default": null}}}"#))
+        #expect(kept.schema["properties"]?["a"]?["default"] == .null)
+        #expect(kept.schema["properties"]?["b"]?["default"] == nil)
     }
 
     @Test func savesWhatSomeoneChangedOntoWhatIsSavedByNow() {
@@ -410,8 +414,10 @@ struct PluginTests {
         var typed = basis.writing("new", at: ["events"])
         #expect(form.changes(from: basis, to: typed, onto: fresh).isSame(as: json(#"{"events": "new", "sendSelf": true, "token": "abc", "mode": "serial"}"#)))
         // A choice made here brings the defaults of its settings.
-        typed = typed.writing("tcp", at: ["mode"])
+        typed = form.revealing(typed.writing("tcp", at: ["mode"]), since: typed)
         #expect(form.changes(from: basis, to: typed, onto: fresh)["port"] == .number(10110))
+        // One of them that someone then emptied isn't filled again.
+        #expect(form.changes(from: basis, to: form.revealing(typed.writing(nil, at: ["port"]), since: typed), onto: fresh)["port"] == nil)
         // What was typed for a choice that is no longer made isn't sent.
         typed = typed.writing("4x", at: ["port"]).writing("serial", at: ["mode"])
         let sent = form.changes(from: basis, to: typed, onto: fresh)
@@ -422,6 +428,10 @@ struct PluginTests {
         #expect(emptied["events"] == nil)
         #expect(form.revealing(basis.writing(nil, at: ["events"]), since: basis)["events"] == nil)
         #expect(form.revealing(basis.writing("tcp", at: ["mode"]), since: basis)["port"] == .number(10110))
+        // Emptying the one setting of a group leaves the group its place.
+        let grouped = SchemaForm.plugin(json(#"{"properties": {"g": {"type": "object", "properties": {"host": {"type": "string"}}}}}"#))
+        let held = grouped.pluginValues(from: json(#"{"g": {"host": "a"}}"#))
+        #expect(grouped.changes(from: held, to: held.writing(nil, at: ["g", "host"]), onto: held) == json(#"{"g": {}}"#))
         // Nothing saved yet.
         #expect(form.changes(from: form.pluginValues(from: nil), to: form.pluginValues(from: nil), onto: nil).isSame(as: json(#"{"events": "old", "sendSelf": false, "mode": "serial"}"#)))
     }
